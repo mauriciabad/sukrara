@@ -72,6 +72,14 @@
     <string name="st_night_turn_off">Desactivar</string>
     <string name="st_night_use">Usar alertas de noche</string>
     <string name="st_night_use_summary">Niveles, repeticiones y sonido propios para las horas en que duermes</string>
+    <!-- debajo del interruptor, antes de activarlo por primera vez y mientras no se haya cambiado nada -->
+    <string name="st_night_as_day">Empiezan como una copia de tus alertas de día. Cambia lo que deba ser distinto de noche.</string>
+    <!-- una línea bajo «Como una alarma» en la página de día de una alerta, con las alertas de noche activadas -->
+    <string name="st_at_night_too">También de noche</string>
+    <string name="st_at_night_too_notification">También de noche: una notificación</string>
+    <string name="st_at_night_alarm">De noche: como una alarma</string>
+    <string name="st_at_night_notification">De noche: una notificación</string>
+    <string name="st_at_night_off">De noche: desactivada</string>
     <string name="st_night_from">Empiezan</string>
     <string name="st_night_to">Terminan</string>
     <string name="st_night_always">Siempre activa de noche</string>

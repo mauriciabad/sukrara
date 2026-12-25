@@ -137,7 +137,8 @@ public static class ScenarioSettings
             case "escalate" when v == "off": return s with { Escalation = s.Escalation with { On = false } };
             case "escalate": return s with { Escalation = s.Escalation with { On = true, Min = Int() } };
             case "follower.escalate": return s with { Escalation = s.Escalation with { Follow = on } };
-            case "night": return s with { Night = s.Night with { On = on } };
+            // as the settings do it: the first time, a copy of the day (SPEC §1 "The first night")
+            case "night": return s.TurnNight(on);
             case "night.from": return s with { Night = s.Night with { From = Clock() } };
             case "night.to": return s with { Night = s.Night with { To = Clock() } };
             // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn Off)
@@ -165,7 +166,7 @@ public static class ScenarioSettings
         var night = k.StartsWith("night.", StringComparison.Ordinal);
         var parts = (night ? k[6..] : k).Split('.', 2);
         if (AlertKind.FromRawValue(parts[0]) is not { } kind) throw Bad($"unknown setting {kv}");
-        var r = night ? s.Night[kind] : s[kind];
+        var r = night ? s.NightOrDay[kind] : s[kind];
         r = parts switch
         {
             [_] when v is "on" or "off" => r with { On = on },
@@ -174,6 +175,6 @@ public static class ScenarioSettings
             [_, "alarm"] => r with { Alarm = on },
             _ => throw Bad($"unknown setting {kv}"),
         };
-        return night ? s with { Night = s.Night.With(kind, r) } : s.With(kind, r);
+        return night ? s.ChangeNight(kind, _ => r) : s.With(kind, r);
     }
 }

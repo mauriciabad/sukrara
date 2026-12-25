@@ -146,7 +146,8 @@ static class AlertsRangesPane
     /// <summary>Night alerts (#38): the switch, its hours, and every alert's night rule (very low always on).</summary>
     static SettingsSection Night(SettingsModel model)
     {
-        var n = model.ShownAlerts.Night;
+        // never set, it shows the day's: what it would begin with
+        var n = model.ShownAlerts.NightOrDay;
         var off = Greyed.BySwitch(n.On);
         TimeRow Hour(string label, int minute, string setting, Func<NightSettings, int, NightSettings> put) =>
             new(label, minute, m => model.Alerts.Update(a => a with { Night = put(a.Night, m) }))
@@ -159,9 +160,12 @@ static class AlertsRangesPane
         [
             new SwitchRow(
                 L10n.T("Night alerts"), n.On,
-                on => model.Alerts.Update(a => a with { Night = a.Night with { On = on } }))
+                on => model.Alerts.Update(a => a.TurnNight(on)))
             {
-                Detail = L10n.T("Their own levels, repeats and sound for the hours you sleep"), From = Mirror(model),
+                Detail = !model.AlertsMirrored && model.ShownAlerts.NightIsAsDay
+                    ? L10n.T("Starts as a copy of your alerts by day. Change what should be different at night.")
+                    : L10n.T("Their own levels, repeats and sound for the hours you sleep"),
+                From = Mirror(model),
                 Settings = ["alerts.night.on"],
             },
             Hour(L10n.T("Starts"), n.From, "alerts.night.from", (x, m) => x with { From = m }),
@@ -314,12 +318,14 @@ static class AlertsRangesPane
                 ?? Greyed.Unless(host.Play != null, L10n.T("This is a trial run: it makes no sound")),
         };
 
-    /// <summary>"Always on · Up to 55 mg/dL · every 5 min", "Off" (one alert's night rule).</summary>
+    /// <summary>"Always on · Up to 55 mg/dL · every 5 min · like an alarm", "Off" (one alert's night rule).</summary>
     internal static string NightSummary(AlertKind kind, NightSettings n, GlucoseUnit unit)
     {
         // the sounds are the same day and night: not spoken of here
-        var rule = string.Join(" · ", RuleParts(kind, n[kind], unit));
-        return kind == AlertKind.VeryLow ? L10n.T("Always on") + " · " + rule : rule;
+        List<string> parts = [.. RuleParts(kind, n[kind], unit)];
+        if (n[kind].Alarm) parts.Add(L10n.T("like an alarm"));
+        if (kind == AlertKind.VeryLow) parts.Insert(0, L10n.T("Always on"));
+        return string.Join(" · ", parts);
     }
 
     /// <summary>"Below 70 mg/dL · every 5 min · Quest · like an alarm" (what applies; very low "Up to 55 mg/dL").</summary>
@@ -592,10 +598,28 @@ static class AlertDetails
                     "Stays on screen and rings until you answer it. It is as loud as this PC, and silent when it's muted"),
                 Settings = ["alerts.kind.alarm"],
             },
+            .. NightRow(model, kind),
             .. TestRows(host, kind),
         ])
         { Title = L10n.T("Sound") };
     }
+
+    /// <summary>Right under <i>Like an alarm</i> while night alerts are on: how the alert comes at night, and the way to its
+    /// page there. So whoever takes the alarm off by day sees whether the night loses it too (#405).</summary>
+    static IEnumerable<SettingsRow> NightRow(SettingsModel model, AlertKind kind)
+    {
+        if (model.ShownAlerts.AtNightOf(kind, setHere: model.Alerts.Settings.Night.IsSet) is { } night)
+            yield return new PageRow(Line(night), () => model.Open(new SettingsPage.AtNight(kind))) { Id = "at-night" };
+    }
+
+    internal static string Line(AtNight night) => night switch
+    {
+        AtNight.Too => L10n.T("At night too"),
+        AtNight.TooNotification => L10n.T("At night too: a notification"),
+        AtNight.Alarm => L10n.T("At night: like an alarm"),
+        AtNight.Notification => L10n.T("At night: a notification"),
+        _ => L10n.T("At night: off"),
+    };
 
     /// <summary><i>Send test alert</i> and, once pressed, how it went: <i>Sent</i>, or what keeps it silent with the step
     /// that changes it. Never before: a silent PC may be the person's choice (FEATURES.md "Quiet alerts on purpose").
@@ -646,12 +670,11 @@ static class NightDetails
 {
     public static SettingsForm Form(SettingsModel model, AlertKind kind)
     {
-        var night = model.ShownAlerts.Night;
+        var night = model.ShownAlerts.NightOrDay;
         var shown = night[kind];
         var from = AlertsRangesPane.Mirror(model, kind);
         var off = Greyed.Unless(night.On, L10n.T("Needs night alerts on"));
-        void Put(Func<AlertRule, AlertRule> change) => model.Alerts.Update(
-            a => a with { Night = a.Night.With(kind, change(a.Night[kind])) });
+        void Put(Func<AlertRule, AlertRule> change) => model.Alerts.Update(a => a.ChangeNight(kind, change));
         return new SettingsForm(
         [
             new SettingsSection(
@@ -674,7 +697,7 @@ static class NightDetails
                     From = from, Greyed = off, Says = false, Settings = ["alerts.night.kind.repeat"],
                 },
                 new SwitchRow(
-                    L10n.T("Like an alarm"), model.Alerts.Settings.Night[kind].Alarm, on => Put(r => r with { Alarm = on }))
+                    L10n.T("Like an alarm"), shown.Alarm, on => Put(r => r with { Alarm = on }))
                 {
                     Greyed = off, Says = false, Settings = ["alerts.night.kind.alarm"],
                 },

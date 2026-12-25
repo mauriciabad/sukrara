@@ -60,7 +60,7 @@ struct AutomaticMuteView: View {
         }
         .navigationTitle("Automatic Mute")
         .navigationBarTitleDisplayMode(.inline)
-        .problemAlert($draft.problem)
+        .changesAlerts(draft)
     }
 }
 

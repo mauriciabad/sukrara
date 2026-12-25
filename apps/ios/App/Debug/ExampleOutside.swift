@@ -8,8 +8,8 @@
 
     /// `-outside "low"`, with a scene or `-example`: that scene on the widgets and in the Live Activity, through the real
     /// `OutsideTheApp`; the same words in `tmp/next` with a push (`ExampleWake`) change it with the app in the background.
-    /// `"low age=6"`: as it was that many minutes ago; `mmol`, `pump`: in mmol/L, with a pump. Never on a person's iPhone:
-    /// there made-up glucose doesn't leave the app.
+    /// `"low age=6"`: as it was that many minutes ago; `mmol`, `pump`: in mmol/L, with a pump; `"warmUp late"`: the warm-up
+    /// over for half an hour, and no reading yet. Never on a person's iPhone: there made-up glucose doesn't leave the app.
     enum ExampleOutside {
         static func atLaunch() {
             guard let words = UserDefaults.standard.string(forKey: "outside") else { return }
@@ -24,6 +24,11 @@
             let then = Date.now.addingTimeInterval(-60 * age)
             var facts = DebugFacts(scene, now: then)
             if words.contains("mmol") { facts.look.unit = .mmol }
+            if words.contains("late"), let sensor = facts.sensor {
+                let since = sensor.warmupEnd - (then.timeIntervalSince1970 - 1800)
+                facts.sensor?.start -= since
+                facts.sensor?.warmupEnd -= since
+            }
             OutsideTheApp.shared.show(
                 OutsideFacts(
                     card: .of(

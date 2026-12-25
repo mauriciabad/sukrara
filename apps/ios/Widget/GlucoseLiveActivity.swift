@@ -102,7 +102,7 @@ private struct Shown {
     let waits: Bool
     /// The sensor isn't found yet, and won't be without Sukrara on the screen.
     let needsOpenApp: Bool
-    /// The one that warms up.
+    /// The one that warms up, or whose first reading is still on its way.
     private let sensor: SensorInfo?
 
     init?(_ context: ActivityViewContext<GlucoseActivity>) {
@@ -117,8 +117,10 @@ private struct Shown {
         let told = GlucoseCard.face(card.data(at: at), unit: card.unit, surface: .widgetValue)
         needsOpenApp = context.state.needsOpenApp && (isOld || card.data.latest == nil || told.state == .warmingUp)
         waits = needsOpenApp || told.state == .warmingUp || card.data.latest == nil
+        // one that this iPhone met long after its warm-up: a time of the day would be another day's
+        let isNew = card.data.sensor.map { card.data.now - $0.warmupEnd < 12 * 3600 } ?? false
         // what counts down would say that all goes by itself
-        sensor = told.state == .warmingUp && !needsOpenApp ? card.data.sensor : nil
+        sensor = !needsOpenApp && (told.state == .warmingUp || (waits && isNew)) ? card.data.sensor : nil
     }
 
     /// The end of the warm-up.

@@ -125,6 +125,8 @@ struct GraphTouch: UIViewRepresentable {
             guard view.bounds.width > 0 else { return }
             let jumped = graph.jumps != jumps
             jumps = graph.jumps
+            // an alert brought now back under a finger that moves the chart: its next move would take the chart away again
+            if jumped, view.isDragging { view.endSwipe() }
             let isMoving = view.isDragging || view.isDecelerating
             if !isMoving || jumped { found = nil }
             isFollowing = true
@@ -197,10 +199,7 @@ struct GraphTouch: UIViewRepresentable {
             switch gesture.state {
             case .began:
                 // the first finger may have begun to move the time or the page
-                for scroller in [view, view.outer].compactMap(\.self) {
-                    scroller.panGestureRecognizer.isEnabled = false
-                    scroller.panGestureRecognizer.isEnabled = true
-                }
+                for scroller in [view, view.outer].compactMap(\.self) { scroller.endSwipe() }
                 found = touch.reach
                 pinch = (gesture.scale, x)
             case .changed:
@@ -241,5 +240,13 @@ extension UIView {
     /// The scroll view this one lies in.
     fileprivate var outer: UIScrollView? {
         sequence(first: superview) { $0?.superview }.lazy.compactMap { $0 as? UIScrollView }.first
+    }
+}
+
+extension UIScrollView {
+    /// The finger that moves it lets go of it, though it stays on the screen.
+    fileprivate func endSwipe() {
+        panGestureRecognizer.isEnabled = false
+        panGestureRecognizer.isEnabled = true
     }
 }

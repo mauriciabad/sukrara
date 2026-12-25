@@ -386,16 +386,21 @@ final class LiveLogic: Logic {
 
     private func applySettings() {
         let linked = state.source.isLinked
-        let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
-        let mirrors = linked && own.source == .wearer
-        var mine = own
-        if mirrors { mine.night = own.nightOrDay }
-        alerts.settings(mine.inUse(from: mirrors ? .wearer : .custom, wearer: theirs))
+        alerts.settings(used(own))
         // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
         let before = theirLook
-        theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirs) : nil
+        theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirSettings) : nil
         if theirLook != before { lookChanged() }
+    }
+
+    private var theirSettings: WearerSettings? {
+        wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
+    }
+
+    /// The rules that run with `own` as the person's own settings.
+    private func used(_ own: AlertSettings) -> AlertSettings {
+        own.inUse(from: state.source.isLinked && own.source == .wearer ? .wearer : .custom, wearer: theirSettings)
     }
 
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
@@ -550,7 +555,10 @@ final class LiveLogic: Logic {
     }
     func unmuteAll() async -> Answer { perform(.unmuteAll) }
 
-    func set(alerts new: AlertSettings) async -> Answer {
+    func inForce(_ new: AlertSettings) -> AlertSettings { used(mine(new)) }
+
+    /// `new` as the person's own settings.
+    private func mine(_ new: AlertSettings) -> AlertSettings {
         var mine = new
         if !state.source.isLinked {
             mine.source = own.source
@@ -561,6 +569,11 @@ final class LiveLogic: Logic {
             mine = new.mirroring(before)
             if new.night == alerts.settings.night { mine.night = own.night }
         }
+        return mine
+    }
+
+    func set(alerts new: AlertSettings) async -> Answer {
+        let mine = mine(new)
         do { try files.save(mine) } catch { return .failure(.notStored) }
         own = mine
         applySettings()
@@ -733,9 +746,10 @@ final class LiveLogic: Logic {
 
     private func tellAlerts() {
         let now = clock.now
-        let facts = AlertFacts(
+        var facts = AlertFacts(
             alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20), shown: look.config.lastShown,
             now: now)
+        facts.nightGoesByDay = alerts.mirroring && !own.night.isSet
         guard facts != toldAlerts else { return }
         toldAlerts = facts
         tell(.alerts(facts))

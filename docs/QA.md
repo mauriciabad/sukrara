@@ -522,6 +522,11 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       same. *Settings from* to *This Mac's own* and back during a Mute: it goes on, and *Unmute* ends it.
 - [ ] Mac, *Night Alerts* on, System Settings › General › Date & Time, another time zone by hand so that it is night there: the panel says
       *Night alerts until 7:00* at once; the old zone again: the line goes (#385). Neither needs Sukrara opened again.
+- [ ] The first night, on Android and on the Mac, a fresh install (#405): *Low* to 80 and *Like an alarm*, *High* off. *Night alerts* shows
+      just that, greyed, and says it starts as a copy; on: the same levels, now to change. *Low* at night to 90, the switch off, *Low* by day
+      to 65, the switch on: still 90. Following somebody whose night alerts are on, *Their settings*, nothing set for the night here:
+      *Low* with *Like an alarm* by day rings like one at night too, and its page says *At night too*; the alarm off for the night (tap that
+      line): the page by day says *At night: a notification*, also after a restart.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't
       alert in Do Not Disturb* and *Let Sukrara through*, no tick, no *Allow*, no red; home has no banner for it. Turn on
       Bedtime / a mode without alarms: home says *Do Not Disturb is on: alerts make no sound* with *Change*; *Send a
@@ -2592,7 +2597,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] With an account, a site or another Sukrara as the source and Sukrara closed: the app says that nothing rings then.
 - [ ] Low Power Mode and Background App Refresh off: Alert Reliability says what no longer works.
 - [ ] Night Alerts, looked at in the evening: what rings that night is what the page lists; a low set to ring like an alarm by day does so
-      at night too; the bell says *Night alerts until 7:00*. The same following somebody whose night alerts are on.
+      at night too; the bell says *Night alerts until 7:00*. The same following somebody whose night alerts are on; an alert's page by day
+      then says that it *goes for the night too*, until something is changed on its page for the night.
 - [ ] Settings › Alerts › Sounds: each pack played; *Try It in 10 Seconds*, locked: the chosen sound comes, an alarm until it is stopped, a
       notification once, and with silent mode on not at all; *No Sound* only shows.
 - [ ] An invite's link tapped in Messages and read by iPhone's Camera, with Sukrara closed, in the background, in front with a page open

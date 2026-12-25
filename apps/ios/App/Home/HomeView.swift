@@ -167,7 +167,9 @@ private struct GlucosePage: View {
         }
         // both here and not on the card, which isn't there while the list is further down. What this phone logs is seen,
         // whichever day was looked at
-        .onChange(of: logged) { if let logged { model.graph.show(TimeInterval(logged.t), reach(now)) } }
+        .onChange(of: model.logged) { _, new in
+            if let new { model.graph.show(new.t, loggedAt: new.at, reach(now)) }
+        }
         .onChange(of: ringing(blocks)) { old, new in
             if !new.isSubset(of: old) { model.graph.alertRings(reach(now)) }
         }
@@ -206,13 +208,6 @@ private struct GlucosePage: View {
     /// The alerts that ring: a new one brings the graph back to now.
     private func ringing(_ blocks: [HomeBlock]) -> Set<AlertKind> {
         Set(blocks.compactMap { if case .alert(let kind, _, _, _) = $0 { kind } else { nil } })
-    }
-
-    /// Nothing for what was deleted or taken back: no mark to look at.
-    private var logged: Treatment? {
-        [model.change, model.oneTap].compactMap(\.self).max { $0.at < $1.at }.flatMap { change in
-            change.kind == .deleted ? nil : model.treatments.first { $0.id == change.entries.last?.id }
-        }
     }
 
     private func scan() { path.append(HomeRoute.sensor(.scan(atOnce: true))) }

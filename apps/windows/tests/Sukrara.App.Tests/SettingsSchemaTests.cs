@@ -15,6 +15,7 @@ public class SettingsSchemaTests
     /// <summary>The settings no page has a row for, each with where it is changed instead.</summary>
     static readonly Dictionary<string, string> elsewhere = new()
     {
+        ["alerts.night.set"] = "state: that this night was made here; the night's switch and its alerts set it",
         ["alerts.ringsPump"] = "kept with the answer to Where should your alerts ring?: which pump it was about",
         ["alerts.ringsTipClosed"] = "Not now on the panel's tip",
         ["alerts.v"] = "the version of the alerts' stored form",

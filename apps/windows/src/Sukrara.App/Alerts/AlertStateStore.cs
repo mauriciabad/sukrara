@@ -73,7 +73,7 @@ sealed class AlertStateFile(SukraraPaths paths) : AlertStateStoring
             return null;
         }
         if (data == null) return null;
-        if (AlertJson.Decode<AlertState>(data) is not { } state)
+        if (!StoreFiles.MakesSense(data) || AlertJson.Decode<AlertState>(data) is not { } state)
         {
             var kept = StoreFiles.Quarantine(Url, now).Quarantined;
             log.Error($"alert state unreadable, {(kept == null ? "not kept" : "kept aside")}: starting with alerts on "

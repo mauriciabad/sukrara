@@ -55,11 +55,12 @@ sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
         }
     }
 
-    /// <summary>The taskbar has its own light / dark choice, apart from the apps'. Dark when Windows doesn't say.
+    /// <summary>The taskbar has its own light / dark choice, apart from the apps', and a contrast theme's ground is both's. Dark when
+    /// Windows doesn't say.
     /// </summary>
-    public static bool TaskbarIsDark => Registry.GetValue(
+    public static bool TaskbarIsDark => Contrast.IsDark ?? Registry.GetValue(
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0)
-        is not int light || light == 0;
+        is not (int and not 0);
 
     /// <summary>Shows <paramref name="picture"/> (<see cref="PictureSize"/> pixels square) with
     /// <paramref name="tooltip"/>, which is also what Narrator says. False = Windows didn't take it (Explorer is busy or

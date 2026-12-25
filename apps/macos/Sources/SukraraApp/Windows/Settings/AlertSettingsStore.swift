@@ -32,14 +32,18 @@ public final class AlertSettingsStore {
             return
         }
         do {
-            settings = try JSONDecoder().decode(AlertSettings.self, from: data)
-            readError = false
+            let stored = try JSONDecoder().decode(AlertSettings.self, from: data)
+            if stored != settings { settings = stored }
+            if readError { readError = false }
         } catch {
             readError = true
         }
     }
 
+    /// Changes what is stored now, not what was read before: the high checklist's *Turn Off* on its notification
+    /// (`AppServices.highCheckOff`) is written by another store, and the old value here would bring the checklist back.
     public func update(_ change: (inout AlertSettings) -> Void) {
+        reload()
         var s = settings
         change(&s)
         // whichever window made it (contracts/alerts/SPEC.md §2 "Alert sources"): the answer is about one pump
@@ -48,6 +52,13 @@ public final class AlertSettingsStore {
         settings = s
         store.set(s.encoded(), for: MacSettings.alerts)
         readError = false
+    }
+
+    /// Settings that don't say whether the night was set are an earlier version's (an update): said once, as soon as it is
+    /// known whether this Mac is in the wearer's night, and no night gets quieter by it (`AlertSettings.settleNight`).
+    func settleNight(inTheirs: Bool) {
+        guard !readError, settings.night.set == nil else { return }
+        update { $0.settleNight(inTheirs: inTheirs) }
     }
 
     /// The exit from the read error, and "Defaults": the SPEC §3 defaults (alerts ON).

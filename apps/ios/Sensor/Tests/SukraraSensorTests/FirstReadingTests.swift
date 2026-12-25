@@ -538,7 +538,7 @@ import Testing
         (p.sensor.dropsAfterYes, p.sensor.isWeak) = (true, true)
         (p.sensor.pairsOnce, p.sensor.shortGoodbyes) = (.refusesThePIN, 1)
         scan(p)
-        while p.reader.pairing?.unproven?[p.sensor.id]?.count != 2 { p.time.pass(1) }
+        for _ in 0..<60 where p.reader.pairing?.unproven?[p.sensor.id]?.count != 2 { p.time.pass(1) }
         let key = try #require(p.sensor.kept)
         #expect(p.reader.pairing?.unproven?[p.sensor.id]?.first == key)
         p.sensor.appEnded()

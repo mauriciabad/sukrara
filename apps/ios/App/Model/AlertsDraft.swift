@@ -7,8 +7,8 @@ import SukraraAlerts
 /// Changes the alerts' settings: shows what was picked at once, and goes back when it couldn't be kept. With `isKept` off
 /// (the first start) nothing is saved until the page asks for it.
 ///
-/// What could leave a very low unheard is asked first (`Quieter`): it shows as picked meanwhile, and nothing is kept before
-/// *yes*.
+/// What makes a very low or no readings quieter is asked first (`Quieter`): it shows as picked meanwhile, and nothing is kept
+/// before *yes*.
 @Observable
 final class AlertsDraft {
     private var draft: AlertSettings?
@@ -19,8 +19,11 @@ final class AlertsDraft {
     private(set) var asked: Asked?
 
     struct Asked: Equatable {
+        /// What was touched, and has the question; nil = the page has it.
+        let by: AlertControl?
         let what: Quieter
-        fileprivate let rules: AlertSettings
+        /// As they would be.
+        let rules: AlertSettings
     }
 
     init(_ model: AppModel, isKept: Bool = true) {
@@ -37,12 +40,16 @@ final class AlertsDraft {
 
     var rules: AlertSettings {
         get { asked?.rules ?? held }
-        set {
-            asked = held.quieter(newValue, alarmsAllowed: model.phone.alarms != .denied).map {
-                Asked(what: $0, rules: newValue)
-            }
-            if asked == nil { keep(newValue) }
-        }
+        set { change(to: newValue, by: nil) }
+    }
+
+    /// Every change comes through here: what it makes quieter is asked, whatever was touched. `control`: it must have the
+    /// question too (`asksFirst(_:at:)`); nil = the page has it.
+    func change(to new: AlertSettings, by control: AlertControl?) {
+        let quieter = Quieter.from(
+            model.inForce(held), to: model.inForce(new), alarmsAllowed: model.phone.alarms != .denied)
+        asked = quieter.map { Asked(by: control ?? asked?.by, what: $0, rules: new) }
+        if asked == nil { keep(new) }
     }
 
     /// *Cancel*: everything is as it was.
@@ -58,12 +65,15 @@ final class AlertsDraft {
     private var held: AlertSettings { draft ?? model.alerts.rules }
 
     private func keep(_ new: AlertSettings) {
-        draft = new
-        guard isKept else { return }
+        guard isKept else { return draft = new }
+        // as it will be: a night that goes by the day here changes with it, and isn't taken for one that was set by the change
+        // that comes right after
+        let shown = model.inForce(new)
+        draft = shown
         Task {
             problem = await model.set(alerts: new)
             // a newer pick waits for its own answer
-            if draft == new { draft = nil }
+            if draft == shown { draft = nil }
         }
     }
 }

@@ -1,6 +1,6 @@
 ---
 title: Sukrara para Windows
-description: Tu glucosa y tu bomba de insulina en la barra de tareas de Windows, o flotando sobre las demás ventanas, con las alarmas, los tratamientos y el informe de glucosa del móvil. Sigue a Sukrara para Android por internet. Windows 10 y 11, gratis.
+description: Tu glucosa y tu bomba de insulina en la barra de tareas de Windows, o flotando sobre las demás ventanas, con las alarmas, los tratamientos y el informe de glucosa del móvil. Sigue a Sukrara para Android por Bluetooth o por internet. Windows 10 y 11, gratis.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -28,7 +28,8 @@ Tu glucosa en la barra de tareas, junto al reloj, con las mismas alarmas que el 
 1. Descarga el instalador. Casi todos los PC tienen un procesador Intel o AMD; si el tuyo tiene uno ARM, elige ese. Windows
    te lo dice en **Configuración › Sistema › Información**.
 2. Compara su suma de comprobación y ábrelo. [Windows te avisará](#windows-te-avisará).
-3. Abre Sukrara y pega el enlace de invitación del móvil al que quieres seguir.
+3. Abre Sukrara y sigue a alguien: pega su enlace de invitación, escanea su código QR o empareja por Bluetooth cerca. O haz
+   que lea [otra fuente](#qué-hace).
 4. Confirma tus niveles de alerta y elige dónde quieres ver tu glucosa.
 
 </Steps>
@@ -55,10 +56,12 @@ recomendamos desactivar esa protección.
 - Se ve y suena como el móvil, con las mismas alertas. Una muy baja se queda en pantalla y suena hasta que respondes.
 - Añade insulina, hidratos y notas al registro de quien lleva el sensor, si lo permite.
 - Un informe de glucosa de 1 a 90 días, con exportación CSV.
-- [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil.
+- [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil, o directamente de CareLink, Nightscout o Medtrum EasyView.
 - Tu glucosa leída en voz alta con Ctrl+Alt+Mayús+G, desde cualquier app.
 
 <WindowsSources />
+
+Con una MiniMed 780G y Sukrara en tu móvil, sigue al móvil: un usuario de CareLink solo mantiene la sesión en un dispositivo.
 
 <Gallery shots={[['winTreatment', 380], ['winReport', 380]]} />
 
@@ -67,7 +70,6 @@ recomendamos desactivar esa protección.
 - **Avisarte con el PC suspendido o apagado.** Entonces no suena nada. Deja activadas las alertas de tu móvil, y no dejes
   que el PC se suspenda si cuentas con él de noche.
 - **Sonar en un PC silenciado.** Sus alertas suenan tan alto como el PC.
-- **Seguir a un móvil sin internet.** El Mac sí puede, por Bluetooth.
 - **Widgets.** El panel de widgets de Windows no tiene ninguno de Sukrara.
 
 ## Si Sukrara se detiene
@@ -87,7 +89,8 @@ Ordenados como en el móvil y en el Mac, con una página para la barra de tareas
 ## Requisitos
 
 - Windows 10 (versión 1809 o posterior) o Windows 11, de 64 bits, con procesador Intel, AMD o ARM.
-- Un móvil con [Sukrara para Android](/es/android/) al que seguir, e internet.
+- Un móvil con [Sukrara para Android](/es/android/) al que seguir, u otra fuente: Juggluco en la misma red, un sitio de
+  Nightscout, LibreLinkUp, Dexcom Share o CareLink.
 
 ## Versiones
 
@@ -116,8 +119,22 @@ puede empezar vacía, y quizá tengas que volver a iniciar sesión o a seguir a 
 <details>
 <summary>¿Necesito una cuenta o un servicio en la nube?</summary>
 
-No. Sigue directamente a un móvil con Sukrara para Android, por relés de Nostr desde cualquier sitio, cifrado de extremo a
-extremo.
+No. Sigue directamente a un móvil con Sukrara para Android: por Bluetooth cerca, o por relés de Nostr desde cualquier sitio,
+cifrado de extremo a extremo. Otra fuente, como LibreLinkUp o Dexcom Share, usa la cuenta que tengas allí.
+
+</details>
+
+<details id="dexcom">
+<summary>Tengo un Dexcom y no un móvil Android. ¿Puedo verlo en el PC?</summary>
+
+Sí, con Dexcom Share, aunque nadie lo ha probado aún con un Dexcom real. Funciona con un G6, G7, G7 15 Day u ONE+, y la app
+Dexcom en cualquier móvil, también un iPhone. En esa app, activa **Conexiones › Share** con al menos un seguidor (puedes invitarte
+a ti). En la configuración inicial de Sukrara elige **No · Leerla aquí**, luego **Dexcom Share**, e inicia sesión con la cuenta de esa
+app Dexcom.
+
+Las condiciones de Dexcom no permiten que otras apps inicien sesión, y Dexcom podría suspender la cuenta: es tuya, así que
+decides tú. Share solo trae la glucosa, necesita internet y se para cuando Dexcom cambia algo; Sukrara te avisa. Deja activadas las
+alarmas de la app Dexcom.
 
 </details>
 

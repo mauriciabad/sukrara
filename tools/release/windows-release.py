@@ -49,6 +49,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
 import zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -293,16 +294,50 @@ def logic_of(path, work):
 # sends can run code on the PC). Raise it with every cure that concerns what the logic does (it decodes what servers send).
 JAVA_LEAST = {21: (21, 0, 13, 1), 25: (25, 0, 5, 1)}
 
-
-# The very JDKs a release may be made with, by `tree_sha256` of their whole folder: what it is, where it came from, who looked at it.
-# GitHub's machine brings one, and a newer machine another, which nobody would notice: since 2026-12-24 Adoptium, who makes it,
-# "investigates a security incident". A new one is written here once someone has compared it with what its makers published
-# (`jdk <folder>` says its checksum).
-JDKS = {
-    "914e5cf60693ed0fe188659f3c7f8e4adf8918475f86f13cf473cfa452114e7c":
-        "Temurin 21.0.13.1+2 for Windows x64, as Adoptium published it on 2026-11-20 (the zip's sha256: "
-        "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2)",
+# The JDK whose Java goes into the app, fetched from its makers by GitHub's machine (`fetch-jdk`): Microsoft's build of OpenJDK. The
+# machine's own is Temurin 21.0.13.1+2 of 2026-11-20, which still trusts emSign Root CA - G1 (DISTRUSTED), and whose makers haven't said what
+# happened to their servers on 2026-12-24. Microsoft released its 21.0.13.1 twice, the second time only for that list of authorities
+# ("21.0.13.1-1", 2026-11-27): https://learn.microsoft.com/java/openjdk/release-notes#november-2026-cpu-re-spin. actions/setup-java knows
+# Microsoft's only up to 21.0.11, so a new one is written here by hand: apps/windows/RELEASE.md > The Java that ships.
+JDK = {
+    "url": "https://aka.ms/download-jdk/microsoft-jdk-21.0.13.1-1-windows-x64.zip",
+    # as https://learn.microsoft.com/java/openjdk/download says it (its .sha256sum.txt), read on 2026-12-25; the zip's signature is of
+    # "Microsoft Java Engineering", B602 4333 84B8 9913 0292 4D82 3553 1D31 5B21 C189
+    "sha256": "206e1fff36e6651cf3317901f185b66e755b4a4cbac916260b3595444deb5452",
 }
+
+# The very JDKs a release may be made with, by `tree_sha256` of their whole folder: what it is, where it came from. A new one is written
+# here once someone has compared it with what its makers published (`jdk <folder>` says its checksum).
+JDKS = {
+    "c2c4656922a0b3519db0c8f9ee61d23590891bc21ea0d4f07aea04262e3c3f53": "Microsoft's 21.0.13.1-1 for Windows x64, the zip of JDK",
+}
+
+# Authorities that no Java in the app may trust any more: whoever has a key of theirs can pass for LibreLinkUp or CareLink.
+DISTRUSTED = {
+    "emSign Root CA - G1": "eMudhra's, keys of whose came out in October 2026 (Mozilla's NSS 3.134, 2026-11-18)",
+}
+
+
+def fetch_jdk(out, jdk=None):
+    """Leaves JDK's zip at `out`; one with another checksum is refused, and not kept."""
+    jdk = jdk or JDK
+    with urllib.request.urlopen(jdk["url"], timeout=120) as answer, open(out, "wb") as f:
+        shutil.copyfileobj(answer, f)
+    if sha256(out) != jdk["sha256"]:
+        os.remove(out)
+        raise Refused("%s isn't the one it was: another checksum" % jdk["url"])
+    print("%s, %d MB, as its makers published it" % (jdk["url"], os.path.getsize(out) >> 20))
+
+
+def distrusted(folder):
+    """Those of DISTRUSTED that the Java in `folder` still trusts; None = its list says nothing we can read."""
+    path = os.path.join(folder, "lib", "security", "cacerts")
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as f:
+        them = f.read()
+    # the names stand in it as they are; that one of every such list is found says that this is still so
+    return [n for n in DISTRUSTED if n.encode() in them] if b"ISRG Root X1" in them else None
 
 
 def tree_sha256(folder):
@@ -337,6 +372,10 @@ def logic_problems(files, said, commit, page):
     if said.get("processor") not in ARCHS:
         out.append("it says no processor that is known: %s" % said.get("processor"))
     out += [p for p in [java_problem(said.get("java"))] if p]
+    trusts = said.get("distrusted")
+    if trusts is None:
+        out.append("it doesn't say whom its Java trusts")
+    out += ["its Java still trusts %s: %s" % (n, DISTRUSTED.get(n, "nobody may")) for n in trusts or []]
     if said.get("jdk") not in JDKS:
         out.append("nobody has looked at the JDK it was made with (%s): JDKS says which may go into a release" % said.get("jdk"))
     out += ["it has no %s" % n for n in LOGIC_NEEDS if n not in files]
@@ -412,7 +451,7 @@ def describe_logic(root, folder):
     home = os.path.join(os.path.dirname(os.path.abspath(folder)), "jdk-home.txt")
     said = {"kind": logic_kind(os.path.join(lib, "logic.jar")), "commit": git(root, "rev-parse", "HEAD")[1], "clean": not changed,
             "page": int(page.group(1)) if page else None, "processor": processor, "java": version.group(1) if version else None,
-            "jdk": tree_sha256(read("", home).strip()) if os.path.exists(home) else None}
+            "jdk": tree_sha256(read("", home).strip()) if os.path.exists(home) else None, "distrusted": distrusted(folder)}
     write(os.path.join(folder, "build.json"), json.dumps(said, indent=2) + "\n")
     return said
 
@@ -999,6 +1038,8 @@ def main(argv):
     i.add_argument("folder", help="what `build` left")
     i.add_argument("--feed", default=FEED)
     steps.add_parser("ready", help="on GitHub: is this commit a release's? The step's output `release` says it")
+    f = steps.add_parser("fetch-jdk", help="fetches the JDK whose Java ships (JDK)")
+    f.add_argument("out", help="where its zip goes")
     j = steps.add_parser("jdk", help="a JDK's checksum, for JDKS")
     j.add_argument("folder", help="the JDK's own: the one with bin and release in it")
     k = steps.add_parser("key", help="on that Mac: is its update key the one the app has?")
@@ -1010,7 +1051,15 @@ def main(argv):
         elif a.step == "package":
             package(ROOT, a.out, a.dry_run, a.logic)
         elif a.step == "logic":
-            print(json.dumps(describe_logic(os.path.abspath(a.root), a.folder)))
+            said = describe_logic(os.path.abspath(a.root), a.folder)
+            print(json.dumps(said))
+            for name in said["distrusted"] or []:
+                raise Refused("its Java still trusts %s: %s" % (name, DISTRUSTED[name]))
+            # what is tested on GitHub is what ships
+            if os.environ.get("GITHUB_ACTIONS") and said["jdk"] not in JDKS:
+                raise Refused("it was made with another JDK than the one that ships (%s)" % said["jdk"])
+        elif a.step == "fetch-jdk":
+            fetch_jdk(a.out)
         elif a.step == "jdk":
             print(tree_sha256(a.folder))
         elif a.step == "ready":

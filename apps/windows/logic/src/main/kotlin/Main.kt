@@ -111,7 +111,10 @@ fun main(args: Array<String>) {
     }
 }
 
-/** Everything is saved with each input: only the one under way is waited for, and a token of CareLink's that is being renewed. */
+/**
+ * Everything is saved with each input: only the one under way is waited for, a token of CareLink's that is being renewed, and what
+ * Windows refused to write a moment ago (another program had the file open).
+ */
 private fun end(
     logic: Logic,
     pipe: Pipe,
@@ -120,8 +123,12 @@ private fun end(
 ): Nothing {
     runBlocking {
         withTimeoutOrNull(ms) {
-            launch(start = CoroutineStart.UNDISPATCHED) { logic.miniMed.ends() }
+            val token = launch(start = CoroutineStart.UNDISPATCHED) { logic.miniMed.ends() }
             logic.alerts.refreshUi()
+            logic.data.saveWhatWaits()
+            // what the token's end leaves to write
+            token.join()
+            logic.data.saveWhatWaits()
         }
     }
     q?.let { pipe.send(Ok(it)) }

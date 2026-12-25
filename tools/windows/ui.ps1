@@ -237,6 +237,14 @@ try {
 }
 finally {
     if (!$app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit(5000) | Out-Null }
+    # with SUKRARA_DEV_ALERTS=1 it leaves Windows the notice for a Sukrara that stopped, which would ring in this house 22 min from now
+    if ($env:SUKRARA_DEV_ALERTS -eq '1') {
+        [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+        $toasts = [Windows.UI.Notifications.ToastNotificationManager]
+        $notifier = $toasts::CreateToastNotifier('app.mauri.sukrara')
+        @($notifier.GetScheduledToastNotifications()) | ForEach-Object { $notifier.RemoveFromSchedule($_) }
+        $toasts::History.Clear('app.mauri.sukrara')
+    }
     $lines = @(Get-Content $said -Encoding UTF8 | Where-Object { $_ -notmatch 'app: launched' })
     if ($lines) { '--- Sukrara said:'; $lines | Select-Object -Last 60 }
     Remove-Item -Recurse -Force $own -ErrorAction SilentlyContinue
