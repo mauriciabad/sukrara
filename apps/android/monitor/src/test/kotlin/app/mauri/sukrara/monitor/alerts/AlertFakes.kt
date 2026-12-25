@@ -222,6 +222,9 @@ class AlertRig(
     /** Whether the phone is locked (the runtime reads it at every ring, #248); it starts so, in a pocket. */
     var locked = true
 
+    /** Runs as the runtime asks that: a ring is decided by then, and not posted yet. */
+    var asksLocked: () -> Unit = {}
+
     /** The diagnostic log's lines. */
     val logged = mutableListOf<String>()
 
@@ -252,7 +255,10 @@ class AlertRig(
         lockedBoot = { lockedBoot = it },
         elapsed = { elapsed },
         zone = { zone },
-        locked = { locked },
+        locked = {
+            asksLocked()
+            locked
+        },
         highCheckPresenter = highCheck,
         log = {
             logged += it

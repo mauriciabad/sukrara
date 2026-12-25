@@ -453,6 +453,11 @@ fatigue"). Added:
   a reminder) does, if the phone is locked then. A restart is no ring: the runtime saves the wrist set with its record
   (`AlertRecord.wrist`) and resumes it as it was (an unlock while the process was dead clears it at the start).
   Accepted gap: a locked phone on the table in view still rings the wrist (nothing tells the two apart).
+- **A ring that nobody heard on the phone** (#372, #377; the owner, 24 December 2026): it stays on the wrist and buzzes again at each of the phone's
+  tries. Before, it went from the watch until the next try. The apps announce a kind that appears (`Ring.fresh`), so the phone alone does it:
+  at a try each app gets the payload without that kind and then the whole one (payload README "A ring tried again"). Left for the apps' next
+  version: a count of the rings in `ring`, announced when it grows. Without it a watch that takes both messages in one background run, or gets
+  the try only by its fetch, has the alert but doesn't buzz again.
 - **Contract**: alerts SPEC §1 "On the wrist" and the scenario format's `wrist` / `lock` / `unlock` / `swipe`
   (`scenarios/wrist.txt`, 11 timelines: locked with the notification, unlocked, an unlock then a relock (quiet until
   the repeat), rung unlocked then locked (quiet until the repeat), swiped, two alerts one swiped, a restart kept and
