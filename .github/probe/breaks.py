@@ -27,18 +27,20 @@ BREAKS = [
     ("the clock's jump isn't measured", W, "elapsed = now.elapsed.takeIf { sameStart() }", "elapsed = null"),
     ("the other's look is overwritten", L, "if (put == WakeShelf.Put.TAKEN) continue", ""),
     ("a look under way is taken for one that ended", L, "if (!underWay) return", "return"),
-    ("late out of a suspension it rings all the same", L, "put == WakeShelf.Put.DONE && since(now) >= CRASHED_AFTER_S", "false"),
-    ("overtaken, it leaves its own plan", L, "put == WakeShelf.Put.FAILED || shelf.replace(claim.rev, encode(looked.done(taken)))", "shelf.replace(claim.rev, encode(looked.done(taken))) || true"),
+    ("suspended on the way, all that it planned counts as rung", L, "if (since(now) >= CRASHED_AFTER_S) {", "if (false) {"),
+    ("suspended on the way, it hears its news again", L, "news = emptyList()", "Unit"),
     ("a low's repeat stands for the very low of its second", W, "${firing?.kind?.wire ?: slot}@$elapsed", "$slot@$elapsed"),
     ("two rings an hour apart are one, the clock set back", W, "${firing?.kind?.wire ?: slot}@$elapsed", "${firing?.kind?.wire ?: slot}@$at"),
     ("the hub's first word on the sensor is believed", W, "val known = if (next.sensorSaid) next else", "val known = if (true) next else"),
-    ("nothing is looked at after the wearer's alert", W, "        runtime.tick()\n        phase()", "        if (events.isEmpty()) runtime.tick()\n        phase()"),
-    ("the runtime starts without the wearer's settings", R, "wearer = it.wearer\n", "\n"),
+    ("what is due now is left to the plan", W, "        runtime.tick()\n        phase()", "        phase()"),
+    ("the runtime starts without the wearer's settings", R, "remembered != null || settings.source", "settings.source"),
     ("the runtime starts without the pump", R, "pumpFeed = it.pump\n", "\n"),
 ]
 os.makedirs("breaks", exist_ok=True)
 missed = 0
-for name, path, old, new in BREAKS:
+part, parts = (int(a) for a in sys.argv[1:3])
+mine = BREAKS[part::parts]
+for name, path, old, new in mine:
     src = open(path).read()
     if old not in src:
         print("BREAK ??", name, "| found", src.count(old))
@@ -56,5 +58,5 @@ for name, path, old, new in BREAKS:
     ok = compiled and failed
     missed += not ok
     print("BREAK", "caught" if ok else "MISSED" if compiled else "doesn't compile", "|", name, "|", ", ".join(failed)[:160], "|", "; ".join(said)[:300], flush=True)
-print("BREAK total", len(BREAKS), "not caught", missed)
+print("BREAK total", len(mine), "of", len(BREAKS), "not caught", missed)
 sys.exit(1 if missed else 0)

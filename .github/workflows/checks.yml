@@ -1,9 +1,9 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# TEMPORARY, on ios-core only (it replaces checks.yml there), and never lands: gates K1 and K2 on a plain JVM. Words in the head
-# commit's message choose: [k1] [k2] = which tests, [breaks] = every deliberate break must be caught, [all] = all of the logic's tests,
-# [android] = Android's own modules.
+# TEMPORARY, on ios-core only (it replaces checks.yml there), and never lands: gates K1 and K2 on a plain JVM, each part a job of its own.
+# Words in the head commit's message choose: [k1] [k2], [breaks] = every deliberate break must be caught, [all] = all of the logic's
+# tests, [android] = Android's own modules and formatting.
 name: Checks
 on:
   push:
@@ -14,47 +14,107 @@ concurrency:
   group: ios-core
   cancel-in-progress: true
 jobs:
-  core:
+  logic:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: k1, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest' --tests '*DueStaysDue*'"}
+          - {name: k2-timelines, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*AlertWakeCost*'"}
+          - {name: k2-woken, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.wokenByWhatComes'"}
+          - {name: k2-for-nothing, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.wokenForNothing'"}
+          - {name: k2-clock, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.withTheClockPutWrong'"}
+          - {name: k2-two, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.twoAtOnce'"}
+          - {name: k2-crashes, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatEnd'"}
+          - {name: k2-crashes-alone, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatEndWithNobodyBeside'"}
+          - {name: k2-suspended, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatAreSuspended'"}
+          - {name: all, word: '[all]', says: NOTHING, tests: ''}
     env:
       SAYS: ${{ github.event.head_commit.message }}
+      WORD: ${{ matrix.word }}
+    steps:
+      - id: wanted
+        run: case "$SAYS" in *"$WORD"*) echo yes=1 >> "$GITHUB_OUTPUT";; esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.wanted.outputs.yes
+      - uses: ./.github/actions/gradle
+        if: steps.wanted.outputs.yes
+        with:
+          cache: test
+      - name: Tests
+        if: steps.wanted.outputs.yes
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --no-daemon --continue test ${{ matrix.tests }} > test.log 2>&1 || true
+          grep -E '^e:|went wrong|Unresolved' test.log | head -60
+          python3 ../../../.github/probe/said.py ${{ matrix.says }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.wanted.outputs.yes }}
+        with:
+          name: ${{ matrix.name }}
+          if-no-files-found: ignore
+          path: |
+            apps/windows/logic/test.log
+            apps/windows/logic/build/test-results/test/*.xml
+  breaks:
+    name: breaks-${{ matrix.part }}
+    if: contains(github.event.head_commit.message, '[breaks]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/gradle
         with:
           cache: test
-      - name: It compiles
-        id: compiles
-        working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue testClasses > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -80; tail -20 compile.log; exit 1; }
-      - name: K1, who follows
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[k1]') }}
-        working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test --tests '*FollowerTimelinesTest' --tests '*DueStaysDue*' > k1.log 2>&1 || true; python3 ../../../.github/probe/said.py FOLLOWER
-      - name: K2, mostly asleep
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[k2]') }}
-        working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test --tests '*AlertWake*' > k2.log 2>&1 || true; python3 ../../../.github/probe/said.py WAKE
-      - name: The deliberate breaks
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[breaks]') }}
-        run: python3 .github/probe/breaks.py
-      - name: All of the logic's tests, Android's own among them
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[all]') }}
-        working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test > all.log 2>&1; r=$?; python3 ../../../.github/probe/said.py NOTHING; exit $r
-      - name: Android's modules
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[android]') }}
-        working-directory: apps/android
-        run: |
-          ./gradlew --no-daemon spotlessApply > format.log 2>&1 || tail -40 format.log; mkdir -p ../../breaks; git diff > ../../breaks/format.patch; git diff --stat | tail -5
-          ./gradlew --no-daemon --continue spotlessCheck :core:alerts:check :monitor:check :app:testDebugUnitTest -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]' check.log | head -150; exit 1; }
+      - run: python3 .github/probe/breaks.py ${{ matrix.part }} 6
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: core
+          name: breaks-${{ matrix.part }}
+          if-no-files-found: ignore
+          path: breaks/*
+  android:
+    name: android-${{ matrix.name }}
+    if: contains(github.event.head_commit.message, '[android]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: format, tasks: 'spotlessCheck :core:alerts:check'}
+          - {name: monitor, tasks: ':monitor:check'}
+          - {name: app, tasks: ':app:testDebugUnitTest'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: What Spotless would change
+        if: matrix.name == 'format'
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon spotlessApply > format.log 2>&1 || tail -60 format.log
+          git diff > format.patch; git diff --stat | tail -30
+      - working-directory: apps/android
+        run: ./gradlew --no-daemon --continue ${{ matrix.tasks }} -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]|Error:|expected' check.log | head -200; exit 1; }
+      - name: Everything was formatted
+        if: ${{ !cancelled() && matrix.name == 'format' }}
+        run: test ! -s apps/android/format.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: android-${{ matrix.name }}
           if-no-files-found: ignore
           path: |
-            apps/windows/logic/*.log
-            apps/windows/logic/build/test-results/test/*.xml
-            breaks/*
+            apps/android/*.log
+            apps/android/format.patch
+            apps/android/*/build/test-results/**/*.xml
+            apps/android/core/*/build/test-results/**/*.xml

@@ -1030,7 +1030,6 @@ class AlertRuntime(
      * every look gives it to the next runtime, whose rules would else start without it.
      */
     class InMemory(
-        val wearer: AlertSettings? = null,
         val pump: PumpAlarmsNow? = null,
         val pumpSet: PumpSetNow? = null,
         val pumpSetHeard: Boolean = false,
@@ -1041,7 +1040,6 @@ class AlertRuntime(
 
     internal fun inMemory() =
         InMemory(
-            wearer,
             pumpFeed,
             pumpSet,
             pumpSetHeard,
@@ -1113,8 +1111,8 @@ class AlertRuntime(
         started = true
         monitoring = record.monitoring
         who = record.who
-        // whether it is night is theirs to say, and they come only once the follow is read (#390)
-        wearer = record.theirs?.takeIf { settings.source == AlertSource.WEARER }?.let(AlertSettingsCodec::decode)
+        // whether it is night is theirs to say, and they come only once the follow is read (#390); after a look nothing says them again
+        wearer = record.theirs?.takeIf { remembered != null || settings.source == AlertSource.WEARER }?.let(AlertSettingsCodec::decode)
         notes = record.notes
         muteAllSeen = record.muteAllUntil
         dismissed.clear()
@@ -1126,7 +1124,6 @@ class AlertRuntime(
             if (group != null && tried > 0) rangAt[group] = tried
         }
         remembered?.let {
-            wearer = it.wearer
             pumpFeed = it.pump
             pumpSet = it.pumpSet
             pumpSetHeard = it.pumpSetHeard

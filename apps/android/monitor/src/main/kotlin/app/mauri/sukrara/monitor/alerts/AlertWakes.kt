@@ -19,8 +19,8 @@ interface WakeShelf {
     /** Adds [look] as number [rev], whole or not at all; [Put.TAKEN] when there is one (a hard link to the finished file does both). */
     suspend fun put(rev: Long, look: String): Put
 
-    /** [look] in place of number [rev]; false when a newer one is there. */
-    suspend fun replace(rev: Long, look: String): Boolean
+    /** [look] in place of number [rev], whole or not at all. A newer one may be there: [all] has that one first. */
+    suspend fun replace(rev: Long, look: String)
 }
 
 /** What the system does for a look. All of it can be done again without harm: a ring by its [Ring.id], what stands as a whole. */
@@ -71,26 +71,21 @@ class AlertWakes(
             val claim = looked.claim
             val put = shelf.put(claim.rev, encode(claim))
             if (put == WakeShelf.Put.TAKEN) continue
-            // suspended right here: whoever came meanwhile found the claim, and rang
-            if (put == WakeShelf.Put.DONE && since(now) >= CRASHED_AFTER_S) {
-                news = emptyList()
-                continue
-            }
             val silent = HashSet<String>()
             for (r in looked.rings) if (device.ring(r)) rang = rang + r.id else silent += r.slot
-            // or here: what it was to say is over, and so is its plan
-            if (put == WakeShelf.Put.DONE && since(now) >= CRASHED_AFTER_S) {
-                news = emptyList()
-                continue
-            }
             if (silent.isNotEmpty()) looked = wake(saved, news, now, rang, silent, ahead)
             if (looked.stop.isNotEmpty()) device.stop(looked.stop)
-            device.show(looked.standing)
+            // before what stands: one that ends on the way leaves the plan of now behind, not the one before
             val taken = device.plan(looked.plan)
+            device.show(looked.standing)
+            // suspended somewhere since: what was due meanwhile rang by nothing, and whoever else came knows better what is planned
+            if (since(now) >= CRASHED_AFTER_S) {
+                if (put == WakeShelf.Put.DONE) news = emptyList()
+                continue
+            }
             // a full disk costs no ring, only that the next look rings again
-            if (put == WakeShelf.Put.FAILED || shelf.replace(claim.rev, encode(looked.done(taken)))) return looked
-            // overtaken while it rang: the newest look's plan is the one that holds
-            news = emptyList()
+            if (put == WakeShelf.Put.DONE) shelf.replace(claim.rev, encode(looked.done(taken)))
+            return looked
         }
     }
 

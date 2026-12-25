@@ -3,11 +3,13 @@
 # rules), with events of their own, for two processes that remember nothing: the app and the extension that a push starts. In between
 # nothing of Sukrara runs, and only the system rings, what it was given before. AlertWakeProposalsTest runs them.
 #   push <mg/dL>        a push with a reading: the extension looks       app <mg/dL>   the app, awake, gets a reading
+#   <event> & <event>   both at once, one in each process                late <event>  a moment after what the system rings in that second
 #   both <mg/dL>        the same reading in both processes at once       app old       the app is back with the last reading IT had, and asks
 #   open                the app is in front again and asks its source, which hasn't answered yet
 #   alert|clear <kind>  the wearer's alert by a push: Swift rings first, then the extension looks (`alert low again`: the newest one
 #                       once more, in the app; `alert low loud`: Swift couldn't read what is quiet and rang all the same)
 #   mute|relax <kind> [<length>], mute all <length>, swipe <place>       in the app
+#   theirs <settings>   the wearer's settings come;  from theirs|own   *Settings from* is changed in the app
 #   sensor ends <min>, pump <alarm>, clock back <length>
 #   refuses on|off, takes <n>|all        the system takes no ring now; only the first n of a plan
 #   crash <step>, freeze <step> <length> the next look ends, or its process is suspended, before that step (claim, ring, show, plan, confirm)
@@ -277,3 +279,71 @@ mirror own
 65 => Low glucose
 70 => Low glucose
 end 73
+
+scenario Settings from: its own, then theirs again: their night, heard long before, holds at once
+mirror
+at 22:30
+settings night.no_data=off
+0 theirs night=on, push 120
+2 from own
+4 push 118
+6 from theirs
+end 60
+
+scenario Two at once with other news each: neither is lost, whichever is first
+mirror own
+0 push 65 => Low glucose
+3 mute low 10 & push 64
+13 => Low glucose
+14 push 64 & mute low 10
+24 => Low glucose
+end 26
+
+scenario A low's repeat by the plan, and in that very second a push with a very low: both ring
+mirror own
+0 push 65 => Low glucose
+5 late push 50 => Low glucose, Very low glucose
+end 8
+
+scenario Suspended for minutes before its claim, and nobody else came: what it was to ring rings as it goes on
+mirror own
+0 freeze claim 3, push 65
+3 => Low glucose
+end 4
+
+scenario Suspended for minutes as it was to ring, and nobody else came: it rings as it goes on
+mirror own
+0 freeze ring 3, push 65
+3 => Low glucose
+end 4
+
+scenario Suspended for minutes before its plan was with the system: what was due meanwhile rings as it goes on
+mirror own
+0 freeze plan 7, push 65 => Low glucose
+7 => Low glucose
+end 9
+
+scenario Suspended for minutes before its plan was with the system, and another look came meanwhile: that one's plan holds
+mirror own
+0 push 65 => Low glucose
+1 freeze plan 10, push 64
+5 => Low glucose
+7 push 110
+27 => No glucose data
+end 30
+
+scenario A pump alarm that Mute all holds rings at its end, whatever else came since
+mirror
+0 push 110
+1 mute all 10
+2 pump occlusion
+5 push 110
+11 => Insulin flow blocked
+end 15
+
+scenario Suspended for minutes in the look of a Mute: it lasts from when it was asked for
+mirror own
+0 push 65 => Low glucose
+1 freeze plan 3, mute low 10
+11 => Low glucose
+end 13

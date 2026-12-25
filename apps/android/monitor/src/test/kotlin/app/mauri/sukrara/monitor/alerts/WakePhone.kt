@@ -49,6 +49,7 @@ internal class WakePhone(
     private var plan = listOf<Pending>()
     val planned get() = plan.map { it.ring }
     private val rungIds = HashSet<String>()
+    private val bySwift = HashSet<String>()
 
     override fun now() = Moment(t0 + offset + nowMs() / 1000, nowMs() / 1000, "1", zone)
 
@@ -76,6 +77,7 @@ internal class WakePhone(
         if (!anyway && !hush.rings(e, now().t)) return emptySet()
         val firing = e.toFiring(escalated = hush.takesEscalations)
         hear(Ring(e.k.group.wire, now().t, now().elapsed, firing = firing, id = Ring.of(e)), nowMs() / 1000, planned = false)
+        bySwift += Ring.of(e)
         return setOf(Ring.of(e))
     }
 
@@ -87,6 +89,7 @@ internal class WakePhone(
     override suspend fun pause(ms: Long) = pauses(ms)
 
     override suspend fun ring(ring: Ring): Boolean {
+        check(ring.id !in bySwift) { "Swift rang ${ring.id}, and it was told" }
         between("ring")
         settle(before = true)
         // the system is asked for this very time: one that is over never rings
@@ -140,10 +143,8 @@ internal class WakePhone(
     override suspend fun replace(
         rev: Long,
         look: String,
-    ): Boolean {
+    ) {
         between("confirm")
-        if (files.lastKey() != rev) return false
         files[rev] = look
-        return true
     }
 }

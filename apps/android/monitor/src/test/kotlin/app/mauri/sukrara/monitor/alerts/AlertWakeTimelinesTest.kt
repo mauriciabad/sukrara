@@ -16,6 +16,7 @@ import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.monitor.alerts.Rang as Proof
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -53,12 +54,17 @@ class AlertWakeTimelinesTest {
         private val clock = FakeClock(Instant.ofEpochSecond(t0))
         private val rig = AlertRig(clock)
         val rang = mutableListOf<Rang>()
+
+        /** [hears]: nobody hears it ring, and until the next thing comes nothing runs, its alarm neither. */
+        private var unheard = false
         private val shade =
             object : AlertPresenter by rig.presenter {
                 override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
                     rig.presenter.show(firing, settings, silent, who, relaxedMin, now)
-                    if (!silent) rang += Rang((rig.elapsed ?: t0) - t0, Headlines.english(firing.kind, firing.treated, firing.escalated))
+                    if (!silent && !unheard) rang += Rang((rig.elapsed ?: t0) - t0, Headlines.english(firing.kind, firing.treated, firing.escalated))
                 }
+
+                override suspend fun prove(due: List<DueRing>) = if (unheard) due.map { Proof(Proof.By.NOBODY, "") } else rig.presenter.prove(due)
             }
         private var runtime = rig.runtime(presenter = shade)
         private var offset = 0L
@@ -88,7 +94,7 @@ class AlertWakeTimelinesTest {
             rig.elapsed = elapsed
         }
 
-        fun ends(s: Long) = runBlocking { (t0 + s).let { at(it + clock.now().epochSecond - (rig.elapsed ?: t0), it, too = true) } }
+        fun ends(s: Long) = if (unheard) Unit else runBlocking { (t0 + s).let { at(it + clock.now().epochSecond - (rig.elapsed ?: t0), it, too = true) } }
 
         override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> =
             runBlocking {
@@ -97,10 +103,29 @@ class AlertWakeTimelinesTest {
                 if (input is AlertInput.Tick && t - elapsed == offset && zoned == rig.zone) return@runBlocking emptyList()
                 offset = t - elapsed
                 zoned = rig.zone
-                if (input is AlertInput.Settings) rig.store.setSettings(input.settings)
-                if (input is AlertInput.Treatments) rig.treatments.value = treatmentsOf(input.doses)
-                // cured here, until #394 is in the rules: what is due this second is looked at whatever came
-                runtime.process(input) + (if (input is AlertInput.Tick) emptyList() else runtime.process(AlertInput.Tick))
+                take(input)
+            }
+
+        private suspend fun take(input: AlertInput): List<AlertEffect> {
+            if (input is AlertInput.Settings) rig.store.setSettings(input.settings)
+            if (input is AlertInput.Treatments) rig.treatments.value = treatmentsOf(input.doses)
+            return runtime.process(input)
+        }
+
+        /** What an [Asleep] phone took by its [look], at that moment and by the clock it had then. Where that one ended half way, this one is off until the next. */
+        fun hears(look: Looked) =
+            runBlocking {
+                val elapsed = t0 + look.moment.elapsed
+                if (unheard) {
+                    clock.instant = Instant.ofEpochSecond(look.moment.t)
+                    rig.elapsed = elapsed
+                } else {
+                    at(look.moment.t, elapsed)
+                }
+                rig.zone = ZoneId.of(look.moment.zone)
+                unheard = !look.done
+                val inputs = look.events.filterIsInstance<WakeEvent.Given>().map { it.input }
+                inputs.ifEmpty { listOf(AlertInput.Tick) }.forEach { take(it) }
             }
 
         override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> =
@@ -131,11 +156,22 @@ class AlertWakeTimelinesTest {
         val two: Boolean = false,
         /** One look in thirty ends between its claim and its end. */
         val crashes: Boolean = false,
+        /** One look in thirty is suspended somewhere, for up to an hour. */
+        val freezes: Boolean = false,
     ) {
         val random = Random(seed)
     }
 
     private class Ended : Exception()
+
+    /** One look of an [Asleep] phone: what it took and when, what it rang itself, and whether it came to its end. */
+    class Looked(
+        val moment: Moment,
+        val events: List<WakeEvent>,
+    ) {
+        val rang = HashSet<String>()
+        var done = false
+    }
 
     class Asleep(
         settings: AlertSettings,
@@ -162,11 +198,40 @@ class AlertWakeTimelinesTest {
                         crashes++
                         throw Ended()
                     }
+                    if (chaos?.freezes == true && chaos.random.nextInt(6 * 30) == 0) {
+                        crashes++
+                        delay(chaos.random.nextLong(1000, 3_600_000))
+                    }
                     if (chaos?.two == true) delay(chaos.random.nextLong(8))
                 },
                 { delay(it) },
             )
-        private val looks = AlertWakes(phone, phone)
+
+        /** Every look that was claimed, in order. */
+        val log = mutableListOf<Looked>()
+
+        /** One look of one process, for the [log]. */
+        private inner class OneLook(
+            private var news: List<WakeEvent>,
+        ) : WakeShelf by phone,
+            WakeDevice by phone {
+            private lateinit var mine: Looked
+
+            override suspend fun put(rev: Long, look: String): WakeShelf.Put =
+                phone.put(rev, look).also {
+                    if (it != WakeShelf.Put.DONE) return@also
+                    mine = Looked(checkNotNull(AlertWakes.decode(look)?.moment), news)
+                    log += mine
+                    news = emptyList()
+                }
+
+            override suspend fun replace(rev: Long, look: String) {
+                phone.replace(rev, look)
+                mine.done = mine == log.last()
+            }
+
+            override suspend fun ring(ring: Ring): Boolean = phone.ring(ring).also { if (it) mine.rang += ring.id }
+        }
 
         init {
             val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, monitoringStartedAt = Instant.ofEpochSecond(t0))
@@ -176,6 +241,9 @@ class AlertWakeTimelinesTest {
         fun rang() = phone.heard.map { Rang(it.s, it.what) }
 
         val byPlan get() = phone.heard.count { it.planned }
+
+        /** Each ring by the second it was for, with how it came to be heard. */
+        internal val heard: List<WakePhone.Heard> get() = phone.heard
 
         private fun look(vararg events: WakeEvent) {
             launch(events.toList())
@@ -197,7 +265,7 @@ class AlertWakeTimelinesTest {
                 delay(late)
                 count++
                 try {
-                    looks.look(events)
+                    OneLook(events).let { AlertWakes(it, it) }.look(events)
                 } catch (_: Ended) {
                     // the process is gone
                 }

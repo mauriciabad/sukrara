@@ -173,9 +173,7 @@ class FollowerTimelinesTest {
 
     @Test fun ownRulesByPushesOnAnIPhone() = compare(mirror = false, Life.PUSHES)
 
-    /**
-     * contracts/alerts/proposals/followers.txt. [AT_FAULT]: what Android does wrong today; when one of them is right, take it out.
-     */
+    /** contracts/alerts/proposals/followers.txt. */
     @Test fun proposals() {
         val file = AlertScenarios.dir().resolveSibling("proposals/followers.txt")
         val wrong =
@@ -187,29 +185,18 @@ class FollowerTimelinesTest {
                     "$life: ${sc.title}"
                 }
             }
-        assertEquals(AT_FAULT, wrong.toSet())
+        assertEquals(emptySet<String>(), wrong.toSet())
     }
 
-    /**
-     * At fault on Android today: the wearer's alert that comes in the second this phone's own No data is due, before its alarm is
-     * through, takes the alarm away, and No data never rings (AlertMachine.handle, `Remote`). When this fails, it is cured.
-     */
+    /** The wearer's own No data comes in the second this phone's is due, before its alarm is through: No data rings all the same (#394). */
     @Test fun theWearersNoDataFirst() {
         val sc = AlertScenarios.load().first { it.title.startsWith("No data after 20 min without a reading, every 60") }
         val wrong = Life.entries.filter { told(sc, mirror = true, it, alarmLate = true).differs(rings = true).isNotEmpty() }
         println("FOLLOWER the wearer's No data first: wrong in $wrong")
-        // a process that starts for the event looks at everything
-        assertEquals(listOf(Life.STAYS), wrong)
+        assertEquals(emptyList<Life>(), wrong)
     }
 
     private companion object {
-        const val OFF_AT_NIGHT = "No data off at night on this phone: the app starts again in the night"
-        const val NIGHT_BEGINS = "No data only at night on this phone: the night begins with the readings gone"
-
-        // the others start anew for the wearer's own No data of that second, and look at everything
-        val AT_FAULT = setOf("STAYS: $OFF_AT_NIGHT", "RESTARTS: $OFF_AT_NIGHT", "ALARM_ONLY: $OFF_AT_NIGHT", "STAYS: $NIGHT_BEGINS")
-
-        const val NO_DATA = "No glucose data"
         const val LATE_S = 15 * 60L + 1
 
         /** What is no ring. */

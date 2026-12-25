@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.alerts
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSource
@@ -101,7 +102,16 @@ class AlertWakeProposalsTest {
 
         fun begin() = look(WakeEvent.Own(settings), state(null))
 
+        /** Two looks at once, one in each process. */
+        private fun together(looks: () -> Unit) {
+            atOnce = true
+            looks()
+            scope.advanceTimeBy(500)
+            atOnce = false
+        }
+
         fun does(event: String) {
+            if (" & " in event) return together { event.split(" & ").forEach(::does) }
             val w = event.split(' ')
             val length = { from: Int -> AlertScenarios.minutes(w.drop(from).joinToString(" ")) }
             when (w[0]) {
@@ -120,11 +130,17 @@ class AlertWakeProposalsTest {
                 "both" -> {
                     pushed = reading(w[1])
                     apps = pushed
-                    atOnce = true
-                    look(state(pushed))
-                    look(state(apps))
-                    scope.advanceTimeBy(500)
-                    atOnce = false
+                    together {
+                        look(state(pushed))
+                        look(state(apps))
+                    }
+                }
+
+                "late" -> {
+                    // the system's own clock is exact, a push never is
+                    scope.advanceTimeBy(10)
+                    phone.settle(before = true)
+                    does(w.drop(1).joinToString(" "))
                 }
 
                 "open" -> {
@@ -181,6 +197,15 @@ class AlertWakeProposalsTest {
                 "pump" -> {
                     val now = phone.now().t
                     look(WakeEvent.Pump(PumpAlarmsNow(now, 3600, listOf(PumpAlarm(AlarmKind.of(w[1])!!, null, now)))))
+                }
+
+                "theirs" -> {
+                    look(WakeEvent.Wearers(w.drop(1).fold(AlertSettings()) { s, kv -> AlertScenarios.set(s, kv) }))
+                }
+
+                "from" -> {
+                    settings = settings.copy(source = if (w[1] == "own") AlertSource.OWN else AlertSource.WEARER)
+                    look(WakeEvent.Own(settings))
                 }
 
                 "clock" -> {
@@ -240,6 +265,17 @@ class AlertWakeProposalsTest {
         }
         return wrong
     }
+
+    /** What is due in the second of a look rings by it, not by a plan that begins in the past; the plan goes on after it. */
+    @Test fun whatIsDueNowRingsNow() =
+        runTest {
+            fun moment(s: Long) = Moment(1_760_000_040 + s, s, "1")
+            val low = WakeEvent.Given(AlertInput.Reading(AlertReading(moment(0).t, 65)))
+            val saved = wake(Saved(), listOf(WakeEvent.Own(AlertSettings(source = AlertSource.OWN)), low), moment(0)).done(taken = 0)
+            val looked = wake(saved, emptyList(), moment(300))
+            assertEquals(listOf(300L), looked.rings.map { it.elapsed })
+            assertEquals(600L, looked.plan.first().elapsed)
+        }
 
     @Test fun proposals() {
         val file = AlertScenarios.dir().resolveSibling("proposals/wake.txt")

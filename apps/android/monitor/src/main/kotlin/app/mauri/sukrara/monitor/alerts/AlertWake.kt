@@ -205,7 +205,6 @@ data class Saved(
     val claimed: Set<String> = emptySet(),
     val claim: Boolean = false,
     val own: String? = null,
-    val wearers: String? = null,
     val carbs: List<Long> = emptyList(),
     val rapid: List<Long> = emptyList(),
     val feed: SavedFeed? = null,
@@ -448,7 +447,6 @@ private class Look(
             highCheckPresenter = screen.check,
             remembered =
                 AlertRuntime.InMemory(
-                    saved.wearers?.let(AlertSettingsCodec::decode),
                     saved.pump?.now,
                     saved.pumpSet?.takeIf { it.pump }?.let { PumpSetNow(it.start) },
                     saved.pumpSet != null,
@@ -471,7 +469,7 @@ private class Look(
         part = Part.NOW
         arrive()
         for (e in events) take(e)
-        // always: the wearer's alert or an answer looks at no rule, and puts the alarm of what is due this very second out of the way
+        // always: nothing may have come, or only what the runtime takes without a look at its rules
         runtime.tick()
         phase()
         val state = state()
@@ -669,7 +667,6 @@ private class Look(
             record = record.value,
             moment = now,
             own = AlertSettingsCodec.encode(own),
-            wearers = m.wearer?.let(AlertSettingsCodec::encode),
             carbs = doses.carbs,
             rapid = doses.rapid,
             feed = feed?.let(::SavedFeed),
