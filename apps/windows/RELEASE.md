@@ -65,15 +65,17 @@ every source the Mac reads, and be woken by it.
 
 ## 3. It installs and updates
 
-- [ ] **The logic's release build** for x64 (and arm64, or x64 emulated there): clean, of the release's commit, with `build.json` and its licences, and
+- [x] **The logic's release build** for x64 (and arm64, or x64 emulated there): clean, of the release's commit, with `build.json` and its licences, and
       proven free of the test's doors. *W.*
-      Written on 2026-12-25: `-Prelease` has no made-up server or world in it, `windows-release.py logic` reads the kind from its code, and GitHub
-      starts it once. Left: its first green run.
+      2026-12-25: `-Prelease` has no made-up server or world in it, `windows-release.py logic` reads the kind from its code, and GitHub starts it
+      once: green in runs 51752218307 (4839060c4) and 51752523070 (0a4a25c8a: clean, Java 21.0.13.1, installers of 152 and 148 MB with it). The release
+      commit's own run does all of it again, and refuses anything else.
 - [ ] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
       file or exported settings; uninstalling leaves the history only if the person wants it kept. *W, L for the logic's half.*
       2026-12-25: in the files of twelve walks (LibreLinkUp, following by invite, made up) no password, token or `nsec` stands anywhere, in any
       encoding; the keys are DPAPI's, and the log has only lines such as `alerts low: rang`. The uninstaller asks *Delete your data too?*: yes and
-      no tried on this PC, no answer in 45 s keeps them. Left: the same look after the walk of the other sources, whose secrets are others.
+      no tried on this PC, no answer in 45 s keeps them. The same look is part of every walk since (`NothingInTheClear`), of all six sources and both ways
+      of following. Left: its first green run.
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
@@ -109,8 +111,9 @@ every source the Mac reads, and be woken by it.
 - [ ] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
       released. No page says *Coming to Windows*. *W.*
 - [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
-- [ ] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
+- [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
+      2026-12-25: all of them, up to 013858203: `git diff origin/next windows-app -- apps/android apps/macos contracts/alerts` is empty.
 - [ ] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
       The first half is written (2026-12-25): the release commit's own run on GitHub builds the files, the owner's Mac fetches, signs and publishes them
       (docs/66 › A release). Left: *R* reads it, a trial of the job with the logic in it, and the merge.

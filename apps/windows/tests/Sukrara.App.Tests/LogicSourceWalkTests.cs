@@ -29,7 +29,7 @@ public sealed partial class LogicSourceWalkTests
             const SourceKind kind = SourceKind.LibreLinkUp;
             Assert.Equal(SourceRefusal.Refused, (await w.Model.SignIn(kind, new(Ana, "wrong"))).Why);
             Assert.False(w.Of(kind)?.SignedIn == true);
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, "right")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, SourceWalk.Password)));
             await w.Does("Choose", w.Model.Choose(kind, null));
             await w.IsRead(kind);
             Assert.Equal(Ana, w.Of(kind)!.Name);
@@ -38,7 +38,7 @@ public sealed partial class LogicSourceWalkTests
             // several share with an account of its own: one is chosen, then the other
             await w.Does("Sign out", w.Model.SignOut(kind));
             await server.Set("people=several");
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, "right")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, SourceWalk.Password)));
             await w.Until("two to choose from", () => w.Of(kind)!.People.Count == 2);
             Assert.Null(w.Of(kind)!.Reads);
             await ChoosesEach(w, kind);
@@ -55,7 +55,7 @@ public sealed partial class LogicSourceWalkTests
         {
             const SourceKind kind = SourceKind.DexcomShare;
             Assert.Equal(SourceRefusal.Refused, (await w.Model.SignIn(kind, new(Ana, "wrong", "ous"))).Why);
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, "right", "ous")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, SourceWalk.Password, "ous")));
             await w.Does("Choose", w.Model.Choose(kind, null));
             await w.IsRead(kind);
             await w.ReadsOnThrough(kind, () => server.Set("read=down&login=down"), () => server.Set("read=ok&login=ok"));
@@ -63,7 +63,7 @@ public sealed partial class LogicSourceWalkTests
             // another account waits until it is said whose it is
             await server.Set("other=222");
             await w.Does("Sign out", w.Model.SignOut(kind));
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, "right", "ous")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, SourceWalk.Password, "ous")));
             await w.Until("it waits", () => w.Of(kind)!.Waits is { Other: true });
             Assert.NotEqual(222, w.Model.NewestReading?.Mgdl);
             await w.Does("Someone else's", w.Model.Pick(kind, w.Of(kind)!.Waits!.Id, false));
@@ -81,7 +81,7 @@ public sealed partial class LogicSourceWalkTests
         await SourceWalk.Over(new() { ["NIGHTSCOUT"] = server.At() }, async w =>
         {
             const SourceKind kind = SourceKind.Nightscout;
-            const string token = "sukrara-0123456789abcdef";
+            const string token = SourceWalk.Token;
             Assert.Equal(SourceRefusal.Refused, (await w.Model.UseSite(kind, "https://loop.example.com", "wrong", true, null)).Why);
             await w.Does("Connect", w.Model.UseSite(kind, "https://loop.example.com", token, true, null));
             await w.Does("Choose", w.Model.Choose(kind, null));
@@ -136,13 +136,13 @@ public sealed partial class LogicSourceWalkTests
         await SourceWalk.Over(new() { ["LIBRELINKUP"] = glucose.At(), ["EASYVIEW"] = server.At() }, async w =>
         {
             AccountKind kind = PumpSystem.Medtrum;
-            await w.Does("Sign in", w.Model.SignIn(SourceKind.LibreLinkUp, new(Ana, "right")));
+            await w.Does("Sign in", w.Model.SignIn(SourceKind.LibreLinkUp, new(Ana, SourceWalk.Password)));
             await w.Does("Choose", w.Model.Choose(SourceKind.LibreLinkUp, null));
             await w.IsRead(SourceKind.LibreLinkUp);
             w.Model.Settings.Set(PumpSystem.Medtrum.RawValue, WindowsSettings.SourcePump);
             Assert.Equal(SourceRefusal.Refused, (await w.Model.SignIn(kind, new(Ana, "wrong", "eu"))).Why);
             await server.Set("people=several");
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, "right", "eu")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, SourceWalk.Password, "eu")));
             await w.Until("whose pump to read", () => w.Of(kind)!.People.Count > 1);
             await w.Does("Lucía", w.Model.Pick(kind, w.Of(kind)!.People.First(p => p.Name.StartsWith("Luc", StringComparison.Ordinal)).Id, null));
             // beside a glucose that doesn't name her, it doesn't show until it is said once whose it is
@@ -302,7 +302,7 @@ public sealed partial class LogicSourceWalkTests
         await SourceWalk.Over(new() { ["DEXCOM"] = server.At() }, async w =>
         {
             const SourceKind kind = SourceKind.DexcomShare;
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, "right", "ous")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, SourceWalk.Password, "ous")));
             await w.Does("Choose", w.Model.Choose(kind, null));
             await w.IsRead(kind);
 
@@ -335,7 +335,7 @@ public sealed partial class LogicSourceWalkTests
 
             // a history that is kept apart is deleted for good
             await w.Does("Sign out", w.Model.SignOut(kind));
-            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, "right", "ous")));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, SourceWalk.Password, "ous")));
             await w.Until("it waits", () => w.Of(kind)!.Waits != null);
             await w.Does("Someone else's", w.Model.Pick(kind, w.Of(kind)!.Waits!.Id, false));
             await w.Until("hers kept apart", () => w.Model.Kept.Count == 1);
@@ -380,7 +380,7 @@ public sealed partial class LogicSourceWalkTests
         Assert.StartsWith(server.At(), page!.Url);
         using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         var form = Hidden().Matches(await browser.GetStringAsync(page.Url)).ToDictionary(m => m.Groups[1].Value, m => WebUtility.HtmlDecode(m.Groups[2].Value));
-        (form["username"], form["password"]) = (who, "made-up");
+        (form["username"], form["password"]) = (who, SourceWalk.Password);
         using var ends = await browser.PostAsync($"{server.At()}/u/login", new FormUrlEncodedContent(form));
         var at = ends.Headers.Location!.OriginalString;
         Assert.StartsWith(page.Redirect, at);

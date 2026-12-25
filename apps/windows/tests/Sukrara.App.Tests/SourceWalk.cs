@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using Sukrara.Core;
 using Sukrara.Testing;
 
@@ -246,14 +247,18 @@ sealed class SourceWalk
     public static async Task Over(Dictionary<string, string> servers, BluetoothPhones? near, Func<SourceWalk, Task> test)
     {
         var walk = new SourceWalk(servers, near);
+        var ended = false;
         try
         {
             await walk.Begins();
             await test(walk);
+            await walk.Ends();
+            ended = true;
+            walk.NothingInTheClear();
         }
         finally
         {
-            await walk.Ends();
+            if (!ended) await walk.Ends();
             try { Directory.Delete(walk.folder, recursive: true); }
             // the process that has just ended may hold a file for a moment: the temporary folder is Windows' to empty
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -285,6 +290,28 @@ sealed class SourceWalk
     {
         Model.SessionEnds();
         return Task.Delay(2_000);
+    }
+
+    /// <summary>The password every made-up account is signed in to with, and the token of the made-up sites.</summary>
+    public const string Password = "made-up-Pa55word-7431", Token = "sukrara-7431fedcba987654";
+
+    /// <summary>Nothing that opens an account stands anywhere on the disk as it is, and the log names nobody: the password, a site's token,
+    /// what CareLink gave to stay signed in, a session, a share's own key.</summary>
+    void NothingInTheClear()
+    {
+        string[] secrets = [Password, Token, "SYNTHETIC-refresh-", "SYNTHETIC-access-", "session=", "nsec1"];
+        var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories);
+        Assert.Contains(files, f => new FileInfo(f).Length > 0);
+        foreach (var file in files)
+        {
+            var bytes = File.ReadAllBytes(file).AsSpan();
+            foreach (var secret in secrets)
+                foreach (var way in (byte[][])[
+                    Encoding.UTF8.GetBytes(secret), Encoding.Unicode.GetBytes(secret), Encoding.ASCII.GetBytes(Convert.ToBase64String(Encoding.UTF8.GetBytes(secret))[..^4])])
+                    Assert.False(bytes.IndexOf(way) >= 0, $"{secret} is in {Path.GetRelativePath(folder, file)}");
+            if (file.Contains($"{Path.DirectorySeparatorChar}diag", StringComparison.Ordinal))
+                Assert.False(bytes.IndexOf("example.com"u8) >= 0, $"an account or a site is named in {Path.GetRelativePath(folder, file)}");
+        }
     }
 
     /// <summary>Sukrara ends and is opened again, over what it kept.</summary>
