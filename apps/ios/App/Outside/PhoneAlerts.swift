@@ -53,12 +53,6 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         alerts.plansAhead = true
         early.forEach { $0(alerts) }
         early = []
-        // the clock was changed, or another time zone
-        for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                Task { @MainActor in PhoneAlerts.shared.alerts?.tick() }
-            }
-        }
     }
 
     /// When all that was asked of iOS is done: a wake in the background may end.

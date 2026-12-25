@@ -8,11 +8,6 @@ import SukraraCore
 
 // Each goes as soon as the part it stands for is joined.
 
-/// The Mac's, out of a file that needs AppKit.
-enum TimeSensitive: Equatable {
-    case on, turnedOff, unavailable
-    init(setting: UNNotificationSetting, entitled: Bool, permission: NotificationPermission) { self = .unavailable }
-}
 
 /// Rings nothing.
 final class SilentNotifier: AlertNotifying {

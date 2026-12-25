@@ -41,7 +41,9 @@ nonisolated struct LiveFiles: Sendable {
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
     func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }
-    func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> { JSONFileStore(url: file("look.json"), clock: clock) }
+    func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
+        JSONFileStore(url: file("look.json"), clock: clock)
+    }
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).
     static func folderName(_ history: String) -> String {
@@ -61,7 +63,8 @@ nonisolated struct LiveFiles: Sendable {
             #if os(iOS)
                 // what is written in a folder gets its protection
                 try? fm.setAttributes(
-                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path)
+                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path
+                )
             #endif
         }
     }

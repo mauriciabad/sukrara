@@ -75,6 +75,9 @@ final class AppModel {
     /// The last change whose *Undo* line has left: a shake still takes it back.
     private(set) var past: LogChange?
 
+    /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
+    var answersAlert: TreatmentKind?
+
     @ObservationIgnored private let logic: any Logic
     @ObservationIgnored private let device: any Phone
     @ObservationIgnored private let clock: () -> Date

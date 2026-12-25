@@ -16,14 +16,46 @@ final class Live {
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
         if files.isLocked { exit(0) }
-        logic = LiveLogic(desk: NoDesk(), files: files, notifier: SilentNotifier(), outside: nil)
-        model = AppModel(logic: logic, phone: UnconnectedPhone())
+        logic = Self.ringing(desk: NoDesk(), files: files, outside: nil)
+        model = AppModel(logic: logic, phone: ThisPhone())
+        Self.connect(logic, model)
+        BackgroundLook.start { [logic] in await logic.wake() }
+    }
+
+    /// The hub whose alerts ring on this iPhone.
+    private static func ringing(desk: any Desk, files: LiveFiles, outside: (any Outside)?) -> LiveLogic {
+        weak var made: LiveLogic?
+        let kept = files.loadAlertSettings()
+        let notifier = PhoneAlerts.shared.start(
+            paths: files.paths, clock: PhoneClock(), unit: { made?.look.unit ?? LookFacts().unit },
+            settings: { made?.alerts.ringSettings ?? kept })
+        let logic = LiveLogic(desk: desk, files: files, notifier: notifier, outside: outside)
+        made = logic
+        return logic
+    }
+
+    /// The alerts' answers reach the rules, and *Treatment* on one of them opens the form.
+    private static func connect(_ logic: LiveLogic, _ model: AppModel) {
+        logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
+        logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
+        PhoneAlerts.shared.answers(to: logic.alerts)
     }
 
     #if DEBUG
         /// `-example live`: made-up glucose through the real hub, in files of its own.
         static func example(every seconds: Double) -> AppModel {
             let home = URL.temporaryDirectory.appending(path: "example", directoryHint: .isDirectory)
+            #if targetEnvironment(simulator)
+                // `-rings 1`: to try the alerts themselves, never on a person's iPhone
+                if UserDefaults.standard.bool(forKey: "rings") {
+                    let logic = ringing(
+                        desk: ExampleDesk(every: seconds), files: LiveFiles(paths: SukraraPaths(home: home)),
+                        outside: nil)
+                    let model = AppModel(logic: logic, phone: ThisPhone())
+                    connect(logic, model)
+                    return model
+                }
+            #endif
             let logic = LiveLogic(
                 desk: ExampleDesk(every: seconds), files: LiveFiles(paths: SukraraPaths(home: home)),
                 notifier: SilentNotifier(), outside: nil)

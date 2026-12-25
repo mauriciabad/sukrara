@@ -53,9 +53,8 @@ final class AlertController {
 
     @ObservationIgnored private(set) var engine: AlertEngine
     @ObservationIgnored private var mirror = AlertMirror()
-    /// This is the phone of the person whose glucose it is (`AlertContext.wearersOwn`; never a Mac); read by
-    /// `resetMonitoring`, which every change of person goes through.
-    @ObservationIgnored var wearersOwn: Bool
+    /// This is the phone of the person whose glucose it is (`AlertContext.wearersOwn`; never a Mac).
+    @ObservationIgnored private(set) var wearersOwn: Bool
     @ObservationIgnored private let clock: any TimeSource
     @ObservationIgnored private let store: any AlertStateStoring
     @ObservationIgnored private let notifier: any AlertNotifying
@@ -183,6 +182,14 @@ final class AlertController {
         var s = engine.settings
         if followsSomeoneElse || (!s.rings.isEmpty && !ringsHold(s)) { s.rings = [] }
         return s
+    }
+
+    /// Whether this is now the phone of the person whose glucose it is.
+    func setWearersOwn(_ on: Bool) {
+        guard on != wearersOwn else { return }
+        wearersOwn = on
+        engine.setWearersOwn(on)
+        handle(.tick)
     }
 
     /// Whether the glucose this Mac alerts on is someone else's now: the alerts ring as the rules decide and the

@@ -54,6 +54,11 @@ struct HomeView: View {
         }
         .modifier(ShakeToUndo())
         .task { if let first { job = first } }
+        .onChange(of: model.answersAlert, initial: true) {
+            guard let kind = model.answersAlert else { return }
+            model.answersAlert = nil
+            job = .add(focus: kind == .carbs ? .carbs : .rapid)
+        }
         .sheet(item: $job) { job in
             TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }

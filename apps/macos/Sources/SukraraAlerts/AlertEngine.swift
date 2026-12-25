@@ -151,6 +151,8 @@ public struct AlertEngine: Sendable {
     }
 
     public var settings: AlertSettings { context.settings }
+    /// Whether this is the phone of the person whose glucose it is (`AlertContext.wearersOwn`); judged with the next input.
+    public mutating func setWearersOwn(_ on: Bool) { context.wearersOwn = on }
     /// The rules in force at the moment being handled: the night set inside its window (SPEC §1 "Night alerts").
     var inForce = AlertSettings()
 

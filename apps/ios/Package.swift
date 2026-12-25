@@ -23,7 +23,7 @@ let package = Package(
                 .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
                 .product(name: "SukraraGraph", package: "macos"), .product(name: "SukraraShare", package: "macos"),
             ],
-            path: "App", sources: ["Model", "Live", "Mac", "Debug/DebugScene.swift", "Debug/ScriptedLogic.swift", "Debug/ExampleDesk.swift"],
+            path: "App", sources: ["Model", "Live", "Mac", "Outside/PhoneCenter.swift", "Debug/DebugScene.swift", "Debug/ScriptedLogic.swift", "Debug/ExampleDesk.swift"],
             swiftSettings: mainActorByDefault),
         .testTarget(
             name: "PhoneModelTests",

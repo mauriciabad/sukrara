@@ -59,6 +59,9 @@
         /// Up and down between 62 and 218 in three hours.
         private func reading(at t: Date) -> Reading {
             let wave = sin(t.timeIntervalSince1970 / 10_800 * 2 * .pi) + 0.25 * sin(t.timeIntervalSince1970 / 2_900)
+            // `-value 50`: always that
+            let fixed = UserDefaults.standard.integer(forKey: "value")
+            if fixed > 0 { return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: fixed) }
             return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: Int(135 + 66 * wave))
         }
 
