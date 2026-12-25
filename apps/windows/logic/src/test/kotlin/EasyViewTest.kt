@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
@@ -128,7 +129,11 @@ class EasyViewTest {
                 assertNull(p.units)
                 assertNull(rows(p, 70002))
                 assertEquals("false", p.question()!!.text("said"))
+                // the account answers, and nothing is about to come: not *Connecting* for good, nor the time of what isn't asked for
+                assertEquals("live" to null, p.account().let { it.state to it.last })
             }
+            again()
+            LogicHere(dir, llu, ev).use { p -> p.until("the account answers") { p.account().state == "live" } }
         }
 
     /** Nobody's glucose: nothing to be the same person as. */
@@ -183,6 +188,35 @@ class EasyViewTest {
                 watch.cancel()
                 assertEquals(emptyList<Double>(), mixed)
                 assertEquals(emptyList<ToWindow>(), mixedInAWindow(p.said))
+            }
+        }
+
+    /**
+     * Bea joined to Ana by mistake (*Same person*), then parted from her: whose pump it is was said of the two as one, so it counts beside
+     * neither, whoever is read first.
+     */
+    @Test fun joinedByMistake() =
+        with { llu, ev ->
+            LogicHere(dir, llu, ev).use { p ->
+                fun reads(
+                    patient: String,
+                    same: Boolean,
+                ) = assertNull(p.ask { Patient(it, "libreLinkUp", patient, same, p.history) })
+
+                fun asksAnew(whom: String) {
+                    p.until("$whom's pump is asked about anew") { p.question()?.let { it.text("shown") != null && it.text("said") == null } == true }
+                    Thread.sleep(1_500)
+                    assertNull("another's insulin beside $whom", p.units)
+                    assertNull(p.question()!!.text("said"))
+                }
+                p.lucias()
+                llu.two = true
+                reads(FakeLibreLinkUp.BEA, same = true)
+                p.until("her insulin") { p.units == LUCIAS }
+                reads(FakeLibreLinkUp.PATIENT, same = false)
+                asksAnew("Ana")
+                reads(FakeLibreLinkUp.BEA, same = false)
+                asksAnew("Bea")
             }
         }
 
@@ -514,6 +548,84 @@ class EasyViewTest {
             }
         }
 
+    /** What is kept of the account can't be read for a moment, its file or its key, while a sign-in is taken back: the account is as before. */
+    @Test fun aSignInCalledOffOverOneThatCantBeRead() =
+        with { llu, ev ->
+            LogicHere(dir, llu, ev).use { p ->
+                assertNull(p.signIn())
+                for (file in listOf(secret, File(dir, "keys/sukrara.${EasyViewPump.NAME}.key"))) {
+                    val aside = File(dir, "aside")
+                    // what is no file fails as one that another program holds
+                    assertTrue(file.renameTo(aside) && file.mkdir())
+                    ev.slow = 20_000
+                    val other = p.send { SignIn(it, "medtrum", "other@example.com", FakeEasyView.PASSWORD, "eu") }
+                    Thread.sleep(1_000)
+                    assertTrue(file.delete() && aside.renameTo(file))
+                    assertNull(p.ask { CancelSignIn(it, "medtrum") })
+                    assertEquals("cancelled", p.answer(other))
+                    ev.slow = 0
+                    assertTrue("${file.name}: a good account was deleted", secret.exists())
+                }
+            }
+            again()
+            LogicHere(dir, llu, ev).use { p -> assertEquals(ME to null, p.account().let { it.account to it.trouble }) }
+        }
+
+    /**
+     * EasyView asked to wait: nothing asks it again before, not as another person's glucose is read and hers again, nor after a start. Who
+     * signs in does.
+     */
+    @Test fun askedToWait() =
+        with { llu, ev ->
+            fun calls() = ev.asked.get() + ev.logins.get()
+            LogicHere(dir, llu, ev).use { p ->
+                p.lucias()
+                ev.code = 429
+                assertNull(p.ask { Retry(it, "medtrum") })
+                p.until("asked to wait") { p.account().state == "rateLimited" }
+                ev.code = 0
+                val asked = calls()
+                llu.two = true
+                for (patient in listOf(FakeLibreLinkUp.BEA, FakeLibreLinkUp.PATIENT)) {
+                    assertNull(p.ask { Patient(it, "libreLinkUp", patient, history = p.history) })
+                }
+                p.until("her pump again") { p.logic.pumpHub.state.value.source != null }
+                Thread.sleep(2_000)
+                assertEquals("asked before its time", asked, calls())
+                assertEquals("rateLimited", p.account().state)
+            }
+            val asked = calls()
+            again()
+            LogicHere(dir, llu, ev).use { p ->
+                p.until("it waits still") { p.account().state == "rateLimited" }
+                assertEquals("rateLimited", p.ask { Retry(it, "medtrum") })
+                Thread.sleep(1_000)
+                assertEquals("asked before its time after a start", asked, calls())
+                assertNull(p.signIn())
+                assertTrue(calls() > asked)
+            }
+            // the PC's clock was put back: nobody waits for it to come round
+            assertEquals(listOf(600L, 1L, 0L, 0L), listOf(1_000L, 1_599L, 1_600L, 999L).map(AskedToWait(1_000, 600)::left))
+        }
+
+    /** Nothing that a person does about an alert waits for what was asked of a source, or about one, before it. */
+    @Test fun aMuteWaitsForNobody() =
+        with { llu, ev ->
+            LogicHere(dir, llu, ev).use { p ->
+                p.lucias()
+                val q = p.question()!!
+                // as while another person's readings take the place of hers, which the answer about the pump waits for
+                p.logic.changing.update { it + 1 }
+                val t = System.nanoTime()
+                val before = p.send { PumpIs(it, q, true) }
+                assertNull(p.ask { Mute(it, "high", 30) })
+                assertTrue("it waited", System.nanoTime() - t < 3_000_000_000)
+                assertTrue("nothing was there to wait for", p.said.none { it is Ok && it.q == before || it is Failed && it.q == before })
+                p.logic.changing.update { it - 1 }
+                assertNull(p.answer(before))
+            }
+        }
+
     /** The password was changed at EasyView: its pump leaves the card, and nothing tries the old one again, not after a start either. */
     @Test fun thePasswordRefusedLater() =
         with { llu, ev ->
@@ -551,9 +663,45 @@ class EasyViewTest {
             }
         }
 
+    /** The pump chosen on this PC; null = not answered. */
+    private fun uses(pump: String?) = JsonObject(mapOf("source.pump" to JsonPrimitive(pump)))
+
+    /**
+     * A pump may be correcting a high by itself: while one is used that nothing is heard of, the window is told so in the same message that
+     * has nothing of it (contracts/alerts/SPEC.md §2: no *Take insulin* then, a dose on top would be a double one). Never beside a pen.
+     */
+    @Test fun aPumpNothingIsHeardOf() =
+        with { llu, ev ->
+            LogicHere(dir, llu, ev).use { p ->
+                fun unheard(
+                    why: String,
+                    want: Boolean,
+                ) = p.until("$why: $want") { p.last<Pump>().unheard == want }
+                p.readsAna()
+                assertFalse("a pen", p.last<Pump>().unheard)
+                assertNull(p.ask { SetSettings(it, uses("medtrum")) })
+                unheard("chosen, nobody signed in", true)
+                val from = p.said.size
+                assertNull(p.signIn())
+                assertTrue("nobody said whose it is", p.last<Pump>().unheard)
+                assertNull(p.itIs(true))
+                p.until("her insulin") { p.last<Pump>().status != null }
+                assertFalse("it is heard", p.last<Pump>().unheard)
+                assertNull(p.itIs(false))
+                p.until("off the card") { p.last<Pump>().status == null }
+                assertTrue("someone else's", p.last<Pump>().unheard)
+                assertEquals(emptyList<Pump>(), p.said.drop(from).filterIsInstance<Pump>().filter { (it.status == null) != it.unheard })
+                assertNull(p.ask { SetSettings(it, uses("none")) })
+                unheard("no pump", false)
+                assertNull(p.ask { SetSettings(it, uses(null)) })
+                unheard("signed in, and no pump chosen", true)
+                assertNull(p.ask { SignOut(it, "medtrum") })
+                unheard("signed out", false)
+            }
+        }
+
     @Test fun anotherPumpInUse() =
         with { llu, ev ->
-            fun uses(pump: String) = JsonObject(mapOf("source.pump" to JsonPrimitive(pump)))
             LogicHere(dir, llu, ev).use { p ->
                 p.lucias()
                 assertNull(p.ask { SetSettings(it, uses("none")) })

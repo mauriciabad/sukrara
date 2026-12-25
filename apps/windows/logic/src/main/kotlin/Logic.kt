@@ -4,6 +4,8 @@
 package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.FollowerSettingsBridge
+import app.mauri.sukrara.PumpSigns
+import app.mauri.sukrara.PumpUnheard
 import app.mauri.sukrara.SourceRecord
 import app.mauri.sukrara.SourceStore
 import app.mauri.sukrara.alerts.AlertEvent
@@ -16,6 +18,7 @@ import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.LinkUpdate
@@ -33,7 +36,9 @@ import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
+import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
@@ -210,6 +215,7 @@ class Logic(
             moment::elapsedMs,
             pumpHub,
             given.flow(GraphSettings.Pump.System).map { it.isEmpty() || it == PumpSystem.Medtrum.id }.distinctUntilChanged(),
+            flow { emitAll(pumpWhose.others) },
         ) { log("easyview", it) }
     }
 
@@ -353,6 +359,25 @@ class Logic(
 
     /** The pump an account of its own reads (*Is this Ana's pump?*, contracts/sources/flow.json); null = none. It is answered with `pumpIs`. */
     val accountPump: Flow<JsonObject?> by lazy { pumpWhose.says(flow { emitAll(hub.state) }.map { it.name }.distinctUntilChanged()) }
+
+    /**
+     * The pump on the card, and whether one is used, or may be, that nothing is heard of ([Pump.unheard], Android's rule: [PumpUnheard]):
+     * both of one moment, for a pump that leaves the card takes the reason not to say *Take insulin* with it.
+     */
+    val pump: Flow<ToWindow> by lazy {
+        val month = flow { emitAll(data.treatments.since(clock.now() - Duration.ofSeconds(SetCare.RECENT_S))) }.keptReading("treatments") { emptyList() }
+        val said = combine(given.flow(GraphSettings.Pump.System), MySetsSetting.flow(given), ::Pair)
+        combine(said, easyView.view.map { it.signedIn }.distinctUntilChanged(), spec, pumpHub.state, month) { (chosen, mine), account, s, read, log ->
+            val signs =
+                PumpSigns(
+                    miniMed = s?.kind == SourceKind.MiniMed,
+                    medtrum = account,
+                    heard = read.status != null || read.withheld.isNotEmpty(),
+                    sets = mine.sets.isNotEmpty() || PumpCard.siteEntries(log).any { !it.deleted },
+                )
+            pumpOf(read, PumpUnheard.of(PumpSystem.inUse(chosen, s?.kind, read.source?.id), signs.takeIf { it.counts(chosen, s) }, s, read, log))
+        }
+    }
 
     /** The dates of the sensor that is read, as its source says them; null = none known. */
     val sensorDates: Flow<SensorDates?> by lazy {
@@ -537,7 +562,7 @@ class Logic(
         source.heal()
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
-        easyView.load()
+        easyView.open()
         follower.engine.load()
         step("readings")
         hub.start()

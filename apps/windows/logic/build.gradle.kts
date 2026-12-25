@@ -56,8 +56,8 @@ val picked =
         "core/designsystem" to listOf("designsystem/source/WhosePumpState.kt", "designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
         "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt", "feature/settings/source/SourceNow.kt"),
         // who may write what
-        "feature/treatments" to listOf("feature/treatments/TreatmentLog.kt", "feature/treatments/TreatmentSync.kt", "feature/treatments/TreatmentForm.kt"),
-        "app" to listOf("SourceRecord.kt", "FollowerSettingsBridge.kt"),
+        "feature/treatments" to listOf("feature/treatments/TreatmentLog.kt", "feature/treatments/TreatmentSync.kt", "feature/treatments/TreatmentForm.kt", "feature/treatments/SetCare.kt"),
+        "app" to listOf("SourceRecord.kt", "FollowerSettingsBridge.kt", "PumpSigns.kt", "PumpUnheard.kt"),
     )
 val picks = picked.map { (m, files) -> module(m) to files.map { Regex(it.replace(".", "\\.").replace("*", "[^/]*")) } }
 

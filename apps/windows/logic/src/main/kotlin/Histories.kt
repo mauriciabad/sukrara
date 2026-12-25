@@ -67,15 +67,11 @@ data class HistoryIndex(
         same: Boolean?,
         record: String,
     ): HistoryIndex {
-        val known = shown[whom.key]
-        val id =
-            when {
-                same == true && person.isNotEmpty() && record == person -> person
-                // the same person until now, and somebody said that they aren't
-                same == false && known == person -> null
-                else -> known
-            } ?: UUID.randomUUID().toString()
-        return copy(shown = shown + (whom.key to id), person = id)
+        // one person until now, and somebody said that they aren't: whose of them what was said is about nobody knows, so the id is nobody's
+        val apart = same == false && person.isNotEmpty() && shown[whom.key] == person
+        val left = if (apart) shown.filterValues { it != person } else shown
+        val id = person.takeIf { same == true && it.isNotEmpty() && record == it } ?: left[whom.key] ?: UUID.randomUUID().toString()
+        return copy(shown = left + (whom.key to id), person = id)
     }
 
     /** Whose history is here, or what is read, is changing: what was said of it for a follow that waits holds no more. */

@@ -62,7 +62,7 @@ class States(
     private val all =
         listOf(
             // first: another person's glucose and readings never go out beside a pump that has just left
-            logic.pumpHub.state.map(::pumpOf),
+            logic.pump,
             combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, logic.easyView.setUp, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },

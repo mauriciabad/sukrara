@@ -23,6 +23,8 @@ import app.mauri.sukrara.monitor.hub.PumpHubImpl
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -38,10 +40,26 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import okhttp3.Dispatcher
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** EasyView asked to wait: when ([at], epoch s) and for how long ([forS]); 0 = it didn't. */
+@Serializable
+data class AskedToWait(
+    val at: Long = 0,
+    val forS: Long = 0,
+) {
+    /** What is left of it (s); a clock put back to before it was asked keeps nobody waiting. */
+    fun left(now: Long): Long = if (now in at until at + forS) at + forS - now else 0
+}
 
 /**
  * EasyView's account (docs/67 "The sources", `pumps`): Android's [EasyViewPump] behind the window's questions. The pump it reads feeds
@@ -53,23 +71,76 @@ class EasyViewAccount(
     /** Tests: an EasyView of this machine instead of Medtrum's (scheme, host). */
     server: Pair<String, String>?,
     private val network: HostNetwork,
-    clock: Clock,
+    private val clock: Clock,
     io: CoroutineDispatcher,
     elapsed: () -> Long,
     private val hub: PumpHubImpl,
     /** A Medtrum is the pump in use, or none was chosen. */
     private val used: Flow<Boolean>,
+    /** Somebody said that the pump it reads is someone else's than whose glucose shows ([PumpWhose.others]): it isn't asked for. */
+    others: Flow<Boolean>,
     private val log: (String) -> Unit,
 ) {
+    /** What runs now is a sign-in: what it writes and what it asks are the person's doing. */
+    private val signing: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+
+    /** A sign-in put its account in the place of the one that was kept ([asIs]). */
+    @Volatile private var put = false
+
     /** What a sign-out leaves in the account's place; null = nothing ([asIs]). */
     @Volatile private var instead: ByteArray? = null
     private val secure =
         object : SecureStore by data.secureStore {
+            // called off or not, it is on the disk when `put` says so, and only then
+            override suspend fun write(
+                name: String,
+                bytes: ByteArray,
+            ): Unit = withContext(NonCancellable) {
+                data.secureStore.write(name, bytes)
+                if (signing.get()) put = true
+            }
+
             override suspend fun delete(name: String) = instead?.let { data.secureStore.write(name, it) } ?: data.secureStore.delete(name)
         }
 
-    /** Its calls are its own: what the person does never waits for one that EasyView doesn't answer ([stop]). */
-    private val http = data.http.newBuilder().dispatcher(Dispatcher()).build()
+    /** Kept through a start: also whose pump is read may change meanwhile. */
+    private val waits = data.typedStore("easyview-wait", AskedToWait.serializer(), AskedToWait(), AskedToWait())
+    private val wait = MutableStateFlow(AskedToWait())
+
+    /**
+     * Its calls are its own: what the person does never waits for one that EasyView doesn't answer ([stop]). While EasyView asked to wait
+     * none goes out, whoever asks and however often [pump] starts again: each has the same answer, with what is left of it. Only a person
+     * who signs in is let through.
+     */
+    private val http =
+        data.http
+            .newBuilder()
+            .dispatcher(Dispatcher())
+            .addInterceptor { chain ->
+                val left = if (signing.get()) 0L else wait.value.left(now())
+                if (left > 0) waitStill(chain.request(), left) else chain.proceed(chain.request()).also { wait.value = askedBy(it) }
+            }.build()
+
+    private fun now() = clock.now().epochSecond
+
+    private fun askedBy(r: Response): AskedToWait {
+        if (r.code != TOO_MANY) return AskedToWait()
+        return AskedToWait(now(), EasyViewPoll.wait("rateLimited", 0, r.header(RETRY_AFTER)?.trim()?.toLongOrNull()) ?: EasyViewPoll.RATE_LIMITED_MIN_S)
+    }
+
+    private fun waitStill(
+        request: Request,
+        s: Long,
+    ): Response =
+        Response
+            .Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(TOO_MANY)
+            .message("asked to wait")
+            .header(RETRY_AFTER, "$s")
+            .body("".toResponseBody())
+            .build()
 
     /** Its waits too: after a sleep the rules never wait for a pump (it is asked within half a minute, by the clock). */
     private val wakes = Wakes.none(elapsed)
@@ -98,7 +169,7 @@ class EasyViewAccount(
     private val before = MutableStateFlow<Pair<String?, Long?>>(null to null)
 
     /** As `sources` says it. */
-    val setUp: Flow<SourceSetUp> = combine(pump.view, before, trouble, ::says).distinctUntilChanged()
+    val setUp: Flow<SourceSetUp> = combine(pump.view, before, trouble, others, ::says).distinctUntilChanged()
 
     // region what this PC keeps
 
@@ -116,6 +187,12 @@ class EasyViewAccount(
             Kept(null, UNREADABLE)
         }
 
+    /** Once, before anything is asked. */
+    suspend fun open() {
+        wait.value = waits.data.first()
+        load()
+    }
+
     /** Reads who is signed in; no network. */
     suspend fun load() {
         pump.load()
@@ -126,14 +203,18 @@ class EasyViewAccount(
             }
     }
 
-    /** The account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
+    /**
+     * The account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. One that couldn't be read for a moment is
+     * there still, and good, unless the sign-in took its place.
+     */
     suspend fun asIs(): suspend () -> Unit {
         val was = kept()
+        put = false
         return {
             stop()
             turn.withLock {
-                val now = kept()
-                if (was.trouble != now.trouble || !was.bytes.contentEquals(now.bytes)) {
+                if (put) {
+                    put = false
                     // in the turn of its calls, and in one step on the disk: none of them brings back the one called off
                     instead = was.bytes
                     try {
@@ -167,7 +248,8 @@ class EasyViewAccount(
     ): String? {
         stop()
         return turn.withLock {
-            when (calledOff { pump.signIn(email, password, region?.takeIf { it in EasyView.HOSTS } ?: EasyView.DEFAULT_SERVER) }) {
+            val server = region?.takeIf { it in EasyView.HOSTS } ?: EasyView.DEFAULT_SERVER
+            when (calledOff { withContext(signing.asContextElement(true)) { pump.signIn(email, password, server) } }) {
                 EvSignIn.Done -> null.also { trouble.value = null }
                 EvSignIn.Refused -> "refused"
                 EvSignIn.RateLimited -> "rateLimited"
@@ -252,6 +334,7 @@ class EasyViewAccount(
         scope.keep("easyview pump") { feed() }
         scope.keep("easyview names") { names() }
         scope.keep("easyview account") { readable() }
+        scope.keep("easyview wait") { wait.collect { w -> waits.update { w } } }
         scope.keep("easyview last") { pump.view.distinctUntilChangedBy { it.pump }.collect { before.value = it.pump to it.newest } }
         scope.keep("easyview log") { pump.view.map { it.health }.distinctUntilChanged().collect { log(it.name) } }
         scope.keep("easyview network") { network.back.collect { if (network.online() && pump.view.value.health in SILENT) pump.retry() } }
@@ -294,8 +377,7 @@ class EasyViewAccount(
     private fun waitS(failures: Int): Long =
         when (pump.view.value.health) {
             OnlineHealth.NotShared -> EasyViewPoll.NOT_SHARED_S
-            // for how long it asked isn't told here: longer than any seen
-            OnlineHealth.RateLimited -> LIMITED_S
+            OnlineHealth.RateLimited -> wait.value.left(now()).coerceAtLeast(1)
             else -> EasyViewPoll.wait("network", failures, null) ?: EasyViewPoll.EVERY_S
         }
 
@@ -320,7 +402,8 @@ class EasyViewAccount(
         private val SILENT = setOf(OnlineHealth.Offline, OnlineHealth.Unreachable)
         private const val AGAIN_MS = 60_000L
         private const val OFF_MS = 5_000L
-        private const val LIMITED_S = 3_600L
+        private const val TOO_MANY = 429
+        private const val RETRY_AFTER = "Retry-After"
 
         /** [m] is about this account. */
         fun isOf(m: Question): Boolean =
@@ -337,19 +420,20 @@ class EasyViewAccount(
             v: EasyViewView,
             before: Pair<String?, Long?>,
             trouble: String?,
+            others: Boolean,
         ): SourceSetUp {
             if (v.email.isEmpty()) return SourceSetUp(kind = KIND, trouble = trouble)
             val listed = v.people.any { it.uid == v.uid }
             // someone's pump alone is offered; who is read stands there too
             val people = v.people.filter { it.pump || it.uid == v.uid }.map { Someone(it.uid, it.name) }
-            val last = v.newest?.takeIf { !v.noPump && before.first == v.pump && before.second != it }
+            val last = v.newest?.takeIf { !others && !v.noPump && before.first == v.pump && before.second != it }
             return SourceSetUp(
                 kind = KIND,
                 account = v.email,
                 state =
                     when {
-                        // their pump isn't read until somebody says whose it is: nothing is known to be wrong
-                        v.health == OnlineHealth.Live && last == null && !v.noPump -> OnlineHealth.Connecting
+                        // their pump isn't read until somebody says whose it is: nothing is known to be wrong. Someone else's never is
+                        v.health == OnlineHealth.Live && last == null && !v.noPump && !others -> OnlineHealth.Connecting
                         // chosen just now
                         v.health == OnlineHealth.NotShared && listed -> OnlineHealth.Connecting
                         else -> v.health

@@ -84,6 +84,9 @@ class PumpWhose(
         )
     }
 
+    /** Somebody said that the pump the account reads is someone else's than whose glucose shows. */
+    val others: Flow<Boolean> = combine(flow { emitAll(account()) }, source.data, here) { v, _, _ -> now(v)?.said == false }.distinctUntilChanged()
+
     /** `flow.account`; null = not signed in, or nobody to read yet. [again]: whatever may bring a name. */
     fun says(again: Flow<Any?>): Flow<JsonObject?> =
         combine(flow { emitAll(account()) }, source.data, here, again) { v, _, _, _ -> now(v) }

@@ -112,11 +112,14 @@ class HistoriesTest {
         assertEquals(a.person, s.next(ana).person)
         // said, but a follow made it void
         assertNotEquals(a.person, a.next(site, same = true).person)
-        // not the same after all: a new one, and hers stays
+        // not the same after all: whose of the two what was said is about nobody knows, so neither has the id they shared
         val parted = s.next(site, same = false)
-        assertNotEquals(a.person, parted.person)
-        assertEquals(a.person, parted.next(ana).person)
-        assertEquals(parted.person, parted.next(ana).next(site).person)
+        val after = parted.next(ana)
+        assertEquals(3, setOf(a.person, parted.person, after.person).size)
+        assertEquals(parted.person, after.next(site).person)
+        assertEquals(after.person, after.next(site).next(ana).person)
+        // who wasn't one of them keeps theirs
+        assertEquals(b.person, b.next(ana).next(site, same = true, record = a.person).next(site, same = false).next(bea).person)
     }
 
     /** Two changes at once, on a disk that takes its time: neither undoes the other, in the index and in the source's record. */

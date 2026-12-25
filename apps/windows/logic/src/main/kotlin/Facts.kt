@@ -45,8 +45,11 @@ private fun fields(vararg all: Pair<String, Any?>) =
         },
     )
 
-/** The hub's state in the fields contracts/pump names (docs/67 `pump`, logic.json's example): every one is written. */
-fun pumpOf(s: PumpState): ToWindow =
+/** The hub's state in the fields contracts/pump names (docs/67 `pump`, logic.json's example): every one is written. [unheard]: [Pump.unheard]. */
+fun pumpOf(
+    s: PumpState,
+    unheard: Boolean = false,
+): ToWindow =
     Pump(
         source = s.source?.let(::sourceOf),
         status = s.status?.let(::statusOf),
@@ -75,6 +78,7 @@ fun pumpOf(s: PumpState): ToWindow =
                     "extUnits" to it.extUnits, "extMinutes" to it.extMinutes, "ended" to it.ended?.id, "unconfirmed" to it.unconfirmed,
                 )
             },
+        unheard = unheard,
     )
 
 private fun sourceOf(i: PumpSourceInfo) =

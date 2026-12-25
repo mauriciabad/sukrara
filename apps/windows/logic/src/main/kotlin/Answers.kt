@@ -12,15 +12,21 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluConnectResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.util.TimeZone
 
-/** The window's questions, one after the other. One that asks a network answers when it has: nothing else waits for it. */
+/**
+ * The window's questions, one after the other; what the person does about an alert goes past all that wait ([behind]). One that asks a
+ * network answers when it has: nothing else waits for it.
+ */
 class Answers(
     private val logic: Logic,
     private val send: (ToWindow) -> Unit,
@@ -35,8 +41,27 @@ class Answers(
 
     private val signingIn = HashMap<String, SigningIn>()
 
+    /** What may wait for a source, or for the end of a change of person, each in the order it came: the log's own, and the rest. */
+    private val logs = Mutex()
+    private val rest = Mutex()
+
+    /** Whom [m] waits for; null = nobody: it is about the alerts, or what they go by, and nothing that was asked before holds it up. */
+    private fun behind(m: Question): Mutex? =
+        when (m) {
+            is Mute, is Unmute, is RemindLess, is RemindAsUsual, is MuteAll, is UnmuteAll, is Seen, is Opened -> null
+            is SetSettings, is Network, is Sleeps, is Awake, is ClockChanged, is Zone -> null
+            is LogTreatment -> logs
+            else -> rest
+        }
+
+    suspend fun answer(m: Question) {
+        val order = behind(m) ?: return answerNow(m)
+        // it stands in its line before the next question is read
+        logic.scope.launch(start = CoroutineStart.UNDISPATCHED) { order.withLock { answerNow(m) } }
+    }
+
     /** One that fails is answered so: a password that can't be read, a full disk… never end the process, or nobody could sign in again. */
-    suspend fun answer(m: Question) =
+    private suspend fun answerNow(m: Question) =
         try {
             take(m)
         } catch (e: CancellationException) {
