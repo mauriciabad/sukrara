@@ -15,10 +15,12 @@ class EpisodesCodecTest {
     @Test fun engineMemoryRoundTripsAndResumesWithoutReAlerting() {
         val s = AlertSettings()
         val e = AlertEngine { "x" }
-        e.reading(AlertReading(t0, 200, -0.5), s, Doses(), t0)
-        e.mute(AlertKind.LOW, 30, s, Doses(), t0)
-        e.relax(AlertKind.HIGH, s, Doses(), t0)
-        e.muteAll(t0 + 3600, s, Doses(), t0)
+        e.reading(AlertReading(t0, 200, -0.5), s, t0)
+        e.evaluate(s, Doses(), t0)
+        e.mute(AlertKind.LOW, 30, t0)
+        e.relax(AlertKind.HIGH, s)
+        e.muteAll(t0 + 3600, t0)
+        e.evaluate(s, Doses(), t0)
         val state = AlertState(role = AlertRole.WEARER, local = e.snapshot())
         val back = AlertStateCodec.decode(AlertStateCodec.encode(state))!!
         assertEquals(AlertStateCodec.encode(state), AlertStateCodec.encode(back))
@@ -28,14 +30,16 @@ class EpisodesCodecTest {
         val restored = AlertEngine { "y" }
         val shown = restored.restore(back.local, s, t0 + 60)
         assertTrue(shown.isEmpty()) // muted by Mute all: nothing was showing
-        assertTrue(restored.reading(AlertReading(t0 + 60, 200, -0.5), s, Doses(), t0 + 60).none { it is RuleAction.Fire })
+        restored.reading(AlertReading(t0 + 60, 200, -0.5), s, t0 + 60)
+        assertTrue(restored.evaluate(s, Doses(), t0 + 60).none { it is RuleAction.Fire })
         assertEquals(t0 + 3600, restored.allMuted(t0 + 60))
     }
 
     @Test fun episodesOverByNowAreDropped() {
         val s = AlertSettings()
         val e = AlertEngine { "x" }
-        e.reading(AlertReading(t0, 60), s, Doses(), t0)
+        e.reading(AlertReading(t0, 60), s, t0)
+        e.evaluate(s, Doses(), t0)
         val shown = AlertEngine().restore(e.snapshot(), s, t0 + 60)
         assertEquals(listOf(AlertKind.LOW), shown.map { it.kind })
         assertTrue(AlertEngine().restore(e.snapshot(), s, t0 + 6 * 60).isEmpty())

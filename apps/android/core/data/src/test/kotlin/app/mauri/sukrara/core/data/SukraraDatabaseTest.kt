@@ -17,10 +17,12 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.Contracts
+import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -221,6 +223,27 @@ class SukraraDatabaseTest {
             treatments.upsertIfNewer(at("start", t0))
             treatments.upsertIfNewer(at("gone", t0.plusSeconds(60), deleted = true))
             assertEquals(listOf("start", "far"), treatments.since(t0).first().map { it.id })
+        }
+
+    @Test
+    fun `recent gives what changed or was given since, and the last entries whatever the clock says`() =
+        runTest {
+            fun entry(id: String, given: Long, changed: Long) =
+                record(changed, 4.0).let { r -> r.copy(treatment = r.treatment.copy(id = id, at = t0.plus(Duration.ofMinutes(given)))) }
+            for (log in listOf(treatments, InMemoryTreatmentsRepository())) {
+                log.upsertIfNewer(entry("old", given = 0, changed = 0))
+                log.upsertIfNewer(entry("changed", given = 1, changed = 60))
+                log.upsertIfNewer(entry("given", given = 50, changed = 2))
+                log.upsertIfNewer(entry("link", given = 90, changed = 90).copy(via = TreatmentRecord.FROM_LINK))
+                log.upsertIfNewer(entry("imported", given = 91, changed = 91).copy(importedFrom = ImportSource.File))
+
+                suspend fun recent(since: Long, newest: Int) =
+                    log.recent(t0.plus(Duration.ofMinutes(since)), newest).map { it.treatment.id }
+                assertEquals(listOf("given", "changed", "link", "imported"), recent(since = 40, newest = 0))
+                assertEquals(emptyList<String>(), recent(since = 1000, newest = 0))
+                assertEquals("one by each time", listOf("given", "changed"), recent(since = 1000, newest = 1))
+                assertEquals(listOf("old", "given", "changed"), recent(since = 1000, newest = 3))
+            }
         }
 
     @Test

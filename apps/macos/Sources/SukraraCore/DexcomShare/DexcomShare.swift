@@ -183,9 +183,12 @@ public enum DexcomShare {
         if code == 200 {
             // a session that is no session answers nothing at all
             if String(decoding: body, as: UTF8.self).allSatisfy(\.isWhitespace) { return .expired }
-            if let list = parsed(body) as? [Any] {
+            let rows = parsed(body) as? [Any]
+            let read = rows?.compactMap(reading) ?? []
+            // rows and none that can be read: an answer nobody knows, never "no readings"
+            if rows?.isEmpty == true || !read.isEmpty {
                 var out: [Reading] = []
-                for r in list.compactMap(reading).sorted(by: { $0.t < $1.t }) {
+                for r in read.filter({ $0.value >= lowest }).map(\.reading).sorted(by: { $0.t < $1.t }) {
                     if let last = out.last, r.t.timeIntervalSince(last.t) <= Double(double), r.mgdl == last.mgdl {
                         continue
                     }
@@ -197,14 +200,16 @@ public enum DexcomShare {
         return problem(code: code, body: body, signingIn: false, retryAfter: retryAfter)
     }
 
-    /// One of Share's readings: `WT` (UTC) is its time, 39 is below the sensor's range and 401 above it.
-    static func reading(_ any: Any) -> Reading? {
+    /// One of Share's readings and the number it came with: `WT` (UTC) is its time, 39 is below the sensor's range and 401
+    /// above it. nil = it can't be read.
+    static func reading(_ any: Any) -> (value: Double, reading: Reading)? {
         guard let m = any as? [String: Any], let at = (m["WT"] as? String)?.wholeMatch(of: stamp),
-            let ms = Int64(at.1), let value = number(m["Value"]), value >= lowest
+            let ms = Int64(at.1), let value = number(m["Value"])
         else { return nil }
-        return Reading(
+        let reading = Reading(
             t: Date(timeIntervalSince1970: TimeInterval(ms / 1000)), mgdl: Int(value + 0.5),
             sensorRate: arrow(m["Trend"]).flatMap { rates[$0] })
+        return (value, reading)
     }
 
     nonisolated(unsafe) private static let stamp = /\/?Date\((\d+)(?:[+\-]\d{4})?\)\/?/
@@ -227,10 +232,7 @@ public enum DexcomShare {
     ]
 
     /// A JSON number, never a boolean.
-    private static func number(_ v: Any?) -> Double? {
-        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
-        return n.doubleValue
-    }
+    private static func number(_ v: Any?) -> Double? { AnswerNumber.of(v) }
 
     private static func parsed(_ body: Data) -> Any? {
         try? JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)

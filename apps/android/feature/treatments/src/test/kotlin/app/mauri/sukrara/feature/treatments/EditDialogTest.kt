@@ -124,11 +124,17 @@ class EditDialogTest {
         val calls = mutableListOf<String>()
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
-                PenDuplicateDialog(PenNearEntry("p1", 8.5, now.epochSecond), onCancel = { calls += "cancel" }, onLog = { calls += "log" })
+                PenDuplicateDialog(
+                    listOf(LoggedAlready(TreatmentKind.RapidInsulin, PenNearEntry("p1", 8.5, now.epochSecond))),
+                    onCancel = { calls += "cancel" },
+                    onLog = { calls += "log" },
+                )
             }
         }
         compose.onNodeWithText("Already logged by your pen?").assertExists()
-        compose.onNodeWithText("Your pen logged 8.5u", substring = true).assertExists()
+        compose.onNodeWithText("Your pen logged 8.5u rapid insulin at", substring = true).assertExists()
+        // TalkBack reads the amount in words
+        compose.onNodeWithContentDescription("Your pen logged 8.5 units rapid insulin at", substring = true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Log anyway").performClick()
         assertEquals(listOf("cancel", "log"), calls)

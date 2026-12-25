@@ -10,11 +10,13 @@ import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.ScenarioDevice
+import app.mauri.sukrara.alerts.ScenarioWays
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -114,6 +116,16 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
         val errors = AlertScenarios.run(sc, device = ::RuntimeDevice)
         if (errors.isNotEmpty()) fail("$name\n" + errors.joinToString("\n"))
     }
+
+    /** #394: whatever comes in as the timer is due does all of the timer's work: here somebody taps a *No data*. */
+    @Test fun withoutItsTimer() =
+        assertEquals(emptyList<String>(), ScenarioWays.withoutTheTimer(sc, ScenarioWays.IDLE.first(), ::RuntimeDevice))
+
+    @Test fun leavesNothingDue() = ScenarioWays.nothingLeft(sc, ::RuntimeDevice)
+
+    /** The process ends after every single input: the same rings here and for the followers, no more and no fewer. */
+    @Test fun withARestartAfterEveryInput() =
+        assertEquals(ScenarioWays.rings(sc, dies = false, ::RuntimeDevice), ScenarioWays.rings(sc, dies = true, ::RuntimeDevice))
 
     companion object {
         @JvmStatic

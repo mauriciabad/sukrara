@@ -716,12 +716,6 @@ class Pens(
     /** The treatment log as the engine sees it (question sheets: the candidates' amounts and times). */
     suspend fun entries(ids: Collection<String>): List<PenEntry> = log.all().map(PenRecords::entry).filter { it.id in ids }
 
-    /** A pen entry of [kind] (`rapid` / `long`) within the match window of [at] (epoch s), if any. */
-    suspend fun penEntryNear(
-        kind: String,
-        at: Long,
-    ): PenEntry? = PenEngine.near(log.all().map(PenRecords::entry), kind, at, window = rules().match)
-
     companion object {
         const val CHECK_OK = "ok"
         const val CHECK_FAILED = "failed"

@@ -36,6 +36,8 @@ data class AlertRecord(
     val monitoring: Boolean = false,
     /** The followed person's name for a follower's notifications. */
     val who: String? = null,
+    /** The settings of theirs that a follower's rules last ran with ([AlertSettingsCodec]); null = this phone's own (#390). */
+    val theirs: String? = null,
     /** The sensor's life (no `no_data` while it is warming up or has ended), also for the receiver. */
     val sensor: SavedSensor? = null,
     /** The alerts' recent history, oldest first ([AlertNotes.MAX] lines). */

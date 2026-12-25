@@ -175,7 +175,7 @@ class LibreViewPayloadTest {
             val c = case.jsonObject
             val data = c["body"]!!.jsonObject["data"]!!.jsonObject
             assertEquals(c["name"].toString(), c["dtid"]!!.jsonPrimitive.intOrNull, LibreLinkUp.deviceType(data))
-            assertEquals(c["name"].toString(), c["dtid"]!!.jsonPrimitive.intOrNull, LibreLinkUp.graph(c["body"]!!.jsonObject).deviceType)
+            assertEquals(c["name"].toString(), c["dtid"]!!.jsonPrimitive.intOrNull, LibreLinkUp.graph(c["body"]!!.jsonObject)!!.deviceType)
         }
     }
 }

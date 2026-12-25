@@ -314,7 +314,9 @@ def me_case(code, body):
 
 def pick(patients, saved):
     """A care partner's patient: the saved one while still linked (else gone), the only one, several = choose,
-    none = notShared."""
+    none = notShared. unreadable = no list, or a list with nobody in it that can be read: 'changed', never none or gone."""
+    if not isinstance(patients, list) or (patients and not any(isinstance(p, dict) and p.get("username") for p in patients)):
+        return {"pick": None, "why": "unreadable"}
     names = [p["username"] for p in patients if (p.get("status") or "ACTIVE").upper() == "ACTIVE"]
     if saved:
         return {"pick": saved} if saved in names else {"pick": None, "why": "gone"}
@@ -381,6 +383,9 @@ P("the saved one still linked", [PA, PB], "wearer_e")
 P("the saved one removed this care partner: gone (pick again)", [PA], "wearer_e")
 P("no patient (the wearer hasn't accepted yet, or removed it): none", [], None)
 P("a pending link doesn't count", [{**PB, "status": "PENDING"}], None)
+P("an object where the list should be: it can't be read, which isn't that nobody is linked", {"patients": [PA]}, None)
+P("the same with one saved: still theirs, not gone", {"patients": [PA]}, "wearer_a")
+P("a list with nobody in it that can be read", [{"firstName": "Alex"}], None)
 calls["body"].append({"name": "the wearer's own", "role": "patient", "username": "wearer_a", "patient": None,
                       "expect": display_body("patient", "wearer_a")})
 calls["body"].append({"name": "a care partner: the patient picked", "role": "carepartner", "username": "partner_c",
@@ -411,7 +416,7 @@ dump("calls.json", {
         "patient, else changed), the username and country. 'patients' = a care partner's GET {careLink}/links/patients",
         "-> whose glucose: the saved one (schema source.careLinkPatient) while still linked and ACTIVE (else gone: pick",
         "again), the only one, several = choose (Whose glucose?), none = notShared (the wearer accepts the care partner in",
-        "MiniMed Mobile, docs/51 J5). 'body' = POST {cumulus}/display/message's JSON body ('appVersion' and 'os' from",
+        "MiniMed Mobile, docs/51 J5), unreadable = an answer that is no list of people (changed). 'body' = POST {cumulus}/display/message's JSON body ('appVersion' and 'os' from",
         "poll.json 'headers'; a care partner adds 'patientId'). 'display' = any call's answer -> its outcome: ok; 401 ->",
         "refresh (once, then ask again; 401 after it -> signedOut); 403 with 'Upgrade application' -> retired (health",
         "'stopped'); another 403 -> signedOut; 429 -> rateLimited; 404 -> retired; 5xx -> server (health",
@@ -449,6 +454,16 @@ SENSOR = {"WARM_UP": "warming", "CHANGE_SENSOR": "ended", "SENSOR_END_OF_LIFE": 
 
 
 NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+ABSURD = 1e15  # no time (ms), amount or glucose is this large: such a number is none, and an app must outlive it
+
+
+def sane(v):
+    """An answer without its absurd numbers: each is as if it weren't there."""
+    if isinstance(v, dict):
+        return {k: sane(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [sane(x) for x in v]
+    return None if isinstance(v, (int, float)) and not isinstance(v, bool) and not abs(v) < ABSURD else v
 
 
 def num(v):
@@ -459,7 +474,7 @@ def num(v):
     if isinstance(v, (int, float)):
         return float(v)
     if isinstance(v, str) and NUMBER.fullmatch(v):
-        return float(v)
+        return sane(float(v))
     return None
 
 
@@ -805,7 +820,7 @@ def parse(payload, prev_sensor=None, clocks=None):
     clocks = clocks or {}
     pins = clocks.get("pins") or {}
     anchors = clocks.get("anchors") or []
-    p = payload.get("patientData") or {}
+    p = sane(payload).get("patientData") or {}
     server = p.get("lastConduitUpdateServerDateTime")
     conduit = naive(p.get("lastConduitDateTime"))
     if not server or conduit is None:
@@ -1295,6 +1310,18 @@ Y("a bolus listed twice, its stamp seen before a clock change pinned, the rewrit
   travel(3600, 3600, BOLUS + OLD),
   pins={f"INSULIN|{GRID - 1800 + 7200}|2000": GRID - 1800, f"MEAL|{GRID - 1800 + 7200}|13000": GRID - 1800},
   check=lambda g: [x["t"] for x in g["treatments"]] == [GRID - 1800] * 2)
+ABSURD_BODY = payload(left_min=1e300, markers=[
+    mk("INSULIN", GRID - 900, activationType="MANUAL", programmedFastAmount=1e300, deliveredFastAmount=1e300),
+    mk("INSULIN", GRID - 600, activationType="MANUAL", programmedFastAmount="2.0", deliveredFastAmount="2.0",
+       programmedExtendedAmount="1.0", programmedDuration=1e300),
+    mk("MEAL", GRID - 600, amount="1" + "0" * 300), mk("AUTO_BASAL_DELIVERY", GRID - 300, bolusAmount=1e300)], extra={
+        "reservoirRemainingUnits": 1e300, "activeInsulin": {"amount": 1e300, "datetime": stamp(GRID + TZ)},
+        "medicalDeviceTime": 1e300, "lastMedicalDeviceDataUpdateServerTime": 1e300,
+        "pumpBannerState": [{"type": "TEMP_TARGET", "timeRemaining": 1e300}]})
+ABSURD_BODY["patientData"]["sgs"][3]["sg"] = 1e300
+Y("numbers nothing can be (a glucose, doses, grams, times, a level): each as if it weren't there", ABSURD_BODY,
+  check=lambda g: len(g["readings"]) == 11 and [x["kind"] for x in g["treatments"]] == ["rapid"]
+  and g["sensor"] is None and g["pump"]["reservoir"] is None and g["pump"]["iob"] is None)
 
 dump("display.json", {
     "_about": [
@@ -1326,7 +1353,7 @@ dump("display.json", {
         "updates on the next read), only activationType RECOMMENDED / MANUAL (automatic or unknown: none, contracts/pump/cases/automatic.json); MEAL with amount > 0 -> carbs",
         "(grams); every other type (AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id =",
         "UUID v5 (namespace bytes 'SukraraCareLink!') of 'carelink:<type>:<its anchored epoch s>' (never the stamp's",
-        "text: CareLink rewrites stamps after a clock change). 'covers' = the span the answer speaks for (clock.json's",
+        "text: CareLink rewrites stamps after a clock change). A number of 1e15 or more, anywhere, is none. 'covers' = the span the answer speaks for (clock.json's",
         "reconcile: kept entries there it no longer lists go), none when blank, without markers, or an entry's clock is",
         "doubtful. 'pump' = the pump's state now (pump.json maps it into the pump hub): t (the pump's last status,",
         "lastMedicalDeviceDataUpdateServerTime / 1000, else lastUpload), iob (activeInsulin.amount, -1 = none) and iobT",

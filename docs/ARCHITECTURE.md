@@ -616,8 +616,9 @@ very low rings), `WorkGoesOnTest`, `SharingGoesOnTest` (one piece made to fail e
 
 **What device-protected storage costs (#160).** Android encrypts device-protected storage with a key it holds from the
 boot on, without the screen-lock secret. So the sensor pairing (its Keystore key has no user authentication either),
-the alert settings and record, the role, the unit / graph / status-bar settings and **the last 3 hours of glucose
-values** (and those read before an unlock) are protected only by the app sandbox and file-based encryption at rest, not
+the alert settings and record (on a follower's phone with the alert settings of theirs that its rules run with, #390),
+the role, the unit / graph / status-bar settings and **the last 3 hours of glucose values** (and those read before an
+unlock) are protected only by the app sandbox and file-based encryption at rest, not
 by the person's PIN: on a phone that is on but was never unlocked since its restart, someone who breaks the sandbox
 (root, an exploit) can read them, and with the pairing reach the sensor's readings; with the credential-encrypted
 files they would wait for the unlock. Off, the phone protects both alike. The sharing identity and its state, the

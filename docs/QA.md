@@ -285,7 +285,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Test build at another path (never over the installed `/Applications/Sukrara.app`): menubar number + colour; click → panel
       (card in its module, Return opens *Add Treatment*: Tab rapid → long → carbs → note, `4.5u` keeps `4.5`,
       quiet line, limits line at 600g, time chip popover, Return saves all, Escape cancels; Escape / click outside
-      closes the panel); right-click menu; Treatments… (7 days, delete with ⌫ / context menu, ⌘W; a pen treatment from the phone: total as title, *From the pen · 1.5u primed*, the triangle opens the doses with *primed* on air shots, tooltip *Read from the pen on …'s phone* (no serial); Add Treatment with rapid within 45 min of a pen treatment → *Already logged by the pen?*, Cancel keeps the insulin typed and saves carbs / note, Log Anyway saves; VoiceOver reads the row as one sentence and each dose as *12:37, 1 unit, primed*; a correction on the phone shows here within seconds; chart mark = the total; synthetic: `sukrara-snap windows <dir>` → `treatments-*.png`, `treatment-add-*.png`); Glucose Report (report only, period, Export CSV…); Settings (each pane; ⌘, ⌘W, paste in
+      closes the panel); right-click menu; Treatments… (7 days, delete with ⌫ / context menu, ⌘W; a pen treatment from the phone: total as title, *From the pen · 1.5u primed*, the triangle opens the doses with *primed* on air shots, tooltip *Read from the pen on …'s phone* (no serial); Add Treatment with rapid within 45 min of a pen treatment → *Already logged by the pen?*, Cancel, Return and Escape save nothing and leave everything typed (rapid, long-acting and carbs typed after two pens logged both insulins: the question names both, and Cancel adds nothing to Treatments…; two rapid injections within 45 min: it names both), Log Anyway saves, and with a pen read on the phone while the question is open it asks once more, *Another dose was just logged*, before it saves; VoiceOver reads the row as one sentence and each dose as *12:37, 1 unit, primed*; a correction on the phone shows here within seconds; chart mark = the total; synthetic: `sukrara-snap windows <dir>` → `treatments-*.png`, `treatment-add-*.png`); Glucose Report (report only, period, Export CSV…); Settings (each pane; ⌘, ⌘W, paste in
       the invite field); light and dark, over a bright and a dark window/wallpaper, Increase Contrast and Reduce
       Transparency (System Settings → Accessibility → Display).
 - [ ] Add Treatment placement and inputs (#181), in the running test build: from the panel (row, Return, a pill) it
@@ -1142,7 +1142,10 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       moment + home card + notification, *Log 1.5u* clears all three.
 - [ ] Pen treatment sheet: flip a dose → header updates, *Save* → snackbar *Treatment changed · Undo*; all priming → *Remove from
       log*; TalkBack reads one node per dose with *Mark as injected / priming*.
-- [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; carbs in the same save are saved.
+- [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; *Log anyway* saves carbs of the same save too, *Cancel*
+      saves nothing and keeps all of it typed. Both insulins typed after two pens logged both, or two injections of one
+      insulin within 45 min: the question names both. The pen held to the phone while it asks: back to the form with
+      that dose filled in, *Save* logs only the rest.
       Rotate with the question open: it is asked again. Over the lock screen the countdown ring stands still while it is
       open; *Cancel* → the form, the ring runs again.
 - [ ] Light and dark (`adb shell cmd uimode night yes|no`, #181): the read's moment over home and over another app
@@ -1739,13 +1742,21 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
       address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
-- [ ] Mac, a Nightscout test site reachable at two addresses (#356), *Treatments both ways* on: log three doses on the Mac, a
-      minute between them, and wait for the next reading. Close Sukrara; on the site, Reports › Treatments, correct the first
-      and delete the second. Open Sukrara with the network off, type the second address → *Same Person*, network on: the site
-      and the Mac show the corrected dose and the third, and the deleted one nowhere.
-- [ ] Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, type the second one's
-      address → *Same Person*, delete both doses on the second site and wait for the Mac to lose them. Type the first address
-      again → *Same Person*: both doses are on the first site, once, and on the Mac.
+- [ ] Android and Mac, a Nightscout test site reachable at two addresses, the first of which you can switch off (#356), *Treatments
+      both ways* on, connected to the first: log three doses in Sukrara, a minute between them, and wait for the next reading. Switch
+      the first address off and leave it off: Sukrara must not read what comes now before the move. At the second address, Reports ›
+      Treatments, correct the first dose and delete the second; Sukrara still shows all three as they were. *Connect* with the second
+      address → *Same Person* (Android: *It's mine*). The site and Sukrara show the corrected dose and the third, and the deleted one
+      nowhere, also after two more readings.
+- [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on, doses of the last hours on the first, one of
+      them deleted in Sukrara and gone from the site: *Set time automatically* off and the clock 30 h ahead, wait for a reading of
+      the first site, change to the second → *It's mine* (Mac: *Same Person*), wait for a reading, *Set time automatically* on. At
+      the next reading every dose but the deleted one is in Sukrara and on the second site, once. Again with the clock 40 days
+      ahead (a site whose certificate has expired by then doesn't answer: nothing changes until the clock is right).
+- [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, change to the
+      second one's address → *Same Person* (Android: *It's mine*), delete both doses on the second site and wait for Sukrara to
+      lose them. Back to the first address, the same answer: both doses are on the first site, once, and in Sukrara. Android: once
+      more, with *Force stop* right after the answer, then Sukrara opened again.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.

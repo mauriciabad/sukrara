@@ -16,11 +16,15 @@ class DueStaysDueTest {
     private val t0 = 1_760_000_040L
 
     private fun machine(role: AlertRole) =
-        AlertMachine(role, AlertSettings(source = AlertSource.WEARER), zone = { ZoneOffset.UTC }).also { it.start(null, null, null, t0, t0) }
+        AlertMachine(role, AlertSettings(source = AlertSource.WEARER), zone = { ZoneOffset.UTC })
+            .also { it.start(null, null, null, t0, t0) }
 
     private fun event(k: AlertKind, state: AlertEvent.State, at: Long) = AlertEvent(id = "$k", k = k, state = state, at = at)
 
-    /** Whether [kind] rings by [input] at [at], or by the alarm that it leaves, a second later at most: here, and from the wearer's phone also there. */
+    /**
+     * Whether [kind] rings by [input] at [at], or by the alarm that it leaves, a second later at most: here, and from the wearer's
+     * phone also there.
+     */
     private fun AlertMachine.rings(kind: AlertKind, input: AlertInput, at: Long): Boolean {
         val did = handle(input, at, at).toMutableList()
         val next = did.filterIsInstance<AlertEffect.Schedule>().last().at
@@ -32,11 +36,12 @@ class DueStaysDueTest {
 
     /** What takes the alarm of [kind] away, due [dueS] after one reading of [mgdl]; [late]: how late the phone's own alarm is. */
     private fun lost(role: AlertRole, mgdl: Int, kind: AlertKind, dueS: Long, late: Long, inputs: List<AlertInput>): List<String> =
-        inputs.filterNot { input ->
-            val m = machine(role)
-            m.handle(AlertInput.Reading(AlertReading(t0, mgdl)), t0, t0)
-            m.rings(kind, input, t0 + dueS + late)
-        }.map { "${it::class.simpleName}, $late s late" }
+        inputs
+            .filterNot { input ->
+                val m = machine(role)
+                m.handle(AlertInput.Reading(AlertReading(t0, mgdl)), t0, t0)
+                m.rings(kind, input, t0 + dueS + late)
+            }.map { "${it::class.simpleName}, $late s late" }
 
     private val actions =
         listOf(
@@ -49,7 +54,9 @@ class DueStaysDueTest {
 
     @Test fun `a follower's No data, due as the wearer's alert arrives or the person does something`() {
         val at = t0 + 20 * 60
-        val inputs = AlertEvent.State.entries.map { AlertInput.Remote(event(AlertKind.NO_DATA, it, at)) } + AlertInput.Remote(event(AlertKind.LOW, AlertEvent.State.FIRE, at)) + actions
+        val inputs =
+            AlertEvent.State.entries.map { AlertInput.Remote(event(AlertKind.NO_DATA, it, at)) } +
+                AlertInput.Remote(event(AlertKind.LOW, AlertEvent.State.FIRE, at)) + actions
         for (role in listOf(AlertRole.FOLLOWER_MIRROR, AlertRole.FOLLOWER_OWN)) {
             assertEquals("$role", emptyList<String>(), listOf(0L, 5L).flatMap { lost(role, 120, AlertKind.NO_DATA, 20 * 60, it, inputs) })
         }

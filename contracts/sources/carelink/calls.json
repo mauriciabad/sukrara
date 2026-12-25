@@ -5,7 +5,7 @@
   "patient, else changed), the username and country. 'patients' = a care partner's GET {careLink}/links/patients",
   "-> whose glucose: the saved one (schema source.careLinkPatient) while still linked and ACTIVE (else gone: pick",
   "again), the only one, several = choose (Whose glucose?), none = notShared (the wearer accepts the care partner in",
-  "MiniMed Mobile, docs/51 J5). 'body' = POST {cumulus}/display/message's JSON body ('appVersion' and 'os' from",
+  "MiniMed Mobile, docs/51 J5), unreadable = an answer that is no list of people (changed). 'body' = POST {cumulus}/display/message's JSON body ('appVersion' and 'os' from",
   "poll.json 'headers'; a care partner adds 'patientId'). 'display' = any call's answer -> its outcome: ok; 401 ->",
   "refresh (once, then ask again; 401 after it -> signedOut); 403 with 'Upgrade application' -> retired (health",
   "'stopped'); another 403 -> signedOut; 429 -> rateLimited; 404 -> retired; 5xx -> server (health",
@@ -196,6 +196,55 @@
    "expect": {
     "pick": null,
     "why": "none"
+   }
+  },
+  {
+   "name": "an object where the list should be: it can't be read, which isn't that nobody is linked",
+   "answer": {
+    "patients": [
+     {
+      "username": "wearer_a",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "status": "ACTIVE"
+     }
+    ]
+   },
+   "saved": null,
+   "expect": {
+    "pick": null,
+    "why": "unreadable"
+   }
+  },
+  {
+   "name": "the same with one saved: still theirs, not gone",
+   "answer": {
+    "patients": [
+     {
+      "username": "wearer_a",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "status": "ACTIVE"
+     }
+    ]
+   },
+   "saved": "wearer_a",
+   "expect": {
+    "pick": null,
+    "why": "unreadable"
+   }
+  },
+  {
+   "name": "a list with nobody in it that can be read",
+   "answer": [
+    {
+     "firstName": "Alex"
+    }
+   ],
+   "saved": null,
+   "expect": {
+    "pick": null,
+    "why": "unreadable"
    }
   }
  ],
