@@ -368,7 +368,8 @@ def logic_kind(jar):
     """"release" or "test", by the code in it."""
     with zipfile.ZipFile(jar) as z:
         ours = [n[len(LOGIC_MAIN):] for n in z.namelist() if n.startswith(LOGIC_MAIN)]
-    made_up = sorted({re.split(r"[.$]", n)[0] for n in ours if re.match(r"(Test|MadeUp|Told)", n)})
+    # TestServers.kt and TestWorld.kt: their classes, and the clock that is told the time
+    made_up = sorted(n for n in {re.split(r"[.$]", n)[0] for n in ours} if re.match(r"Test|MadeUp|ToldTime$", n))
     real = "ReleaseServersKt.class" in ours
     if real and made_up:
         raise Refused("the logic has the real servers and made-up things beside them: %s" % ", ".join(made_up))

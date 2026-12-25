@@ -220,6 +220,10 @@ class Logic(unittest.TestCase):
         wr.write(os.path.join(root, "apps", "windows", "logic", "New.kt"), "")
         self.assertFalse(wr.describe_logic(root, folder)["clean"])
 
+    def test_a_name_that_only_sounds_made_up_is_the_logics_own(self):
+        root, folder = self.built("MainKt", "ReleaseServersKt", "ToldKt")  # what a person told of whose history it is
+        self.assertEqual(wr.describe_logic(root, folder)["kind"], "release")
+
     def test_made_up_things_make_a_test_build(self):
         root, folder = self.built("MainKt", "TestServers", "TestWorld$World")
         self.assertEqual(wr.describe_logic(root, folder)["kind"], "test")
