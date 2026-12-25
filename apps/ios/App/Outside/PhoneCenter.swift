@@ -47,8 +47,10 @@ nonisolated struct AlarmToSet: Equatable, Sendable {
 /// - iOS may not answer at all: nothing waits for it longer than `patience`, and a newer plan takes over from the one
 ///   being set.
 final class PhoneCenter: NotificationPosting {
-    /// AlarmKit never rings a time that is past when it gets there.
+    /// AlarmKit refuses a time that is past when it gets there.
     static let lead: TimeInterval = 2
+    /// Refused once: the app in the background can be slow (3 seconds were seen on a busy Mac's simulator).
+    static let longLead: TimeInterval = 8
     /// Planned alarms are this far apart: one nobody stopped still rings, a second on top of it says nothing new. The
     /// rings between them are notifications with sound.
     static let alarmsApart: TimeInterval = 15 * 60
@@ -225,17 +227,24 @@ final class PhoneCenter: NotificationPosting {
             return false
         }
         endAlarm()
-        let alarm = AlarmToSet(
-            id: UUID(), at: clock.now.addingTimeInterval(Self.lead), title: content.title,
-            sound: content.userInfo[Notifier.soundKey] as? String)
-        let rung = Book.Rung(id: alarm.id, place: place, kind: kind, at: alarm.at)
-        do { try await set(alarm) } catch {
-            // it may still come: then it ends with its alert
-            if error is NoAnswer { book.alarm = rung }
-            return false
+        for lead in [Self.lead, Self.longLead] {
+            let alarm = AlarmToSet(
+                id: UUID(), at: clock.now.addingTimeInterval(lead), title: content.title,
+                sound: content.userInfo[Notifier.soundKey] as? String)
+            let rung = Book.Rung(id: alarm.id, place: place, kind: kind, at: alarm.at)
+            do {
+                try await set(alarm)
+                book.alarm = rung
+                return true
+            } catch is NoAnswer {
+                // it may still come: then it ends with its alert
+                book.alarm = rung
+                return false
+            } catch {
+                // refused: once more, in case it came too late
+            }
         }
-        book.alarm = rung
-        return true
+        return false
     }
 
     private func endAlarm() {
@@ -346,20 +355,20 @@ final class PhoneCenter: NotificationPosting {
             // the alarm shows no value: a new one in the notification doesn't touch it
             let sounds = [note.content.title, note.content.userInfo[Notifier.soundKey] as? String ?? ""]
             if alarm, had?.alarm != true || had?.sounds != sounds || alarms[Self.alarmID(note.id)] == nil {
-                func toSet() -> AlarmToSet {
+                func toSet(_ lead: TimeInterval) -> AlarmToSet {
                     AlarmToSet(
-                        id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(Self.lead)),
+                        id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(lead)),
                         title: note.content.title, sound: note.content.userInfo[Notifier.soundKey] as? String)
                 }
                 if had?.alarm == true { system.endAlarm(Self.alarmID(note.id)) }
-                do { try await set(toSet()) } catch {
+                do { try await set(toSet(Self.lead)) } catch {
                     // too many of them: those that no longer hold make room, once
                     if error is NoAnswer {
                         alarm = false
                     } else if !roomMade {
                         roomMade = true
                         leave()
-                        alarm = (try? await set(toSet())) != nil
+                        alarm = (try? await set(toSet(Self.longLead))) != nil
                     } else {
                         alarm = false
                     }
