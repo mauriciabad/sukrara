@@ -1,0 +1,13 @@
+• Sensor finalizado, una alerta nueva: suena cuando las lecturas paran después del final del sensor. Un sensor que sigue después está en tiempo extra, y lo dice.
+• Alertas de noche: una Baja puesta Como una alarma solo de noche ahora suena así, y la noche te sigue si cambias de zona horaria.
+• Si sigues a alguien con Sus ajustes: una alerta suya que ya terminó no vuelve a sonar cuando acaba Silenciar todas las alertas. Si aún dura, suena.
+• Sin datos también suena cuando tu fuente no contesta nunca. Al despertar, tu Mac pregunta antes a la fuente.
+• Dexcom Share como fuente, para tu glucosa o la de otra persona. Nadie lo ha probado aún con un Dexcom real: cuéntanos qué tal.
+• Sukrara se vuelve a abrir sola si se cierra por un fallo, y dice desde cuándo estuvo cerrada.
+• En un Mac que muestra las alertas de otra persona, una alta que ya baja hacia el rango ya no pide insulina (con un sensor que envía una lectura cada minuto).
+• ¿Ya lo registró la pluma? nombra cada dosis que podría ser la tuya. Cancelar no guarda nada, e Intro cancela. Lo que escribiste se queda.
+• Cuando cambia un reloj, tu insulina y tus hidratos siguen contando desde que los tomaste.
+• Nightscout en una dirección nueva: La misma persona funciona, y lo que corregiste o eliminaste allí se queda así.
+• Medtrum EasyView: la bomba de cada persona guarda su propio historial. Contestar De otra persona ya no lo elimina.
+• El historial de cada persona va aparte, y dos sensores en Juggluco ya no se mezclan en una línea.
+• Enviar alerta de prueba dice por qué no la oyes.

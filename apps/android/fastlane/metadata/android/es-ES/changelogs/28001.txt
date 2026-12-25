@@ -1,0 +1,3 @@
+• A quien te sigue solo le llegan tu insulina y tus hidratos. Al pasar el móvil de la glucosa de otra persona a la tuya, los suyos podían salir como tuyos. Si lo hiciste, pide que revisen los tratamientos de los 30 días anteriores.
+• Nuevo en la 0.28: tu glucosa en el coche con Android Auto (Ajustes › Android Auto). Pruébalo primero aparcado.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa, o quien te sigue no tendrá alertas.

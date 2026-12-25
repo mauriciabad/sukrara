@@ -25,6 +25,16 @@ class NotificationStyleSettingsTest {
             }
         }
 
+    @Test fun `before Android 16 the chip is the icon, before 14 the root text too, every other choice as it is`() {
+        for (sdk in 33..37) {
+            for (style in NotificationStyle.entries) {
+                val missing = (sdk < 36 && style == NotificationStyle.Chip) || (sdk < 34 && style == NotificationStyle.Text)
+                val shown = if (missing) NotificationStyle.Icon else style
+                assertEquals("$style on $sdk", shown, NotificationStyleSettings.onAndroid(style, sdk))
+            }
+        }
+    }
+
     @Test fun `the root text hides an icon that would repeat the value, and keeps one that doesn't`() =
         runTest {
             val s = InMemorySettingsRepository()

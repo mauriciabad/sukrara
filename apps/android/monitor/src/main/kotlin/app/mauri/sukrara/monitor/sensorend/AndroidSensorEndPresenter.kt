@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.designsystem.platform.PhoneVersion
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
@@ -23,6 +24,9 @@ import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.WarmupCarrier
 import app.mauri.sukrara.monitor.notify.WarmupCountdown
+import app.mauri.sukrara.monitor.notify.chipText
+import app.mauri.sukrara.monitor.notify.ongoingButSwiped
+import app.mauri.sukrara.monitor.notify.progress
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -255,18 +259,13 @@ class AndroidSensorEndPresenter(
         if (until == null && timers[notice] != false) nm.cancel(id(notice))
 
         fun build(): Notification.Builder {
-            val style =
-                Notification
-                    .ProgressStyle()
-                    .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000)))
-                    .apply { if (perMille == null) setProgressIndeterminate(true) else setProgress(perMille) }
             val b =
                 builder(Channels.SENSOR_COUNTDOWN)
                     .setSmallIcon(R.drawable.monitor_ic_timer)
                     // the title alone (#226): the timer and the bar say the rest
                     .setContentTitle(title())
-                    .setStyle(style)
-                    .setOngoing(true)
+                    .progress(perMille)
+                    .ongoingButSwiped()
                     .setOnlyAlertOnce(true)
                     .setCategory(Notification.CATEGORY_PROGRESS)
                     .setContentIntent(openApp())
@@ -297,7 +296,7 @@ class AndroidSensorEndPresenter(
             } else {
                 b.setShowWhen(false)
             }
-            chip?.let { b.setShortCriticalText(it()) }
+            chip?.let { b.chipText(it()) }
             timeoutAt?.let { b.setTimeoutAfter((it * 1000 - System.currentTimeMillis()).coerceAtLeast(1)) }
             if (promote && canPromote()) runCatching { b.setRequestPromotedOngoing(true) }
             return b
@@ -331,7 +330,7 @@ class AndroidSensorEndPresenter(
     }
 
     private fun canPromote() =
-        Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1 &&
+        PhoneVersion.hasLiveUpdates &&
             runCatching { nm.canPostPromotedNotifications() }.getOrDefault(false)
 
     private fun openApp(): PendingIntent =
@@ -339,7 +338,7 @@ class AndroidSensorEndPresenter(
             ctx,
             REQUEST_OPEN,
             AppActivities.launch(ctx),
-            PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
     private fun sensorSetup(): PendingIntent {

@@ -70,7 +70,6 @@ class AlertLiveNotificationTest {
         )
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         Locale.setDefault(Locale.ENGLISH)
     }
 

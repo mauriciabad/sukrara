@@ -824,8 +824,7 @@ internal object PumpIcons {
         color: Int,
     ) {
         val p = path(k) ?: return
-        val ink = RectF()
-        p.computeBounds(ink)
+        val ink = p.ink()
         val s = min(box.width(), box.height()) / max(max(ink.width(), ink.height()), 1f)
         cv.save()
         cv.translate(box.centerX() - ink.centerX() * s, box.centerY() - ink.centerY() * s)

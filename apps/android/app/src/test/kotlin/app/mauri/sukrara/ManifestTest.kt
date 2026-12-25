@@ -47,6 +47,9 @@ class ManifestTest {
             "app.mauri.sukrara.widgets.WidgetConfigActivity",
             // the widgets' size probe: the launcher loads its images (a nonce in progress only, no data; WidgetProbe)
             "app.mauri.sukrara.widgets.ProbeProvider",
+            // the covers with the glucose for the car's card (#366): Android Auto opens them from its own process; it serves no
+            // other caller, and nothing while no car is connected (CarCoverProviderTest)
+            "app.mauri.sukrara.car.CarCoverProvider",
             // the lock-screen widget: the system's widget broadcasts (System UI's module hosts it; exported as in the PoC,
             // where it was checked on the phone); they only redraw it
             "app.mauri.sukrara.widgets.LockWidgetReceiver",
@@ -301,6 +304,30 @@ class ManifestTest {
         assertEquals("false", receiver.attr("exported"))
         val actions = receiver.getElementsByTagName("action").let { l -> (0 until l.length).map { (l.item(it) as Element).attr("name") } }
         assertEquals(listOf("android.intent.action.MY_PACKAGE_REPLACED"), actions)
+    }
+
+    /**
+     * Android Auto shows Sukrara's media session without being told of it (#366, docs/58). A word about cars in the manifest would put
+     * every update under Google Play's car review, where a refusal stops the whole update; a media browser service would list Sukrara
+     * as a music app. And one notification listener, for good: renaming it or adding another takes the access away.
+     */
+    @Test
+    fun `no build says a word about cars, and there is one notification listener`() {
+        for ((build, manifest) in mapOf("full" to root, "play" to play)) {
+            fun names(tag: String) = manifest.names(tag)
+            assertEquals(build, emptyList<String>(), names("meta-data").filter { "car" in it.split('.') })
+            assertEquals(build, emptyList<String>(), names("category").filter { "car" in it.split('.') })
+            assertEquals(build, emptyList<String>(), names("uses-permission").filter { it.startsWith("androidx.car.app") })
+            val services = manifest.getElementsByTagName("service").let { l -> (0 until l.length).map { l.item(it) as Element } }
+            val listening = "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            assertEquals(
+                build,
+                listOf("app.mauri.sukrara.integrations.minimed.MiniMedListener"),
+                services.filter { it.attr("permission") == listening }.map { it.attr("name") },
+            )
+            val served = services.flatMap { it.childElements("intent-filter") }.flatMap { it.childElements("action") }
+            assertTrue(build, served.none { it.attr("name") == "android.media.browse.MediaBrowserService" })
+        }
     }
 
     @Test

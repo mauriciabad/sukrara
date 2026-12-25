@@ -106,8 +106,10 @@ let package = Package(
             name: "sukrara-snap", dependencies: ["SukraraApp", "SukraraCore", "SukraraGraph", "SukraraTesting"],
             swiftSettings: mainActorByDefault),
 
-        // Test support: fakes for every store / transport protocol and the contracts/ locator.
-        .target(name: "SukraraTesting", dependencies: ["SukraraCore", "SukraraShare"], path: "Tests/SukraraTesting"),
+        // Test support: fakes for every store / transport protocol, the contracts/ locator and the alert timelines' driver.
+        .target(
+            name: "SukraraTesting", dependencies: ["SukraraCore", "SukraraAlerts", "SukraraShare"],
+            path: "Tests/SukraraTesting"),
         .testTarget(name: "CoreTests", dependencies: ["SukraraCore", "SukraraTesting"]),
         .testTarget(name: "GraphTests", dependencies: ["SukraraGraph", "SukraraTesting"]),
         .testTarget(name: "AlertsTests", dependencies: ["SukraraAlerts", "SukraraTesting"]),

@@ -116,11 +116,11 @@ public enum PumpList {
         return PumpListRows(piles: piles, runs: runs)
     }
 
-    /// The pump bolus within `nearS` of `t` (the nearest; a tie: the later) as (time, units), else nil.
-    public static func near(_ boluses: [PumpBolusDetail], t: Int64) -> (t: Int64, units: Double)? {
+    /// Every pump bolus within `nearS` of `t`, oldest first, as (time, units).
+    public static func near(_ boluses: [PumpBolusDetail], t: Int64) -> [(t: Int64, units: Double)] {
         boluses
             .filter { abs($0.t - t) <= nearS && ($0.treatment != nil || $0.unconfirmed) }
-            .min { (abs($0.t - t), -$0.t) < (abs($1.t - t), -$1.t) }
+            .sorted { $0.t < $1.t }
             .map { ($0.t, bolus($0).units) }
     }
 

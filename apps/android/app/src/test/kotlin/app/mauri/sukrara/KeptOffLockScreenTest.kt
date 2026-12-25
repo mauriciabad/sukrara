@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
+import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
@@ -37,7 +38,7 @@ import java.time.Duration
  * and the unlock can do either.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = WarmupNotificationTest.Host::class)
+@Config(sdk = [33, 36], application = WarmupNotificationTest.Host::class)
 class KeptOffLockScreenTest {
     private val host: WarmupNotificationTest.Host = ApplicationProvider.getApplicationContext()
     private val posts = shadowOf(host.getSystemService(NotificationManager::class.java))
@@ -102,7 +103,13 @@ class KeptOffLockScreenTest {
         aWhile { assertFalse("on the lock screen: ${title()}", hasValue()) }
     }
 
-    private fun unlockIsTold() = host.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+    /** System UI tells of it, which on a phone reaches only an exported receiver; Robolectric gives it to any. */
+    private fun unlockIsTold() {
+        val waiting = shadowOf(host).registeredReceivers.filter { it.intentFilter.hasAction(Intent.ACTION_USER_PRESENT) }
+        assertTrue("${waiting.size} wait for the unlock", waiting.isNotEmpty())
+        for (r in waiting) assertTrue("${r.broadcastReceiver}", r.flags and Context.RECEIVER_EXPORTED != 0)
+        host.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+    }
 
     @Test
     fun `the value goes with the screen and is back with the unlock`() =

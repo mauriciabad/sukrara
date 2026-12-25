@@ -122,6 +122,8 @@
     <string name="home_quiet_hidden">Advertencia oculta. Ajustes › Fiabilidad de las alertas la vuelve a mostrar.</string>
     <string name="req_unlocked">Comprueba una vez que las alertas suenan con el teléfono desbloqueado: envía una alerta de prueba.</string>
     <string name="req_bluetooth">El Bluetooth o el permiso de dispositivos cercanos está desactivado.</string>
+    <string name="banner_earlier_title">El historial anterior sigue en este móvil</string>
+    <string name="banner_earlier_text">Sukrara no ha podido eliminarlo y sigue intentándolo. Ayuda tener espacio libre en el móvil. Hasta que se elimine, no se comparte ni se sube nada. Las lecturas y las alertas siguen.</string>
     <string name="banner_full_title">El almacenamiento del teléfono está lleno</string>
     <string name="banner_full_text">Sukrara no puede guardar lecturas nuevas. Las alertas siguen funcionando, pero lo que no se guarda se pierde si el teléfono se reinicia.</string>
     <string name="banner_full_action">Liberar espacio</string>
@@ -384,6 +386,10 @@
     <string name="banner_crash_text">Funciona de nuevo desde las %1$s. Un informe ayuda a arreglarlo.</string>
     <!-- the tip of Graph and metrics (#303) -->
     <string name="banner_guide_action">Ver ejemplos</string>
+    <!-- the tip after a car was connected once (#366) -->
+    <string name="banner_car_title">La glucosa en tu coche</string>
+    <string name="banner_car_text">En la portada de tu música, con Android Auto</string>
+    <string name="banner_car_action">Configurar</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>

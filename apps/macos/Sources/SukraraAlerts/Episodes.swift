@@ -54,6 +54,9 @@ public struct Episode: Codable, Equatable, Sendable {
         next = next?.shiftedBack(d)
         liftedAt = liftedAt?.shiftedBack(d)
         outSince = outSince?.shiftedBack(d)
+        // the alert up: its reading is as old as it was, so the ones that follow are newer (#385)
+        shown?.at.addTimeInterval(-d)
+        shown?.reading?.at.addTimeInterval(-d)
         switch quiet {
         case .treatment(let k, let at, let until): quiet = .treatment(k, at: at, until: until.shiftedBack(d))
         case .sideMuted(let until): quiet = .sideMuted(until: until.shiftedBack(d))

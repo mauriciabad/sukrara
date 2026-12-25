@@ -1,0 +1,71 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.widgets
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Bundle
+import android.view.Display
+
+/*
+ * Widgets on another screen than the phone's (#366, docs/12 "In a car"): Android Auto shows the phone's widgets on the car's
+ * screen, from Android 17 on. Since that version a widget's host also says which display it is on.
+ */
+
+/** Android 17: the first where a widget knows its display, and the first whose widgets Android Auto shows. */
+internal const val CAR_WIDGETS_SDK = 37
+
+/** The screen one placement is on. [density] = the pixels per dp to draw it with (null: the phone's); [car] = a car's. */
+data class WidgetScreen(
+    val density: Float? = null,
+    val car: Boolean = false,
+) {
+    companion object {
+        /** The phone's own; also when the host doesn't say. */
+        val PHONE = WidgetScreen()
+
+        /**
+         * For a car's screen whose density nobody tells: Android Auto's displays are private, so [DisplayManager] answers other
+         * apps with nothing. 160 dpi is usual there, where the small print of a picture made for a phone (420 dpi and up) turns
+         * ragged as it is shrunk; this one is halved cleanly, and is sharp up to 320 dpi.
+         */
+        const val CAR_DENSITY = 2f
+
+        /** The screen that a host's [options] name; [inCar] = the phone is connected to Android Auto now. */
+        fun of(
+            context: Context,
+            options: Bundle,
+            inCar: Boolean,
+        ): WidgetScreen {
+            val id = displayId(options)
+            // a car's or a monitor's that is gone by now: nobody sees it there, and the phone's look is right wherever it returns
+            return if (id == Display.DEFAULT_DISPLAY) PHONE else WidgetScreen(density(context, id) ?: CAR_DENSITY.takeIf { inCar }, inCar)
+        }
+
+        /** Whether the screen in [options] is the phone's or one that this app can see: not a car's, on or gone. */
+        fun seen(
+            context: Context,
+            options: Bundle,
+        ): Boolean = displayId(options).let { it == Display.DEFAULT_DISPLAY || density(context, it) != null }
+
+        private fun displayId(options: Bundle): Int =
+            if (Build.VERSION.SDK_INT < CAR_WIDGETS_SDK) {
+                Display.DEFAULT_DISPLAY
+            } else {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_DISPLAY_ID, Display.DEFAULT_DISPLAY)
+            }
+
+        private fun density(
+            context: Context,
+            displayId: Int,
+        ): Float? =
+            context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.let {
+                context
+                    .createDisplayContext(it)
+                    .resources.displayMetrics.density
+            }
+    }
+}

@@ -11,10 +11,12 @@ import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.designsystem.rows.Category
 import app.mauri.sukrara.designsystem.rows.CategoryIcon
 import app.mauri.sukrara.designsystem.rows.nameRes
+import app.mauri.sukrara.designsystem.rows.onThisAndroid
 import app.mauri.sukrara.designsystem.rows.whyRes
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
+import app.mauri.sukrara.feature.settings.SwipeTexts
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.PartWords
 import app.mauri.sukrara.feature.settings.graph.formatName
@@ -115,6 +117,7 @@ enum class Section(
     Metrics(DsR.drawable.ds_ic_speed, Category.Purple),
     StatusBar(DsR.drawable.ds_ic_status_bar_notification, Category.Indigo),
     LockScreen(DsR.drawable.ds_ic_screen_lock_portrait, Category.Teal),
+    AndroidAuto(DsR.drawable.ds_ic_directions_car, Category.Orange),
     Sensor(DsR.drawable.ds_ic_dia_sensor, Category.Green),
     SensorEnd(DsR.drawable.ds_ic_sports_score, Category.Orange),
     Sharing(DsR.drawable.ds_ic_group, Category.Blue),
@@ -168,6 +171,8 @@ enum class Section(
                         SettingsRoute.StatusBar -> StatusBar
 
                         SettingsRoute.LockScreen -> LockScreen
+
+                        SettingsRoute.AndroidAuto -> AndroidAuto
 
                         // inside Sensor
                         SettingsRoute.SensorEnd -> Sensor
@@ -234,6 +239,7 @@ object SettingsIndex {
             SettingsRoute.InsulinShape -> R.string.st_iob_shape
             SettingsRoute.ShapeScale -> R.string.st_scale
             SettingsRoute.LockScreen -> R.string.st_lock_title
+            SettingsRoute.AndroidAuto -> R.string.st_car_title
             SettingsRoute.Pens -> R.string.st_pens_title
             SettingsRoute.PenDetection -> R.string.st_pens_detection
             SettingsRoute.Pump -> R.string.st_pump_title
@@ -358,6 +364,7 @@ object SettingsIndex {
             SettingsRoute.Metrics,
             SettingsRoute.ImportExport,
             SettingsRoute.LockScreen,
+            SettingsRoute.AndroidAuto,
             SettingsRoute.Pens,
             SettingsRoute.Pump,
             SettingsRoute.InfusionSet,
@@ -582,6 +589,14 @@ object SettingsIndex {
                 ),
             )
             add(overview(R.string.st_lock_title, R.string.st_overview_lock, SearchTarget.Page(SettingsRoute.LockScreen)))
+            add(
+                overview(
+                    R.string.st_car_title,
+                    R.string.st_overview_car,
+                    SearchTarget.Page(SettingsRoute.AndroidAuto),
+                    keywords = R.string.st_car_keywords,
+                ),
+            )
             add(overview(R.string.st_source_title, R.string.st_source_summary, SearchTarget.Other(OtherPage.Source)))
             add(overview(R.string.st_sensor, R.string.st_sensor_summary, SearchTarget.Other(OtherPage.Sensor)))
             add(
@@ -804,7 +819,7 @@ object SettingsIndex {
 
             // Settings › Alert reliability: the checklist's items (the setup's), then its test
             val reliability = SettingsRoute.Reliability
-            for (r in AlertRequirement.entries.filter { it.inSetup }) {
+            for (r in AlertRequirement.entries.filter { it.inSetup && it.onThisAndroid }) {
                 add(SearchEntry(r.nameRes(), SearchTarget.Page(reliability), trail(reliability), summary = r.whyRes()))
             }
             rows(reliability, R.string.st_reliability_test_title, R.string.st_send_test to null)
@@ -838,7 +853,7 @@ object SettingsIndex {
                 alerts,
                 R.string.st_escalation_title,
                 R.string.st_escalation_on to R.string.st_escalation_on_summary,
-                R.string.st_escalation_min to R.string.st_escalation_footer,
+                R.string.st_escalation_min to SwipeTexts.escalation,
                 seen = Seen.Wearer,
             )
             rows(
@@ -1172,6 +1187,7 @@ object SettingsIndex {
                 R.string.st_shown_smaller to R.string.st_shown_smaller_sub,
             )
             rows(shown, R.string.st_places_group, R.string.st_place_notification to null, R.string.st_place_widgets to null)
+            link(shown, R.string.st_car_title, SearchTarget.Page(SettingsRoute.AndroidAuto), R.string.st_car_metrics_see)
             val order = SettingsRoute.MetricsOrder
             rows(
                 order,
@@ -1226,6 +1242,27 @@ object SettingsIndex {
                 R.string.st_lock_background to null,
                 R.string.st_lock_appearance to null,
             )
+
+            val car = SettingsRoute.AndroidAuto
+            rows(
+                car,
+                null,
+                R.string.st_car_on to R.string.st_car_on_what,
+                R.string.st_car_access to R.string.st_car_access_what,
+                R.string.st_car_now to null,
+                R.string.st_car_look to null,
+                R.string.st_car_labels to R.string.st_car_labels_what,
+                R.string.st_shown to R.string.st_car_metrics_what,
+            )
+            rows(
+                car,
+                R.string.st_car_size,
+                R.string.st_car_size_any to R.string.st_car_size_any_what,
+                R.string.st_car_size_whole to R.string.st_car_size_whole_what,
+            )
+            rows(car, R.string.st_car_no_music, R.string.st_car_own to R.string.st_car_own_what)
+            link(car, R.string.st_metrics_title, SearchTarget.Page(SettingsRoute.Metrics), R.string.st_overview_metrics)
+            link(car, R.string.st_graph_title, SearchTarget.Page(graph), R.string.st_overview_graph)
 
             val pens = SettingsRoute.Pens
             rows(pens, null, R.string.st_pens_reading to null, pensOnly = true)
