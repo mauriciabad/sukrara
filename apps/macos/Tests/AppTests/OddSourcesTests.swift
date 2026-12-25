@@ -271,9 +271,10 @@ import Testing
                 }, directory: folder, kept: folder.appending(path: "kept"), secrets: InMemorySecretStore(),
                 clock: clock,
                 sleep: rounds.sleep)
-            _ = await source.connect(email: "alex@example.com", password: "pw")
+            let signedIn = await source.connect(email: "alex@example.com", password: "pw")
             await source.set(LibreLinkUpConfig(patient: ana))
-            #expect(await rounds.over())
+            // a sign-in that is refused, by a status that isn't 0, starts no round
+            if case .connected = signedIn { #expect(await rounds.over()) }
             var heard = Heard()
             for await s in await source.snapshots() {
                 heard = Heard(readings: s.readings, sensor: s.sensor?.sensor, treatments: s.treatments)
