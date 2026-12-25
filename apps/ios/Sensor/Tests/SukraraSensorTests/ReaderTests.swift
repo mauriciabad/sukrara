@@ -302,6 +302,29 @@ import Testing
         #expect(p.states.last == .connecting(isFirst: false))
     }
 
+    /// The sensor hangs up in the second in which its link is let go of and iOS is asked to wait: its goodbye comes for the connect that
+    /// waits. That isn't iOS refusing the pause: the hour goes on.
+    @Test func aGoodbyeIsNoRefusedPause() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        // an hour later it is tried once more, turned away again, and that goodbye comes twice
+        let tries = p.sensor.connects
+        while p.sensor.connects == tries { p.time.pass(1) }
+        p.sensor.delegate?.lost("CBErrorDomain 7", bySensor: true)
+        p.sensor.run()
+        let after = p.sensor.connects
+        p.time.pass(1800)
+        #expect(p.sensor.connects == after && !p.reader.log.text.contains("iOS doesn't take a pause"))
+    }
+
     /// Nor any connect: it isn't asked over and over, only when the sensor calls, and reads on once iOS takes one again.
     @Test(arguments: [false, true]) func iOSTakesNoConnect(isDark: Bool) {
         let p = Phone()
