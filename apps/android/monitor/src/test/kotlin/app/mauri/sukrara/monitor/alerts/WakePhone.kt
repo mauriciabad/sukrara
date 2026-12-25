@@ -73,7 +73,12 @@ internal class WakePhone(
         e: AlertEvent,
         anyway: Boolean = false,
     ): Set<String> {
-        val hush = files.lastEntry()?.value?.let(AlertWakes::decode)?.hush ?: Hushes()
+        val hush =
+            files
+                .lastEntry()
+                ?.value
+                ?.let(AlertWakes::decode)
+                ?.hush ?: Hushes()
         if (!anyway && !hush.rings(e, now().t)) return emptySet()
         val firing = e.toFiring(escalated = hush.takesEscalations)
         hear(Ring(e.k.group.wire, now().t, now().elapsed, firing = firing, id = Ring.of(e)), nowMs() / 1000, planned = false)
@@ -127,7 +132,11 @@ internal class WakePhone(
 
     override suspend fun all(): List<Pair<Long, String>> {
         between("read")
-        return files.descendingMap().entries.take(3).map { it.key to it.value }
+        return files
+            .descendingMap()
+            .entries
+            .take(3)
+            .map { it.key to it.value }
     }
 
     override suspend fun put(

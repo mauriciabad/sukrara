@@ -36,7 +36,8 @@ class FollowerTimelinesTest {
 
             fun say(x: Pair<Long, String>) = "%.1f %s".format((x.first - t0) / 60.0, x.second)
             for (x in a.toList()) {
-                val late = b.firstOrNull { it.second == x.second && x.second == "Sensor ended" && it.first - x.first in 1..LATE_S } ?: continue
+                val late =
+                    b.firstOrNull { it.second == x.second && x.second == "Sensor ended" && it.first - x.first in 1..LATE_S } ?: continue
                 a.remove(x)
                 b.remove(late)
                 out += Why.AFTER_A_START to "${say(x)}, on the phone ${say(late)}"
@@ -54,8 +55,13 @@ class FollowerTimelinesTest {
             }
         }
 
-        /** When the phone first rings what the rules don't. */
-        fun firstMore(): Long? = rings(phone.said).toMutableList().also { b -> rings(rules).forEach { b.remove(it) } }.minOfOrNull { it.first }
+        /** When the two first ring otherwise. */
+        fun firstOther(): Long? {
+            val a = rings(rules).toMutableList()
+            val b = rings(phone.said).toMutableList()
+            for (x in a.toList()) if (b.remove(x)) a.remove(x)
+            return (a + b).minOfOrNull { it.first }
+        }
 
         fun ringsByMinute(): List<Pair<Int, String>> = rings(phone.said).map { ((it.first - t0) / 60).toInt() to it.second }
 
@@ -76,7 +82,10 @@ class FollowerTimelinesTest {
         /** Its clock an hour behind, the hub drops the wearer's readings as from the future, and No data and home say so (#50). */
         CLOCK_BEHIND,
 
-        /** A process that starts for a reading looks first: a repeat due in that very second rings before the reading that would end it. */
+        /**
+         * A repeat due in the very second of a reading that ends or changes it rings before it, where something else comes first: here
+         * the driver's own follower gets the wearer's alert before its reading; a process that starts for a reading looks first.
+         */
         SAME_SECOND,
 
         /** The driver's `follower restart` is a start of the source; an extension has none, and doesn't wait 15 min for its readings. */
@@ -102,7 +111,7 @@ class FollowerTimelinesTest {
             life == Life.PUSHES && t.phone.restarted -> Why.NO_SOURCE_TO_START
             life == Life.ALARM_ONLY && title.startsWith("treatments.txt: The carbs' window ends") -> Why.CARBS_AGE_UNKNOWN
             life == Life.ALARM_ONLY && ("sensor-ended.txt" in title || t.phone.sensorEnds) -> Why.SERVICE_GONE
-            (life == Life.LOOKS || life == Life.ALARM_ONLY) && t.firstMore()?.let { it in t.phone.heardAt } == true -> Why.SAME_SECOND
+            t.firstOther()?.let { it in t.phone.heardAt } == true -> Why.SAME_SECOND
             else -> null
         }
 
@@ -125,17 +134,58 @@ class FollowerTimelinesTest {
         // an iPhone's system only rings: what stands is right again with the next look
         val iPhone = life == Life.LOOKS || life == Life.PUSHES
         val rest = all.filter { (_, t) -> !iPhone && t.differs(rings = false).isNotEmpty() }
-        println("$name: ${all.size} timelines, ${all.sumOf { (_, t) -> t.rules.size }} things said, ${rings.size} differ in a ring, ${rest.size} in the rest")
+        println(
+            "$name: ${all.size} timelines, ${all.sumOf { (_, t) -> t.rules.size }} things said, " +
+                "${rings.size} differ in a ring, ${rest.size} in the rest",
+        )
         for ((title, t) in all) {
             t.differs(rings = true).take(4).forEach { println("$name RING $title | $it") }
             if (!iPhone) t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
-            t.phone.faults.distinct().take(3).forEach { println("$name FAULT $title | $it") }
+            t.phone.faults
+                .distinct()
+                .take(3)
+                .forEach { println("$name FAULT $title | $it") }
         }
         val why = all.flatMap { (title, t) -> t.rings().map { (why, _) -> title to (why ?: why(title, life, t)) } }
-        println("$name: why: " + why.groupBy { it.second }.map { (w, l) -> "$w ${l.size} rings in ${l.map { it.first }.distinct().size} timelines" })
+        println(
+            "$name: why: " +
+                why.groupBy { it.second }.map { (w, l) -> "$w ${l.size} rings in ${l.map { it.first }.distinct().size} timelines" },
+        )
         assertEquals("$name: rings nobody can explain", emptyList<String>(), why.filter { it.second == null }.map { it.first }.distinct())
         assertEquals("$name: faults", emptyList<String>(), all.filter { (_, t) -> t.phone.faults.isNotEmpty() }.map { it.first })
     }
+
+    /** After each thing that comes the same stands on the screen as on a phone whose app never ends, with the same glucose. */
+    private fun stands(mirror: Boolean, life: Life) {
+        val name = "FOLLOWER ${if (mirror) "mirror" else "own"} $life"
+        val wrong =
+            AlertScenarios
+                .load()
+                .parallelStream()
+                .map { sc ->
+                    val a = told(sc, mirror, Life.STAYS)
+                    val b = told(sc, mirror, life)
+                    val at = a.phone.stands.keys.filter { it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] }
+                    "${sc.file}: ${sc.title}" to
+                        at.map { "%.1f: awake %s, here %s".format((it - a.t0) / 60.0, a.phone.stands[it], b.phone.stands[it]) }
+                }.filter { it.second.isNotEmpty() }
+                .toList()
+        println("$name: what stands differs in ${wrong.size} timelines, ${wrong.sumOf { it.second.size }} times")
+        wrong.forEach { (title, how) -> how.take(3).forEach { println("$name STANDS $title | $it") } }
+        assertEquals("$name: what stands", emptyList<String>(), wrong.map { it.first })
+    }
+
+    @Test fun whatStandsRestarted() = stands(mirror = true, Life.RESTARTS)
+
+    @Test fun whatStandsOwnRestarted() = stands(mirror = false, Life.RESTARTS)
+
+    @Test fun whatStandsOnAnIPhone() = stands(mirror = true, Life.LOOKS)
+
+    @Test fun whatStandsOwnOnAnIPhone() = stands(mirror = false, Life.LOOKS)
+
+    @Test fun whatStandsByPushesOnAnIPhone() = stands(mirror = true, Life.PUSHES)
+
+    @Test fun whatStandsOwnByPushesOnAnIPhone() = stands(mirror = false, Life.PUSHES)
 
     @Test fun trace() {
         val all = AlertScenarios.load()

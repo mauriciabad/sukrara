@@ -16,7 +16,6 @@ import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
-import app.mauri.sukrara.monitor.alerts.Rang as Proof
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +30,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.random.Random
+import app.mauri.sukrara.monitor.alerts.Rang as Proof
 
 /**
  * Every shared timeline twice: on a phone that never sleeps (Android's [AlertRuntime], its alarm on time), and on one where Sukrara
@@ -61,10 +61,12 @@ class AlertWakeTimelinesTest {
             object : AlertPresenter by rig.presenter {
                 override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
                     rig.presenter.show(firing, settings, silent, who, relaxedMin, now)
-                    if (!silent && !unheard) rang += Rang((rig.elapsed ?: t0) - t0, Headlines.english(firing.kind, firing.treated, firing.escalated))
+                    if (silent || unheard) return
+                    rang += Rang((rig.elapsed ?: t0) - t0, Headlines.english(firing.kind, firing.treated, firing.escalated))
                 }
 
-                override suspend fun prove(due: List<DueRing>) = if (unheard) due.map { Proof(Proof.By.NOBODY, "") } else rig.presenter.prove(due)
+                override suspend fun prove(due: List<DueRing>) =
+                    if (unheard) due.map { Proof(Proof.By.NOBODY, "") } else rig.presenter.prove(due)
             }
         private var runtime = rig.runtime(presenter = shade)
         private var offset = 0L
@@ -81,7 +83,10 @@ class AlertWakeTimelinesTest {
         private suspend fun at(t: Long, elapsed: Long, too: Boolean = false) {
             val offset = clock.now().epochSecond - (rig.elapsed ?: t0)
             while (true) {
-                val alarm = rig.alarm.at?.minus(offset)?.takeIf { if (too) it <= elapsed else it < elapsed }
+                val alarm =
+                    rig.alarm.at
+                        ?.minus(offset)
+                        ?.takeIf { if (too) it <= elapsed else it < elapsed }
                 val look = looks.firstOrNull()?.plus(t0)?.takeIf { it < elapsed }
                 val due = listOfNotNull(alarm, look).minOrNull() ?: break
                 if (due == look) looks.removeFirst()
@@ -94,7 +99,10 @@ class AlertWakeTimelinesTest {
             rig.elapsed = elapsed
         }
 
-        fun ends(s: Long) = if (unheard) Unit else runBlocking { (t0 + s).let { at(it + clock.now().epochSecond - (rig.elapsed ?: t0), it, too = true) } }
+        fun ends(s: Long) {
+            if (unheard) return
+            runBlocking { (t0 + s).let { at(it + clock.now().epochSecond - (rig.elapsed ?: t0), it, too = true) } }
+        }
 
         override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> =
             runBlocking {
@@ -141,7 +149,10 @@ class AlertWakeTimelinesTest {
 
         override fun swiped(kind: AlertKind) =
             runBlocking {
-                val id = rig.presenter.posts.last { it.kind.group == kind.group }.id
+                val id =
+                    rig.presenter.posts
+                        .last { it.kind.group == kind.group }
+                        .id
                 rig.presenter.gone += kind.group
                 runtime.dismissed(kind.wire, id)
             }
@@ -189,11 +200,15 @@ class AlertWakeTimelinesTest {
         val came = HashSet<Long>()
         val forNothing = mutableListOf<Long>()
         val two get() = chaos?.two == true
+
+        /** The app has started once, before anything can come in its way. */
+        private var began = false
         private val phone =
             WakePhone(
                 t0,
                 { scheduler.currentTime },
-                { step ->
+                step@{ step ->
+                    if (!began) return@step
                     if (chaos?.crashes == true && step in AFTER_CLAIM && chaos.random.nextInt(4 * 30) == 0) {
                         crashes++
                         throw Ended()
@@ -213,6 +228,7 @@ class AlertWakeTimelinesTest {
         /** One look of one process, for the [log]. */
         private inner class OneLook(
             private var news: List<WakeEvent>,
+            private val asked: Long = scheduler.currentTime / 1000,
         ) : WakeShelf by phone,
             WakeDevice by phone {
             private lateinit var mine: Looked
@@ -220,7 +236,8 @@ class AlertWakeTimelinesTest {
             override suspend fun put(rev: Long, look: String): WakeShelf.Put =
                 phone.put(rev, look).also {
                     if (it != WakeShelf.Put.DONE) return@also
-                    mine = Looked(checkNotNull(AlertWakes.decode(look)?.moment), news)
+                    val moment = checkNotNull(AlertWakes.decode(look)?.moment)
+                    mine = Looked(moment, news.map { e -> e.given(moment.elapsed - asked) })
                     log += mine
                     news = emptyList()
                 }
@@ -236,6 +253,7 @@ class AlertWakeTimelinesTest {
         init {
             val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, monitoringStartedAt = Instant.ofEpochSecond(t0))
             look(WakeEvent.Own(settings), WakeEvent.Hub(state))
+            began = true
         }
 
         fun rang() = phone.heard.map { Rang(it.s, it.what) }
@@ -250,7 +268,8 @@ class AlertWakeTimelinesTest {
             // the same reading at the same moment, or a look for nothing in the middle of the other: never before it, which is a
             // repeat that rings in the second a reading would have ended it (a limit of a plan, not of two writers)
             if (chaos?.two == true) {
-                if (events.all { it.isAgain() } && chaos.random.nextBoolean()) launch(events.toList()) else launch(emptyList(), chaos.random.nextLong(18, 50))
+                val again = events.all { it.isAgain() } && chaos.random.nextBoolean()
+                if (again) launch(events.toList()) else launch(emptyList(), chaos.random.nextLong(18, 50))
             }
             scheduler.runCurrent()
             // both are done, and a second can have more than one thing in it
@@ -313,7 +332,17 @@ class AlertWakeTimelinesTest {
             phone.zone = zone.id
         }
 
-        override fun swiped(kind: AlertKind) = look(WakeEvent.Seen(kind.group.wire, phone.standing.firstOrNull { it.slot == kind.group.wire }?.firing?.id))
+        override fun swiped(kind: AlertKind) =
+            look(
+                WakeEvent.Seen(
+                    kind.group.wire,
+                    phone.standing
+                        .firstOrNull {
+                            it.slot == kind.group.wire
+                        }?.firing
+                        ?.id,
+                ),
+            )
 
         private companion object {
             val AFTER_CLAIM = setOf("ring", "show", "plan", "confirm")
@@ -340,9 +369,14 @@ class AlertWakeTimelinesTest {
         val byPlan = wrong.sumOf { it.third.byPlan }
         val lost = wrong.sumOf { (_, r) -> (r.first - r.second.toSet()).size }
         val more = wrong.sumOf { (_, r) -> (r.second - r.first.toSet()).size }
-        println("WAKE timelines: ${all.size}, ${wrong.sumOf { it.third.count }} looks, $rings rings, $byPlan of them by the plan, $lost lost, $more more")
+        println(
+            "WAKE timelines: ${all.size}, ${wrong.sumOf { it.third.count }} looks, $rings rings, " +
+                "$byPlan of them by the plan, $lost lost, $more more",
+        )
         val differ = wrong.filter { (_, r) -> r.first != r.second }
-        differ.forEach { (title, r) -> println("WAKE DIFF $title | lost ${(r.first - r.second.toSet()).take(4)} more ${(r.second - r.first.toSet()).take(4)}") }
+        differ.forEach { (title, r) ->
+            println("WAKE DIFF $title | lost ${(r.first - r.second.toSet()).take(4)} more ${(r.second - r.first.toSet()).take(4)}")
+        }
         assertEquals(emptyList<String>(), differ.map { it.first })
     }
 }

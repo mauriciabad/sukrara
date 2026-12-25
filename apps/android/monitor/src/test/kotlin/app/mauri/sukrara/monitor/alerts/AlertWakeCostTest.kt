@@ -53,7 +53,11 @@ class AlertWakeCostTest {
             Triple("a push, 2 h ahead", 86_460L, Ahead(7200)),
             Triple("after 12 h asleep", 86_400L + 43_000, Ahead()),
         )) {
-            fun once() = runBlocking { AlertWakes.encode(wake(checkNotNull(AlertWakes.decode(day)), listOf(reading(s)), moment(s), ahead = ahead).done()).length }
+            fun once() =
+                runBlocking {
+                    val saved = checkNotNull(AlertWakes.decode(day))
+                    AlertWakes.encode(wake(saved, listOf(reading(s)), moment(s), ahead = ahead).done()).length
+                }
             repeat(300) { once() }
             val was = allocated()
             val began = System.nanoTime()

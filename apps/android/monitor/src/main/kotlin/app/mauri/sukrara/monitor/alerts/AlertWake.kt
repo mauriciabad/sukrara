@@ -128,6 +128,12 @@ sealed interface WakeEvent {
     data object Opened : WakeEvent
 }
 
+/** The same event, taken [ago] s after it was: a Mute has only the rest of its time. */
+internal fun WakeEvent.given(ago: Long): WakeEvent {
+    val mute = (this as? WakeEvent.Given)?.input as? AlertInput.Mute ?: return this
+    return WakeEvent.Given(mute.copy(minutes = mute.minutes - (ago / 60).toInt()))
+}
+
 /** One ring, now or planned. */
 data class Ring(
     /** Its place on the screen: an alert's group, a pump alarm's kind, [DueRing.SENSOR_ENDED], [HIGH_CHECK]. */
@@ -188,7 +194,8 @@ data class Hushes(
     ): Boolean {
         if (off || e.state != AlertEvent.State.FIRE || e.k == AlertKind.NO_DATA || now - e.at > AlertEvent.MAX_AGE_S) return false
         if (takesEscalations && e.esc != null && e.k.group !in escalated) return true
-        return e.id !in heard && sides.none { (it.side ?: e.k.side) == e.k.side && it.until > now && e.k.severity <= (it.upTo ?: Int.MAX_VALUE) }
+        return e.id !in heard &&
+            sides.none { (it.side ?: e.k.side) == e.k.side && it.until > now && e.k.severity <= (it.upTo ?: Int.MAX_VALUE) }
     }
 }
 
@@ -205,6 +212,7 @@ data class Saved(
     val claimed: Set<String> = emptySet(),
     val claim: Boolean = false,
     val own: String? = null,
+    val wearers: String? = null,
     val carbs: List<Long> = emptyList(),
     val rapid: List<Long> = emptyList(),
     val feed: SavedFeed? = null,
@@ -212,6 +220,7 @@ data class Saved(
     val pumpSet: SavedPumpSet? = null,
     val heardSince: Long? = null,
     val tried: Map<String, Long> = emptyMap(),
+    val again: Long? = null,
     val hush: Hushes = Hushes(),
     /**
      * The source reaches this device also while the app sleeps (a push, a sensor's Bluetooth). false: a service that is only asked
@@ -235,7 +244,12 @@ data class SavedPump(
         val code: String? = null,
     )
 
-    constructor(p: PumpAlarmsNow) : this(p.t, p.staleS, p.open.filter { it.cleared == null }.map { Alarm(it.kind.id, it.t, it.code) }, p.pump)
+    constructor(p: PumpAlarmsNow) : this(
+        p.t,
+        p.staleS,
+        p.open.filter { it.cleared == null }.map { Alarm(it.kind.id, it.t, it.code) },
+        p.pump,
+    )
 
     val now get() = PumpAlarmsNow(t, staleS, open.mapNotNull { a -> AlarmKind.of(a.kind)?.let { PumpAlarm(it, a.code, a.t) } }, pump)
 }
@@ -276,9 +290,13 @@ data class SavedFeed(
         f.monitoringStartedAt?.toEpochMilli(),
         when (val s = f.sensor) {
             is SensorState.Active -> Sensor(ACTIVE, s.endsAt?.epochSecond, s.id)
+
             is SensorState.PastEnd -> Sensor(PAST_END, s.endedAt.epochSecond, s.id, sourceStart = s.sourceStart?.epochSecond)
+
             is SensorState.WarmingUp -> Sensor(WARMING, s.readyAt?.epochSecond, s.id, s.from?.epochSecond, s.saidAt?.epochSecond)
+
             SensorState.Ended -> Sensor(ENDED)
+
             // the rules read nothing else of a sensor
             else -> Sensor(NONE)
         },
@@ -356,7 +374,6 @@ class Waked internal constructor(
 
     /** To be saved once it rings: the system took the first [taken] of the [plan]. */
     fun done(taken: Int = plan.size): Saved = state.copy(planned = if (taken >= plan.size) until else plan[taken].at - 1)
-
 }
 
 /** How far a look plans: iOS keeps an app's 64 soonest requests. */
@@ -426,7 +443,8 @@ private class Look(
     private val screen = Screen()
 
     /** What a look that ended half way was to ring counts as heard by nobody. */
-    private fun crashed(r: AlertRecord) = if (saved.claimed.isEmpty()) r else r.copy(unheardSince = r.unheardSince + saved.claimed.filter { it != Ring.HIGH_CHECK }.associateWith { from.t })
+    private fun crashed(r: AlertRecord) =
+        r.copy(unheardSince = r.unheardSince + (saved.claimed - Ring.HIGH_CHECK).associateWith { from.t })
 
     private val runtime =
         AlertRuntime(
@@ -447,11 +465,13 @@ private class Look(
             highCheckPresenter = screen.check,
             remembered =
                 AlertRuntime.InMemory(
+                    saved.wearers?.let(AlertSettingsCodec::decode),
                     saved.pump?.now,
                     saved.pumpSet?.takeIf { it.pump }?.let { PumpSetNow(it.start) },
                     saved.pumpSet != null,
                     saved.heardSince,
                     saved.tried + saved.claimed.associateWith { from.t },
+                    if (saved.claimed.isEmpty()) saved.again else from.t + AlertRuntime.RING_AGAIN_S,
                 ),
         )
 
@@ -469,8 +489,9 @@ private class Look(
         part = Part.NOW
         arrive()
         for (e in events) take(e)
-        // always: nothing may have come, or only what the runtime takes without a look at its rules
-        runtime.tick()
+        // nothing came, or only what the runtime takes without a look at its rules. What the person does makes nothing ring: a ring that
+        // nobody heard waits for its minute, as on a phone that is awake
+        if (events.lastOrNull().let { it !is WakeEvent.Given && it !is WakeEvent.Log && it !is WakeEvent.Seen }) runtime.tick()
         phase()
         val state = state()
         val standing = screen.standing()
@@ -532,9 +553,12 @@ private class Look(
             is WakeEvent.Given -> {
                 when (val i = e.input) {
                     is AlertInput.Settings -> own = i.settings
+
                     is AlertInput.Treatments -> doses = i.doses
+
                     // told past the hub: what the hub said before no longer holds
                     is AlertInput.Reading, is AlertInput.Sensor, is AlertInput.Source -> feed = null
+
                     else -> Unit
                 }
                 event = (e.input as? AlertInput.Remote)?.event
@@ -612,11 +636,12 @@ private class Look(
         was: AlertFeed?,
         next: AlertFeed,
     ): AlertFeed {
-        if (was == null || was.role != next.role || was.wearerName != next.wearerName || was.monitoringStartedAt != next.monitoringStartedAt) return next
+        fun whose(f: AlertFeed) = Triple(f.role, f.wearerName, f.monitoringStartedAt)
+        if (was == null || whose(was) != whose(next)) return next
         // a hub that has just started, its source not yet attached, says "no sensor": No data would ring past the end of the one known
         val known = if (next.sensorSaid) next else next.copy(sensor = was.sensor, sensorSaid = was.sensorSaid)
-        val latest = was.latest ?: return known
-        return if (known.latest.let { it == null || it.t < latest.t }) known.copy(latest = latest, staleS = was.staleS, delivered = was.delivered) else known
+        if ((was.latest?.t ?: 0) <= (known.latest?.t ?: 0)) return known
+        return known.copy(latest = was.latest, staleS = was.staleS, delivered = was.delivered)
     }
 
     /** What the hub would say after [p]: the same steps, over what it said last. */
@@ -625,6 +650,7 @@ private class Look(
         val spec = SourceSpec.TheirSukrara
         val valid = GlucoseHubImpl.sorted(p.readings, spec, now).second
         val was = feed
+        val read = valid.maxOfOrNull { it.t }?.epochSecond ?: was?.latest?.t
         val started = was?.monitoringStartedAt ?: now.takeIf { GlucoseHubImpl.arms(MonitorRecord(), valid) }
         val next =
             AlertFeed.of(
@@ -635,7 +661,7 @@ private class Look(
                     monitoringStartedAt = started,
                     latest = valid.maxByOrNull { it.t },
                     sensorOf = spec,
-                    sensor = (p.sensor ?: was?.sensor ?: SensorState.None).at(valid.maxOfOrNull { it.t }?.epochSecond ?: was?.latest?.t, wall),
+                    sensor = (p.sensor ?: was?.sensor ?: SensorState.None).at(read, wall),
                 ),
             )
         return newest(was, if (p.source == null) next.copy(says = was?.says == true) else next)
@@ -667,6 +693,7 @@ private class Look(
             record = record.value,
             moment = now,
             own = AlertSettingsCodec.encode(own),
+            wearers = m.wearer?.let(AlertSettingsCodec::encode),
             carbs = doses.carbs,
             rapid = doses.rapid,
             feed = feed?.let(::SavedFeed),
@@ -674,6 +701,7 @@ private class Look(
             pumpSet = if (m.pumpSetHeard) SavedPumpSet(m.pumpSet?.start, m.pumpSet != null) else null,
             heardSince = m.heardSince,
             tried = m.tried,
+            again = m.again,
             heardAsleep = saved.heardAsleep,
         )
     }
@@ -683,16 +711,17 @@ private class Look(
         val m = machine.mirror ?: MirrorMemory()
         val sides =
             m.snoozes.flatMap { (side, sn) ->
-                val shown = m.lastShown[side.mainKind.group]?.takeIf { it.kind.side == side }
-                listOfNotNull(
-                    Hush(side, sn.until).takeIf { sn.until > 0 },
-                    shown?.takeIf { sn.relaxMin > 0 }?.let { Hush(side, it.at + sn.relaxMin * 60L - WearerMirror.ON_ITS_WAY_S, it.kind.severity) },
-                )
+                val shown = m.lastShown[side.mainKind.group]?.takeIf { it.kind.side == side && sn.relaxMin > 0 }
+                val less = shown?.let { it.at + sn.relaxMin * 60L - WearerMirror.ON_ITS_WAY_S }
+                listOfNotNull(Hush(side, sn.until).takeIf { sn.until > 0 }, less?.let { Hush(side, it, shown.kind.severity) })
             }
         return Hushes(
             off = !own.on,
             sides = sides + listOfNotNull(Hush(null, m.muteAllUntil).takeIf { m.muteAllUntil > 0 }),
-            heard = m.newest.values.map { it.id }.toSet(),
+            heard =
+                m.newest.values
+                    .map { it.id }
+                    .toSet(),
             escalated = m.escalated,
             takesEscalations = own.escalation.follow,
         )
@@ -711,7 +740,10 @@ private class Look(
      * without a sound: the *clear* that follows names it.
      */
     private fun tellNow(): List<AlertEvent> =
-        toldBefore.values.map { e -> if (told.any { it.k.group == e.k.group } && e.state == AlertEvent.State.FIRE) e.copy(state = AlertEvent.State.SHOW) else e } + told
+        toldBefore.values.map { e ->
+            val over = e.state == AlertEvent.State.FIRE && told.any { it.k.group == e.k.group }
+            if (over) e.copy(state = AlertEvent.State.SHOW) else e
+        } + told
 
     /** Everything the runtime shows: what rings goes by the part of the look, what stands is kept whole. */
     private inner class Screen : AlertPresenter {

@@ -6,7 +6,6 @@ package app.mauri.sukrara.monitor.alerts
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertKind
-import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSource
@@ -62,7 +61,9 @@ class AlertWakeProposalsTest {
         private val looks = AlertWakes(phone, phone)
         private var atOnce = false
         private var settings =
-            sc.settings.fold(AlertSettings(source = if (sc.own) AlertSource.OWN else AlertSource.WEARER)) { s, kv -> AlertScenarios.set(s, kv) }
+            sc.settings.fold(
+                AlertSettings(source = if (sc.own) AlertSource.OWN else AlertSource.WEARER),
+            ) { s, kv -> AlertScenarios.set(s, kv) }
         private var sensor: SensorState = SensorState.None
 
         /** The newest reading each process has: the app's is as old as the app's last look. */
@@ -186,7 +187,15 @@ class AlertWakeProposalsTest {
                 }
 
                 "swipe" -> {
-                    look(WakeEvent.Seen(w[1], phone.standing.firstOrNull { it.slot == w[1] }?.firing?.id))
+                    look(
+                        WakeEvent.Seen(
+                            w[1],
+                            phone.standing
+                                .firstOrNull { it.slot == w[1] }
+                                ?.firing
+                                ?.id,
+                        ),
+                    )
                 }
 
                 "sensor" -> {
@@ -270,8 +279,9 @@ class AlertWakeProposalsTest {
     @Test fun whatIsDueNowRingsNow() =
         runTest {
             fun moment(s: Long) = Moment(1_760_000_040 + s, s, "1")
-            val low = WakeEvent.Given(AlertInput.Reading(AlertReading(moment(0).t, 65)))
-            val saved = wake(Saved(), listOf(WakeEvent.Own(AlertSettings(source = AlertSource.OWN)), low), moment(0)).done(taken = 0)
+            val low = Reading(Instant.ofEpochSecond(moment(0).t), 65, null, SourceId.Libre3)
+            val hub = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = low, monitoringStartedAt = low.t)
+            val saved = wake(Saved(), listOf(WakeEvent.Own(AlertSettings()), WakeEvent.Hub(hub)), moment(0)).done(taken = 0)
             val looked = wake(saved, emptyList(), moment(300))
             assertEquals(listOf(300L), looked.rings.map { it.elapsed })
             assertEquals(600L, looked.plan.first().elapsed)

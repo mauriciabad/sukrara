@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: k1, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest' --tests '*DueStaysDue*'"}
+          - {name: k1, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest.t*' --tests '*FollowerTimelinesTest.own*' --tests '*FollowerTimelinesTest.proposals' --tests '*DueStaysDue*' --tests '*EveryInputLooks*'"}
+          - {name: k1-stands, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest.whatStands*'"}
           - {name: k2-timelines, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*AlertWakeCost*'"}
           - {name: k2-woken, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.wokenByWhatComes'"}
           - {name: k2-for-nothing, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.wokenForNothing'"}
@@ -35,6 +36,7 @@ jobs:
     env:
       SAYS: ${{ github.event.head_commit.message }}
       WORD: ${{ matrix.word }}
+      SUKRARA_DAYS: 400
     steps:
       - id: wanted
         run: case "$SAYS" in *"$WORD"*) echo yes=1 >> "$GITHUB_OUTPUT";; esac
@@ -101,7 +103,7 @@ jobs:
         if: matrix.name == 'format'
         working-directory: apps/android
         run: |
-          ./gradlew --no-daemon spotlessApply > format.log 2>&1 || tail -60 format.log
+          ./gradlew --no-daemon --continue spotlessApply > format.log 2>&1 || tail -60 format.log
           git diff > format.patch; git diff --stat | tail -30
       - working-directory: apps/android
         run: ./gradlew --no-daemon --continue ${{ matrix.tasks }} -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]|Error:|expected' check.log | head -200; exit 1; }

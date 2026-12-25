@@ -302,7 +302,7 @@ end 26
 scenario A low's repeat by the plan, and in that very second a push with a very low: both ring
 mirror own
 0 push 65 => Low glucose
-5 late push 50 => Low glucose, Very low glucose
+5 late push 50 => Low glucose; Very low glucose
 end 8
 
 scenario Suspended for minutes before its claim, and nobody else came: what it was to ring rings as it goes on
@@ -345,5 +345,27 @@ scenario Suspended for minutes in the look of a Mute: it lasts from when it was 
 mirror own
 0 push 65 => Low glucose
 1 freeze plan 3, mute low 10
+11 => Low glucose
+end 13
+
+scenario Nobody heard it ring, and more looks come before it is tried again: it rings once
+mirror own
+0 refuses on, push 65, refuses off
+1 => Low glucose
+1 late open
+end 4
+
+scenario A tap after a look that ended before it rang: nothing rings at the touch, but when the next thing comes
+mirror own
+0 crash ring, push 65
+1 mute high 10
+2 push 64 => Low glucose
+end 4
+
+scenario Suspended for minutes before a Mute was taken: it ends when it was to end
+mirror own
+0 push 65 => Low glucose
+1 freeze read 5, mute low 10
+5 => Low glucose
 11 => Low glucose
 end 13

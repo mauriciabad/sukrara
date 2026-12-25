@@ -122,7 +122,13 @@ class PhoneTraceTest {
                 escalation = Escalation(chance(0.7), pick(5, 10), chance(0.7)),
                 sensorEnded = chance(0.8),
                 source = if (chance(0.5)) AlertSource.WEARER else AlertSource.OWN,
-                rings = pick<Set<AlertRinger>>(emptySet(), emptySet(), setOf(AlertRinger.PUMP), setOf(AlertRinger.PUMP, AlertRinger.SUKRARA)),
+                rings =
+                    pick<Set<AlertRinger>>(
+                        emptySet(),
+                        emptySet(),
+                        setOf(AlertRinger.PUMP),
+                        setOf(AlertRinger.PUMP, AlertRinger.SUKRARA),
+                    ),
                 highCheck = chance(0.7),
             )
 
@@ -149,7 +155,8 @@ class PhoneTraceTest {
 
         protected fun wearersAlert(): AlertEvent {
             val kind = AlertKind.entries.filter { it != AlertKind.NO_DATA }.let { it[r.nextInt(it.size)] }
-            val state = pick(AlertEvent.State.FIRE, AlertEvent.State.FIRE, AlertEvent.State.SHOW, AlertEvent.State.CLEAR, AlertEvent.State.ANSWERED)
+            val state =
+                pick(AlertEvent.State.FIRE, AlertEvent.State.FIRE, AlertEvent.State.SHOW, AlertEvent.State.CLEAR, AlertEvent.State.ANSWERED)
             if (state == AlertEvent.State.FIRE) ids += "w${ids.size}"
             count("the wearer's events")
             return AlertEvent(
@@ -282,11 +289,30 @@ class PhoneTraceTest {
                     p < 0.90 -> {
                         sensor =
                             when (r.nextInt(5)) {
-                                0 -> null
-                                1 -> SensorWindow.started(now(), 14 * 1_440)
-                                2 -> SensorWindow.said(now())
-                                3 -> SensorWindow(now() - 14 * 86_400, now() + pick(0, 1_800), now() - 14 * 86_400 + 3_600, disproved = chance(0.2))
-                                else -> SensorWindow(now() - 86_400, now() + 13 * 86_400, now() - 82_800)
+                                0 -> {
+                                    null
+                                }
+
+                                1 -> {
+                                    SensorWindow.started(now(), 14 * 1_440)
+                                }
+
+                                2 -> {
+                                    SensorWindow.said(now())
+                                }
+
+                                3 -> {
+                                    SensorWindow(
+                                        now() - 14 * 86_400,
+                                        now() + pick(0, 1_800),
+                                        now() - 14 * 86_400 + 3_600,
+                                        disproved = chance(0.2),
+                                    )
+                                }
+
+                                else -> {
+                                    SensorWindow(now() - 86_400, now() + 13 * 86_400, now() - 82_800)
+                                }
                             }
                         count("sensors")
                         give("sensor ${sensor?.endEpoch}", AlertInput.Sensor(sensor))
@@ -367,7 +393,14 @@ class PhoneTraceTest {
                 override suspend fun prove(due: List<DueRing>): List<Rang> =
                     due.map {
                         notes += "prove $it"
-                        if (chance(0.08)) Rang(Rang.By.NOBODY, "no").also { count("runtime: heard by nobody") } else Rang(Rang.By.SUKRARA, "rang")
+                        if (chance(
+                                0.08,
+                            )
+                        ) {
+                            Rang(Rang.By.NOBODY, "no").also { count("runtime: heard by nobody") }
+                        } else {
+                            Rang(Rang.By.SUKRARA, "rang")
+                        }
                     }
             }
         private var runtime: AlertRuntime = make()
@@ -425,7 +458,8 @@ class PhoneTraceTest {
                         val (mgdl, rate, held) = measured()
                         val trend = rate?.let { ReadingTrend(it, TrendRate.plainBand(it), TrendFrom.entries.first(), held) }
                         val from = if (phone == Phone.FOLLOWER) SourceId.Relay else SourceId.Libre3
-                        val reading = Reading(Instant.ofEpochSecond(now() - (if (chance(0.03)) pick(-120, 120) else 0)), mgdl, null, from, trend)
+                        val reading =
+                            Reading(Instant.ofEpochSecond(now() - (if (chance(0.03)) pick(-120, 120) else 0)), mgdl, null, from, trend)
                         recent = (recent + reading).sortedBy { it.t }.takeLast(20)
                         runtime.onState(state())
                         did("reading $mgdl $rate $held")
@@ -454,7 +488,17 @@ class PhoneTraceTest {
 
                     p < 0.84 -> {
                         val kind = AlertKind.entries[r.nextInt(AlertKind.entries.size)]
-                        if (chance(0.5)) runtime.dismissed(kind.wire, up) else runtime.acknowledge(kind.wire.takeIf { chance(0.6) }, swipe = chance(0.5))
+                        if (chance(
+                                0.5,
+                            )
+                        ) {
+                            runtime.dismissed(
+                                kind.wire,
+                                up,
+                            )
+                        } else {
+                            runtime.acknowledge(kind.wire.takeIf { chance(0.6) }, swipe = chance(0.5))
+                        }
                         did("seen $kind")
                     }
 

@@ -408,7 +408,10 @@ class AlertRuntime(
         scope.keep("alerts", vital = true) { pumpSet.distinctUntilChanged().collect { safely { onPumpSet(it) } } }
         asked?.let { source ->
             scope.keep("alerts", vital = true) {
-                source.answeredAt.dropWhile { it == null }.distinctUntilChanged().collect { safely { onAnswered(it) } }
+                source.answeredAt
+                    .dropWhile { it == null }
+                    .distinctUntilChanged()
+                    .collect { safely { onAnswered(it) } }
             }
         }
     }
@@ -1030,21 +1033,27 @@ class AlertRuntime(
      * every look gives it to the next runtime, whose rules would else start without it.
      */
     class InMemory(
+        val wearer: AlertSettings? = null,
         val pump: PumpAlarmsNow? = null,
         val pumpSet: PumpSetNow? = null,
         val pumpSetHeard: Boolean = false,
         val heardSince: Long? = null,
         /** When what nobody heard last rang, by its key in [AlertRecord.unheardSince] (epoch s): its next try is a minute after it. */
         val tried: Map<String, Long> = emptyMap(),
+        /** When that next try is (epoch s). */
+        val again: Long? = null,
     )
 
     internal fun inMemory() =
         InMemory(
+            wearer,
             pumpFeed,
             pumpSet,
             pumpSetHeard,
             heardSince,
-            unheard.mapValues { it.value.last } + unposted.filterValues { silent -> !silent }.keys.associate { it.wire to (rangAt[it] ?: 0) },
+            unheard.mapValues { it.value.last } +
+                unposted.filterValues { silent -> !silent }.keys.associate { it.wire to (rangAt[it] ?: 0) },
+            ringing,
         )
 
     /** Runs [input] and returns the effects applied (the scenario tests read them). */
@@ -1111,8 +1120,8 @@ class AlertRuntime(
         started = true
         monitoring = record.monitoring
         who = record.who
-        // whether it is night is theirs to say, and they come only once the follow is read (#390); after a look nothing says them again
-        wearer = record.theirs?.takeIf { remembered != null || settings.source == AlertSource.WEARER }?.let(AlertSettingsCodec::decode)
+        // whether it is night is theirs to say, and they come only once the follow is read (#390)
+        wearer = record.theirs?.takeIf { settings.source == AlertSource.WEARER }?.let(AlertSettingsCodec::decode)
         notes = record.notes
         muteAllSeen = record.muteAllUntil
         dismissed.clear()
@@ -1124,10 +1133,12 @@ class AlertRuntime(
             if (group != null && tried > 0) rangAt[group] = tried
         }
         remembered?.let {
+            wearer = it.wearer
             pumpFeed = it.pump
             pumpSet = it.pumpSet
             pumpSetHeard = it.pumpSetHeard
             heardSince = it.heardSince
+            ringing = it.again
         }
         vibrated.clear()
         vibrated += record.vibrated
@@ -2044,7 +2055,7 @@ class AlertRuntime(
         private const val TRY_AGAIN_S = 10L
 
         /** The alarm while a ring is on its way, or after a start that was cut off (s from now). */
-        private const val RING_AGAIN_S = 60L
+        internal const val RING_AGAIN_S = 60L
 
         /** How often a ring that only vibrates is tried in all, a minute apart, before its alert's own repeat is next. */
         const val VIBRATES_MOST = 3

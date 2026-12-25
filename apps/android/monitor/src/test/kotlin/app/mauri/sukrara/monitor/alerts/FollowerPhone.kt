@@ -65,6 +65,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.TreeMap
 
 /**
  * A follower's phone, wired as the app wires it (`AppGraph`, `AlertsModule.attach`): THE hub over its stores with the follow as its one
@@ -142,6 +143,9 @@ internal class FollowerPhone(
     var sensorEnds = false
         private set
 
+    /** What stands on the screen after each thing that came (epoch s): each place with its words, and the glucose they were said with. */
+    val stands = TreeMap<Long, List<String>>()
+
     var trace: MutableList<String>? = null
 
     /** [Life.LOOKS]: the system, and what outlives the looks. */
@@ -150,7 +154,14 @@ internal class FollowerPhone(
 
     private suspend fun look(e: WakeEvent) {
         val alert = ((e as? WakeEvent.Given)?.input as? AlertInput.Remote)?.event
-        val hush = alert?.let { iPhone.files.lastEntry()?.value?.let(AlertWakes::decode)?.hush }
+        val hush =
+            alert?.let {
+                iPhone.files
+                    .lastEntry()
+                    ?.value
+                    ?.let(AlertWakes::decode)
+                    ?.hush
+            }
         val rang = looks.look(listOf(e)).rings
         // who rings first without the rules must say the same as they
         if (alert != null && hush != null && hush.rings(alert, now) != rang.any { it.id == Ring.of(alert) }) {
@@ -244,16 +255,17 @@ internal class FollowerPhone(
         val noData = AlertKind.NO_DATA
         val own =
             if (mirror) {
-                AlertSettings(source = AlertSource.WEARER).copy(
-                    on = s.on,
-                    sounds = s.sounds,
-                    actions = s.actions,
-                    escalation = s.escalation,
-                    pump = s.pump,
-                    sensorEnded = s.sensorEnded,
-                    // its page can't change whether there is a night, nor its hours: they stay as they were made
-                    night = NightProfile().withRule(noData, s.night.rule(noData)),
-                ).withRule(noData, s.rule(noData))
+                AlertSettings(source = AlertSource.WEARER)
+                    .copy(
+                        on = s.on,
+                        sounds = s.sounds,
+                        actions = s.actions,
+                        escalation = s.escalation,
+                        pump = s.pump,
+                        sensorEnded = s.sensorEnded,
+                        // its page can't change whether there is a night, nor its hours: they stay as they were made
+                        night = NightProfile().withRule(noData, s.night.rule(noData)),
+                    ).withRule(noData, s.rule(noData))
             } else {
                 s.copy(source = AlertSource.OWN)
             }
@@ -282,7 +294,8 @@ internal class FollowerPhone(
 
     private fun link(): LinkState {
         val ended = sensorLife?.endedAt
-        val status = WearerSource(SourceKind.Sensor.id, if (ended != null) "ended" else "live", every = 60, at = Instant.ofEpochSecond(ended ?: now))
+        val st = if (ended != null) "ended" else "live"
+        val status = WearerSource(SourceKind.Sensor.id, st, every = 60, at = Instant.ofEpochSecond(ended ?: now))
         return LinkState("Nuri", newest?.let(Instant::ofEpochSecond), active = true, source = status)
     }
 
@@ -343,7 +356,20 @@ internal class FollowerPhone(
         block()
         scheduler.runCurrent()
         die()
+        stands[t] = (if (sleeps) iPhone.standing.map(::words) else shade.stands()).sorted()
     }
+
+    private fun words(s: Standing) =
+        s.mutedUntil?.let { muted(s.slot, it) }
+            ?: s.firing?.let(::words)
+            ?: PumpAlertKind.fromWire(s.slot)?.let(Headlines::pump)
+            ?: endedWords(s.sure)
+
+    private fun words(f: Firing) = "${Headlines.english(f.kind, f.treated, f.escalated)} at ${f.reading?.mgdl}"
+
+    private fun muted(slot: String, until: Long) = "$slot muted until ${until - t0}"
+
+    private fun endedWords(sure: Boolean) = if (sure) "Sensor ended" else "No readings"
 
     /** The wearer's alerts of a second, which come after its reading: the driver gives them before it. */
     private val alerts = mutableListOf<Pair<Long, AlertInput.Remote>>()
@@ -385,16 +411,48 @@ internal class FollowerPhone(
                     heard()
                 }
 
-                is AlertInput.Remote -> process.remote.trySend(checkNotNull(AlertEvent.decode(AlertEvent.encode(input.event))))
-                is AlertInput.Treatments -> treatments.value = treatmentsOf(input.doses)
-                is AlertInput.Settings -> put(input.settings)
-                is AlertInput.Mute -> process.does { alerts.mute(input.kind.wire, input.minutes) }
-                is AlertInput.RemindLess -> process.does { alerts.remindLess(input.kind.wire) }
-                is AlertInput.RemindAsUsual -> process.does { alerts.remindAsUsual(input.kind.wire) }
-                is AlertInput.Unmute -> process.does { alerts.unmute(input.kind.wire) }
-                is AlertInput.MuteAll -> process.does { alerts.muteAll(((input.until - now) / 60).toInt().takeIf { input.until != Rules.NEVER }) }
-                AlertInput.UnmuteAll -> process.does { alerts.unmuteAll() }
-                else -> error("no input of a follower: $input")
+                is AlertInput.Remote -> {
+                    process.remote.trySend(checkNotNull(AlertEvent.decode(AlertEvent.encode(input.event))))
+                }
+
+                is AlertInput.Treatments -> {
+                    treatments.value = treatmentsOf(input.doses)
+                }
+
+                is AlertInput.Settings -> {
+                    put(input.settings)
+                }
+
+                is AlertInput.Mute -> {
+                    process.does { alerts.mute(input.kind.wire, input.minutes) }
+                }
+
+                is AlertInput.RemindLess -> {
+                    process.does { alerts.remindLess(input.kind.wire) }
+                }
+
+                is AlertInput.RemindAsUsual -> {
+                    process.does { alerts.remindAsUsual(input.kind.wire) }
+                }
+
+                is AlertInput.Unmute -> {
+                    process.does { alerts.unmute(input.kind.wire) }
+                }
+
+                is AlertInput.MuteAll -> {
+                    process.does {
+                        val minutes = ((input.until - now) / 60).toInt()
+                        alerts.muteAll(minutes.takeIf { input.until != Rules.NEVER })
+                    }
+                }
+
+                AlertInput.UnmuteAll -> {
+                    process.does { alerts.unmuteAll() }
+                }
+
+                else -> {
+                    error("no input of a follower: $input")
+                }
             }
         }
     }
@@ -471,7 +529,15 @@ internal class FollowerPhone(
                 when {
                     sleeps -> {
                         val slot = kind?.group?.wire ?: what
-                        look(WakeEvent.Seen(slot, iPhone.standing.firstOrNull { it.slot == slot }?.firing?.id))
+                        look(
+                            WakeEvent.Seen(
+                                slot,
+                                iPhone.standing
+                                    .firstOrNull { it.slot == slot }
+                                    ?.firing
+                                    ?.id,
+                            ),
+                        )
                     }
 
                     what == DueRing.SENSOR_ENDED -> {
@@ -531,10 +597,15 @@ internal class FollowerPhone(
         val gone = HashSet<AlertGroup>()
         private val pumps = HashMap<PumpAlertKind, PumpAlarm>()
         private var ended: Boolean? = null
+        private val cards = HashMap<AlertGroup, String>()
+
+        fun stands(): List<String> =
+            cards.filterKeys { it !in gone }.values + pumps.keys.map(Headlines::pump) + listOfNotNull(ended?.let(::endedWords))
 
         override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
             val group = firing.kind.group
             val was = up.put(group, firing)
+            cards[group] = words(firing)
             val headline = Headlines.english(firing.kind, firing.treated, firing.escalated)
             when {
                 !silent -> note(headline)
@@ -550,16 +621,23 @@ internal class FollowerPhone(
 
         override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) = error("never a problem")
 
-        override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) = Unit
+        override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) {
+            cards[group] = muted(group.wire, until)
+        }
 
         override fun clear(group: AlertGroup) {
             gone -= group
+            cards -= group
             up.remove(group)?.let { note("clear ${it.kind.wire}") }
         }
 
         override fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) {
             val was = pumps.put(kind, cause)
-            if (!silent) note(Headlines.pump(kind)) else if (was?.kind != cause.kind) note("show ${Headlines.pump(kind)}")
+            if (!silent) {
+                note(Headlines.pump(kind))
+            } else if (was?.kind != cause.kind) {
+                note("show ${Headlines.pump(kind)}")
+            }
         }
 
         override fun clearPump(kind: PumpAlertKind) {
@@ -567,7 +645,11 @@ internal class FollowerPhone(
         }
 
         override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) {
-            if (!silent) note("Sensor ended") else if (ended != sure) note("resume sensor_ended")
+            if (!silent) {
+                note("Sensor ended")
+            } else if (ended != sure) {
+                note("resume sensor_ended")
+            }
             ended = sure
         }
 

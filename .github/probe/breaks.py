@@ -14,13 +14,16 @@ BREAKS = [
     ("a plan cut short counts as whole", W, "if (taken >= plan.size) until else plan[taken].at - 1", "until"),
     ("opened, nothing is asked first", W, "if (!waits) runtime.process(AlertInput.Slept(maxOf(0, now.t - from.t)))", "runtime.tick()"),
     ("opened again, it waits anew", W, "if (!waits) runtime.process", "runtime.process"),
-    ("the app's old reading wins", W, "return if (known.latest.let", "return if (false && known.latest.let"),
-    ("a claim's rings count as heard", W, "if (saved.claimed.isEmpty()) r else", "if (true) r else"),
+    ("the app's old reading wins", W, "if ((was.latest?.t ?: 0) <= (known.latest?.t ?: 0)) return known", "if (true) return known"),
+    ("a claim's rings count as heard", W, "(saved.claimed - Ring.HIGH_CHECK)", "emptySet<String>()"),
     ("a claim keeps its plan", W, "claimed = rings.map { it.slot }.toSet(), planned = 0, claim = true", "claimed = rings.map { it.slot }.toSet(), planned = until, claim = true"),
+    ("a Mute that comes late lasts as if it hadn't", W, "mute.minutes - (ago / 60).toInt()", "mute.minutes"),
+    ("a tap makes a ring that nobody heard ring", W, "if (events.lastOrNull().let { it !is WakeEvent.Given && it !is WakeEvent.Log && it !is WakeEvent.Seen }) runtime.tick()", "runtime.tick()"),
+    ("when it is tried again is forgotten", R, "ringing = it.again\n", "\n"),
     ("Swift's ring isn't believed", W, "if (ring.id in already) return true", ""),
     ("a wrong ring isn't stopped", W, "val stop = already.filterNot { id -> id in rangIds || up.any { id.startsWith(it) } }.toSet()", "val stop = emptySet<String>()"),
     ("Swift's table forgets a Mute", W, "Hush(side, sn.until).takeIf { sn.until > 0 }", "null as Hush?"),
-    ("Swift's table forgets Remind less", W, "Hush(side, it.at + sn.relaxMin * 60L - WearerMirror.ON_ITS_WAY_S, it.kind.severity)", "Hush(side, 0, 0)"),
+    ("Swift's table forgets Remind less", W, "less?.let { Hush(side, it, shown.kind.severity) }", "null"),
     ("a refused ring is forgotten", W, "return r.slot !in silent", "return true"),
     ("the plan is No data only", W, "                Part.AHEAD -> {\n                    plan += r", "                Part.AHEAD -> {\n                    if (r.slot == \"no_data\") plan += r"),
     ("the plan ends after 12 h without a ring", W, "while (step(start + FURTHEST_S))", "while (step(start + ahead.seconds))"),
@@ -32,8 +35,8 @@ BREAKS = [
     ("a low's repeat stands for the very low of its second", W, "${firing?.kind?.wire ?: slot}@$elapsed", "$slot@$elapsed"),
     ("two rings an hour apart are one, the clock set back", W, "${firing?.kind?.wire ?: slot}@$elapsed", "${firing?.kind?.wire ?: slot}@$at"),
     ("the hub's first word on the sensor is believed", W, "val known = if (next.sensorSaid) next else", "val known = if (true) next else"),
-    ("what is due now is left to the plan", W, "        runtime.tick()\n        phase()", "        phase()"),
-    ("the runtime starts without the wearer's settings", R, "remembered != null || settings.source", "settings.source"),
+    ("what is due now is left to the plan", W, "it !is WakeEvent.Seen }) runtime.tick()", "it !is WakeEvent.Seen }) Unit"),
+    ("the runtime starts without the wearer's settings", R, "wearer = it.wearer\n", "\n"),
     ("the runtime starts without the pump", R, "pumpFeed = it.pump\n", "\n"),
 ]
 os.makedirs("breaks", exist_ok=True)
@@ -47,7 +50,7 @@ for name, path, old, new in mine:
         missed += 1
         continue
     open(path, "w").write(src.replace(old, new))
-    r = subprocess.run("./gradlew --continue test --tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*FollowerTimelinesTest.*IPhone' --tests '*FollowerTimelinesTest.proposals'",
+    r = subprocess.run("./gradlew --continue test --tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*FollowerTimelinesTest.theirSettings*IPhone' --tests '*FollowerTimelinesTest.ownRules*IPhone' --tests '*FollowerTimelinesTest.proposals'",
                        shell=True, cwd="apps/windows/logic", capture_output=True, text=True)
     open(path, "w").write(src)
     out = subprocess.run([sys.executable, "../../../.github/probe/said.py", "WAKE"], cwd="apps/windows/logic", capture_output=True, text=True).stdout

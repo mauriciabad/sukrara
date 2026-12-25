@@ -62,18 +62,21 @@ class AlertWakes(
         events: List<WakeEvent>,
         already: Set<String> = emptySet(),
     ): Waked {
+        val asked = device.now()
         var news = events
         var rang = already
         while (true) {
             val saved = newest()
             val now = device.now()
-            var looked = wake(saved, news, now, rang, ahead = ahead)
+            // suspended before its claim, a Mute still ends when it was to end
+            val given = news.map { it.given(since(asked, now)) }
+            var looked = wake(saved, given, now, rang, ahead = ahead)
             val claim = looked.claim
             val put = shelf.put(claim.rev, encode(claim))
             if (put == WakeShelf.Put.TAKEN) continue
             val silent = HashSet<String>()
             for (r in looked.rings) if (device.ring(r)) rang = rang + r.id else silent += r.slot
-            if (silent.isNotEmpty()) looked = wake(saved, news, now, rang, silent, ahead)
+            if (silent.isNotEmpty()) looked = wake(saved, given, now, rang, silent, ahead)
             if (looked.stop.isNotEmpty()) device.stop(looked.stop)
             // before what stands: one that ends on the way leaves the plan of now behind, not the one before
             val taken = device.plan(looked.plan)
@@ -100,8 +103,11 @@ class AlertWakes(
         }
     }
 
-    /** Seconds since [then]; another start of the device: long. */
-    private fun since(then: Moment): Long = device.now().let { if (it.boot == then.boot && it.elapsed >= then.elapsed) it.elapsed - then.elapsed else CRASHED_AFTER_S }
+    /** Seconds from [then] to [now]; another start of the device: long. */
+    private fun since(
+        then: Moment,
+        now: Moment = device.now(),
+    ): Long = (now.elapsed - then.elapsed).takeIf { it >= 0 && now.boot == then.boot } ?: CRASHED_AFTER_S
 
     companion object {
         /** A look takes a fraction of a second. One that is claimed and not confirmed for this long (s) has ended, or is suspended. */

@@ -93,7 +93,7 @@ class AlertRestartEveryStepTest {
         private suspend fun dieAndStart(): List<AlertEffect> {
             if (!dies) return emptyList()
             runtime = rig.runtime(presenter = shade)
-            val back = runtime.start().filterNot { it is AlertEffect.Fire && it.silent || it is AlertEffect.Show }
+            val back = runtime.start().filterNot { (it is AlertEffect.Fire && it.silent) || it is AlertEffect.Show }
             feed()
             return back
         }
