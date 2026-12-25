@@ -407,10 +407,13 @@ import SukraraCore
                 case ("restart", _):
                     sensorNow?.sourceStart = Int64(t)
                     try followerHears(.restart)
-                case ("offline", _), ("online", _): offline = w[1] == "offline"
+                case ("offline", _), ("online", _):
+                    offline = w[1] == "offline"
+                    if sc.mirror { try followerHears(.treatments(live())) }  // the log comes whole
                 case ("asleep", _), ("awake", _):
                     asleep = w[1] == "asleep"
                     try followerHears(.tick)
+                    if sc.mirror { try followerHears(.treatments(live())) }
                 case ("alerts", let on) where ["on", "off"].contains(on):
                     followerOn = on == "on"
                     try followerHears(.settings(mine(s)))

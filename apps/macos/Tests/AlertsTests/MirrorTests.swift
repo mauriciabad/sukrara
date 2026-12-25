@@ -172,6 +172,51 @@ extension AlertMirror {
         #expect(untold.isEmpty && over.isEmpty && after.isEmpty)
     }
 
+    /// Her low is up and its end was missed; her high comes, with the highs muted here: the low goes all the same, before a reading.
+    @Test func herHighEndsTheLowThatIsUp() {
+        var m = AlertMirror()
+        _ = m.fire(.low, id: "a", at: at(0))
+        _ = m.mute(.high, until: at(120))
+        let rang = m.fire(.high, id: "h", at: at(40), mgdl: 200, threshold: 180)
+        let did = m.look(nil, AlertSettings(), at: at(40))
+        #expect(!rang && did.gone == [.level] && did.rings.isEmpty && !m.isShowing(.level))
+    }
+
+    /// What a start took away is there again without sound with a glucose that says that it lasts, unless its side was muted since.
+    @Test func whatAStartTookAwayComesBack() {
+        func started() -> AlertMirror {
+            var m = AlertMirror()
+            _ = m.fire(.low, id: "a", at: at(0))
+            let gone = m.dropOld(nil, at: at(20))
+            #expect(gone == [.level])
+            return m
+        }
+        let low = GlucoseSample(at: at(30), mgdl: 58)
+        var back = started()
+        let did = back.look(low, AlertSettings(), at: at(30))
+        #expect(did.shows == [.level] && did.rings.isEmpty && back.isShowing(.level))
+        var muted = started()
+        _ = muted.mute(.low, until: at(90))
+        let nothing = muted.look(low, AlertSettings(), at: at(30))
+        #expect(nothing.shows.isEmpty && nothing.rings.isEmpty && nothing.gone.isEmpty)
+    }
+
+    /// Insulin that she logged after the high keeps it from ringing here, until a minute after its hour: her phone rings then.
+    @Test func aDoseHoldsTheRingBack() {
+        var m = AlertMirror()
+        _ = m.fire(.high, id: "h", at: at(0), mgdl: 240, threshold: 180)
+        _ = m.muteAll(until: at(30))
+        _ = m.look(nil, AlertSettings(), at: at(0))
+        let doses = [AlertTreatment(kind: .rapidInsulin, at: at(10))]
+        func rings(_ minute: Int, _ m: inout AlertMirror) -> [String] {
+            m.look(GlucoseSample(at: at(minute), mgdl: 240), AlertSettings(), doses: doses, at: at(minute)).rings.map(
+                \.id)
+        }
+        let during = rings(30, &m) + rings(70, &m)
+        let after = rings(71, &m)
+        #expect(during.isEmpty && after == ["h"])
+    }
+
     /// What was held back is known after a relaunch, whenever the Mute all ended.
     @Test func whatIsOwedSurvivesARelaunch() throws {
         var m = AlertMirror()

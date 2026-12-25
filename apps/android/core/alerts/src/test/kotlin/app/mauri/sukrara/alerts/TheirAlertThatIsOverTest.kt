@@ -135,6 +135,63 @@ class TheirAlertThatIsOverTest {
         assertEquals("it is over: another fall is another alert", emptyList<String>(), muted.reads(116, 32, held = -3.0).rings())
     }
 
+    /** Also when a reading came just now that can't say: a LO has no trend, and is the message itself. */
+    @Test fun aFallBesideALoDoesNotRing() {
+        val s = AlertSettings().withRule(AlertKind.FALLING_FAST, AlertSettings().rule(AlertKind.FALLING_FAST).copy(on = true))
+        val phone = phone(s)
+        phone.hears(theirs(AlertKind.FALLING_FAST, t0, sgv = 90, th = 2.0), 0)
+        phone.hears(AlertInput.MuteAll(t0 + 600), 0)
+        phone.reads(39, 8)
+        assertEquals(emptyList<String>(), phone.hears(AlertInput.Tick, 10).rings())
+    }
+
+    /** Her low is up and its end was missed; her high comes, with the highs muted here: the low goes all the same, before a reading. */
+    @Test fun herHighEndsTheLowThatIsUp() {
+        val phone = phone()
+        phone.hears(theirs(AlertKind.LOW, t0), 0)
+        phone.hears(AlertInput.Mute(AlertKind.HIGH, 120), 1)
+        val did = phone.hears(theirs(AlertKind.HIGH, t0 + 40 * 60, id = "h", sgv = 200, th = 180.0), 40)
+        assertEquals(emptyList<String>(), did.rings())
+        assertEquals(listOf("a"), did.gone())
+        assertTrue(phone.wearerMirror!!.up.isEmpty())
+    }
+
+    /** What a start took away is there again without sound, unless a Mute came between; then it rings like the rest, or not at all. */
+    @Test fun whatAStartTookAwayComesBack() {
+        fun started(before: AlertMachine.() -> Unit = {}): AlertMachine {
+            val phone = phone()
+            phone.hears(theirs(AlertKind.LOW, t0), 0)
+            val saved = AlertStateCodec.decode(AlertStateCodec.encode(phone.snapshot()))
+            val at = t0 + 20 * 60
+            val again = AlertMachine(AlertRole.FOLLOWER_MIRROR, AlertSettings(), newId = { "own" }, zone = { ZoneOffset.UTC })
+            assertEquals(listOf("a"), again.start(saved, null, null, at, at).gone())
+            again.before()
+            return again
+        }
+
+        fun List<AlertEffect>.silent() =
+            filterIsInstance<AlertEffect.Fire>().filter { it.silent }.map { "${it.firing.id} ${it.firing.reading?.mgdl}" }
+        val back = started().reads(58, 30)
+        assertEquals(listOf("a 58") to emptyList<String>(), back.silent() to back.rings())
+        val over = started()
+        over.reads(110, 30)
+        assertEquals("over is over", emptyList<String>(), over.reads(58, 31).silent())
+        val muted = started { hears(AlertInput.Mute(AlertKind.LOW, 60), 25) }.reads(58, 30)
+        assertEquals(emptyList<String>() to emptyList<String>(), muted.silent() to muted.rings())
+        val all = started { hears(AlertInput.MuteAll(t0 + 28 * 60), 25) }.reads(58, 30)
+        assertEquals(emptyList<String>() to listOf("low 58"), all.silent() to all.rings())
+    }
+
+    /** Insulin that she logged after the high keeps it from ringing here, until a minute after its hour: her phone rings then. */
+    @Test fun aDoseHoldsTheRingBack() {
+        val phone = phone()
+        phone.hears(theirs(AlertKind.HIGH, t0, sgv = 240, th = 180.0), 0)
+        phone.hears(AlertInput.MuteAll(t0 + 1800), 0)
+        phone.hears(AlertInput.Treatments(Doses(rapid = listOf(t0 + 600))), 20)
+        for (minute in listOf(30, 69, 70)) assertEquals("$minute", emptyList<String>(), phone.reads(240, minute).rings())
+        assertEquals(listOf("high 240"), phone.reads(240, 71).rings())
+    }
+
     /** Alerts off here: her very low that nobody answered doesn't come through either, and is still hers when they are on again. */
     @Test fun nothingComesThroughWithAlertsOff() {
         val phone = phone()

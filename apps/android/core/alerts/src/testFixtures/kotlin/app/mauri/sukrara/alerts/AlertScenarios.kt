@@ -1010,12 +1010,14 @@ object AlertScenarios {
                         when (w[1]) {
                             "offline", "online" -> {
                                 offline = w[1] == "offline"
+                                if (!offline) follow(AlertInput.Treatments(doses())) // the log comes whole
                                 return@forEach
                             }
 
                             "asleep", "awake" -> {
                                 asleep = w[1] == "asleep"
                                 follow(AlertInput.Tick)
+                                follow(AlertInput.Treatments(doses()))
                                 return@forEach
                             }
 

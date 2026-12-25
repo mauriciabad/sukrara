@@ -343,7 +343,7 @@ final class AlertController {
 
     /// The wearer's alerts that were up when Sukrara ended are shown again without sound, as this Mac's own: their glucose follows
     /// the readings, and turns late and old when none come (#385). One whose glucose is too old to alert goes: what came of it
-    /// nobody knows here, and the wearer's phone rings again while it lasts. So does one that is over by the last glucose (#395). One
+    /// nobody knows here, and it is there again with the first glucose that says it lasts. So does one that is over by the last (#395). One
     /// said to be up without its firing isn't: what is on screen in its group is this Mac's own.
     private func resumeMirrored() {
         for g in AlertGroup.allCases where mirror.isShowing(g) && mirrored[g] == nil { mirror.hide(g) }
@@ -822,11 +822,16 @@ final class AlertController {
     private func lookAtMirror() -> [AlertSide] {
         guard mirroring else { return [] }
         let was = mirror
-        let did = mirror.look(latest, rulesNow, at: clock.now)
+        let did = mirror.look(latest, rulesNow, doses: engine.doses, at: clock.now)
         for g in did.gone { remove(g) }
         for ring in did.rings { ringAgain(ring) }
+        // what a start took away is confirmed: there again without sound
+        for g in did.shows {
+            guard let f = mirrored[g] else { continue }
+            present(f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
+        }
         // what shows now turns late and old by itself
-        if !did.gone.isEmpty || !did.rings.isEmpty { scheduleWake() }
+        if !did.gone.isEmpty || !did.rings.isEmpty || !did.shows.isEmpty { scheduleWake() }
         if mirror != was { save() }
         return did.rings.map(\.kind.side)
     }
@@ -977,7 +982,7 @@ final class AlertController {
             f.threshold = rulesNow[ring.kind].threshold
             mirrored[g] = f
         }
-        present(f, sound: true, category: category(f.kind))
+        present(f, sound: true, category: category(f.kind), escalated: ring.escalated)
     }
 
     /// This Mac's Mute of each side on the wearer's mirrored alerts, in force at `t`.
