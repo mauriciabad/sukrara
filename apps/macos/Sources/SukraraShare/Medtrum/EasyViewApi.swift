@@ -39,7 +39,8 @@ public enum EasyViewApi {
     }
 }
 
-/// One answer: its status, body, the `name=value` of each cookie it set, and a 429's Retry-After (seconds).
+/// One answer: its status, body, the `name=value` of each cookie it set, and a 429's Retry-After (seconds; none when it is
+/// absurd: a sleep of more than fits ends the app).
 public struct EasyViewAnswer: Sendable, Equatable {
     public var status: Int
     public var body: Data
@@ -50,7 +51,7 @@ public struct EasyViewAnswer: Sendable, Equatable {
         self.status = status
         self.body = body
         self.cookies = cookies
-        self.retryAfter = retryAfter
+        self.retryAfter = retryAfter.flatMap(AnswerNumber.sane)
     }
 }
 

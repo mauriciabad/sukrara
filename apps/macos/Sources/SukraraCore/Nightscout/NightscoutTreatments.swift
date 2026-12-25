@@ -185,10 +185,11 @@ public enum NightscoutTreatments {
         "Sensor Change", "Sensor Stop", "Insulin Change", "Pump Battery Change", "OpenAPS Offline", "Exercise",
     ]
 
-    /// "Long-acting insulin 12 U · morning" → (12, "morning").
+    /// "Long-acting insulin 12 U · morning" → (12, "morning"); nil for an amount no dose has (`AnswerNumber`, as for the
+    /// site's `insulin` and `carbs`): a plain note.
     static func longActing(_ notes: String) -> (Double, String)? {
         guard let m = notes.wholeMatch(of: /Long-acting insulin ([0-9]+(?:[.,][0-9]+)?) U(?: · (.*))?/),
-            let units = Double(m.output.1.replacing(",", with: "."))
+            let units = Double(m.output.1.replacing(",", with: ".")).flatMap(AnswerNumber.sane)
         else { return nil }
         return (units, m.output.2.map(String.init) ?? "")
     }

@@ -113,15 +113,15 @@ enum PumpPaneText {
         let amount: String
         if part.kind == .insulin {
             if let units = part.units {
-                amount = "\(Int(max(0, units)))u"
+                amount = "\(Int(clamping: max(0, units)))u"
             } else if let floor = part.atLeast {
-                return ">\(Int(floor))u"  // no time is known beside it
+                return ">\(Int(clamping: floor))u"  // no time is known beside it
             } else {
                 return nil
             }
         } else {
             guard let pct = part.pct else { return nil }
-            amount = CardWords.current.percent(Int(max(0, pct)))
+            amount = CardWords.current.percent(Int(clamping: max(0, pct)))
         }
         if part.charging { return L10n.t("\(amount) · charging") }
         guard let hours = part.leftS.map({ Int($0 / 3600) }), hours >= 1 else { return amount }

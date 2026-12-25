@@ -85,9 +85,11 @@ object NsTreatmentSync {
         fun id(field: String) = ownId ?: pulledId(key, field)
         val insulinType = doc.text("insulinType").orEmpty()
         if (event == "Note" && insulinType.contains("long", ignoreCase = true)) {
-            LONG_NOTE.matchEntire(notes)?.let { m ->
-                val rest = TreatmentNote.cut(m.groupValues[2])
-                return listOf(SyncEntry(id("insulin"), TreatmentKind.LongInsulin, m.groupValues[1].toDouble(), at, rest))
+            val m = LONG_NOTE.matchEntire(notes)
+            // an amount no dose has is none, as in the site's insulin and carbs: a plain note
+            val u = AnswerNumber.sane(m?.groupValues?.get(1)?.toDouble())
+            if (m != null && u != null) {
+                return listOf(SyncEntry(id("insulin"), TreatmentKind.LongInsulin, u, at, TreatmentNote.cut(m.groupValues[2])))
             }
         }
         val note = TreatmentNote.cut(notes)

@@ -11,7 +11,7 @@ public enum PumpAmount {
 
     /// The bare number, `separator` between whole and decimals: "0.25", "2.4", "0", "−0.3".
     public static func number(_ a: Double, separator: String = ".") -> String {
-        let m = Int64((abs(a) * 1000).rounded())
+        let m = min(Int64(clamping: (abs(a) * 1000).rounded()), .max - 50)  // room for the rounding below
         let hundredths = (m + 5) / 10
         let text: String
         if hundredths < 100 {

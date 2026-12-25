@@ -1565,7 +1565,7 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   a list and nothing in it that can be read. It counts as no answer, never as *no one shares* or *nothing new*: the source says so in its own
   words (*No answer from …*, *Dexcom doesn't answer…*; CareLink's list of people: *CareLink stopped answering Sukrara…*), keeps what it had and
   asks again by itself. One row that can't be read among others is left out. A number that no time, amount or glucose can be (1e15 or more) counts
-  as not sent (`AnswerNumber`).
+  as not sent (`AnswerNumber`): a long-acting dose of that many units in a Nightscout note stays a plain note.
 - **Treatments both ways** (`source.nightscoutTreatments`, on; `contracts/sources/nightscout/treatments.json`): the
   site's last 24 h are read after each glucose read (entries the phone can't store are read again at a later call, and never
   slow the glucose down); another app's boluses, carbs, notes and long-acting doses arrive

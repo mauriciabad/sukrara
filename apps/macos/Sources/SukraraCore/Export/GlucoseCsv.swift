@@ -79,7 +79,7 @@ public enum GlucoseCsv {
                 f[12] = units(tr.a)
             case .carbs:
                 f = row(tr.t, "5")
-                f[9] = String(Int64(tr.a.rounded()))
+                f[9] = String(Int64(clamping: tr.a.rounded()))
             case .note:
                 f = row(tr.t, "6")
             case .site:
@@ -142,7 +142,7 @@ public enum GlucoseCsv {
 
     /// One decimal, half away from zero, `.` whatever the locale.
     static func tenths(_ x: Double) -> String {
-        let n = Int64((abs(x) * 10).rounded())
+        let n = Int64(clamping: (abs(x) * 10).rounded())
         return (x < 0 && n > 0 ? "-" : "") + "\(n / 10).\(n % 10)"
     }
 

@@ -17,7 +17,7 @@ public static class PumpAmount
     public static string Number(double a, string separator = ".")
     {
         static string Text(long n) => n.ToString(CultureInfo.InvariantCulture);
-        var m = Num.Long(Math.Abs(a) * 1000);
+        var m = Math.Min(Num.Long(Math.Abs(a) * 1000), long.MaxValue - 50); // room for the rounding below
         var hundredths = (m + 5) / 10;
         if (hundredths == 0) return "0";
         string text;

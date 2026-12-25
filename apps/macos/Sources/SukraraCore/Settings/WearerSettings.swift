@@ -22,6 +22,8 @@ public struct WearerSettings: Sendable, Equatable {
     /// The mirrored number for a schema id (`graph.band.low`), coerced to its format; `kind` fills `{kind}`.
     public func number(_ id: String, kind: String? = nil) -> Double? {
         guard let (info, value) = mirrored(id, kind: kind), case .number(let v) = value else { return nil }
+        // a time of day is a minute of it, or not sent: as this app reads its own (`AlertSettings`)
+        if info.type == "time" { return v >= 0 && v < 1440 ? v : nil }
         guard let format = info.number.flatMap({ SettingsSpec.numbers[$0] }) else { return v }
         return format.coerce(v)
     }
