@@ -26,8 +26,17 @@ static class LogicJson
         },
     };
 
-    /// <summary>The same for what the logic says, its moments held within reason (<see cref="LogicTime"/>).</summary>
-    static readonly JsonSerializerOptions heard = new(Options) { Converters = { new LogicTimeJson() } };
+    /// <summary>The same for what the logic says, its moments held within reason (<see cref="LogicTime"/>), and an entry that
+    /// can't be read costs that entry, never the list (<see cref="ReadableOnlyJson"/>).</summary>
+    static readonly JsonSerializerOptions heard = Heard();
+
+    static JsonSerializerOptions Heard()
+    {
+        var o = new JsonSerializerOptions(Options) { Converters = { new LogicTimeJson() } };
+        // before the ones that take a list whole or not at all
+        o.Converters.Insert(0, new ReadableOnlyJson());
+        return o;
+    }
 
     static readonly UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
@@ -151,5 +160,123 @@ sealed class LogicRowJson : JsonConverter<LogicRow>
         if (r.Band is { } band) writer.WriteNumberValue(band);
         else writer.WriteNullValue();
         writer.WriteEndArray();
+    }
+}
+
+/// <summary>Lists and maps of what the logic says, without the entries this version can't read: a word that only the other
+/// side has must not empty the treatments, the sources or the readings on screen. How many were left out is logged, never
+/// what they held.</summary>
+sealed class ReadableOnlyJson : JsonConverterFactory
+{
+    static readonly Log log = new("logic");
+
+    public override bool CanConvert(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() is var kind
+        && (kind == typeof(ValueList<>) || kind == typeof(ValueSet<>) || kind == typeof(ValueMap<,>));
+
+    public override JsonConverter CreateConverter(Type type, JsonSerializerOptions options)
+    {
+        var of = type.GetGenericArguments();
+        var converter = type.GetGenericTypeDefinition() == typeof(ValueList<>) ? typeof(Lists<>).MakeGenericType(of)
+            : of.Length == 1 ? typeof(Sets<>).MakeGenericType(of)
+            : of[0] == typeof(string) ? typeof(ByText<>).MakeGenericType(of[1]) : typeof(ByCase<,>).MakeGenericType(of);
+        return (JsonConverter)Activator.CreateInstance(converter)!;
+    }
+
+    /// <summary>Whole, as nearly always; only if that fails, each by itself.</summary>
+    static W Taken<E, W, T>(
+        ref Utf8JsonReader reader, JsonSerializerOptions options, Func<E, W> whole, Func<JsonElement, List<T>, int> each,
+        Func<List<T>, W> some) where E : class where W : class?
+    {
+        var before = reader;
+        try { return JsonSerializer.Deserialize<E>(ref reader, options) is { } all ? whole(all) : null!; }
+        catch (JsonException) { reader = before; }
+        using var json = JsonDocument.ParseValue(ref reader);
+        var read = new List<T>();
+        if (each(json.RootElement, read) is > 0 and var lost)
+            log.Error($"{lost} of {lost + read.Count} {typeof(T).Name} can't be read: left out");
+        return some(read);
+    }
+
+    static bool Readable<T>(JsonElement e, JsonSerializerOptions options, out T value)
+    {
+        value = default!;
+        try
+        {
+            if (e.Deserialize<T>(options) is not { } v) return false;
+            value = v;
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    static int Entries<T>(JsonElement json, List<T> read, JsonSerializerOptions options)
+    {
+        if (json.ValueKind != JsonValueKind.Array) throw new JsonException("not a list");
+        var lost = 0;
+        foreach (var e in json.EnumerateArray())
+            if (Readable<T>(e, options, out var v)) read.Add(v);
+            else lost++;
+        // a history of which nothing can be read isn't an empty one
+        if (lost > 0 && read.Count == 0 && typeof(T) == typeof(LogicRow)) throw new JsonException("no reading in it");
+        return lost;
+    }
+
+    sealed class Lists<T> : JsonConverter<ValueList<T>>
+    {
+        public override ValueList<T>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            Taken<T[], ValueList<T>, T>(
+                ref reader, options, all => all.ToValueList(), (json, read) => Entries(json, read, options), read => read.ToValueList());
+
+        public override void Write(Utf8JsonWriter writer, ValueList<T> value, JsonSerializerOptions options) =>
+            throw new NotSupportedException("only what is heard");
+    }
+
+    sealed class Sets<T> : JsonConverter<ValueSet<T>>
+    {
+        public override ValueSet<T>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            Taken<T[], ValueSet<T>, T>(
+                ref reader, options, all => all.ToValueSet(), (json, read) => Entries(json, read, options), read => read.ToValueSet());
+
+        public override void Write(Utf8JsonWriter writer, ValueSet<T> value, JsonSerializerOptions options) =>
+            throw new NotSupportedException("only what is heard");
+    }
+
+    abstract class Maps<K, V> : JsonConverter<ValueMap<K, V>> where K : notnull
+    {
+        protected abstract bool Key(string name, out K key);
+
+        public override ValueMap<K, V>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            Taken<Dictionary<string, V>, ValueMap<K, V>, KeyValuePair<K, V>>(ref reader, options, all => all.ToValueMap(
+                p => Key(p.Key, out var k) ? k : throw new JsonException("a name nobody knows"), p => p.Value), (json, read) =>
+            {
+                if (json.ValueKind != JsonValueKind.Object) throw new JsonException("not a map");
+                var lost = 0;
+                foreach (var e in json.EnumerateObject())
+                    if (Key(e.Name, out var k) && Readable<V>(e.Value, options, out var v)) read.Add(new(k, v));
+                    else lost++;
+                return lost;
+            }, read => read.ToValueMap(p => p.Key, p => p.Value));
+
+        public override void Write(Utf8JsonWriter writer, ValueMap<K, V> value, JsonSerializerOptions options) =>
+            throw new NotSupportedException("only what is heard");
+    }
+
+    sealed class ByText<V> : Maps<string, V>
+    {
+        protected override bool Key(string name, out string key)
+        {
+            key = name;
+            return true;
+        }
+    }
+
+    sealed class ByCase<K, V> : Maps<K, V> where K : struct, Enum
+    {
+        protected override bool Key(string name, out K key)
+        {
+            var known = RawValues.FromRawValue<K>(name);
+            key = known ?? default;
+            return known != null;
+        }
     }
 }

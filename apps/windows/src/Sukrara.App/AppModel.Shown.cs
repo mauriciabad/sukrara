@@ -110,7 +110,9 @@ abstract partial class AppModel
         {
             TreatmentDelivery.Sending => TreatmentDeliveryState.Sending,
             TreatmentDelivery.Sent => TreatmentDeliveryState.Sent,
-            _ => TreatmentDeliveryState.Accepted,
+            TreatmentDelivery.Accepted => TreatmentDeliveryState.Accepted,
+            // never taken for one that arrived
+            _ => TreatmentDeliveryState.Failed,
         }), log.CanWrite);
     }
 

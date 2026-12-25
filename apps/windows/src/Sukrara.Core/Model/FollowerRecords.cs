@@ -12,6 +12,9 @@ public enum TreatmentDelivery
     Sent,
     /// <summary>The wearer's phone merged it (its echo arrived with the same or a newer version).</summary>
     Accepted,
+    /// <summary>Nobody took it; it can be sent again. Here the logic says so (docs/67 <c>treatments</c>), on the Mac the
+    /// window by itself.</summary>
+    Failed,
 }
 
 /// <summary>The followed wearer's treatments as this PC stores them (<c>treatments.json</c>, format <c>v</c> 1): each

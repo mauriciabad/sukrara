@@ -569,6 +569,22 @@ public sealed class LogicModelTests
         Assert.False(await rig.Model.LeaveLink(keepHistory: true));
     });
 
+    /// <summary>One that nobody took says so in the list, with <i>Retry</i>, which sends it once more.</summary>
+    [Fact]
+    public Task ATreatmentNobodyTookIsShownAsSuch() => With(
+        LogicRig.Works + "\nsay {\"m\":\"treatments\",\"entries\":[" + JsonSerializer.Serialize(Carbs(), LogicJson.Options)
+        + $"],\"deliveries\":{{\"{Carbs().Id}\":\"failed\"}},\"canWrite\":true,\"pulled\":[],\"fromPump\":[],\"tokenOnlyReads\":false}}"
+        + "\non log" + LogicRig.Marks, async rig =>
+    {
+        await MainThread.Until(() => rig.Model.TreatmentLog.Entries.Count > 0);
+        var page = new TreatmentsModel([], canWrite: false, actions: null);
+        rig.Model.Sync(page);
+        var row = Assert.Single(page.Rows);
+        Assert.Equal(TreatmentDeliveryState.Failed, row.Delivery);
+        await page.Retry(row);
+        await rig.Said();
+    });
+
     /// <summary>A dose is for the log of whoever is shown as it is entered, and says so: another's by then, and the logic keeps
     /// it out (<c>changed</c>).</summary>
     [Fact]

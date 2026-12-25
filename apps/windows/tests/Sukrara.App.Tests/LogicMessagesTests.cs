@@ -57,6 +57,55 @@ public sealed class LogicMessagesTests
         check.Done(150);
     }
 
+    /// <summary>A word only the other side has costs its own entry, never the message: in every list of every message, and in
+    /// the maps.</summary>
+    [Fact]
+    public void AnEntryNobodyCanReadCostsOnlyItself()
+    {
+        var check = new Check();
+        foreach (var e in Messages("logic"))
+        {
+            var clean = Written(e.GetRawText());
+            foreach (var (name, broken) in Broken(JsonNode.Parse(e.GetRawText())!))
+            {
+                var read = LogicJson.Of<FromLogic>(Encoding.UTF8.GetBytes(broken));
+                check.Equal(null, read.Wrong, name);
+                check.Equal(clean, Written(broken), name);
+            }
+        }
+        check.Done(20);
+
+        var log = """
+            {"m":"treatments","entries":[],"deliveries":{"a":"sent","b":"teleported"},"canWrite":true,"pulled":[],"fromPump":[],"tokenOnlyReads":false}
+            """;
+        var kept = ((FromLogic.Treatments)LogicJson.Of<FromLogic>(Encoding.UTF8.GetBytes(log)).Message!).Log.Deliveries;
+        Assert.Equal([new("a", TreatmentDelivery.Sent)], kept);
+    }
+
+    /// <summary>What was read of <paramref name="line"/>, as it is written again.</summary>
+    static string? Written(string line) => LogicJson.Of<FromLogic>(Encoding.UTF8.GetBytes(line)).Message is { } m
+        ? JsonNode.Parse(LogicJson.Line(m))!.ToJsonString() : null;
+
+    /// <summary>The message with one more entry that is none, once for each of its lists.</summary>
+    static IEnumerable<(string Name, string Line)> Broken(JsonNode message)
+    {
+        // a reading is a row of its own: with one thing more it is itself what can't be read
+        foreach (var path in Lists(message).Where(p => p is not [.., int]).ToList())
+        {
+            var other = message.DeepClone();
+            var list = path.Aggregate(other, (n, step) => step is int i ? n[i]! : n[(string)step]!).AsArray();
+            list.Add((JsonNode)true);
+            yield return ($"{message["m"]} {string.Join(".", path)}", other.ToJsonString());
+        }
+    }
+
+    static IEnumerable<object[]> Lists(JsonNode? n) => n switch
+    {
+        JsonArray a => a.SelectMany((x, i) => Lists(x).Select(p => (object[])[i, .. p])).Prepend([]),
+        JsonObject o => o.SelectMany(x => Lists(x.Value).Select(p => (object[])[x.Key, .. p])),
+        _ => [],
+    };
+
     /// <summary>What only a test sends isn't among the messages of a release.</summary>
     [Fact]
     public void TheMessagesOfATestAreSaidToBe()
