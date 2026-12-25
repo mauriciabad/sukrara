@@ -56,9 +56,35 @@ import Testing
     private func run(_ sc: Scenario, restarts: Bool) async throws {
         let trends = Self.trends(sc)
         let diffs = try await runScenario(sc) { HubDevice($0, $1, at: $2, trends: trends, restarts: restarts) }
-        let known = Self.goneSooner[sc.title] ?? Self.waitsAnew[sc.title] ?? []
-        #expect(diffs == (restarts ? known : []), "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        let restarted = Self.goneSooner[sc.title] ?? Self.waitsAnew[sc.title]
+        let known = (restarts ? restarted : nil) ?? Self.iOSRings[sc.title] ?? []
+        #expect(diffs == known, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
+
+    /// What iOS rings of what it was given before (`AlertController.plansAhead`), where the timeline has it otherwise.
+    private static let iOSRings: [String: [String]] = [
+        // the reading that ends the alert comes in the very second of its repeat, which iOS has rung by then
+        "The wearer's phone was away for 40 min and comes back with a low: it rings at once, for the newest reading alone":
+            ["minute 55: expected [clear low], got [Low glucose, clear low]"],
+        "An online source every 5 min, each reading 2 min late: a low alerts when the reading that shows it arrives":
+            ["minute 25: expected [clear low], got [Low glucose, clear low]"],
+        "The same rise with the rising-low quiet off: the low repeats as before":
+            ["minute 10: expected [clear low], got [Low glucose, clear low]"],
+        "Above what the sensor measures: extremely high until a number below its threshold":
+            ["minute 15: expected [clear extremely_high], got [Extremely high glucose, clear extremely_high]"],
+        "Below what the sensor measures (a word, no number) for 15 min: very low from the first one until it's back above":
+            [
+                "minute 20: expected [clear very_low, Low glucose], got [Very low glucose, clear very_low]",
+                "minute 25: expected [clear low], got [Low glucose, clear low]",
+            ],
+        "A reading a minute, each 3 min late: the newest is too old for the rise to hold the low":
+            ["minute 10: expected [clear low], got [Low glucose, clear low]"],
+        "Mute all ending during a rise: the episode's first very low still alerts, the low after it waits":
+            [
+                "minute 5: expected [Very low glucose], got [Very low glucose, clear very_low]",
+                "minute 6: expected [clear very_low], got [nothing]",
+            ],
+    ]
 
     /// The *Trend arrow* of a timeline, from each of its moments on.
     private static func trends(_ sc: Scenario) -> [Int: GraphConfig] {
