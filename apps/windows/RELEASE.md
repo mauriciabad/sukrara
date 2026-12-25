@@ -65,8 +65,9 @@ every source the Mac reads, and be woken by it.
       a length, and *Silenciar* clicked there ends the sound within the second and Home says *Bajas silenciadas · quedan 29 min*. In *Do not disturb* the low waits in the list without a sound
       and the very low comes and rings. The test alert is titled *Prueba* and has *Parar*.
       Sukrara ended from outside: 22 min after its last reading Windows itself showed *Puede que Sukrara se haya detenido* with *Abrir Sukrara* and rang for 5 s, in
-      *Do not disturb* too. Left: Java killed three times while readings come, Sukrara muted in the mixer, the PC muted or at zero (count the banners over
-      20 min), another output, the start of a sound over Bluetooth.
+      *Do not disturb* too. Java killed three times while readings came: back after 1 s and 10 s, and at the third one sound within the second and *Sukrara ha dejado
+      de monitorizar* where the value was. The PC muted, its volume at zero, Sukrara muted in the mixer: the test alert says each in words, with *Abrir ajustes de
+      sonido*. Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
