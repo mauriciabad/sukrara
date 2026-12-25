@@ -9,7 +9,7 @@
 name: Checks
 on:
   push:
-    branches: ["**"]
+    branches: ["**", "!over-alert"]
   pull_request:
   workflow_dispatch:
     inputs:

@@ -1,0 +1,140 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch over-alert (#395). Never lands: this commit is dropped before the branch does.
+name: Over alert
+on:
+  push:
+    branches: [over-alert]
+permissions:
+  contents: read
+jobs:
+  cuts:
+    if: contains(github.event.head_commit.message, '[cuts]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Each part taken out
+        run: python3 .github/cuts.py android
+  android:
+    if: ${{ !contains(github.event.head_commit.message, '[mac]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Kotlin's format, as Spotless writes it
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --continue :core:alerts:spotlessApply :monitor:spotlessApply || true
+          echo "FORMAT-BEGIN"; git diff -- . ; echo "FORMAT-END"
+          git checkout -q .
+      - name: The alert modules' tests
+        working-directory: apps/android
+        run: ./gradlew --no-daemon --continue :core:alerts:test :monitor:testDebugUnitTest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: android
+          path: apps/android/**/build/test-results/**/*.xml
+          retention-days: 3
+  mac:
+    if: ${{ !contains(github.event.head_commit.message, '[android]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      NSUnbufferedIO: "YES"
+    defaults:
+      run:
+        working-directory: apps/macos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Newest Xcode here
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"; echo "$x"
+      - name: One expression the older Swift can't type-check, spelt out (here only, never in the branch)
+        run: |
+          python3 -I - <<'PY'
+          import re
+          p='Sources/SukraraCore/Flow/FlowLayout.swift'
+          s=open(p).read()
+          b=s.index('        let tracks = tracks(m, true, apart, 0')
+          a=s.rindex('        let texts = m.puts.flatMap { p in', 0, b)
+          s=s[:a]+"""        var texts: [FlowText] = []
+                  for p in m.puts {
+                      let all = p.lines + p.notes
+                      for i in all.indices {
+                          let top: Double = p.y - lh * p.rows / 2
+                          let at: Double = top + lh * Double(i)
+                          texts.append(FlowText(place: p.place, text: all[i], x: names, y: at, start: true, note: i >= p.lines.count))
+                      }
+                  }
+          """+s[b:]
+          open(p,'w').write(s)
+          import glob
+          for p in glob.glob('Sources/**/*.swift',recursive=True):
+              t=open(p).read()
+              n=t.replace('withLock {\n            defer { $0 = true }\n            return !$0\n','withLock { (seen: inout Bool) -> Bool in\n            defer { seen = true }\n            return !seen\n')
+              if n!=t: open(p,'w').write(n); print('patched',p)
+          def sub(p,a,b):
+              t=open(p).read(); assert t.count(a)==1,(p,a[:40]); open(p,'w').write(t.replace(a,b))
+          G='Sources/SukraraGraph/'
+          sub(G+'A11y.swift','let chart = style.graph.map { chart(data, $0, words: w) }','let chart = style.graph.map { (g) in Self.chart(data, g, words: w) }')
+          sub(G+'MetricPlaces.swift','return (left.prefix(1) + shown + left.dropFirst(), left.isEmpty ? nil : 0)','var mixed: [Place] = Array(left.prefix(1)); mixed += shown; mixed += Array(left.dropFirst()); return (mixed, left.isEmpty ? nil : 0)')
+          sub(G+'PumpShape.swift','            let rr = R * (1 + A * cos(CGFloat(k) * (a + .pi / 2)))\n','            let turn: CGFloat = CGFloat(k) * (a + CGFloat.pi / 2)\n            let rr: CGFloat = R * (1 + A * cos(turn))\n')
+          sub(G+'PumpShape.swift','let a = -CGFloat.pi / 2 + .pi / 8 + CGFloat(i) * .pi / 4','let step: CGFloat = CGFloat(i) * CGFloat.pi / 4\n            let a: CGFloat = -CGFloat.pi / 2 + CGFloat.pi / 8 + step')
+          t=open(G+'Chart.swift').read()
+          a=t.index('        rec.add(\n            "chart.pump.badges", all,'); b=t.index('    }\n',a)
+          t=t[:a]+'''        var said: String = dent.rows.map(\\.item.text).joined(separator: " | ")
+                  said += " [room \\(dent.room)"
+                  if let b = dent.bandX { said += " band " + CardLayout.dp(b - minX, d) }
+                  if let l = dent.laneX { said += " lane " + CardLayout.dp(l - minX, d) }
+                  if let h = dent.hourX { said += " hour " + CardLayout.dp(h - minX, d) }
+                  said += "]"
+                  rec.add("chart.pump.badges", all, said)
+          '''+t[b:]
+          open(G+'Chart.swift','w').write(t)
+          PY
+      - name: Only the alerts' tests, without the app (here only, never in the branch)
+        run: |
+          cp Package.swift "$RUNNER_TEMP/Package.swift"
+          python3 -I - <<'PY'
+          import re
+          s=open('Package.swift').read()
+          s=re.sub(r'        \.testTarget\(name: "(CoreTests|GraphTests|ShareTests)".*\n','',s)
+          a=s.index('        .testTarget(\n            name: "AppTests"'); d=0
+          for i in range(s.index('(',a),len(s)):
+              d+=(s[i]=='(')-(s[i]==')')
+              if d==0: break
+          open('Package.swift','w').write(s[:a]+s[i+1:].lstrip(','))
+          PY
+          swift package describe --type json | python3 -c "import json,sys; print([t['name'] for t in json.load(sys.stdin)['targets']])"
+      - name: The rules, and the timelines over them
+        run: swift test --filter AlertsTests > "$RUNNER_TEMP/rules.txt" 2>&1 && r=0 || r=$?; grep -E "error|✘|Test run|minute" "$RUNNER_TEMP/rules.txt" | cut -c1-400 | tail -60; exit $r
+      - name: Each part taken out
+        run: cd ../.. && python3 -I .github/cuts.py mac
+      - name: The app and its tests compile
+        if: success() || failure()
+        run: |
+          git diff --stat -- Sources/SukraraAlerts
+          python3 -I - <<'PY'
+          import os,re
+          s=open(os.environ['RUNNER_TEMP']+'/Package.swift').read()
+          open('Package.swift','w').write(re.sub(r'        \.testTarget\(name: "(CoreTests|GraphTests|ShareTests)".*\n','',s))
+          p='Sources/SukraraApp/Windows/L10n.swift'; t=open(p).read(); a='static var bundle: Bundle = .module'; assert t.count(a)==1
+          open(p,'w').write(t.replace(a,'static var bundle: Bundle = .main'))
+          PY
+          swift build --build-tests > "$RUNNER_TEMP/app.txt" 2>&1 && r=0 || r=$?; grep -E "error" "$RUNNER_TEMP/app.txt" | cut -c1-300 | sort -u | head -30; exit $r
+      - name: Through the app
+        if: success() || failure()
+        run: swift test --skip-build --filter 'AlertTimelineTests|AlertClockAndMuteTests|AlertControllerTests|AlertReviewFixTests|AlertLiveValueTests|NotifierTests|AlertCopyTests|IntegrationTests|AppModelLinkTests' > "$RUNNER_TEMP/through.txt" 2>&1 && r=0 || r=$?; grep -E "error|✘|Test run|minute" "$RUNNER_TEMP/through.txt" | cut -c1-400 | tail -80; exit $r
