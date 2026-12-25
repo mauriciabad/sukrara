@@ -536,17 +536,16 @@ class LibreViewUploader(
 
     /**
      * *Send earlier glucose*: the glucose the phone holds from before the moment glucose was switched on, or that another phone
-     * may have sent, goes up too (the person chose it): all since the oldest offered ([LibreViewQueue.earlier]).
+     * may have sent, goes up too (the person chose it): all since [from] (epoch s), the moment they were shown, never one offered since.
      */
-    suspend fun sendEarlier() {
-        val oldest = earlier.first() ?: return
+    suspend fun sendEarlier(from: Long) {
         mutex.withLock {
             val nowS = clock.now().epochSecond
             store.update { st ->
                 st.copy(
-                    glucoseFrom = minOf(st.glucoseFrom, oldest),
+                    glucoseFrom = minOf(st.glucoseFrom, from),
                     // the word holds for what is there now, never for another phone's time later on
-                    asked = st.asked.filter { it.last > nowS - LibreViewQueue.WINDOW_S } + Span(oldest, nowS),
+                    asked = (st.asked.filter { it.last > nowS - LibreViewQueue.WINDOW_S } + Span(from, nowS)).distinct(),
                 )
             }
         }

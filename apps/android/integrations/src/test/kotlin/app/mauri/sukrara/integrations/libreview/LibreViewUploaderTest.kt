@@ -921,7 +921,7 @@ class LibreViewUploaderTest {
             assertEquals("only from the switch-on by itself", 1, uploads().size)
             assertFalse("\"recordNumber\":${LibreViewPayload.histor(serial) or 60L}," in uploads().single())
 
-            uploader.sendEarlier()
+            uploader.sendEarlier(t0 + 60 * 60 + 7)
             assertEquals(null, uploader.page.first().earlierFrom)
             repeat(15) { uploader.cycle() }
             val all = uploads().joinToString()

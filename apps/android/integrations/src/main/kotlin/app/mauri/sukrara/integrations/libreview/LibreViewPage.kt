@@ -94,7 +94,7 @@ class LibreViewViewModel(
             },
             resetTakeOver = { _takeOver.value = LvTakeOverUi.Idle },
             setInterval = { min -> viewModelScope.launch { uploader.setInterval(min) } },
-            sendEarlier = { viewModelScope.launch { runCatching { uploader.sendEarlier() } } },
+            sendEarlier = { from -> viewModelScope.launch { runCatching { uploader.sendEarlier(from.epochSecond) } } },
             sendAgain = { viewModelScope.launch { runCatching { uploader.sendAgain() } } },
         )
 
@@ -111,8 +111,8 @@ class LibreViewActions(
     val takeOver: () -> Unit = {},
     val resetTakeOver: () -> Unit = {},
     val setInterval: (Double) -> Unit = {},
-    /** *Send earlier glucose*: what the phone holds and doesn't send by itself ([LvOwn]) goes up too. */
-    val sendEarlier: () -> Unit = {},
+    /** *Send earlier glucose*: what the phone holds from this moment on and doesn't send by itself ([LvOwn]) goes up too. */
+    val sendEarlier: (from: Instant) -> Unit = {},
     /** *Send again* once the Libre app was signed out and in, after the watchdog stopped the upload. */
     val sendAgain: () -> Unit = {},
 )
@@ -308,7 +308,7 @@ fun LibreViewContent(
     }
     val earlierFrom = state.earlierFrom
     if (sendingEarlier && earlierFrom != null) {
-        SendEarlierDialog(earlierFrom, actions.sendEarlier) { sendingEarlier = false }
+        SendEarlierDialog(earlierFrom, { actions.sendEarlier(earlierFrom) }) { sendingEarlier = false }
     }
     if (choosingInterval) {
         val words = CardWords.of(LocalContext.current.resources).durations
