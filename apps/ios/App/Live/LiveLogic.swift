@@ -193,9 +193,9 @@ final class LiveLogic: Logic {
             await keepLog { $0.name = now }
             tellGlucose()
         case .treatments(let now):
-            let before = Set(history?.files.log.given ?? [])
+            let before = Set(log.entries)
             await keepLog {
-                $0.given = now.entries
+                $0.given(now.entries, isShared: state.isOwn == true, at: clock.now)
                 $0.locks = now.locks
             }
             if let id = history?.id {
@@ -711,7 +711,10 @@ final class LiveLogic: Logic {
         guard let history, history.id == id, share?.history == id else { return [] }
         return log.entries.map {
             let writers = history.files.log.writers?[$0.id]
-            return SharedEntry(treatment: $0, creator: writers?.creator, author: writers?.author)
+            var entry = $0
+            // an account's log calls everything its own: whoever follows would see that you wrote it
+            if writers?.author != nil { entry.o = .follower }
+            return SharedEntry(treatment: entry, creator: writers?.creator, author: writers?.author)
         }
     }
 

@@ -32,7 +32,27 @@ nonisolated struct KeptLog: Codable, Sendable {
         var author: String?
     }
 
+    /// What the source's log holds from now on; `isShared`: others see it too. One that is gone from it was deleted on the site,
+    /// and the source says no more of it: that it is deleted is kept in `own`, or whoever follows would go on seeing it. Not when
+    /// nothing is left: a source that lost or emptied its file says that too, and nobody's doses are taken back for it.
+    mutating func given(_ now: [Treatment], isShared: Bool, at time: Date) {
+        let there = Set(now.map(\.id))
+        let gone = given.filter { !$0.del && !there.contains($0.id) && own.entries[$0.id]?.del != true }
+        given = now
+        guard isShared, !now.isEmpty else { return }
+        own.merge(
+            gone.map {
+                var one = $0
+                (one.del, one.u) = (true, max(Int64(time.timeIntervalSince1970 * 1000), $0.u + 1))
+                return one
+            })
+        // nor a follower did it, who would have been told already
+        for one in gone { writers?[one.id]?.author = nil }
+    }
+
+    /// Written here or by a follower, into `own` or into the source's log: that one tells nothing more of what is deleted.
     mutating func wrote(_ entries: [SharedEntry]) {
+        own.merge(entries.map(\.treatment).filter(\.del))
         for one in entries {
             let now = Writers(creator: one.creator, author: one.author)
             if now != Writers() || writers?[one.treatment.id] != nil {

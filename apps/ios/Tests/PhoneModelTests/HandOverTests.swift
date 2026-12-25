@@ -126,6 +126,101 @@ struct HandOverTests {
         #expect(!it.engine.lines.contains { $0.contains("a key") })
     }
 
+    // MARK: an account's log
+
+    /// Who has the glucose from an account keeps the log there too, and it tells only what isn't deleted.
+    @Test func whatIsDeletedHereIsDeletedForTheFollowers() async {
+        let it = Sharer()
+        await it.world.start(mine, "my account")
+        it.world.desk.takes = .success(())
+        let (dose, other) = (it.world.entry(.rapid, 10), it.world.entry(.carbs, 30))
+        _ = await it.world.logic.log([dose])
+        await it.world.tell(.treatments(LogFacts(entries: [dose, other])))
+        #expect(it.engine.lines.contains("entry my account 10.0"))
+        it.engine.clearLines()
+        var gone = dose
+        (gone.del, gone.u) = (true, dose.u + 5000)
+        _ = await it.world.logic.log([gone])
+        await it.world.tell(.treatments(LogFacts(entries: [other])))
+        #expect(it.engine.lines.filter { !$0.hasPrefix("look") } == ["gone my account 10.0"])
+        #expect(
+            await it.engine.log.changed(in: "my account", since: .distantPast).contains {
+                $0.treatment == gone
+            })
+        // the app is started anew: whoever is allowed then hears of it too, and nothing is told twice
+        it.world.endAndMakeAgain()
+        await it.world.start(nil, "my account")
+        await it.world.tell(.treatments(LogFacts(entries: [other])))
+        #expect(await it.engine.log.find(dose.id, in: "my account")?.treatment == gone)
+        #expect(!it.engine.lines.contains { $0.hasPrefix("gone") || $0.hasPrefix("entry") })
+        // brought back with *Undo*
+        it.world.desk.takes = .success(())
+        var back = dose
+        back.u = gone.u + 5000
+        _ = await it.world.logic.log([back])
+        await it.world.tell(.treatments(LogFacts(entries: [back, other])))
+        #expect(it.engine.lines.last { !$0.hasPrefix("look") } == "entry my account 10.0")
+        #expect(it.world.seen.log.entries.first { $0.id == dose.id } == back)
+    }
+
+    /// On a Nightscout site somebody else can delete it, also what a follower wrote.
+    @Test func whatIsDeletedOnTheSiteIsDeletedForTheFollowers() async {
+        let it = Sharer()
+        await it.world.start(SourceFacts(person: .yours, kind: .nightscout), "my site")
+        it.world.desk.takes = .success(())
+        let mine = it.world.entry(.rapid, 3)
+        var theirs = it.world.entry(.carbs, 20)
+        theirs.o = .follower
+        #expect(
+            await it.engine.log.store(
+                SharedEntry(treatment: theirs, creator: "x", author: "x"), in: "my site"))
+        await it.world.tell(.treatments(LogFacts(entries: [mine, theirs, it.world.entry(.note, 0)])))
+        it.engine.clearLines()
+        it.world.clock.advance(by: 60)
+        await it.world.tell(.treatments(LogFacts(entries: [it.world.entry(.note, 0)])))
+        #expect(
+            it.engine.lines.contains("gone my site 3.0") && it.engine.lines.contains("gone my site 20.0"))
+        let told = await it.engine.log.find(mine.id, in: "my site")?.treatment
+        #expect(told?.del == true && told?.u ?? 0 > mine.u)
+    }
+
+    /// A source that lost its file, or whose history was deleted here, has no log: that takes back nobody's doses.
+    @Test func anEmptyLogDeletesNothing() async {
+        let it = Sharer()
+        await it.world.start(mine, "my account")
+        await it.world.tell(
+            .treatments(LogFacts(entries: [it.world.entry(.rapid, 3), it.world.entry(.carbs, 20)])))
+        it.engine.clearLines()
+        await it.world.tell(.treatments(LogFacts()))
+        #expect(!it.engine.lines.contains { $0.hasPrefix("gone") })
+    }
+
+    /// The account's log calls everything its own; the followers must not see the wearer's name on what one of them wrote.
+    @Test func whatAFollowerWroteStaysTheirs() async throws {
+        let it = Sharer()
+        await it.world.start(mine, "my account")
+        it.world.desk.takes = .success(())
+        var theirs = it.world.entry(.carbs, 20)
+        theirs.o = .follower
+        #expect(
+            await it.engine.log.store(
+                SharedEntry(treatment: theirs, creator: "x", author: "x"), in: "my account"))
+        var kept = theirs
+        kept.o = .phone
+        await it.world.tell(.treatments(LogFacts(entries: [kept])))
+        #expect(!it.engine.lines.contains { $0.hasPrefix("entry") })
+        let sent = try #require(
+            await it.engine.log.changed(in: "my account", since: .distantPast).first)
+        #expect(sent == SharedEntry(treatment: theirs, creator: "x", author: "x"))
+        // changed here: from now on it is the wearer's word
+        var changed = kept
+        (changed.a, changed.u) = (25, kept.u + 1000)
+        _ = await it.world.logic.log([changed])
+        await it.world.tell(.treatments(LogFacts(entries: [changed])))
+        #expect(await it.engine.log.find(theirs.id, in: "my account")?.treatment.o == .phone)
+        #expect(it.engine.lines.last { !$0.hasPrefix("look") } == "entry my account 25.0")
+    }
+
     @Test func aPauseHoldsFromTheFirstWordOfTheNextStart() async {
         let it = Sharer()
         await it.world.start()

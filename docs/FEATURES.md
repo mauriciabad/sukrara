@@ -6238,6 +6238,9 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   iPhone reads** (#402): bound to the history, not to the chosen source, so a change of source, or Sukrara ended in the middle
   of it, never sends another person's. Nothing of it, not even encrypted, before the first *Allow* and after the last follower
   is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one (`SharingRelays`).
+- **A deleted entry is deleted for them too**, also when the glucose is an account's or a site's, whose log tells only what is still there
+  (`KeptLog.given`, `wrote`): deleted here, by *Undo*, by a follower or on the Nightscout site. A log that comes back with nothing in it
+  deletes nothing: a source that lost its file looks the same. What a follower wrote stays theirs in everybody's list.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
 - **What followers add** is in the log before it is confirmed to them, with who wrote it.
