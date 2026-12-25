@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.apple
 
-import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
@@ -14,6 +13,7 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.AlertCodec
 import app.mauri.sukrara.protocol.event.Avatar
@@ -49,7 +49,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.security.SecureRandom
 import java.time.Instant
-import java.time.ZoneId
 import kotlin.concurrent.Volatile
 
 /**
@@ -113,11 +112,7 @@ class WearerSharing(
             hub,
             SwiftHandled(handled),
             SwiftLog(log) { history.value },
-            object : Clock {
-                override fun now(): Instant = Instant.now()
-
-                override val zone: ZoneId get() = ZoneId.systemDefault()
-            },
+            SystemClock,
             Dispatchers.Default,
             settings = MirroredSettingsSource { settings.filterNotNull() },
             relayPolicy = isOn.map { RelayPolicy(on = it) },
