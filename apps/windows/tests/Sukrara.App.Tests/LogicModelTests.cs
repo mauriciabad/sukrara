@@ -30,11 +30,13 @@ public sealed class LogicModelTests
     /// window is never held up by them.</summary>
     [Fact]
     public Task NinetyDaysOfReadings() => With(
-        LogicRig.Works.Replace("readings 1\n", "readings 14\n", StringComparison.Ordinal) + "\nreadings 90", async rig =>
+        LogicRig.Works.Replace("readings 1\n", "readings 14\n", StringComparison.Ordinal) + "\non opened\nreadings 90", async rig =>
         {
             var model = rig.Model;
-            Assert.InRange(model.Readings(DateTimeOffset.MinValue).Count, 14 * 1440, 91 * 1440);
+            Assert.InRange(model.Readings(DateTimeOffset.MinValue).Count, 14 * 1440, 15 * 1440);
             var loads = model.HistoryLoads;
+            // the rest comes now, not before its loads are counted
+            model.Opened();
             await MainThread.Until(() => model.Readings(DateTimeOffset.MinValue).Count >= 90 * 1440 - 2);
             var all = model.Readings(DateTimeOffset.MinValue);
             Assert.InRange(all.Count, 90 * 1440 - 2, 90 * 1440 + 2);
