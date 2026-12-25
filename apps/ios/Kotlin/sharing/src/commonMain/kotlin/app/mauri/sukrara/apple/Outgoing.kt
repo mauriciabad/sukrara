@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /**
  * The relays as the iPhone's sharing uses them. What this phone signs of the glucose, the log and the alerts goes out only while
@@ -35,6 +36,9 @@ internal class Outgoing(
 
     val published: Long get() = sent.value.count
 
+    /** The next live event brings a reading; others say only how long the sensor lasts. */
+    @Volatile var isReadingNext = false
+
     fun listen(scope: CoroutineScope) =
         scope.launch {
             relays.inbound.collect { m ->
@@ -46,13 +50,15 @@ internal class Outgoing(
         }
 
     override fun publish(event: SignedEvent) {
+        val isReading = event.kind == Wire.KIND_LIVE && isReadingNext
+        if (isReading) isReadingNext = false
         if (event.kind in ABOUT_GLUCOSE && event.pubkey != identity() && !isRead()) return
         val at = now()
         sent.update { s ->
             // what no relay took in that time comes again with the next connection, and nobody waits for it now
             val open = s.open.filterValues { at - it in 0 until STILL_NEW } + (event.id to at)
             val readings = s.readings.filterTo(HashSet()) { it in open }
-            if (event.kind == Wire.KIND_LIVE) readings += event.id
+            if (isReading) readings += event.id
             Sent(open, readings, s.count + 1)
         }
         relays.publish(event)

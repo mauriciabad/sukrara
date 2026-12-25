@@ -35,12 +35,13 @@ import app.mauri.sukrara.share.transport.NetworkWatch
 import app.mauri.sukrara.share.transport.RelayAccess
 import app.mauri.sukrara.share.transport.RelayPool
 import app.mauri.sukrara.share.transport.RelaySocket
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,6 +57,7 @@ import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.setUnhandledExceptionHook
 
 /**
  * Sharing your own glucose from an iPhone: Android's [OwnerEngine] with iOS under it. Swift owns the readings and the log and
@@ -143,6 +145,8 @@ class WearerSharing(
             val place = e.getStackTrace().filter { "app.mauri.sukrara" in it }.take(3).joinToString(" < ") { it.substringAfter("app.mauri.sukrara").trim() }
             failed("$what: ${e::class.simpleName} $place")
         }
+        // without it an error that nobody caught, in the relays' own work too, ends the app: then nothing rings until iOS starts it again
+        setUnhandledExceptionHook { e -> Survived.report("sharing", e) }
         pool.listen(scope)
         scope.launch { for (what in todo) what() }
         scope.launch {
@@ -200,7 +204,10 @@ class WearerSharing(
                 val all = if (whole) added else hub.state.value.recent.associateBy { it.t }.plus(added.associateBy { it.t }).values
                 val recent = all.filter { it.t >= from }.sortedBy { it.t }
                 // one that fills a gap goes with the next chunk (PublishReadings): nothing to wait for now
-                if (goesOutAtOnce(recent.lastOrNull(), hub.state.value.latest)) mark = pool.published
+                if (goesOutAtOnce(recent.lastOrNull(), hub.state.value.latest)) {
+                    mark = pool.published
+                    pool.isReadingNext = true
+                }
                 hub.state.value = hub.state.value.copy(recent = recent, latest = recent.lastOrNull())
             }
         }
@@ -329,9 +336,9 @@ class WearerSharing(
         todo.trySend {
             try {
                 what()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // only the end of all of it ends the queue, not a wait that was cancelled inside
+                currentCoroutineContext().ensureActive()
                 // what follows still has its turn; what was asked is answered
                 Survived.report("sharing", e)
                 failed()
