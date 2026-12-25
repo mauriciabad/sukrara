@@ -29,6 +29,10 @@ public struct SensorFacts: Equatable, Sendable {
     public var end: Date
     /// When it said that it ended.
     public var ended: Date?
+    /// Which one it is, never for a log.
+    public var serial: String
+    /// When it was scanned here last; nil = not known.
+    public var scanned: Date?
 }
 
 #if DEBUG
@@ -51,6 +55,11 @@ public enum ReaderNews: Sendable {
     /// It answered; a value may not have come with it.
     case heard(Date)
     case readings([Reading])
+    /// What it said in its own words, after the readings made of it: a live value with the number that it gave, and 5-minute
+    /// values, whether told before or not.
+    case said(live: MinuteValue?, fives: [MinuteValue])
+    /// All that it keeps from that minute on came again (`resend`), and was said.
+    case resent(from: Int)
     /// Run it once all told before is kept: until then the reader asks the sensor for it again after a restart.
     case kept(@MainActor () -> Void)
 }
@@ -243,6 +252,10 @@ public final class Libre3Reader {
         keeper?.look()
     }
 
+    /// Somebody lacks the sensor's 5-minute values from that minute of its life on: it is asked for them once nothing else is asked,
+    /// at most once in a connection if it doesn't send them. Without a connection nothing happens: ask again.
+    public func resend(from minute: Int) { driver?.resend(from: minute) }
+
     /// iOS tells no names from now on, and may let the app sleep.
     public func leftTheScreen() { keeper?.leftTheScreen() }
 
@@ -370,6 +383,8 @@ public final class Libre3Reader {
                     set(.live)
                 }
             },
+            said: { [weak self] in self?.tell(.said(live: $0, fives: $1)) },
+            resent: { [weak self] in self?.tell(.resent(from: $0)) },
             progress: { [weak self] in self?.told($0) },
             started: { [weak self] start in
                 guard let self else { return }
@@ -428,7 +443,8 @@ public final class Libre3Reader {
         return SensorFacts(
             start: Date(timeIntervalSince1970: pairing.start),
             warmupEnd: Date(timeIntervalSince1970: pairing.warmupEnd), end: Date(timeIntervalSince1970: pairing.end),
-            ended: pairing.ended.map { Date(timeIntervalSince1970: $0) })
+            ended: pairing.ended.map { Date(timeIntervalSince1970: $0) }, serial: pairing.serial,
+            scanned: pairing.scanned.map { Date(timeIntervalSince1970: $0) })
     }
 
     // MARK: a sensor comes and goes

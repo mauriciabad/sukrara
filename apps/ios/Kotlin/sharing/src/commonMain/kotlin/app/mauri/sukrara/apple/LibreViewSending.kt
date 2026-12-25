@@ -121,9 +121,6 @@ class LibreViewSending internal constructor(
 
     /** By sensor, the minutes it was asked for and hadn't: it is asked once, not after every start. */
     private val none = KeptState(files, "libreview-none", MapSerializer(String.serializer(), ListSerializer(Span.serializer())), emptyMap())
-    private var asked: Asked? = null
-
-    private class Asked(val from: Int, val upTo: Int, val at: Long)
 
     private val login = LibreViewLogin(SwiftSecrets(secrets))
     private val uploader =
@@ -173,10 +170,7 @@ class LibreViewSending internal constructor(
      */
     fun sensor(serial: String, start: Long, end: Long, wearMinutes: Int, warmupMinutes: Int, since: Long) =
         next {
-            if (sensor.value?.serial != serial) {
-                newest = 0
-                asked = null
-            }
+            if (sensor.value?.serial != serial) newest = 0
             sensor.value =
                 CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes, scanned = since.takeIf { it > 0 }?.let(Instant::ofEpochSecond))
             worn.value = Worn(sensor.value!!, warmupMinutes)
@@ -223,26 +217,28 @@ class LibreViewSending internal constructor(
             }
         }
 
-    /** The sensor was asked for all from that minute on; -1: the connection broke before it had answered. */
-    fun asked(from: Int) = next { asked = from.takeIf { it >= 0 }?.let { Asked(it, newest - OLD, clock.now().epochSecond) } }
+    /** The sensor sent again all that it keeps from that minute on ([lacks]), and all of it was handed over: the rest it hasn't got. */
+    fun resent(from: Int) =
+        next {
+            missing { w, first ->
+                val had = none.data.first().of(w)
+                val hasNot = had.toMutableSet()
+                while (true) hasNot += first(hasNot)?.takeIf { it >= from }?.toLong() ?: break
+                if (hasNot != had) none.update { mapOf(w.life.serial to SentRanges.ranges(hasNot)) }
+            }
+        }
 
-    /** Says what only the sensor has. What it was asked for and didn't send within [ANSWERS_S], it hasn't got. */
-    private suspend fun look() {
+    /** Says what only the sensor has: after every batch, until it was sent again or is known not to be there. */
+    private suspend fun look() = missing { w, first -> first(none.data.first().of(w))?.let(lacks) }
+
+    /** [what] gets the way to the first value that LibreView lacks and nothing here has, but for those the sensor hasn't got. */
+    private suspend fun missing(what: suspend (Worn, (Set<Long>) -> Int?) -> Unit) {
         val w = worn.value ?: return
         val st = state.data.first()
         if (st.glucoseFrom <= 0 || newest == 0) return
         val own = LvOwn.of(st, w.life.serial, w.life.scannedS)
         val held = unsent.data.first()
-
-        suspend fun first() = lacking(st, held, none.data.first().of(w), w, own, newest - OLD)
-        asked?.takeIf { clock.now().epochSecond - it.at >= ANSWERS_S }?.let { a ->
-            val had = none.data.first().of(w)
-            val hasNot = had.toMutableSet()
-            while (true) hasNot += lacking(st, held, hasNot, w, own, newest - OLD)?.takeIf { it in a.from..a.upTo }?.toLong() ?: break
-            if (hasNot != had) none.update { mapOf(w.life.serial to SentRanges.ranges(hasNot)) }
-            asked = null
-        }
-        if (asked == null) first()?.let(lacks)
+        what(w) { none -> lacking(st, held, none, w, own, newest - OLD) }
     }
 
     private fun lacking(st: LvState, held: LvUnsent, none: Set<Long>, w: Worn, own: LvOwn, newest: Int): Int? =
@@ -295,7 +291,11 @@ class LibreViewSending internal constructor(
             UploadAnswer.Done
         }
 
-    fun every(minutes: Double) = next { uploader.setInterval(minutes) }
+    fun every(minutes: Double, answer: (UploadAnswer) -> Unit) =
+        asks(answer) {
+            uploader.setInterval(minutes)
+            UploadAnswer.Done
+        }
 
     /**
      * *Send earlier glucose*: all the sensor told since its first scan here, and what waits of the ones before. Another phone can
@@ -396,7 +396,6 @@ class LibreViewSending internal constructor(
     private companion object {
         /** The newest 5-minute value is about 17 minutes old, one more is never missed. */
         const val OLD = 25
-        const val ANSWERS_S = 120
 
         /** Less than that isn't worth a question: what is measured in the sensor's first quarter of an hour here, and some minutes. */
         const val EARLIER_S = LvOwn.TOLD_S + 600

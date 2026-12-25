@@ -13,7 +13,8 @@ for home in /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home "$JAV
     [ -x "$java/bin/java" ] || java="$home"
 done
 # the compiler doesn't ask `canImport` again by itself once the framework is there, or is gone
-again() { touch "$PROJECT_DIR/App/Live/Live.swift" "$PROJECT_DIR"/App/Sharing/{KotlinSharing,SharingPorts}.swift; }
+again() { touch "$PROJECT_DIR/App/Live/Live.swift" "$PROJECT_DIR"/App/Sharing/{KotlinSharing,SharingPorts}.swift \
+    "$PROJECT_DIR/App/Sending/KotlinLibreView.swift"; }
 if [ ! -x "$java/bin/java" ]; then
     [ -d "$to" ] && rm -rf "$to" && again
     say="Sukrara without sharing: Android's Kotlin needs a JDK 21 (brew install openjdk@21; docs/DEVELOPMENT.md)"

@@ -136,4 +136,6 @@ final class HandSensor: SensorSource {
     }
     func signInToLibreView(email: String, password: String) async -> Answer { .success(()) }
     func forget() async { isPaired = false }
+    var resends: [Int] = []
+    func resend(from minute: Int) { resends.append(minute) }
 }

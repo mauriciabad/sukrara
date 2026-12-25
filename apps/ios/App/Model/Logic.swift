@@ -22,6 +22,8 @@ nonisolated enum Fact: Sendable {
     case look(LookFacts)
     case sensorEnd(SensorEndSettings)
     case sharing(SharingFacts)
+    /// Never told by a build that can't send.
+    case libreView(LibreViewFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
 }
@@ -101,9 +103,12 @@ protocol Logic: AnyObject {
     var accounts: any Accounts { get }
     /// Your own glucose, for those who follow you.
     var sharing: any Sharing { get }
+    /// Your sensor's glucose, for your doctor.
+    var libreView: any LibreViewUpload { get }
 }
 
 extension Logic {
+    var libreView: any LibreViewUpload { NoLibreView() }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }

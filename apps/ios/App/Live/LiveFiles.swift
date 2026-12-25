@@ -73,6 +73,9 @@ nonisolated struct LiveFiles: Sendable {
     /// The rules' state for the followers (`FollowersAlerts`).
     var followersAlerts: URL { file("followers-alerts.json") }
 
+    /// Where what LibreView has and still lacks is kept (`KotlinLibreView`): no password, no token.
+    var libreView: URL { folder }
+
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
     func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }

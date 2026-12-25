@@ -135,6 +135,7 @@
             tell(.history(nil))
             return .success(())
         }
+        func resend(from minute: Int) {}
         func log(_ entries: [Treatment]) async -> Answer? { nil }
     }
 #endif

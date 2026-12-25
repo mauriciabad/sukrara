@@ -172,6 +172,7 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
     suspend fun answer(from: Int) {
         val last = (((time - start) / 60 - 17) / 5 * 5).toInt()
         wait { done -> sending.readings(serial, null, (from / 5 * 5..last step 5).map(::five), done) }
+        sending.resent(from)
     }
 
     /** iOS ended the app and starts it again. */

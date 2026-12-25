@@ -69,6 +69,8 @@ final class AppModel {
     private(set) var sensorEnd = SensorEndSettings()
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
+    /// nil = this build can't send to LibreView.
+    private(set) var libreView: LibreViewFacts?
     /// The links of the invites that wait, to show one again.
     var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
@@ -145,6 +147,7 @@ final class AppModel {
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .libreView(let it): libreView = it
         case .sharing(let it):
             sharing = it
             tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))

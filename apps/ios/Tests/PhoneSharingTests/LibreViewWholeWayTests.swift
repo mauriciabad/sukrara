@@ -1,0 +1,212 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraShare
+import SukraraTesting
+import Testing
+
+@testable import PhoneModel
+
+/// tools/librelinkup-probe/fake.py on a free port of this Mac: LibreView's app API with one account, on which the Libre app is the
+/// device that uploads.
+final class LocalLibreView {
+    let url: URL
+    private let process = Process()
+
+    /// A 5-minute value as LibreView has it.
+    struct Row: Decodable, Equatable {
+        var mgdl: Double
+        var at: String
+        var sent: Int
+    }
+    struct State: Decodable {
+        struct Kept: Decodable {
+            var uploads: [String: Int]
+            var signins: [String]
+            var glucose: [String: Row]
+        }
+        var libreview: Kept
+    }
+
+    init() async throws {
+        let port = Int.random(in: 20000...60000)
+        url = URL(string: "http://127.0.0.1:\(port)")!
+        let repo = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../..").standardized
+        process.executableURL = URL(filePath: "/usr/bin/python3")
+        process.arguments = [
+            "-c",
+            "import runpy,socket,sys; socket.getfqdn=lambda n='': n; sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')",
+            repo.appending(path: "tools/librelinkup-probe/fake.py").path, "--port", "\(port)",
+        ]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        try await until("the made-up LibreView") { (try? await self.state("")) != nil }
+    }
+
+    @discardableResult func state(_ change: String = "") async throws -> State {
+        let data = try await URLSession.shared.data(from: URL(string: "\(url)/_fake?\(change)")!).0
+        return try JSONDecoder().decode(State.self, from: data)
+    }
+
+    deinit { process.terminate() }
+}
+
+/// From what the sensor says to what the doctor sees: the hub, Android's uploader, iOS's network, and a LibreView of this Mac.
+@Suite(.serialized, .timeLimit(.minutes(2)))
+struct LibreViewWholeWayTests {
+    private static let password = "correct-horse-7"
+
+    private final class Iphone {
+        let world: LiveWorld
+        let secrets = LockableStore()
+        let failed = Mutexed()
+        let sensor: WornSensor
+        var facts: LibreViewFacts { world.seen.libreView ?? LibreViewFacts() }
+        var upload: any LibreViewUpload { world.logic.libreView }
+
+        init(_ site: LocalLibreView) {
+            let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+            sensor = WornSensor(
+                serial: "0PHV0Y5AN", start: now - 3001 * 60, warmupEnd: now - 2941 * 60, end: now + 12 * 86_400,
+                scanned: now - 7200)
+            let (secrets, failed) = (secrets, failed)
+            world = LiveWorld(at: now) { files in
+                { telling, lacks in
+                    KotlinLibreView(
+                        place: .only(site.url), version: "0", folder: files.libreView, secrets: secrets,
+                        failed: { failed.add($0) }, telling: telling, lacks: lacks)
+                }
+            }
+        }
+
+        func start() async {
+            await world.start()
+            await world.tell(.worn(sensor))
+        }
+
+        func five(_ minute: Int) -> SensorSaid.Value {
+            .init(minute: minute, mgdl: 80 + minute % 97, at: sensor.start + Double(60 * (minute + 1)))
+        }
+
+        /// The sensor's minute 3000, which is now, with all the 5-minute values it keeps from that minute on.
+        func says(from: Int) async {
+            let live = SensorSaid.Value(minute: 3000, mgdl: 123, at: world.clock.now, rate: 0.4)
+            let fives = stride(from: from, through: 2980, by: 5).map(five)
+            await world.tell(.said(SensorSaid(live: live, fives: fives), done: world.held.take()))
+        }
+
+        func on() async throws {
+            #expect(await upload.signIn(email: "alex@example.org", password: LibreViewWholeWayTests.password).isDone)
+            #expect(await upload.set(on: true).isDone)
+            #expect(await upload.takeOver().isDone)
+        }
+
+        /// All that is on the disk of it.
+        var files: String {
+            let all = FileManager.default.enumerator(at: world.home, includingPropertiesForKeys: nil)
+            return (all?.compactMap { ($0 as? URL).flatMap { try? String(contentsOf: $0, encoding: .utf8) } } ?? [])
+                .joined()
+        }
+    }
+
+    /// Off, nothing leaves the iPhone, not even a question; and only the person's word takes the Libre app's place.
+    @Test func nothingLeavesUntilAPersonSaysSo() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site)
+        await p.start()
+        await p.says(from: 2800)
+        p.world.logic.cameToFront()
+        try await until("iOS's time back") { p.world.held.open == 0 }
+        #expect(try await site.state().libreview.signins.isEmpty)
+        #expect(p.facts.state == .off && p.facts.readsSensor)
+
+        #expect(await p.upload.signIn(email: "alex@example.org", password: "wrong").failure == .refused)
+        #expect(p.facts.email == nil)
+        #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).isDone)
+        #expect(await p.upload.set(on: true).isDone)
+        await p.says(from: 2800)
+        try await until("the other device is seen") { p.facts.state == .otherDevice }
+        #expect(p.facts.isOn && p.facts.email == "alex@example.org")
+        let state = try await site.state().libreview
+        #expect(state.uploads["libre3"] == 0 && state.glucose.isEmpty)
+        #expect(state.signins.allSatisfy { !$0.hasSuffix("take-over=True") })
+    }
+
+    /// Each value as the sensor said it, once, also over a restart; what another phone had before the scan never.
+    @Test func eachValueOnce() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site)
+        await p.start()
+        try await p.on()
+        // all of the last day, as at a first connection
+        await p.says(from: 1540)
+        try await until("the first upload") { p.facts.state == .sent }
+        #expect(try await site.state().libreview.glucose.isEmpty, "from the switch-on: these are older")
+        #expect(p.facts.earlier == p.sensor.scanned)
+
+        #expect(await p.upload.sendEarlier().isDone)
+        // the scan was in the minute 2880; the sensor tells a value 16 minutes after it was measured
+        let mine = Array(stride(from: 2865, through: 2980, by: 5))
+        try await until("the values since the scan") { try! await site.state().libreview.glucose.count >= mine.count }
+        p.world.endAndMakeAgain()
+        await p.start()
+        await p.says(from: 1540)
+        try await until("iOS's time back") { p.world.held.open == 0 }
+        try await until("its state") { p.facts.state == .sent }
+        let rows = try await site.state().libreview.glucose
+        #expect(rows.count == mine.count)
+        #expect(rows.values.allSatisfy { $0.sent == 1 })
+        #expect(rows.values.map(\.mgdl).sorted() == mine.map { Double(p.five($0).mgdl) }.sorted())
+        #expect(p.facts.earlier == nil && p.facts.email == "alex@example.org")
+        #expect(p.failed.lines.isEmpty)
+    }
+
+    /// The password and the token are in the Keychain and nowhere else, and gone when the person signs out.
+    @Test func whereThePasswordIs() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site)
+        await p.start()
+        try await p.on()
+        await p.says(from: 1540)
+        try await until("the first upload") { p.facts.state == .sent }
+        #expect(p.secrets.accounts.isSubset(of: LiveLibreView.accounts))
+        let kept = p.secrets.accounts.compactMap { try? p.secrets.read(account: $0) }.map {
+            String(decoding: $0, as: UTF8.self)
+        }
+        #expect(kept.contains { $0.contains(Self.password) })
+        #expect(p.files.contains("0PHV0Y5AN"), "this is where its state is")
+        for secret in [Self.password, "lv."] {
+            #expect(!p.files.contains(secret))
+            #expect(!p.failed.lines.joined().contains(secret))
+        }
+        #expect(await p.upload.signOut().isDone)
+        #expect(p.facts.email == nil)
+        for account in LiveLibreView.accounts { #expect(try p.secrets.read(account: account) == nil) }
+        let before = try await site.state().libreview.uploads["libre3"]
+        await p.says(from: 1540)
+        try await until("iOS's time back") { p.world.held.open == 0 }
+        #expect(try await site.state().libreview.uploads["libre3"] == before)
+    }
+
+    /// No internet, maintenance, and a LibreView that says no: said in the state, and gone by itself.
+    @Test func whatGoesWrong() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site)
+        await p.start()
+        try await site.state("maintenance=1")
+        #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).failure == .maintenance)
+        try await site.state("maintenance=0")
+        try await p.on()
+        try await site.state("maintenance=1")
+        await p.says(from: 2900)
+        try await until("the maintenance is said") { p.facts.state == .failing && p.facts.trouble == .maintenance }
+        #expect(p.world.held.open == 0)
+        // the switch takes it up again at once
+        try await site.state("maintenance=0")
+        #expect(await p.upload.set(on: false).isDone)
+        #expect(p.facts.state == .off)
+    }
+}

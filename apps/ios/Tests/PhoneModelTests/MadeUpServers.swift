@@ -134,7 +134,8 @@ final class Told {
         case .wearerAlert(let it): alerts.append(it)
         case .stored(let done): done()
         case .forgotten(let id): forgotten.append(id)
-        case .answered, .pumpAlarms: break
+        case .answered, .pumpAlarms, .worn, .resent: break
+        case .said(_, let done): done()
         }
     }
 

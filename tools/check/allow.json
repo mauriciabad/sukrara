@@ -88,6 +88,8 @@
     {"path": "apps/ios/App/Live/SharingRelays.swift", "contains": "URL(string: \"ws://127.0.0.1:", "reason": "debug builds on a simulator only (#if DEBUG, targetEnvironment(simulator)), started with -relay: followers over tools/relay on this computer, instead of the real relays that a simulator never reaches"},
     {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
     {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "contains": "http://127.0.0.1:9", "reason": "debug builds only (#if DEBUG): where a made-up sensor's LibreView goes without a made-up server: nowhere (loopback, the discard port)"},
+    {"path": "apps/ios/App/Live/LibreViewPlace.swift", "contains": "url.scheme == \"http\"", "reason": "debug builds and simulators only: the made-up LibreView (tools/librelinkup-probe/fake.py) on this computer's loopback, the only one they may send to; a release build on an iPhone sends to https addresses only (UploadWebTests)"},
+    {"path": "apps/ios/App/Sending/KotlinLibreView.swift", "contains": "http://127.0.0.1:9", "reason": "a build that sends nowhere: an address nobody answers (loopback, the discard port), never the real LibreView; UploadWeb refuses it too"},
     {
       "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
       "contains": "\"http\",",
@@ -198,6 +200,7 @@
     },
     {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "reason": "debug builds only (#if DEBUG): the made-up sensor's scan is answered by tools of this computer, at the address the debug run names"},
     {"path": "apps/ios/Sensor/Sources/SukraraSensor/AppCredential.swift", "reason": "the Libre 3's public app credential, fetched once from the fixed https addresses of AppCredential.addresses, without cookies or anything of the person's; other bytes than the known ones are thrown away"},
+    {"path": "apps/ios/App/Sending/UploadWeb.swift", "reason": "the iPhone's uploads (LibreView; off until the person turns it on): one ephemeral session without cookies or a cache, redirects refused, https only; where it may send is LibreViewPlace's to say, asked at every request, and a debug build or a simulator reaches only a made-up LibreView on this computer (UploadWebTests)"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"

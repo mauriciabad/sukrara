@@ -225,8 +225,8 @@ class LibreViewSendingTest {
             phone.minutes(30)
             phone.skips = false
             phone.minutes(60)
-            phone.sending.asked(assertNotNull(phone.lacks))
-            phone.minutes(5)
+            phone.sending.resent(assertNotNull(phone.lacks))
+            phone.look()
             phone.lacks = null
             phone.minutes(30)
             assertNull(phone.lacks)
