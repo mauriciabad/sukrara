@@ -73,6 +73,8 @@ struct WholeWayTests {
         #expect(await phone.sharing.set(name: "Ana").isDone)
         let link = try await phone.sharing.invite(label: "Berta", canAdd: true).get()
         #expect(phone.facts.links == [link.invite.id: link.url])
+        // and by those names a first start finds all of it (`SourceDesk`)
+        #expect(phone.secrets.accounts == Set(LiveShare.accounts))
 
         let berta = FollowerPhone("Berta", relay)
         await berta.runtime.start()

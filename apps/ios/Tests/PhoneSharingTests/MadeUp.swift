@@ -122,7 +122,14 @@ nonisolated final class LockableStore: SecretStoring {
         return try store.read(account: account)
     }
 
-    func write(_ data: Data, account: String) throws { try store.write(data, account: account) }
+    /// Every one that was ever written.
+    var accounts: Set<String> { written.withLock { $0 } }
+    private let written = Mutex<Set<String>>([])
+
+    func write(_ data: Data, account: String) throws {
+        written.withLock { _ = $0.insert(account) }
+        try store.write(data, account: account)
+    }
     func delete(account: String) throws { try store.delete(account: account) }
 }
 

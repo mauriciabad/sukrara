@@ -21,6 +21,9 @@ final class LiveShare: Sharing {
 
     /// Where the links of the invites that wait are kept: whoever has one may ask, so beside the identity and not in a file.
     private static let linksAccount = "identity.owner.links"
+    /// All that the Keychain has of sharing: that, and Android's identity with the followers (OwnerIdentityStore.NAME). Of an app that
+    /// was deleted it is nobody's any more: whoever installs Sukrara next, their glucose goes to none of the followers of before.
+    static let accounts = ["identity.owner", linksAccount]
 
     private let engine: any SharingEngine
     private let secrets: any SecretStoring

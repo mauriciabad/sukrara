@@ -31,6 +31,28 @@ import Testing
         await desk.signIn(.libreLinkUp(email: "alex@example.org", password: password))
     }
 
+    // MARK: A first start
+
+    /// The Keychain outlives a deleted app: whoever has it next shares with none of the followers of before.
+    @Test func aDeletedAppsFollowersAreForgotten() async throws {
+        let servers = MadeUpServers()
+        let all = LiveShare.accounts + [MacSettings.dexcomShareSecretAccount]
+        for account in all { try servers.secrets.write(Data("kept".utf8), account: account) }
+        let (desk, told) = (servers.desk(), Told())
+        desk.begin(told)
+        #expect(await told.until { !$0.histories.isEmpty })
+        for account in all { #expect(try servers.secrets.read(account: account) == nil) }
+        // chosen since then: the next start is no first one
+        #expect(await said(desk.choose(.yours, .sensor)) == .yes)
+        await desk.end()
+        for account in all { try servers.secrets.write(Data("kept".utf8), account: account) }
+        let (again, news) = (servers.desk(), Told())
+        again.begin(news)
+        #expect(await news.until { !$0.histories.isEmpty })
+        for account in all { #expect(try servers.secrets.read(account: account) != nil) }
+        await again.end()
+    }
+
     // MARK: LibreLinkUp
 
     @Test func libreLinkUpFromAWrongPasswordToSignedOut() async throws {

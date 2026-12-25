@@ -9,6 +9,12 @@ on:
     paths:
       - .github/workflows/kotlin-for-apple.yml
       - apps/ios/Kotlin/**
+      - apps/ios/App/Live/**
+      - apps/ios/App/Sharing/**
+      - apps/ios/Tests/PhoneSharingTests/**
+      - apps/ios/Tests/sharing.sh
+      - apps/ios/Package.swift
+      - tools/relay/**
       - apps/android/core/model/src/main/**
       - apps/android/core/protocol/src/main/**
       - apps/android/share/src/main/**

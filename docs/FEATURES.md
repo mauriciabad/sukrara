@@ -6237,10 +6237,14 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   iPhone (`FollowersAlerts`), with the word that nobody answers a very low. **Only of glucose that is the person's own and that this
   iPhone reads** (#402): bound to the history, not to the chosen source, so a change of source, or Sukrara ended in the middle
   of it, never sends another person's. Nothing of it, not even encrypted, before the first *Allow* and after the last follower
-  is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one.
+  is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one (`SharingRelays`).
+- **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
+  somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
 - **What followers add** is in the log before it is confirmed to them, with who wrote it.
-- **Asleep**: a reading of its own sensor wakes Sukrara; its alarms come first, then the relays, and iPhone's time is given back
-  once one has it, or after some 9 seconds (`LiveShare.seeOff`); what isn't there by then goes with the next reading.
+- **Asleep**: a reading of its own sensor wakes Sukrara; its alarms are asked for first, then the relays get it, and iPhone's time is given
+  back once one has it, or after some 9 seconds (`LiveShare.seeOff`; with no internet for three readings, 2 seconds). What isn't there by then goes
+  with the next reading, an alert too; a reading that only fills a gap isn't waited for. On a simulator: 0.2 s from waking to the relay, asleep again
+  within 1 to 3 s, and an alarm rings no later than without followers. Not yet seen on a real iPhone.
 
 - **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
   it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share

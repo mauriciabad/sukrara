@@ -134,7 +134,7 @@ final class SourceDesk: Desk, Accounts {
             for account in [
                 MacSettings.libreLinkUpSecretAccount, MacSettings.dexcomShareSecretAccount,
                 MacSettings.nightscoutSecretAccount,
-            ] {
+            ] + LiveShare.accounts {
                 try? places.secrets.delete(account: account)
             }
             await sensor?.forget()

@@ -285,7 +285,10 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `test_changes.py` say so when one is forgotten).
 - **Launch arguments of a debug build**: `-example live`, `-scene <name>`, `-page <name>` (all under *Example data*), `-fakeServers
   127.0.0.1` (below, [Debug and test code](#debug-and-test-code)).
-- **Android's Kotlin on the iPhone** (sharing your own glucose; not in the app yet): `apps/ios/Kotlin` compiles the very files of
+- **Android's Kotlin on the iPhone** (sharing your own glucose): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with
+  a JDK 21 (`brew install openjdk@21`; Android Studio's own is found too). **Without one a Debug build goes on without sharing** (a
+  warning, the row in Settings greyed) **and a Release build stops** with what to install. The first build takes 4 minutes (Kotlin/Native, 1.8 GB
+  in `~/.konan`), after a change of the Kotlin 10 to 40 s, else under 20 s in all. `apps/ios/Kotlin` compiles the very files of
   `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives Swift one small entry
   (`WearerSharing`). `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions; the first run fetches
   Kotlin/Native into `~/.konan` (1.7 GB). `apps/ios/Tests/sharing.sh` builds the framework and tries it with the app's Swift
