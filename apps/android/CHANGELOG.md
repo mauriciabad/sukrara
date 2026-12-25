@@ -4,6 +4,44 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.28.0 — 2026-12-25
+
+- **See your glucose in the car, with Android Auto**: the number, its arrow and a mini graph, on the cover of the music or podcast that
+  plays. The title, play, pause and next stay the music's. Turn it on in Settings › Android Auto, and choose there how it looks. It needs
+  notification access, because without it Android doesn't let an app see what plays; for the music, Sukrara reads no notification. If you
+  want, Sukrara also has a small card of its own when no music app is open. A screen that the car draws itself, as some have behind the
+  wheel, keeps the song's own cover, and on a screen taller than wide Android Auto's card has too little height for your glucose. It doesn't
+  replace your alerts. Nobody has tried it in a real car yet, so tell us how it goes (#366).
+- **A high that is already falling back into range no longer says *Take insulin*.** Its alert was rightly quiet, but the card, the
+  widgets, the lock screen and the watch still asked for insulin, which could lead to a second dose on top of the first. Now they show
+  the minutes the fall still needs, on a follower's phone too. This needs a sensor that sends a reading every minute: with one every
+  5 minutes a fall isn't clear soon enough, and the alert and the pill stay as they were.
+- **Muting the alerts of someone you follow lasts as long as it says.** With this phone's clock set differently from theirs, their alerts
+  could ring through it, or stay quiet after it (#385).
+- **Following somebody at night, a restart of Sukrara keeps No data as you set it for the night.** Off at night, it could ring
+  when Android started Sukrara again; on only at night, it could stay silent (#390).
+- **Following somebody, No data always rings when it is due.** With *Their settings* it could stay silent until the next reading:
+  when the followed phone's own *No data* came in the very second it was due on yours, and when yours comes on only as their night
+  starts or ends (#394).
+- **TalkBack says why a greyed picture can't be chosen** on Settings › Lock screen and Insulin pump › Shape: it read only the name (#366).
+- **Long-acting insulin has one name**: your treatments, *Edit long-acting insulin*, the message after *Save* and the pen's page said
+  *long insulin*.
+- **Nightscout: a dose given another day's time on your site stays in Sukrara.** It disappeared at the next reading. One put back
+  on its right day there is right in Sukrara too (#356).
+- **A dose with a long note from your Nightscout site reaches your followers.** Sukrara keeps the first 100 bytes of the note, as for
+  yours; the site's stays whole (#384).
+- **Your Nightscout site has a new address: what you corrected or deleted there stays so.** After *Same person* (or *It's mine* on
+  Android), a dose Sukrara had sent in the last 24 hours could come back on your Nightscout site as it was before you corrected
+  or deleted it (#356). When Sukrara can't be sure that a dose was deleted there, it stays. A wrong clock on your phone or Mac
+  loses none of the doses in Sukrara, and brings none back that you deleted there.
+- ***Already logged by your pen?* names every dose that yours could be**, one a line, each with its insulin: two injections close
+  together, both insulins, and your pump's boluses. It named one, so the other could be logged twice. *Log anyway* asks again when
+  another dose was logged meanwhile, and your pen held to the phone while it asks fills in its dose.
+- **No data doesn't ring for a moment when Android restarts Sukrara.** Past a sensor's end or while a new one warmed up, *No glucose
+  data* could ring and go away again, also at night. Sukrara now gives the source up to 2 minutes to say which sensor is on (#386).
+- **An answer Sukrara can't read no longer looks like *no one shares* or *nothing new*.** With LibreLinkUp, Nightscout and
+  CareLink, Sukrara now says that there is no answer, keeps the person you picked and tries again by itself (#384).
+
 ## 0.27.0 — 2026-12-24
 
 - **Sukrara runs on Android 13 and newer.** Until now it needed Android 16. Before Android 16 the status bar shows your glucose in the

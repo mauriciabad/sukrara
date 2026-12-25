@@ -83,7 +83,7 @@ val names = tasks.register("names") {
 val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
-        "**/graph/*ShotsTest.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
+        "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
         "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt", "**/EasyViewPumpTest.kt",

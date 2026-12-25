@@ -1067,7 +1067,13 @@ class QuickTreatmentActivity : ComponentActivity() {
     private fun interactive() = getSystemService(PowerManager::class.java).isInteractive
 
     /** Opens the app (after the unlock prompt when locked) and closes the dialog. */
-    private fun openApp() = open(packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun openApp() =
+        open(
+            packageManager
+                .getLaunchIntentForPackage(packageName)
+                ?.putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
 
     private fun open(launch: Intent?) {
         if (launch == null) {

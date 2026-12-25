@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **Your Nightscout site has a new address: what you corrected or deleted there stays so.** After *Same person* (or *It's mine* on

@@ -286,6 +286,12 @@ object SettingsSpec {
         SettingInfo("lock.appearance", "enum", null, false, null, "lock:lockAppearance", "", null, "android", "Android lock screen (LSPosed)", listOf()),
         SettingInfo("root.use", "enum", null, false, null, "statusbar:useRoot", "", null, "android", "Root and LSPosed are Android's", listOf()),
         SettingInfo("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", null, "android", "The treatment dialog over the Android lock screen; the Mac has no lock screen entry", listOf()),
+        SettingInfo("car.on", "bool", null, false, null, "car:carOn", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.look", "enum", null, false, null, "car:carLook", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.size", "enum", null, false, null, "car:carSize", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", null, "android", "Watch apps read the phone the watch is paired to", listOf()),
         SettingInfo("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", null, "android", "Phone-side local API for apps on the phone and the home network", listOf()),
@@ -350,6 +356,7 @@ object SettingsSpec {
         const val SETTINGS = "settings"
         const val STATUSBAR = "statusbar"
         const val LOCK = "lock"
+        const val CAR = "car"
         const val INTEGRATIONS = "integrations"
         const val WATCHES = "watches"
         const val WIDGETS = "widgets"
@@ -450,6 +457,12 @@ object SettingsSpec {
         const val LOCK_APPEARANCE = "lockAppearance"
         const val USE_ROOT = "useRoot"
         const val LOCK_TREATMENT_TIME = "lockTreatmentTime"
+        const val CAR_ON = "carOn"
+        const val CAR_LOOK = "carLook"
+        const val CAR_SIZE = "carSize"
+        const val CAR_AXIS_LABELS = "carAxisLabels"
+        const val CAR_METRICS = "carMetrics"
+        const val CAR_OWN_CARD = "carOwnCard"
         const val GARMIN = "garmin"
         const val XDRIP_SERVER = "xdripServer"
         const val NIGHTSCOUT_SERVER = "nightscoutServer"

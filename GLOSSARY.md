@@ -110,7 +110,7 @@ Glucose over the last hours. Any other graph says what it is of: *active insulin
 _Avoid_: **chart**, plot · **gráfico**
 
 **Mini graph** · Minigráfica:
-A small line of the last hours, with no scale drawn, in the menu bar or on a watch.
+A small line of the last hours, with no scale drawn, in the menu bar, on a watch or on a song's cover in the car, where it can have axis labels.
 _Avoid_: **sparkline** · **minigráfico**
 
 **Time shown** · Tiempo mostrado:
@@ -614,6 +614,24 @@ Glucose in a small shape in Android's status bar, from a Live Update.
 A way some people unlock their Android phone so apps can change the system. Never needed for glucose or alerts. The switch
 is *Use root* · *Usar root*; an option without it says *Needs root* · *Necesita root*.
 _Avoid_: superuser · superusuario
+
+**Android Auto** · Android Auto:
+The phone's own screen in the car. Sukrara's page for it has the same name. What the car draws by itself, as the screen
+*behind the wheel* · *detrás del volante*, isn't Android Auto.
+Its *older design* · *diseño antiguo* shows the middle of a cover, grey behind the title; its *new design* · *diseño nuevo* all of it.
+The car's screen is *wide* · *ancha*, or *tall* · *vertical* when it is taller than wide: there the older design's card can't show the glucose.
+
+**Cover** · Portada:
+A song's picture, where Android Auto shows the glucose.
+_Avoid_: artwork, album art, thumbnail · carátula, miniatura
+
+**Sukrara's card** · Tarjeta de Sukrara:
+What Sukrara shows in Android Auto when no music app is open.
+_Avoid_: player · reproductor
+
+**Music app** · App de música:
+Whatever plays in the car: music, a podcast, the radio.
+_Avoid_: player, media app · reproductor
 
 **Menu bar** · Barra de menús, **Panel** · Panel:
 The Mac's bar with the glucose in it, and the window that opens from it. A page of settings isn't a panel: it has a name,
