@@ -238,6 +238,7 @@ class StoredFilesTest {
         /** Credential-encrypted storage. */
         val AFTER_THE_UNLOCK =
             setOf(
+                "datastore/car.preferences_pb",
                 "datastore/integrations.preferences_pb",
                 "datastore/lock.preferences_pb",
                 "datastore/pens.preferences_pb",
@@ -259,6 +260,7 @@ class StoredFilesTest {
                 "files/secure/tidepool.bin",
                 "files/secure/tidepool-email.bin",
                 "files/state/broadcasts.json",
+                "files/state/car.json",
                 "files/state/carelink-import.json",
                 "files/state/carelink-source.json",
                 "files/state/dexcomshare-source.json",
