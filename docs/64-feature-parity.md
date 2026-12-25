@@ -20,9 +20,9 @@
 ```
 $ python3 tools/features/features.py        # 2026-12-25
               has  finish  build  decide  on purpose
-Android        99       0      3       0           0   of 102
+Android       100       0      2       0           0   of 102
 Mac            61       1      2       6          32   of 102
-iPhone         29      24     40       2           7   of 102, being built
+iPhone         32      22     39       2           7   of 102, being built
 Windows         0       0     64      38           0   of 102, being built
 Garmin         18       2      2       0           0   of 22
 Apple Watch     0       0     20       0           2   of 22, being built

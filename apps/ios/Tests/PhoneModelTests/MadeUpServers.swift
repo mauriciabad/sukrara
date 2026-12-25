@@ -66,6 +66,15 @@ final class MadeUpServers {
         throw URLError(.cannotConnectToHost)
     }
 
+    /// The invite of someone else who shares through the relay; `set(.wearer, …)` goes on to the first one.
+    func another(_ name: String) async throws -> String {
+        let first = ports[Server.wearer.rawValue]
+        defer { ports[Server.wearer.rawValue] = first }
+        try await start(.wearer, ["--relay", "\(port(.relay))", "--name", name])
+        guard let invite = try await set(.wearer, "")["invite"] as? String else { throw URLError(.badServerResponse) }
+        return invite
+    }
+
     func port(_ server: Server) -> Int { ports[server.rawValue] ?? 1 }
 
     /// Changes what it answers from now on.
@@ -88,6 +97,8 @@ final class Told {
     var source = SourceFacts()
     var accounts = AccountFacts()
     var link = LinkFacts()
+    /// Every state of following in the order told.
+    var links: [LinkFacts.State] = []
     var history: String?
     /// Every history in the order told, and whether anything came between two that belongs to neither.
     var histories: [String?] = []
@@ -111,7 +122,9 @@ final class Told {
         case .readings(let new): for reading in new { readings[reading.t] = reading.mgdl }
         case .source(let it): source = it
         case .accounts(let it): accounts = it
-        case .link(let it): link = it
+        case .link(let it):
+            if links.last != it.state { links.append(it.state) }
+            link = it
         case .name(let it): name = it
         case .treatments(let it): log = it
         case .why(let it): why = it

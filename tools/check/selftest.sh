@@ -271,6 +271,12 @@ case_ "the iPhone: a short list marked as one passes" pass settings apps/ios/App
 case_ "the iPhone: a launch argument of a debug build is no setting" pass settings apps/ios/App/Debug/X.swift '#if DEBUG
 let scene = UserDefaults.standard.string(forKey: "scene")
 #endif'
+case_ "the iPhone: ... nor of one only for the simulator" pass settings apps/ios/App/Debug/X.swift '#if DEBUG && targetEnvironment(simulator)
+let words = UserDefaults.standard.string(forKey: "outside")
+#endif'
+case_ "the iPhone: ... but one that a release build can have fails" fail settings apps/ios/App/Debug/X.swift '#if DEBUG || targetEnvironment(simulator)
+let words = UserDefaults.standard.string(forKey: "outside")
+#endif'
 case_ "the iPhone: a key written by hand fails" fail settings apps/ios/App/Live/X.swift 'let on = UserDefaults.standard.bool(forKey: "alerts")'
 case_ "the iPhone: a link to a Mac file that is gone fails" fail paths apps/ios/App/Mac/X.swift '../../../macos/Sources/SukraraApp/Alerts/Gone.swift'
 case_ "the iPhone: ... to one parity.json doesn't share fails" fail paths apps/ios/App/Mac/X.swift '../../../macos/Sources/SukraraApp/AppModel.swift'

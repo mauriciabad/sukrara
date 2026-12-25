@@ -330,12 +330,22 @@ enum DefaultAlertRules {
                             // a surface that puts its parts in boxes of its own (the card guide, Android's
                             // CardLayoutTest `guide` shape): each part in its box, else the whole card at the size
                             let parts: [(CardPart, CGSize)] =
-                                s == .guide
-                                ? [
-                                    (.value, Guide.valueSize),
-                                    (.slots, CGSize(width: Guide.slotsWidth(3), height: Guide.slotsHeight)),
-                                    (.graph, Guide.graphSize),
-                                ] : [(.all, size)]
+                                switch s {
+                                case .guide:
+                                    [
+                                        (.value, Guide.valueSize),
+                                        (.slots, CGSize(width: Guide.slotsWidth(3), height: Guide.slotsHeight)),
+                                        (.graph, Guide.graphSize),
+                                    ]
+                                // the registered sizes are the graph's; the other two are what the camera leaves on each
+                                // side of the narrowest opened Island: (371 - 125) / 2 less its margin
+                                case .island:
+                                    [
+                                        (.value, CGSize(width: 103, height: 44)),
+                                        (.slots, CGSize(width: 103, height: 44)), (.graph, size),
+                                    ]
+                                default: [(.all, size)]
+                                }
                             let lays = parts.map { part, box in
                                 GlucoseCard.draw(
                                     cardContext(box), size: box, readings: data.readings, marks: data.marks, now: now,

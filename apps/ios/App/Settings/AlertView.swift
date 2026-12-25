@@ -6,9 +6,10 @@ import SukraraCore
 import SwiftUI
 import UIKit
 
-/// One alert's page: a switch, its level, how it rings.
+/// One alert's page: a switch, its level, how it rings. At night: the same of its night rule.
 struct AlertView: View {
     let kind: AlertKind
+    var isNight = false
     @Bindable var draft: AlertsDraft
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -20,7 +21,12 @@ struct AlertView: View {
             !model.alerts.mirroring || !AlertSettings.mirroredKinds.contains(kind),
             model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
-        let off = allOff ?? Greyed.bySwitch(draft.rules[kind].on)
+        let nightOff = allOff ?? Greyed.unless(!isNight || draft.rules.night.on, "Needs Night Alerts on")
+        // the one alert that is never off at night
+        let always = Greyed.unless(!isNight || kind != .veryLow, "Always on at night")
+        let rule = isNight ? $draft.rules.night[kind] : $draft.rules[kind]
+        let off = nightOff ?? Greyed.bySwitch(rule.wrappedValue.on)
+        let sound = Greyed.unless(draft.rules.soundPack(for: kind) != "none", "Needs a sound")
         let alarms = Greyed.unless(
             model.phone.alarms != .denied, "Needs alarms allowed for Sukrara",
             fix: .init(label: "Open Settings") {
@@ -28,20 +34,28 @@ struct AlertView: View {
             })
         Form {
             Section {
-                Toggle(isOn: $draft.rules[kind].on) { Text(verbatim: Words.alert(kind)) }.greyed(allOff ?? theirs)
+                Toggle(isOn: rule.on) { Text(verbatim: Words.alert(kind)) }.greyed(nightOff ?? always ?? theirs)
             } footer: {
-                if let why = allOff ?? theirs { Text(why.reason) }
+                if let why = nightOff ?? always ?? theirs {
+                    Text(why.reason)
+                } else if isNight, draft.rules.night.applies {
+                    Text(
+                        "Only from \(Words.time(ofDay: draft.rules.night.from)) to \(Words.time(ofDay: draft.rules.night.to))."
+                    )
+                }
             }
+            // in the evening somebody looks here for what rings tonight
+            if !isNight, draft.rules.night.applies { atNight }
             LevelSection(
-                kind: kind, unit: model.look.unit, level: $draft.rules[kind].threshold, greyed: allOff ?? theirs ?? off)
+                kind: kind, unit: model.look.unit, level: rule.threshold, greyed: nightOff ?? theirs ?? off)
             Section {
-                Toggle(isOn: $draft.rules[kind].alarm) {
+                Toggle(isOn: rule.alarm) {
                     Text("Ring Like an Alarm")
                     Text("In silent mode and Focus too")
                 }
-                .greyed(off ?? alarms)
-                Picker("Repeat", selection: $draft.rules[kind].repeatMin) {
-                    ForEach(repeats, id: \.self) { minutes in
+                .greyed(off ?? sound ?? alarms)
+                Picker("Repeat", selection: rule.repeatMin) {
+                    ForEach(repeats(rule.wrappedValue.repeatMin), id: \.self) { minutes in
                         if minutes == 0 {
                             Text("Never").tag(0)
                         } else {
@@ -49,21 +63,52 @@ struct AlertView: View {
                         }
                     }
                 }
-                .greyed(allOff ?? theirs ?? off)
-                LabeledContent("Sound") { Text("Not in this version yet") }.greyed(.notYet)
+                .greyed(nightOff ?? theirs ?? off)
+                // also from the first start, whose pages know no `AlertsPage`
+                NavigationLink {
+                    SoundView(kind: kind, draft: draft)
+                } label: {
+                    LabeledContent("Sound") {
+                        Text(verbatim: Words.sound(draft.rules.soundPack(for: kind)))
+                    }
+                }
+                // off by day it may still ring at night
+                .greyed(isNight ? off : allOff ?? (draft.rules.night.on && draft.rules.night[kind].on ? nil : off))
             } footer: {
-                if draft.rules[kind].repeatMin > 0 { Text(end) }
+                if rule.wrappedValue.repeatMin > 0 { Text(end) }
             }
         }
-        .navigationTitle(Text(verbatim: Words.alert(kind)))
+        .navigationTitle(Text(verbatim: isNight ? Words.alertAtNight(kind) : Words.alert(kind)))
         .navigationBarTitleDisplayMode(.inline)
         .problemAlert($draft.problem)
     }
 
+    /// The night has a rule of its own for this alert: which, and the way there.
+    private var atNight: some View {
+        let night = draft.rules.night
+        let hours = (from: Words.time(ofDay: night.from), to: Words.time(ofDay: night.to))
+        return Section {
+            NavigationLink {
+                AlertView(kind: kind, isNight: true, draft: draft)
+            } label: {
+                LabeledContent {
+                    if night[kind].on {
+                        Text(verbatim: Words.level(kind, night[kind].threshold, model.look.unit))
+                    } else {
+                        Text("Off")
+                    }
+                } label: {
+                    Text(verbatim: Words.alertAtNight(kind))
+                }
+            }
+        } footer: {
+            Text("From \(hours.from) to \(hours.to) this one applies. The rest of this page is for the day.")
+        }
+    }
+
     /// The presets, and the value in force when it is another.
-    private var repeats: [Int] {
+    private func repeats(_ own: Int) -> [Int] {
         let presets = SettingsSpec.alertRepeat.presets.map { Int($0) }
-        let own = draft.rules[kind].repeatMin
         return presets.contains(own) ? presets : (presets + [own]).sorted()
     }
 
@@ -78,120 +123,18 @@ struct AlertView: View {
     }
 }
 
-/// The level: a checkmarked list; *Custom* turns into a field. What is typed is kept when the person is done with it, and
-/// a number that isn't a level of this alert says so in the footer.
+/// The level at which it alerts.
 private struct LevelSection: View {
     let kind: AlertKind
     let unit: GlucoseUnit
     @Binding var level: Double
     let greyed: Greyed?
-    @State private var isCustom = false
-    @State private var typed = ""
-    @FocusState private var isTyping: Bool
-
-    private enum Pick: Hashable { case preset(Double), custom }
 
     var body: some View {
-        Section {
-            if let greyed {
-                LabeledContent(title) { Text(verbatim: Words.levelValue(kind, level, unit)) }.greyed(greyed)
-            } else {
-                Picker(selection: pick) {
-                    ForEach(presets, id: \.self) { preset in
-                        Text(verbatim: Words.levelValue(kind, preset, unit)).tag(Pick.preset(preset))
-                    }
-                    Text("Custom").tag(Pick.custom)
-                } label: {
-                    EmptyView()
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                if isShowingField {
-                    LabeledContent {
-                        Text(verbatim: unitName)
-                    } label: {
-                        TextField(text(level), text: $typed)
-                            .keyboardType(spec.inUnit(unit).decimals == 0 ? .numberPad : .decimalPad)
-                            .focused($isTyping)
-                            .onSubmit(keep)
-                            .accessibilityLabel(title)
-                            // the number pad has no key of its own to say so; over the pad it would hide the unit
-                            .toolbar {
-                                if isTyping {
-                                    ToolbarItem(placement: .confirmationAction) {
-                                        Button(role: .confirm) { isTyping = false }.tint(.prominent)
-                                    }
-                                }
-                            }
-                            .onDisappear(perform: keep)
-                    }
-                }
-            }
-        } header: {
-            if greyed == nil { Text(title) }
-        } footer: {
-            if isWrong {
-                Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
-                    .foregroundStyle(.low)
-            } else {
-                Text("In \(unitName), from \(limits.min) to \(limits.max).")
-            }
-        }
-        .onAppear { typed = text(level) }
-        .onChange(of: isTyping) { if !isTyping { keep() } }
-        // another one is in force: picked above, the wearer's, or this one couldn't be kept
-        .onChange(of: level) { if !isTyping { typed = text(level) } }
-        .onChange(of: unit) { typed = text(level) }
+        NumberSection(
+            title: title, spec: AlertLimits.threshold(kind), unit: unit, unitName: unitName,
+            shown: { Words.levelValue(kind, $0, unit) }, level: $level, greyed: greyed)
     }
-
-    private var spec: NumberSpec { AlertLimits.threshold(kind) }
-
-    /// The least and the most, as they can be typed in this unit.
-    private var limits: (min: String, max: String) {
-        let shown = spec.inUnit(unit)
-        return (Words.localNumber(shown.text(shown.min)), Words.localNumber(shown.text(shown.max)))
-    }
-
-    /// The level that is typed; nil = not one of this alert's.
-    private var value: Double? {
-        var entry = TypedLevel(kind, unit, level: level)
-        entry.text = typed
-        return entry.value
-    }
-
-    /// Said once the person is done, not while a number is half typed.
-    private var isWrong: Bool { greyed == nil && isShowingField && !isTyping && !typed.isEmpty && value == nil }
-
-    private func keep() {
-        if typed.isEmpty { typed = text(level) }
-        guard greyed == nil, isShowingField, let value, value != level else { return }
-        level = value
-    }
-
-    private var isShowingField: Bool { isCustom || !presets.contains(level) }
-
-    /// Round numbers of the unit, as the stored mg/dL.
-    private var presets: [Double] { spec.inUnit(unit).presets.map { spec.stored($0, unit) } }
-
-    private var pick: Binding<Pick> {
-        Binding(
-            get: { isShowingField ? .custom : .preset(level) },
-            set: { new in
-                switch new {
-                case .preset(let value):
-                    isCustom = false
-                    isTyping = false
-                    level = value
-                    typed = text(value)
-                case .custom:
-                    typed = text(level)
-                    isCustom = true
-                    isTyping = true
-                }
-            })
-    }
-
-    private func text(_ value: Double) -> String { TypedLevel.text(kind, unit, value) }
 
     private var unitName: String {
         switch kind {

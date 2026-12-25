@@ -30,8 +30,11 @@ public enum CardSurface: String, CaseIterable, Sendable {
     case guide = "guide"
     /// The settings panes' preview (#315): the example day, or the person's own card, with their settings (`ExampleCard`).
     case settingsExample = "settings-example"
-    /// The iPhone app's home (apps/ios), the only place here that the Mac doesn't have; its other ones share the widgets' cases.
+    /// The iPhone app's home (apps/ios). Its widgets and the card on its Lock Screen share the widgets' cases.
     case appPanel = "app-panel"
+    /// The iPhone's Dynamic Island, opened: the combined widget's card in three boxes, the value and the slots beside the camera
+    /// and the graph under them.
+    case island = "island"
     /// Snapshots and tests that draw the card outside any registered surface.
     case test = "test"
 
@@ -102,7 +105,7 @@ extension CardSurface {
         case .widgetValue: st = rc.cardStyle(graph: nil)
         case .widgetGraph:
             st = CardStyle(graph: g, rings: [], value: false, sensorTime: rc.sensorTime, bands: cfg.bands)
-        case .widgetCombined: st = rc.cardStyle(graph: g)
+        case .widgetCombined, .island: st = rc.cardStyle(graph: g)
         }
         if let n = overrides.slots { st.maxSlots = Swift.max(0, Swift.min(Slots.maxCount, n)) }
         st.sensor = sensor

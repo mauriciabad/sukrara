@@ -58,13 +58,13 @@ GROUPS = {
                  ".github/actions/gradle/"],
                 ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
     "iphone": (["apps/ios/", "contracts/alerts/", "contracts/sensor/", "contracts/settings/", "contracts/sources/",
-                "tools/release/iphone-release-build.sh"] + MAC_IN_IPHONE,
+                "tools/release/iphone-release-build.sh", "tools/ci/iphone-restarts.sh"] + MAC_IN_IPHONE,
                ["contracts/alerts/sounds/android/"] + IPHONE_NOT_BUILT),
     "iphone-restarts": (["apps/ios/App/Live/", "apps/ios/App/Model/Facts.swift", "apps/ios/Package.swift"] +
                         ["apps/ios/Tests/PhoneModelTests/" + f for f in ("HubDevice.swift", "LiveWorld.swift", "TimelineTests.swift")] +
                         ["apps/macos/Sources/SukraraAlerts/", "apps/macos/Sources/SukraraApp/Alerts/",
                          "apps/macos/Tests/SukraraTesting/", "apps/macos/Tests/AppTests/AlertPost.swift",
-                         "contracts/alerts/SPEC.md", "contracts/alerts/scenarios/"], []),
+                         "contracts/alerts/SPEC.md", "contracts/alerts/scenarios/", "tools/ci/iphone-restarts.sh"], []),
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",

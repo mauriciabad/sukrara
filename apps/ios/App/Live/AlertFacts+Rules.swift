@@ -38,6 +38,7 @@ extension AlertFacts {
                 quiets += Self.muted(side, first: side.mainKind, until: until)
             }
         }
+        nightUntil = rules.on ? ui.nightUntil : nil
         muteAll = ui.muteAllUntil.map { $0 >= muteAllForever ? .untilTurnedOff : .until($0) }
         card =
             mirroring
@@ -63,7 +64,9 @@ nonisolated extension WhyFacts {
         case .otherVersion(let thisApp): return .update(thisApp: thisApp)
         case .wearerQuiet: return .wearer(from: "phone")
         case .theirSource(let status):
-            if status.st == "maintenance" { return ends(status.until.map { Date(timeIntervalSince1970: TimeInterval($0)) }) }
+            if status.st == "maintenance" {
+                return ends(status.until.map { Date(timeIntervalSince1970: TimeInterval($0)) })
+            }
             return WearerQuiet.source(status, heardAt: 0).alert.map { .wearer(from: $0) }
         default: return nil
         }

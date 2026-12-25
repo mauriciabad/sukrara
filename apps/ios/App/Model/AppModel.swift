@@ -272,6 +272,8 @@ final class AppModel {
     /// A link of Sukrara's was opened, maybe the one that started the app.
     func open(_ url: URL) {
         guard url.isInvite else { return }
+        // tapped twice: its page is there, and what was typed on it stays
+        if case .found(let shown)? = openedInvite, shown.link.inviteCode == url.absoluteString.inviteCode { return }
         lookUp?.cancel()
         opening = .lookingUp
         lookUp = Task {
@@ -285,12 +287,31 @@ final class AppModel {
         opening = nil
         await logic.forgetInvite()
     }
+    /// What the first start's way goes by.
+    var wayFacts: StartWay.Facts {
+        StartWay.Facts(
+            isKnown: isReady && knowsPhone, invite: openedInvite, asked: asked, source: source, phone: phone)
+    }
     /// The page that looks it up was left.
     func leaveOpenedInvite() {
         if opening != nil { Task { await forgetInvite() } }
     }
+    /// Why it can't be used was read. The alert also goes when another link is tapped: that one is looked up.
+    func closeInviteProblem() {
+        if case .failed? = opening { leaveOpenedInvite() }
+    }
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Problem? {
-        problem(.follow, await logic.join(invite, whose: whose, as: name))
+        // begun, it is finished: its page goes with the request, and would take the rest of the work with it
+        problem(.follow, await Task { await logic.join(invite, whose: whose, as: name) }.value)
+    }
+    func question(_ invite: InviteFacts) -> InviteQuestion { .of(invite, link, source) }
+    /// Who is followed or was asked, once it is the source too, now or next; nil = nobody.
+    var asked: String? {
+        guard source.isLinked || source.next == .sukrara else { return nil }
+        return switch link.state {
+        case .requested, .following: link.of ?? ""
+        case .none, .declined, .revoked, .inviteUsed, .inviteExpired, .broken: nil
+        }
     }
     func signIn(_ login: SourceLogin) async -> Result<SignedIn, SignInTrouble> { await logic.accounts.signIn(login) }
     func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> {
@@ -333,8 +354,10 @@ final class AppModel {
         await readPhone()
     }
 
-    func tryAlarm() async { await device.tryAlarm() }
-    func stopTryingAlarm() { device.stopTryingAlarm() }
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {
+        await device.tryAlert(kind, isAlarm: isAlarm, by: rules)
+    }
+    func stopTryingAlert() { device.stopTryingAlert() }
 
     func finishSetUp() async {
         device.finishSetUp()
@@ -354,15 +377,23 @@ nonisolated enum OpenedInvite: Equatable, Sendable {
 }
 
 nonisolated extension URL {
-    /// `https://sukrara.mauri.app/join#…`, or the app's own `sukrara:join#…` that the web page has. Whether an invite is in
-    /// it is known when it is looked up.
+    /// `https://sukrara.mauri.app/join#…`, or the app's own `sukrara:join#…` that the web page has, and any other `sukrara:`
+    /// link: a broken one is told too. Whether an invite is in it is known when it is looked up.
     var isInvite: Bool {
-        switch scheme {
-        case SukraraIDs.urlScheme: path() == "join"
-        case "https": "applinks:\(host() ?? "")" == SukraraIDs.associatedDomain && path() == "/join"
+        // not `path()`: iOS hands over an `NSURL`, whose path is empty in a link without "//"
+        let parts = URLComponents(url: self, resolvingAgainstBaseURL: false)
+        return switch parts?.scheme {
+        // the other places the Mac's widget opens (`SukraraIDs.Links`)
+        case SukraraIDs.urlScheme: !["open", "treatment"].contains(parts?.host)
+        case "https": "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
         default: false
         }
     }
+}
+
+nonisolated extension String {
+    /// An invite's own part, the same in both forms of its link.
+    var inviteCode: Substring? { split(separator: "#", maxSplits: 1).dropFirst().first }
 }
 
 /// Whom this phone follows: someone, or you on your other phone.

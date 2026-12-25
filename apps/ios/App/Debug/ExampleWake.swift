@@ -11,7 +11,8 @@
     /// `{"aps":{"content-available":1,"alert":{"title":"wake"}}}`.
     final class ExampleWake: NSObject, UIApplicationDelegate {
         func application(
-            _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
+            _ application: UIApplication,
+            didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
         ) -> Bool {
             if DebugStage.asked != nil { application.registerForRemoteNotifications() }
             return true
@@ -23,10 +24,12 @@
             performFetchWithCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void
         ) {
             let next = URL.temporaryDirectory.appending(path: "next", directoryHint: .notDirectory)
-            if let text = try? String(contentsOf: next, encoding: .utf8),
-                let mgdl = Int(text.trimmingCharacters(in: .whitespacesAndNewlines))
-            {
-                ExampleDesk.current?.send(Reading(t: .now, mgdl: mgdl))
+            if let text = try? String(contentsOf: next, encoding: .utf8) {
+                if let mgdl = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    ExampleDesk.current?.send(Reading(t: .now, mgdl: mgdl))
+                } else {
+                    ExampleOutside.show(text)
+                }
             }
             done(.newData)
         }

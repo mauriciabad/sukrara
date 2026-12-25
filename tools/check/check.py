@@ -550,16 +550,21 @@ MAC_DEBUG_TARGETS = (MAC + "Tests/", MAC_SOURCES + "sukrara-snap/")  # the iPhon
 
 
 def outside_debug(text):
-    """(line number, text) of Swift lines that a release build compiles: not inside an `#if DEBUG` branch."""
+    """(line number, text) of Swift lines that a release build compiles: not inside an `#if DEBUG` branch, also one that
+    asks for more (`#if DEBUG && targetEnvironment(simulator)`)."""
     out, stack = [], []  # one entry per open #if: is the current branch `DEBUG`?
+
+    def debug(condition):
+        return "||" not in condition and "DEBUG" in [c.strip() for c in condition.split("&&")]
+
     for n, l in enumerate(text.splitlines(), 1):
         s = l.strip()
         if s.startswith("#if"):
-            stack.append(s[3:].strip() == "DEBUG")
+            stack.append(debug(s[3:]))
             continue
         if s.startswith("#elseif"):
             if stack:
-                stack[-1] = s[7:].strip() == "DEBUG"
+                stack[-1] = debug(s[7:])
             continue
         if s.startswith("#else"):
             if stack:

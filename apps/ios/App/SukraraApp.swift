@@ -114,6 +114,9 @@ private struct Life: ViewModifier {
             .id(stage.run)
             .modifier(ExampleLife())
             .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
+            #if targetEnvironment(simulator)
+                .onChange(of: phase, initial: true) { if phase == .active { ExampleOutside.atLaunch() } }
+            #endif
         }
     }
 #endif

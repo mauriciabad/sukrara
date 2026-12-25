@@ -159,7 +159,8 @@ nonisolated extension NightscoutSnapshot {
         let isRead = NightscoutSite.parse(site).host == host
         return Account(
             login: NightscoutSite.parse(site).host, state: isRead ? state(at: now) : nil,
-            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil, isReadOnly: isRead && readOnly)
+            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil, isReadOnly: isRead && readOnly
+        )
     }
 
     private func state(at now: Date) -> Account.State {
@@ -177,7 +178,8 @@ nonisolated extension NightscoutSnapshot {
             history: KeptHistory.id(.nightscout, site.root), readings: readings,
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             sensor: heard ? sensor.map { SensorInfo($0, renew: .itsApp) } : nil,
-            log: LogFacts(entries: treatments, locks: Dictionary(uniqueKeysWithValues: pulled.map { ($0, .nightscout) })))
+            log: LogFacts(
+                entries: treatments, locks: Dictionary(uniqueKeysWithValues: pulled.map { ($0, .nightscout) })))
     }
 }
 
@@ -238,7 +240,7 @@ nonisolated extension FollowerSnapshot {
     /// Where following stands, for the screens.
     func linkFacts(at now: Date, me: String?, opened: InviteFacts?) -> LinkFacts {
         var facts = LinkFacts(
-            name: Profile.shownName(wearer?.name), me: me, heard: lastHeard(at: now), opened: opened)
+            of: identity, name: Profile.shownName(wearer?.name), me: me, heard: lastHeard(at: now), opened: opened)
         switch link {
         case .notFollowing, .joining: facts.state = .none
         case .requested(let code, let name, let pairing):

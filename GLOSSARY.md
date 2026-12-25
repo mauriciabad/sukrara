@@ -601,7 +601,8 @@ _Avoid_: cell phone, device · **teléfono**, smartphone, celular
 
 **Live Activity** · Actividad en directo:
 iOS's own name for what an app keeps on the iPhone's Lock Screen (*pantalla bloqueada*) and in the Dynamic Island: there, the glucose
-now with its graph. iOS ends it after 8 hours. It isn't a widget: those the person places, and they stay.
+now with its graph. iOS ends it after 8 hours. It isn't a widget: those the person places, and they stay. *Dynamic Island* is the
+same in Spanish.
 _Avoid_: live widget, live notification · widget en vivo, actividad en vivo
 
 **Focus** · Concentración, **Silent mode** · Modo silencio:

@@ -540,26 +540,26 @@
       {
         "id": "widget-combined",
         "kind": "card",
-        "entry": "CardWidgetView.card; GlucoseLiveActivity's CardPicture on the Lock Screen (GlucoseCard.widgetImage)",
+        "entry": "CardWidgetView.card (GlucoseCard.widgetImage); GlucoseLiveActivity's LockScreenCard (CardPicture, GlucoseCard.draw)",
         "parts": ["all"],
-        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, 16 pt margins off); the Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall",
-        "sizes": [[123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [347, 128]],
-        "files": ["apps/ios/Widget/CardWidget.swift", "apps/ios/Widget/GlucoseLiveActivity.swift"]
+        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, 16 pt margins off); the Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall, 108 under the line with a name or an old reading's age. Not in 'sizes': the Lock Screen's rectangular widget, Apple's 157 x 72 to 172 x 76, in one ink: with two lines in the value's place (the sensor ended, a pill) the card has no room left for its graph there, and the layout rules want one",
+        "sizes": [[123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [347, 128], [347, 108]],
+        "files": ["apps/ios/Widget/CardWidget.swift", "apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardPictures.swift"]
       },
       {
-        "id": "widget-graph",
+        "id": "island",
         "kind": "card",
-        "entry": "GlucoseLiveActivity's CardPicture in the Dynamic Island, expanded (GlucoseCard.widgetImage)",
-        "parts": ["all"],
-        "size": "the expanded Dynamic Island's lower region, 84 pt tall, under the value and its time",
-        "sizes": [[331, 84]],
-        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift"]
+        "entry": "GlucoseLiveActivity's opened Dynamic Island: three CardPicture (GlucoseCard.draw), one per part",
+        "parts": ["value", "slots", "graph"],
+        "size": "'sizes' are the graph's, across the opened Island's lower region: 76 pt tall, 58 under the line with a name or an old reading's age. The value and the slots, 44 pt tall, have the room on each side of the camera (103 on the narrowest)",
+        "sizes": [[331, 76], [331, 58]],
+        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardPictures.swift"]
       },
       {
         "id": "widget-value",
         "kind": "glyph",
-        "entry": "GlucoseLiveActivity's Shown (GlucoseCard.face), CardWidgetView.lockScreen",
-        "what": "the Dynamic Island's value and arrow (compact, minimal and expanded; the small forms show the time or -- instead of an old value) and the Lock Screen's rectangular widget: text the system draws",
+        "entry": "GlucoseLiveActivity's Shown (GlucoseCard.face), CardWidgetView.round",
+        "what": "the closed Dynamic Island's value and arrow (compact and minimal) in the value's colour (GlucoseCard.valueColor), -- and the reading's age instead of an old one; the Lock Screen's round widget, with the reading's time: text the system draws",
         "files": ["apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardWidget.swift"]
       },
       {
@@ -601,6 +601,7 @@
         "widgetImage",
         "widgetBackground",
         "face",
+        "valueColor",
         "accessibilityLabel",
         "noValueText",
         "yRange",

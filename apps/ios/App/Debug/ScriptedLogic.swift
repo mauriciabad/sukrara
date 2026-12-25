@@ -111,6 +111,9 @@
 
         func set(alerts: AlertSettings) async -> Answer {
             facts.alerts.rules = alerts
+            let night = alerts.night
+            facts.alerts.nightUntil =
+                night.isActive(at: .now, in: .current) ? night.nextSwitch(after: .now, in: .current) : nil
             facts.alerts.mirroring = facts.link.state == .following && alerts.source == .wearer
             return done()
         }
@@ -135,7 +138,7 @@
         func lookUp(invite: String) async -> Result<InviteFacts, Refusal> {
             await wait()
             return invite.contains("join#")
-                ? .success(InviteFacts(link: invite, by: "Ana")) : .failure(.notAnInvite)
+                ? .success(InviteFacts(link: invite, by: "Ana", of: "ana")) : .failure(.notAnInvite)
         }
 
         func open(invite: String) async -> Answer {

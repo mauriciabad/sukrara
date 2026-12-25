@@ -269,8 +269,8 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
 | What | Command |
 |---|---|
 | Tests: screens' words and states, sources, the sensor (Libre 3: scan, link, gaps) on made-up ones, alerts up to the notification, every alert timeline | `cd apps/ios && swift test --skip timelineWithARestartAfterEveryMoment` |
-| Every timeline with the app ended after each moment (minutes) | `cd apps/ios && swift test --filter timelineWithARestartAfterEveryMoment` |
-| One timeline | `cd apps/ios && TIMELINE="words of its title" swift test --filter TimelineTests` |
+| Every timeline with the app ended after each moment (minutes), in as many parts at the same time as the Mac has cores | `cd apps/ios && swift build --build-tests && ../../tools/ci/iphone-restarts.sh` |
+| One timeline, as it is and with restarts | `cd apps/ios && TIMELINE="words of its title" swift test --filter TimelineTests` |
 | Only the sensor's | `cd apps/ios/Sensor && swift test` |
 | The Release build, unsigned, for the simulator, without debug code | `tools/release/iphone-release-build.sh <folder>` (delete the folder) |
 | Debug build | scheme *iPhone* in `apps/ios/Sukrara.xcodeproj`, any simulator from iOS 26.1 |

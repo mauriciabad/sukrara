@@ -7,84 +7,62 @@ import SwiftUI
 /// the facts say, so that one iOS ended goes on.
 struct StartView: View {
     @Environment(AppModel.self) private var model
-    @State private var path: [StartStep]
+    @State private var way: StartWay
     /// Opened on a page of the debug builds, which stays.
     private let isFixed: Bool
-    @State private var hasBegun = false
 
     init(path: [StartStep]? = nil) {
-        self.path = path ?? []
+        way = StartWay(path: path ?? [])
         isFixed = path != nil
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: $way.path) {
             WhosePage()
                 .navigationDestination(for: StartStep.self) { step in
                     Group {
                         switch step {
                         case .whereFrom: WhereFromPage(chosen: goOn)
-                        case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $path)
-                        case .scanCode(let whose): ScanCodePage(whose: whose, path: $path)
+                        case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $way.path)
+                        case .scanCode(let whose): ScanCodePage(whose: whose, path: $way.path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
                         case .openedInvite: OpenedInvitePage()
                         case .account(let kind, let whose): AccountPage(kind: kind, whose: whose, chosen: goOn)
-                        case .silentLow: SilentLowPage { path.append(.permissions) }
-                        case .permissions: PermissionsPage(refused: { path.append(.permissionsOff) }, goOn: settled)
+                        case .silentLow: SilentLowPage { way.path.append(.permissions) }
+                        case .permissions: PermissionsPage(refused: { way.path.append(.permissionsOff) }, goOn: settled)
                         case .permissionsOff: PermissionsOffPage(goOn: settled)
                         case .sensor(let step):
                             SensorStepPage(step: step) { answer in
                                 switch answer {
-                                case .next(let next): path.append(.sensor(next))
+                                case .next(let next): way.path.append(.sensor(next))
                                 // set up before, the app is home by now
-                                case .paired: if !model.phone.setUp { path.append(.levels) }
+                                case .paired: if !model.phone.setUp { way.path.append(.levels) }
                                 // this phone can still follow, or read an account
-                                case .left: path = [.whereFrom]
+                                case .left: way.path = [.whereFrom]
                                 }
                             }
                         case .levels: LevelsPage()
                         }
                     }
                     // the request is out: nothing before it can be answered again
-                    .navigationBarBackButtonHidden(model.source.isLinked && path.count == 1 && !isFixed)
+                    .navigationBarBackButtonHidden(model.source.isLinked && way.path.count == 1 && !isFixed)
                 }
         }
-        .onChange(of: model.isReady && model.knowsPhone, initial: true) { _, isKnown in
-            guard isKnown, !hasBegun, !isFixed else { return }
-            hasBegun = true
-            // whoever was quicker than iOS goes on from there
-            if path.isEmpty || path == [.openedInvite] { begin() }
+        .onChange(of: model.wayFacts, initial: true) {
+            if !isFixed, way.take(model.wayFacts) { Task { await model.finishSetUp() } }
         }
-        .onChange(of: model.openedInvite, initial: true) {
-            if !isFixed { path = StartStep.path(path, with: model.openedInvite) }
-        }
-        .onChange(of: path) { old, new in
+        .onChange(of: way.path) { old, new in
             if old.contains(.openedInvite), !new.contains(.openedInvite) { model.leaveOpenedInvite() }
         }
-        // asked, also when the answer came after *Back*: the request is out, and the way on is after it
-        .onChange(of: model.link.state) { if case .requested = model.link.state { goOn() } }
     }
 
-    /// A link may have started the app: its invite lies on top.
-    private func begin() {
-        if let steps = StartStep.resumed(model.source, model.phone) {
-            path = StartStep.path(steps, with: model.openedInvite)
-        } else {
-            Task { await model.finishSetUp() }
-        }
-    }
-
-    /// The source is chosen. After *Follow* there is no way back to another one: the request is sent, and home has its
-    /// *Cancel Request*.
-    private func goOn() {
-        guard let next = StartStep.afterSource(model.source, model.phone) else { return }
-        if model.source.isLinked { path = [next] } else { path.append(next) }
-    }
+    /// The source is chosen.
+    private func goOn() { way.chosen(model.source, model.phone) }
 
     /// The permissions are answered.
     private func settled() {
         if let next = StartStep.afterPermissions(model.source) {
-            path.append(next)
+            way.path.append(next)
         } else {
             Task { await model.finishSetUp() }
         }

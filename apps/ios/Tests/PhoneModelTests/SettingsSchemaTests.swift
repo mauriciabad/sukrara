@@ -39,7 +39,10 @@ struct SettingsSchemaTests {
     }
 
     @Test func alerts() throws {
-        let stored = try object(try AlertSettings().encoded())
+        var settings = AlertSettings()
+        // an alert keeps a sound only once it has one of its own
+        for kind in AlertKind.allCases { settings.sounds.kinds[kind.rawValue] = "soft" }
+        let stored = try object(try settings.encoded())
         let rows = try places("alerts")
         #expect(!rows.isEmpty)
         for row in rows {

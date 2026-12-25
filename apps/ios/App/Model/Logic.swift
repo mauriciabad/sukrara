@@ -27,7 +27,11 @@ nonisolated enum Fact: Sendable {
 
 /// Why something asked for wasn't done: the words of docs/67's `failed`.
 nonisolated enum Refusal: Error, Equatable, Sendable {
-    case notStored, notAllowed, offline, refused, used, expired, version, notAnInvite, cancelled
+    case notStored, notAllowed, offline, refused, used, expired, notAnInvite, cancelled
+    /// An invite nobody has: too old, or cut off.
+    case notFound
+    /// An invite of another version: this iPhone's Sukrara is updated, or theirs.
+    case updateHere, updateThere
     /// Someone is followed already, or was asked.
     case following
     /// The scan: no NFC here, held too short, nothing held to it, another kind of sensor or no sensor, one that has ended,
@@ -69,7 +73,8 @@ protocol Logic: AnyObject {
     func open(invite: String) async -> Answer
     /// The opened invite isn't wanted, found or not yet: `LinkFacts.opened` goes.
     func forgetInvite() async
-    /// `whose` = theirs, or your own on your other phone. Success = asked, and `link` said so before.
+    /// `whose` = theirs, or your own on your other phone. Success = asked, and `link` said so before. Whoever is followed or
+    /// was asked is left for it.
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer
     /// Also takes back a request and forgets one that ended without a yes. Afterwards no source is chosen, unless
     /// another one was in use.
@@ -93,13 +98,14 @@ protocol Phone: AnyObject {
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
-    /// Rings an alarm in some seconds, marked as a test, to hear it with the iPhone locked.
-    func tryAlarm() async
+    /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have for it,
+    /// and like an alarm or as a notification.
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async
     /// Takes it back, ringing or not yet.
-    func stopTryingAlarm()
+    func stopTryingAlert()
 }
 
 extension Phone {
-    func tryAlarm() async {}
-    func stopTryingAlarm() {}
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {}
+    func stopTryingAlert() {}
 }

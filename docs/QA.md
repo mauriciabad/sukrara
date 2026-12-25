@@ -2588,10 +2588,19 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Bluetooth off, out of reach, the iPhone restarted and not unlocked: *No data* rings on time; readings come back by themselves.
 - [ ] With an account, a site or another Sukrara as the source and Sukrara closed: the app says that nothing rings then.
 - [ ] Low Power Mode and Background App Refresh off: Alert Reliability says what no longer works.
+- [ ] Night Alerts, looked at in the evening: what rings that night is what the page lists; a low set to ring like an alarm by day does so
+      at night too; the bell says *Night alerts until 7:00*. The same following somebody whose night alerts are on.
+- [ ] Settings › Alerts › Sounds: each pack played; *Try It in 10 Seconds*, locked: the chosen sound comes, an alarm until it is stopped, a
+      notification once, and with silent mode on not at all; *No Sound* only shows.
+- [ ] An invite's link tapped in Messages and read by iPhone's Camera, with Sukrara closed, in the background, in front with a page open
+      and while somebody else is followed: *Follow Ana?* each time; without internet it says so.
+- [ ] After an update of the app: opened once, the Live Activity is back and the alarms are planned again.
 - [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
 - [ ] Settings › Readings, Graph, Metrics: a change shows on the page's own card at once and on home; while their settings apply all
       but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
+- [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
+      Lock Screen's round and rectangular widget, by day and with Always On.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card, its actions and its graph.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 

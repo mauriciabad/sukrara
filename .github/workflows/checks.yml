@@ -271,8 +271,7 @@ jobs:
         run: swift test --skip timelineWithARestartAfterEveryMoment
       - name: The alert timelines, the app ended after each moment
         if: needs.changes.outputs.iphone-restarts == 'true'
-        working-directory: apps/ios
-        run: swift test --skip-build --filter timelineWithARestartAfterEveryMoment
+        run: tools/ci/iphone-restarts.sh
       - name: Release build for the simulator, unsigned, without debug code
         run: tools/release/iphone-release-build.sh "$RUNNER_TEMP/iphone"
 

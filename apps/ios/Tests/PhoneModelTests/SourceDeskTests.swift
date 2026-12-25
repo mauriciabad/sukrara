@@ -483,8 +483,74 @@ import Testing
         #expect(told.link.opened == nil)
         #expect(await told.until { if case .requested = $0.link.state { true } else { false } })
         #expect(told.source.kind == .libreLinkUp && told.source.next == .sukrara)
-        // one person at a time
-        #expect(await said(desk.open(invite: invite)) == .no(.following))
+        // tapped again: hers is read, and the page says that she was asked already
+        #expect(await said(desk.open(invite: invite)) == .yes)
+        #expect(
+            InviteQuestion.of(try #require(told.link.opened), told.link, told.source) == .asked)
+        await desk.end()
+    }
+
+    /// Nothing ends before *Follow*. Then the one followed is left, and told so, before the next one is asked.
+    @Test func anotherPersonsInviteTakesThePlaceOfTheOneFollowed() async throws {
+        let (servers, invite) = try await shared()
+        let leo = try await servers.another("Leo")
+        let told = Told()
+        let desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        _ = await desk.join(try desk.lookUp(invite: invite).get(), whose: .theirs, as: "Mum")
+        #expect(await told.until { $0.link.state == .following && !$0.readings.isEmpty })
+        let (ana, before, states) = (told.history, told.link.of, told.links)
+
+        // hers again
+        #expect(await said(desk.open(invite: invite)) == .yes)
+        #expect(InviteQuestion.of(try #require(told.link.opened), told.link, told.source) == .following)
+        await desk.forgetInvite()
+
+        #expect(await said(desk.open(invite: leo)) == .yes)
+        let his = try #require(told.link.opened)
+        #expect(
+            InviteQuestion.of(his, told.link, told.source)
+                == .instead(of: Followed(whose: .theirs, name: "Ana"), isAsked: false))
+        #expect(told.link.state == .following && told.history == ana && told.links == states)
+        await desk.forgetInvite()
+        #expect(told.link.state == .following && told.link.of == before && told.history == ana)
+
+        told.links = [.following]
+        #expect(await said(desk.join(his, whose: .theirs, as: "Mum")) == .yes)
+        #expect(await told.until { $0.link.of == his.of && $0.link.state == .following && !$0.readings.isEmpty })
+        #expect(told.name == "Leo" && told.source == SourceFacts(person: .theirs, kind: .sukrara))
+        #expect(told.history != ana && told.histories.dropFirst() == [ana, nil, told.history])
+        // left in between: the hub would alert that Ana stopped sharing
+        #expect(Array(told.links.prefix(2)) == [.following, .none])
+        #expect(told.accounts.kept.map(\.name) == ["Ana"])
+        await desk.end()
+    }
+
+    /// A sensor that was chosen and never scanned gives nothing meanwhile: the person asked is the source at once.
+    @Test func anInviteTakesThePlaceOfASensorNeverScanned() async throws {
+        let (servers, invite) = try await shared(["--ask"])
+        let told = Told()
+        let desk = servers.desk(sensor: HandSensor())
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        #expect(await said(desk.choose(.yours, .sensor)) == .yes)
+        #expect(await said(desk.join(try desk.lookUp(invite: invite).get(), whose: .theirs, as: "")) == .yes)
+        #expect(told.source == SourceFacts(person: .theirs, kind: .sukrara))
+        await desk.end()
+    }
+
+    @Test func anInviteThatCantBeUsedSaysWhy() async throws {
+        let (servers, _) = try await shared()
+        let desk = servers.desk()
+        let told = Told()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        for (kind, why) in [("old", Refusal.expired), ("4", .updateHere), ("2", .updateThere)] {
+            let link = try #require(try await servers.set(.wearer, "invite=\(kind)")["invite"] as? String)
+            #expect(await said(desk.open(invite: link)) == .no(why), "\(kind)")
+        }
+        #expect(told.link.opened == nil && told.source == SourceFacts())
         await desk.end()
     }
 
@@ -545,7 +611,7 @@ import Testing
         _ = await told.until { !$0.histories.isEmpty }
         let found = try await desk.lookUp(invite: invite).get()
         #expect(await said(desk.join(found, whose: .theirs, as: "")) == .yes)
-        #expect(await desk.lookUp(invite: invite) == .failure(.following))
+        #expect(told.source == SourceFacts(person: .theirs, kind: .sukrara))
         #expect(await said(desk.stopFollowing()) == .yes)
         #expect(told.source == SourceFacts() && told.link.state == .none)
 

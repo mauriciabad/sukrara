@@ -44,6 +44,16 @@
         }
       }
     },
+    "%@ goes on, with its alerts, until %@'s glucose comes. From then on this iPhone shows theirs only, and alerts about theirs." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sigue, con sus alertas, hasta que llegue la glucosa de %2$@. Desde entonces este iPhone solo muestra la suya, y avisa de la suya."
+          }
+        }
+      }
+    },
     "%@ invited you to see their glucose. Nothing is shared until they allow this phone." : {
       "localizations" : {
         "es" : {
@@ -1084,6 +1094,16 @@
         }
       }
     },
+    "Follow %@ Instead" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir a %@ en su lugar"
+          }
+        }
+      }
+    },
     "Follow %@?" : {
       "localizations" : {
         "es" : {
@@ -1220,6 +1240,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glucosa"
+          }
+        }
+      }
+    },
+    "Glucose and alerts stop here until %@ allows this phone. To follow %@ again you need a new invite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa y las alertas dejan de llegar aquí hasta que %1$@ dé acceso a este móvil. Para volver a seguir a %2$@ necesitas otra invitación."
           }
         }
       }
@@ -1494,16 +1524,6 @@
         }
       }
     },
-    "It comes from another version of Sukrara. Update both apps." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viene de otra versión de Sukrara. Actualiza las dos apps."
-          }
-        }
-      }
-    },
     "It comes from the pump" : {
       "localizations" : {
         "es" : {
@@ -1580,6 +1600,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La quitaste deslizándola. Vuelve sola después de las %@, cuando abras Sukrara."
+          }
+        }
+      }
+    },
+    "It wasn't found. Ask for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado. Pide una nueva."
           }
         }
       }
@@ -2240,6 +2270,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nota"
+          }
+        }
+      }
+    },
+    "Nothing is shared until they allow this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se comparte nada hasta que dé acceso a este móvil."
           }
         }
       }
@@ -3404,12 +3444,52 @@
         }
       }
     },
+    "Their Sukrara is older than this one. Open the invite again once they update it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su Sukrara es más antiguo que este. Abre la invitación de nuevo cuando lo actualice."
+          }
+        }
+      }
+    },
+    "They need to update Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene que actualizar Sukrara"
+          }
+        }
+      }
+    },
     "This Invite Can't Be Used" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta invitación no sirve"
+          }
+        }
+      }
+    },
+    "This invite is from the same person. Nothing changes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación es de la misma persona. No cambia nada."
+          }
+        }
+      }
+    },
+    "This invite needs a newer Sukrara. Open it again once this one is updated." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación necesita un Sukrara más nuevo. Ábrela de nuevo cuando lo hayas actualizado."
           }
         }
       }
@@ -3944,6 +4024,26 @@
         }
       }
     },
+    "You already asked to follow %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya has pedido seguir a %@"
+          }
+        }
+      }
+    },
+    "You already follow %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya sigues a %@"
+          }
+        }
+      }
+    },
     "You already follow someone, or asked to. Stop that first." : {
       "localizations" : {
         "es" : {
@@ -3954,12 +4054,42 @@
         }
       }
     },
+    "You already follow your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya sigues tu otro móvil"
+          }
+        }
+      }
+    },
+    "You asked to follow %@. That request is cancelled if you follow %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has pedido seguir a %1$@. Esa solicitud se cancela si sigues a %2$@."
+          }
+        }
+      }
+    },
     "You decide what this iPhone sees and adds, in Settings › Sharing on your other phone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tú decides qué ve y qué añade este iPhone, en Ajustes › Compartir de tu otro móvil."
+          }
+        }
+      }
+    },
+    "You follow %@ now, and this iPhone follows one person at a time. If you follow %@, that ends: no glucose and no alerts here until they allow this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora sigues a %1$@, y este iPhone sigue a una sola persona. Si sigues a %2$@, eso termina: aquí no hay glucosa ni alertas hasta que dé acceso a este móvil."
           }
         }
       }
@@ -5947,26 +6077,6 @@
         }
       }
     },
-    "On · levels, repeats" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activadas · niveles, repeticiones"
-          }
-        }
-      }
-    },
-    "Off · levels, repeats" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivadas · niveles, repeticiones"
-          }
-        }
-      }
-    },
     "Unit, ranges" : {
       "localizations" : {
         "es" : {
@@ -6343,6 +6453,626 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ at Night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de noche"
+          }
+        }
+      }
+    },
+    "A very low makes no sound now, by day or at night: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una muy baja no suena ahora, ni de día ni de noche: solo se ve."
+          }
+        }
+      }
+    },
+    "Alarms aren't allowed for Sukrara, so none of these rings like one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alarmas no están permitidas para Sukrara, así que ninguna de estas suena como una."
+          }
+        }
+      }
+    },
+    "Always on at night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre activa de noche"
+          }
+        }
+      }
+    },
+    "An alarm rings in silent mode and Focus too, until you stop it. A notification sounds once, and silent mode or a Focus like Sleep keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una alarma suena también en modo silencio y en Concentración, hasta que la pares. Una notificación suena una vez, y el modo silencio o un modo de concentración como Descanso la callan."
+          }
+        }
+      }
+    },
+    "Arcade" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arcade"
+          }
+        }
+      }
+    },
+    "At night it rings until you stop it. By day it sounds once, and silent mode and Focus keep it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche suena hasta que la pares. De día suena una vez, y el modo silencio y Concentración la callan."
+          }
+        }
+      }
+    },
+    "Automatic Mute" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silencio automático"
+          }
+        }
+      }
+    },
+    "Back in Range Within" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en rango en"
+          }
+        }
+      }
+    },
+    "Back in range within %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en rango en %@"
+          }
+        }
+      }
+    },
+    "By day it rings until you stop it. At night it sounds once, and silent mode and Focus keep it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día suena hasta que la pares. De noche suena una vez, y el modo silencio y Concentración la callan."
+          }
+        }
+      }
+    },
+    "Carbs they log mute low and falling fast alerts while they work. If glucose is still low after that, it alerts at once. A very low always alerts on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los hidratos que registra silencian las alertas de baja y bajada rápida mientras actúan. Si después sigue baja, avisa al momento. Una muy baja siempre avisa en este iPhone."
+          }
+        }
+      }
+    },
+    "Carbs you log mute low, very low and falling fast alerts while they work. If glucose is still low after that, it alerts at once." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los hidratos que registras silencian las alertas de baja, muy baja y bajada rápida mientras actúan. Si después sigue baja, avisa al momento."
+          }
+        }
+      }
+    },
+    "Change Night Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar alertas de noche"
+          }
+        }
+      }
+    },
+    "Comes In" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llega en"
+          }
+        }
+      }
+    },
+    "Different Sound Each Time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un sonido distinto cada vez"
+          }
+        }
+      }
+    },
+    "every %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cada %@"
+          }
+        }
+      }
+    },
+    "For %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante %@"
+          }
+        }
+      }
+    },
+    "For every alert without a sound of its own. Here you hear the one of a low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para todas las alertas sin un sonido propio. Aquí oyes el de una baja."
+          }
+        }
+      }
+    },
+    "From %@ to %@ this one applies. The rest of this page is for the day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@ a %@ se aplica esta. El resto de esta página es para el día."
+          }
+        }
+      }
+    },
+    "How Long" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto tiempo"
+          }
+        }
+      }
+    },
+    "Kart" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kart"
+          }
+        }
+      }
+    },
+    "Levels, repeats and alarms of their own for the hours you sleep." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niveles, repeticiones y alarmas propios para las horas en que duermes."
+          }
+        }
+      }
+    },
+    "Lock your iPhone and wait: it sounds as loud as the real one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea el iPhone y espera: suena tan fuerte como la de verdad."
+          }
+        }
+      }
+    },
+    "Lock your iPhone and wait: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea el iPhone y espera: solo se ve."
+          }
+        }
+      }
+    },
+    "Mute Highs After Insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar altas tras la insulina"
+          }
+        }
+      }
+    },
+    "Mute Highs Falling Back into Range" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar altas que bajan al rango"
+          }
+        }
+      }
+    },
+    "Mute Lows After Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar bajas tras los hidratos"
+          }
+        }
+      }
+    },
+    "Mute Lows Rising Back into Range" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar bajas que suben al rango"
+          }
+        }
+      }
+    },
+    "Needs a sound" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un sonido"
+          }
+        }
+      }
+    },
+    "Needs Night Alerts on" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita activar Alertas de noche"
+          }
+        }
+      }
+    },
+    "Night Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas de noche"
+          }
+        }
+      }
+    },
+    "No Sound" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin sonido"
+          }
+        }
+      }
+    },
+    "Notification" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificación"
+          }
+        }
+      }
+    },
+    "Off · levels, night, sounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivadas · niveles, noche, sonidos"
+          }
+        }
+      }
+    },
+    "On now · until %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activas ahora · hasta las %@"
+          }
+        }
+      }
+    },
+    "On · levels, night, sounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activadas · niveles, noche, sonidos"
+          }
+        }
+      }
+    },
+    "once" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una vez"
+          }
+        }
+      }
+    },
+    "Only from %@ to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo de %@ a %@."
+          }
+        }
+      }
+    },
+    "Play %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir %@"
+          }
+        }
+      }
+    },
+    "Quest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aventura"
+          }
+        }
+      }
+    },
+    "Rapid insulin they log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina rápida que registra silencia todas las alertas de glucosa alta y de subida rápida mientras empieza a actuar. Si después sigue alta, avisa al momento."
+          }
+        }
+      }
+    },
+    "Rapid insulin you log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina rápida que registras silencia todas las alertas de glucosa alta y de subida rápida mientras empieza a actuar. Si después sigue alta, avisa al momento."
+          }
+        }
+      }
+    },
+    "Rings until you stop it, in silent mode and Focus too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suena hasta que la pares, también en modo silencio y en Concentración."
+          }
+        }
+      }
+    },
+    "Same as the Pack" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Igual que el paquete"
+          }
+        }
+      }
+    },
+    "Soft" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suave"
+          }
+        }
+      }
+    },
+    "Sound Pack" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete de sonidos"
+          }
+        }
+      }
+    },
+    "Sounds once. Silent mode and Focus keep it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suena una vez. El modo silencio y Concentración la callan."
+          }
+        }
+      }
+    },
+    "Starts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio"
+          }
+        }
+      }
+    },
+    "System Sound" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido del sistema"
+          }
+        }
+      }
+    },
+    "The alert only shows" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La alerta solo se muestra"
+          }
+        }
+      }
+    },
+    "The same as by day, while Night Alerts are off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo mismo que de día, mientras Alertas de noche esté desactivado."
+          }
+        }
+      }
+    },
+    "The same by day and at night." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo mismo de día y de noche."
+          }
+        }
+      }
+    },
+    "They end when they start, so they never apply. Change one of the two." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminan a la hora en que empiezan, así que nunca se aplican. Cambia una de las dos."
+          }
+        }
+      }
+    },
+    "Try It in 10 Seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probarla en 10 segundos"
+          }
+        }
+      }
+    },
+    "What Rings at Night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué suena de noche"
+          }
+        }
+      }
+    },
+    "What Stays Quiet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué se queda en silencio"
+          }
+        }
+      }
+    },
+    "While the last readings show glucose clearly falling back into range in time, high and very high alerts wait. They come at once if it stalls or the readings stop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras las últimas lecturas muestran que la glucosa baja claramente hacia el rango a tiempo, las alertas de alta y muy alta esperan. Llegan enseguida si se estanca o dejan de llegar lecturas."
+          }
+        }
+      }
+    },
+    "While the last readings show glucose clearly rising back into range in time, low alerts wait. They come at once if it stalls or the readings stop. A very low never waits on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras las últimas lecturas muestran que la glucosa sube claramente hacia el rango a tiempo, las alertas de baja esperan. Llegan enseguida si se estanca o dejan de llegar lecturas. Una muy baja nunca espera en este iPhone."
+          }
+        }
+      }
+    },
+    "While the last readings show glucose clearly rising back into range in time, low alerts wait. They come at once if it stalls or the readings stop. The first alert of a very low never waits." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras las últimas lecturas muestran que la glucosa sube claramente hacia el rango a tiempo, las alertas de baja esperan. Llegan enseguida si se estanca o dejan de llegar lecturas. La primera alerta de una muy baja nunca espera."
+          }
+        }
+      }
+    },
+    "Without a sound the alert only shows, also one set to ring like an alarm." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin sonido la alerta solo se muestra, también una puesta para sonar como una alarma."
+          }
+        }
+      }
+    },
+    "Your iPhone's own" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El propio de tu iPhone"
           }
         }
       }

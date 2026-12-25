@@ -5,10 +5,10 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
-@testable import SukraraTesting
 import Testing
 
 @testable import PhoneModel
+@testable import SukraraTesting
 
 /// Every alert timeline (`contracts/alerts/scenarios`, SPEC §7) through the iPhone's whole path (`HubDevice`): the one who
 /// wears the sensor and the one who follows are each an iPhone of it. Expectations never change without the owner's OK
@@ -31,17 +31,25 @@ import Testing
         return nil
     }
 
-    /// `TIMELINE=<words>` in the environment plays only those that have them in their file or title.
-    nonisolated static let played = Scenario.all().filter {
-        needs($0) == nil && (only.map($0.description.contains) ?? true)
-    }
+    /// `TIMELINE=<words>` in the environment plays only those that have them in their file or title; `TIMELINE_PART=2/4` the
+    /// second of four parts, each a process of its own at the same time (they play one after another on the main thread).
+    nonisolated static let played = Scenario.all().enumerated().filter { n, sc in
+        needs(sc) == nil && (only.map(sc.description.contains) ?? true)
+            && (part.map { n % $0.of == $0.this - 1 } ?? true)
+    }.map(\.element)
     nonisolated private static let only = ProcessInfo.processInfo.environment["TIMELINE"]
+    nonisolated private static let part: (this: Int, of: Int)? = {
+        guard let text = ProcessInfo.processInfo.environment["TIMELINE_PART"] else { return nil }
+        let n = text.split(separator: "/").compactMap { Int($0) }
+        precondition(n.count == 2 && n[1] > 0 && (1...n[1]).contains(n[0]), "TIMELINE_PART is <this>/<of>")
+        return (n[0], n[1])
+    }()
 
     /// Printed by name: a timeline that isn't played is nobody's secret.
     @Test func theOnesLeftOut() {
         let left = Scenario.all().compactMap { sc in Self.needs(sc).map { "\(sc.description) — \($0)" } }
         print("LEFT OUT \(left.count) of \(Scenario.all().count)\n" + left.joined(separator: "\n"))
-        #expect(Self.only != nil || Self.played.count == Scenario.all().count - left.count)
+        #expect(Self.only != nil || Self.part != nil || Self.played.count == Scenario.all().count - left.count)
         #expect(Set(left.map { $0.prefix { $0 != ":" } }) == ["prompts.txt", "other.txt"])
     }
 
@@ -60,7 +68,9 @@ import Testing
             for word in words {
                 if word == "source=pump" { config.pumpArrows = true }
                 if word == "source=sensor" { config.pumpArrows = false }
-                guard word.hasPrefix("trend="), let set = TrendSetting(rawValue: String(word.dropFirst(6))) else { continue }
+                guard word.hasPrefix("trend="), let set = TrendSetting(rawValue: String(word.dropFirst(6))) else {
+                    continue
+                }
                 (config.trendSame, config.trend) = set == .pump ? (.on, .ownStandard) : (.off, set)
             }
             if config != GraphConfig() || !out.isEmpty { out[second] = config }
@@ -151,7 +161,9 @@ import Testing
             "A new sensor that somebody does log starts anew: past its own end No data is quiet and Sensor ended rings":
                 [Late(19), Late(184)],
             "A reading less than a day past the end may still be the same sensor's": [Late(1436)],
-            "No data off only at night: shown without sound, and it rings when the night ends": [Late(19, silent: true)],
+            "No data off only at night: shown without sound, and it rings when the night ends": [
+                Late(19, silent: true)
+            ],
             "Swiped away in the night it has told the person: no ring in the morning": [Late(19, silent: true)],
             "Readings that come back in the night take it away, and nothing rings in the morning":
                 [Late(19, silent: true)],
@@ -170,12 +182,13 @@ import Testing
                 "minute 25: expected [follower Sensor ended], got [nothing]",
             ],
             // a minute later the reading that took the ring back is there already: the first ring is the one at 60
-            "A ring that a reading of the same answer takes back at once told nothing: the next stop rings, and that one counts": [
-                "minute 19: expected [follower Sensor ended, follower clear sensor_ended], got [nothing]",
-                "minute 39: expected [follower Sensor ended, follower clear sensor_ended], got [nothing]",
-                "minute 59: expected [follower resume sensor_ended], got [nothing]",
-                "minute 60: expected [nothing], got [follower Sensor ended]",
-            ],
+            "A ring that a reading of the same answer takes back at once told nothing: the next stop rings, and that one counts":
+                [
+                    "minute 19: expected [follower Sensor ended, follower clear sensor_ended], got [nothing]",
+                    "minute 39: expected [follower Sensor ended, follower clear sensor_ended], got [nothing]",
+                    "minute 59: expected [follower resume sensor_ended], got [nothing]",
+                    "minute 60: expected [nothing], got [follower Sensor ended]",
+                ],
         ]) { $1 }
     }()
 }
