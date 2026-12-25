@@ -956,6 +956,12 @@ class LanJuggluco(
     /** The sensor with the length the person gave it. */
     private fun lifeOf(l: Live): SensorInfo? = l.info?.let { SensorLife.fromStart(it.serial, it.startEpoch, wear) }
 
+    /** While it warms up the readings from before its start are the last one's. */
+    private fun stateOf(info: SensorInfo): SensorState {
+        val state = SensorLife.state(info, live.value.newest?.epochSecond, clock.now().epochSecond)
+        return if (state is SensorState.WarmingUp) state.copy(from = Instant.ofEpochSecond(info.startEpoch)) else state
+    }
+
     private fun health(l: Live): OnlineHealth {
         // what a phone said that isn't read any more was so when it was asked
         val now = if (l.running) clock.now() else l.at ?: clock.now()
@@ -967,7 +973,7 @@ class LanJuggluco(
     private fun publish() {
         val l = live.value
         if (!l.running) return
-        sensorFlow.value = lifeOf(l)?.let { SensorLife.state(it, l.newest?.epochSecond, clock.now().epochSecond) } ?: SensorState.Active(endsAt = null)
+        sensorFlow.value = lifeOf(l)?.let(::stateOf) ?: SensorState.Active(endsAt = null)
         val h = health(l)
         statusFlow.value =
             when {

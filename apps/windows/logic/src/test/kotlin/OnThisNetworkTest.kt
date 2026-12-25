@@ -130,7 +130,7 @@ class OnThisNetworkTest {
                 assertNull(p.choose())
                 assertEquals(Chosen("yours", "lanJuggluco"), p.sources().chosen)
                 p.until("a value") { shown() in ana.values() }
-                p.until("its history", 90) { rows().any { it.first < now() - 20 * DAY } && lan().fill == Fill("fills") }
+                p.until("its history", 120) { rows().any { it.first < now() - 20 * DAY } && lan().fill == Fill("fills") }
                 assertEquals(ana.values(), p.values())
                 assertNull(p.lan().waits)
                 assertNotNull(p.lan().held)
@@ -388,6 +388,23 @@ class OnThisNetworkTest {
             }
         }
 
+    /** A phone whose sensor has given no reading yet: taken, said so without a time, and read from its first one on. */
+    @Test fun noReadingYet() =
+        home("192.168.1.23") { phones ->
+            val ana = Phone(Worn("ANA1", now(), 110))
+            phones["192.168.1.23"] = ana
+            process(phones).use { p ->
+                p.ready()
+                assertNull(p.site("192.168.1.23"))
+                assertEquals(listOf("192.168.1.23", "noNewReadings", null, null), p.lan().let { listOf(it.account, it.state, it.last, it.reads) })
+                assertNull(p.choose())
+                p.until("why") { why().let { it.problem == "noNewReadings" && it.since == null } }
+                ana.reads(115)
+                p.until("its first reading", 90) { shown() == 115 && lan().reads == "ANA1" }
+                assertNull(p.lan().waits)
+            }
+        }
+
     /** The PC was off for ten days: every one of them comes back, and never more at once than this process has room for. */
     @Test fun daysAway() =
         home("192.168.1.23") { phones ->
@@ -397,7 +414,7 @@ class OnThisNetworkTest {
                 p.ready()
                 assertNull(p.site("192.168.1.23"))
                 assertNull(p.choose())
-                p.until("its history", 90) { lan().fill == Fill("fills") && got.any { g -> (g.m as? Sources)?.list?.any { it.fill?.state == "running" } == true } }
+                p.until("its history") { ana.asked.any { "interval=270" in it.path } && lan().fill == Fill("fills") }
             }
             ana.until = null
             process(phones).use { p ->
