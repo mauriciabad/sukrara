@@ -2615,6 +2615,7 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       readings (up and down), its hours (three fingers) and its audio graph.
 - [ ] LibreView's own file, saved from Safari and opened with Sukrara from Files, Mail and AirDrop, with Sukrara closed and with a treatment
       half typed: what is new, *Add*, the graph days back, *Undo*. The same file again: nothing new. A low on its way meanwhile rings on time.
+- [ ] A file opened while a low rings: the alert stays in sight, *A file is waiting* under it; *Show* and *Don't Import*.
 - [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
 - [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.

@@ -131,6 +131,7 @@ private struct ImportPage: View {
                     switch run.stage {
                     case .asks(let one) where !one.isEmpty: cancel
                     case .asksSettings(let found) where found.count > 0: cancel
+                    case .asks, .asksSettings, .refused: Button(role: .close) { close() }
                     default: EmptyView()
                     }
                 }
@@ -142,8 +143,7 @@ private struct ImportPage: View {
                         Button("Use", role: .confirm) { Task { await run.takeSettings() } }.tint(.prominent)
                     case .added, .tookSettings:
                         Button(role: .confirm) { close() }.tint(.prominent).accessibilityLabel("Done")
-                    case .asks, .asksSettings, .refused: Button(role: .close) { close() }
-                    case .reading, .over: EmptyView()
+                    case .asks, .asksSettings, .refused, .reading, .over: EmptyView()
                     }
                 }
             }

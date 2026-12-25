@@ -6367,18 +6367,22 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   kind and amount within 2 minutes too, one to one. What comes from the source later wins. The same file again adds nothing.
 - A file that is none, or damaged, says why and adds nothing. More than 3,000,000 readings or 100,000 treatments aren't read: the
   memory for them could end the app, and its alerts with it. A reading before the year 2000 or an amount of 10,000 and more is left out.
-- **Imported** lists each one with its days and numbers; swipe › *Delete* (asked first) takes out all it brought, today or a year later.
+- **Imported** lists each one with its days and numbers; its page (*Delete Import*) or a swipe takes out all it brought, asked first, today
+  or a year later.
+- **A file that comes while something else is up** (`FileDesk.incoming`, `TakesFiles`) shows over it: a half-typed treatment is there again
+  afterwards. iOS's own sheets are closed first. **An alert is never covered**: while one rings the file waits as *A file is waiting* under the
+  alert, and an open one makes room the moment an alert starts or its *Treatment* is chosen.
 - **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
 - **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
   reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and lists every alert's
-  level, and in red what would leave a very low unheard. By whose settings a follower alerts, and where a pump's alarms ring, no file changes.
+  level, with how it is now where that differs, and first of all what would leave a very low unheard. By whose settings a follower alerts, and where a pump's alarms ring, no file changes.
 - **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
   (PDF) to send, save or print, without a name.
 
 **States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
-*Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *Another page is open when a
-file comes* → what was typed there stays; the file's sheet shows once that page is closed. *Settings from a file in use* → *Undo* at once, or *Put Back
+*Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
+rings) → *Show* or *Don't Import*, on home and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
 the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed* →
 what was imported doesn't show, and is there again with one's own glucose.
 
