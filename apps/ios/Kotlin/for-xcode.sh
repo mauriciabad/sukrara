@@ -12,8 +12,10 @@ for home in /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home "$JAV
     "/Applications/Android Studio.app/Contents/jbr/Contents/Home"; do
     [ -x "$java/bin/java" ] || java="$home"
 done
+# the compiler doesn't ask `canImport` again by itself once the framework is there, or is gone
+again() { touch "$PROJECT_DIR/App/Live/Live.swift" "$PROJECT_DIR"/App/Sharing/{KotlinSharing,SharingPorts}.swift; }
 if [ ! -x "$java/bin/java" ]; then
-    rm -rf "$to"
+    [ -d "$to" ] && rm -rf "$to" && again
     say="Sukrara without sharing: Android's Kotlin needs a JDK 21 (brew install openjdk@21; docs/DEVELOPMENT.md)"
     [ "$CONFIGURATION" = Release ] && { echo "error: $say"; exit 1; }
     echo "warning: $say"
@@ -30,5 +32,6 @@ cd "$PROJECT_DIR/Kotlin" || exit 1
 # Xcode's own settings (SDKROOT, the deployment target …) are for its compiler, not for this one
 env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 JAVA_HOME="$java" DEVELOPER_DIR="$DEVELOPER_DIR" ${CI:+CI="$CI"} \
     ./build.sh -q --console=plain ":sharing:link${Kind}Framework$target" || { echo "error: Android's Kotlin didn't build"; exit 1; }
+[ -d "$to" ] || again
 mkdir -p "$BUILT_PRODUCTS_DIR"
 exec rsync -a --delete "sharing/build/bin/$folder/${kind}Framework/SukraraKotlin.framework" "$BUILT_PRODUCTS_DIR/"

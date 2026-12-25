@@ -34,6 +34,8 @@ final class LiveShare: Sharing {
     private(set) var facts = SharingFacts()
     private(set) var history: String?
     private var kind = ""
+    /// Who reads them, by its name in contracts/sources: the followers' devices say which sensor it is.
+    private var reader: String { kind == SourceKind.sensor.contract ? "libre3" : kind }
 
     init(
         engine make: Engine, log: any SharedLog, secrets: any SecretStoring, chosen: KeptSharing,
@@ -93,13 +95,13 @@ final class LiveShare: Sharing {
     /// They replace all that was given before.
     func whole(_ readings: [Reading]) {
         guard let history else { return }
-        engine.readings(readings, from: kind, of: history, whole: true)
+        engine.readings(readings, from: reader, of: history, whole: true)
         seeOff()
     }
 
     func add(_ readings: [Reading]) {
         guard let history else { return }
-        engine.readings(readings, from: kind, of: history, whole: false)
+        engine.readings(readings, from: reader, of: history, whole: false)
         seeOff()
     }
 
@@ -227,7 +229,7 @@ extension WhyFacts.State {
         case .maintenance: "maintenance"
         case .account(let trouble):
             switch trouble {
-            case .silent: "noNewReadings"
+            case .silent: "late"
             case .signedOut: "signedOut"
             case .busy: "rateLimited"
             case .terms: "actionNeeded"

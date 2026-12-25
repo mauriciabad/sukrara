@@ -38,7 +38,8 @@ let package = Package(
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
                 "Debug/ExampleDesk.swift",
             ],
-            swiftSettings: mainActorByDefault),
+            // what `canImport` said is compiled in: another flag has it asked again
+            swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN")] : [])),
         .testTarget(
             name: "PhoneModelTests",
             dependencies: [

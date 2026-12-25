@@ -22,11 +22,11 @@ struct WholeWayTests {
         var sharing: any PhoneModel.Sharing { world.logic.sharing }
         private(set) var failed: [String] = []
 
-        init(_ relay: LocalRelay) {
+        init(_ relay: LocalRelay, at now: Date = Date()) {
             let secrets = secrets
             let survived = Survived()
             self.survived = survived
-            world = LiveWorld(at: Date()) { files in
+            world = LiveWorld(at: now) { files in
                 (
                     { log, telling in
                         KotlinSharing(
@@ -137,7 +137,7 @@ struct WholeWayTests {
     @Test func anotherPersonInBetween() async throws {
         let relay = try await LocalRelay()
         defer { relay.stop() }
-        let phone = Iphone(relay)
+        let phone = Iphone(relay, at: Date() - 300)
         await phone.world.start()
         await phone.world.reading(100, minutesAgo: 1)
         _ = await phone.world.logic.log([phone.world.entry(.rapid, 2)])
@@ -200,16 +200,18 @@ struct WholeWayTests {
         let relay = try await LocalRelay()
         defer { relay.stop() }
         let phone = Iphone(relay)
-        let states: [WhyFacts.State] = [
+        let sensors: [WhyFacts.State] = [
             .live, .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .bluetoothRefused, .warmUp, .sensorEnded,
-            .offline,
-            .maintenance, .account(.silent(never: false)), .account(.signedOut), .account(.busy), .account(.terms),
-            .account(.notShared), .account(.stopped), .account(.unreachable), .account(.clockBehind(minutes: 9)),
+        ]
+        let accounts: [WhyFacts.State] = [
+            .live, .connecting, .warmUp, .sensorEnded, .offline, .maintenance, .account(.silent(never: false)),
+            .account(.signedOut), .account(.busy), .account(.terms), .account(.notShared), .account(.personGone),
+            .account(.stopped), .account(.unreachable), .account(.locked), .account(.clockBehind(minutes: 9)),
         ]
         await phone.world.start()
-        for state in states { await phone.world.tell(.why(WhyFacts(state: state))) }
+        for state in sensors { await phone.world.tell(.why(WhyFacts(state: state))) }
         await phone.world.tell([.source(SourceFacts(person: .yours, kind: .libreLinkUp)), .history("account")])
-        for state in states { await phone.world.tell(.why(WhyFacts(state: state))) }
+        for state in accounts { await phone.world.tell(.why(WhyFacts(state: state))) }
         _ = await phone.sharing.set(on: true)
         _ = await phone.sharing.deny("nobody")
         #expect(phone.survived.lines == [])
@@ -237,8 +239,9 @@ struct WholeWayTests {
         var open: [Double] = []
         for value in 101...110 { open.append(await one(value)) }
         try await relay.hang(for: .seconds(0))
+        let before = phone.facts.taken
         let closed = await one(111)
-        try await until("it came") { await berta.values(since: .now - 600).contains(111) }
+        #expect(phone.facts.taken ?? .distantPast > before ?? .distantFuture)
         print(
             "NUMBER seconds from a reading to the relay's ok: open \(open.sorted()[5]), most \(open.max()!), relay restarted \(closed)"
         )

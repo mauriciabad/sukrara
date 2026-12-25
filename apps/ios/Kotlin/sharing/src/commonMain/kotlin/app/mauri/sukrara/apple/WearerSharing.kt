@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.apple
 
+import app.mauri.sukrara.core.model.ClockBehind
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
@@ -51,6 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.security.SecureRandom
+import java.time.Duration
 import java.time.Instant
 import kotlin.experimental.ExperimentalNativeApi
 
@@ -206,7 +208,14 @@ class WearerSharing(
         next {
             if (of == history.value) {
                 val at = Instant.now()
-                hub.state.value = saying(hub.state.value, says, at, if (until > 0) Instant.ofEpochSecond(until) else null)
+                val clock = if (says == "clockBehind") ClockBehind(at, Duration.ZERO) else null
+                val now = hub.state.value.copy(clockBehind = clock)
+                val ends = if (until > 0) Instant.ofEpochSecond(until) else null
+                hub.state.value =
+                    saying(now, says, at, ends) ?: checkNotNull(saying(now, "late", at, ends) ?: saying(now, "noReadings", at, ends)).also {
+                        // never the last state for one that it isn't any more
+                        Survived.report("a source's state", IllegalStateException(says))
+                    }
             }
         }
 
@@ -374,8 +383,8 @@ class WearerSharing(
         /** The engine's subscription to what is sent to this identity. */
         const val INBOX = "inbox"
 
-        /** [state] so that [WearerStatus] says [st] of it: the words stay Android's alone. */
-        fun saying(state: GlucoseState, st: String, at: Instant, until: Instant?): GlucoseState {
+        /** [state] so that [WearerStatus] says [st] of it: the words stay Android's alone. null: no source of this kind says it. */
+        fun saying(state: GlucoseState, st: String, at: Instant, until: Instant?): GlucoseState? {
             val sensors =
                 listOf(SensorState.Active(null), SensorState.None, SensorState.BluetoothOff, SensorState.Ended, SensorState.WarmingUp(until)) +
                     SensorAction.entries.map { SensorState.ActionNeeded(it) }
@@ -388,7 +397,7 @@ class WearerSharing(
                     if (WearerStatus.of(s)?.second == st) return s
                 }
             }
-            error("no such state of a source")
+            return null
         }
     }
 }
