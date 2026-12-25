@@ -7,14 +7,14 @@ import app.mauri.sukrara.protocol.Hex
 import app.mauri.sukrara.protocol.event.Payload.longOrNull
 import app.mauri.sukrara.protocol.event.Payload.obj
 import app.mauri.sukrara.protocol.event.Payload.string
-import java.lang.Character
-import java.lang.Math
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.lang.Character
+import java.lang.Math
 
 /**
  * A generated picture as numbers (PROTOCOL-v2 §Profiles). [json] is kept verbatim so a newer renderer version (`v`) is

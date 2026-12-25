@@ -9,11 +9,11 @@ import app.mauri.sukrara.protocol.event.Payload.longOrNull
 import app.mauri.sukrara.protocol.event.Payload.numberOrNull
 import app.mauri.sukrara.protocol.event.Payload.requireV
 import app.mauri.sukrara.protocol.event.Payload.string
-import java.lang.Math
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.lang.Math
 
 /**
  * A glucose alert the wearer fired or cleared (PROTOCOL-v2 §Alerts, kind 21079). [id] is random per firing and a

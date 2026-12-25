@@ -1062,9 +1062,9 @@ private final class LookupState: Sendable {
 
     /// true the first time: the `version` notice goes once a lookup.
     func tell() -> Bool {
-        told.withLock {
-            defer { $0 = true }
-            return !$0
+        told.withLock { was in
+            defer { was = true }
+            return !was
         }
     }
 

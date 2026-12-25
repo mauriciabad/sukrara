@@ -8,7 +8,11 @@ package app.mauri.sukrara.core.model
 import app.mauri.sukrara.jdk.formatted
 import java.util.Locale
 
-// Only the JVM's Kotlin has `format`; the files of this package find this one instead.
+// What the JVM's Kotlin has by itself; the files of this package find these instead.
+
+/** GlucoseUnit.kt names it without an import: it runs inside Android's System UI, whose restart every change of it asks for. */
+internal typealias Math = java.lang.Math
+
 internal fun String.format(vararg args: Any?): String = formatted(this, Locale.getDefault(), args)
 
 internal fun String.Companion.format(

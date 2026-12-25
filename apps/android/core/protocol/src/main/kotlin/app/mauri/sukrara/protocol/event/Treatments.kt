@@ -9,13 +9,13 @@ import app.mauri.sukrara.protocol.event.Payload.long
 import app.mauri.sukrara.protocol.event.Payload.numberOrNull
 import app.mauri.sukrara.protocol.event.Payload.requireV
 import app.mauri.sukrara.protocol.event.Payload.string
-import java.lang.Math
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.lang.Math
 
 /**
  * A treatment entry (contracts/treatments/SPEC.md §1 without `lv`; PROTOCOL-v2 §Treatments). [u] = merge version (ms),

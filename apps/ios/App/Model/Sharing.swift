@@ -104,8 +104,8 @@ protocol Sharing: AnyObject {
     func set(name: String) async -> Answer
     /// The switch: a pause. Nobody is told; on their side it looks like no data.
     func set(on: Bool) async -> Answer
-    /// Ends it for everyone: each follower hears it and is removed, each request is denied, invites no longer work.
-    /// Afterwards the state is `sharing` with nobody in it; inviting again starts anew.
+    /// Ends it for everyone: each follower hears it and is removed, each request is denied. Whoever still has an unused invite
+    /// can ask until it ends, and gets nothing without your answer. Afterwards the state is `sharing` with nobody in it.
     func stop() async -> Answer
     /// `elsewhere`: the other phone doesn't share any more, so this one goes on.
     func goOn() async -> Answer

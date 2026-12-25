@@ -4,7 +4,6 @@
 package app.mauri.sukrara.protocol.event
 
 import app.mauri.sukrara.protocol.WireJson
-import java.lang.Math
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -14,6 +13,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import java.lang.Math
 
 /** A payload that breaks the spec: the event carrying it is rejected with [reason]. */
 open class InvalidPayload(val reason: String) : Exception(reason)

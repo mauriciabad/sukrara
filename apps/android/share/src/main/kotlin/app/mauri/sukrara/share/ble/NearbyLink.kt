@@ -13,9 +13,9 @@ import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
 import app.mauri.sukrara.share.fromOutside
-import kotlin.concurrent.Volatile
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
+import kotlin.concurrent.Volatile
 
 /**
  * The follower's protocol over one Bluetooth connection to a wearer's phone, without android.bluetooth (tests drive it
