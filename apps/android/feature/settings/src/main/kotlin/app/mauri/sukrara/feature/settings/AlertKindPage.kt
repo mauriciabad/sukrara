@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AtNight
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.Clock
@@ -56,12 +57,36 @@ class AlertKindActions(
     val playback: AlertPlayback = AlertPlayback.None,
     /** Android's page for *Full-screen alerts* while it doesn't let an alarm open over the lock screen; null = it does. */
     val allowFullScreen: (() -> Unit)? = null,
+    /** An alert's page at night. */
+    val openNight: (AlertKind) -> Unit = {},
 )
 
 /** *Like an alarm*'s description: what it does on this phone now ([blocked]: Android keeps it off the lock screen). */
 @Composable
 internal fun alarmSummary(blocked: Boolean): String =
     stringResource(if (blocked) R.string.st_alarm_summary_blocked else R.string.st_alarm_summary)
+
+/**
+ * Right under *Like an alarm* while night alerts are on: how [kind] comes at night, and the way to its page there. So whoever
+ * takes the alarm off by day sees whether the night loses it too, and whoever sets it that the night may have its own (#405).
+ * It works also with the alert off by day: the night's may be on.
+ */
+@Composable
+private fun AtNightRow(
+    kind: AlertKind,
+    ui: AlertsUi,
+    open: (AlertKind) -> Unit,
+) {
+    val line =
+        when (ui.settings.atNight(kind, ui.nightSetHere)) {
+            AtNight.TOO -> R.string.st_at_night_too
+            AtNight.ALARM -> R.string.st_at_night_alarm
+            AtNight.NOTIFICATION -> R.string.st_at_night_notification
+            AtNight.OFF -> R.string.st_at_night_off
+            null -> return
+        }
+    NavigationRow(stringResource(line), { open(kind) }, icon = DsR.drawable.ds_ic_bedtime)
+}
 
 /** Above *Like an alarm* while it is on and Android keeps alarms off the lock screen: *Allow* opens its page there. */
 @Composable
@@ -183,6 +208,9 @@ fun AlertKindContent(
                     summary = alarmSummary(actions.allowFullScreen != null),
                     icon = DsR.drawable.ds_ic_notifications_active,
                 )
+            }
+            AtNightRow(kind, ui, actions.openNight)
+            GreyedBelow(off) {
                 val own = ui.settings.sounds.perKind[kind]
                 ValueRow(
                     stringResource(R.string.st_sound),

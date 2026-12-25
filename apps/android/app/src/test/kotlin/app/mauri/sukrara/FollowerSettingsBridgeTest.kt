@@ -62,12 +62,13 @@ class FollowerSettingsBridgeTest {
         role: SourceSpec? = SourceSpec.TheirSukrara,
         wearer: SettingsPayload? = payload,
         unlocked: Flow<Boolean> = MutableStateFlow(true),
+        theirs: Flow<SettingsPayload?> = MutableStateFlow(wearer),
     ) = FollowerSettingsBridge(
         own,
         alerts,
         MutableStateFlow(role),
         unlocked,
-        MutableStateFlow(wearer),
+        theirs,
         MutableStateFlow("Ana"),
     )
 
@@ -232,7 +233,6 @@ class FollowerSettingsBridgeTest {
                 "the wearer's night alerts are off" to { a ->
                     bridge(InMemorySettingsRepository(), a, wearer = theirNight(on = false))
                 },
-                "none of the wearer's settings came" to { a -> bridge(InMemorySettingsRepository(), a, wearer = null) },
             )) {
                 val alerts = Alerts(before)
                 backgroundScope.launch { b(alerts).settleNight() }
@@ -240,6 +240,30 @@ class FollowerSettingsBridgeTest {
                 assertEquals(name, false, alerts.state.value.night.set)
                 assertFalse(
                     name,
+                    alerts.state.value
+                        .turnNight(true)
+                        .night
+                        .rule(AlertKind.NO_DATA)
+                        .on,
+                )
+            }
+        }
+
+    @Test
+    fun `none of the wearer's settings here yet - nothing is said of the night until they come`() =
+        runTest {
+            for (on in listOf(true, false)) {
+                val alerts = Alerts(before)
+                val theirs = MutableStateFlow<SettingsPayload?>(null)
+                val b = bridge(InMemorySettingsRepository(), alerts, theirs = theirs)
+                backgroundScope.launch { b.settleNight() }
+                runCurrent()
+                assertEquals(before, alerts.state.value)
+                theirs.value = theirNight(on)
+                runCurrent()
+                assertEquals(on, alerts.state.value.night.set)
+                assertEquals(
+                    on,
                     alerts.state.value
                         .turnNight(true)
                         .night

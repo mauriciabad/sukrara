@@ -162,6 +162,17 @@ enum class RingPreset {
 /** How an alert rings on this device (SPEC §2 "Alert sources"). */
 enum class AlertRing { ALARM, NOTIFICATION, SILENT }
 
+/** What an alert's page says of its night under *Like an alarm* (SPEC §1 "The first night"). */
+enum class AtNight {
+    /** *At night too*: the night was never set here, so what is chosen by day goes for it as well. */
+    TOO,
+
+    /** *At night: like an alarm*, *a notification* or *off*: the night has its own, whatever is chosen by day. */
+    ALARM,
+    NOTIFICATION,
+    OFF,
+}
+
 /** Followers: mirror the wearer's `alert` events, or run these rules on the followed data (SPEC §3 `source`). */
 enum class AlertSource(val wire: String) { WEARER("wearer"), OWN("own") }
 
@@ -245,16 +256,35 @@ data class AlertSettings(
     ): AlertSettings = nightOrDay.let { n -> copy(night = n.withRule(kind, change(n.rule(kind)))) }
 
     /**
-     * Once, after an update from a version that didn't store whether the night was set ([NightProfile.set] null). It rang a
-     * follower's untouched night by the standard. So whoever is in the wearer's night then ([inTheirs]) keeps what is quieter
-     * here by day, of what each device sets for itself (*like an alarm*, no data): no night gets quieter by an update.
-     * Everybody else's night was simply never set.
+     * What [kind]'s page says of its night; null = nothing, no night rules are on. Asked of the settings in use. [setHere]: this
+     * device's own night was set ([NightProfile.isSet]); in the wearer's night the one in use always says it was.
+     */
+    fun atNight(
+        kind: AlertKind,
+        setHere: Boolean,
+    ): AtNight? {
+        if (!on || !night.on) return null
+        val rule = night.rule(kind)
+        return when {
+            !rule.on -> AtNight.OFF
+            !setHere && rule(kind).on -> AtNight.TOO
+            rule.alarm -> AtNight.ALARM
+            else -> AtNight.NOTIFICATION
+        }
+    }
+
+    /**
+     * Once, after an update from a version that didn't store whether the night was set ([NightProfile.set] null). A night that
+     * was set is only marked: it rings as it was left, quieter or not. A follower's that never was rang by the standard, so
+     * whoever is in the wearer's night then ([inTheirs]) keeps what is quieter here by day, of what each device sets for itself
+     * (*like an alarm*, no data): no night gets quieter by an update. Everybody else's was simply never set.
      */
     fun settleNight(inTheirs: Boolean): AlertSettings {
         if (night.set != null) return this
-        val day = nightOrDay.rules
+        if (night.isSet) return copy(night = night.copy(set = true))
+        val day = dayAtNight
         val kept = if (inTheirs) day.mapValues { (kind, r) -> louder(kind, r, DEFAULT_RULES.getValue(kind)) } else day
-        return copy(night = if (kept == day) night.copy(set = night.isSet) else night.copy(rules = kept, set = true))
+        return copy(night = if (kept == day) night.copy(set = false) else night.copy(rules = kept, set = true))
     }
 
     /** What Sukrara does for [rings] (SPEC §2 "Alert sources"). */

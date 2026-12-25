@@ -478,6 +478,27 @@
                     "alerts-details-falling-fast",
                     AnyView(AlertDetails(model: own, kind: .fallingFast, controller: nil, readOnly: false) {})
                 ))
+            // an alert's Details… while night alerts are on (#405): a night of its own, and a follower's without one
+            let ownNight = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            ownNight.settingsFrom = .custom
+            ownNight.alerts.update {
+                $0.turnNight(on: true)
+                $0[.low].alarm = true
+            }
+            out.append(
+                (
+                    "alerts-details-own-night",
+                    AnyView(AlertDetails(model: ownNight, kind: .low, controller: nil, readOnly: false) {})
+                ))
+            let theirNight = SettingsModel(
+                store: scratch(), follow: following,
+                wearer: WearerSettings(json: #"{"alerts":{"night":{"on":true}}}"#, wearer: "Marta"), version: "0.12.0")
+            theirNight.alerts.update { $0[.low].alarm = true }
+            out.append(
+                (
+                    "alerts-details-their-night",
+                    AnyView(AlertDetails(model: theirNight, kind: .low, controller: nil, readOnly: true) {})
+                ))
             // the test alert just sent, with sounds off in System Settings and with this Mac muted
             func testAlert(_ change: (SettingsModel) -> Void) -> AnyView {
                 let m = SettingsModel(store: scratch(), follow: following, version: "0.12.0")

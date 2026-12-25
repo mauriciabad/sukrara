@@ -85,6 +85,55 @@ public class AlertsPaneTests
         Assert.Equal(80, model.ShownAlerts[AlertKind.Low].Threshold);
     }
 
+    // MARK: the night (SPEC §1 "The first night", #405)
+
+    /// <summary><i>Night alerts</i> pressed for the first time: the day's levels are the night's, as stored. Off and on
+    /// again it is the same night, whatever the day is by then.</summary>
+    [Fact]
+    public void NightAlertsPressedForTheFirstTime()
+    {
+        var store = new InMemorySettingsStore();
+        var model = Scratch.Settings(own: true, store: store);
+        SwitchRow Night() => AlertsRangesPane.Form(new SettingsHost(model)).Rows.OfType<SwitchRow>()
+            .Single(r => r.Settings.Contains("alerts.night.on"));
+        const string copied = "Starts as a copy of your alerts by day. Change what should be different at night.";
+        void Low(double level) =>
+            model.Alerts.Update(a => a.With(AlertKind.Low, a[AlertKind.Low] with { Threshold = level }));
+        Low(80);
+        Assert.Equal(copied, Night().Detail);
+        Night().Set(true);
+        var night = Scratch.Settings(own: true, store: store).Alerts.Settings.Night;
+        Assert.Equal((true, 80), (night.On, night[AlertKind.Low].Threshold));
+        Assert.Equal(copied, Night().Detail);
+        Low(65);
+        Night().Set(false);
+        Night().Set(true);
+        Assert.Equal(night, model.Alerts.Settings.Night);
+        Assert.NotEqual(copied, Night().Detail);
+    }
+
+    /// <summary>The line under <i>Like an alarm</i>: what is chosen by day goes for the night only while no night was set on
+    /// this PC. It leads to the alert's page at night.</summary>
+    [Fact]
+    public void AnAlertsPageSaysHowItComesAtNight()
+    {
+        var model = Scratch.Settings(WearerSettings.Of("""{"alerts":{"night":{"on":true}}}""", "Marta"));
+        PageRow? Line(AlertKind kind) => AlertDetails.Form(new SettingsHost(model), kind).Rows.OfType<PageRow>()
+            .SingleOrDefault(r => r.Id == "at-night");
+        Assert.Equal("At night too", Line(AlertKind.VeryLow)?.Title);
+        model.Alerts.Update(a => a.With(AlertKind.VeryLow, a[AlertKind.VeryLow] with { Alarm = false }));
+        Assert.Equal("At night too", Line(AlertKind.VeryLow)?.Title);
+        Assert.False(model.ShownAlerts.Night[AlertKind.VeryLow].Alarm);
+        Line(AlertKind.VeryLow)!.Open();
+        Assert.Equal(new SettingsPage.AtNight(AlertKind.VeryLow), model.Pages[^1]);
+        model.Alerts.Update(a => a.ChangeNight(AlertKind.VeryLow, rule => rule with { Alarm = true }));
+        Assert.Equal("At night: like an alarm", Line(AlertKind.VeryLow)?.Title);
+        model.Alerts.Update(a => a.With(AlertKind.Low, a[AlertKind.Low] with { Alarm = true }));
+        Assert.Equal("At night: a notification", Line(AlertKind.Low)?.Title);
+        model.Wearer = WearerSettings.Of("""{"alerts":{"night":{"on":false}}}""", "Marta");
+        Assert.Null(Line(AlertKind.Low));
+    }
+
     // MARK: what is on now
 
     static readonly DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);

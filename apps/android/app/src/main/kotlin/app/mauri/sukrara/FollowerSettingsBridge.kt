@@ -142,8 +142,8 @@ class FollowerSettingsBridge(
     }
 
     /**
-     * Whether *Their settings* is in use and the wearer's night alerts are on; null while that can't be read yet (a restart,
-     * locked: the choice waits for the first unlock).
+     * Whether *Their settings* is in use and the wearer's night alerts are on; null while that isn't known yet: a restart,
+     * locked (the choice waits for the first unlock), or none of the wearer's settings here.
      */
     private val inTheirNight: Flow<Boolean?> =
         combine(role.distinctUntilChanged(), unlocked.distinctUntilChanged()) { r, open -> if (r?.stream == true) open else null }
@@ -152,7 +152,7 @@ class FollowerSettingsBridge(
                 when (open) {
                     null -> flowOf(false)
                     false -> flowOf(null)
-                    true -> alertMirror.map { it?.night?.on == true }
+                    true -> combine(from, wearerInUse) { f, theirs -> inNightOf(f, theirs) }
                 }
             }.distinctUntilChanged()
 
@@ -165,6 +165,16 @@ class FollowerSettingsBridge(
             .filterNotNull()
             .collect { inTheirs -> alerts.update { it.settleNight(inTheirs) } }
     }
+
+    private fun inNightOf(
+        from: SettingsFrom,
+        theirs: SettingsPayload?,
+    ): Boolean? =
+        when {
+            from == SettingsFrom.Custom -> false
+            theirs == null -> null
+            else -> mirroredAlerts(from, theirs)?.night?.on == true
+        }
 
     companion object {
         /** Every mirrored graph setting this phone stores (what *Copy* and *Reset* write). */

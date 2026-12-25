@@ -523,7 +523,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] The first night, on Android and on the Mac, a fresh install (#405): *Low* to 80 and *Like an alarm*, *High* off. *Night alerts* shows
       just that, greyed, and says it starts as a copy; on: the same levels, now to change. *Low* at night to 90, the switch off, *Low* by day
       to 65, the switch on: still 90. Following somebody whose night alerts are on, *Their settings*, nothing set for the night here:
-      *Low* with *Like an alarm* by day rings like one at night too.
+      *Low* with *Like an alarm* by day rings like one at night too, and its page says *At night too*; the alarm off for the night (tap that
+      line): the page by day says *At night: a notification*, also after a restart.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't
       alert in Do Not Disturb* and *Let Sukrara through*, no tick, no *Allow*, no red; home has no banner for it. Turn on
       Bedtime / a mode without alarms: home says *Do Not Disturb is on: alerts make no sound* with *Change*; *Send a

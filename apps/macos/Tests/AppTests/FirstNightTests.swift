@@ -17,7 +17,7 @@ import Testing
             own.inUse(
                 from: .wearer, wearer: try #require(WearerSettings(json: #"{"alerts":\#(theirs)}"#, wearer: "Ana")))
         }
-        #expect(cases >= 24)
+        #expect(cases >= 30)
         #expect(faults == [])
     }
 
@@ -85,6 +85,44 @@ import Testing
         old.alerts.reload()
         old.settleNight(Self.following, try theirNight(on: true))
         #expect(old.alerts.readError && old.store.value(MacSettings.alerts) == damaged)
+    }
+
+    /// *Night alerts* pressed for the first time: the day's levels are the night's, as stored. Off and on again it is the same
+    /// night, whatever the day is by then.
+    @Test func theSwitchPressed() {
+        let m = settings(AlertSettings().encoded())
+        m.settingsFrom = .custom
+        m.alerts.update { $0[.low].threshold = 80 }
+        #expect(AlertsRangesPane.nightCopied(m) != nil)
+        AlertsRangesPane.nightOn(m).wrappedValue = true
+        let night = AlertSettings.decode(m.store.value(MacSettings.alerts)).night
+        #expect(night.on && night[.low].threshold == 80 && AlertsRangesPane.nightCopied(m) != nil)
+        m.alerts.update { $0[.low].threshold = 65 }
+        AlertsRangesPane.nightOn(m).wrappedValue = false
+        AlertsRangesPane.nightOn(m).wrappedValue = true
+        #expect(m.alerts.settings.night == night && AlertsRangesPane.nightCopied(m) == nil)
+    }
+
+    /// The line under *Like an alarm*: what is chosen by day goes for the night only while no night was set on this Mac, also
+    /// for one that an update kept.
+    @Test func anAlertsPageSaysHowItComesAtNight() throws {
+        func model(_ stored: Data) throws -> SettingsModel {
+            let m = settings(stored)
+            m.wearer = try theirNight(on: true)
+            return m
+        }
+        let new = try model(AlertSettings().encoded())
+        #expect(AtNight.of(.veryLow, new)?.line == "At night too")
+        new.alerts.update { $0[.veryLow].alarm = false }
+        #expect(AtNight.of(.veryLow, new)?.line == "At night too" && !new.shownAlerts.night[.veryLow].alarm)
+        new.alerts.update { $0.changeNight(.veryLow) { $0.alarm = true } }
+        #expect(AtNight.of(.veryLow, new)?.line == "At night: like an alarm")
+        let updated = try model(Self.before)
+        updated.settleNight(Self.following, updated.wearer)
+        updated.alerts.update { $0[.low].alarm = true }
+        #expect(AtNight.of(.low, updated)?.line == "At night: a notification")
+        new.wearer = try theirNight(on: false)
+        #expect(AtNight.of(.low, new) == nil)
     }
 
     /// *Copy Ana's settings*: a night that nobody ever set isn't made by it; one that is on there comes with its levels.

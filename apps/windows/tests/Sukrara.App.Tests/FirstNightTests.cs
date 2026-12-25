@@ -18,7 +18,7 @@ public sealed class FirstNightTests
     public static TheoryData<string> Names => [.. Cases().Select(c => c.Name)];
 
     [Fact]
-    public void TheCasesAreFound() => Assert.True(Cases().Count() >= 14);
+    public void TheCasesAreFound() => Assert.True(Cases().Count() >= 18);
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -53,10 +53,21 @@ public sealed class FirstNightTests
             Assert.Equal((Minute(hours, "from"), Minute(hours, "to")), (own.Night.From, own.Night.To));
         }
         Compare(c.Child("night"), own.NightOrDay);
-        if (theirs is not { } t) return;
-        var wearer = WearerSettings.Of($$"""{"alerts":{{t.Element.GetRawText()}}}""", "Ana");
-        Assert.NotNull(wearer);
-        Compare(c.Child("inUse"), own.InUse(SettingsFrom.Wearer, wearer).NightOrDay);
+        var used = own;
+        if (theirs is { } t)
+        {
+            var wearer = WearerSettings.Of($$"""{"alerts":{{t.Element.GetRawText()}}}""", "Ana");
+            Assert.NotNull(wearer);
+            used = own.InUse(SettingsFrom.Wearer, wearer);
+        }
+        Compare(c.Child("inUse"), used.NightOrDay);
+        foreach (var kind in c.Child("says").Keys)
+        {
+            var alert = AlertKind.FromRawValue(kind) ?? throw new InvalidDataException($"unknown alert {kind}");
+            Assert.Equal(
+                c.Child("says").String(kind),
+                used.AtNightOf(alert, own.Night.IsSet)?.ToString().ToLowerInvariant() ?? "none");
+        }
     }
 
     static AlertSettings Read(Json stored) => AlertSettings.Decode(Encoding.UTF8.GetBytes(stored.Element.GetRawText()));

@@ -49,9 +49,11 @@ public enum FirstNight {
                 }
             }
             try compare("night", one["night"], own.nightOrDay)
-            if let rules = one["inUse"] {
-                let used = try theirs.map { try inUse(own, String(decoding: json($0), as: UTF8.self)) } ?? own
-                try compare("in use", rules, used.nightOrDay)
+            let used = try theirs.map { try inUse(own, String(decoding: json($0), as: UTF8.self)) } ?? own
+            try compare("in use", one["inUse"], used.nightOrDay)
+            for (kind, line) in one["says"] as? [String: String] ?? [:] {
+                let says = used.atNight(try alert(kind), setHere: own.night.isSet)?.rawValue ?? "none"
+                if says != line { faults.append("\(name): of \(kind) it says \(says)") }
             }
         }
         return (cases.count, faults)

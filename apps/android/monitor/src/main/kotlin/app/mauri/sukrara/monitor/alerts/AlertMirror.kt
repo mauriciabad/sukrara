@@ -44,9 +44,11 @@ object AlertMirror {
 
     /**
      * The night set the same way: no data's night rule and like an alarm stay this phone's (#38), and are as its day while its
-     * night was never set here (#405). Never set on either: only the hours are the wearer's.
+     * night was never set here (#405). Never set on either: only the hours are the wearer's. What an earlier version stored is
+     * as loud as it was there also in the moments before it is settled for good, which waits for the follow and the unlock.
      */
-    private fun night(own: AlertSettings, mirrored: AlertSettings): NightProfile {
+    private fun night(stored: AlertSettings, mirrored: AlertSettings): NightProfile {
+        val own = stored.settleNight(inTheirs = mirrored.night.on)
         if (!mirrored.night.isSet && !own.night.isSet) return mirrored.night.copy(rules = own.night.rules, set = own.night.set)
         val mine = own.nightOrDay
         val theirs = mirrored.nightOrDay

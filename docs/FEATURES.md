@@ -215,7 +215,11 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   first night"): turned on for the first time, every alert is at night as it is by day at that moment, and the line under the switch
   says so until something differs; the day changed later, or the switch off and on again, leaves the night as it is. A follower who
   never set a night here hears what is their own (*like an alarm*, *No data*) at night as by day here: until #405 a *Low* that rings like
-  an alarm by day was an ordinary notification in the wearer's night. After an update nobody hears less at night than before. Automatic mute, the waits near an alert level,
+  an alarm by day was an ordinary notification in the wearer's night. After an update nobody hears less at night than before, and nothing
+  turned off for the night comes back. **An alert's page by day says how it comes at night**, right under *Like an alarm* while night alerts
+  are on, and leads to its page there: *At night too* (es *También de noche*) while the night follows the day here, or *At night: like an
+  alarm* / *a notification* / *off* (es *De noche: como una alarma* / *una notificación* / *desactivada*). So whoever takes the alarm off a
+  very low by day, or sets it for a low, sees whether the night goes with it. Automatic mute, the waits near an alert level,
   the notification buttons and the sounds are the same day and night. The rules switch at the window's edges (the
   timer wakes then): a high of 200 under a night high of 250 clears at 22:00, and at 07:00 the day rules alert again.
   They are rules, so the wearer's run for the followers uses them (a follower in *Settings from: Wearer* alerts as the
@@ -227,7 +231,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   day: on Android the night's own rule used to turn it on again at its start (`NoAlarmBeforeMonitoringTest`). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
   shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts never
   on*: the night page shows the day's rules, greyed, under *Starts as a copy of your alerts by day. Change what should be different at
-  night.*; out: its switch, which makes them the night's own; *off again*: the page keeps the night's own rules, greyed, for the next time;
+  night.*; out: its switch, which makes them the night's own; *a follower's night that goes by the day here*: *At night too* on each
+  alert's page; out: a change on its page at night, which makes it a night of its own; *off again*: the page keeps the night's own rules, greyed, for the next time;
   *night alerts on, day now*:
   the Alerts page row says *22:00–07:00*; *night alerts apply now*: Android home under the card *Night alerts until
   7:00* (es *Alertas de noche hasta las 7:00*, `copy.json` `night`) with **Change** (opens the night page), the

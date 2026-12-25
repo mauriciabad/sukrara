@@ -75,8 +75,17 @@ class FirstNightTest {
             case["hours"]?.let { assertEquals(name, it.at("from") to it.at("to"), own.night.fromMin to own.night.toMin) }
             case["night"]?.let { assertRules(name, it, own.nightOrDay::rule) }
             case["inUse"]?.let { assertRules(name, it, AlertMirror.effective(own, theirs).nightOrDay::rule) }
+            case["says"]?.jsonObject?.forEach { (kind, line) ->
+                val says =
+                    AlertMirror
+                        .effective(own, theirs)
+                        .atNight(checkNotNull(AlertKind.fromWire(kind)), setHere = own.night.isSet)
+                        ?.name
+                        ?.lowercase() ?: "none"
+                assertEquals("$name: says of $kind", line.jsonPrimitive.content, says)
+            }
         }
-        assertTrue("${cases.size} cases", cases.size >= 24)
+        assertTrue("${cases.size} cases", cases.size >= 30)
     }
 
     private fun JsonElement.at(key: String): Int = jsonObject.getValue(key).jsonPrimitive.int

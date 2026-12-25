@@ -217,6 +217,14 @@ public enum RingPreset: String, Sendable {
 /// How an alert rings on this device (SPEC §2 "Alert sources").
 public enum AlertRing: Sendable { case alarm, notification, silent }
 
+/// What an alert's page says of its night under *Like an alarm* (SPEC §1 "The first night").
+public enum AtNight: String, Sendable {
+    /// *At night too*: the night was never set here, so what is chosen by day goes for it as well.
+    case too
+    /// *At night: like an alarm*, *a notification* or *off*: the night has its own, whatever is chosen by day.
+    case alarm, notification, off
+}
+
 /// The alert settings: SPEC §3 JSON, the same keys on Android and Mac, and the shape the wearer mirrors to followers.
 public struct AlertSettings: Equatable, Sendable {
     public static let formatVersion = 1
@@ -303,21 +311,28 @@ public struct AlertSettings: Equatable, Sendable {
         night.set = true
     }
 
-    /// Once, after an update from a version that didn't store whether the night was set (`NightSettings.set` nil). It rang a
-    /// follower's untouched night by the standard. So whoever is in the wearer's night then (`inTheirs`) keeps what is
-    /// quieter here by day, of what each device sets for itself (*like an alarm*, no data): no night gets quieter by an
-    /// update. Everybody else's night was simply never set.
+    /// What `kind`'s page says of its night; nil = nothing, no night rules are on. Asked of the settings in use. `setHere`:
+    /// this device's own night was set (`NightSettings.isSet`); in the wearer's night the one in use always says it was.
+    public func atNight(_ kind: AlertKind, setHere: Bool) -> AtNight? {
+        guard on, night.on else { return nil }
+        let rule = night[kind]
+        guard rule.on else { return .off }
+        if !setHere, self[kind].on { return .too }
+        return rule.alarm ? .alarm : .notification
+    }
+
+    /// Once, after an update from a version that didn't store whether the night was set (`NightSettings.set` nil). A night
+    /// that was set is only marked: it rings as it was left, quieter or not. A follower's that never was rang by the
+    /// standard, so whoever is in the wearer's night then (`inTheirs`) keeps what is quieter here by day, of what each device
+    /// sets for itself (*like an alarm*, no data): no night gets quieter by an update. Everybody else's was simply never set.
     public mutating func settleNight(inTheirs: Bool) {
         guard night.set == nil else { return }
-        let day = nightOrDay.rules
+        guard !night.isSet else { return night.set = true }
+        let day = dayAtNight
         var kept = day
         if inTheirs { for (kind, rule) in day { kept[kind] = Self.louder(kind, rule, .defaults(kind)) } }
-        if kept == day {
-            night.set = night.isSet
-        } else {
-            night.rules = kept
-            night.set = true
-        }
+        night.set = kept != day
+        if kept != day { night.rules = kept }
     }
 
     /// `day` with what each device sets for itself as loud as in `standard` (`settleNight`).

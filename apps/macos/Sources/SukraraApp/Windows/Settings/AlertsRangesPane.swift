@@ -19,6 +19,8 @@ struct AlertsRangesPane: View {
     var controller: AlertController? = nil
     @State private var editing: AlertKind?
     @State private var editingNight: AlertKind?
+    /// The alert whose night's sheet opens once its day's has closed (one sheet at a time).
+    @State private var nightNext: AlertKind?
     @State private var fineTuning = false
     @State private var endedOff = false
     @State private var editingQuiet: QuietRuleKind?
@@ -176,10 +178,20 @@ struct AlertsRangesPane: View {
                 editingNight = nil
             }
         }
-        .sheet(item: $editing) { kind in
+        .sheet(
+            item: $editing,
+            onDismiss: {
+                editingNight = nightNext
+                nightNext = nil
+            }
+        ) { kind in
             AlertDetails(
                 model: model, kind: kind, controller: controller,
-                readOnly: model.alertsMirrored && kind != .noData
+                readOnly: model.alertsMirrored && kind != .noData,
+                openNight: {
+                    nightNext = kind
+                    editing = nil
+                }
             ) { editing = nil }
         }
     }
@@ -249,16 +261,9 @@ struct AlertsRangesPane: View {
                     ReadOnlyValue(value: ReadOnlyValue.onOff(n.on), source: model.mirrorSource)
                 }
             } else {
-                Toggle(
-                    isOn: Binding(
-                        get: { model.alerts.settings.night.on },
-                        set: { on in model.alerts.update { $0.turnNight(on: on) } })
-                ) {
+                Toggle(isOn: Self.nightOn(model)) {
                     Text(L10n.t("Night alerts"))
-                    if model.shownAlerts.nightIsAsDay {
-                        Text(
-                            L10n.t("Starts as a copy of your alerts by day. Change what should be different at night."))
-                    }
+                    if let copied = Self.nightCopied(model) { Text(copied) }
                 }
             }
             nightTime(L10n.t("Starts"), \.from, readOnly: readOnly)
@@ -287,6 +292,19 @@ struct AlertsRangesPane: View {
             )
             .formFooter()
         }
+    }
+
+    /// *Night alerts*' switch: the first time it is turned on the night is a copy of the day.
+    static func nightOn(_ model: SettingsModel) -> Binding<Bool> {
+        Binding(
+            get: { model.alerts.settings.night.on },
+            set: { on in model.alerts.update { $0.turnNight(on: on) } })
+    }
+
+    /// Under it, before it is first turned on and while nothing in it was changed.
+    static func nightCopied(_ model: SettingsModel) -> String? {
+        guard !model.alertsMirrored, model.shownAlerts.nightIsAsDay else { return nil }
+        return L10n.t("Starts as a copy of your alerts by day. Change what should be different at night.")
     }
 
     /// A night hour as a time picker (minutes after local midnight in the settings).
@@ -579,11 +597,13 @@ struct AlertDetails: View {
     let kind: AlertKind
     let controller: AlertController?
     let readOnly: Bool
+    var openNight: () -> Void = {}
     let done: () -> Void
 
     var body: some View {
         let shown = model.shownAlerts[kind]
         let name = AlertsRangesPane.kindName(kind)
+        let atNight = AtNight.of(kind, model)
         VStack(spacing: 0) {
             Form {
                 Section {
@@ -649,6 +669,16 @@ struct AlertDetails: View {
                         isOn: Binding(
                             get: { model.alerts.settings[kind].alarm },
                             set: { v in model.alerts.update { $0[kind].alarm = v } }))
+                    // so whoever takes the alarm off by day sees whether the night loses it too (#405)
+                    if let atNight {
+                        HStack {
+                            Text(atNight.line)
+                            Spacer()
+                            Button(L10n.t("Details…"), action: openNight)
+                                .controlSize(.small)
+                                .accessibilityLabel(L10n.t("\(name) alert at night"))
+                        }
+                    }
                     if let controller { TestAlertRow(model: model, kind: kind) { controller.sendTest(kind) } }
                 } header: {
                     Text(L10n.t("Sound"))
@@ -665,7 +695,23 @@ struct AlertDetails: View {
             DialogButtons(L10n.t("Done"), cancel: nil, confirm: done)
                 .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 480, height: kind.group == .rate ? 620 : 520)
+        .frame(width: 480, height: (kind.group == .rate ? 620 : 520) + (atNight == nil ? 0 : 36))
+    }
+}
+
+extension AtNight {
+    @MainActor static func of(_ kind: AlertKind, _ model: SettingsModel) -> AtNight? {
+        model.shownAlerts.atNight(kind, setHere: model.alerts.settings.night.isSet)
+    }
+
+    /// The line under *Like an alarm* on an alert's page by day.
+    var line: String {
+        switch self {
+        case .too: L10n.t("At night too")
+        case .alarm: L10n.t("At night: like an alarm")
+        case .notification: L10n.t("At night: a notification")
+        case .off: L10n.t("At night: off")
+        }
     }
 }
 

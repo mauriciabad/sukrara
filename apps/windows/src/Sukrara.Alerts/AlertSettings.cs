@@ -177,6 +177,11 @@ public static class RingPresets
 /// <summary>How an alert rings on this device (SPEC §2 "Alert sources").</summary>
 public enum AlertRing { Alarm, Notification, Silent }
 
+/// <summary>What an alert's page says of its night under <i>Like an alarm</i> (SPEC §1 "The first night"): <c>Too</c> =
+/// <i>At night too</i>, the night was never set here, so what is chosen by day goes for it as well; the others = <i>At night:
+/// like an alarm</i>, <i>a notification</i> or <i>off</i>, the night has its own, whatever is chosen by day.</summary>
+public enum AtNight { Too, Alarm, Notification, Off }
+
 /// <summary>The alert settings: SPEC §3 JSON, the same keys on every app, and the shape the wearer mirrors to
 /// followers. </summary>
 public sealed record AlertSettings
@@ -250,6 +255,18 @@ public sealed record AlertSettings
     {
         Night = NightOrDay.With(kind, change(NightOrDay[kind])) with { Set = true },
     };
+
+    /// <summary>What <paramref name="kind"/>'s page says of its night; null = nothing, no night rules are on. Asked of the
+    /// settings in use. <paramref name="setHere"/>: this device's own night was set (<see cref="NightSettings.IsSet"/>); in
+    /// the wearer's night the one in use always says it was.</summary>
+    public AtNight? AtNightOf(AlertKind kind, bool setHere)
+    {
+        if (!On || !Night.On) return null;
+        var rule = Night[kind];
+        if (!rule.On) return AtNight.Off;
+        if (!setHere && this[kind].On) return AtNight.Too;
+        return rule.Alarm ? AtNight.Alarm : AtNight.Notification;
+    }
 
     /// <summary>These settings with the rules in force at <paramref name="t"/>: the night set inside its window, else
     /// as they are (SPEC §1).</summary>

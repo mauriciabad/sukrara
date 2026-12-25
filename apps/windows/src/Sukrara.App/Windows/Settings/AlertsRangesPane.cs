@@ -596,10 +596,27 @@ static class AlertDetails
                     "Stays on screen and rings until you answer it. It is as loud as this PC, and silent when it's muted"),
                 Settings = ["alerts.kind.alarm"],
             },
+            .. NightRow(model, kind),
             .. TestRows(host, kind),
         ])
         { Title = L10n.T("Sound") };
     }
+
+    /// <summary>Right under <i>Like an alarm</i> while night alerts are on: how the alert comes at night, and the way to its
+    /// page there. So whoever takes the alarm off by day sees whether the night loses it too (#405).</summary>
+    static IEnumerable<SettingsRow> NightRow(SettingsModel model, AlertKind kind)
+    {
+        if (model.ShownAlerts.AtNightOf(kind, setHere: model.Alerts.Settings.Night.IsSet) is { } night)
+            yield return new PageRow(Line(night), () => model.Open(new SettingsPage.AtNight(kind))) { Id = "at-night" };
+    }
+
+    internal static string Line(AtNight night) => night switch
+    {
+        AtNight.Too => L10n.T("At night too"),
+        AtNight.Alarm => L10n.T("At night: like an alarm"),
+        AtNight.Notification => L10n.T("At night: a notification"),
+        _ => L10n.T("At night: off"),
+    };
 
     /// <summary><i>Send test alert</i> and, once pressed, how it went: <i>Sent</i>, or what keeps it silent with the step
     /// that changes it. Never before: a silent PC may be the person's choice (FEATURES.md "Quiet alerts on purpose").

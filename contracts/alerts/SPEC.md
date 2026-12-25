@@ -264,10 +264,17 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   *A follower in the wearer's night* who never set one here: what stays each device's own (*like an alarm*, no data's rule)
   is **read from the day here**, for as long as that is so. It is never stored as a copy when the wearer's night comes on: a low
   set to ring like an alarm the week after would then be a plain notification every night.
-  *An update* from a version that didn't store `night.set` never makes a night quieter. Whoever is in the wearer's night at that
-  moment and has something quieter by day than the standard, which rang there until now, keeps the louder of the two at
-  night (like an alarm if either is; no data on, after the shorter time, repeated the sooner), stored once as a night made here.
-  Everybody else's night was never set.
+  *An update* from a version that didn't store `night.set` never makes a night quieter, and brings nothing back that somebody had
+  turned off. A night that was set (it is on, or its rules aren't the standard) is only marked as set. Of a night never set here:
+  whoever is in the wearer's night at that moment and has something quieter by day than the standard, which rang there until now,
+  keeps the louder of the two at night (like an alarm if either is; no data on, after the shorter time, repeated the sooner),
+  stored once with the rest of the day as a night made here. Everybody else's night was never set. A device that doesn't know yet
+  whether it is in the wearer's night (their settings aren't here, the phone is locked after a restart) waits with it, and
+  until then its rules run as if it was done.
+  *The alert's page by day says it*, in a line under *like an alarm* while night alerts are on, which leads to the alert's page at
+  night (`first-night.json` `says`): **At night too** while the night follows the day here, so whoever takes the alarm off by day
+  sees that the night loses it as well; else what the night has of its own: **At night: like an alarm**, **a notification** or
+  **off**. It is also how a follower whose night an update stored learns that it no longer follows the day.
 - **Showing an alert** (#195; the owner, 2026-11-14: "after some minutes the glucose value is wrong, because it
   always fluctuates … when should the notification be removed? … multiple notifications remove the previous one or
   they stay on?"; scenarios `notifications.txt`). An alert's notification is the episode's, kept true while it is up;
