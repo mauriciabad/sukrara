@@ -21,6 +21,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// The person logged a set change from the unexplained-high question, or turned that question off.
     var logSetChange: (() -> Void)?
     var turnHighCheckOff: (() -> Void)?
+    /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
+    var openRequest: (() -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
     func start(
@@ -129,6 +131,15 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler done: @escaping () -> Void
     ) {
         let info = response.notification.request.content.userInfo
+        if info[SharingNotices.key] != nil {
+            let isOpened = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            nonisolated(unsafe) let done = done
+            Task { @MainActor in
+                if isOpened { openRequest?() }
+                done()
+            }
+            return
+        }
         let answer = Answered(
             action: response.actionIdentifier, side: info[Notifier.sideKey] as? String,
             pump: (info[Notifier.pumpKey] as? String).flatMap(PumpAlertKind.init(rawValue:)),

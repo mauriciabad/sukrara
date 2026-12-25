@@ -402,6 +402,13 @@ nonisolated enum Words {
         case .scan: String(localized: "The Sensor Wasn't Read")
         case .signIn: String(localized: "Not Signed In")
         case .signOut: String(localized: "Still Signed In")
+        case .inviteSomeone: String(localized: "No Invite Yet")
+        case .allow:
+            problem.why == .used
+                ? String(localized: "This Request Is Gone") : String(localized: "Not Allowed Yet")
+        case .dontAllow: String(localized: "Not Answered Yet")
+        case .stopSharing: String(localized: "Still Shared")
+        case .sharing: String(localized: "Not Changed")
         }
     }
 
@@ -409,6 +416,21 @@ nonisolated enum Words {
     static func text(_ problem: Problem) -> String {
         switch (problem.doing, problem.why) {
         case (_, .noLogic): String(localized: "This version of Sukrara can't do it yet.")
+        case (.inviteSomeone, .offline), (.allow, .offline), (.dontAllow, .offline), (.stopSharing, .offline):
+            String(localized: "Sharing is off, and this has to reach the other phone. Turn sharing on first.")
+        case (.inviteSomeone, .notStored):
+            String(
+                localized:
+                    "This iPhone couldn't keep what it needs to share as you, so nobody was invited. Restart the iPhone and try again."
+            )
+        case (.allow, .notStored), (.dontAllow, .notStored), (.stopSharing, .notStored), (.sharing, .notStored):
+            String(localized: "This iPhone couldn't keep the change, so everything is as before. Try again.")
+        case (.allow, .used), (.dontAllow, .used):
+            String(localized: "It was taken back or is too old. Send them a new invite.")
+        case (.allow, .otherCode): String(localized: "That isn't the code on their phone.")
+        case (.inviteSomeone, .notAllowed), (.allow, .notAllowed), (.dontAllow, .notAllowed),
+            (.stopSharing, .notAllowed), (.sharing, .notAllowed):
+            String(localized: "This iPhone doesn't share as you now. Settings › Sharing says why.")
         case (_, .offline): String(localized: "No internet. Connect and try again.")
         case (.picture, _): String(localized: "Choose a picture that shows the whole code.")
         case (.log, .notAllowed), (.undo, .notAllowed):

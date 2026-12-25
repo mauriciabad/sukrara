@@ -5,6 +5,7 @@
     import Foundation
     import SukraraCore
     import SukraraGraph
+    @preconcurrency import UserNotifications
 
     /// `-outside "low"`, with a scene or `-example`: that scene on the widgets and in the Live Activity, through the real
     /// `OutsideTheApp`; the same words in `tmp/next` with a push (`ExampleWake`) change it with the app in the background.
@@ -15,6 +16,22 @@
             guard let words = UserDefaults.standard.string(forKey: "outside") else { return }
             show(words)
             OutsideTheApp.shared.cameToFront()
+        }
+
+        /// `-notifies 5`: who asks in the scene is told by a real notification after that many seconds, and a tap on it
+        /// answers as in the real app.
+        static func notify(_ model: AppModel) async {
+            let seconds = UserDefaults.standard.double(forKey: "notifies")
+            guard seconds > 0 else { return }
+            let center = UNUserNotificationCenter.current()
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            center.delegate = PhoneAlerts.shared
+            let home = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            let notices = SharingNotices(system: IPhoneRings(), paths: SukraraPaths(home: home))
+            try? await Task.sleep(for: .seconds(seconds))
+            model.tellsSharing = { notices.look($0, isShown: $1) }
+            PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
+            if let sharing = model.sharing { notices.look(sharing) }
         }
 
         static func show(_ words: String) {

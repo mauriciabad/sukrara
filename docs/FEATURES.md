@@ -5978,6 +5978,37 @@ Following* (asked first; again only with a new invite): their readings stay unde
 settings hold again. *Your name* → **no page changes it after *Follow***. *Your own other phone* → the same, *Settings From*
 too. *Another version* → home says which side has to update; the notification's *Update* only opens Sukrara.
 
+## Sharing your glucose (iPhone)
+
+Settings › Sharing (`apps/ios/App/Sharing`), for whoever has their own glucose on this iPhone. **The pages only, against a
+made-up engine**: in every build but a debug scene the row stands greyed, *Not in this version yet*, until the engine tells its
+first state (`Fact.sharing`). What it does is [Share with followers](#share-with-followers-wearer), Android's own.
+
+- **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
+  it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
+  sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
+  digits their phone shows too, *Can Add Treatments*, *Allow* or *Don't Allow*. A question that came by itself takes no touch for
+  0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
+- **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, until Sukrara is started again;
+  then the page says that a link already sent still works.
+- **Somebody asks**: a quiet line on home under what rings, the row in Settings, *Waiting for You* in Sharing, and one ordinary
+  notification (`SharingNotices`; not over the page that shows it). It has no *Allow*: on an iPhone that is a touch and hold, the
+  button and Face ID, no shorter than opening the page with the code. A tap opens that page.
+- **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now, followers with what they may do, invites,
+  your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
+  with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
+  follower's page says how to check it together (the time of the last reading).
+- **Not here**: recovery code and restore, another identity, pairing nearby, upload interval, their pictures, past followers.
+
+**States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
+again, close it; it ends by itself after a day; only *Stop Sharing with Everyone* takes it back. *Asks* → *Allow*, *Don't Allow*,
+or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch; inviting and
+*Allow* are greyed with *Turn On Sharing*. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
+page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →
+turn it off there, *Share from This iPhone*. *This iPhone has no glucose of yours* → followers stay, *Source*. *Locked after a
+restart* → by itself. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
+version* → which side has to update.
+
 ## Reading a Libre 3 (iPhone)
 
 FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). **Seen only with a made-up sensor on
