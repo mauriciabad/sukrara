@@ -80,6 +80,20 @@ class LogicProcess(
     /** The end of what it wrote down: no value, name or key is in it. */
     private fun log() = File(dir, "files/diag").walk().filter { it.isFile }.sortedBy { it.lastModified() }.flatMap { it.readLines() }.toList().takeLast(40)
 
+    /** The value that shows is [mgdl] now or in [s] s; it may have come before an answer, which [ask] reads past. */
+    fun shows(
+        mgdl: Int,
+        s: Long = 60,
+    ) {
+        val end = System.nanoTime() + s * 1_000_000_000
+
+        fun now() = got.mapNotNull { it.m as? Glucose }.lastOrNull()?.reading?.mgdl
+        while (now() != mgdl) {
+            check(System.nanoTime() < end) { "${now()} shows, not $mgdl, after $s s; its log: ${log()}" }
+            Thread.sleep(50)
+        }
+    }
+
     fun awaitOrNull(
         s: Long,
         which: (ToWindow) -> Boolean,

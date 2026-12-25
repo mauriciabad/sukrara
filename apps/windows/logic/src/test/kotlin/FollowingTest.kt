@@ -33,7 +33,7 @@ class FollowingTest {
         ready()
         assertNull(ask { Choose(it, "yours", "libreLinkUp", history = history) })
         assertNull(ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
-        await("its own glucose") { it is Glucose && it.reading?.mgdl == OWN }
+        shows(OWN)
     }
 
     private fun LogicProcess.joins(ana: Wearer, same: Boolean? = null) {
@@ -71,7 +71,7 @@ class FollowingTest {
                 val since = p.got.filter { it.at <= link.at }.dropWhile { (it.m as? Sources)?.chosen != chosen("sukrara", "theirs") }.map { it.m }
                 val order = since.filter { it is Sources || it is Readings && it.history != history || it is Glucose || it is Link }.map { it.javaClass.simpleName }.distinct()
                 assertEquals(listOf("Sources", "Readings", "Glucose", "Link"), order)
-                p.await("her glucose", 60) { it is Glucose && it.reading?.mgdl == HERS }
+                p.shows(HERS)
                 val theirs = p.got.map { it.m }.dropWhile { it !in since }.filterIsInstance<Glucose>()
                 assertTrue("${theirs.map { it.reading?.mgdl to it.whose }}", theirs.none { it.whose == "theirs" && it.reading != null && it.reading.mgdl != HERS })
                 Thread.sleep(3_000)
@@ -127,8 +127,8 @@ class FollowingTest {
                 p.ready()
                 p.link("following")
                 assertEquals(chosen("sukrara", "theirs"), p.last<Sources>().chosen)
-                // hers until then are older than the last one here, which stays: the next is the newest
-                val end = System.nanoTime() + 150_000_000_000
+                // the last one here stays, and up to two minutes after it hers are the same measurement (ReadingRank)
+                val end = System.nanoTime() + 260_000_000_000
                 while (p.last<Glucose>().reading?.mgdl != HERS && System.nanoTime() < end) {
                     ana.reads(HERS)
                     Thread.sleep(3_000)
@@ -153,13 +153,13 @@ class FollowingTest {
                 assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
                 assertNull(p.ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
                 assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
-                p.await("the first", 40) { it is Glucose && it.reading?.mgdl == OWN }
+                p.shows(OWN)
                 p.joins(ana, same = true)
                 assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, history = p.history) })
-                p.await("the second", 40) { it is Glucose && it.reading?.mgdl == FakeLibreLinkUp.BEAS }
+                p.shows(FakeLibreLinkUp.BEAS)
                 ana.allow()
                 p.link("following")
-                p.await("her glucose", 60) { it is Glucose && it.reading?.mgdl == HERS }
+                p.shows(HERS)
                 Thread.sleep(2_000)
                 assertEquals(setOf(HERS), p.values())
                 assertEquals(1, p.last<Sources>().kept.size)
@@ -178,7 +178,7 @@ class FollowingTest {
                 p.joins(ana)
                 ana.allow()
                 p.link("following")
-                p.await("her glucose", 60) { it is Glucose && it.reading?.mgdl == HERS }
+                p.shows(HERS)
             }
         }
 

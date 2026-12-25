@@ -188,7 +188,6 @@ class ProcessTest {
         assertEquals(all, values())
     }
 
-    private fun LogicProcess.shows(mgdl: Int) = await("a reading of $mgdl", 40) { it is Glucose && it.reading?.mgdl == mgdl }
 
     /**
      * Two people, each with a history of their own: whoever isn't read is kept, nobody's reading is among another's, and who comes
