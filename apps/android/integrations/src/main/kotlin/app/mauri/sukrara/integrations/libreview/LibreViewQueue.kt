@@ -161,9 +161,15 @@ data class LvUnsent(
     /** The sensor's start (epoch s; 0 = not known) and the wear length it reports: its last values may go up after it is gone. */
     val start: Long = 0,
     val wearMin: Int = 0,
-    /** What was still to go of the sensor before this one: a change of sensors far from the internet leaves no hole. */
+    /**
+     * What was still to go of the sensor before this one, with what was of the one before that: changes of sensors far from
+     * the internet leave no hole.
+     */
     val before: LvUnsent? = null,
-)
+) {
+    /** What the sensors before this one left ([before]), the newest first. */
+    val rests: List<LvUnsent> get() = generateSequence(before) { it.before }.toList()
+}
 
 /**
  * Which glucose of one sensor this phone sends by itself, so that no value is twice in the doctor's history when a sensor
@@ -229,6 +235,9 @@ object LibreViewQueue {
      * (*Send earlier glucose*, a long stall) is still there, and nothing goes up twice.
      */
     const val HISTORY_MIN = 15 * 24 * 60
+
+    /** So many sensors are remembered: the one in use and what is left of the ones before it. */
+    const val SENSORS = 4
 
     /** A current reading older than this isn't sent as current (it arrives as history). */
     const val CURRENT_MAX_AGE_S = 5 * 60L
@@ -406,7 +415,7 @@ object LibreViewQueue {
     ): Long? {
         val current = waits(kept, state, scanned)
         val first = state.sensors.firstOrNull { it.serial == kept.serial }?.scannedS ?: scanned
-        val here = current.filter { it.epochSec + LvOwn.TOLD_S > first } + kept.before?.let { waits(it, state, 0) }.orEmpty()
+        val here = current.filter { it.epochSec + LvOwn.TOLD_S > first } + kept.rests.flatMap { waits(it, state, 0) }
         return here.ifEmpty { current }.minOfOrNull { it.epochSec }
     }
 
@@ -420,7 +429,7 @@ object LibreViewQueue {
         scanned: Long,
     ): Long {
         if (state.glucoseFrom <= 0) return 0
-        val waiting = waits(kept, state, scanned) + kept.before?.let { waits(it, state, 0) }.orEmpty()
+        val waiting = waits(kept, state, scanned) + kept.rests.flatMap { waits(it, state, 0) }
         val newest = waiting.maxOfOrNull { it.epochSec }?.takeIf { it >= state.glucoseFrom } ?: return state.glucoseFrom
         return newest + SLOT_MIN * 60
     }
@@ -448,12 +457,12 @@ object LibreViewQueue {
         val isNew = serial != null && known.none { it.serial == serial }
         return state.copy(
             aloneFrom = minOf(state.aloneFrom, latest),
-            sensors = if (isNew) (listOf(LvSensorState(serial, scannedS = minOf(scanned, nowS))) + known).take(2) else known,
+            sensors = if (isNew) (listOf(LvSensorState(serial, scannedS = minOf(scanned, nowS))) + known).take(SENSORS) else known,
         )
     }
 
     /**
-     * What to keep now that [now] is what the sensor in use has unsent and [kept] what was kept so far: of the sensor
+     * What to keep now that [now] is what the sensor in use has unsent and [kept] what was kept so far: of the sensors
      * before it, what LibreView still lacks of its time here stays too, once its start is known, for as long as a new entry
      * would go up ([WINDOW_S]).
      */
@@ -464,19 +473,20 @@ object LibreViewQueue {
         state: LvState,
         nowS: Long,
     ): LvUnsent {
-        val last = listOfNotNull(kept.takeIf { it.serial.isNotEmpty() }, kept.before).firstOrNull { it.serial != serial }
-        val first = state.sensors.firstOrNull { it.serial == last?.serial }?.scannedS ?: 0
-        return now.copy(
-            before =
-                last
-                    ?.let { l ->
-                        val here = l.history.filter { it.epochSec + LvOwn.TOLD_S > first && it.epochSec > nowS - WINDOW_S }
-                        unsent(l.serial, here, state).copy(start = l.start, wearMin = l.wearMin)
-                    }?.takeIf { it.history.isNotEmpty() && it.start > 0 },
-        )
+        val rests =
+            (listOf(kept) + kept.rests)
+                .filter { it.serial.isNotEmpty() && it.serial != serial }
+                .mapNotNull { l ->
+                    val first = state.sensors.firstOrNull { it.serial == l.serial }?.scannedS ?: 0
+                    val here = l.history.filter { it.epochSec + LvOwn.TOLD_S > first && it.epochSec > nowS - WINDOW_S }
+                    unsent(l.serial, here, state)
+                        .copy(start = l.start, wearMin = l.wearMin)
+                        .takeIf { it.history.isNotEmpty() && it.start > 0 }
+                }
+        return now.copy(before = rests.take(SENSORS - 1).foldRight(null as LvUnsent?) { l, older -> l.copy(before = older) })
     }
 
-    /** The sensors' state after LibreView accepted [s]: the last two sensors, 3 days of life counts each. */
+    /** The sensors' state after LibreView accepted [s]: the last [SENSORS], each one's life counts of [HISTORY_MIN]. */
     fun sentSensor(
         sensors: List<LvSensorState>,
         s: LvSensor,
@@ -493,7 +503,7 @@ object LibreViewQueue {
                 refusals = 0,
                 restAfterMs = 0,
             )
-        return (listOf(updated) + sensors.filter { it.serial != s.serial }).take(2)
+        return (listOf(updated) + sensors.filter { it.serial != s.serial }).take(SENSORS)
     }
 
     /** [serial]'s registration failed again: tried again at [retryAtMs] of the new count (the caller's backoff). */
@@ -504,7 +514,8 @@ object LibreViewQueue {
     ): List<LvSensorState> {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
         val n = old.registerFailures + 1
-        return (listOf(old.copy(registerFailures = n, registerAfterMs = retryAtMs(n))) + sensors.filter { it.serial != serial }).take(2)
+        val failed = old.copy(registerFailures = n, registerAfterMs = retryAtMs(n))
+        return (listOf(failed) + sensors.filter { it.serial != serial }).take(SENSORS)
     }
 
     /**
@@ -519,7 +530,7 @@ object LibreViewQueue {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
         val n = old.refusals + 1
         val again = nowMs + UploadBackoff.ms(n, 15 * 60_000L, 24 * 3600_000L, Random)
-        return (listOf(old.copy(refusals = n, restAfterMs = again)) + sensors.filter { it.serial != serial }).take(2)
+        return (listOf(old.copy(refusals = n, restAfterMs = again)) + sensors.filter { it.serial != serial }).take(SENSORS)
     }
 
     /**
@@ -554,6 +565,6 @@ object LibreViewQueue {
     ): List<LvSensorState> {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
         val others = sensors.filter { it.serial != serial }.map { it.copy(registered = false) }
-        return (listOf(old.copy(registered = true, registerFailures = 0, registerAfterMs = 0)) + others).take(2)
+        return (listOf(old.copy(registered = true, registerFailures = 0, registerAfterMs = 0)) + others).take(SENSORS)
     }
 }

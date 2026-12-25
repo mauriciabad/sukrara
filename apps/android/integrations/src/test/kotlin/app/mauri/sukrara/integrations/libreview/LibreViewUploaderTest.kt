@@ -1198,6 +1198,39 @@ class LibreViewUploaderTest {
             assertEquals(listOf(old or 18_730L, old or 18_735L, LibreViewPayload.histor("3MH000EFGH") or 60L), glucoseRecords())
         }
 
+    @Test
+    fun `two changes of sensor in a row far from the internet lose nothing of either`() =
+        runBlocking {
+            signedInAndOn()
+            measurements = MockResponse().setResponseCode(503)
+            changeOfSensors()
+            uploader.cycle()
+            clock.advance(Duration.ofHours(3))
+            val began = clock.now() - Duration.ofMinutes(80)
+            sensor.value = CurrentSensor("3MH000JKLM", began, began + Duration.ofDays(14), wearMin = 20_160)
+            uploader.hear(LvReadings("3MH000JKLM", null, listOf(LvGlucose(60, 101, clock.now().epochSecond - 1000))))
+
+            uploader = newUploader()
+            uploader.load()
+            measurements = null
+            requests.clear()
+            clock.advance(Duration.ofMinutes(20))
+            repeat(5) { uploader.cycle() }
+            val first = LibreViewPayload.histor("3MH000ABCD")
+            val second = LibreViewPayload.histor("3MH000EFGH")
+            val third = LibreViewPayload.histor("3MH000JKLM")
+            assertEquals(listOf(first or 18_730L, first or 18_735L, second or 60L, third or 60L), glucoseRecords())
+            assertEquals(LvUnsent(), unsent.data.first())
+            assertEquals(
+                "what each sent is remembered",
+                3,
+                store.data
+                    .first()
+                    .sensors
+                    .count { it.sent.isNotEmpty() },
+            )
+        }
+
     /** A phone whose battery died can start months back until it has the network: what waits for the person's word still does. */
     @Test
     fun `a clock far behind for a moment moves no moment that protects from sending twice`() {

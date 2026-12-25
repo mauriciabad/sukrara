@@ -7354,8 +7354,8 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   memory and remembered as sent; history LibreView hasn't got yet is also kept in the typed store `libreview-unsent`
   (what goes up and what waits for *Send earlier glucose*; rewritten when it changes and after each upload), so a restart or
   a process death never loses it: the next cycle sends it. What was still to go of a sensor when the next one begins stays there
-  too, for 30 days, with its start and length, and goes up first (`LvUnsent.before`, `LibreViewQueue.keep`): a change of
-  sensors without internet leaves no hole, and a sensor that is worn again has it back. A sensor before this one that LibreView
+  too, for 30 days, with its start and length, and goes up first (`LvUnsent.before`, `LibreViewQueue.keep`): changes of
+  sensor without internet leave no hole, up to three in a row (the oldest first), and a sensor that is worn again has it back. A sensor before this one that LibreView
   doesn't register holds up nobody: the one in use goes meanwhile, and is registered again after it, since LibreView has one
   sensor in use per account. What LibreView refuses of its rest (`status` ≠ 0) waits by itself too: tried again after 15 min, then
   ever more seldom, down to once a day (`LibreViewQueue.restRefused`), until it goes or its 30 days are over; an entry that went

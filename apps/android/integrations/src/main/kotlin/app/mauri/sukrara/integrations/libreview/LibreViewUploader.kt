@@ -587,9 +587,9 @@ class LibreViewUploader(
             if (!isLoaded) restore(kept)
             val (serial, hist) =
                 synchronized(history) {
-                    // the sensor before this one is in use again: what it still had to send is this one's
-                    kept.before
-                        ?.takeIf { it.serial == bufferSerial }
+                    // a sensor before this one is in use again: what it still had to send is this one's
+                    kept.rests
+                        .firstOrNull { it.serial == bufferSerial }
                         ?.history
                         ?.forEach { if (it.lifeCount !in history) history[it.lifeCount] = it }
                     bufferSerial to history.values.toList()
@@ -1239,12 +1239,14 @@ class LibreViewUploader(
         if (state.glucoseFrom <= 0) return null
         val (serial, cur, hist) =
             synchronized(history) { Triple(bufferSerial, current, history.values.toList()) }
-        // the rest of the sensor before this one goes first; while LibreView doesn't register it or refuses it, this one goes
-        val before = unsent.data.first().before
-        val known = state.sensors.firstOrNull { it.serial == before?.serial }
-        if (before != null && before.serial != serial && nowS * 1000 >= maxOf(known?.registerAfterMs ?: 0L, known?.restAfterMs ?: 0L)) {
+        // the rest of the sensors before this one goes first, the oldest first; while LibreView doesn't register one or refuses
+        // its rest, the next goes
+        val kept = unsent.data.first()
+        for (rest in kept.rests.asReversed()) {
+            val known = state.sensors.firstOrNull { it.serial == rest.serial }
+            if (rest.serial == serial || nowS * 1000 < maxOf(known?.registerAfterMs ?: 0L, known?.restAfterMs ?: 0L)) continue
             LibreViewQueue
-                .sensor(before.serial, before.start, null, before.history, known, LvOwn.of(state, before.serial), nowS, before.wearMin)
+                .sensor(rest.serial, rest.start, null, rest.history, known, LvOwn.of(state, rest.serial), nowS, rest.wearMin)
                 ?.let { return it }
         }
         if (serial == null) return null
