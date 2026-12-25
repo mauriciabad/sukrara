@@ -9,8 +9,7 @@
 name: Checks
 on:
   push:
-    # windows-app has windows-app.yml until it is merged; then this is ["**"] again
-    branches: ["**", "!windows-app", "!windows-walk"]
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
     inputs:
