@@ -49,7 +49,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     case noReadings(WhyFacts.State, canMute: Bool)
     case warmUp(until: Date?)
     /// iOS lets something through no more.
-    case cantRing(notifications: Bool, alarms: Bool)
+    /// `asks`: iOS hasn't asked yet, so the way isn't its Settings.
+    case cantRing(notifications: Bool, alarms: Bool, asks: Bool)
     /// This build has no glucose.
     case noLogic
 
@@ -66,7 +67,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
             return "alert \(kind.side.rawValue) \(relaxed) \(quick)"
         case .treated(let kind, _, _, let undo): return "treated \(kind.side.rawValue) \(undo?.id.uuidString ?? "")"
         case .noReadings(let state, let canMute): return "readings \(state) \(canMute)"
-        case .cantRing(let notifications, _): return "phone \(notifications)"
+        case .cantRing(let notifications, _, _): return "phone \(notifications)"
         case .sideMuted, .muted, .warmUp, .noLogic: return id
         }
     }
@@ -130,8 +131,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         }
 
         let off = (notifications: phone.notifications == .denied, alarms: phone.alarms == .denied)
-        if alerts.rules.on, off.notifications || off.alarms {
-            blocks.append(.cantRing(notifications: off.notifications, alarms: off.alarms))
+        if alerts.rules.on, off.notifications || off.alarms || phone.isUnasked {
+            blocks.append(.cantRing(notifications: off.notifications, alarms: off.alarms, asks: phone.isUnasked))
         }
         return blocks
     }

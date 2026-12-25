@@ -5526,6 +5526,26 @@
           }
         }
       }
+    },
+    "iPhone still has to ask you whether they may." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone aún tiene que preguntarte si pueden."
+          }
+        }
+      }
+    },
+    "Let Alerts Reach You" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar que te lleguen las alertas"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
