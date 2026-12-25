@@ -1,0 +1,13 @@
+• Sensor ended, a new alert: it rings when the readings stop after the sensor's end. A sensor that goes on past its end says so.
+• Night alerts: a Low set Like an alarm only for the night now rings like one, and the night follows you to another time zone.
+• Following someone with Their settings: an alert of theirs that is over no longer rings when Mute All Alerts ends. If it still lasts, it rings.
+• No data also rings when your source never answers. After a sleep, your Mac asks the source first.
+• Dexcom Share as a source, for your glucose or someone else's. Nobody has tested it with a real Dexcom yet: tell us how it goes.
+• Sukrara opens again by itself after a crash, and says since when it was closed.
+• On a Mac that shows someone else's alerts, a high that is already falling back into range no longer asks for insulin (with a sensor that sends a reading every minute).
+• Already logged by the pen? names every dose that yours could be. Cancel saves nothing, and Return cancels. What you typed stays.
+• When a clock changes, your insulin and carbs still count from when you took them.
+• Nightscout at a new address: Same Person works, and what you corrected or deleted there stays so.
+• Medtrum EasyView: each person's pump keeps its own history. Answering Someone Else's no longer deletes it.
+• Each person's history is kept apart, and two sensors in Juggluco no longer mix in one line.
+• Send Test Alert says why you don't hear it.

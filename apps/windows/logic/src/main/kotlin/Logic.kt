@@ -568,6 +568,7 @@ class Logic(
         hub.start()
         pumpHub.start()
         hub.awaitInputs()
+        hub.setName(SourceKind.LibreLinkUp, libreLinkUp.personName.first())
         hub.setService(ServiceState.Running)
         step("alerts")
         alerts.observe(
@@ -585,6 +586,8 @@ class Logic(
         following.start()
         scope.keep("leaves") { follower.leaves?.resume() }
         easyView.start(scope)
+        // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
+        scope.keep("source name") { libreLinkUp.personName.collect { hub.setName(SourceKind.LibreLinkUp, it) } }
         scope.keep("source", vital = true) {
             combine(reading, asks) { _, n -> n }.collectLatest { n ->
                 // as they are now: the two flows may bring what was asked before what it changed
@@ -696,7 +699,11 @@ class Logic(
             people.update { it.copy(follow = it.follow?.copy(mixed = mixed)) }
         }
         // whose readings are here now, in its own words: what it would delete for another is kept apart already
-        if (whom?.kind == SourceKind.LibreLinkUp) lluState.update { if (it.held == whom.id) it else it.copy(held = whom.id) }
+        if (whom?.kind == SourceKind.LibreLinkUp) {
+            lluState.update { if (it.held == whom.id) it else it.copy(held = whom.id) }
+            // before the states go out: never one person's glucose under another's name
+            hub.setName(SourceKind.LibreLinkUp, nameOf(whom))
+        }
     }
 
     /** [w], whose history is here, is still who [r] says is read. */

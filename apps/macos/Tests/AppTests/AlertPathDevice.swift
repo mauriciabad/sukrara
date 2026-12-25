@@ -80,6 +80,7 @@ final class AlertPathDevice: ScenarioDevice {
         self.settings = settings
         clock = FakeClock(now, steady: true)
         post.shade = shade
+        post.mirrors = role == .mirroring
         open()
     }
 
@@ -97,7 +98,10 @@ final class AlertPathDevice: ScenarioDevice {
             wearersOwn: role == .wearer)
         answers = AlertAnswers(alerts: { [weak self] in self?.alerts })
         guard role != .wearer else { return }
+        // in the order of `AppModel.apply`: the source that is read, whose it is, and the log before it mirrors
+        if started { start() }
         alerts.setFollowsSomeoneElse(true)
+        alerts.treatments(treatments)
         alerts.setMirroring(role == .mirroring)
         alerts.setPumpFollowing(true)
     }
@@ -380,6 +384,8 @@ final class AlertPathDevice: ScenarioDevice {
         var saw: [ScenarioSaw] = []
         /// Sukrara is opening: what was up is shown again.
         var opening = false
+        /// The alerts are the wearer's.
+        var mirrors = false
         /// The alert last posted per group, until it is taken away.
         private(set) var up: [AlertGroup: AlertFiring] = [:]
         private(set) var rangAt: [AlertGroup: TimeInterval] = [:]
@@ -397,6 +403,7 @@ final class AlertPathDevice: ScenarioDevice {
             if content.title != title { wrong("\(title) says \(content.title)") }
             let rings = content.interruptionLevel != .passive
             if rings != sound || rings != (content.sound != nil) { wrong("\(title): rang \(rings), decided \(sound)") }
+            let was = up[group]
             up[group] = f
             defer { known.insert(f.id) }
             if rings {
@@ -405,9 +412,11 @@ final class AlertPathDevice: ScenarioDevice {
                     .rang(
                         f.kind, id: f.id, treated: f.treated, escalated: escalated,
                         how: content.interruptionLevel == .timeSensitive ? .alarm : .notification))
-            } else if opening {
+            } else if opening || (was == nil && known.contains(f.id)) {
+                // after a start, or once a glucose confirmed what the start had taken away
                 saw.append(.resumed(f.kind, id: f.id))
-            } else if !known.contains(f.id) {
+            } else if !known.contains(f.id), !(mirrors && was?.kind == f.kind) {
+                // (what is up takes the glucose of now, or looks late, as the wearer's newest: maybe a repeat that was skipped here)
                 saw.append(.shown(f.kind, id: f.id, treated: f.treated))
             }
         }
