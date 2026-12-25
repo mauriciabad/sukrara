@@ -127,7 +127,7 @@ suspend fun LanPerson.whose(
     val all = page.sensors + then.sensors
     // read by a Juggluco that didn't name them: its readings are the ones here
     val theirs = all.any { it in sensors } || (sensors.isEmpty() && same(then))
-    return if (theirs || all.isNotEmpty()) LanWhose.Theirs(all) else LanWhose.Another(all) // BROKEN ON PURPOSE
+    return if (theirs) LanWhose.Theirs(all) else LanWhose.Another(all)
 }
 
 /**
