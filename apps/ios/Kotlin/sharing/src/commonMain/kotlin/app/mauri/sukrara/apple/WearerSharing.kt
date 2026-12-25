@@ -49,6 +49,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.security.SecureRandom
 import java.time.Instant
+import java.time.ZoneId
 import kotlin.concurrent.Volatile
 
 /**
@@ -114,6 +115,8 @@ class WearerSharing(
             SwiftLog(log) { history.value },
             object : Clock {
                 override fun now(): Instant = Instant.now()
+
+                override val zone: ZoneId get() = ZoneId.systemDefault()
             },
             Dispatchers.Default,
             settings = MirroredSettingsSource { settings.filterNotNull() },
