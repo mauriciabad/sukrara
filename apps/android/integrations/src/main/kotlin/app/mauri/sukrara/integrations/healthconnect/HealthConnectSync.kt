@@ -287,6 +287,8 @@ class HealthConnectSync(
         val now = clock.now()
         // looked at while backing off too: only the newest readings' values are remembered
         val recent = readings.range(now - RECHECK, now + MAX_AHEAD)
+        // asked after each read: a pass settles for a moment first, and what is stored may be another person's by now (#402)
+        if (role.first()?.owner != true) return
         owed += corrections.of(recent).map { it.t.epochSecond / 60 }
         if (owed.isNotEmpty()) {
             // looked for in the whole history until it is in: Health Connect may refuse it for longer than [RECHECK]
@@ -300,6 +302,7 @@ class HealthConnectSync(
         // looks at all of it; then at the last day, where a reconnect's backfill lands: only minutes not written yet
         // go in (a new reading, or a gap the sensor filled)
         val all = if (st.backfillDone) recent else readings.range(now - BACKFILL, now + MAX_AHEAD)
+        if (role.first()?.owner != true) return
         val version = maxOf(now.toEpochMilli(), st.version + 1)
         val rows =
             qualifying(all, now)

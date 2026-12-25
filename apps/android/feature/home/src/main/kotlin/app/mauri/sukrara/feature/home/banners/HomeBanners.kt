@@ -40,6 +40,13 @@ enum class BannerKind(val safety: Boolean) {
     MonitoringStopped(safety = true),
 
     /**
+     * After a change of whose glucose the person's before can't be deleted ([HomeEnvironment.changeUnfinished], #402): until it is,
+     * followers and uploads get nothing, and someone may be counting on them. It says more than [NotSaving], which a full phone shows
+     * too, with the same way out. It goes by itself once the history is gone (it is tried again every couple of minutes).
+     */
+    EarlierHistory(safety = true),
+
+    /**
      * Nothing new is being saved ([HomeEnvironment.unsaved], #315): the phone's storage is full, or it fails. Readings and
      * alarms go on from memory; what isn't saved is gone at the next restart. *Free up space* opens Android's page; it
      * goes by itself once Sukrara can save again (it tries every few seconds, and what waited is saved then). Above the
@@ -250,6 +257,8 @@ data class HomeEnvironment(
     val choosePump: PumpTip? = null,
     /** What keeps Sukrara from saving on this phone now; null = everything is saved. */
     val unsaved: StorageTrouble? = null,
+    /** The history of the person before a change of whose glucose couldn't be deleted yet: nothing is shared or uploaded. */
+    val changeUnfinished: Boolean = false,
     /** The last crash, if it was lately and Sukrara works again; null = none. */
     val crash: CrashNews? = null,
     /** When Sukrara was first installed on this phone (the guide tip waits [GUIDE_AFTER]); null = not known. */
@@ -486,6 +495,10 @@ object HomeBanners {
 
                     BannerKind.AlertsUnreliable -> {
                         readiness?.ready == false
+                    }
+
+                    BannerKind.EarlierHistory -> {
+                        env.changeUnfinished
                     }
 
                     BannerKind.NotSaving -> {
