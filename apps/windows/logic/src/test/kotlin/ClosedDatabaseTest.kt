@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -30,17 +31,18 @@ class ClosedDatabaseTest {
             c.execSQL("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 5000) INSERT INTO made_up SELECT x, x % 300, 'a word' || x FROM n")
         }
         val told = ConcurrentLinkedQueue<String>()
-        var rows = 0L
+        val rows = AtomicLong()
         repeat(150) { round ->
-            val c = driver.open(file)
+            // as Room has them: a connection for each reader
+            val connections = List(3) { driver.open(file) }
             val readers =
-                List(3) {
+                connections.map { c ->
                     thread {
                         try {
                             while (true) {
                                 c.prepare("SELECT t, mgdl, said FROM made_up WHERE t > ?").use { s ->
                                     s.bindLong(1, 2_500)
-                                    while (s.step()) if (s.getText(2).isNotEmpty() && s.getLong(1) >= 0) rows++
+                                    while (s.step()) if (s.getText(2).isNotEmpty() && s.getLong(1) >= 0) rows.incrementAndGet()
                                 }
                             }
                         } catch (e: SQLiteException) {
@@ -49,14 +51,16 @@ class ClosedDatabaseTest {
                     }
                 }
             Thread.sleep(round % 12L)
-            c.close()
+            connections.forEach { it.close() }
             readers.forEach { it.join(20_000) }
             assertTrue("a reader goes on after the close", readers.none { it.isAlive })
             // closed is closed, and once more is nothing
-            c.close()
-            assertThrows(SQLiteException::class.java) { c.prepare("SELECT 1") }
+            for (c in connections) {
+                c.close()
+                assertThrows(SQLiteException::class.java) { c.prepare("SELECT 1") }
+            }
         }
-        assertTrue("nobody read anything", rows > 0)
+        assertTrue("nobody read anything", rows.get() > 0)
         assertEquals("told so, each of them", setOf("Error code: 21, message: the database is closed"), told.toSet())
         assertEquals(450, told.size)
     }
