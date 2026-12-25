@@ -20,6 +20,8 @@ struct TakesFiles: ViewModifier {
             .onAppear { model.fileDesk?.places.append(place) }
             .onDisappear { model.fileDesk?.places.removeAll { $0 == place } }
             .task(id: wanted?.id) {
+                // another file took its place, or an alert came: that sheet goes at once
+                if shown?.id != wanted?.id { shown = nil }
                 // SwiftUI forgets a sheet that comes while one of iOS's own is up (to share, to choose a file, a
                 // question)
                 while wanted != nil, Self.sheetsUp >= model.fileDesk?.places.count ?? 0 {
@@ -209,7 +211,9 @@ private struct ImportPage: View {
             if let quieter = quieter(found) {
                 Section {
                     Label {
-                        Text(verbatim: quieter)
+                        // which alert it is about: the line alone doesn't say it
+                        if let title = quieter.title { Text(verbatim: title).fontWeight(.semibold) }
+                        Text(verbatim: quieter.text)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.low)
                     }
@@ -245,11 +249,15 @@ private struct ImportPage: View {
     }
 
     /// What gets so much quieter that Settings would ask first. Not while the alerts are by somebody else's settings.
-    private func quieter(_ found: SettingsFile.Found) -> String? {
+    private func quieter(_ found: SettingsFile.Found) -> (title: String?, text: String)? {
         let new = found.settings.alerts
         guard found.hasAlerts, !model.alerts.mirroring else { return nil }
-        guard new.on else { return String(localized: "In this file the alerts are off: this iPhone won't ring.") }
-        return model.alerts.rules.quieter(new, alarmsAllowed: model.phone.alarms != .denied).map { Words.text($0, new) }
+        guard new.on else {
+            return (nil, String(localized: "In this file the alerts are off: this iPhone won't ring."))
+        }
+        return model.alerts.rules.quieter(new, alarmsAllowed: model.phone.alarms != .denied).map {
+            (Words.title($0), Words.text($0, new))
+        }
     }
 
     /// An alert as in the file, and how it is now where that is something else.
