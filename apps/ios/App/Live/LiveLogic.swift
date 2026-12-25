@@ -244,15 +244,18 @@ final class LiveLogic: Logic {
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         readings.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
         await keepEarlier()
-        // whose it is, their settings and their log come before anything that may ring (#395)
+        // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
+        // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
+        alerts.sourceStarted(id)
         applyPerson()
         applyLog()
         applySettings()
-        alerts.sourceStarted(id)
         applySensor()
-        // from before the app was opened: no data counts from it, nothing rings about it
         if let newest = readings.newest {
-            alerts.reading(newest, stale: readings.graph.last?.stale, answered: false)
+            // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
+            // source's, is from before the app was opened: no data counts from it, nothing rings about it
+            let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
+            alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
         }
     }
 

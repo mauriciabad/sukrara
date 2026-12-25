@@ -139,8 +139,8 @@ import Testing
     }
 
     /// iOS gives a sleeping app some seconds now and then: each source brings what is new within them.
-    @Test(arguments: [SourceKind.libreLinkUp, .dexcomShare, .nightscout])
-    func oneWakeInTheBackgroundBringsWhatIsNew(_ kind: SourceKind) async throws {
+    @Test(arguments: [PhoneModel.SourceKind.libreLinkUp, .dexcomShare, .nightscout])
+    func oneWakeInTheBackgroundBringsWhatIsNew(_ kind: PhoneModel.SourceKind) async throws {
         let servers = MadeUpServers()
         let server: MadeUpServers.Server =
             switch kind {
