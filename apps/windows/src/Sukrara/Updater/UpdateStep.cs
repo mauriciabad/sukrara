@@ -37,6 +37,6 @@ abstract record UpdateStep
     public sealed record NotInPlace(string Version) : UpdateStep;
 
     /// <summary>It is at work: a check can't begin.</summary>
-    public bool IsBusy => 
+    public bool IsBusy =>
         this is Checking or Downloading or Preparing or Held or Restarting or Leaving or InTheStore { Alerting: true };
 }
