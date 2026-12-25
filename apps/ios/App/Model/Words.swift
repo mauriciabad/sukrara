@@ -209,85 +209,136 @@ nonisolated enum Words {
 
     // MARK: asked before it gets quieter
 
-    static func title(_ asked: Quieter) -> String {
-        switch asked {
-        case .allOff: String(localized: "Turn off all alerts?")
-        case .off(.noData, atNight: false): String(localized: "Turn off the no readings alert?")
-        case .off(.noData, atNight: true): String(localized: "Turn off the no readings alert at night?")
-        case .off: String(localized: "Turn off the very low alert?")
-        case .noAlarm(.noData, atNight: false): String(localized: "Stop the no readings alarm?")
-        case .noAlarm(.noData, atNight: true): String(localized: "Stop the no readings alarm at night?")
-        case .noAlarm(_, atNight: false): String(localized: "Stop the very low alarm?")
-        case .noAlarm(_, atNight: true): String(localized: "Stop the very low alarm at night?")
-        case .noSound: String(localized: "No sound for a very low?")
-        case .nightOff: String(localized: "Turn off Night Alerts?")
+    /// `rules`: as they would be.
+    static func title(_ asked: AlertsDraft.Asked, _ rules: AlertSettings) -> String {
+        switch asked.by {
+        case .alerts: String(localized: "Turn off all alerts?")
+        case .alert(.noData, atNight: false): String(localized: "Turn off the no readings alert?")
+        case .alert(.noData, atNight: true): String(localized: "Turn off the no readings alert at night?")
+        case .alert: String(localized: "Turn off the very low alert?")
+        case .alarm(.noData, atNight: false): String(localized: "Stop the no readings alarm?")
+        case .alarm(.noData, atNight: true): String(localized: "Stop the no readings alarm at night?")
+        case .alarm(_, atNight: false): String(localized: "Stop the very low alarm?")
+        case .alarm(_, atNight: true): String(localized: "Stop the very low alarm at night?")
+        case .sound:
+            switch Set(asked.what.losses.map(\.kind)) {
+            case [.noData]: String(localized: "No sound for the no readings alert?")
+            case [.veryLow]: String(localized: "No sound for a very low?")
+            default: String(localized: "No sound for a very low and no readings?")
+            }
+        case .night:
+            rules.night.on ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
+        case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
+        case .source, nil: String(localized: "Make alerts quieter?")
         }
     }
 
-    /// What happens then. `rules`: as they would be.
-    static func text(_ asked: Quieter, _ rules: AlertSettings) -> String {
-        // at night a rule of its own goes on being louder
-        func isDayOnly(_ kind: AlertKind) -> Bool {
-            rules.reach(kind, atNight: true, alarmsAllowed: true)
-                > rules.reach(kind, atNight: false, alarmsAllowed: true)
+    /// What happens then.
+    static func text(_ asked: AlertsDraft.Asked) -> String {
+        if asked.what.allOff {
+            return String(
+                localized: "No low, high or no readings alert will sound until you turn alerts on again here.")
         }
-        return switch asked {
-        case .allOff:
-            String(localized: "No low, high or no readings alert will sound until you turn alerts on again here.")
-        case .off(.noData, atNight: true):
+        let losses = asked.what.losses
+        // the title says which alert
+        if case .alarm(let kind, _) = asked.by, losses.count == 1, losses[0].kind == kind,
+            losses[0].to == .notification,
+            let text = asNotification(losses[0].when)
+        {
+            return text
+        }
+        // two that get the same are one sentence
+        var said: [(kinds: [AlertKind], loss: Quieter.Loss)] = []
+        for loss in losses {
+            if let i = said.firstIndex(where: { $0.loss.when == loss.when && $0.loss.to == loss.to }) {
+                said[i].kinds.append(loss.kind)
+            } else {
+                said.append(([loss.kind], loss))
+            }
+        }
+        return said.map { text($0.kinds, $0.loss.when, $0.loss.to) }.joined(separator: " ")
+    }
+
+    private static func asNotification(_ when: Quieter.When) -> String? {
+        switch when {
+        case .always:
+            String(
+                localized: "It will come as a notification: it sounds once, and silent mode or Focus keeps it quiet.")
+        case .day:
             String(
                 localized:
-                    "At night nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems).")
-        case .off(.noData, atNight: false):
-            isDayOnly(.noData)
-                ? String(
-                    localized:
-                        "By day nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)."
-                )
-                : String(
-                    localized:
-                        "Nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems).")
-        case .off:
-            isDayOnly(.veryLow)
-                ? String(
-                    localized:
-                        "By day nothing will alert you when your glucose goes very low. The low alert, if on, still sounds."
-                )
-                : String(
-                    localized:
-                        "Nothing will alert you when your glucose goes very low. The low alert, if on, still sounds.")
-        case .noAlarm(_, atNight: true):
+                    "By day it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet."
+            )
+        case .night:
             String(
                 localized:
                     "At night it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet.")
-        case .noAlarm(let kind, atNight: false):
-            isDayOnly(kind)
+        case .hours: nil
+        }
+    }
+
+    private static func text(_ kinds: [AlertKind], _ when: Quieter.When, _ to: Reach) -> String {
+        let hours =
+            switch when {
+            case .always: String(localized: "By day and at night")
+            case .day: String(localized: "By day")
+            case .night: String(localized: "At night")
+            case .hours(let from, let to):
+                String(localized: "From \(Words.time(ofDay: from)) to \(Words.time(ofDay: to))")
+            }
+        return switch (kinds, to) {
+        case ([.veryLow], .off):
+            when == .always
                 ? String(
                     localized:
-                        "By day it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet."
-                )
+                        "Nothing will alert you when your glucose goes very low. The low alert, if on, still sounds.")
                 : String(
                     localized:
-                        "It will come as a notification: it sounds once, and silent mode or Focus keeps it quiet.")
-        case .noSound(byPack: false):
-            String(localized: "A very low will make no sound, by day or at night: you only see it.")
-        case .noSound(byPack: true):
+                        "\(hours) nothing will alert you when your glucose goes very low. The low alert, if on, still sounds."
+                )
+        case ([.noData], .off):
+            when == .always
+                ? String(
+                    localized:
+                        "Nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems).")
+                : String(
+                    localized:
+                        "\(hours) nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)."
+                )
+        case (_, .off):
+            String(
+                localized: "\(hours) nothing will alert you when your glucose goes very low or readings stop arriving.")
+        case ([.veryLow], .silent):
+            String(localized: "\(hours) a very low will make no sound: you only see it.")
+        case ([.noData], .silent):
+            String(localized: "\(hours) the no readings alert will make no sound: you only see it.")
+        case (_, .silent):
+            String(localized: "\(hours) a very low and no readings will make no sound: you only see them.")
+        case ([.veryLow], _):
             String(
                 localized:
-                    "The pack is also the sound of a very low: it will make none, by day or at night, and you only see it."
+                    "\(hours) a very low will come as a notification: it sounds once, and silent mode or Focus keeps it quiet."
             )
-        case .nightOff(.off):
-            String(localized: "At night nothing will alert you either when your glucose goes very low.")
-        case .nightOff:
+        case ([.noData], _):
             String(
                 localized:
-                    "At night a very low will come as by day, as a notification: it sounds once, and silent mode or Focus keeps it quiet."
+                    "\(hours) the no readings alert will come as a notification: it sounds once, and silent mode or Focus keeps it quiet."
+            )
+        default:
+            String(
+                localized:
+                    "\(hours) a very low and no readings will come as notifications: they sound once, and silent mode or Focus keeps them quiet."
             )
         }
     }
 
-    static func button(_ asked: Quieter) -> String {
-        if case .noSound = asked { String(localized: "No Sound") } else { String(localized: "Turn Off") }
+    static func button(_ asked: AlertsDraft.Asked, _ rules: AlertSettings) -> String {
+        switch asked.by {
+        case .sound: String(localized: "No Sound")
+        case .night where rules.night.on: String(localized: "Turn On")
+        case .alerts, .night, .alert, .alarm: String(localized: "Turn Off")
+        case .source, .nightStart, .nightEnd, nil: String(localized: "Change")
+        }
     }
 
     // MARK: Automatic mute

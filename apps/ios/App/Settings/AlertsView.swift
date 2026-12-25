@@ -25,15 +25,16 @@ private struct AlertsList: View {
     var body: some View {
         List {
             Section {
-                Toggle("Alerts", isOn: $draft.rules.on).asksFirst(draft) { $0 == .allOff }
+                Toggle("Alerts", isOn: draft.rules(by: .alerts).on).asksFirst(draft, at: .alerts)
             }
             // only another Sukrara sends its settings: somebody's account has none
             if model.source.isLinked {
                 Section {
-                    Picker("Settings From", selection: $draft.rules.source) {
+                    Picker("Settings From", selection: draft.rules(by: .source).source) {
                         Text(verbatim: Words.sentence(model.followed)).tag(AlertSource.wearer)
                         Text("This iPhone").tag(AlertSource.own)
                     }
+                    .asksFirst(draft, at: .source)
                 } footer: {
                     Text("Which levels and repeats this iPhone alerts with. Sounds are always its own.")
                 }
@@ -66,7 +67,7 @@ private struct AlertsList: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: AlertKind.self) { AlertView(kind: $0, draft: draft) }
         .alertsPages(draft)
-        .problemAlert($draft.problem)
+        .changesAlerts(draft)
     }
 }
 

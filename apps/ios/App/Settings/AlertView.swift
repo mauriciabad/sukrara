@@ -24,7 +24,8 @@ struct AlertView: View {
         let nightOff = allOff ?? Greyed.unless(!isNight || draft.rules.night.on, "Needs Night Alerts on")
         // the one alert that is never off at night
         let always = Greyed.unless(!isNight || kind != .veryLow, "Always on at night")
-        let rule = isNight ? $draft.rules.night[kind] : $draft.rules[kind]
+        let rule = rule($draft.rules)
+        let (switched, alarm) = (AlertControl.alert(kind, atNight: isNight), AlertControl.alarm(kind, atNight: isNight))
         let off = nightOff ?? Greyed.bySwitch(rule.wrappedValue.on)
         let sound = Greyed.unless(draft.rules.soundPack(for: kind) != "none", "Needs a sound")
         let alarms = Greyed.unless(
@@ -34,8 +35,8 @@ struct AlertView: View {
             })
         Form {
             Section {
-                Toggle(isOn: rule.on) { Text(verbatim: Words.alert(kind)) }
-                    .asksFirst(draft) { $0 == .off(kind, atNight: isNight) }
+                Toggle(isOn: self.rule(draft.rules(by: switched)).on) { Text(verbatim: Words.alert(kind)) }
+                    .asksFirst(draft, at: switched)
                     .greyed(nightOff ?? always ?? theirs)
             } footer: {
                 if let why = nightOff ?? always ?? theirs {
@@ -52,11 +53,11 @@ struct AlertView: View {
                 kind: kind, unit: model.look.unit, room: draft.rules.room(kind, atNight: isNight),
                 level: rule.threshold, greyed: nightOff ?? theirs ?? off)
             Section {
-                Toggle(isOn: rule.alarm) {
+                Toggle(isOn: self.rule(draft.rules(by: alarm)).alarm) {
                     Text("Ring Like an Alarm")
                     Text("In silent mode and Focus too")
                 }
-                .asksFirst(draft) { $0 == .noAlarm(kind, atNight: isNight) }
+                .asksFirst(draft, at: alarm)
                 .greyed(off ?? sound ?? alarms)
                 Picker("Repeat", selection: rule.repeatMin) {
                     ForEach(repeats(rule.wrappedValue.repeatMin), id: \.self) { minutes in
@@ -84,7 +85,11 @@ struct AlertView: View {
         }
         .navigationTitle(Text(verbatim: isNight ? Words.alertAtNight(kind) : Words.alert(kind)))
         .navigationBarTitleDisplayMode(.inline)
-        .problemAlert($draft.problem)
+        .changesAlerts(draft)
+    }
+
+    private func rule(_ rules: Binding<AlertSettings>) -> Binding<AlertRule> {
+        isNight ? rules.night[kind] : rules[kind]
     }
 
     /// The night has a rule of its own for this alert: which, and the way there.

@@ -262,6 +262,8 @@ final class AppModel {
     func repeatAsUsual(_ side: AlertSide) async -> Problem? { problem(.repeating, await logic.repeatAsUsual(side)) }
     func muteAll(_ mute: MuteAll) async -> Problem? { problem(.mute, await logic.muteAll(mute)) }
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
+    /// The rules this iPhone would alert by with `alerts` set.
+    func inForce(_ alerts: AlertSettings) -> AlertSettings { logic.inForce(alerts) }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {

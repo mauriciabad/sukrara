@@ -23,17 +23,26 @@ struct NightAlertsView: View {
                     isOn: Binding {
                         night.on
                     } set: {
-                        draft.rules.turnNight(on: $0)
+                        var rules = draft.rules
+                        rules.turnNight(on: $0)
+                        draft.change(to: rules, by: .night)
                     }
                 ) {
                     Text("Night Alerts")
                     if let until = model.alerts.nightUntil { Text("On now · until \(Clock.time(until))") }
                 }
-                .asksFirst(draft) { if case .nightOff = $0 { true } else { false } }
+                .asksFirst(draft, at: .night)
                 .greyed(allOff ?? theirs)
                 TimeRow(
-                    title: "Starts", minute: $draft.rules.night.from, greyed: allOff ?? theirs ?? .bySwitch(night.on))
-                TimeRow(title: "Ends", minute: $draft.rules.night.to, greyed: allOff ?? theirs ?? .bySwitch(night.on))
+                    title: "Starts", minute: draft.rules(by: .nightStart).night.from,
+                    greyed: allOff ?? theirs ?? .bySwitch(night.on)
+                )
+                .asksFirst(draft, at: .nightStart)
+                TimeRow(
+                    title: "Ends", minute: draft.rules(by: .nightEnd).night.to,
+                    greyed: allOff ?? theirs ?? .bySwitch(night.on)
+                )
+                .asksFirst(draft, at: .nightEnd)
             } footer: {
                 if let why = allOff ?? theirs {
                     Text(why.reason)
@@ -79,7 +88,7 @@ struct NightAlertsView: View {
         }
         .navigationTitle("Night Alerts")
         .navigationBarTitleDisplayMode(.inline)
-        .problemAlert($draft.problem)
+        .changesAlerts(draft)
     }
 
     /// An alert should ring like an alarm at night, and iOS lets none.
