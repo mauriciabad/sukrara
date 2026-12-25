@@ -23,7 +23,7 @@ struct CardChart: AXChartDescriptorRepresentable {
     }
 
     private var start: TimeInterval {
-        data.now - (GlucoseCard.chartSpan(surface: .test, config: look.config) ?? 12 * 3600)
+        data.now - (GlucoseCard.chartSpan(surface: .appPanel, config: look.config) ?? 12 * 3600)
     }
 
     private var points: [GraphReading] {

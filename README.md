@@ -370,7 +370,7 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 
 Downloads are on [GitHub releases](https://github.com/mauriciabad/sukrara/releases); Android also on
 [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara). What Sukrara keeps and what it
-sends where: the [privacy policy](https://sukrara.mauri.app/privacy).
+sends where: the [privacy policy](https://sukrara.mauri.app/privacy). Sukrara for iPhone is in development.
 
 Android comes in two versions, the same app with the same key (installs over each other, keeping the data): the
 **GitHub version** (GitHub releases, Obtainium), which **can update itself once you turn it on** (opt-in, so the
@@ -426,6 +426,7 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
 ```
 apps/
   android/       Sukrara for Android (Kotlin, Compose; Gradle root)               → apps/android/README.md
+  ios/           Sukrara for iPhone (Swift 6, SwiftUI), in development: nobody can install it yet
   macos/         Sukrara for Mac (Swift 6, SwiftPM; menu bar app + widget)         → apps/macos/README.md
   garmin/        Sukrara on Garmin (Monkey C, Connect IQ): the faces, the app, the field → apps/garmin/README.md
 contracts/       what every app agrees on: alert rules + scenarios, card fixtures, settings schema, protocol,
@@ -454,6 +455,7 @@ the rules in [CLAUDE.md](CLAUDE.md); the design in [docs/ARCHITECTURE.md](docs/A
 | Android: one module's tests | `cd apps/android && ./gradlew :core:alerts:test` |
 | Android: debug APK (GitHub build; `assemblePlayDebug` for the Google Play build) | `cd apps/android && ./gradlew :app:assembleFullDebug` |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
+| iPhone: tests (no simulator) | `cd apps/ios && swift test`, `cd apps/ios/Sensor && swift test` ([docs/DEVELOPMENT.md › iPhone](docs/DEVELOPMENT.md#iphone)) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview / what CI runs | `cd website && npm run dev` / `npm run build && npm run check` |
 | Mac: app bundle with the widget | `cd apps/macos && Bundle/bundle.sh` (`--unsigned` without the signing identity; the provisioning profiles in `~/.apple-dev/profiles` are used when there, `--no-profile` skips them) |
@@ -479,6 +481,7 @@ respective owners. Sukrara is an independent project, not affiliated with them.
   and is never committed here.
 - The direct-sensor code also compiles [Juggluco](https://github.com/j-kaltes/Juggluco)'s GPLv3 sources, which are
   fetched separately and not included in this repo.
+- The iPhone app reads the Libre 3 with [RoundWhiteDiscKit](https://github.com/airedev326/RoundWhiteDiscKit) (MIT).
 
 ## License
 

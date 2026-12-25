@@ -1,5 +1,5 @@
 {
-  "about": "Every place that shows the glucose card or its value, per platform: THE registry behind 'One graph everywhere' (CLAUDE.md) and the freshness steps. A 'card' surface draws card pixels only through the renderer (GlucoseCard.draw / GlucoseCard.image) and chooses only its size, its place's settings and the parts; a 'glyph' surface (text, icons and words the system lays out) takes the value, the trend mark and the freshness steps from GlucoseCard.face (a GlucoseLook) and never formats a glucose value itself. tools/check: card-surface (a file that calls the renderer must be a registered file of the surface it names; every surface is rendered by the tests), card-api (outside 'owners' only the 'api' members of the renderer's namespaces: every painter, found automatically, and the 'api' keys), card-text (no surface formats a glucose value itself; '// card-ok: <why>' marks a line that must). CardLayoutTest (Android) and -graphselftest (Mac) render ../layout/scenes.json through each surface's real entry path at its sizes and check ../layout/rules.json; FreshnessFixtureTest and -graphselftest run the card and every glyph surface through ../freshness/freshness.json's steps. Sizes are dp / pt of the surface's own box (see each surface's 'size'). A card surface draws its value through the renderer too (one of the parts all / header / value) unless its entry has 'no_value' with the reason (CardLayoutTest, -graphselftest). Paths are the apps' (apps/android, apps/macos); 'owners', 'sources' and 'tests' are globs. A named file that doesn't exist is a 'pending file' NOTE while tools/check/strict is absent, and fails once it exists.",
+  "about": "Every place that shows the glucose card or its value, per platform: THE registry behind 'One graph everywhere' (CLAUDE.md) and the freshness steps. A 'card' surface draws card pixels only through the renderer (GlucoseCard.draw / GlucoseCard.image) and chooses only its size, its place's settings and the parts; a 'glyph' surface (text, icons and words the system lays out) takes the value, the trend mark and the freshness steps from GlucoseCard.face (a GlucoseLook) and never formats a glucose value itself. tools/check: card-surface (a file that calls the renderer must be a registered file of the surface it names; every surface is rendered by the tests), card-api (outside 'owners' only the 'api' members of the renderer's namespaces: every painter, found automatically, and the 'api' keys), card-text (no surface formats a glucose value itself; '// card-ok: <why>' marks a line that must). CardLayoutTest (Android) and -graphselftest (Mac) render ../layout/scenes.json through each surface's real entry path at its sizes and check ../layout/rules.json; FreshnessFixtureTest and -graphselftest run the card and every glyph surface through ../freshness/freshness.json's steps. Sizes are dp / pt of the surface's own box (see each surface's 'size'). A card surface draws its value through the renderer too (one of the parts all / header / value) unless its entry has 'no_value' with the reason (CardLayoutTest, -graphselftest). Paths are the apps' (apps/android, apps/macos, apps/ios); platforms that draw with the same renderer name the same 'enum' and 'owners' (the Mac and the iPhone: SukraraGraph, whose CardSurface lists the places of both), and 'api' may name the platform whose list is theirs too; 'owners', 'sources' and 'tests' are globs. A named file that doesn't exist is a 'pending file' NOTE while tools/check/strict is absent, and fails once it exists.",
   "android": {
     "enum": "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/CardSurface.kt",
     "owners": [
@@ -502,6 +502,75 @@
       }
     ]
   },
+  "iphone": {
+    "enum": "apps/macos/Sources/SukraraGraph/CardSurface.swift",
+    "owners": [
+      "apps/macos/Sources/SukraraGraph/*"
+    ],
+    "sources": [
+      "apps/ios/App/*.swift",
+      "apps/ios/Widget/*.swift",
+      "apps/ios/Shared/*.swift"
+    ],
+    "tests": [
+      "apps/macos/Tests/*.swift",
+      "apps/ios/Tests/*.swift"
+    ],
+    "api": "mac",
+    "value_text_ok": [
+      {
+        "path": "apps/ios/App/Parts/KindMark.swift",
+        "why": "the glucose at a logged entry's time (GlucoseThen), long past and never struck, as in the Mac's log: written by Freshness.valueText and spoken by GlucoseCard.spokenReading"
+      },
+      {
+        "path": "apps/ios/App/Outside/OutsideTheApp.swift",
+        "why": "no text anybody sees: how many of the ranges' edges the newest reading is past, a key that says whether the widgets must be drawn again"
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "app-panel",
+        "kind": "card",
+        "entry": "HomeView → CardView (GlucoseCard.picture)",
+        "parts": ["all"],
+        "size": "the screen's width less 12 pt on each side (351 on the narrowest iPhone), 330 pt tall (90 without a graph: warm-up, nothing read yet), on the largest text sizes too",
+        "sizes": [[351, 330]],
+        "files": ["apps/ios/App/Home/CardView.swift", "apps/ios/App/Home/CardChart.swift"]
+      },
+      {
+        "id": "widget-combined",
+        "kind": "card",
+        "entry": "CardWidgetView.card; GlucoseLiveActivity's CardPicture on the Lock Screen (GlucoseCard.widgetImage)",
+        "parts": ["all"],
+        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, 16 pt margins off); the Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall",
+        "sizes": [[123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [347, 128]],
+        "files": ["apps/ios/Widget/CardWidget.swift", "apps/ios/Widget/GlucoseLiveActivity.swift"]
+      },
+      {
+        "id": "widget-graph",
+        "kind": "card",
+        "entry": "GlucoseLiveActivity's CardPicture in the Dynamic Island, expanded (GlucoseCard.widgetImage)",
+        "parts": ["all"],
+        "size": "the expanded Dynamic Island's lower region, 84 pt tall, under the value and its time",
+        "sizes": [[331, 84]],
+        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift"]
+      },
+      {
+        "id": "widget-value",
+        "kind": "glyph",
+        "entry": "GlucoseLiveActivity's Shown (GlucoseCard.face), CardWidgetView.lockScreen",
+        "what": "the Dynamic Island's value and arrow (compact, minimal and expanded; the small forms show the time or -- instead of an old value) and the Lock Screen's rectangular widget: text the system draws",
+        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardWidget.swift"]
+      },
+      {
+        "id": "alert-notification",
+        "kind": "glyph",
+        "entry": "AlertText.body",
+        "what": "an alert notification's body, and what an alarm says: the Mac's own file, which the app compiles through apps/ios/App/Mac",
+        "files": ["apps/macos/Sources/SukraraApp/Alerts/AlertText.swift"]
+      }
+    ]
+  },
   "mac": {
     "enum": "apps/macos/Sources/SukraraGraph/CardSurface.swift",
     "owners": [
@@ -600,7 +669,8 @@
         "peak",
         "Picture",
         "Moment",
-        "Quiet"
+        "Quiet",
+        "note"
       ]
     },
     "value_text_ok": [

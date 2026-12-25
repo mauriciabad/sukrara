@@ -65,7 +65,8 @@ public struct Libre3Scan {
         log(
             "scan: sensor …\(info.serialNumber.suffix(3)), \(PatchState.name(state)), type \(info.productType), "
                 + "generation \(info.generation), region \(info.region), security \(info.securityVersion), "
-                + "firmware \(info.firmwareVersion), warm-up \(info.warmupMinutes) min, wear \(info.wearDurationMinutes) min"
+                + "firmware \(info.firmwareVersion), "
+                + "warm-up \(info.warmupMinutes) min, wear \(info.wearDurationMinutes) min"  // duration-ok: a log line
         )
         guard info.productType != 9 else { return .unsupported }
         let isNew = state == PatchState.neverStarted

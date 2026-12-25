@@ -285,7 +285,7 @@ private struct WhenRows: View {
         Picker("When", selection: $moment) {
             Text("Now").tag(Moment.now)
             ForEach(TreatmentForm.agoMinutes, id: \.self) { minutes in
-                Text("\(minutes) min ago").tag(Moment.ago(minutes))
+                Text(verbatim: Self.ago(minutes)).tag(Moment.ago(minutes))
             }
             Divider()
             Text("Custom").tag(Moment.custom)
@@ -300,5 +300,11 @@ private struct WhenRows: View {
         if moment == .custom {
             DatePicker("Time", selection: $date, in: ...Date.now)
         }
+    }
+
+    /// "5 min ago", "Hace 5 min": a choice starts with a capital.
+    private static func ago(_ minutes: Int) -> String {
+        let text = String(localized: "\(Durations.text(minutes)) ago")
+        return text.prefix(1).localizedUppercase + text.dropFirst()
     }
 }

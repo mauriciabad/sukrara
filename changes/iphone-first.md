@@ -1,0 +1,8 @@
+---
+apps: [iphone]
+kind: feature
+features: []
+---
+- **Sukrara for iPhone, in development**: your glucose with its graph, on the Lock Screen and in the Dynamic Island too. It reads a
+  FreeStyle Libre 3 or 3 Plus itself, or takes the glucose from LibreLinkUp, Dexcom Share, Nightscout or another phone with Sukrara,
+  rings by the same alert rules as on Android and the Mac, and keeps your treatments.

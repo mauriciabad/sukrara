@@ -233,9 +233,7 @@ final class SensorNotices {
 
     private func content(_ due: SensorEndPlan.Due, _ plan: SensorEndPlan) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        var time = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: plan.zone)
-        time.locale = L10n.regionLocale
-        let at = plan.end.formatted(time)
+        let at = Clock.time(plan.end, locale: L10n.regionLocale, zone: plan.zone)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = plan.zone
         let days =

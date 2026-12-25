@@ -5,6 +5,16 @@
 [63 shared code](63-shared-code.md), [64 feature parity](64-feature-parity.md). This page says what is built, in which order, and when a step is done.
 Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they join the repo with F1).*
 
+> **In Sukrara, 2026-12-25.** The app is in the repository (`apps/ios`), in development, and was built in another order than below.
+> [ARCHITECTURE.md › iPhone](ARCHITECTURE.md#iphone-appsios) says how it is made, [FEATURES.md](FEATURES.md) what it does, and
+> `python3 tools/features/features.py gaps iphone` what it lacks.
+> - **In**: steps 0 and 2 first: an iPhone that reads a Libre 3 itself, or LibreLinkUp, Dexcom Share, Nightscout or another Sukrara; home,
+>   log, alerts with AlarmKit, Live Activity, one widget.
+> - **Built differently**: the logic is **the Mac's Swift**, not Android's Kotlin. It was there and tested, and it runs the same timelines; the
+>   app knows it only through one door (`Logic`), behind which the Kotlin can still take its place.
+> - **Not in yet**: the push relay, so somebody who follows with Sukrara closed isn't woken (step 1); the watch (step 3); other sensors than the
+>   Libre 3; CarPlay, Siri, Apple Health; the App Store.
+
 ## In one page
 
 1. **What the person gets**: everything Android's Sukrara does, in Apple's own way: Dynamic Island, Lock Screen, StandBy, widgets, CarPlay, alarms through silent

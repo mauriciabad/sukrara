@@ -167,8 +167,7 @@ enum DefaultAlertRules {
     }
 
     @Test func surfacesMatchTheRegistry() {
-        let reg = GraphFixtures.object("surfaces/surfaces.json").child("mac")
-        let ids = (reg["surfaces"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.sorted()
+        let ids = Set(GraphFixtures.surfaces().compactMap { $0["id"] as? String }).sorted()
         #expect(CardSurface.allCases.filter { $0 != .test }.map(\.rawValue).sorted() == ids)
     }
 
@@ -266,11 +265,10 @@ enum DefaultAlertRules {
     /// Renders every registered surface × size × scene × settings variant in `words` and checks the rules; `android` =
     /// expect.json's answers for the shared rules (nil = not compared).
     private func checkAllSurfaces(words: CardWords, android expect: [String: String]?) throws {
-        let reg = GraphFixtures.object("surfaces/surfaces.json").child("mac")
         let scenesRoot = GraphFixtures.object("layout/scenes.json")
         let rulesRoot = GraphFixtures.object("layout/rules.json")
         let rules = try #require(rulesRoot["rules"] as? [[String: Any]])
-        let entries = reg["surfaces"] as? [[String: Any]] ?? []
+        let entries = GraphFixtures.surfaces()
         var failures = 0
         func fail(_ s: String) {
             failures += 1
@@ -288,9 +286,12 @@ enum DefaultAlertRules {
         // an empty or moved scenes file must fail, not pass with nothing rendered
         try #require(!scenes.isEmpty && !settings.isEmpty && !entries.isEmpty)
         func sizes(_ s: CardSurface) -> [CGSize] {
-            let e = entries.first { $0["id"] as? String == s.rawValue }
-            guard let a = e?["sizes"] as? [[NSNumber]] else { return [.zero] }
-            return a.map { CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue) }
+            let all = entries.filter { $0["id"] as? String == s.rawValue }
+                .flatMap { $0["sizes"] as? [[NSNumber]] ?? [] }
+                .map { CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue) }
+            // a size both apps have is drawn once
+            return all.isEmpty
+                ? [.zero] : all.enumerated().filter { !all[..<$0.offset].contains($0.element) }.map(\.element)
         }
         /// Is a drawn clock time 24-hour? nil = no hour in it (a date).
         func cycleOf(_ t: String) -> Bool? {

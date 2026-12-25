@@ -28,12 +28,15 @@ struct SensorEndView: View {
             fix: .init(label: "Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             })
-        let isFull = Greyed.unless(now.reminders.count < SensorEndSettings.most, "\(SensorEndSettings.most) reminders at most")
+        let isFull = Greyed.unless(
+            now.reminders.count < SensorEndSettings.most, "\(SensorEndSettings.most) reminders at most")
         List {
             Section {
                 if now.reminders.isEmpty { Text("No reminders").foregroundStyle(.secondary) }
                 ForEach(now.reminders, id: \.self) { reminder in
-                    Button { editing = Edited(before: reminder) } label: {
+                    Button {
+                        editing = Edited(before: reminder)
+                    } label: {
                         LabeledContent {
                             if reminder.hours == nil { Text(verbatim: Self.time(reminder.minute)) }
                         } label: {
@@ -52,7 +55,13 @@ struct SensorEndView: View {
                 Text("Reminders that would come after the end are skipped.")
             }
             Section {
-                Toggle(isOn: Binding { now.evening } set: { on in set { $0.evening = on } }) {
+                Toggle(
+                    isOn: Binding {
+                        now.evening
+                    } set: { on in
+                        set { $0.evening = on }
+                    }
+                ) {
                     Text("Remind the Evening Before")
                     Text("For an end during the night, at \(Self.time(evening))")
                 }
@@ -61,9 +70,20 @@ struct SensorEndView: View {
                 Text("Night")
             }
             Section {
-                Picker("Remind Again", selection: Binding { now.endedRepeatHours } set: { h in set { $0.endedRepeatHours = h } }) {
+                Picker(
+                    "Remind Again",
+                    selection: Binding {
+                        now.endedRepeatHours
+                    } set: { h in
+                        set { $0.endedRepeatHours = h }
+                    }
+                ) {
                     ForEach(repeats, id: \.self) { hours in
-                        if hours == 0 { Text("Never").tag(0) } else { Text("Every \(Durations.text(hours * 60))").tag(hours) }
+                        if hours == 0 {
+                            Text("Never").tag(0)
+                        } else {
+                            Text("Every \(Durations.text(hours * 60))").tag(hours)
+                        }
                     }
                 }
                 .greyed(quiet)
@@ -112,8 +132,7 @@ struct SensorEndView: View {
     }
 
     static func time(_ minute: Int) -> String {
-        (Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now) ?? .now)
-            .formatted(date: .omitted, time: .shortened)
+        Clock.minuteOfDay(minute)
     }
 }
 

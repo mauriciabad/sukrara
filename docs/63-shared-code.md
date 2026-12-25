@@ -9,6 +9,12 @@ Every number of the JVM parts is a **Mac number**: no Windows machine was availa
 > **Superseded on two points, 24 December, later the same day**: the iPhone's logic is Android's Kotlin ([59](59-ios-plan.md#whose-logic)), and so is that of Windows. This report argued from
 > other people's numbers for Kotlin; they were measured since. What it says about the Swift packages, the card, the folders and where drift comes from still holds.
 
+> **In Sukrara, 2026-12-25**: built as sections 1, 5 and 7 recommend, and not as the note above says: the iPhone app links the Mac's four packages where they
+> are, in `apps/macos` (they weren't moved to `packages/swift`; the Mac's `Package.swift` names iOS now), and compiles 12 single files of
+> `SukraraApp` through links in `apps/ios/App/Mac` instead of a common `SukraraRuntime`. Both can still be done; `tools/check/parity.json` `shared` lists what
+> is common to both. Section 6's contract for the code around the engine is the alert timelines, which the iPhone plays through its whole alert path, also with
+> the app ended after every moment. Windows runs Android's Kotlin beside its own windows ([67](https://github.com/mauriciabad/sukrara/tree/windows-app)).
+
 ## The answer
 
 1. **Apple stays Swift.** `SukraraCore`, `Graph`, `Alerts` and `Share` build for iPhone and Apple Watch after small edits, and 733

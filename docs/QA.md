@@ -2574,6 +2574,25 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
       minute. The cable out, or the phone carried away: no glucose on any screen, and none when the car is started again without it.
 - [ ] Sukrara ended (App info › *Force stop*; open it right after, until then nothing alerts): the music's card is back and its keys work.
 
+## Q41 Sukrara for iPhone
+
+docs/FEATURES.md, the sections that end in *(iPhone)*. In development. On an iPhone beside another phone that keeps the alarm; made-up data
+only in a debug build. ☐ = nobody has seen it on an iPhone yet.
+
+- [ ] First start: each page can be left and come back to; refusing notifications, alarms or Bluetooth is said, with the way to iPhone's
+      Settings.
+- [ ] A Libre 3 taken over from another phone: the other phone's app stops, the first value comes, the minutes before are filled.
+- [ ] Locked for 20 minutes: every minute's value is there on opening, and in the Live Activity meanwhile.
+- [ ] A very low with the iPhone locked and in silent mode: it rings until answered; *Mute* on the Lock Screen quiets it and the app lives on.
+- [ ] *Try an Alarm in 10 Seconds* (Settings › Alerts › Alert Reliability), silent mode on, locked.
+- [ ] Bluetooth off, out of reach, the iPhone restarted and not unlocked: *No data* rings on time; readings come back by themselves.
+- [ ] With an account, a site or another Sukrara as the source and Sukrara closed: the app says that nothing rings then.
+- [ ] Low Power Mode and Background App Refresh off: Alert Reliability says what no longer works.
+- [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
+- [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
+- [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card, its actions and its graph.
+- [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

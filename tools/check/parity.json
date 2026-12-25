@@ -1,5 +1,21 @@
 {
-  "_about": "Path groups that must change together (tools/check/check.py 'parity'). Globs are fnmatch ('*' crosses '/'). A group fires when a 'trigger' side (default: any side) changed and another side didn't; skip with 'Parity-skip: <group>: <reason>'. 'fail' groups fail a range / merge, 'warn' groups only remind. App sides only: the frozen PoC (poc/) is in no group. Every glob must match a tracked file (static check 'parity-globs'): a dead glob silently turns a group off. The glucose report's numbers are in 'graph' (Android :core:graph GlucoseMetrics, Mac SukraraGraph Report); the CSV export in 'export' (the shared cases) and 'export-impl' (the two writers).",
+  "_about": "Path groups that must change together (tools/check/check.py 'parity'). Globs are fnmatch ('*' crosses '/'). A group fires when a 'trigger' side (default: any side) changed and another side didn't; skip with 'Parity-skip: <group>: <reason>'. 'fail' groups fail a range / merge, 'warn' groups only remind. App sides only: the frozen PoC (poc/) is in no group. The side 'mac' is the iPhone's too wherever its files are 'shared' (below): one change there counts for both, and the iPhone's own twin of a rule is a side 'iphone'. Every glob must match a tracked file (static check 'parity-globs'): a dead glob silently turns a group off. The glucose report's numbers are in 'graph' (Android :core:graph GlucoseMetrics, Mac SukraraGraph Report); the CSV export in 'export' (the shared cases) and 'export-impl' (the two writers).",
+  "shared": {
+    "_about": "The Mac's files the iPhone app is built from, not copied: its packages (apps/ios/Package.swift, Sukrara.xcodeproj) and the single files apps/ios/App/Mac links to. Check `paths`: each link leads to a tracked file of this list. A failed or noted group says that its Mac side is the iPhone's too.",
+    "with": "iphone",
+    "side": "mac",
+    "files": [
+      "apps/macos/Sources/SukraraCore/*",
+      "apps/macos/Sources/SukraraAlerts/*",
+      "apps/macos/Sources/SukraraGraph/*",
+      "apps/macos/Sources/SukraraShare/*",
+      "apps/macos/Sources/SukraraApp/Alerts/*",
+      "apps/macos/Sources/SukraraApp/CardAlertsMapping.swift",
+      "apps/macos/Sources/SukraraApp/System/Log.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
+      "apps/macos/Tests/AppTests/AlertPost.swift"
+    ]
+  },
   "groups": [
     {
       "name": "graph",
@@ -109,7 +125,8 @@
       "sides": {
         "spec": ["contracts/treatments/*"],
         "android": ["apps/android/core/model/*", "apps/android/core/protocol/*", "apps/android/feature/treatments/*"],
-        "mac": ["apps/macos/Sources/SukraraCore/*", "apps/macos/Sources/SukraraShare/*", "apps/macos/Sources/SukraraApp/Windows/Treatments/*"]
+        "mac": ["apps/macos/Sources/SukraraCore/*", "apps/macos/Sources/SukraraShare/*", "apps/macos/Sources/SukraraApp/Windows/Treatments/*"],
+        "iphone": ["apps/ios/App/Treatments/*", "apps/ios/App/Model/TreatmentChange.swift"]
       }
     },
     {
@@ -267,7 +284,7 @@
   ],
   "features": {
     "_about": "App behaviour code; a change needs docs/FEATURES.md in the same range, or 'Features-skip: <reason>'. The website's Features page (site) lists the README's features: a NOTE when the README changes without it.",
-    "code": ["apps/android/*/src/main/*", "apps/macos/Sources/*"],
+    "code": ["apps/android/*/src/main/*", "apps/macos/Sources/*", "apps/ios/App/*", "apps/ios/Widget/*", "apps/ios/Shared/*", "apps/ios/Sensor/Sources/*"],
     "docs": ["docs/FEATURES.md"],
     "readme": ["README.md"],
     "site": ["website/src/content/docs/features.mdx", "website/src/content/docs/es/features.mdx"]

@@ -65,19 +65,19 @@
   ],
   "persons": ["yours", "theirs"],
   "sources": [
-    {"id": "sensor", "persons": ["yours"], "platforms": ["android"], "firstHand": true, "offline": true, "group": "offline", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "full", "wear": null, "readings": ["libre3", "dexcom-g7", "dexcom-g6", "accu-chek-smartguide", "aidex-x"]},
+    {"id": "sensor", "persons": ["yours"], "platforms": ["android", "iphone"], "firstHand": true, "offline": true, "group": "offline", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "full", "wear": null, "readings": ["libre3", "dexcom-g7", "dexcom-g6", "accu-chek-smartguide", "aidex-x"]},
     {"id": "phoneApp", "persons": ["yours", "theirs"], "platforms": ["android"], "firstHand": true, "offline": true, "group": "offline", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.jugglucoWear", "readings": ["juggluco"]},
     {"id": "lanJuggluco", "persons": ["yours", "theirs"], "platforms": ["mac"], "firstHand": true, "offline": true, "group": "network", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.jugglucoWear", "readings": ["juggluco-lan"]},
-    {"id": "nightscout", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 120, "backfill": true, "brings": ["treatments", "pump"], "life": "maybeStart", "wear": "source.nightscoutWear", "readings": ["nightscout"]},
-    {"id": "libreLinkUp", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.libreLinkUpWear", "readings": ["librelinkup", "librelinkup-graph"]},
+    {"id": "nightscout", "persons": ["yours", "theirs"], "platforms": ["android", "mac", "iphone"], "firstHand": true, "offline": false, "group": "online", "delay_s": 120, "backfill": true, "brings": ["treatments", "pump"], "life": "maybeStart", "wear": "source.nightscoutWear", "readings": ["nightscout"]},
+    {"id": "libreLinkUp", "persons": ["yours", "theirs"], "platforms": ["android", "mac", "iphone"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.libreLinkUpWear", "readings": ["librelinkup", "librelinkup-graph"]},
     {"id": "miniMed", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "brings": ["sensorLife", "treatments", "pump"], "life": "maybeEnd", "wear": "source.miniMedWear", "readings": ["minimed", "carelink"],
      "channels": [
       {"id": "notification", "platforms": ["android"], "persons": ["yours"], "offline": true, "delay_s": 65, "start_every_s": 300, "backfill": false, "readings": ["minimed"]},
       {"id": "careLink", "platforms": ["android", "mac"], "persons": ["yours", "theirs"], "offline": false, "delay_s": 90, "start_every_s": 300, "backfill": true, "readings": ["carelink"]}
      ]},
     {"id": "dexcomApp", "persons": ["yours"], "platforms": ["android"], "firstHand": true, "offline": true, "group": "offline", "delay_s": 60, "start_every_s": 300, "backfill": false, "brings": [], "life": "none", "wear": "source.dexcomWear", "readings": ["dexcom-app"]},
-    {"id": "dexcomShare", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "start_every_s": 300, "backfill": true, "brings": [], "life": "none", "wear": "source.dexcomWear", "readings": ["dexcom-share"]},
-    {"id": "sukrara", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": false, "offline": false, "group": "sukrara", "delay_s": 60, "backfill": true, "brings": ["sensorLife", "treatments", "pump", "alerts", "settings"], "life": "full", "wear": null, "readings": ["relay", "nearby"]}
+    {"id": "dexcomShare", "persons": ["yours", "theirs"], "platforms": ["android", "mac", "iphone"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "start_every_s": 300, "backfill": true, "brings": [], "life": "none", "wear": "source.dexcomWear", "readings": ["dexcom-share"]},
+    {"id": "sukrara", "persons": ["yours", "theirs"], "platforms": ["android", "mac", "iphone"], "firstHand": false, "offline": false, "group": "sukrara", "delay_s": 60, "backfill": true, "brings": ["sensorLife", "treatments", "pump", "alerts", "settings"], "life": "full", "wear": null, "readings": ["relay", "nearby"]}
   ],
   "keying": [
     {"person": "yours", "source": "sensor", "settingsFrom": "wearer", "owner": true, "stream": false, "alertRole": "WEARER"},

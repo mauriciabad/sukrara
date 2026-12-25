@@ -23,8 +23,7 @@ struct CardAction: Identifiable {
 }
 
 /// The glucose card, drawn by the one renderer at this view's size. It is one element for VoiceOver, with the pill, *Mute*
-/// and *Unmute* as its actions and the graph as an audio graph. `.test` until the iPhone's places have their own cases in
-/// `CardSurface` and contracts/graph/surfaces/surfaces.json.
+/// and *Unmute* as its actions and the graph as an audio graph.
 struct CardView: View {
     let data: CardData
     let look: LookFacts
@@ -45,7 +44,7 @@ struct CardView: View {
         let answer = asks.flatMap(answer)
         GeometryReader { geometry in
             let picture = GlucoseCard.picture(
-                surface: .test, size: geometry.size, config: look.config, data: data, unit: look.unit,
+                surface: .appPanel, size: geometry.size, config: look.config, data: data, unit: look.unit,
                 dark: scheme == .dark, scale: scale, contrast: contrast == .increased)
             if let image = picture.image {
                 Image(decorative: image, scale: scale)
@@ -62,7 +61,7 @@ struct CardView: View {
         .frame(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            GlucoseCard.accessibilityLabel(data, unit: look.unit, surface: .test, config: look.config)
+            GlucoseCard.accessibilityLabel(data, unit: look.unit, surface: .appPanel, config: look.config)
         )
         .accessibilityChartDescriptor(CardChart(data: data, look: look))
         .accessibilityActions {

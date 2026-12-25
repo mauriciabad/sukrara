@@ -69,6 +69,10 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "loopbackServer(\"http://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: LibreLinkUp's and Dexcom Share's calls go to tools/'s made-up servers on this computer; loopbackServer refuses any other host"},
+    {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "LoopbackRelay(url: URL(string: \"ws://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: the made-up relay (tools/relay/wearer.py) on this computer, behind the same loopbackServer guard"},
+    {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
+    {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "contains": "http://127.0.0.1:9", "reason": "debug builds only (#if DEBUG): where a made-up sensor's LibreView goes without a made-up server: nowhere (loopback, the discard port)"},
     {
       "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
       "contains": "\"http\",",
@@ -166,6 +170,8 @@
     }
   ],
   "network_ok": [
+    {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "reason": "debug builds only (#if DEBUG): the made-up sensor's scan is answered by tools of this computer, at the address the debug run names"},
+    {"path": "apps/ios/Sensor/Sources/SukraraSensor/AppCredential.swift", "reason": "the Libre 3's public app credential, fetched once from the fixed https addresses of AppCredential.addresses, without cookies or anything of the person's; other bytes than the known ones are thrown away"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"
@@ -301,6 +307,7 @@
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
   "sensor_rate_ok": {
+    "apps/ios/Sensor/Sources/SukraraSensor/Libre3Driver.swift": "an input: the Libre 3's own rate, read from its message (Libre3Driver.kt's place on the iPhone)",
     "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/Reading.kt": "the model: the stored field and LO / HI normalising (a flag has no rate)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/db/Repositories.kt": "storage: the history keeps the sensor's own rate",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/RecentReadings.kt": "storage: the device-protected window keeps the sensor's own rate",
@@ -322,6 +329,7 @@
     "apps/macos/Sources/SukraraApp/Windows/WindowSnapshots.swift": "synthetic snapshot readings, built with a sensor rate"
   },
   "trend_annotate_ok": {
+    "apps/ios/App/Live/Readings.swift": "THE one place on the iPhone: the hub's readings, worked out as they come in, before the card, the log and the alerts read them",
     "apps/android/widgets/src/main/kotlin/app/mauri/sukrara/widgets/WidgetPreview.kt": "the widget picker's made-up sample day: never stored, so it never passes through TrendReadings; without it the picker shows the no-trend ring (#315)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt": "THE one place on Android: every read of the readings repository",
     "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/TrendArrowPage.kt": "the Trend arrow page previews what each choice would show for the same readings",

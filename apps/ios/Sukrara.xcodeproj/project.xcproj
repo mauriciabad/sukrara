@@ -30,6 +30,7 @@
         { "path": "App-Info.plist" },
         { "path": "App.xcconfig" },
         { "path": "Shared.xcconfig" },
+        { "path": "Version.xcconfig" },
         { "path": "Sukrara.entitlements" },
         { "path": "Widget.xcconfig" },
         { "path": "Widget-Info.plist" },

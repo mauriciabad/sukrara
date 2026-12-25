@@ -224,16 +224,6 @@
         }
       }
     },
-    "%lld min ago" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hace %lld min"
-          }
-        }
-      }
-    },
     "%lld reminders at most" : {
       "localizations" : {
         "es" : {

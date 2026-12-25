@@ -28,6 +28,12 @@ APP_KEYS = ("id", "name", "version", "tag", "changelog", "paths", "channels")
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 # a Connect IQ manifest: the app's or the barrel's own version (never <iq:manifest version="3">, the format's)
 MANIFEST_VERSION = re.compile(r'(<iq:(?:application|barrel)\b[^>]*?\sversion=")([^"]*)(")')
+# an Xcode project's: the version and, beside it, the build number that goes with it (version_code)
+XCODE_VERSION = re.compile(r"(?m)^(MARKETING_VERSION = )(\S*)()$")
+XCODE_BUILD = re.compile(r"(?m)^(CURRENT_PROJECT_VERSION = )(\S*)$")
+
+# where the version stands inside a file; any other file holds it alone
+VERSION_INSIDE = {".xml": MANIFEST_VERSION, ".xcconfig": XCODE_VERSION}
 
 
 def parse_version(v):
@@ -80,11 +86,12 @@ def tag_version(app, tag_name):
 
 
 def read_version(app, text):
-    """The app's version from its version source's text: a VERSION file, or a Connect IQ manifest."""
-    if app["version"].endswith(".xml"):
-        m = MANIFEST_VERSION.search(text)
+    """The app's version from its version source's text: a VERSION file, a Connect IQ manifest or an Xcode configuration."""
+    inside = VERSION_INSIDE.get(posixpath.splitext(app["version"])[1])
+    if inside:
+        m = inside.search(text)
         if not m:
-            raise ValueError("%s has no application or barrel version" % app["version"])
+            raise ValueError("%s has no version" % app["version"])
         v = m.group(2)
     else:
         v = text.strip()
@@ -95,11 +102,12 @@ def read_version(app, text):
 def with_version(app, text, version):
     """The version source's text with the version set."""
     parse_version(version)
-    if app["version"].endswith(".xml"):
-        new, n = MANIFEST_VERSION.subn(lambda m: m.group(1) + version + m.group(3), text, count=1)
+    inside = VERSION_INSIDE.get(posixpath.splitext(app["version"])[1])
+    if inside:
+        new, n = inside.subn(lambda m: m.group(1) + version + m.group(3), text, count=1)
         if not n:
-            raise ValueError("%s has no application or barrel version" % app["version"])
-        return new
+            raise ValueError("%s has no version" % app["version"])
+        return XCODE_BUILD.sub(lambda m: m.group(1) + str(version_code(version)), new) if inside is XCODE_VERSION else new
     return version + "\n"
 
 

@@ -262,6 +262,17 @@ case_ "a row greyed by hand (alpha) fails" fail greyed $greykt "$KTUI
 @Composable private fun Dim() = Box(Modifier.alpha(0.38f))"
 case_ "an empty reason fails" fail greyed $greykt "$KTUI
 @Composable private fun Row(on: Boolean) = SwitchRow(title, on, {}, greyed = greyedUnless(on, \"\"))"
+case_ "minutes in a log line marked as one pass" pass durations apps/macos/Sources/SukraraApp/X.swift 'let line = "worn \(wear) min"  // duration-ok: a log line'
+# the iPhone's own Swift is read too, and what it links of the Mac's is there
+case_ "the iPhone: a control dimmed without a reason fails" fail greyed apps/ios/App/Settings/X.swift 'struct X: View { var body: some View { Button("A") {}.disabled(off) } }'
+case_ "the iPhone: a stepper with a range of its own fails" fail settings apps/ios/App/Settings/X.swift 'let row = Stepper(value: $hours, in: 1...24) {}'
+case_ "the iPhone: ... with the schema's passes" pass settings apps/ios/App/Settings/X.swift 'let row = Stepper(value: $hours, in: 1...Int(SettingsSpec.reminderHours.max)) {}'
+case_ "the iPhone: a launch argument of a debug build is no setting" pass settings apps/ios/App/Debug/X.swift '#if DEBUG
+let scene = UserDefaults.standard.string(forKey: "scene")
+#endif'
+case_ "the iPhone: a key written by hand fails" fail settings apps/ios/App/Live/X.swift 'let on = UserDefaults.standard.bool(forKey: "alerts")'
+case_ "the iPhone: a link to a Mac file that is gone fails" fail paths apps/ios/App/Mac/X.swift '../../../macos/Sources/SukraraApp/Alerts/Gone.swift'
+case_ "the iPhone: ... to one parity.json doesn't share fails" fail paths apps/ios/App/Mac/X.swift '../../../macos/Sources/SukraraApp/AppModel.swift'
 case_ "a back handler's enabled passes" pass greyed $greykt "$KTUI
 @Composable private fun Back(on: Boolean) = PageBackHandler(enabled = on) {}"
 backkt=apps/android/x/src/main/kotlin/app/mauri/sukrara/B.kt

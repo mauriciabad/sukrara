@@ -49,6 +49,8 @@ jobs:
     outputs:
       rules: ${{ steps.plan.outputs.rules }}
       android: ${{ steps.plan.outputs.android }}
+      iphone: ${{ steps.plan.outputs.iphone }}
+      iphone-restarts: ${{ steps.plan.outputs.iphone-restarts }}
       mac: ${{ steps.plan.outputs.mac }}
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
@@ -241,6 +243,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/caches.py
+
+  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository), so it
+  # runs only when something changed that the app is built from, and the timelines with restarts only when the alerts did
+  # (changes.py). It has never run here: its minutes aren't measured. Its tests need no simulator: what the screens say, the
+  # sources, the alerts up to the notification and every alert timeline run as Mac programs. The Release build shows that
+  # what a person gets compiles, and that no debug code is in it; it isn't signed and nobody can install it.
+  iphone:
+    needs: changes
+    if: needs.changes.outputs.iphone == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      NSUnbufferedIO: "YES" # as in `mac`: the log of a run that hangs shows every test that ended
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The packages it links, as downloaded (compiled code can't be kept: a checkout's files are always newer)
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved', 'apps/ios/Sensor/Package.resolved') }}
+      - name: swift format lint --strict (the Mac's apps/macos/.swift-format)
+        run: swift format lint --strict --configuration apps/macos/.swift-format --recursive apps/ios
+      - name: Its tests, every alert timeline among them
+        working-directory: apps/ios
+        run: swift test --skip timelineWithARestartAfterEveryMoment
+      - name: The sensor's tests (Sensor/, a package of its own)
+        working-directory: apps/ios/Sensor
+        run: swift test
+      - name: The alert timelines, the app ended after each moment
+        if: needs.changes.outputs.iphone-restarts == 'true'
+        working-directory: apps/ios
+        run: swift test --skip-build --filter timelineWithARestartAfterEveryMoment
+      - name: Release build for the simulator, unsigned, without debug code
+        run: tools/release/iphone-release-build.sh "$RUNNER_TEMP/iphone"
 
   mac:
     needs: changes
@@ -447,7 +484,7 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, website, garmin, garmin-upload]
+    needs: [changes, rules, android, android-lint, android-release, android-play, iphone, mac, website, garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -461,7 +498,7 @@ jobs:
           android = out.get("android") == "true"
           wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
-                    "mac": out.get("mac") == "true", "website": out.get("website") == "true",
+                    "mac": out.get("mac") == "true", "iphone": out.get("iphone") == "true", "website": out.get("website") == "true",
                     "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
           bad = []
           for job, should in wanted.items():

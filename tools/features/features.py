@@ -8,6 +8,7 @@ stdlib only. tools/check/check.py calls check_tree and check_change (check `pari
     python3 tools/features/features.py                 what is missing, counted per platform
     python3 tools/features/features.py matrix [text]   every feature × platform (only the ids or names with this text)
     python3 tools/features/features.py gaps <platform> what it lacks: to build, to finish, to decide, and on purpose
+    python3 tools/features/features.py settings <platform>  the settings a person can't set there, under their feature's word
     python3 tools/features/features.py issues          the values whose GitHub issue is closed (asks gh)
 """
 import collections
@@ -335,6 +336,19 @@ def gaps(reg, pid):
     return "\n".join(lines)
 
 
+def missing_settings(reg, pid, inv):
+    """The settings of the other apps that aren't on a platform, by feature, with what the registry says of it there."""
+    lines, by = [], collections.OrderedDict()
+    fam = platform_family(reg, pid)
+    for entry, on in inv["settings"].items():
+        for f in claimants(reg, "settings", entry) if pid not in on else ():
+            if family(f, reg["platforms"]) == fam:
+                by.setdefault(f["id"], (f, []))[1].append(entry)
+    for f, entries in by.values():
+        lines.append("%s: %s\n    %s" % (f["id"], f.get(pid, "not there yet"), ", ".join(entries)))
+    return "\n".join(lines)
+
+
 def main(argv):
     root = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=os.path.dirname(os.path.abspath(__file__)),
                           capture_output=True, text=True, check=True).stdout.strip()
@@ -357,6 +371,8 @@ def main(argv):
         print(matrix(reg, " ".join(argv[1:])))
     elif cmd == "gaps" and len(argv) == 2 and argv[1] in [p["id"] for p in reg["platforms"]]:
         print(gaps(reg, argv[1]))
+    elif cmd == "settings" and len(argv) == 2 and argv[1] in [p["id"] for p in reg["platforms"]]:
+        print(missing_settings(reg, argv[1], inventory(read)))
     elif cmd == "issues":
         states = {}
         for f in reg["features"]:
