@@ -58,6 +58,8 @@ import Testing
             }
         }
 
+        var hasEnded: Bool { if case .ended = states.last { true } else { false } }
+
         /// The minutes of `readings`, by the sensor's start.
         var minutes: [Int] {
             readings.map { Int(($0.t.timeIntervalSince1970 - facts!.start.timeIntervalSince1970) / 60) - 1 }
@@ -114,7 +116,7 @@ import Testing
         p.sensor.dropsAt = command
         p.sensor.isNear = true
         #expect(p.reader.take(p.sensor.pairing))
-        while p.sensor.drops == 0, p.sensor.connects < 3 { p.sensor.run(once: true) }
+        for _ in 0..<200 where p.sensor.connects < 3 { p.sensor.run(once: true) }
         p.sensor.dropsAt = nil
         p.sensor.run()
         #expect(p.reader.pairing?.isProven == true)
@@ -138,7 +140,7 @@ import Testing
         let p = Phone()
         p.sensor.dropsAfterYes = true
         #expect(p.reader.take(p.sensor.pairing))
-        while p.sensor.kept == nil { p.sensor.run(once: true) }
+        for _ in 0..<200 where p.sensor.kept == nil { p.sensor.run(once: true) }
         #expect(p.reader.pairing?.isProven == false)
         p.launch()
         #expect(p.sensor.fullPairings == 1)
@@ -290,11 +292,11 @@ import Testing
         #expect(p.states.last == .live, "past its wear length it goes on until it says that it ended")
         p.sensor.status(21_635, state: 5)
         #expect(p.facts?.ended != nil)
-        #expect(p.states.last.map { if case .ended = $0 { true } else { false } } == true)
+        #expect(p.hasEnded)
         p.time.pass(125)
         p.sensor.run()
         #expect(!p.sensor.isConnected && !p.sensor.isPending)
-        #expect(p.states.last.map { if case .ended = $0 { true } else { false } } == true)
+        #expect(p.hasEnded)
     }
 
     @Test(arguments: [6, 7, 8] as [UInt8]) func aTerminatedSensorStopsAtOnce(state: UInt8) {
@@ -303,7 +305,7 @@ import Testing
         p.sensor.status(3000, state: state)
         p.sensor.run()
         #expect(!p.sensor.isConnected && !p.sensor.isPending)
-        #expect(p.states.last.map { if case .ended = $0 { true } else { false } } == true)
+        #expect(p.hasEnded)
     }
 
     @Test func forgetting() {

@@ -31,6 +31,20 @@ public struct SensorFacts: Equatable, Sendable {
     public var ended: Date?
 }
 
+#if DEBUG
+    /// The keys of a simulated sensor as libre3sim gives them, both JSON: the app's credential, and what signs the sensors.
+    public struct SimulatedMaker {
+        let credential: Data
+        let signingKey: Data
+
+        public init(credential: Data, signingKey: Data) {
+            self.credential = credential
+            let key = try? JSONDecoder().decode([String: String].self, from: signingKey)["publicKey"]
+            self.signingKey = key.flatMap { Data(hex: $0) } ?? Data()
+        }
+    }
+#endif
+
 public enum ReaderNews: Sendable {
     case state(ReaderState)
     case facts(SensorFacts?)
@@ -66,13 +80,24 @@ public final class Libre3Reader {
     private var isStarted = false
 
     /// The real one: everything in `folder` and the Keychain.
-    public convenience init(folder: URL, extraTrusted: [Data] = []) {
-        let log = SensorLog(folder: folder)
+    public convenience init(folder: URL, log: SensorLog) {
         self.init(
             folder: folder, secrets: Keychain(), credential: AppCredential(folder: folder, log: log.add),
-            trusted: Libre3PatchSigningKey.known + extraTrusted, log: log, makeRadio: { BluetoothRadio(log: $0) },
+            trusted: Libre3PatchSigningKey.known, log: log, makeRadio: { BluetoothRadio(log: $0) },
             attach: { ($0 as? BluetoothRadio)?.delegate = $1 })
     }
+
+    #if DEBUG
+        /// The same with a simulated sensor's maker in the place of the real one.
+        public convenience init(folder: URL, log: SensorLog, simulated: SimulatedMaker) {
+            self.init(
+                folder: folder, secrets: Keychain(),
+                credential: AppCredential(
+                    folder: folder, log: log.add, known: AppCredential.parse(simulated.credential)),
+                trusted: [simulated.signingKey], log: log, makeRadio: { BluetoothRadio(log: $0) },
+                attach: { ($0 as? BluetoothRadio)?.delegate = $1 })
+        }
+    #endif
 
     init(
         folder: URL, secrets: any SecretStore, credential: AppCredential, trusted: [Data], log: SensorLog,
@@ -153,10 +178,12 @@ public final class Libre3Reader {
     // MARK: reading
 
     /// Call it while the app launches, before anything waits: iOS gives a woken app its Bluetooth events only then.
-    public func start(telling tell: @escaping (ReaderNews) -> Void) {
+    /// `fromNothing`: whoever keeps the readings has none of this sensor, so all that it still has is wanted.
+    public func start(fromNothing: Bool = false, telling tell: @escaping (ReaderNews) -> Void) {
         self.tell = tell
         isStarted = true
         if isBlind { load() }
+        if fromNothing { progress = SensorProgress() }
         tell(.facts(facts))
         connect()
     }

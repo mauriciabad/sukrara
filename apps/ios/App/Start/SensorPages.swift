@@ -127,8 +127,13 @@ private struct ScanSensorPage: View {
             } footer: {
                 Text("Hold the top of the iPhone to the sensor until it vibrates.")
             }
+            Section {
+            } footer: {
+                Text("If another phone reads this sensor, it stops getting readings once Sukrara takes it over here.")
+            }
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
+            SensorLogButton()
         }
         .task {
             guard atOnce, !hasOpened else { return }
@@ -192,7 +197,7 @@ private struct LibreAppHasItPage: View {
                     .submitLabel(.go)
                     .onSubmit(signIn)
             } footer: {
-                Text("Sent only to LibreView, and kept on this phone.")
+                Text("Sent only to LibreView, and not kept.")
             }
         } buttons: {
             Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
@@ -238,6 +243,10 @@ private struct StopLibreAppPage: View {
             } footer: {
                 Text("Or delete the Libre app: what it sent stays in LibreView.")
             }
+            Section {
+            } footer: {
+                Text("Another phone that reads this sensor, with Sukrara or the Libre app, stops getting readings and rings no more alerts for them.")
+            }
         } buttons: {
             Button {
                 work.scan(model, $problem, found)
@@ -245,6 +254,7 @@ private struct StopLibreAppPage: View {
                 MainLabel(title: "Take Over the Sensor", isWorking: work.isRunning)
             }
             .mainButton()
+            SensorLogButton()
         }
         .problemAlert($problem)
         .ends(work)

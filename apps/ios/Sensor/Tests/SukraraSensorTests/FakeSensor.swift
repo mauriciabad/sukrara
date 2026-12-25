@@ -67,7 +67,12 @@ final class FakeSensor: SensorRadio {
 
     /// Everything that waits happens now, in order, as on the main queue.
     func run(once: Bool = false) {
-        repeat { if !work.isEmpty { work.removeFirst()() } } while !once && !work.isEmpty
+        var left = 5_000
+        repeat {
+            left -= 1
+            if left < 0 { fatalError("it never comes to rest: \(connects) connections") }
+            if !work.isEmpty { work.removeFirst()() }
+        } while !once && !work.isEmpty
     }
 
     // MARK: SensorRadio
@@ -272,7 +277,10 @@ final class HandClock {
 
     func pass(_ seconds: TimeInterval) {
         let end = running + seconds
+        var left = 5_000
         while let next = waits.filter({ $0.at <= end }).min(by: { ($0.at, $0.id) < ($1.at, $1.id) }) {
+            left -= 1
+            if left < 0 { fatalError("a wait that never ends") }
             waits.removeAll { $0.id == next.id }
             now += max(0, next.at - running)
             running = max(running, next.at)

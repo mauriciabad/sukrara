@@ -404,6 +404,26 @@
         }
       }
     },
+    "Another phone or app reads the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro móvil u otra app lee el sensor"
+          }
+        }
+      }
+    },
+    "Another phone that reads this sensor, with Sukrara or the Libre app, stops getting readings and rings no more alerts for them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro móvil que lea este sensor, con Sukrara o con la app Libre, dejará de recibir lecturas y no avisará más de ellas."
+          }
+        }
+      }
+    },
     "Another Sukrara" : {
       "localizations" : {
         "es" : {
@@ -664,6 +684,16 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
     "Comes from their phone" : {
       "localizations" : {
         "es" : {
@@ -680,6 +710,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confirmar niveles"
+          }
+        }
+      }
+    },
+    "Connecting to the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando con el sensor"
           }
         }
       }
@@ -1104,12 +1144,32 @@
         }
       }
     },
+    "Hold still a little longer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No lo muevas todavía."
+          }
+        }
+      }
+    },
     "Hold the top of the iPhone to the sensor until it vibrates." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acerca la parte de arriba del iPhone al sensor hasta que vibre."
+          }
+        }
+      }
+    },
+    "Hold the top of the iPhone to the sensor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca la parte de arriba del iPhone al sensor."
           }
         }
       }
@@ -1140,6 +1200,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si %@ te pide un código"
+          }
+        }
+      }
+    },
+    "If another phone reads this sensor, it stops getting readings once Sukrara takes it over here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si otro móvil lee este sensor, dejará de recibir lecturas cuando Sukrara lo lea aquí."
           }
         }
       }
@@ -1264,6 +1334,16 @@
         }
       }
     },
+    "It isn't a Libre 3 or 3 Plus." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un Libre 3 ni un 3 Plus."
+          }
+        }
+      }
+    },
     "It isn't an invite to follow someone in Sukrara." : {
       "localizations" : {
         "es" : {
@@ -1284,12 +1364,42 @@
         }
       }
     },
+    "It moved away too soon. Hold the top of the iPhone to the sensor until it says it's done." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha separado demasiado pronto. Mantén la parte de arriba del iPhone en el sensor hasta que diga que ha terminado."
+          }
+        }
+      }
+    },
     "It only shows on the screen" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo se muestra en la pantalla"
+          }
+        }
+      }
+    },
+    "It was started with another LibreView account, or by the newest Libre app, which Sukrara can't take over yet. Nothing changed on it. Scan again to sign in with the other account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se inició con otra cuenta de LibreView, o con la app Libre más nueva, y ese Sukrara aún no puede tomarlo. No ha cambiado nada en él. Escanea otra vez para iniciar sesión con la otra cuenta."
+          }
+        }
+      }
+    },
+    "It's a Libre 1 or 2. Sukrara reads the Libre 3 and 3 Plus." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un Libre 1 o 2. Sukrara lee el Libre 3 y el 3 Plus."
           }
         }
       }
@@ -1330,6 +1440,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dejarlo en la app Libre"
+          }
+        }
+      }
+    },
+    "Keep the phone near it. The first reading takes one or two minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten el móvil cerca. La primera lectura tarda uno o dos minutos."
           }
         }
       }
@@ -1440,6 +1560,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LibreLinkUp"
+          }
+        }
+      }
+    },
+    "LibreView didn't answer as expected. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView no ha respondido como se esperaba. Vuelve a intentarlo más tarde."
+          }
+        }
+      }
+    },
+    "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView tiene condiciones nuevas. Acéptalas en la app Libre o LibreLinkUp y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "LibreView is down for maintenance. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView está en mantenimiento. Vuelve a intentarlo más tarde."
           }
         }
       }
@@ -1660,6 +1810,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nunca"
+          }
+        }
+      }
+    },
+    "Newest first. No glucose values, no account and no keys are in it, and only the end of the serial number." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo más nuevo primero. No contiene valores de glucosa, ni la cuenta, ni claves, y del número de serie solo el final."
           }
         }
       }
@@ -1930,6 +2090,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada que hacer hasta las %@"
+          }
+        }
+      }
+    },
+    "Nothing was held to the iPhone. Scan again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha acercado nada al iPhone. Escanea otra vez."
+          }
+        }
+      }
+    },
+    "Nothing yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada todavía"
           }
         }
       }
@@ -2354,6 +2534,16 @@
         }
       }
     },
+    "Scan it to read it here again. The other one then stops." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanéalo para volver a leerlo aquí. El otro dejará de leerlo."
+          }
+        }
+      }
+    },
     "Scan New Sensor" : {
       "localizations" : {
         "es" : {
@@ -2414,12 +2604,32 @@
         }
       }
     },
-    "Sent only to LibreView, and kept on this phone." : {
+    "Sensor found." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo se envían a LibreView, y se guardan en este móvil."
+            "value" : "Sensor encontrado."
+          }
+        }
+      }
+    },
+    "Sensor Log" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro del sensor"
+          }
+        }
+      }
+    },
+    "Sent only to LibreView, and not kept." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se envían solo a LibreView y no se guardan."
           }
         }
       }
@@ -2684,12 +2894,32 @@
         }
       }
     },
+    "Sukrara can't read this one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no puede leer este."
+          }
+        }
+      }
+    },
     "Sukrara isn't a medical device: values can be wrong, late or missing, and alerts may not ring. Check your sensor's app or a meter, and ask your doctor, before you decide on a treatment." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara no es un producto sanitario: los valores pueden ser erróneos, llegar tarde o faltar, y las alertas pueden no sonar. Mira la app de tu sensor o un glucómetro, y consulta a tu médico, antes de decidir un tratamiento."
+          }
+        }
+      }
+    },
+    "Sukrara reads this sensor now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lee ahora este sensor."
           }
         }
       }
@@ -2780,6 +3010,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La app Libre la comparte, unos 30 s tarde"
+          }
+        }
+      }
+    },
+    "The sensor didn't answer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor no ha respondido."
           }
         }
       }
@@ -2894,6 +3134,16 @@
         }
       }
     },
+    "This iPhone can't scan now. Turn off Airplane Mode, or restart it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede escanear ahora. Desactiva el modo avión o reinícialo."
+          }
+        }
+      }
+    },
     "This iPhone's Name" : {
       "localizations" : {
         "es" : {
@@ -2930,6 +3180,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este móvil no puede añadir ni cambiar tratamientos aquí."
+          }
+        }
+      }
+    },
+    "This sensor has ended. Start a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sensor ha terminado. Inicia uno nuevo."
           }
         }
       }
@@ -3010,6 +3270,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy"
+          }
+        }
+      }
+    },
+    "Too many tries. Wait some minutes and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
           }
         }
       }

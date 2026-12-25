@@ -16,6 +16,9 @@
     {
       "kind": "local",
       "path": "../macos",
+    }, {
+      "kind": "local",
+      "path": "Sensor",
     },
   ],
   "files": [
@@ -24,6 +27,7 @@
       "kind": "group",
       "path": "Config",
       "children": [
+        { "path": "App-Info.plist" },
         { "path": "App.xcconfig" },
         { "path": "Shared.xcconfig" },
         { "path": "Sukrara.entitlements" },
@@ -35,6 +39,7 @@
       "name": "Packages",
       "children": [
         { "path": "<PROJECT>/../macos" },
+        { "path": "<PROJECT>/Sensor" },
       ],
     },
     { "kind": "folder", "path": "../macos/Sources/SukraraApp/Resources/ServiceIcons", "target-membership": [ "Sukrara" ] },
@@ -81,6 +86,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "SukraraGraph",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraSensor",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "SukraraShare",

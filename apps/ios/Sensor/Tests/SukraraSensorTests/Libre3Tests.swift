@@ -55,6 +55,11 @@ private let contracts = URL(filePath: #filePath).appending(path: "../../../../..
     }
 }
 
+extension ScanResult {
+    /// Nil: not paired.
+    fileprivate var isNew: Bool? { if case .paired(_, let isNew) = self { isNew } else { nil } }
+}
+
 /// Android's `Libre3NfcTest`: the same answers, read the same.
 @Suite struct ScanTests {
     static let account = "01234567-89ab-cdef-0123-456789abcdef"
@@ -112,7 +117,7 @@ private let contracts = URL(filePath: #filePath).appending(path: "../../../../..
         }
         #expect(sent.count == 2)
         #expect(sent[0].1.dropFirst(4).prefix(4) != sent[1].1.dropFirst(4).prefix(4))
-        #expect(if case .paired = result { true } else { false })
+        #expect(result.isNew == false)
     }
 
     @Test func refusals() async throws {
@@ -138,7 +143,7 @@ private let contracts = URL(filePath: #filePath).appending(path: "../../../../..
     @Test func aNewSensorIsStarted() async throws {
         let (result, sent, _) = try await scan(state: 1, now: 1_651_837_600) { _, _ in Self.paired }
         #expect(sent.map(\.0) == [0xa0])
-        #expect(if case .paired(_, isNew: true) = result { true } else { false })
+        #expect(result.isNew == true)
     }
 
     @Test func aStartThatCantBeIsNotKnown() async throws {

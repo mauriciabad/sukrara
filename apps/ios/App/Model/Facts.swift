@@ -25,8 +25,12 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     enum State: Equatable, Sendable {
         /// Nothing to say: readings come.
         case live
+        /// Just paired: the first connection, before any reading.
+        case connecting
         /// Nothing comes from the sensor.
         case sensorQuiet
+        /// Another phone or app scanned the sensor since and reads it now.
+        case sensorTaken
         case bluetoothOff
         /// The person didn't let Sukrara use Bluetooth: turning it on in Control Center doesn't help.
         case bluetoothRefused

@@ -357,10 +357,12 @@ private struct NoReadingsBlock: View {
         .problemAlert($problem)
     }
 
-    private var canScan: Bool { state == .sensorEnded && model.source.readsSensor }
+    private var canScan: Bool { (state == .sensorEnded || state == .sensorTaken) && model.source.readsSensor }
 
     private var line: LocalizedStringKey {
         switch state {
+        case .connecting: "Keep the phone near it. The first reading takes one or two minutes."
+        case .sensorTaken: "Scan it to read it here again. The other one then stops."
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .bluetoothRefused: "Without it there are no readings from the sensor."
         case .sensorEnded: "No readings until you start a new sensor."

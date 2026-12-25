@@ -122,7 +122,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .noLogic: break
         case .bluetoothRefused:
             blocks.append(.noReadings(.bluetoothRefused, canMute: canMuteNoReadings(alerts, muteAll, now)))
-        case .sensorQuiet, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance:
+        case .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance:
             blocks.append(.noReadings(why.state, canMute: canMuteNoReadings(alerts, muteAll, now)))
         }
 
