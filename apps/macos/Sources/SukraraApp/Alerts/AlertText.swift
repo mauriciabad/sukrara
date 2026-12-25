@@ -92,8 +92,8 @@ struct AlertText: Equatable {
                         : "Olvídalo aquí, o escanéalo para volver a leerlo aquí: el otro dejará de leerlo."
                 } else {
                     en
-                        ? "If another phone reads it now, forget it here. If not, keep this iPhone near it."
-                        : "Si ahora lo lee otro móvil, olvídalo aquí. Si no, ten este iPhone cerca."
+                        ? "If another phone reads it now, forget it here. If not, open Sukrara near the sensor."
+                        : "Si ahora lo lee otro móvil, olvídalo aquí. Si no, abre Sukrara junto al sensor."
                 }
             return body(f, now: now) + "\n" + ends
         }

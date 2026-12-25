@@ -139,7 +139,13 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             typed: (response as? UNTextInputNotificationResponse)?.userText)
         nonisolated(unsafe) let done = done
         Task { @MainActor in
-            if answer.action == AlertNotificationIDs.forgetAction { await forgetSensor?() } else { answered(answer) }
+            if answer.action == AlertNotificationIDs.forgetAction {
+                // heard, as with every answer: its alarm doesn't ring on behind the question
+                self.center?.alarmAnswered(AlertNotificationIDs.notificationID(.noData))
+                await forgetSensor?()
+            } else {
+                answered(answer)
+            }
             // iOS may put the app back to sleep as soon as it is told
             await settled()
             done()

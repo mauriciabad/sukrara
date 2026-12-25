@@ -79,7 +79,7 @@ import UserNotifications
         #expect(ahead.map(\.at) == before.map(\.at) && ahead.map(\.id) == before.map(\.id))
         for note in ahead {
             #expect(note.content.title == Self.maybe)
-            #expect(note.content.body.hasSuffix("If not, keep this iPhone near it."))
+            #expect(note.content.body.hasSuffix("If not, open Sukrara near the sensor."))
             #expect(note.content.categoryIdentifier.hasSuffix(AlertNotificationIDs.forgetSuffix))
         }
         // it lets this iPhone in again: a glitch

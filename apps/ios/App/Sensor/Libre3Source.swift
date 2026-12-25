@@ -196,7 +196,10 @@ final class Libre3Source: SensorSource {
         quiet = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, time.timeIntervalSinceNow)))
             guard !Task.isCancelled, let self else { return }
-            say(WhyFacts(state: reader.refusedSince == nil ? .sensorQuiet : .sensorElsewhere, since: newest))
+            say(
+                WhyFacts(
+                    state: reader.refusedSince == nil ? .sensorQuiet : .sensorElsewhere, since: newest,
+                    listensSince: unheardSince))
         }
     }
 
