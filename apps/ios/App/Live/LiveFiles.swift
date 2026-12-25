@@ -17,6 +17,10 @@ nonisolated struct KeptLog: Codable, Sendable {
     var locks: [String: LogFacts.Lock] = [:]
     var name: String?
     var sensor: SensorInfo?
+    /// When the source last answered, once the sensor was past its end.
+    var answered: Date?
+    /// From when on this source was read (`LiveLogic.begun`).
+    var readsSince: Date?
     /// The readings a clock set back leaves out; nil = never set back.
     var earlier: EarlierClock?
 }

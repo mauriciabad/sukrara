@@ -11,7 +11,7 @@ import Testing
 @testable import PhoneModel
 
 /// iOS as Sukrara sees it: what waits in it rings at its time by itself, whether Sukrara runs or not.
-private final class MadeUpIOS: SystemRings {
+final class MadeUpIOS: SystemRings {
     struct Waiting {
         var request: UNNotificationRequest
         var at: Date

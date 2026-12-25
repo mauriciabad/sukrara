@@ -30,6 +30,12 @@ struct SensorView: View {
                     }
                     Button("Scan Your Sensor") { scans = .sensor }
                         .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
+                } footer: {
+                    if isPaired, model.sensor?.endedAt == nil {
+                        Text(
+                            "Sukrara reminds you 3 days and 1 day before the end and on the day itself, and tells you when it has ended."
+                        )
+                    }
                 }
                 if isPaired {
                     Section {

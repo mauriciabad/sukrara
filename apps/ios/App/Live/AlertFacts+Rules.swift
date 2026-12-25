@@ -69,3 +69,10 @@ nonisolated extension WhyFacts {
         }
     }
 }
+
+extension WearerSettings {
+    /// These alerts as a wearer's phone sends its own.
+    init?(_ alerts: AlertSettings) {
+        self.init(json: #"{"alerts":\#(String(decoding: alerts.encoded(), as: UTF8.self))}"#, wearer: nil)
+    }
+}

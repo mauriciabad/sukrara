@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 import SukraraShare
@@ -90,6 +91,10 @@ nonisolated struct OutsideFacts: Sendable {
     var alerts = AlertFacts()
     var glucose = GlucoseFacts()
     var look = LookFacts()
+    /// The sensor this iPhone reads, for its reminders; nil = none, or another phone has it now.
+    var sensor: SensorInfo?
+    /// The person's night, minutes after midnight.
+    var night = (from: NightSettings().from, to: NightSettings().to)
     /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
     var ownSensor = false
 }

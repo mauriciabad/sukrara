@@ -143,6 +143,8 @@ final class LiveLogic: Logic {
             return
         case .answered(let at):
             answered = at
+            // that it knew of no other sensor holds after a restart too: No data doesn't ring before its next answer
+            if let sensor, sensor.isOver(at: clock.now) { await keepLog { $0.answered = at } }
             sensorAfterwards()
         case .why(let now):
             why = now
@@ -241,7 +243,7 @@ final class LiveLogic: Logic {
         let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
         history = (id, files)
         sensor = files.log.sensor
-        readsSince = now
+        answered = files.log.answered
         let kind = state.source.kind
         readings = Readings()
         readings.stampedHere = kind == .sensor
@@ -250,8 +252,13 @@ final class LiveLogic: Logic {
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         readings.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
         await keepEarlier()
+        let begun = Self.begun(files.log.readsSince, newest: readings.newest?.t, now: now)
+        readsSince = begun
+        await keepLog { $0.readsSince = begun }
         // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
         // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
+        // (one past its end before that: No data would show for a moment)
+        if sensor?.isOver(at: now) == true { tellSensor() }
         alerts.sourceStarted(id)
         applyPerson()
         applyLog()
@@ -263,6 +270,16 @@ final class LiveLogic: Logic {
             let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
             alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
         }
+    }
+
+    /// From when on the readings get their 15 min to come before *Sensor ended* (SPEC §10): anew with each start of the app
+    /// or the source, but, with no reading since, not while such a wait runs or has just run out (as on Android). iOS starts
+    /// the app again and again, and the notice would never come.
+    static func begun(_ before: Date?, newest: Date?, now: Date) -> Date {
+        guard let before, before <= now, before > newest ?? .distantPast,
+            now.timeIntervalSince(before) <= 2 * (SensorTiming.stoppedAfter + 1)
+        else { return now }
+        return before
     }
 
     private func add(_ new: [Reading]) async {
@@ -348,6 +365,11 @@ final class LiveLogic: Logic {
 
     private func applySensor() {
         isSensorDue = false
+        tellSensor()
+        applySensorEnd()
+    }
+
+    private func tellSensor() {
         // one that had ended before this source was set up says nothing of now
         var known = sensor
         if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
@@ -361,7 +383,6 @@ final class LiveLogic: Logic {
             toldSensor = window
             alerts.sensor(window)
         }
-        applySensorEnd()
     }
 
     /// *Sensor ended* is for who doesn't read the sensor (SPEC §10): never on the iPhone that does.
@@ -469,7 +490,7 @@ final class LiveLogic: Logic {
         if !state.source.isLinked {
             mine.source = own.source
         } else if alerts.mirroring,
-            let before = WearerSettings(json: String(decoding: own.encoded(), as: UTF8.self), wearer: nil)
+            let before = WearerSettings(own)
         {
             // the page showed the wearer's levels: one's own stay as they were
             mine = new.mirroring(before)
@@ -613,6 +634,8 @@ final class LiveLogic: Logic {
                     readings: readings.graph, treatments: live, sensor: sensor,
                     alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
                 newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
+                sensor: state.source.readsSensor && why.state != .sensorTaken ? sensor : nil,
+                night: (own.night.from, own.night.to),
                 ownSensor: state.source.readsSensor))
     }
 }
@@ -657,4 +680,9 @@ extension SourceKind {
             }
         return TimeInterval(theirs?.delaySeconds ?? 60)
     }
+}
+
+extension SensorInfo {
+    /// Its end, planned or said, is behind it.
+    nonisolated fileprivate func isOver(at now: Date) -> Bool { min(end, endedAt ?? end) <= now.timeIntervalSince1970 }
 }

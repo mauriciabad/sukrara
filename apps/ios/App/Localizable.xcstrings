@@ -5546,6 +5546,96 @@
           }
         }
       }
+    },
+    "Sensor ended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor finalizado"
+          }
+        }
+      }
+    },
+    "Sensor ends today at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor termina hoy a las %@"
+          }
+        }
+      }
+    },
+    "Sensor ends tomorrow at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor termina mañana a las %@"
+          }
+        }
+      }
+    },
+    "Sensor ends on %@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor termina el %1$@ a las %2$@"
+          }
+        }
+      }
+    },
+    "Sensor ends tonight at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor termina esta noche a las %@"
+          }
+        }
+      }
+    },
+    "Have a new sensor ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten listo un sensor nuevo."
+          }
+        }
+      }
+    },
+    "Take your spare sensor with you" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llévate el sensor de repuesto"
+          }
+        }
+      }
+    },
+    "Change it before bed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cámbialo antes de dormir"
+          }
+        }
+      }
+    },
+    "Sukrara reminds you 3 days and 1 day before the end and on the day itself, and tells you when it has ended." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara te avisa 3 días y 1 día antes del final y el mismo día, y te dice cuándo ha terminado."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

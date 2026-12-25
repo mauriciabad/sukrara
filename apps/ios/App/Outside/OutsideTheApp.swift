@@ -23,6 +23,12 @@ final class OutsideTheApp: Outside {
     static let ends: TimeInterval = 7 * 3600 + 45 * 60
     static let reloadsEvery: TimeInterval = 20 * 60
 
+    /// The reminders of the sensor's end.
+    private let notices: SensorNotices = {
+        let notices = SensorNotices(system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
+        notices.hold = { PhoneAlerts.awake("sensor end") }
+        return notices
+    }()
     private var last: OutsideFacts?
     private var reloaded: (at: Date, state: String) = (.distantPast, "")
     private var line: Task<Void, Never>?
@@ -32,6 +38,7 @@ final class OutsideTheApp: Outside {
 
     func show(_ facts: OutsideFacts) {
         last = facts
+        notices.look(facts.sensor, newest: facts.newest?.t, night: facts.night)
         handToWidgets(facts)
         updateActivity(facts)
     }
@@ -44,7 +51,10 @@ final class OutsideTheApp: Outside {
     }
 
     /// All that was asked of iOS is done.
-    func settled() async { await line?.value }
+    func settled() async {
+        await notices.settled()
+        await line?.value
+    }
 
     private func snapshot(_ facts: OutsideFacts) -> WidgetSnapshot? {
         guard let card = facts.card, !card.readings.isEmpty else { return nil }

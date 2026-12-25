@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraShare
 import SukraraGraph
 import Testing
 
@@ -239,6 +240,37 @@ struct LiveLogicTests {
         world.endAndMakeAgain()
         await world.start()
         #expect(world.seen.values == [110, 101, 102, 103])
+    }
+
+    /// Following with *Settings from* the wearer, a change on this iPhone leaves one's own levels as they were.
+    @Test func aChangeWhileFollowingKeepsOnesOwnLevels() async throws {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .sensor, pairing: .paired))
+        var mine = AlertSettings()
+        mine[.low].threshold = 80
+        mine.source = .wearer
+        _ = await world.logic.set(alerts: mine)
+        await world.tell([.source(SourceFacts(person: .theirs, kind: .sukrara)), .history("Ana")])
+        var hers = AlertSettings()
+        hers[.low].threshold = 65
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+        await world.tell([.link(LinkFacts(state: .following)), .wearer(snapshot)])
+        _ = await world.logic.set(alerts: {
+            var s = mine
+            s.source = .wearer
+            return s
+        }())
+        #expect(world.logic.alerts.settings[.low].threshold == 65)
+        // the page shows hers, and *Sounds* is changed
+        var page = world.logic.alerts.settings
+        page.sounds.shuffle.toggle()
+        #expect(await world.logic.set(alerts: page).isDone)
+        #expect(world.logic.alerts.settings[.low].threshold == 65)
+        let kept = LiveFiles(paths: SukraraPaths(home: world.home)).loadAlertSettings()
+        #expect(kept[.low].threshold == 80)
+        #expect(kept.sounds.shuffle == page.sounds.shuffle)
     }
 
     /// Nobody's glucose, or another person's by now: nothing was stored.

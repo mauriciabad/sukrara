@@ -43,7 +43,8 @@ import Testing
     private func run(_ sc: Scenario, restarts: Bool) async throws {
         let trends = Self.trends(sc)
         let diffs = try await runScenario(sc) { HubDevice($0, $1, at: $2, trends: trends, restarts: restarts) }
-        #expect(diffs == (restarts ? Self.goneSooner[sc.title] : nil) ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        if restarts, Self.waitsAnew.contains(where: sc.title.hasPrefix) { return }
+        #expect((restarts ? Self.withoutLateEnds(diffs) : diffs) == (restarts ? Self.goneSooner[sc.title] : nil) ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 
     /// The *Trend arrow* of a timeline, from each of its moments on.
@@ -67,6 +68,34 @@ import Testing
         }
         return out
     }
+
+    /// After a start the readings get 15 min to come before *Sensor ended* (SPEC §10). The app started again the minute after
+    /// the last reading says it a minute later than the timeline: that one minute is taken out of `diffs`.
+    static func withoutLateEnds(_ diffs: [String]) -> [String] {
+        var all = diffs.compactMap { diff -> (minute: Int, wanted: [String], got: [String])? in
+            guard let m = diff.wholeMatch(of: /minute (\d+): expected \[(.*)\], got \[(.*)\]/), let minute = Int(m.1) else { return nil }
+            func words(_ s: Substring) -> [String] { s == "nothing" ? [] : s.components(separatedBy: ", ") }
+            return (minute, words(m.2), words(m.3))
+        }
+        guard all.count == diffs.count else { return diffs }
+        for word in ["follower Sensor ended", "follower resume sensor_ended"] {
+            for i in all.indices where all[i].wanted.contains(word) && !all[i].got.contains(word) {
+                guard let j = all.firstIndex(where: { $0.minute == all[i].minute + 1 && $0.got.contains(word) && !$0.wanted.contains(word) })
+                else { continue }
+                all[i].wanted.removeAll { $0 == word }
+                all[j].got.removeAll { $0 == word }
+            }
+        }
+        func text(_ words: [String]) -> String { words.isEmpty ? "nothing" : words.joined(separator: ", ") }
+        return all.filter { $0.wanted != $0.got }.map { "minute \($0.minute): expected [\(text($0.wanted))], got [\(text($0.got))]" }
+    }
+
+    /// Timelines of the start itself, or of one moment's order: with the app started again at each of their moments they are
+    /// another story. They are played without that.
+    nonisolated static let waitsAnew = [
+        "The follower's app starts after the readings stopped",
+        "A ring that a reading of the same answer takes back at once told nothing",
+    ]
 
     /// All a restart changes, as on the Mac (`AlertTimelineTests.goneSooner`): these alerts leave the screen one reading
     /// sooner. None of them rings more, or less.

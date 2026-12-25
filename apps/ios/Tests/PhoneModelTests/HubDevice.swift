@@ -111,12 +111,10 @@ final class HubDevice: ScenarioDevice {
 
     private var wearer: FollowerSnapshot {
         var snapshot = FollowerSnapshot.empty
-        var all = (try? JSONSerialization.jsonObject(with: settings.encoded())) as? [String: Any] ?? [:]
+        var all: [String: Any] = [:]
+        all["alerts"] = try? JSONSerialization.jsonObject(with: settings.encoded())
         if let look = trend {
-            var graph = all["graph"] as? [String: Any] ?? [:]
-            graph["trend"] = look.trend.rawValue
-            graph["trendSame"] = look.trendSame.rawValue
-            all["graph"] = graph
+            all["graph"] = ["trend": look.trend.rawValue, "trendSame": look.trendSame.rawValue]
         }
         let json = (try? JSONSerialization.data(withJSONObject: all)) ?? Data()
         snapshot.wearerSettings = MirroredSettings(u: 1, json: String(decoding: json, as: UTF8.self))
