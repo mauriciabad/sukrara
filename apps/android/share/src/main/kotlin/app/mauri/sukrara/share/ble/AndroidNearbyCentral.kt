@@ -28,26 +28,18 @@ import android.os.HandlerThread
 import android.os.ParcelUuid
 import app.mauri.sukrara.protocol.NostrCrypto
 import app.mauri.sukrara.protocol.SignedEvent
-import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.BleUuids
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The follower's GATT client for the wearer's phone (ogs-ble B§6; the protocol is [NearbyLink]). Scans by service
- * UUID (the wearer's address rotates, B§3), one connection at a time with a [CONNECT_TIMEOUT_MS] timeout (that phone
- * skipped for a minute), MTU 517, notifications on TX, every GATT operation with an [OP_TIMEOUT_MS] timeout (a stuck
- * one drops the link), HELLO again after [SILENCE_HELLO_MS] without a notification, link dropped after
- * [SILENCE_DROP_MS], rescan [RESCAN_MS] after a disconnect, a NEW `BluetoothGatt` per connection (closed, never
- * reused). Bluetooth off → [NearbyStatus.BluetoothOff], on → scan again. A revoked permission stops it with
- * [NearbyStatus.NeedsPermission], never a crash. Every callback runs on one handler thread.
+ * The follower's GATT client for the wearer's phone (ogs-ble B§6; the protocol is [NearbyLink], and [NearbyCentralCore]
+ * has what isn't the radio's: the sends, the silences, the backoff). Scans by service UUID (the wearer's address
+ * rotates, B§3), one connection at a time with a [CONNECT_TIMEOUT_MS] timeout (that phone skipped for a minute), MTU
+ * 517, notifications on TX, every GATT operation with an [OP_TIMEOUT_MS] timeout (a stuck one drops the link), a NEW
+ * `BluetoothGatt` per connection (closed, never reused). Bluetooth off → [NearbyStatus.BluetoothOff], on → scan again.
+ * A revoked permission stops it with [NearbyStatus.NeedsPermission], never a crash. Every callback runs on one handler
+ * thread.
  */
 @SuppressLint("MissingPermission") // behind granted(); every stack call is wrapped for a SecurityException
 class AndroidNearbyCentral(
@@ -58,11 +50,24 @@ class AndroidNearbyCentral(
     private val manager = context.getSystemService(BluetoothManager::class.java)
     private val thread = HandlerThread("sukrara-nearby-central").apply { start() }
     private val handler = Handler(thread.looper)
-    private val link = NearbyLink(identity, crypto, System::currentTimeMillis)
-    private val channel = Channel<NearbyEvent>(Channel.UNLIMITED)
-    override val events: Flow<NearbyEvent> = channel.receiveAsFlow()
-    private val _status = MutableStateFlow<NearbyStatus>(NearbyStatus.Stopped)
-    override val status: StateFlow<NearbyStatus> = _status.asStateFlow()
+    private val core =
+        NearbyCentralCore(
+            identity,
+            crypto,
+            object : NearbyCentralCore.Radio {
+                override val phone get() = device
+
+                override fun now() = this@AndroidNearbyCentral.now()
+
+                override fun post(block: () -> Unit) = handler.post { guarded(block) }
+
+                override fun write(frame: ByteArray) = this@AndroidNearbyCentral.write(frame)
+
+                override fun reconnect() = reconnectLater()
+            },
+        )
+    override val events: Flow<NearbyEvent> = core.events
+    override val status: StateFlow<NearbyStatus> = core.status
 
     // handler thread only
     private var stopped = false
@@ -73,16 +78,8 @@ class AndroidNearbyCentral(
     private var mtu = 23
     private var generation = 0
     private val skip = HashMap<String, Long>()
-    private var lastData = 0L
-    private var lastHello = 0L
-    private var nextToken = 0
-    private val sends = HashMap<Int, CompletableDeferred<Boolean>>()
-
-    /** Every send not answered yet (also those whose runnable [stop] removed): failed on stop. */
-    private val outstanding = ConcurrentHashMap.newKeySet<CompletableDeferred<Boolean>>()
     private var opTimeout: Runnable? = null
     private var receiverOn = false
-    private var failures = 0
 
     private val receiver =
         object : BroadcastReceiver() {
@@ -96,7 +93,7 @@ class AndroidNearbyCentral(
             if (stopped || receiverOn) return@post
             context.registerReceiver(receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
             receiverOn = true
-            handler.postDelayed(watchdog, WATCHDOG_MS)
+            handler.postDelayed(watchdog, NearbyCentralCore.CHECK_MS)
             evaluate()
         }
 
@@ -107,43 +104,13 @@ class AndroidNearbyCentral(
             receiverOn = false
             handler.removeCallbacksAndMessages(null)
             drop()
-            outstanding.forEach { it.complete(false) }
-            _status.value = NearbyStatus.Stopped
-            channel.close()
+            core.stop()
             thread.quitSafely()
         }
 
-    /** A new key (first one, new epoch): HELLO again so the phone answers an INFO we can check now (B§5). */
-    override fun update(identity: NearbyLink.Identity) =
-        post {
-            if (link.identity == identity) return@post
-            link.identity = identity
-            if (link.isConnected) {
-                lastHello = now()
-                apply(link.hello(NearbyLink.nonce()))
-            }
-        }
+    override fun update(identity: NearbyLink.Identity) = core.update(identity)
 
-    override suspend fun send(event: SignedEvent): Boolean {
-        val done = CompletableDeferred<Boolean>()
-        outstanding += done
-        val queued =
-            handler.post {
-                guarded {
-                    if (stopped) return@guarded done.complete(false)
-                    val token = ++nextToken
-                    sends[token] = done
-                    apply(link.send(event, token))
-                }
-            }
-        // the thread is gone (stopped): nothing will answer
-        if (!queued || stopped) done.complete(false)
-        return try {
-            withTimeoutOrNull(SEND_TIMEOUT_MS) { done.await() } ?: false
-        } finally {
-            outstanding -= done
-        }
-    }
+    override suspend fun send(event: SignedEvent): Boolean = core.send(event)
 
     override fun leave(phone: String, seconds: Long) =
         post {
@@ -151,8 +118,8 @@ class AndroidNearbyCentral(
             // the link may have moved on to another phone (ours) since that INFO: leave only that phone
             if (device != phone) return@post
             drop()
-            if (_status.value is NearbyStatus.Connected) _status.value = NearbyStatus.Searching
-            retryIn(RESCAN_MS)
+            core.searching()
+            retryIn(NearbyCentralCore.RESCAN_MS)
         }
 
     override fun refresh() = post { evaluate() }
@@ -170,7 +137,7 @@ class AndroidNearbyCentral(
             }
         if (blocked != null) {
             drop()
-            _status.value = blocked
+            core.says(blocked)
             return
         }
         if (gatt == null && !scanning) scan(adapter!!)
@@ -184,10 +151,10 @@ class AndroidNearbyCentral(
      */
     private fun scan(adapter: BluetoothAdapter) {
         // null right after Bluetooth comes on: try again shortly
-        val scanner = adapter.bluetoothLeScanner ?: return retryIn(RESCAN_MS)
+        val scanner = adapter.bluetoothLeScanner ?: return retryIn(NearbyCentralCore.RESCAN_MS)
         val wait = ScanStartBudget.App.take(now())
         if (wait > 0) {
-            _status.value = NearbyStatus.Searching
+            core.says(NearbyStatus.Searching)
             retryIn(wait)
             return
         }
@@ -200,7 +167,7 @@ class AndroidNearbyCentral(
                 scanCallback,
             )
             scanning = true
-            _status.value = NearbyStatus.Searching
+            core.says(NearbyStatus.Searching)
         }
     }
 
@@ -230,7 +197,7 @@ class AndroidNearbyCentral(
         mtu = 23
         gatt = guarded { d.connectGatt(context, false, callback(g), BluetoothDevice.TRANSPORT_LE) }
         if (gatt == null) return reconnectLater()
-        channel.trySend(NearbyEvent.Connecting(d.address))
+        core.connecting(d.address)
         armTimeout(CONNECT_TIMEOUT_MS) {
             device?.let { skip[it] = now() + SKIP_MS }
         }
@@ -282,24 +249,19 @@ class AndroidNearbyCentral(
                 on {
                     disarmTimeout()
                     if (status != BluetoothGatt.GATT_SUCCESS) return@on reconnectLater()
-                    lastData = now()
-                    lastHello = now()
-                    apply(link.connected(mtu, NearbyLink.nonce()))
+                    core.connected(mtu)
                 }
 
             override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) =
                 on {
                     if (characteristic.uuid != BleUuids.TX) return@on
-                    lastData = now()
-                    apply(link.received(value))
+                    core.received(value)
                 }
 
             override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) =
                 on {
                     disarmTimeout()
-                    val ok = status == BluetoothGatt.GATT_SUCCESS
-                    apply(link.wrote(ok))
-                    if (!ok) reconnectLater()
+                    core.wrote(status == BluetoothGatt.GATT_SUCCESS)
                 }
         }
 
@@ -308,40 +270,15 @@ class AndroidNearbyCentral(
         if (guarded { gt.discoverServices() } != true) reconnectLater()
     }
 
-    /** Carries out the link's effects. */
-    private fun apply(effects: List<NearbyLink.Effect>) {
-        for (e in effects) {
-            when (e) {
-                is NearbyLink.Effect.Write -> {
-                    val gt = gatt
-                    val r = rx
-                    if (gt == null || r == null) continue
-                    armTimeout(OP_TIMEOUT_MS)
-                    val rc = guarded { gt.writeCharacteristic(r, e.frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) }
-                    if (rc != BluetoothStatusCodes.SUCCESS) {
-                        disarmTimeout()
-                        apply(link.wrote(false))
-                        reconnectLater()
-                    }
-                }
-
-                is NearbyLink.Effect.Event -> {
-                    channel.trySend(NearbyEvent.Event(e.event))
-                }
-
-                is NearbyLink.Effect.Info -> {
-                    // "Connected" only once the phone proved it's our wearer's (never someone else's phone)
-                    if (e.owner == BleMessages.Owner.Ours) {
-                        _status.value = NearbyStatus.Connected(1)
-                        failures = 0
-                    }
-                    device?.let { channel.trySend(NearbyEvent.Info(e.owner, it, e.pairing, e.other, e.version)) }
-                }
-
-                is NearbyLink.Effect.Sent -> {
-                    sends.remove(e.token)?.complete(e.ok)
-                }
-            }
+    private fun write(frame: ByteArray) {
+        val gt = gatt
+        val r = rx
+        if (gt == null || r == null) return
+        armTimeout(OP_TIMEOUT_MS)
+        val rc = guarded { gt.writeCharacteristic(r, frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) }
+        if (rc != BluetoothStatusCodes.SUCCESS) {
+            disarmTimeout()
+            core.wrote(false)
         }
     }
 
@@ -368,20 +305,8 @@ class AndroidNearbyCentral(
         object : Runnable {
             override fun run() {
                 if (stopped) return
-                guarded { check() }
-                handler.postDelayed(this, WATCHDOG_MS)
-            }
-
-            private fun check() {
-                if (link.isConnected) {
-                    val silent = now() - lastData
-                    if (silent > SILENCE_DROP_MS) {
-                        reconnectLater()
-                    } else if (silent > SILENCE_HELLO_MS && now() - lastHello > SILENCE_HELLO_MS) {
-                        lastHello = now()
-                        apply(link.hello(NearbyLink.nonce()))
-                    }
-                }
+                guarded { core.check() }
+                handler.postDelayed(this, NearbyCentralCore.CHECK_MS)
             }
         }
 
@@ -414,10 +339,8 @@ class AndroidNearbyCentral(
     private fun reconnectLater() {
         drop()
         if (stopped) return
-        if (_status.value is NearbyStatus.Connected) _status.value = NearbyStatus.Searching
-        // 3 s, doubling while connections keep failing (status 133 and the like), up to a minute
-        retryIn(minOf(RESCAN_MS shl minOf(failures, 5), MAX_BACKOFF_MS))
-        failures++
+        core.searching()
+        retryIn(core.failed())
     }
 
     /** Closes the connection (a new one next time) and fails what was queued. */
@@ -432,7 +355,7 @@ class AndroidNearbyCentral(
         gatt = null
         rx = null
         device = null
-        apply(link.disconnected())
+        core.gone()
     }
 
     private fun post(block: () -> Unit) {
@@ -445,7 +368,7 @@ class AndroidNearbyCentral(
         } catch (_: SecurityException) {
             handler.post {
                 drop()
-                _status.value = NearbyStatus.NeedsPermission
+                core.says(NearbyStatus.NeedsPermission)
             }
             null
         } catch (_: RuntimeException) {
@@ -461,14 +384,8 @@ class AndroidNearbyCentral(
         const val CONNECT_TIMEOUT_MS = 25_000L
         const val OP_TIMEOUT_MS = 10_000L
         const val SKIP_MS = 60_000L
-        const val SILENCE_HELLO_MS = 180_000L
-        const val SILENCE_DROP_MS = 300_000L
-        const val RESCAN_MS = 3_000L
         private const val SCAN_RETRY_MS = 30_000L
         private const val SCAN_RESTART_MS = 25 * 60_000L
-        private const val MAX_BACKOFF_MS = 60_000L
-        private const val SEND_TIMEOUT_MS = 60_000L
-        private const val WATCHDOG_MS = 30_000L
         private const val MTU = 517
     }
 }

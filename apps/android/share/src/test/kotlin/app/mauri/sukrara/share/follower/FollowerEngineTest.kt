@@ -1070,6 +1070,29 @@ class FollowerEngineTest {
             assertEquals(payload, e.wearerSettings.first())
         }
 
+    /** The next start would have the old name again: it is said as not done, and nobody is told of the new one. */
+    @Test fun aNameThatCantBeSavedStaysAsItWas() =
+        runTest {
+            var full = false
+            val disk =
+                object : SecureStore by secure {
+                    override suspend fun write(
+                        name: String,
+                        bytes: ByteArray,
+                    ) {
+                        if (full) throw java.io.IOException("disk full")
+                        secure.write(name, bytes)
+                    }
+                }
+            val e = engine(secureStore = disk)
+            joined(e)
+            full = true
+            assertFalse(e.changeMe(Profile("Bea's PC", null)))
+            full = false
+            assertTrue(e.changeMe(Profile("Bea's PC", null)))
+            assertTrue("already so", e.changeMe(Profile("Bea's PC", null)))
+        }
+
     @Test fun aJoinThatCantForgetThePreviousWearersSettingsDoesntHappen() =
         runTest {
             settingsCache.update { WearerSettingsCache("{}") }
