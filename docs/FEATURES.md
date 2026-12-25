@@ -6256,14 +6256,22 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
   it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
   sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
-  digits their phone shows too, *Can Add Treatments*, *Allow* or *Don't Allow*. A question that came by itself takes no touch for
+  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, the last 30 days of the
+  log with its notes), *Allow* or *Don't Allow*. A question that came by itself takes no touch for
   0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
 - **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, also after Sukrara is started again
   (the link is in the keychain until the invite is used or ends).
 - **Somebody asks**: a quiet line on home under what rings, the row in Settings, *Waiting for You* in Sharing, and one ordinary
-  notification (`SharingNotices`; not over the page that shows it). It has no *Allow*: on an iPhone that is a touch and hold, the
+  notification (`SharingNotices`; not over the page that shows that request, or waits for its invite). It has no *Allow*: on an iPhone that is a touch and hold, the
   button and Face ID, no shorter than opening the page with the code. A tap opens that page.
-- **On home**, quietly: somebody asks; nobody gets anything any more; another phone shares; sharing is off while somebody follows.
+- **On home**, quietly: somebody asks; somebody stopped following; nobody gets anything any more; another phone shares; sharing is off while
+  somebody follows.
+- **Somebody stops following**: home's line, the row in Settings and one ordinary notification, in Android's words (*Berta stopped following
+  you*). Sharing shows when; once that page was left it has been seen (`KeptSharing.seenLeft`).
+- **A new iPhone**: the backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
+  and nobody would know why. Home and Sharing name who followed and say that they need a new invite (`KeptSharing.follow`, `lost`), until
+  each of them follows again under that name or *Don't Remind Me*. The same after *Start Again*. The same iPhone, restored from an older
+  backup, gets the followers of then back: not noticed.
 - **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now and when a relay last took a reading, followers with what they may do, invites,
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
@@ -6273,10 +6281,13 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
 or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch; inviting and
-*Allow* are greyed with *Turn On Sharing*; an end chosen meanwhile is told once it is on. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
+*Allow* are greyed with *Turn On Sharing*; an end chosen meanwhile is told once it is on; it says that *On* sends the last day of glucose
+and all that was logged meanwhile. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
 page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →
 turn it off there, *Share from This iPhone*. *This iPhone has no glucose of yours* → followers stay, *Source*. *Locked after a
-restart* → by itself. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
+restart* → by itself; still locked with Sukrara in front, it is tried every 5 seconds and home says that nobody gets anything, without
+*Start Again*, for nothing is lost. *Somebody stopped following* → seen in Sharing, or a new invite. *Lost with the old iPhone* → *Invite
+Someone*, *Don't Remind Me*. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
 version* → which side has to update.
 
 ## Reading a Libre 3 (iPhone)

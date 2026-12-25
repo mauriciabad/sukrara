@@ -221,6 +221,115 @@ struct HandOverTests {
         #expect(it.engine.lines.last { !$0.hasPrefix("look") } == "entry my account 25.0")
     }
 
+    // MARK: who followed
+
+    private func following(_ names: String...) -> SharingFacts {
+        SharingFacts(
+            state: .sharing, reach: .connected,
+            followers: names.map { Follower(id: "key of " + $0, name: $0, since: .now, canAdd: false) })
+    }
+
+    /// Someone stops by themselves: said until it was seen, also after a start, and then never again.
+    @Test func whoLeftIsSaidUntilItIsSeen() async {
+        let it = Sharer()
+        await it.world.start()
+        let left = LeftFollower(id: "b", name: "Berta", at: it.world.clock.now)
+        it.engine.facts = SharingFacts(state: .sharing, left: [left])
+        #expect(it.world.seen.sharing.left == [left])
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        it.engine.facts = SharingFacts(state: .sharing, left: [left])
+        #expect(it.world.seen.sharing.left == [left])
+        await it.world.logic.sharing.sawWhoLeft()
+        #expect(it.world.seen.sharing.left.isEmpty)
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        let other = LeftFollower(id: "c", name: "Carla", at: it.world.clock.now)
+        it.engine.facts = SharingFacts(state: .sharing, left: [left, other])
+        #expect(it.world.seen.sharing.left == [other])
+        // an invite is made meanwhile: the ones seen before stay seen
+        _ = await it.world.logic.sharing.invite(label: "", canAdd: false)
+        await it.world.logic.sharing.sawWhoLeft()
+        it.engine.facts = SharingFacts(state: .sharing, reach: .connected, left: [left, other])
+        #expect(it.world.seen.sharing.left.isEmpty)
+    }
+
+    /// The backup brings everything to a new iPhone but the keys: nobody there gets anything, and home says so until they do.
+    @Test func aNewIPhoneSaysWhoGetsNothing() async {
+        let it = Sharer()
+        await it.world.start()
+        it.engine.facts = following("Berta", "Pau")
+        await it.world.logic.settled()
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        // not known yet, and locked: nobody is lost
+        it.engine.facts = SharingFacts(state: .unreadable(passes: true))
+        #expect(it.world.seen.sharing.lost.isEmpty)
+        it.engine.facts = SharingFacts(state: .never)
+        #expect(it.world.seen.sharing.lost == ["Berta", "Pau"])
+        await it.world.logic.settled()
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        it.engine.facts = SharingFacts(state: .never)
+        #expect(it.world.seen.sharing.lost == ["Berta", "Pau"])
+        // the first invite makes a new identity; one follows again
+        it.engine.facts = SharingFacts(state: .sharing)
+        #expect(it.world.seen.sharing.lost == ["Berta", "Pau"])
+        it.engine.facts = following("Berta")
+        #expect(it.world.seen.sharing.lost == ["Pau"])
+        await it.world.logic.sharing.forgetLost()
+        #expect(it.world.seen.sharing.lost.isEmpty)
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        it.engine.facts = following("Berta")
+        #expect(it.world.seen.sharing.lost.isEmpty)
+    }
+
+    /// Ended for everyone, by the person: nobody is lost with the next iPhone.
+    @Test func whoWasRemovedIsNotLost() async {
+        let it = Sharer()
+        await it.world.start()
+        it.engine.facts = following("Berta")
+        it.engine.facts = SharingFacts(state: .sharing)
+        await it.world.logic.settled()
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        it.engine.facts = SharingFacts(state: .never)
+        #expect(it.world.seen.sharing.lost.isEmpty)
+    }
+
+    /// With Sukrara in front the iPhone is unlocked: what still can't be read then isn't a matter of a moment.
+    @Test func lockedWhileUnlockedIsSaid() async throws {
+        let world = LiveWorld()
+        var engine: HandSharing!
+        var told: [SharingFacts] = []
+        let share = LiveShare(
+            engine: { log, telling in
+                engine = HandSharing(log, telling)
+                return engine
+            }, log: NoLog(), secrets: InMemorySecretStore(), chosen: KeptSharing(), hold: { _ in {} },
+            keep: { _ in true }, pause: .milliseconds(5), telling: { told.append($0) })
+        engine.facts = SharingFacts(state: .unreadable(passes: true))
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(told.last?.isStuck == false)  // in a pocket: the lock, as ever
+        share.isInFront = true
+        for _ in 1...200 where told.last?.isStuck != true {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(told.last?.isStuck == true && told.last?.page == .stuck)
+        #expect(engine.lines.filter { $0 == "look" }.count >= 2)
+        engine.facts = following("Berta")
+        #expect(told.last?.isStuck == false && told.last?.page == .people)
+        share.isInFront = false
+        _ = world
+    }
+
+    private final class NoLog: SharedLog {
+        func changed(in history: String, since: Date) async -> [SharedEntry] { [] }
+        func find(_ id: String, in history: String) async -> SharedEntry? { nil }
+        func store(_ entry: SharedEntry, in history: String) async -> Bool { false }
+    }
+
     @Test func aPauseHoldsFromTheFirstWordOfTheNextStart() async {
         let it = Sharer()
         await it.world.start()

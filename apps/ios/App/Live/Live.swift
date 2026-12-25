@@ -107,7 +107,7 @@ final class Live {
         logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         PhoneAlerts.shared.answers(to: logic.alerts)
-        model.tellsSharing = { SharingNotices.shared.look($0, isShown: $1) }
+        model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
     }
 
@@ -137,7 +137,7 @@ final class Live {
                 shares: shares, hold: { ThisApp.time.take($0) })
             exampleLogic = logic
             let model = AppModel(logic: logic, phone: UnconnectedPhone())
-            model.tellsSharing = { SharingNotices.shared.look($0, isShown: $1) }
+            model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
             return model
         }
     #endif

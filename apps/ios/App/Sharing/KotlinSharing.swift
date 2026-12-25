@@ -150,6 +150,10 @@
 
         func goOn() async -> Answer { await answer { engine.goOn(answer: $0) } }
 
+        // kept beside the engine (`LiveShare`)
+        func sawWhoLeft() async {}
+        func forgetLost() async {}
+
         private func answer(_ ask: (@escaping (Outcome) -> Void) -> Void) async -> Answer {
             defer { tellNews() }
             return await withCheckedContinuation { done in

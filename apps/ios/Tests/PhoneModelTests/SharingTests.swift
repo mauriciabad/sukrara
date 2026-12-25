@@ -49,13 +49,16 @@ struct SharingTests {
         #expect(facts(.starting).page == .locked)
         #expect(facts(.broken).page == .broken)
         #expect(SharingFacts(state: .elsewhere(reaches: true)).page == .people)
+        #expect(facts(.stuck).page == .stuck)
+        #expect(facts(.allLeft).page == .people)
+        #expect(facts(.newIPhone).page == .people)
         // stopped for everyone: as before the first one
         #expect(SharingFacts(state: .sharing, name: "Alex").page == .nobody(isYours: true))
     }
 
     /// Never taken for *nobody yet*: a new invite then would cut everyone off.
     @Test func whatCantBeReadIsntNobody() {
-        for scene in [SharingScene.starting, .broken] {
+        for scene in [SharingScene.starting, .stuck, .broken] {
             let facts = facts(scene)
             #expect(facts.page != .nobody(isYours: true))
             #expect(facts.lockForNew == .unreadable)
@@ -80,6 +83,12 @@ struct SharingTests {
         #expect(Words.row(facts(.askedTwice)) == "2 people ask to follow you")
         #expect(Words.row(facts(.off)) == "Off · nobody gets anything")
         #expect(Words.row(facts(.broken)) == "Nobody gets your glucose now")
+        #expect(Words.row(facts(.stuck)) == "Nobody gets your glucose now")
+        #expect(Words.row(facts(.starting)) == "Starting…")
+        #expect(Words.row(facts(.allLeft)) == "Berta stopped following you")
+        #expect(Words.row(facts(.newIPhone)) == "Marta and Joan get nothing from this iPhone")
+        // somebody did follow once: not *yet*
+        #expect(Words.row(SharingFacts(state: .sharing)) == "Nobody follows you now")
         #expect(Words.row(facts(.elsewhere)) == "Another phone shares as you")
         #expect(Words.row(facts(.followers, isYours: false)) == "Needs your own glucose on this iPhone")
         var two = facts(.followers)
@@ -94,6 +103,29 @@ struct SharingTests {
         #expect(Words.goesOut(facts(.followers)).hasPrefix("Connected"))
         #expect(Words.goesOut(facts(.offline)) == "Waiting for a connection")
         #expect(Words.goesOut(facts(.off)).hasPrefix("Off"))
+    }
+
+    /// Yesterday's time never looks like today's.
+    @Test func whenItLastWentOut() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let noon = utc.startOfDay(for: now).addingTimeInterval(12 * 3600)
+        var facts = facts(.followers)
+        func said(_ before: TimeInterval) -> String {
+            facts.taken = noon.addingTimeInterval(-before)
+            return Words.goesOut(facts, now: noon, calendar: utc)
+        }
+        #expect(said(60).contains("last reading sent at "))
+        #expect(said(86_400).contains("last reading sent yesterday at "))
+        #expect(!said(3 * 86_400).contains("yesterday") && !said(3 * 86_400).contains("sent at"))
+    }
+
+    /// Off is for privacy too, and what happened meanwhile goes out at *On*.
+    @Test func aPauseSaysThatItIsMadeUpFor() {
+        let sensor = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
+        #expect(
+            Words.whileClosed(facts(.off), sensor).contains("When you turn it on again, they also get"))
+        #expect(!Words.whileClosed(facts(.followers), sensor).contains("When you turn it on again"))
     }
 
     /// Asleep, an iPhone sends with a sensor of its own, and with an account only now and then.
@@ -162,7 +194,10 @@ struct SharingTests {
         #expect(SharingSign.of(facts(.off)) == .off)
         #expect(SharingSign.of(SharingFacts(state: .sharing, isOn: false)) == nil)
         #expect(SharingSign.of(facts(.broken)) == .broken)
+        #expect(SharingSign.of(facts(.stuck)) == .broken)
         #expect(SharingSign.of(facts(.elsewhere)) == .elsewhere)
+        #expect(SharingSign.of(facts(.left)) == .left(facts(.left).left))
+        #expect(SharingSign.of(facts(.newIPhone)) == .lost(["Marta", "Joan"]))
         // somebody can't be answered now, so nobody is said to wait
         #expect(SharingSign.of(facts(.asked, isYours: false)) == nil)
     }
@@ -259,13 +294,19 @@ struct SharingTests {
     /// The model says with each state whether a page in front shows who asks.
     @Test func theModelSaysWhetherItIsShown() async {
         let model = model(.asked)
-        var told: [Bool] = []
-        model.tellsSharing = { _, isShown in told.append(isShown) }
-        model.showsWhoAsks = true
+        var told: [Set<String>] = []
+        model.tellsSharing = { told.append($1) }
+        let asks = model.sharing!.requests[0]
+        model.asksInFront = AsksInFront(invite: asks.invite)
         _ = await model.set(sharing: false)
-        model.showsWhoAsks = false
+        model.asksInFront = AsksInFront(request: asks.id)
         _ = await model.set(sharing: true)
-        #expect(told == [true, false])
+        // the page of another invite shows nothing of them
+        model.asksInFront = AsksInFront(invite: "another", request: "someone else")
+        _ = await model.set(sharing: false)
+        model.asksInFront = AsksInFront()
+        _ = await model.set(sharing: true)
+        #expect(told == [[asks.id], [asks.id], [], []])
     }
 
     // MARK: Outside the app
@@ -278,8 +319,8 @@ struct SharingTests {
         isolated deinit { try? FileManager.default.removeItem(at: home) }
 
         func again() { notices = SharingNotices(system: ios, paths: SukraraPaths(home: home)) }
-        func look(_ facts: SharingFacts, isShown: Bool = false) async {
-            notices.look(facts, isShown: isShown)
+        func look(_ facts: SharingFacts, shown: Set<String> = []) async {
+            notices.look(facts, shown: shown)
             await notices.settled()
         }
         var shown: [String] { ios.delivered.values.map(\.title).sorted() }
@@ -316,8 +357,28 @@ struct SharingTests {
     /// The page with the code shows who asks itself.
     @Test func notToldOverItsOwnPage() async {
         let phone = Outside()
-        await phone.look(facts(.asked), isShown: true)
+        let pau = facts(.asked).requests[0].id
+        await phone.look(facts(.asked), shown: [pau])
         await phone.look(facts(.asked))
         #expect(phone.ios.sounded.isEmpty)
+        // another one asks while Pau's page is open
+        await phone.look(facts(.askedTwice), shown: [pau])
+        #expect(phone.shown == ["Someone asks to follow you"])
+    }
+
+    /// In Android's words, once, and gone when it was seen.
+    @Test func whoStoppedIsToldOnce() async {
+        let phone = Outside()
+        await phone.look(facts(.left))
+        #expect(phone.shown == ["Berta stopped following you"])
+        #expect(
+            phone.ios.delivered.values.first?.body
+                == "They no longer see your glucose or get your alerts.")
+        let count = phone.ios.sounded.count
+        phone.again()
+        await phone.look(facts(.left))
+        #expect(phone.ios.sounded.count == count)
+        await phone.look(facts(.followers))
+        #expect(phone.shown.isEmpty)
     }
 }

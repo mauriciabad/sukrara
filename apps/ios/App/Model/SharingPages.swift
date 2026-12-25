@@ -18,6 +18,8 @@ final class NoSharing: Sharing {
     func set(on: Bool) async -> Answer { no }
     func stop() async -> Answer { no }
     func goOn() async -> Answer { no }
+    func sawWhoLeft() async {}
+    func forgetLost() async {}
 }
 
 /// Why nobody can be let in or changed now.
@@ -32,6 +34,8 @@ nonisolated enum SharingPage: Equatable, Sendable {
     case starting
     /// iOS keeps it locked for a moment more.
     case locked
+    /// It should be open by now, and isn't: nobody gets anything. Tried again and again, so nothing is given up.
+    case stuck
     /// Not to be read any more: nobody gets anything until it is begun again.
     case broken
     /// Nobody follows, asks or was invited. `isYours`: there is glucose of one's own to share.
@@ -43,16 +47,19 @@ nonisolated extension SharingFacts {
     var page: SharingPage {
         switch state {
         case .starting: .starting
-        case .unreadable(let passes): passes ? .locked : .broken
-        case .never: .nobody(isYours: true)
-        case .notYours: isEmpty ? .nobody(isYours: false) : .people
+        case .unreadable(passes: true): isStuck ? .stuck : .locked
+        case .unreadable(passes: false): .broken
+        case .never: hasNews ? .people : .nobody(isYours: true)
+        case .notYours: hasNobody ? .nobody(isYours: false) : .people
         // another phone shares as you: that is said also with nobody here
         case .elsewhere: .people
-        case .sharing: isEmpty ? .nobody(isYours: true) : .people
+        case .sharing: hasNobody && !hasNews ? .nobody(isYours: true) : .people
         }
     }
 
-    private var isEmpty: Bool { followers.isEmpty && requests.isEmpty && invites.isEmpty }
+    var hasNobody: Bool { followers.isEmpty && requests.isEmpty && invites.isEmpty }
+    /// Somebody gets nothing any more, and the person hasn't seen it or done something about it.
+    private var hasNews: Bool { !left.isEmpty || !lost.isEmpty }
 
     /// What stops a follower's own switch, or taking one out.
     var lock: SharingLock? {
@@ -106,11 +113,23 @@ nonisolated enum InviteStep: Equatable, Sendable {
     }
 }
 
+/// The one whose request a page in front shows, or will: whoever uses the invite that is on it.
+nonisolated struct AsksInFront: Equatable, Sendable {
+    var invite: SentInvite.ID?
+    var request: FollowRequest.ID?
+
+    func shows(_ one: FollowRequest) -> Bool { one.id == request || one.invite == invite }
+}
+
 /// The quiet line on home, under what rings: somebody waits for an answer, or nobody gets what the person thinks they get.
 nonisolated enum SharingSign: Equatable, Sendable {
     case asks([FollowRequest])
     case broken
     case elsewhere
+    /// They stopped following, and the person may still count on them.
+    case left([LeftFollower])
+    /// Their names: they count on this iPhone, and it can't reach them any more.
+    case lost([String])
     /// The switch is off, by the person's own hand, and somebody follows: easy to forget.
     case off
 
@@ -118,8 +137,11 @@ nonisolated enum SharingSign: Equatable, Sendable {
         guard let facts else { return nil }
         return switch facts.state {
         case .unreadable(passes: false): .broken
+        case .unreadable where facts.isStuck: .broken
         case .elsewhere(reaches: false): .elsewhere
         case .sharing where !facts.requests.isEmpty: .asks(facts.requests)
+        case .sharing where !facts.left.isEmpty: .left(facts.left)
+        case .sharing where !facts.lost.isEmpty, .never where !facts.lost.isEmpty: .lost(facts.lost)
         case .sharing where !facts.isOn && !facts.followers.isEmpty: .off
         case .starting, .notYours, .never, .unreadable, .sharing, .elsewhere: nil
         }

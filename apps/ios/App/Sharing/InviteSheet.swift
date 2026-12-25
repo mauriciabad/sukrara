@@ -61,9 +61,14 @@ struct InviteSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        // left open behind another app, where the link is sent, it shows nobody anything
-        .onChange(of: phase, initial: true) { model.showsWhoAsks = phase == .active }
-        .onDisappear { model.showsWhoAsks = false }
+        // left open behind another app, where the link is sent, it shows nobody anything; nor who used another invite
+        .onChange(
+            of: phase == .active ? AsksInFront(invite: invite?.id, request: seen?.id) : AsksInFront(),
+            initial: true
+        ) {
+            model.asksInFront = $1
+        }
+        .onDisappear { model.asksInFront = AsksInFront() }
         .ends(work)
     }
 
@@ -329,7 +334,7 @@ private struct RequestPage: View {
             Section {
             } footer: {
                 Text(
-                    "If you allow them, they see your glucose, treatments, alerts and sensor, from the last day on, until you stop it."
+                    "If you allow them, they see your glucose, treatments, notes, alerts and sensor until you stop it. They also get what was before: your glucose of the last day and your log of the last 30 days, with its notes."
                 )
             }
             // over the main button it would hide half of the page

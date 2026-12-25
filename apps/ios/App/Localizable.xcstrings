@@ -24,6 +24,16 @@
         }
       }
     },
+    "%@ and %@ get nothing from this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ y %@ no reciben nada de este iPhone"
+          }
+        }
+      }
+    },
     "%@ asks to follow you" : {
       "localizations" : {
         "es" : {
@@ -94,6 +104,16 @@
         }
       }
     },
+    "%@ gets nothing from this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no recibe nada de este iPhone"
+          }
+        }
+      }
+    },
     "%@ goes on, with its alerts, until %@'s glucose comes. From then on this iPhone shows theirs only, and alerts about theirs." : {
       "localizations" : {
         "es" : {
@@ -150,6 +170,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ o más"
+          }
+        }
+      }
+    },
+    "%@ stopped following you" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha dejado de seguirte"
           }
         }
       }
@@ -357,6 +387,86 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld personas te siguen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld people get nothing from this iPhone" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person gets nothing from this iPhone"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people get nothing from this iPhone"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld persona no recibe nada de este iPhone"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld personas no reciben nada de este iPhone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld people stopped following you" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person stopped following you"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people stopped following you"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld persona ha dejado de seguirte"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld personas han dejado de seguirte"
                 }
               }
             }
@@ -1084,6 +1194,16 @@
         }
       }
     },
+    "Connected · last reading sent %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado · última lectura enviada: %@"
+          }
+        }
+      }
+    },
     "Connected · last reading sent at %@" : {
       "localizations" : {
         "es" : {
@@ -1240,6 +1360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No permitir"
+          }
+        }
+      }
+    },
+    "Don't Remind Me" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recordármelo"
           }
         }
       }
@@ -1794,12 +1924,12 @@
         }
       }
     },
-    "If you allow them, they see your glucose, treatments, alerts and sensor, from the last day on, until you stop it." : {
+    "If you allow them, they see your glucose, treatments, notes, alerts and sensor until you stop it. They also get what was before: your glucose of the last day and your log of the last 30 days, with its notes." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si le das acceso, verá tu glucosa, tus tratamientos, tus alertas y tu sensor, desde el último día y hasta que dejes de compartir."
+            "value" : "Si le das acceso, verá tu glucosa, tus tratamientos, tus notas, tus alertas y tu sensor hasta que dejes de compartir. También recibe lo de antes: tu glucosa del último día y tu registro de los últimos 30 días, con sus notas."
           }
         }
       }
@@ -1940,6 +2070,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invitaciones sin usar"
+          }
+        }
+      }
+    },
+    "iPhone doesn't let Sukrara read what it kept of your sharing. Sukrara goes on trying. If it stays so, restart the iPhone. Your followers stay allowed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone no deja que Sukrara lea lo que guardó de lo que compartes. Sukrara lo sigue intentando. Si no cambia, reinicia el iPhone. Tus seguidores conservan el acceso."
           }
         }
       }
@@ -2730,6 +2870,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin recordatorios"
+          }
+        }
+      }
+    },
+    "Nobody follows you now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no te sigue nadie"
+          }
+        }
+      }
+    },
+    "Nobody Follows You Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no te sigue nadie"
           }
         }
       }
@@ -3764,6 +3924,16 @@
         }
       }
     },
+    "Sharing doesn't move to another iPhone, nor come back from a backup. Whoever followed you needs a new invite: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que compartes no pasa a otro iPhone ni vuelve con una copia de seguridad. Quien te seguía necesita una invitación nueva: %@."
+          }
+        }
+      }
+    },
     "Sharing is off: your followers get nothing" : {
       "localizations" : {
         "es" : {
@@ -4404,12 +4574,32 @@
         }
       }
     },
+    "They need a new invite" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesitan una invitación nueva"
+          }
+        }
+      }
+    },
     "They need to update Sukrara" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiene que actualizar Sukrara"
+          }
+        }
+      }
+    },
+    "They no longer see your glucose or get your alerts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no ve tu glucosa ni recibe tus alertas."
           }
         }
       }
@@ -4964,6 +5154,16 @@
         }
       }
     },
+    "Waiting for a connection · last reading sent %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando conexión · última lectura enviada: %@"
+          }
+        }
+      }
+    },
     "Waiting for a connection · last reading sent at %@" : {
       "localizations" : {
         "es" : {
@@ -5044,6 +5244,16 @@
         }
       }
     },
+    "When you turn it on again, they also get your glucose of the last day and all that you logged meanwhile." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando lo vuelvas a activar, recibirán también tu glucosa del último día y todo lo que hayas registrado mientras tanto."
+          }
+        }
+      }
+    },
     "Where does your glucose come from?" : {
       "localizations" : {
         "es" : {
@@ -5080,6 +5290,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A quien te seguía no le llega nada más hasta que le envíes una invitación nueva."
+          }
+        }
+      }
+    },
+    "Whoever stops following you no longer sees your glucose or gets your alerts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien deja de seguirte ya no ve tu glucosa ni recibe tus alertas."
           }
         }
       }

@@ -39,8 +39,13 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var invites: [SentInvite] = []
     /// Somebody with a newer Sukrara tried to join, or follows: this iPhone is the one to update.
     var updateHere = false
-    /// Stopped following by themselves, the last one last: they get nothing any more.
+    /// Stopped following by themselves, the last one last: they get nothing any more. Until the person has seen it (`sawWhoLeft`).
     var left: [LeftFollower] = []
+    /// The names of those who followed when this iPhone still had the keys of its sharing, as after a move to a new iPhone: they
+    /// get nothing until they are invited again, and nobody tells them why. Until they follow, or `forgetLost`.
+    var lost: [String] = []
+    /// In `unreadable(passes: true)`, and the iPhone is unlocked: it isn't about the lock.
+    var isStuck = false
     /// The links of `invites` that this iPhone still has, to show one again.
     var links: [SentInvite.ID: URL] = [:]
     /// When a relay last took a reading, since the app started: it left this iPhone. Nothing says that a follower has it.
@@ -105,7 +110,7 @@ protocol Sharing: AnyObject {
     /// A link for one person, good for a day and for one phone. The first one ever makes the identity and needs `name`
     /// (`set(name:)` before, or `.notAllowed`). It works without internet: it goes out once there is some.
     func invite(label: String, canAdd: Bool) async -> Result<SentInvite.Link, Refusal>
-    /// Success = they get your glucose from now on, and the last day. `.used` = the request is gone or expired: a new invite.
+    /// Success = they get your glucose from now on, with the last day of it and the last 30 of the log. `.used` = the request is gone or expired: a new invite.
     /// `.otherCode` = it needs the code of their phone, and `code` isn't it.
     func allow(_ request: FollowRequest.ID, canAdd: Bool, code: String?) async -> Answer
     /// They hear it. The invite is used up.
@@ -123,6 +128,10 @@ protocol Sharing: AnyObject {
     func stop() async -> Answer
     /// `elsewhere`: the other phone doesn't share any more, so this one goes on.
     func goOn() async -> Answer
+    /// The person has seen who is in `left`.
+    func sawWhoLeft() async
+    /// The person needn't hear of those in `lost` any more.
+    func forgetLost() async
 }
 
 extension SentInvite {

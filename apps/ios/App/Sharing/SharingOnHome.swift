@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Home's quiet line: somebody asks to follow you, or sharing stopped without your doing. Under what rings, never over it.
+/// Home's quiet line: somebody asks to follow you or stopped, or sharing stopped without your doing. Under what rings, never over it.
 struct SharingSignRow: View {
     let now: Date
     @Environment(AppModel.self) private var model
@@ -37,6 +37,18 @@ struct SharingSignRow: View {
                 name: requests[0].name, title: Words.asks(requests),
                 line: requests.count == 1
                     ? Words.used(requests[0], now: now) : String(localized: "They see nothing until you allow them"))
+        case .left(let left):
+            PersonRow(
+                name: left[0].name, title: Words.left(left), line: Words.whatLeftMeans(left))
+        case .lost(let names):
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: Words.lost(names))
+                    Text("They need a new invite").font(.subheadline).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "person.2.slash")
+            }
         case .broken:
             Label("Nobody gets your glucose now", systemImage: "person.2.slash")
         case .elsewhere:

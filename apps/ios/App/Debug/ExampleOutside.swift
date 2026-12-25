@@ -29,7 +29,7 @@
             let home = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
             let notices = SharingNotices(system: IPhoneRings(), paths: SukraraPaths(home: home))
             try? await Task.sleep(for: .seconds(seconds))
-            model.tellsSharing = { notices.look($0, isShown: $1) }
+            model.tellsSharing = { notices.look($0, shown: $1) }
             PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
             if let sharing = model.sharing { notices.look(sharing) }
         }

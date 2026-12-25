@@ -73,9 +73,9 @@ final class AppModel {
     var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
     var opensSharing = false
-    /// Who asks is told outside the app too, but not while a page that shows it is in front (`isShown`).
-    @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ isShown: Bool) -> Void)?
-    @ObservationIgnored var showsWhoAsks = false
+    /// Who asks is told outside the app too, but not the one that a page in front shows (`shown`).
+    @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ shown: Set<FollowRequest.ID>) -> Void)?
+    @ObservationIgnored var asksInFront = AsksInFront()
     private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
@@ -132,7 +132,7 @@ final class AppModel {
         case .sensorEnd(let it): sensorEnd = it
         case .sharing(let it):
             sharing = it
-            tellsSharing?(it, showsWhoAsks)
+            tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))
         case .ready: isReady = true
         }
         turnPage()
@@ -370,6 +370,8 @@ final class AppModel {
     func set(sharing isOn: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(on: isOn)) }
     func stopSharing() async -> Problem? { problem(.stopSharing, await logic.sharing.stop()) }
     func shareFromHere() async -> Problem? { problem(.sharing, await logic.sharing.goOn()) }
+    func sawWhoLeft() async { if sharing?.left.isEmpty == false { await logic.sharing.sawWhoLeft() } }
+    func forgetLost() async { await logic.sharing.forgetLost() }
 
     // MARK: The phone
 

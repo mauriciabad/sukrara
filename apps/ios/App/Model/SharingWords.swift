@@ -30,10 +30,50 @@ extension Words {
             ? String(localized: "An invite of yours · \(asked)") : "\(invite(for: request.label)) · \(asked)"
     }
 
-    /// "10:05", "yesterday at 10:05".
+    /// "Berta stopped following you", as Android says it.
+    static func left(_ follower: LeftFollower) -> String {
+        String(localized: "\(name(follower.name)) stopped following you")
+    }
+
+    static func left(_ followers: [LeftFollower]) -> String {
+        followers.count == 1
+            ? left(followers[0]) : String(localized: "\(followers.count) people stopped following you")
+    }
+
+    static func whatLeftMeans(_ followers: [LeftFollower]) -> String {
+        followers.count == 1
+            ? String(localized: "They no longer see your glucose or get your alerts.")
+            : String(
+                localized: "Whoever stops following you no longer sees your glucose or gets your alerts.")
+    }
+
+    /// Who gets nothing any more, since this iPhone lost the keys of its sharing.
+    static func lost(_ names: [String]) -> String {
+        let names = names.map { name($0) }
+        return switch names.count {
+        case 1: String(localized: "\(names[0]) gets nothing from this iPhone")
+        case 2: String(localized: "\(names[0]) and \(names[1]) get nothing from this iPhone")
+        default: String(localized: "\(names.count) people get nothing from this iPhone")
+        }
+    }
+
+    /// Why, and what to do.
+    static func whyLost(_ names: [String]) -> String {
+        String(
+            localized:
+                "Sharing doesn't move to another iPhone, nor come back from a backup. Whoever followed you needs a new invite: \(names.map { name($0) }.joined(separator: ", "))."
+        )
+    }
+
+    /// "10:05", "yesterday at 10:05", "3 Dec, 10:05".
     static func moment(_ at: Date, now: Date, calendar: Calendar = .current) -> String {
-        calendar.isDate(at, inSameDayAs: now)
-            ? Clock.time(at) : String(localized: "yesterday at \(Clock.time(at))")
+        if calendar.isDate(at, inSameDayAs: now) { return Clock.time(at) }
+        if let before = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(at, inSameDayAs: before)
+        {
+            return String(localized: "yesterday at \(Clock.time(at))")
+        }
+        return at.formatted(.dateTime.day().month(.abbreviated)) + ", " + Clock.time(at)
     }
 
     /// How long an invite is good for: a day at most.
@@ -67,15 +107,21 @@ extension Words {
     static func row(_ facts: SharingFacts?) -> String {
         guard let facts else { return String(localized: "Followers and devices") }
         switch facts.state {
-        case .starting, .unreadable(passes: true): return String(localized: "Starting…")
-        case .unreadable(passes: false): return String(localized: "Nobody gets your glucose now")
+        case .unreadable where facts.page != .locked:
+            return String(localized: "Nobody gets your glucose now")
+        case .starting, .unreadable: return String(localized: "Starting…")
         case .elsewhere: return String(localized: "Another phone shares as you")
         case .notYours: return String(localized: "Needs your own glucose on this iPhone")
         case .never, .sharing: break
         }
         if !facts.requests.isEmpty { return asks(facts.requests) }
+        if !facts.left.isEmpty { return left(facts.left) }
+        if !facts.lost.isEmpty { return lost(facts.lost) }
         let names = facts.followers.map { name($0.name) }
-        if names.isEmpty { return String(localized: "Nobody follows you yet") }
+        if names.isEmpty {
+            return facts.state == .never
+                ? String(localized: "Nobody follows you yet") : String(localized: "Nobody follows you now")
+        }
         if !facts.isOn { return String(localized: "Off · nobody gets anything") }
         return switch names.count {
         case 1: String(localized: "\(names[0]) follows you")
@@ -85,7 +131,9 @@ extension Words {
     }
 
     /// Under the switch: whether it goes out now. Never that somebody has seen it.
-    static func goesOut(_ facts: SharingFacts) -> String {
+    static func goesOut(_ facts: SharingFacts, now: Date = .now, calendar: Calendar = .current)
+        -> String
+    {
         if !facts.isOn { return String(localized: "Off · nobody gets anything") }
         if facts.followers.isEmpty { return String(localized: "Nothing goes out until you allow somebody") }
         let isConnected = facts.reach == .connected
@@ -94,7 +142,12 @@ extension Words {
                 ? String(localized: "Connected · each reading goes out as it comes")
                 : String(localized: "Waiting for a connection")
         }
-        let at = Clock.time(taken)
+        let at = moment(taken, now: now, calendar: calendar)
+        guard calendar.isDate(taken, inSameDayAs: now) else {
+            return isConnected
+                ? String(localized: "Connected · last reading sent \(at)")
+                : String(localized: "Waiting for a connection · last reading sent \(at)")
+        }
         return isConnected
             ? String(localized: "Connected · last reading sent at \(at)")
             : String(localized: "Waiting for a connection · last reading sent at \(at)")
@@ -106,7 +159,11 @@ extension Words {
             return String(
                 localized:
                     "Your followers stay allowed. Their Sukrara keeps your old glucose and warns that no readings come, but not that you turned this off."
-            )
+            ) + "\n\n"
+                + String(
+                    localized:
+                        "When you turn it on again, they also get your glucose of the last day and all that you logged meanwhile."
+                )
         }
         return source.readsSensor
             ? String(

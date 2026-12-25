@@ -24,6 +24,7 @@ struct SharingView: View {
                 switch facts.page {
                 case .starting: ProgressView("Starting…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .locked: locked
+                case .stuck: stuck
                 case .broken: broken
                 case .nobody(let isYours): nobody(facts, isYours: isYours)
                 case .people: people(facts)
@@ -42,13 +43,17 @@ struct SharingView: View {
         .sheet(item: $sheet) { InviteSheet(start: $0) }
         .problemAlert($problem)
         .ends(work)
+        // not before: it would go from under their eyes
+        .onDisappear { Task { await model.sawWhoLeft() } }
     }
 
     // MARK: Without anybody
 
     private func nobody(_ facts: SharingFacts, isYours: Bool) -> some View {
         ContentUnavailableView {
-            Label("Nobody Follows You Yet", systemImage: "person.2")
+            Label(
+                facts.state == .sharing ? "Nobody Follows You Now" : "Nobody Follows You Yet",
+                systemImage: "person.2")
         } description: {
             Text(
                 "Invite your family, your partner or the school: they see your glucose on their phone or computer, and Sukrara alerts them too."
@@ -75,6 +80,16 @@ struct SharingView: View {
             Label("Sharing Starts in a Moment", systemImage: "lock")
         } description: {
             Text("After a restart, iPhone opens what Sukrara kept once it is unlocked. Your followers stay allowed.")
+        }
+    }
+
+    private var stuck: some View {
+        ContentUnavailableView {
+            Label("Nobody Gets Your Glucose Now", systemImage: "person.2.slash")
+        } description: {
+            Text(
+                "iPhone doesn't let Sukrara read what it kept of your sharing. Sukrara goes on trying. If it stays so, restart the iPhone. Your followers stay allowed."
+            )
         }
     }
 
@@ -107,8 +122,9 @@ struct SharingView: View {
         EveryMinute { now in
             List {
                 notes(facts)
+                gone(facts, now)
                 if !facts.requests.isEmpty { requests(facts, now) }
-                if !facts.followers.isEmpty { theSwitch(facts) }
+                if !facts.followers.isEmpty { theSwitch(facts, now) }
                 followers(facts)
                 if !facts.invites.isEmpty { invites(facts, now) }
                 Section {
@@ -118,7 +134,7 @@ struct SharingView: View {
                 } footer: {
                     Text("How your followers see you.")
                 }
-                stopAll(facts)
+                if !facts.hasNobody { stopAll(facts) }
             }
         }
     }
@@ -163,6 +179,29 @@ struct SharingView: View {
         }
     }
 
+    /// Whom the person may still count on, and shouldn't.
+    @ViewBuilder private func gone(_ facts: SharingFacts, _ now: Date) -> some View {
+        if !facts.left.isEmpty {
+            Section {
+                ForEach(facts.left) { one in
+                    PersonRow(name: one.name, title: Words.left(one), line: Words.moment(one.at, now: now))
+                }
+            } footer: {
+                Text(verbatim: Words.whatLeftMeans(facts.left))
+            }
+        }
+        if !facts.lost.isEmpty {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: Words.lost(facts.lost)).font(.headline)
+                    Text(verbatim: Words.whyLost(facts.lost))
+                }
+                .accessibilityElement(children: .combine)
+                Button("Don't Remind Me") { Task { await model.forgetLost() } }
+            }
+        }
+    }
+
     private func requests(_ facts: SharingFacts, _ now: Date) -> some View {
         Section("Waiting for You") {
             ForEach(facts.requests) { request in
@@ -176,13 +215,13 @@ struct SharingView: View {
         }
     }
 
-    private func theSwitch(_ facts: SharingFacts) -> some View {
+    private func theSwitch(_ facts: SharingFacts, _ now: Date) -> some View {
         Section {
             AskedToggle(isOn: facts.isOn, problem: $problem) {
                 await model.set(sharing: $0)
             } label: {
                 Text("Share Your Glucose")
-                if facts.lock == nil { Text(verbatim: Words.goesOut(facts)) }
+                if facts.lock == nil { Text(verbatim: Words.goesOut(facts, now: now)) }
             }
             .greyed(why(facts.lock))
         } footer: {

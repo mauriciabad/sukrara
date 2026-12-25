@@ -706,13 +706,18 @@ final class LiveLogic: Logic {
 
     private func shareSettings() { share?.settings(own, ownLook.config) }
 
-    private func keep(sharing: KeptSharing) async -> Bool {
+    private func keep(sharing change: @escaping (inout KeptSharing) -> Void) async -> Bool {
         await line.answer(false) { [weak self] in
             guard let self else { return false }
-            var next = state
-            next.sharing = sharing
-            do { try await kept.save(next) } catch { return false }
-            state.sharing = sharing
+            var next = state.sharing ?? KeptSharing()
+            change(&next)
+            guard next != state.sharing else { return true }
+            let before = state.sharing
+            state.sharing = next
+            do { try await kept.save(state) } catch {
+                state.sharing = before
+                return false
+            }
             return true
         }
     }
@@ -807,6 +812,7 @@ final class LiveLogic: Logic {
     func cameToFront() {
         isInFront = true
         isUntouched = true
+        share?.isInFront = true
         listen()
         desk.look()
         share?.look()
@@ -844,6 +850,7 @@ final class LiveLogic: Logic {
     func wentAway() async {
         isInFront = false
         isUntouched = false
+        share?.isInFront = false
         listen()
         await desk.rest()
         await settled()

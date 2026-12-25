@@ -6,7 +6,8 @@
 
     /// Who follows in a made-up state: `-sharing asked` beside `-scene`, or Settings › Debug.
     enum SharingScene: String, CaseIterable, Identifiable {
-        case nobody, followers, asked, askedTwice, off, offline, elsewhere, starting, broken, later
+        case nobody, followers, asked, askedTwice, off, offline, elsewhere, starting, stuck, broken,
+            left, allLeft, newIPhone, later
 
         var id: Self { self }
 
@@ -20,7 +21,11 @@
             case .offline: "No internet"
             case .elsewhere: "Another phone shares"
             case .starting: "Starting"
+            case .stuck: "Can't be read, though unlocked"
             case .broken: "Can't be read"
+            case .left: "One stopped following"
+            case .allLeft: "The only one stopped following"
+            case .newIPhone: "A new iPhone"
             case .later: "As a release build"
             }
         }
@@ -50,7 +55,14 @@
             case .offline: facts.reach = .connecting
             case .elsewhere: facts.state = .elsewhere(reaches: false)
             case .starting: facts = SharingFacts(state: .unreadable(passes: true))
+            case .stuck: facts = SharingFacts(state: .unreadable(passes: true), isStuck: true)
             case .broken: facts = SharingFacts(state: .unreadable(passes: false))
+            case .left:
+                facts.left = [LeftFollower(id: "l1", name: "Berta", at: now.addingTimeInterval(-2 * 3600))]
+            case .allLeft:
+                facts.followers = []
+                facts.left = [LeftFollower(id: "l1", name: "Berta", at: now.addingTimeInterval(-2 * 3600))]
+            case .newIPhone: facts = SharingFacts(state: .never, name: "Alex", lost: ["Marta", "Joan"])
             case .later: break
             }
             if !isYours { (facts.state, facts.reach) = (.notYours, .off) }
@@ -141,6 +153,7 @@
             if asked.needsCode, code != asked.code { return .failure(.otherCode) }
             facts.requests.removeAll { $0.id == request }
             facts.followers.append(Follower(id: "f-" + request, name: asked.name, since: .now, canAdd: canAdd))
+            facts.lost.removeAll { $0 == asked.name }
             return done()
         }
 
@@ -192,6 +205,16 @@
             await work()
             facts.state = .sharing
             return done()
+        }
+
+        func sawWhoLeft() async {
+            facts.left = []
+            _ = done()
+        }
+
+        func forgetLost() async {
+            facts.lost = []
+            _ = done()
         }
     }
 #endif
