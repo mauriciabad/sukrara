@@ -25,4 +25,4 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # the runner's own Java 21: none is fetched
-      - run: JAVA_HOME=$JAVA_HOME_21_X64 apps/ios/Kotlin/build.sh --no-daemon --console=plain --continue :jdk:compileKotlinIosArm64 :core:compileKotlinIosArm64
+      - run: JAVA_HOME=$JAVA_HOME_21_X64 apps/ios/Kotlin/build.sh --no-daemon --console=plain --continue :sharing:compileKotlinIosArm64
