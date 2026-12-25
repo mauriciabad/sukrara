@@ -42,7 +42,7 @@ import java.util.TreeMap
 /**
  * Every shared timeline through the real [AlertRuntime] twice: as it is, and with the process ending after every single input
  * (a new runtime over what was saved, read back from its file). What rings must be the same, and so must what stands on the
- * phone, except for what [KNOWN] says of a timeline, moment by moment.
+ * phone, except for what [KNOWN] and [KNOWN_ALONE] say of a timeline, moment by moment.
  */
 class AlertRestartEveryStepTest {
     @get:Rule val folder = TemporaryFolder()
@@ -274,7 +274,7 @@ class AlertRestartEveryStepTest {
                 wrong += "${sc.file}: ${sc.title}: rang ${whole.shade.rings}, but ${dying.shade.rings}"
             }
             val differs = differences(whole, dying)
-            val known = KNOWN.filterKeys { sc.title.startsWith(it) }.values.flatten()
+            val known = (if (feeds) KNOWN else KNOWN + KNOWN_ALONE).filterKeys { sc.title.startsWith(it) }.values.flatten()
             if (differs != known) wrong += "${sc.file}: ${sc.title}: on the phone $differs, but known is $known"
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
@@ -286,7 +286,33 @@ class AlertRestartEveryStepTest {
 
     private companion object {
         const val SAME = "the same"
+        val NO_DATA_AGAIN = listOf("22:00 no_data: arrow=○ old=true | arrow=null old=false", "80:00 no_data: the same")
 
-        val KNOWN = mapOf<String, List<String>>()
+        /**
+         * What the notification of the phone that goes on says | what the one that starts again says, and from when until when. No
+         * ring differs. An alert that just rang takes a newer value only 10 s later ([AlertLiveValue.AFTER_RING_S]), which here is
+         * the next minute; a start shows the newest reading at once.
+         */
+        val KNOWN =
+            mapOf(
+                // it rang at *Alert me anyway*, and the next reading came in the same moment
+                "Alert me anyway during a rise" to listOf("4:00 level: value=63 | value=64", "5:00 level: the same"),
+            )
+
+        /** The same, only while no hub gives the readings again after a start, as the app's does. */
+        val KNOWN_ALONE =
+            mapOf(
+                // the clock put right made the last reading old as it rang, and a fresh one came in the same moment
+                "Alert me anyway while the clock is set back" to
+                    listOf("8:00 level: arrow=○ late=true old=true | arrow=→ late=false old=false", "9:00 level: the same"),
+                // another value for the time of the reading that rang: a start shows the one that rang until a newer reading
+                "Readings that arrive out of order" to
+                    listOf("7:00 level: value=120 arrow=⇈ | value=65 arrow=⇊", "8:00 level: the same"),
+                "The newest reading corrected back into range" to
+                    listOf("6:00 level: value=75 arrow=↘ | value=52 arrow=⇊", "7:00 level: the same"),
+                // *No data* says the last value as it looked when it rang; a start posts it again, as that value looks by then
+                "Import history never puts off No data" to NO_DATA_AGAIN,
+                "Nor on a follower's device: it gets the imported readings" to NO_DATA_AGAIN,
+            )
     }
 }
