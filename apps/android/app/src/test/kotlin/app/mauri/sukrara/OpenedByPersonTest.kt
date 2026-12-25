@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -18,7 +19,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.OpenedByPersonActivity.Companion.byItself
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.isByItself
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.isByPerson
+import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.monitor.notify.AppActivities
+import app.mauri.sukrara.pen.PenNotices
+import app.mauri.sukrara.widgets.WidgetTap
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 /**
  * Only a person who opens Sukrara answers an alarm (SPEC §4, #372). A phone without a screen lock, with Sukrara left in front, resumes
@@ -43,8 +53,14 @@ class OpenedByPersonTest {
             setContentView(Button(this).also { button = it })
         }
 
-        override fun opened() {
+        override val carMayTap get() = car
+
+        /** As `MainActivity` and the alerts do: a late opening doesn't answer what has begun since. */
+        override fun opened(at: Instant?): Boolean {
+            if (at != null && begun?.isBefore(at) == false) return false
             answers++
+            rings = false
+            return true
         }
 
         fun again(intent: Intent) = onNewIntent(intent)
@@ -55,6 +71,9 @@ class OpenedByPersonTest {
     @Before
     fun setUp() {
         answers = 0
+        car.value = false
+        rings = false
+        begun = null
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, Screen::class.java))
     }
 
@@ -185,7 +204,190 @@ class OpenedByPersonTest {
         }
     }
 
+    /** What Android Auto sends for a tap on the card, and the phone's launcher for the icon: the same (measured, docs/58). */
+    private fun launcher() =
+        intent()
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(app.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** What a person does on the phone's screen. */
+    private val touches =
+        mapOf<String, (Screen) -> Unit>(
+            "a finger" to { it.touch() },
+            "a key" to { it.key(KeyEvent.KEYCODE_TAB) },
+            "a click of TalkBack" to { it.button.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null) },
+        )
+
+    /** Opened by the launcher's intent, with an alert that rings or none: anew, and again while it was behind or in front. */
+    private fun everyWay(
+        may: Boolean?,
+        alarm: Boolean = true,
+        block: ActivityScenario<Screen>.(how: String) -> Unit,
+    ) {
+        fun before() {
+            car.value = may
+            answers = 0
+            rings = alarm
+            begun = null
+        }
+        before()
+        opened(launcher()) { block("new") }
+        for (from in listOf(Lifecycle.State.CREATED, Lifecycle.State.STARTED)) {
+            car.value = true
+            opened(launcher()) {
+                moveToState(from)
+                before()
+                onActivity { it.again(launcher()) }
+                moveToState(Lifecycle.State.RESUMED)
+                block("again, from $from")
+            }
+        }
+    }
+
+    private fun carIs(may: Boolean?) {
+        car.value = may
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun `in a car opening Sukrara never answers, and the first touch, key or click of TalkBack does`() {
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).setEnabled(true)
+        for ((touch, does) in touches) {
+            for (alarm in listOf(true, false)) {
+                everyWay(may = true, alarm) { how ->
+                    assertEquals("$how: a tap in the car", 0, answers)
+                    assertEquals("$how: it rings on", alarm, rings)
+                    carIs(false)
+                    assertEquals("$how: the car goes, but it was a car's all the same", 0, answers)
+                    onActivity(does)
+                    assertEquals("$how, $touch", 1, answers)
+                    assertFalse("$how, $touch", rings)
+                    onActivity(does)
+                    assertEquals("$how, $touch: only the first", 1, answers)
+                }
+            }
+        }
+    }
+
+    @Test fun `without a car it answers at once, as ever`() {
+        for (alarm in listOf(true, false)) {
+            everyWay(may = false, alarm) { how ->
+                assertEquals(how, 1, answers)
+                assertFalse(how, rings)
+                onActivity { it.touch() }
+                assertEquals(how, 1, answers)
+            }
+        }
+    }
+
+    @Test fun `not known yet, and then there is a car, it waits for a touch`() {
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).setEnabled(true)
+        for ((touch, does) in touches) {
+            everyWay(may = null) { how ->
+                assertEquals(how, 0, answers)
+                carIs(true)
+                assertEquals("$how: the car's own tap started the process", 0, answers)
+                assertTrue(how, rings)
+                carIs(false)
+                assertEquals("$how: nor later", 0, answers)
+                onActivity(does)
+                assertEquals("$how, $touch", 1, answers)
+            }
+        }
+    }
+
+    @Test fun `not known yet, and then there is no car, the opening answers after all, once`() {
+        for (alarm in listOf(true, false)) {
+            everyWay(may = null, alarm) { how ->
+                assertEquals(how, 0, answers)
+                assertEquals(how, alarm, rings)
+                carIs(false)
+                assertEquals(how, 1, answers)
+                assertFalse(how, rings)
+                onActivity { it.touch() }
+                assertEquals("$how: an alarm that starts under a finger isn't cut short", 1, answers)
+            }
+        }
+    }
+
+    @Test fun `an opening known late answers no alert that began meanwhile, and a touch does`() =
+        everyWay(may = null, alarm = false) { how ->
+            rings = true
+            begun = Instant.now().plusSeconds(1)
+            carIs(false)
+            assertEquals(how, 0, answers)
+            assertTrue(how, rings)
+            onActivity { it.touch() }
+            assertEquals(how, 1, answers)
+        }
+
+    @Test fun `an opening known late counts only while Sukrara is still in front`() =
+        everyWay(may = null) { how ->
+            // the alarm's page opens over it and closes, or the screen goes off and the alarm wakes it
+            moveToState(Lifecycle.State.STARTED)
+            moveToState(Lifecycle.State.RESUMED)
+            carIs(false)
+            assertEquals(how, 0, answers)
+            assertTrue(how, rings)
+            onActivity { it.touch() }
+            assertEquals(how, 1, answers)
+        }
+
+    @Test fun `a touch before it is known answers, and the opening doesn't once more`() =
+        everyWay(may = null) { how ->
+            onActivity { it.touch() }
+            assertEquals(how, 1, answers)
+            carIs(false)
+            assertEquals(how, 1, answers)
+        }
+
+    @Test fun `a tap on something of Sukrara's own answers in a car too, and one it sends by itself never`() {
+        for (may in listOf(true, null)) {
+            car.value = may
+            answers = 0
+            opened(launcher().putExtra(NavTargets.EXTRA_BY_PERSON, true)) {
+                assertEquals("$may", 1, answers)
+                moveToState(Lifecycle.State.STARTED)
+                onActivity { it.again(launcher().putExtra(NavTargets.EXTRA_BY_PERSON, true)) }
+                moveToState(Lifecycle.State.RESUMED)
+                assertEquals("$may", 2, answers)
+                moveToState(Lifecycle.State.STARTED)
+                onActivity { it.again(launcher().byItself()) }
+                moveToState(Lifecycle.State.RESUMED)
+                carIs(false)
+                assertEquals("a sensor the phone lies against", 2, answers)
+            }
+        }
+    }
+
+    @Test fun `Sukrara's own notifications, widgets and buttons say that a person tapped them, the launcher's intent doesn't`() {
+        val own =
+            mapOf(
+                "a notification, an alarm's page" to AppActivities.launch(app),
+                "a notification's button" to AppActivities.launch(app).setAction(NavTargets.ACTION_GLUCOSE),
+                "a widget" to WidgetTap.intent(app, WidgetTap.OpenApp),
+                "a pen's notification" to PenNotices.home(app),
+                "a pen's page" to PenNotices.penPage(app, "1"),
+            )
+        for ((what, intent) in own) {
+            assertTrue(what, intent.isByPerson)
+            assertFalse(what, intent.isByItself)
+        }
+        val plain = app.packageManager.getLaunchIntentForPackage(app.packageName)
+        assertEquals(MainActivity::class.java.name, plain?.component?.className)
+        assertFalse("what Android Auto sends", plain.isByPerson)
+        assertTrue("and to the letter what an alert's notification has, but for the mark", AppActivities.launch(app).filterEquals(plain))
+    }
+
     private companion object {
         var answers = 0
+        val car = MutableStateFlow<Boolean?>(false)
+
+        /** An alarm rings on the phone, until it is answered. */
+        var rings = false
+
+        /** When the last alert began. */
+        var begun: Instant? = null
     }
 }

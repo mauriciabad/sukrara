@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.OpenedByPersonActivity.Companion.isByItself
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.isByPerson
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.sensor.ble.FailReason
@@ -56,7 +57,16 @@ class SensorSetupGateTest {
         assertEquals(main, started.component)
         assertEquals(NewSensorRequest(fromSensorTap = true), SensorSetupGate.request(started))
         assertTrue("the phone may just lie against the sensor (#372)", started.isByItself)
+        assertFalse(started.isByPerson)
         assertTrue(activity.isFinishing)
+
+        Robolectric
+            .buildActivity(
+                SensorSetupActivity::class.java,
+                Intent(NavTargets.ACTION_SENSOR_SETUP).setClassName(app.packageName, NavTargets.SENSOR_SETUP_ACTIVITY),
+            ).create()
+        val tapped = shadowOf(app).nextStartedActivity
+        assertTrue("a notification's or a widget's tap", tapped.isByPerson && !tapped.isByItself)
     }
 
     @Test fun `the trampoline's class is the one other modules name`() {

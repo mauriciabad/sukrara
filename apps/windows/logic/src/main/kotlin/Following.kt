@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.core.model.storage.TreatmentDelivery
+import java.time.Instant
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceKind
@@ -225,9 +227,27 @@ class Following(
                 data.deleteReceived()
                 data.pumpStore.delete(SourceKind.Sukrara.id)
             }
+            keepLog()
             people.update { it.copy(follow = null) }
             null
         }
+
+    /**
+     * What stays of their log is read-only from here on and goes nowhere, and what this PC added and nobody took is its own, as on
+     * Android (`AppLink.keepHistory`). What was logged here beside another source stays as it was.
+     */
+    private suspend fun keepLog() {
+        for (r in data.treatments.changedSince(Instant.EPOCH)) {
+            val kept =
+                when {
+                    r.creator == null && r.via == null || r.imported || r.fromSite || r.fromLink || r.fromPump -> continue
+                    r.delivery == TreatmentDelivery.Pending || r.delivery == TreatmentDelivery.Failed ->
+                        r.copy(creator = null, author = null, via = null, delivery = TreatmentDelivery.Local)
+                    else -> r.copy(via = TreatmentRecord.FROM_LINK)
+                }
+            data.treatments.replace(kept)
+        }
+    }
 
     private fun why(r: JoinResult): String =
         when (r) {

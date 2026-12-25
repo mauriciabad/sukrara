@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /**
  * The one activity: launcher, invite links (`sukrara:` / `https://sukrara.mauri.app/join`), the Garmin watch app's setup
@@ -242,9 +243,13 @@ class MainActivity :
      * An answer to what is up on this phone: its sound stops, and the followers aren't told that a very low has none (#39). It
      * waits for the alerts' turn also when the phone is turned meanwhile: the screen made again doesn't answer a second time.
      */
-    override fun opened() {
+    override fun opened(at: Instant?): Boolean {
+        if (at != null && graph.alerts.runtime.begunSince(at)) return false
         graph.scope.launch { graph.alerts.runtime.acknowledge() }
+        return true
     }
+
+    override val carMayTap get() = graph.car.port.carMayTap
 }
 
 /**

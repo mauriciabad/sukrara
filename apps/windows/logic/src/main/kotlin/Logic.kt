@@ -32,7 +32,6 @@ import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
-import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
@@ -72,6 +71,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.onEach
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.storage.SecretUnreadableException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
@@ -120,7 +123,7 @@ class Logic(
     val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
     val network = HostNetwork()
     private val storage = DesktopStorage(start.dir, start.restart)
-    val wakes = Wakes.none(moment::elapsedMs)
+    val wakes = wakesOn(scope, moment::elapsedMs)
 
     /** The settings the window gave. */
     val given = WindowSettings()
@@ -325,6 +328,53 @@ class Logic(
             { log("dexcom", it) },
             wakes,
         )
+    }
+
+    /** The pump an account of its own reads (*Is this Ana's pump?*, contracts/sources/flow.json); null = none. EasyView's, once it is here. */
+    val accountPump: Flow<JsonObject?> = flowOf(null)
+
+    /** The dates of the sensor that is read, as its source says them; null = none known. */
+    val sensorDates: Flow<SensorDates?> by lazy {
+        spec.map { it?.kind }.distinctUntilChanged().flatMapLatest { kind ->
+            when (kind) {
+                SourceKind.Sukrara -> {
+                    follower.engine.sensorLife.map { l -> l?.let { SensorDates(null, it.start, it.end, it.warmupEnd) } }
+                }
+
+                SourceKind.LibreLinkUp -> {
+                    combine(libreLinkUp.sensorLife, libreLinkUp.testedFamily) { l, libre3 -> l?.let { SensorDates(it, SourceId.Libre3.takeIf { libre3 }) } }
+                }
+
+                SourceKind.Nightscout -> {
+                    nightscout.sensorLife.map { l -> l?.let { SensorDates(it) } }
+                }
+
+                SourceKind.DexcomShare -> {
+                    dexcom.sensorLife.map { l -> l?.let { SensorDates(it) } }
+                }
+
+                else -> {
+                    flowOf(null)
+                }
+            }
+        }
+    }
+
+    /** The treatments: the followed person's log, or this PC's own. */
+    val logbook: Logbook by lazy { Logbook(this) }
+
+    private val still = Mutex()
+
+    /**
+     * Runs [block] over the history that is here, which stays until it is done. [about]: the one it is meant for, as the window numbers
+     * them (null = not said); another one by now, or one that is just changing: `changed`.
+     */
+    suspend fun overThis(
+        about: Int?,
+        block: suspend () -> String?,
+    ): String? {
+        withTimeoutOrNull(SENT_MS) { changing.first { it == 0 } } ?: return "changed"
+        return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
     }
 
     val presenter = WindowPresenter(send, ::because) { clock.now().epochSecond }
@@ -610,10 +660,12 @@ class Logic(
         histories.value = null
         var changed = false
         try {
-            pumpHub.another {
-                closing = data.anotherHistory {
-                    people.open(to)
-                    changed = true
+            still.withLock {
+                pumpHub.another {
+                    closing = data.anotherHistory {
+                        people.open(to)
+                        changed = true
+                    }
                 }
             }
             source.update { it.anotherShown() }
@@ -733,12 +785,23 @@ class Logic(
 
     /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
     suspend fun libreLinkUpAsIs(): suspend () -> Unit {
-        val secret = data.secureStore.read(LluAccount.NAME)
+        val file = File(storage.files, "secure/${LluAccount.NAME}.bin")
+        // one that can't be read is left as it is, for signing in is the only way out of it; what a sign-in put in its place goes
+        val lost = runCatching { file.readBytes() }.getOrNull()
+        val (secret, readable) =
+            try {
+                data.secureStore.read(LluAccount.NAME) to true
+            } catch (e: SecretUnreadableException) {
+                null to false
+            }
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
         val index = people.now()
         return {
-            if (secret == null) data.secureStore.delete(LluAccount.NAME) else data.secureStore.write(LluAccount.NAME, secret)
+            when {
+                secret != null -> data.secureStore.write(LluAccount.NAME, secret)
+                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(LluAccount.NAME)
+            }
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }

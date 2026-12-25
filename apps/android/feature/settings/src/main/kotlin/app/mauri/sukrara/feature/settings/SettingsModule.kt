@@ -8,14 +8,17 @@ import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.AppBuild
 import app.mauri.sukrara.core.model.AppUpdates
+import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SystemAccessPort
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.feature.settings.advanced.AdvancedPort
+import app.mauri.sukrara.feature.settings.car.NoCar
 import app.mauri.sukrara.feature.settings.follower.SettingsFromPort
 import app.mauri.sukrara.feature.settings.graph.MetricNeed
 import app.mauri.sukrara.feature.settings.search.SearchEntry
@@ -79,6 +82,8 @@ class SettingsModule(
     sourceName: Flow<String?> = flowOf(null),
     /** The readings come from a pump that sends its own arrow ([SettingsDeps.pumpArrows], #289). */
     pumpArrows: Flow<Boolean> = flowOf(false),
+    /** Whose notifications are read ([SettingsDeps.accessReader]). */
+    accessReader: Flow<AccessReader?> = flowOf(null),
     /** The stored readings from a time on, updated live (Settings › Metrics' coverage, [SettingsDeps.coverage]). */
     stored: (java.time.Instant) -> Flow<List<Reading>> = { flowOf(emptyList()) },
     /** Settings › Insulin pump exists in this build ([SettingsDeps.pumpOffered]). */
@@ -99,6 +104,8 @@ class SettingsModule(
             app.mauri.sukrara.core.model
                 .HiddenCountdowns(),
         ),
+    /** Android Auto and the car ([SettingsDeps.car]); a function: the module starts once storage is ready. */
+    car: () -> CarPort = { NoCar },
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -165,6 +172,8 @@ class SettingsModule(
             override val sourceNow = sourceNow
             override val hiddenCountdowns = hiddenCountdowns
             override val pumpArrows = pumpArrows
+            override val accessReader = accessReader
+            override val car by lazy { car() }
         }
 
     /** When the alert thresholds were confirmed (null = never): home's Finish-setup card asks until they are. */

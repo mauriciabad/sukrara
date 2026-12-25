@@ -338,7 +338,7 @@ class AndroidSensorEndPresenter(
             ctx,
             REQUEST_OPEN,
             AppActivities.launch(ctx),
-            PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
     private fun sensorSetup(): PendingIntent {

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.core.data.files.FileStore
 import app.mauri.sukrara.core.data.secure.SecretBox
 import app.mauri.sukrara.core.data.secure.SecretFormat
 import app.mauri.sukrara.core.data.secure.SecretOpenException
@@ -14,10 +15,8 @@ import com.sun.jna.Structure
 import com.sun.jna.WString
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.security.GeneralSecurityException
 import java.security.SecureRandom
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -30,7 +29,14 @@ class DesktopSecretBox(private val dir: File, private val lock: KeyLock) : Secre
     @Synchronized
     override fun seal(alias: String, plaintext: ByteArray, aad: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(SecretFormat.TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key(alias) ?: newKey(alias))
+        // a key seals one secret only: one that can't be opened has nothing left to open once this takes the secret's place
+        val key =
+            try {
+                key(alias)
+            } catch (e: SecretOpenException) {
+                null
+            }
+        cipher.init(Cipher.ENCRYPT_MODE, key ?: newKey(alias))
         cipher.updateAAD(aad)
         return cipher.iv + cipher.doFinal(plaintext)
     }
@@ -44,33 +50,44 @@ class DesktopSecretBox(private val dir: File, private val lock: KeyLock) : Secre
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(SecretFormat.TAG_BITS, sealed, 0, SecretFormat.IV_BYTES))
             cipher.updateAAD(aad)
             return cipher.doFinal(sealed, SecretFormat.IV_BYTES, sealed.size - SecretFormat.IV_BYTES)
-        } catch (e: AEADBadTagException) {
+        } catch (e: GeneralSecurityException) {
             throw SecretOpenException(transient = false, "authentication failed", e)
         }
     }
 
     private fun file(alias: String) = File(dir, "$alias.key")
 
-    private fun key(alias: String) =
-        try {
-            file(alias).takeIf { it.exists() }?.let { SecretKeySpec(lock.open(it.readBytes()), "AES") }
-        } catch (e: IOException) {
-            throw SecretOpenException(transient = true, "key not loadable", e)
-        }
-
-    private fun newKey(alias: String): SecretKeySpec {
-        val raw = ByteArray(32).also(SecureRandom()::nextBytes)
-        dir.mkdirs()
-        val next = File(dir, "$alias.new").also { it.writeBytes(lock.seal(raw)) }
-        Files.move(next.toPath(), file(alias).toPath(), ATOMIC_MOVE)
+    private fun key(alias: String): SecretKeySpec? {
+        val raw =
+            try {
+                file(alias).takeIf { it.exists() }?.let { lock.open(it.readBytes()) } ?: return null
+            } catch (e: IOException) {
+                throw SecretOpenException(transient = e !is DamagedKey, "key not loadable", e)
+            }
+        if (raw.size != KEY_BYTES) throw SecretOpenException(transient = false, "the key is damaged")
         return SecretKeySpec(raw, "AES")
     }
+
+    private fun newKey(alias: String): SecretKeySpec {
+        val raw = ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes)
+        // on the disk before anything is sealed with it
+        FileStore.writeAtomically(file(alias), lock.seal(raw))
+        return SecretKeySpec(raw, "AES")
+    }
+
+    private companion object {
+        const val KEY_BYTES = 32
+    }
 }
+
+/** A key's file that no try will open again; any other [IOException] of a [KeyLock] may pass. */
+class DamagedKey : IOException("the key's file is damaged")
 
 /** What seals the keys' own files. */
 interface KeyLock {
     fun seal(b: ByteArray): ByteArray
 
+    /** Throws [DamagedKey], or another [IOException] when a later try may work. */
     fun open(b: ByteArray): ByteArray
 
     /** No lock: a development machine without DPAPI. */
@@ -103,13 +120,19 @@ interface KeyLock {
         private val kernel by lazy { Native.load("kernel32", Kernel32::class.java) }
         private const val NO_UI = 1
 
+        /** ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER. */
+        private val DAMAGED = setOf(13, 87)
+
         private fun taken(out: Blob, ok: Boolean): ByteArray {
-            if (!ok) throw IOException("DPAPI refused")
+            if (!ok) throw if (Native.getLastError() in DAMAGED) DamagedKey() else IOException("DPAPI refused")
             return out.data!!.getByteArray(0, out.size).also { kernel.LocalFree(out.data) }
         }
 
         override fun seal(b: ByteArray) = Blob().let { taken(it, crypt.CryptProtectData(Blob(b), null, null, null, null, NO_UI, it)) }
 
-        override fun open(b: ByteArray) = Blob().let { taken(it, crypt.CryptUnprotectData(Blob(b), null, null, null, null, NO_UI, it)) }
+        override fun open(b: ByteArray): ByteArray {
+            if (b.isEmpty()) throw DamagedKey()
+            return Blob().let { taken(it, crypt.CryptUnprotectData(Blob(b), null, null, null, null, NO_UI, it)) }
+        }
     }
 }

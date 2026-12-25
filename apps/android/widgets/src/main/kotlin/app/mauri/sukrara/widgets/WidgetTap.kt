@@ -63,7 +63,9 @@ sealed interface WidgetTap {
             }
 
         private fun launch(context: Context): Intent =
-            context.packageManager.getLaunchIntentForPackage(context.packageName)
-                ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName)
+            (
+                context.packageManager.getLaunchIntentForPackage(context.packageName)
+                    ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName)
+            ).putExtra(NavTargets.EXTRA_BY_PERSON, true)
     }
 }

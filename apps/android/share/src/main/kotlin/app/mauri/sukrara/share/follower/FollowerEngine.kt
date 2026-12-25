@@ -237,6 +237,11 @@ class FollowerEngine(
     private val _sensor = MutableStateFlow<SensorState>(SensorState.None)
     override val sensor: StateFlow<SensorState> = _sensor.asStateFlow()
 
+    private val _sensorLife = MutableStateFlow<SensorLife?>(null)
+
+    /** The dates of the wearer's sensor, as their phone last said them; null = none known. */
+    val sensorLife: StateFlow<SensorLife?> = _sensorLife.asStateFlow()
+
     private val _status = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = _status.asStateFlow()
 
@@ -352,6 +357,7 @@ class FollowerEngine(
         persistedAt = now()
         latestSettings.value = r.settings
         _sensor.value = sensorState(r)
+        _sensorLife.value = r.sensor
         render()
     }
 
@@ -674,6 +680,7 @@ class FollowerEngine(
                 follower = null
                 setSettings(null)
                 _sensor.value = SensorState.None
+                _sensorLife.value = null
                 _status.value = SourceStatus.NotStarted
                 _state.value = FollowState.NotFollowing
                 setLink(null)
@@ -1131,6 +1138,7 @@ class FollowerEngine(
             before.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0) !=
                 f.state.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0)
         _sensor.value = sensorState(next)
+        _sensorLife.value = next.sensor
         commit(
             next,
             force =
