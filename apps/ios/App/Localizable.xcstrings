@@ -4064,16 +4064,6 @@
         }
       }
     },
-    "Lock your iPhone and wait. It rings in silent mode too." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloquea el iPhone y espera. Suena también en silencio."
-          }
-        }
-      }
-    },
     "Sent only to LibreView, and kept on this phone." : {
       "localizations" : {
         "es" : {
@@ -5503,6 +5493,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No cierres Sukrara deslizándola, y ábrela una vez después de apagar el Bluetooth. Hasta entonces pueden pararse sus lecturas y alertas."
+          }
+        }
+      }
+    },
+    "Rings In" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suena en"
+          }
+        }
+      }
+    },
+    "Turn on silent mode, lock your iPhone and wait: it rings until you stop it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa el modo silencio, bloquea el iPhone y espera: suena hasta que lo pares."
+          }
+        }
+      }
+    },
+    "Without alarms allowed it comes as a notification, which silent mode keeps quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin alarmas permitidas llega como notificación, que en modo silencio no suena."
           }
         }
       }

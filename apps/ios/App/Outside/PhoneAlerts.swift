@@ -90,10 +90,16 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         content.interruptionLevel = rings.timeSensitiveAllowed ? .timeSensitive : .active
         _ = await rings.add(
             UNNotificationRequest(
-                identifier: "test", content: content,
+                identifier: Self.tryNote, content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)))
     }
 
+    func stopTryingAlarm() {
+        rings.endAlarm(Self.tryID)
+        rings.removeWaiting([Self.tryNote])
+    }
+
+    private static let tryNote = "test"
     /// Always the same one: tried twice, it rings once. The center leaves it alone.
     nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
 

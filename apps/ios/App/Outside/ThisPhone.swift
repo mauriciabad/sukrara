@@ -59,6 +59,7 @@ final class ThisPhone: NSObject, Phone {
     }
 
     func tryAlarm() async { await PhoneAlerts.shared.tryAlarm(in: 10) }
+    func stopTryingAlarm() { PhoneAlerts.shared.stopTryingAlarm() }
 
     func finishSetUp() { UserDefaults.standard.set(true, forKey: Self.setUpKey) }
 

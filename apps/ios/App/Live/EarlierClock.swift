@@ -32,7 +32,7 @@ nonisolated struct EarlierClock: Codable, Equatable, Sendable {
 
     /// The clock went back by `back` (nil = by how much isn't known: the app wasn't running); `times`: those not left out
     /// yet, oldest first.
-    mutating func wentBack(_ back: TimeInterval?, _ times: some Collection<Date>, now: Date) {
+    mutating func wentBack(_ back: TimeInterval?, _ times: [Date], now: Date) {
         let later = times.filter { $0 > now }
         var before = times.filter { $0 <= now && $0 > now.addingTimeInterval(-Self.near) }
         if let back, back <= Self.little, let last = later.last ?? before.last {
@@ -57,7 +57,7 @@ nonisolated struct EarlierClock: Codable, Equatable, Sendable {
     }
 
     /// The clock has reached `newest`: what it has gone well past counts again. `times`: those not left out, oldest first.
-    mutating func reached(_ newest: Date, _ times: some Collection<Date>) {
+    mutating func reached(_ newest: Date, _ times: [Date]) {
         guard let at else { return }
         if newest >= at.addingTimeInterval(Self.near) { close = [] }
         guard let until, newest >= until.addingTimeInterval(Self.near) else { return }

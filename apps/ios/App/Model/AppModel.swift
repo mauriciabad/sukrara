@@ -293,6 +293,7 @@ final class AppModel {
     }
 
     func tryAlarm() async { await device.tryAlarm() }
+    func stopTryingAlarm() { device.stopTryingAlarm() }
 
     func finishSetUp() async {
         device.finishSetUp()
