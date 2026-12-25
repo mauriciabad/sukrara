@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **With Nightscout as the source, readings and alerts go on while your old history comes back.** Until now no new reading came in
