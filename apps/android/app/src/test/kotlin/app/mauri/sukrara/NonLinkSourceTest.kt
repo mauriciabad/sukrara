@@ -35,6 +35,8 @@ import app.mauri.sukrara.feature.treatments.WriterScope
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.follow.FollowStatus
+import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,17 +114,18 @@ class NonLinkSourceTest {
                     delivery = TreatmentDelivery.Delivered,
                 ),
             )
+            val over = FollowState.Following(FollowStatus.Revoked, null, "0420", false, null, emptyMap())
             check("record") {
                 kotlinx.coroutines.runBlocking {
                     // an ended follow found behind the source is left at start (a live one is asked: AppLinkTest)
-                    assertEquals(Link.Behind.Leave, AppLink.behind(llu, recorded = true, ended = true))
+                    assertEquals(Link.Behind.Leave, AppLink.behind(llu, over))
                     assertTrue(AppLink.leaveBehind({ true.also { left = true } }, treatments))
                 }
                 assertTrue(left)
             }
             check("connection") {
                 // nothing to connect with after the leave, and the link itself is never found behind
-                assertNull(AppLink.behind(SourceSpec.TheirSukrara, recorded = true, ended = true))
+                assertNull(AppLink.behind(SourceSpec.TheirSukrara, over))
             }
 
             // settings: never the wearer's; Settings from isn't there; every pane is editable
