@@ -194,7 +194,7 @@ class Logic(
     }
 
     /** Whose pump EasyView's account reads, and what the pump hub may show of it. */
-    val pumpWhose: PumpWhose by lazy { PumpWhose(source, people, here, ::still, ::nameOf, { easyView.view }, flow { emitAll(easyView.reads) }) { pumpHub } }
+    val pumpWhose: PumpWhose by lazy { PumpWhose(source, here, ::still, ::nameOf, { easyView.view }, flow { emitAll(easyView.reads) }) { pumpHub } }
     val easyView: EasyViewAccount by lazy {
         EasyViewAccount(
             data,
@@ -604,9 +604,18 @@ class Logic(
         // the keys of who is followed can't be read now
         if (whom?.id?.isEmpty() == true) return
         val named = whom?.copy(name = nameOf(whom) ?: whom.name)
+        val same = people.now().said?.takeIf { it.kind == null || it.kind == spec.kind.id }?.same
         when (val next = people.next(spec.kind, named)) {
             Settle.Stay -> Unit
             is Settle.Open -> open(next.to)
+        }
+        if (whom != null) {
+            // what was said of a pump beside them counts again, and nothing that was said beside anybody else
+            val record = source.data.first().shown
+            people.update { it.shows(whom, same, record) }
+            val id = people.now().person
+            // somebody else may have been chosen meanwhile
+            source.update { if (it.shown == id || !still(whom, it)) it else it.copy(shown = id) }
         }
         if (whom?.kind == SourceKind.Sukrara && people.now().follow?.done == false) {
             val mixed = data.holdsReceived()

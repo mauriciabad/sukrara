@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 /** Whom source [kind] reads, by its own [id] of them (a patient, an account, a site, the followed phone's key). */
 data class Whom(val kind: SourceKind, val id: String, val name: String? = null) {
@@ -46,7 +47,35 @@ data class HistoryIndex(
     val all: List<History> = emptyList(),
     val said: SaidOf? = null,
     val follow: AskedFollow? = null,
+    /**
+     * Each person's own id in the source's record (`SourceRecord.shown`: whom what was said of a pump is about), by [Whom.key], as they came
+     * to be shown. Another person never has it, and who comes back has it again.
+     */
+    val shown: Map<String, String> = emptyMap(),
+    /** The id of who was shown last. */
+    val person: String = "",
 ) {
+    /**
+     * With [whom] as who shows from now on. [same]: what was said of them and of who was here before; [record]: the id the record has. They
+     * are one person, with one id, only when somebody said so and the record still has it: a follow that started or left names its own
+     * wearer, whatever was said.
+     */
+    fun shows(
+        whom: Whom,
+        same: Boolean?,
+        record: String,
+    ): HistoryIndex {
+        val known = shown[whom.key]
+        val id =
+            when {
+                same == true && person.isNotEmpty() && record == person -> person
+                // the same person until now, and somebody said that they aren't
+                same == false && known == person -> null
+                else -> known
+            } ?: UUID.randomUUID().toString()
+        return copy(shown = shown + (whom.key to id), person = id)
+    }
+
     /** Whose history is here, or what is read, is changing: what was said of it for a follow that waits holds no more. */
     fun changed() = copy(follow = follow?.takeIf { !it.done || it.mixed }?.copy(same = null))
 
@@ -168,7 +197,9 @@ class Histories(
         if (id == i.now || i.all.none { it.id == id }) return false
         // first its files: one that can't go stays in the list
         if (!storage.delete(id)) return false
-        save(i.copy(all = i.others.filter { it.id != id } + i.current))
+        val all = i.others.filter { it.id != id } + i.current
+        // nor is anything known any more of who was in it alone
+        save(i.copy(all = all, shown = i.shown.filterKeys { k -> all.any { k in it.people } }))
         return true
     }
 }

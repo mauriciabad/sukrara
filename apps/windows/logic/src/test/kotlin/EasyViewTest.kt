@@ -140,7 +140,10 @@ class EasyViewTest {
             }
         }
 
-    /** **Another person's insulin beside this glucose would be dangerous**: Bea's glucose, never with the pump that is Ana's. */
+    /**
+     * **Another person's insulin beside this glucose would be dangerous**: Bea's glucose, never with the pump that is Ana's, not for a moment
+     * on the way there or back. With Ana's it is there again, as on the Mac; what is said beside Bea takes its place.
+     */
     @Test fun anotherPersonsGlucose() =
         with { llu, ev ->
             LogicHere(dir, llu, ev).use { p ->
@@ -148,25 +151,56 @@ class EasyViewTest {
                 val was = p.question()!!
                 val mixed = CopyOnWriteArrayList<Double>()
                 val watch = CoroutineScope(Dispatchers.Default)
-                watch.launch { p.logic.hub.state.collect { g -> if (g.latest?.mgdl == FakeLibreLinkUp.BEAS) p.units?.let { mixed += it } } }
+                watch.launch { p.logic.hub.state.collect { p.mixes()?.let { mixed += it } } }
+                watch.launch { p.logic.pumpHub.state.collect { p.mixes()?.let { mixed += it } } }
                 llu.two = true
                 assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, history = p.history) })
                 p.until("Bea's glucose") { p.shows(FakeLibreLinkUp.BEAS) }
                 Thread.sleep(2_000)
-                watch.cancel()
-                assertEquals(emptyList<Double>(), mixed)
                 assertNull(p.units)
                 val now = p.question()!!
                 assertNull(now.text("said"))
                 assertNotEquals(was.text("shown"), now.text("shown"))
                 assertEquals("changed", p.ask { PumpIs(it, was, true) })
-                // Ana again: asked again
-                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, same = false, history = p.history) })
+                p.until("her insulin again") { p.units == LUCIAS }
+                assertTrue(p.shows(ANAS))
+                assertEquals(was.text("shown") to "true", p.question()!!.let { it.text("shown") to it.text("said") })
+                // Bea once more, beside whom it is said to be someone else's: nothing is known of it beside Ana then
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, same = false, history = p.history) })
+                p.until("Bea's glucose") { p.shows(FakeLibreLinkUp.BEAS) }
+                assertEquals(now.text("shown"), p.question()!!.text("shown"))
+                assertNull(p.itIs(false))
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, same = false, history = p.history) })
                 p.until("Ana's glucose") { p.shows(ANAS) }
                 Thread.sleep(1_000)
                 assertNull(p.units)
-                assertNull(p.itIs(true))
+                assertNull(p.question()!!.text("said"))
+                watch.cancel()
+                assertEquals(emptyList<Double>(), mixed)
+            }
+        }
+
+    /** Any insulin while Bea's glucose shows: it did before the look at the pump, and does after it. */
+    private fun LogicHere.mixes(): Double? = if (shows(FakeLibreLinkUp.BEAS)) units?.takeIf { shows(FakeLibreLinkUp.BEAS) } else null
+
+    /** The process ends while Bea is read: nothing of the pump beside her at the next start, and beside Ana it is there again. */
+    @Test fun rememberedAfterAStart() =
+        with { llu, ev ->
+            LogicHere(dir, llu, ev).use { p ->
+                p.lucias()
+                llu.two = true
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, history = p.history) })
+            }
+            again()
+            LogicHere(dir, llu, ev).use { p ->
+                p.until("Bea's glucose") { p.shows(FakeLibreLinkUp.BEAS) }
+                Thread.sleep(2_000)
+                assertNull(p.units)
+                assertNull(p.question()!!.text("said"))
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
                 p.until("her insulin again") { p.units == LUCIAS }
+                assertTrue(p.shows(ANAS))
             }
         }
 
@@ -211,6 +245,10 @@ class EasyViewTest {
                         assertNull(p.ask { LeaveThem(it, keep = true) })
                         p.until("off the card again") { p.units == null }
                         assertNull(p.question()!!.text("shown"))
+                        // one answer a pump: it was said beside the phone's wearer last
+                        assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
+                        p.until("asked again") { p.question()!!.let { it.text("shown") != null && it.text("said") == null } }
+                        assertNull(p.units)
                     }
                 }
             }

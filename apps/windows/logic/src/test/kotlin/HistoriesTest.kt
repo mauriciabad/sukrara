@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,12 +88,36 @@ class HistoriesTest {
             assertEquals(emptySet<String>(), histories.now().all.first { it.id == "1" }.people)
         }
 
+    /** What was said of a pump is about a person's id: another person never has it, and who comes back has it again. */
+    @Test fun eachPersonTheirId() {
+        fun HistoryIndex.next(whom: Whom, same: Boolean? = null, record: String = "void") = shows(whom, same, record)
+        val a = HistoryIndex().next(ana)
+        val b = a.next(bea)
+        assertNotEquals(a.person, b.person)
+        assertEquals(a.person, a.next(ana, record = a.person).person)
+        // "someone else" is said of who was here before
+        for (same in listOf(null, false)) assertEquals(a.person, b.next(ana, same).person)
+        // the same person, said while the record had their id: one id for both
+        val s = a.next(site, same = true, record = a.person)
+        assertEquals(a.person, s.person)
+        assertEquals(a.person, s.next(ana).person)
+        // said, but a follow made it void
+        assertNotEquals(a.person, a.next(site, same = true).person)
+        // not the same after all: a new one, and hers stays
+        val parted = s.next(site, same = false)
+        assertNotEquals(a.person, parted.person)
+        assertEquals(a.person, parted.next(ana).person)
+        assertEquals(parted.person, parted.next(ana).next(site).person)
+    }
+
     @Test fun deleted() =
         world {
             reads(ana)
             reads(bea)
+            histories.update { it.shows(ana, null, "").shows(bea, null, "") }
             assertTrue(!histories.delete("2") && !histories.delete("7"))
             assertTrue(histories.delete("1"))
+            assertEquals(setOf(bea.key), histories.now().shown.keys)
             assertEquals(listOf("2"), storage.histories())
             assertEquals("3", reads(ana))
         }

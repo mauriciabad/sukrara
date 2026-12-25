@@ -40,13 +40,13 @@ data class AccountPump(
 
 /**
  * Whose pump it is (Android's rule: `PumpPerson`, `SourceRecord`), on a computer: **another person's active insulin beside this glucose
- * would be dangerous**. What was said of an account's pump counts only for the pump that is read now, and only while the history
- * here is of who is read: in between, as one gives way to another, nothing of an account shows.
+ * would be dangerous**. What was said of an account's pump counts only for the pump that is read now, beside the person it was said of
+ * (one answer a pump, kept while others are read), and only while the history here is of who is read: in between, as one gives way to
+ * another, nothing of an account shows.
  */
 class PumpWhose(
     private val source: SourceStore,
-    private val people: Histories,
-    /** Whose history is here for the source that reads; null = none is, or it is changing. */
+    /** Whose history is here for the source that reads, and whose id the record has ([HistoryIndex.shows]); null = none is, or it is changing. */
     private val here: StateFlow<Whom?>,
     /** They are still who the record says is read. */
     private val still: (Whom, SourceRecord) -> Boolean,
@@ -70,13 +70,6 @@ class PumpWhose(
 
     private fun shows(r: SourceRecord): Whom? = here.value?.takeIf { it.id.isNotEmpty() && still(it, r) }
 
-    /** The person shown: the record's own id for them, from the first answer on; until then their history, and who they are in it. */
-    private fun shownOf(
-        r: SourceRecord,
-        whom: Whom,
-        history: String,
-    ) = r.shown.ifEmpty { "$history ${whom.key}" }
-
     private suspend fun now(v: EasyViewView): AccountPump? {
         val id = v.pump?.takeIf { v.signedIn } ?: return null
         val r = source.data.first()
@@ -85,7 +78,7 @@ class PumpWhose(
         return AccountPump(
             id,
             follows = v.name.ifEmpty { null },
-            shown = shownOf(r, whom, people.now().now),
+            shown = r.shown.ifEmpty { null },
             shownName = if (site == null) (nameOf(whom) ?: whom.name)?.ifEmpty { null } else null,
             site = site,
             said = r.spec?.let { PumpPerson.said(id, r.pumpGlucose(it, null)) },
@@ -107,10 +100,9 @@ class PumpWhose(
         val now = now(account().value)
         if (now == null || now.shown == null || about.id != now.id || about.shown != now.shown) return "changed"
         if (about.shownName != null && about.shownName != now.shownName) return "changed"
-        val history = people.now().now
         var taken = false
         source.update { r ->
-            taken = shows(r)?.let { shownOf(r, it, history) } == about.shown
+            taken = shows(r) != null && r.shown == about.shown
             if (taken) r.answerPump(about.id, same) else r
         }
         if (!taken) return "changed"
