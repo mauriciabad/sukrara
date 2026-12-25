@@ -11,7 +11,7 @@ writing a Windows **twin** of a Mac file, and for changing one later.
 - `Chart.swift` → `Chart.cs`, in the same folder, with the same types, members and order. Swift's `yRange(…)` is
   `YRange(…)`. Someone who has just changed the Mac file must find the same place here at once.
 - [`twins.json`](twins.json) lists every Mac source file: its twin, `pending` (not built yet: the feature it belongs to)
-  or `none` (only the Mac needs it: why); a twin that doesn't do everything yet says what is missing (`todo`). The check
+  or `none` (why: only the Mac needs it, or the logic has it); a twin that doesn't do everything yet says what is missing (`todo`). The check
   `twins` fails when a Mac file isn't listed, when a listed twin is missing, and when a Mac file changes without its twin
   (it only tells when a twin changes alone: that is often a bug of the port). After changing the list:
   `python3 tools/windows/twins.py` writes [`PARITY.md`](PARITY.md).

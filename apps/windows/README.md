@@ -39,4 +39,3 @@ two). This app's side of it is written (`src/Sukrara.App/Logic`) and tested over
 - The C# logic already written (`Sukrara.Alerts`' engine, the sources' rules in `Sukrara.Core`, `Sukrara.Share`) stays, with its tests, as
   the way back, until the Kotlin has the rules for a PC that sleeps, a night on a real PC has passed, and the card is settled.
   **No more of it is ported.**
-- A file that isn't whole is in its project's `_paused/` folder: kept, not built (`Directory.Build.targets`).

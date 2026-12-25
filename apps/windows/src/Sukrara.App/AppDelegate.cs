@@ -39,7 +39,7 @@ sealed class AppDelegate
     public void DidFinishLaunching()
     {
         Model.Run();
-        log.Info($"launched (offline: {Model.Plan.IsOffline})");
+        log.Info($"launched ({AppBuild.Current.Report(AppBuild.Version)}, offline: {Model.Plan.IsOffline})");
     }
 
     /// <summary>The person comes back to a window of Sukrara: what they may have changed in Windows' settings is read

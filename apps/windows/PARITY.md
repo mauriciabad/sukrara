@@ -5,28 +5,23 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **71 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **85 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| Foundation | 374 lines: ReadingsFileStore | AppModel: the logic behind it (sources, link, stores, alerts), which will be Android's Kotlin in its own process (docs/67); AppServices: the sources and the stores, which are the logic's (docs/67) |
-| Development and release builds | 84 lines: KeptSecret | AppMain: the build's commit and date in the launch log |
-| Updates |  | Updates: its engine is parked until there is a key and a release; SparkleUpdater: a key and a first release |
-| Mac menu and windows |  | AppDelegate: opening the setup by itself, once there is a source to set up |
 | The map of how the glucose arrives |  | SourceNow: its case for EasyView's pump, whose source isn't written |
-| Nightscout as a source | 2360 lines: NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
-| LibreLinkUp as a source | 1135 lines: LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
-| Dexcom Share as a source | 1188 lines: DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
+| Nightscout as a source | 2360 lines: NightscoutPump, NightscoutState, NightscoutSource |  |
+| Dexcom Share as a source | 1188 lines: DexcomShareApi, DexcomShareSource |  |
 | MiniMed as a source | 2894 lines: CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
-| Their phone and its source | 3086 lines: FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | LinkRules: keeping a history apart from the next source's, which is the logic's; FollowerState: the state itself: only what the windows read of it is there; Invite: opening an invite, which is the logic's; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
-| Readings and backfill | 582 lines: HistoryFill, Histories, KeptHistory |  |
-| Insulin pump | 1275 lines: EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource |  |
+| Insulin pump | 938 lines: EasyView, EasyViewPumpMap, EasyViewApi, EasyViewPumpSource |  |
 | Sharing over Bluetooth | 419 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
 | Juggluco on this network | 1858 lines: JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
-## Only on the Mac
+## Without a twin of their own
+
+The logic does these for the Windows app, with Android's Kotlin (docs/67): `SukraraApp/Launch/KeptSecret`, `SukraraCore/DexcomShare/DexcomSharePoll`, `SukraraCore/DexcomShare/DexcomShareState`, `SukraraCore/LibreLinkUp/LibreLinkUp`, `SukraraCore/LibreLinkUp/LibreLinkUpState`, `SukraraCore/Model/HistoryFill`, `SukraraCore/Nightscout/NightscoutEntries`, `SukraraCore/Nightscout/NightscoutPoll`, `SukraraCore/Nightscout/NightscoutSensorLife`, `SukraraCore/Stores/Histories`, `SukraraCore/Stores/KeptHistory`, `SukraraCore/Stores/KeychainStore`, `SukraraCore/Stores/PumpFileStore`, `SukraraCore/Stores/ReadingsFileStore`, `SukraraCore/Stores/SensorStateStore`, `SukraraCore/Stores/TreatmentFileStore`, `SukraraShare/Follower/FollowerPump`, `SukraraShare/Follower/FollowerRuntime`, `SukraraShare/Follower/FollowerService`, `SukraraShare/Follower/FollowerSession`, `SukraraShare/Follower/LeaveSender`, `SukraraShare/LibreLinkUp/LibreLinkUpApi`, `SukraraShare/LibreLinkUp/LibreLinkUpSource`, `SukraraShare/Nightscout/NightscoutApi`, `SukraraShare/Protocol/Derive`, `SukraraShare/Protocol/FollowerMessages`, `SukraraShare/Protocol/NearbyPairing`, `SukraraShare/Protocol/NostrCrypto`, `SukraraShare/Protocol/NostrSDKCrypto`, `SukraraShare/Protocol/PumpPayload`, `SukraraShare/Protocol/SignedEvent`, `SukraraShare/Relay/RelayPool`, `SukraraShare/Relay/RelayTransport`, `SukraraShare/Relay/ResumeOnce`, `SukraraShare/Relay/WebSocket`.
 
 - `SukraraAlerts/KnownDoses.swift`: the logic, written after its porting stopped: Android's Kotlin has it (docs/67)
 - `SukraraApp/Launch/AlertBeep.swift`: keeps the Mac's test runs silent; on Windows SystemSoundOutput itself plays nothing in a test or fixture run

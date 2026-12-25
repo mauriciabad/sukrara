@@ -11,8 +11,6 @@
     <!-- Windows' Widgets board, for the package's Sukrara.Widget.exe alone. The same version as WinUI's -->
     <PackageVersion Include="Microsoft.WindowsAppSDK.Widgets" Version="2.7.2" />
     <PackageVersion Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
-    <!-- rust-nostr, the version the Mac and Android use: keys, signatures, NIP-44 -->
-    <PackageVersion Include="Nostr.Sdk" Version="0.45.2" />
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />

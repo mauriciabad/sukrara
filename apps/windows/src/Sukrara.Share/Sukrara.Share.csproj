@@ -4,7 +4,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Protocol v2, relays, nearby and the online sources, every transport behind an interface (the Mac's SukraraShare). -->
   <ItemGroup>
-    <PackageReference Include="Nostr.Sdk" />
     <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
     <InternalsVisibleTo Include="Sukrara.Share.Tests" />
     <InternalsVisibleTo Include="Sukrara.Testing" />

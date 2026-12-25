@@ -3,48 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Sukrara.Core;
 
-/// <summary>The readings history under <see cref="SukraraPaths.Data"/> (<c>ReadingsFileStore</c>; fake:
-/// <c>InMemoryReadingsStore</c>). A write the disk refuses throws <see cref="IOException"/> or
-/// <see cref="UnauthorizedAccessException"/>, and every load still has its readings.</summary>
-public interface ReadingsStoring
-{
-    /// <summary>Readings measured at or after <paramref name="since"/>, oldest first.</summary>
-    Task<ValueList<Reading>> Load(DateTimeOffset since);
-    /// <summary>Adds readings; one per timestamp: the first reading stored for a <c>T</c> is kept (the sync fixtures'
-    /// rule).</summary>
-    Task Merge(IEnumerable<Reading> readings);
-    /// <summary>Adds readings from a source that may correct one (the wearer's phone, CareLink): another value at a
-    /// stored <c>T</c> replaces it.</summary>
-    Task Correct(IEnumerable<Reading> readings);
-    /// <summary>Forgets every reading (unfollow: two people's history never mix).</summary>
-    Task RemoveAll();
-    /// <summary>The file was unreadable and moved aside (shown to the person).</summary>
-    Task<StoreIssue?> Issue { get; }
-}
-
-/// <summary>The treatment log under <see cref="SukraraPaths.Data"/> (<see cref="TreatmentFileStore"/>).</summary>
-public interface TreatmentStoring
-{
-    Task<FollowedTreatments> Load();
-    Task Save(FollowedTreatments log);
-    /// <summary>Forgets every entry (unfollow).</summary>
-    Task RemoveAll();
-    /// <summary>The file was unreadable and moved aside (shown to the person).</summary>
-    Task<StoreIssue?> Issue { get; }
-}
-
-/// <summary>Secrets (identity and follower keys, the sources' passwords and tokens), encrypted for this Windows account
-/// (<see cref="SecretsStore"/>; the Mac's Keychain). A call that fails throws <see cref="SecretsError"/>: never read as
-/// "no item", which would mean "not following".</summary>
-public interface SecretStoring
-{
-    /// <summary>The stored bytes, or null when the account has no item.</summary>
-    byte[]? Read(string account);
-    void Write(byte[] data, string account);
-    /// <summary>Removes the item; removing a missing item is not an error.</summary>
-    void Delete(string account);
-}
-
 /// <summary>User settings, keyed by the schema (<see cref="SettingSpec{T}"/>).</summary>
 public interface SettingsStoring
 {

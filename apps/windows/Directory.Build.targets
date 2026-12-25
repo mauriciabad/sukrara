@@ -14,15 +14,8 @@
     <Content Include="$(MSBuildThisFileDirectory)tests/xunit.runner.json" Link="xunit.runner.json"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- work that waits for a decision: kept, not built (README.md, "The logic") -->
-  <ItemGroup>
-    <Compile Remove="_paused/**" />
-    <Page Remove="_paused/**" />
-    <EmbeddedResource Remove="_paused/**" />
-    <None Include="_paused/**" />
-  </ItemGroup>
-  <!-- A build for no system in particular (every test) would copy each package's natives for all of them: Nostr.Sdk has
-       450 MB. Only this PC's are needed to run it; Sukrara.exe names its system (x64, ARM64) and gets that one alone. -->
+  <!-- A build for no system in particular (every test) would copy each package's natives for all of them
+       (SkiaSharp, HarfBuzz, libsodium). Only this PC's are needed to run it; Sukrara.exe names its system (x64, ARM64) and gets that one alone. -->
   <PropertyGroup>
     <ThisPC>win-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</ThisPC>
   </PropertyGroup>

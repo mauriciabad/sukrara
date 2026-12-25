@@ -10,7 +10,7 @@ namespace Sukrara.App.Tests;
 
 /// <summary>This Sukrara over the files of a newer one, as after <i>Go back</i>: formats aren't migrated (CLAUDE.md), so this
 /// is what the person finds. The website's page for going back says the same. Nothing is ever written over: what this
-/// version can't read is set aside.</summary>
+/// version can't read is set aside. (The readings, the treatments, the keys and the passwords are the logic's.)</summary>
 public sealed class UpdaterGoingBackTests : IDisposable
 {
     readonly SukraraPaths paths = new(Path.Combine(Path.GetTempPath(), "sukrara-back-" + Guid.NewGuid().ToString("N")));
@@ -61,43 +61,10 @@ public sealed class UpdaterGoingBackTests : IDisposable
     }
 
     [Fact]
-    public async Task TreatmentsOfANewerFormatAreSetAsideAndTheListStartsEmpty()
-    {
-        var log = new FollowedTreatments(Entries: new Dictionary<string, FollowedTreatments.Entry>
-        {
-            ["a"] = new(new Treatment(Treatment.Kind.Rapid, 4, 1_800_000_000, 1, Treatment.Origin.Mac, Id: "a"), "key"),
-        }.ToValueMap());
-        await new TreatmentFileStore(paths.Data).Save(log);
-        var file = Path.Combine(paths.Data, TreatmentFileStore.FileName);
-        // read by its own version, it is all there
-        Assert.Single((await new TreatmentFileStore(paths.Data).Load()).Entries);
-        Change(file, t => t["v"] = FollowedTreatments.FormatVersion + 1);
-        var store = new TreatmentFileStore(paths.Data, clock);
-        Assert.Empty((await store.Load()).Entries);
-        // the panel says so, and the file is still there under another name
-        var issue = await store.Issue;
-        Assert.Contains("\"a\"", File.ReadAllText(issue!.Quarantined!));
-    }
-
-    [Fact]
     public void AlertsStartWithNothingMuted()
     {
         File.WriteAllText(new AlertStateFile(paths).Url, """{"v":999,"engine":{"v":999},"mirror":{},"mirrored":false}""");
         Assert.Null(new AlertStateFile(paths).Load(clock.Now));
-    }
-
-    [Fact]
-    public void KeysStayUnlessTheNewerVersionLocksThemAnotherWay()
-    {
-        var secrets = new SecretsStore(paths.Secrets, "app.mauri.sukrara.test");
-        secrets.Write([1, 2, 3], "same");
-        secrets.Write([1, 2, 3], "other");
-        // another name mixed in is another lock
-        File.Copy(Path.Combine(paths.Secrets, "same.secret"), Path.Combine(paths.Secrets, "kept.secret"));
-        new SecretsStore(paths.Secrets, "app.mauri.sukrara.test.2").Write([1, 2, 3], "other");
-        Assert.Equal([1, 2, 3], secrets.Read("kept"));
-        // it asks the person to sign in or follow again
-        Assert.True(SecretsError.IsRefusal(Assert.ThrowsAny<Exception>(() => secrets.Read("other"))));
     }
 
     [Fact]
