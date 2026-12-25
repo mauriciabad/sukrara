@@ -68,10 +68,11 @@
         var isFirstStart: Bool { self == .firstStart || self == .newSensor || self == .invited }
 
         /// The model showing it.
-        func model(sharing: SharingScene = .atLaunch) -> AppModel {
+        func model(sharing: SharingScene = .atLaunch, upload: LibreViewScene = .atLaunch) -> AppModel {
             if self == .notConnected { return AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone()) }
             let model = AppModel(
-                logic: ScriptedLogic(self == .afterCarbs ? .low : self, sharing: sharing), phone: ScriptedPhone(self))
+                logic: ScriptedLogic(self == .afterCarbs ? .low : self, sharing: sharing, upload: upload),
+                phone: ScriptedPhone(self))
             // done as a person does it, so that *Undo* is there
             if self == .afterCarbs || self == .carbsAndStillLow { Task { _ = await model.logCarbs(15) } }
             if self == .saved {

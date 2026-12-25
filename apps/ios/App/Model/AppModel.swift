@@ -10,7 +10,7 @@ import SukraraGraph
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
-        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
+        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing, uploading, takeOver
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -381,6 +381,27 @@ final class AppModel {
         problem(.signIn, await logic.signInToLibreView(email: email, password: password))
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
+
+    // MARK: Your sensor's glucose, for your clinic
+
+    /// Signed in, it is on: that is what the person signs in for.
+    func signInToUpload(email: String, password: String) async -> Problem? {
+        if let problem = problem(.signIn, await logic.libreView.signIn(email: email, password: password)) {
+            return problem
+        }
+        return await set(uploading: true)
+    }
+    func set(uploading isOn: Bool) async -> Problem? { problem(.uploading, await logic.libreView.set(on: isOn)) }
+    func takeOverUpload() async -> Problem? { problem(.takeOver, await logic.libreView.takeOver()) }
+    func sendEarlier() async -> Problem? { problem(.uploading, await logic.libreView.sendEarlier()) }
+    func set(uploadMinutes minutes: Double) async -> Problem? {
+        problem(.uploading, await logic.libreView.set(minutes: minutes))
+    }
+    /// Off first: without an account it would stay on and ask for one.
+    func signOutOfUpload() async -> Problem? {
+        if let problem = await set(uploading: false) { return problem }
+        return problem(.signOut, await logic.libreView.signOut())
+    }
 
     // MARK: Your own glucose, for others
 

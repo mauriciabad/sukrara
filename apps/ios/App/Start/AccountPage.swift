@@ -27,7 +27,6 @@ struct AccountRows<Value: Hashable>: View {
 /// A source's own icon.
 struct ServiceLogo: View {
     let kind: SourceKind
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
 
     var body: some View {
         switch kind {
@@ -40,7 +39,15 @@ struct ServiceLogo: View {
         }
     }
 
-    private func logo(_ name: String) -> some View {
+    private func logo(_ name: String) -> some View { AppLogo(name: name) }
+}
+
+/// The icon of another app or service, by its picture's name.
+struct AppLogo: View {
+    let name: String
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
+
+    var body: some View {
         // most lie in the app as files, shared with the Mac's app: only UIKit finds those by their name
         Image(uiImage: UIImage(named: name) ?? UIImage())
             .resizable()

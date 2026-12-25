@@ -84,9 +84,10 @@ private struct SettingsDestination: View {
         case .widgets: WidgetsView()
         case .sensor: SensorView()
         case .sharing: SharingView()
+        case .apps: AppsView()
         case .about: AboutView()
         // greyed in the list
-        case .profile, .pens, .pump, .set, .apps, .backup, .files, .advanced, .guides, .help: EmptyView()
+        case .profile, .pens, .pump, .set, .backup, .files, .advanced, .guides, .help: EmptyView()
         }
     }
 }

@@ -37,6 +37,7 @@ let package = Package(
                 "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
+                "Debug/ScriptedLibreView.swift",
                 "Debug/ExampleDesk.swift",
             ],
             // what `canImport` said is compiled in: another flag has it asked again

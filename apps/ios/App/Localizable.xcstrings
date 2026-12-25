@@ -9296,6 +9296,502 @@
           }
         }
       }
+    },
+    "today at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hoy a las %@"
+          }
+        }
+      }
+    },
+    "nothing goes up now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ahora no se sube nada"
+          }
+        }
+      }
+    },
+    "Nothing goes up now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no se sube nada"
+          }
+        }
+      }
+    },
+    "nothing sent yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aún no se ha enviado nada"
+          }
+        }
+      }
+    },
+    "needs your LibreView account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita tu cuenta de LibreView"
+          }
+        }
+      }
+    },
+    "needs you to sign in again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita que inicies sesión otra vez"
+          }
+        }
+      }
+    },
+    "another device uploads to this account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "otro dispositivo sube datos a esta cuenta"
+          }
+        }
+      }
+    },
+    "last sent at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "último envío a las %@"
+          }
+        }
+      }
+    },
+    "last sent %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "último envío: %@"
+          }
+        }
+      }
+    },
+    "not sent yet, trying again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aún sin enviar, se vuelve a intentar"
+          }
+        }
+      }
+    },
+    "no glucose sent since %@ today" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin enviar glucosa desde las %@ de hoy"
+          }
+        }
+      }
+    },
+    "no glucose sent since %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin enviar glucosa desde %@"
+          }
+        }
+      }
+    },
+    "LibreView, for your clinic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView, para tu clínica"
+          }
+        }
+      }
+    },
+    "Your clinic sees your glucose there, as the Libre app sends it. It goes up from the moment you turn this on. Insulin, carbs and notes don't go up yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clínica ve allí tu glucosa, como la envía la app Libre. Se sube desde el momento en que activas esto. La insulina, los hidratos y las notas aún no se suben."
+          }
+        }
+      }
+    },
+    "Glucose from %@ on goes up by itself, with the iPhone locked too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa desde %@ se sube sola, también con el iPhone bloqueado."
+          }
+        }
+      }
+    },
+    "No internet. It goes up by itself once there is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin internet. Se sube sola en cuanto haya."
+          }
+        }
+      }
+    },
+    "LibreView takes too long to answer. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView tarda demasiado en responder. Sukrara lo vuelve a intentar."
+          }
+        }
+      }
+    },
+    "LibreView is down for maintenance. It goes up by itself afterwards." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView está en mantenimiento. Después se sube sola."
+          }
+        }
+      }
+    },
+    "LibreView refused it. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView la ha rechazado. Sukrara lo vuelve a intentar."
+          }
+        }
+      }
+    },
+    "LibreView didn't answer as expected. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView no ha respondido como se esperaba. Sukrara lo vuelve a intentar."
+          }
+        }
+      }
+    },
+    "Only your own glucose can go up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se puede subir tu propia glucosa"
+          }
+        }
+      }
+    },
+    "The Libre app sends it already" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app Libre ya la envía"
+          }
+        }
+      }
+    },
+    "Needs a sensor read by this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un sensor que lea este iPhone"
+          }
+        }
+      }
+    },
+    "Your LibreView account is missing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta tu cuenta de LibreView"
+          }
+        }
+      }
+    },
+    "LibreView no longer takes the password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView ya no acepta la contraseña"
+          }
+        }
+      }
+    },
+    "Another device uploads to this account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro dispositivo sube datos a esta cuenta"
+          }
+        }
+      }
+    },
+    "Sign in, and it goes on from where it stopped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión y sigue desde donde se paró."
+          }
+        }
+      }
+    },
+    "LibreView takes glucose from only one device for each account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView solo acepta la glucosa de un dispositivo por cuenta."
+          }
+        }
+      }
+    },
+    "Your glucose from %@ on goes up too. If another phone or app already sent some of it, LibreView counts that twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se sube tu glucosa desde %@. Si otro móvil u otra app ya envió una parte, LibreView la cuenta dos veces."
+          }
+        }
+      }
+    },
+    "Not Taken Over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha tomado el relevo"
+          }
+        }
+      }
+    },
+    "LibreView no longer takes the password. Sign in again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView ya no acepta la contraseña. Inicia sesión otra vez."
+          }
+        }
+      }
+    },
+    "Upload from this iPhone?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Subir desde este iPhone?"
+          }
+        }
+      }
+    },
+    "Take Over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomar el relevo"
+          }
+        }
+      }
+    },
+    "The device that uploads now, such as the Libre app or another phone, stops uploading to this account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dispositivo que sube ahora, como la app Libre u otro móvil, deja de subir datos a esta cuenta."
+          }
+        }
+      }
+    },
+    "Upload to LibreView" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir a LibreView"
+          }
+        }
+      }
+    },
+    "Upload Every" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir cada"
+          }
+        }
+      }
+    },
+    "Send Earlier Glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar glucosa anterior"
+          }
+        }
+      }
+    },
+    "Send earlier glucose?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Enviar glucosa anterior?"
+          }
+        }
+      }
+    },
+    "Send" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar"
+          }
+        }
+      }
+    },
+    "From %@. Another phone or app may have sent it already, so it waits for you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde %@. Puede que otro móvil u otra app ya la haya enviado, por eso te espera."
+          }
+        }
+      }
+    },
+    "Sign out of LibreView?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en LibreView?"
+          }
+        }
+      }
+    },
+    "Nothing more goes up. LibreView keeps what it has." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se sube nada más. LibreView conserva lo que tiene."
+          }
+        }
+      }
+    },
+    "Sign in to LibreView" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en LibreView"
+          }
+        }
+      }
+    },
+    "With the account of your Libre app, so your clinic finds everything in one place." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la cuenta de tu app Libre, así tu clínica lo encuentra todo en un solo sitio."
+          }
+        }
+      }
+    },
+    "Apple Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud de Apple"
+          }
+        }
+      }
+    },
+    "Glucose and treatments, for other apps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y tratamientos, para otras apps"
+          }
+        }
+      }
+    },
+    "Your own Nightscout site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu propio sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "One place for you and your clinic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un solo sitio para ti y tu clínica"
+          }
+        }
+      }
+    },
+    "LibreView" : {
+      "shouldTranslate" : false
+    },
+    "Tidepool" : {
+      "shouldTranslate" : false
+    },
+    "Off · your glucose, for your clinic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada · tu glucosa, para tu clínica"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

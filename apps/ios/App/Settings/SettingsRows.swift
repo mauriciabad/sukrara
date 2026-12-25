@@ -9,12 +9,13 @@ enum SettingsPage: String, Hashable, CaseIterable {
     case profile, alerts, reliability, source, readings, graph, metrics, liveActivity, widgets, sensor, pens, pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
 
-    /// Its page is written. `shares`: this version can share your glucose.
-    func isHere(shares: Bool) -> Bool {
+    /// Its page is written. `shares`: this version can share your glucose; `uploads`: it can send it to LibreView.
+    func isHere(shares: Bool, uploads: Bool) -> Bool {
         switch self {
         case .sharing: shares
+        case .apps: uploads
         case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about: true
-        case .profile, .pens, .pump, .set, .apps, .backup, .files, .advanced, .guides, .help: false
+        case .profile, .pens, .pump, .set, .backup, .files, .advanced, .guides, .help: false
         }
     }
 }
@@ -39,7 +40,7 @@ struct SettingsRow: Identifiable, Equatable {
     /// others would hide what works.
     static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
         let all = all(facts)
-        func isHere(_ row: SettingsRow) -> Bool { row.page.isHere(shares: facts.shares) }
+        func isHere(_ row: SettingsRow) -> Bool { row.page.isHere(shares: facts.shares, uploads: facts.uploads) }
         return (all.map { $0.filter(isHere) }.filter { !$0.isEmpty }, all.joined().filter { !isHere($0) })
     }
 
@@ -104,7 +105,7 @@ struct SettingsRow: Identifiable, Equatable {
                     page: .sharing, title: "Sharing", line: "\(facts.sharingLine)", mark: .symbol("person.2.fill"),
                     colour: .tileGreen),
                 SettingsRow(
-                    page: .apps, title: "Share with Apps", line: "Apple Health, Nightscout, your clinic",
+                    page: .apps, title: "Share with Apps", line: "\(facts.uploadLine)",
                     mark: .symbol("square.and.arrow.up"), colour: .tileTeal),
                 SettingsRow(
                     page: .backup, title: "Backup", line: "A new phone keeps your followers",
@@ -141,6 +142,9 @@ struct SettingsFacts: Equatable {
     /// This version can share your glucose.
     var shares = false
     var sharingLine = ""
+    /// This version can send your glucose to LibreView.
+    var uploads = false
+    var uploadLine = ""
 
     init(_ model: AppModel) {
         alertsAreOn = model.alerts.rules.on
@@ -149,6 +153,8 @@ struct SettingsFacts: Equatable {
         name = model.glucose.name
         shares = model.sharing != nil
         sharingLine = Words.row(model.sharing)
+        uploads = model.libreView != nil
+        uploadLine = Words.row(model.libreView, now: model.now)
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
