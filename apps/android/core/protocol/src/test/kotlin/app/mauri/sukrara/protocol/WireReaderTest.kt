@@ -32,7 +32,10 @@ class WireReaderTest {
             assertEquals(name, vectors.events.getValue(name), SignedEvent.of(message[2]))
         }
         // written another way (escapes, spaces, a field nobody knows): the same event
-        val event = vectors.events.values.first().copy(content = "a \"quote\", a / and an é", createdAt = 1_792_000_000)
+        val event =
+            vectors.events.values
+                .first()
+                .copy(content = "a \"quote\", a / and an é", createdAt = 1_792_000_000)
         val sent =
             event
                 .toJson()
@@ -44,7 +47,10 @@ class WireReaderTest {
     }
 
     @Test fun whatIsNoEventIsNull() {
-        val event = vectors.events.values.first().toJson()
+        val event =
+            vectors.events.values
+                .first()
+                .toJson()
         assertNotNull(SignedEvent.of(WireReader.read(event)))
         assertNull(SignedEvent.of(null))
         assertNull(SignedEvent.of(JsonPrimitive(event)))
@@ -85,7 +91,8 @@ class WireReaderTest {
      * a bound of its own since 1.12; before, it had none.
      */
     @OptIn(ExperimentalSerializationApi::class)
-    @Test fun withoutABoundTheElementIsTooDeepForAThread() {
+    @Test
+    fun withoutABoundTheElementIsTooDeepForAThread() {
         val unbound = Json { maxNestingDepth = Int.MAX_VALUE }
         val sent = OutsideMessages.deep(vectors.events.values.first(), BleFraming.MAX_MESSAGE)
         assertThrows(StackOverflowError::class.java) {
