@@ -66,7 +66,10 @@
             {
                 let minutes = kept.double(forKey: "endsIn")
                 kept.set(now.timeIntervalSince1970 + (minutes > 0 ? minutes * 60 : 9 * 86_400), forKey: "example.end")
-                kept.set(now.timeIntervalSince1970 - 3 * 3600, forKey: "example.scanned")
+                kept.set(0, forKey: "example.scanned")
+            }
+            if kept.double(forKey: "example.scanned") == 0 {
+                kept.set((now.timeIntervalSince1970 - 3 * 3600).rounded(), forKey: "example.scanned")
             }
             let end = kept.double(forKey: "example.end")
             let start = end - 14 * 86_400

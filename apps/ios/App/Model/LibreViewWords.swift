@@ -15,7 +15,7 @@ extension Words {
     /// How the upload does, in a few words that can follow others; nil = it is off.
     static func upload(_ facts: LibreViewFacts, now: Date, calendar: Calendar = .current) -> String? {
         guard facts.isOn else { return nil }
-        guard facts.readsSensor else { return String(localized: "nothing goes up now") }
+        guard facts.readsSensor else { return String(localized: "nothing is sent now") }
         switch facts.state {
         case .off, .waiting: return String(localized: "nothing sent yet")
         case .signIn: return String(localized: "needs your LibreView account")
@@ -45,7 +45,7 @@ extension Words {
 
     /// Under the switch, once it is on. What the person has to do stands above it already.
     static func underSwitch(_ facts: LibreViewFacts, now: Date, calendar: Calendar = .current) -> String {
-        facts.need == nil ? uploadLine(facts, now: now, calendar: calendar) : String(localized: "Nothing goes up now")
+        facts.need == nil ? uploadLine(facts, now: now, calendar: calendar) : String(localized: "Nothing is sent now")
     }
 
     /// Under *Share with Apps* in Settings; nil = this version sends nothing.
@@ -63,7 +63,7 @@ extension Words {
         guard facts.isOn else {
             let what = String(
                 localized:
-                    "Your clinic sees your glucose there, as the Libre app sends it. It goes up from the moment you turn this on. Insulin, carbs and notes don't go up yet."
+                    "Your clinic sees your glucose there, as the Libre app sends it. It is sent from the moment you turn this on. Insulin, carbs and notes aren't sent yet."
             )
             return [lock, what].compactMap(\.self).joined(separator: "\n\n")
         }
@@ -73,16 +73,17 @@ extension Words {
         guard let from = facts.from else { return nil }
         return String(
             localized:
-                "Glucose from \(dayAndTime(from, now: now, calendar: calendar)) on goes up by itself, with the iPhone locked too."
+                "Glucose since \(dayAndTime(from, now: now, calendar: calendar)) is sent by itself, with the iPhone locked too."
         )
     }
 
     /// What keeps it from going up. It is tried again whatever it is.
     private static func keeps(_ trouble: LibreViewFacts.Trouble?) -> String {
         switch trouble {
-        case .offline: String(localized: "No internet. It goes up by itself once there is.")
+        case .offline: String(localized: "No internet. Your glucose is sent by itself once there is.")
         case .busy: String(localized: "LibreView takes too long to answer. Sukrara tries again by itself.")
-        case .maintenance: String(localized: "LibreView is down for maintenance. It goes up by itself afterwards.")
+        case .maintenance:
+            String(localized: "LibreView is down for maintenance. Your glucose is sent by itself afterwards.")
         case .refused: String(localized: "LibreView refused it. Sukrara tries again by itself.")
         case .password, .noAnswer:
             String(localized: "LibreView didn't answer as expected. Sukrara tries again by itself.")
@@ -92,7 +93,7 @@ extension Words {
 
     static func lock(_ why: UploadLock) -> LocalizedStringResource {
         switch why {
-        case .theirs: "Only your own glucose can go up"
+        case .theirs: "Only your own glucose can be sent"
         case .libreApp: "The Libre app sends it already"
         case .otherSource, .noSensor: "Needs a sensor read by this iPhone"
         }
@@ -117,7 +118,7 @@ extension Words {
     static func earlier(_ from: Date, now: Date, calendar: Calendar = .current) -> String {
         String(
             localized:
-                "Your glucose from \(dayAndTime(from, now: now, calendar: calendar)) on goes up too. If another phone or app already sent some of it, LibreView counts that twice."
+                "Your glucose since \(dayAndTime(from, now: now, calendar: calendar)) is sent too. If another phone or app already sent some of it, LibreView counts that twice."
         )
     }
 }

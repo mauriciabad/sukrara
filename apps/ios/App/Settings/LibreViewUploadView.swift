@@ -152,7 +152,7 @@ struct LibreViewUploadView: View {
                 Button("Sign Out", role: .destructive) { ask(.signOut) { await model.signOutOfUpload() } }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Nothing more goes up. LibreView keeps what it has.")
+                Text("Nothing more is sent. LibreView keeps what it has.")
             }
         }
     }

@@ -41,7 +41,7 @@ import Testing
             let facts = facts(scene)
             #expect(facts.need == needs[scene], "\(scene)")
             guard facts.need != nil else { continue }
-            #expect(Words.underSwitch(facts, now: now) == "Nothing goes up now")
+            #expect(Words.underSwitch(facts, now: now) == "Nothing is sent now")
             #expect(Words.uploadNote(facts, mine, now: now) == nil)
         }
     }
@@ -53,9 +53,9 @@ import Testing
         }
         #expect(Set(notes).count == notes.count)
         for note in notes { #expect(note.contains("by itself")) }
-        #expect(Words.uploadNote(facts(.sent), mine, now: now)?.contains("goes up by itself") == true)
+        #expect(Words.uploadNote(facts(.sent), mine, now: now)?.contains("is sent by itself") == true)
         // off, it says what goes, and what doesn't yet
-        #expect(Words.uploadNote(facts(.off), mine, now: now)?.contains("Insulin, carbs and notes don't") == true)
+        #expect(Words.uploadNote(facts(.off), mine, now: now)?.contains("Insulin, carbs and notes aren't") == true)
     }
 
     /// Only offered once this iPhone uploads: before, it would do nothing.
@@ -88,7 +88,7 @@ import Testing
                     Words.uploadNote(facts, source, now: now)?.hasPrefix(String(localized: Words.lock(lock))) == true)
                 #expect(facts.need == nil && facts.offer == nil)
             }
-            #expect(Words.underSwitch(facts(.sent, reads: false), now: now) == "Nothing goes up now")
+            #expect(Words.underSwitch(facts(.sent, reads: false), now: now) == "Nothing is sent now")
         }
         #expect(facts(.off).lock(mine) == nil)
     }
