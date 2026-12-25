@@ -486,7 +486,8 @@ respective owners. Sukrara is an independent project, not affiliated with them.
 ## License
 
 [GPL-3.0-or-later](LICENSE). Use it, change it, share it — but anything you build on it has to stay open source
-under the same terms, and if you distribute a binary you have to offer its source too.
+under the same terms, and if you distribute a binary you have to offer its source too. The Windows app has
+[an additional permission](apps/windows/LICENSE-EXCEPTION.md) for Microsoft's Windows App SDK, which ships with it.
 
 ```
 Copyright (C) 2026 Maurici Abad

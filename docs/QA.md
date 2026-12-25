@@ -2745,6 +2745,20 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
 - [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
 
+**Widgets board**, once there is a package (docs/66 "The package, and the Widgets board"; its four questions first). Windows key + W:
+
+- [ ] The picker has the three, with names, pictures and texts in Windows' language; each at each size, light and dark, nothing cut, at text
+      size 150 % too.
+- [ ] The board closed with a number, opened again: first *Getting your glucose…*, then the glucose, in how long?
+- [ ] Sukrara quit, then once ended in Task Manager, with the board open → *Open Sukrara* at once, no number. A click opens it, and the
+      glucose is back.
+- [ ] The source silent for 6 and 21 minutes with the board open → struck through, then no number.
+- [ ] The PC asleep for an hour, with the board open and with it closed → no old number when it wakes.
+- [ ] `Sukrara.Widget.exe` ended in Task Manager: the alerts go on, and the board is right the next time it opens.
+- [ ] Narrator: the picture's sentence, its day and time, what a click does. By keyboard: Tab to a widget, Enter.
+- [ ] Settings › Graph and Metrics: *Widgets* can be chosen, and the widgets follow. In the website's version it is greyed, says why, and
+      Task Manager has no `Sukrara.Widget.exe`.
+
 **Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
 
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.

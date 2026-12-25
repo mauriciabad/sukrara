@@ -15,8 +15,8 @@ every source the Mac reads, and be woken by it.
 
 ## 1. It does what the Mac does
 
-- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 328 have one, 59 wait: 40 are the sources' and
-      the follower's (the logic's Kotlin has them, or gets them), 12 are development builds and pictures for tests, 7 the widgets.
+- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 293 have one (20 of them not whole), 51 wait: 39 are the sources' and
+      the follower's (the logic's Kotlin has them, or gets them), 12 are development builds and pictures for tests.
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
@@ -30,8 +30,10 @@ every source the Mac reads, and be woken by it.
   - [ ] Following a phone nearby, over Bluetooth
   - [ ] Juggluco on the home network
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. *Owner.*
-- [ ] **Widgets**: Windows' Widgets board takes them only from a signed package, which the Microsoft Store gives for free. *Owner opens the
-      [Store account](../../docs/66-windows-distribution.md#for-the-owner), W writes them.*
+- [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
+      gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
+      alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
+      runs. The release script refuses a real package until then. The website's version has none of this.
 
 ## 2. Its alerts can be trusted
 
@@ -58,8 +60,11 @@ every source the Mac reads, and be woken by it.
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
 - [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
-- [ ] **The licence's permission** for Microsoft's WinUI parts, in the GNU project's own words, and nobody else's work in the app that it can't cover:
-      Juggluco's launcher icon gives way to a sign of our own. *W, Owner.*
+- [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
+      notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our
+      own now.
+- [ ] **The Java that ships is known to be clean**: api.adoptium.net, whose Temurin the logic's folder carries, went offline on 2026-12-25 "while we
+      investigate a security incident". No release before they have said what happened, and the kit is taken anew after it if it was touched. *W.*
 
 ## 4. Everyone can use it
 

@@ -5419,6 +5419,39 @@ the app's first write replaces it. *A no-data reason* (no reading yet) → the c
 app (Alerts › States and exits). *Add treatment* (tap) → *Cancel* / Escape closes it with nothing saved. A widget is
 removed or resized from the desktop's *Edit Widgets* (system). No widget state blocks anything.
 
+## Widgets board (Windows)
+
+The Mac's three widgets on Windows 11's Widgets board (Windows key + W). **Nobody has seen them there yet**: Windows shows only the
+widgets of an installed package, which will be the Microsoft Store's version ([docs/66](66-windows-distribution.md#the-package-and-the-widgets-board)).
+The website's version has nothing of them, and the widgets' own settings are greyed there: *Sukrara has no widget on Windows yet*.
+Tests: `WidgetEntryViewTests`, `WidgetsOnBoardTests`, `WidgetFeedTests`, `WidgetPackageTests`, over a made-up board.
+
+- **Glucose only** (medium), **Graph only** and **Glucose and graph** (medium, large), named in English or Spanish by Windows'
+  language. Each is the card of its registered surface (`widget-value`, `widget-graph`, `widget-combined`), drawn by the one renderer
+  (`GlucoseCard.WidgetImage`) with the widgets' own settings, light and dark; the board takes the one of its theme. Under the picture:
+  *Last reading Fri 14:05*, always with the day.
+- **A number is on the board only while the board is open and Sukrara answers** (`WidgetsOnBoard`). The board keeps the last card it
+  was given and shows it first when it opens again, whatever happened in between. So:
+  - when it closes, each widget is given a card without a number: *Getting your glucose…* · *If it doesn't show, open Sukrara*. It
+    opens with that one, and the glucose comes as soon as Sukrara says it;
+  - while it is open, the card ages at the steps of every surface (`WidgetTimeline`): the time from 91 s, struck through from 5 min, no
+    number from 20 min, no chart from 3 h. It is looked at every 2 s, so a PC that slept with the board open shows no old number
+    longer than that;
+  - when Sukrara ends, in whatever way, the number goes at once: *Glucose: no data.* · *Open Sukrara*. (The Mac's go on ageing the
+    last one.) What Sukrara said before is never where the next look begins.
+- With no reading, the reason in the Mac's words, *this PC* in place of *this Mac*.
+- Narrator reads the card's sentence and chart summary as the picture's text, and the line under it.
+- **A click opens Sukrara's panel**, or Sukrara. (The Mac's opens quick *Add treatment* when there is a value.)
+- **No small size.** Windows also puts that one on the lock screen, and nobody has seen how long an old card stays there.
+- The widgets are a program of their own, `Sukrara.Widget.exe`, that Windows starts while the board has one of them: whatever goes
+  wrong in it can't touch the app that alerts. It gets the card from the running Sukrara over a pipe (`WidgetPipe`), only while the
+  board is open; nothing of it is written to the disk. Its log, `widget.log`, has no glucose.
+
+**States and exits**: *Getting your glucose…* → the glucose by itself, or a click opens Sukrara. *Showing a value* → ages by itself to
+struck through / *No reading since* / no chart; a new reading brings the value back. *Open Sukrara* → the click opens it, and the glucose
+comes by itself. *A reason* → the click opens the panel, which has its way out; the first reading replaces it. *Muted* badge → counts
+down and leaves at its end. A widget is resized or removed from its ⋯ menu (Windows').
+
 ## Garmin watch face (Sukrara Aura)
 
 Sukrara Aura is a watch face for Garmin watches with a round 390 × 390 AMOLED screen (Descent Mk3 / Mk3i 43 mm, Venu 3S, Venu 4 41 mm, vívoactive 6, Forerunner 570 42 mm, epix Pro (Gen 2) 42 mm, MARQ (Gen 2) and MARQ Aviator, Approach S70 42 mm). It shows what Sukrara on the phone

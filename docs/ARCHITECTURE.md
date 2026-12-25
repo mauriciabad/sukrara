@@ -387,6 +387,7 @@ order. How to write and change a twin: [`PORTING.md`](../apps/windows/PORTING.md
 
 ```
 Sukrara (exe, WinUI 3) ─► Sukrara.App ─► Sukrara.Core, Sukrara.Graph, Sukrara.Alerts   (Sukrara.Share: not yet)
+Sukrara.Widget (exe, in the package only) ─► Sukrara.App; from the running Sukrara, over a pipe, what the widgets show
 Tests: Sukrara.{Core,Graph,Alerts,App}.Tests ─► Sukrara.Testing (Contracts, fixtures)
 ```
 
@@ -407,6 +408,8 @@ Tests: Sukrara.{Core,Graph,Alerts,App}.Tests ─► Sukrara.Testing (Contracts, 
 - **One at a time** (`SingleInstance`): a second launch asks the running one for its window and leaves once its UI thread has
   answered. No answer in 5 s (60 s while it is starting): the person is asked whether to end it, with its own programs
   (`WholeProgram`), and open anew. One that is quitting is waited for; one that quits for an update is left to it.
+- **Widgets** (`Sukrara.App/Widget`): what they show, when, and the pipe; `WidgetBoard` is the interface to Windows' board, which only
+  `Sukrara.Widget.exe` implements. The website's version has neither the program nor the feed (`Service.WidgetFeed`).
 - **An installer that closes the apps in its way** (Restart Manager): Sukrara saves, ends by itself, and Windows opens it
   again when the installer asks (`RegisterApplicationRestart`). After a crash that is the helper's work
   (`Sukrara.Restart`), and after a restart of the PC the startup app's.

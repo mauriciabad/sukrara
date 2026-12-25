@@ -35,6 +35,9 @@ public sealed class AppDelegateTests : IDisposable
     [Fact]
     public Task AnOfflineRunMakesNoneOfWindowsParts() => MainThread.Run(() =>
     {
+        var services = new AppServices(Plan);
+        Plan.Services.Start(services);
+        Assert.Null(services.Widgets);
         var model = Started(new InMemorySettingsStore()).Model;
         Assert.IsType<UnconnectedModel>(model);
         Assert.Null(model.Stops);

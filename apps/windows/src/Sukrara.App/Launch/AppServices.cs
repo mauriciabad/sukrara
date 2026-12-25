@@ -21,6 +21,8 @@ sealed class AppServices(
     public StopKeeper? Stops { get; internal set; }
     public LoginItem? LoginItem { get; private set; }
     public Updates? Updates { get; private set; }
+    /// <summary>Hands the card to the widgets; null = this version has none.</summary>
+    public WidgetFeed? Widgets { get; private set; }
     /// <summary>Shows a service's own sign-in page; null = this run opens none.</summary>
     public SignInBrowsing? SignInPages { get; private set; }
     /// <summary>Windows' notifications, once the model rings through them; null = this run shows none.</summary>
@@ -45,6 +47,9 @@ sealed class AppServices(
             case Service.Updater when updater != null:
                 Updates = new Updates(updater());
                 Updates.Start();
+                break;
+            case Service.WidgetFeed:
+                Widgets = new WidgetFeed(WidgetPipe.Name(plan.Data));
                 break;
             case Service.CareLink when pages != null:
                 SignInPages = pages();

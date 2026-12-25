@@ -600,8 +600,8 @@ An alert and its repeats, from the first until glucose is back in range. Only in
 _Avoid_: cell phone, device · **teléfono**, smartphone, celular
 
 **Widget** · Widget:
-What a person adds to the home screen, the lock screen or the Mac's desktop. It's a place: it shows the overview or a
-part of it. The app's home page, the notification and the Mac's panel aren't widgets.
+What a person adds to the home screen, the lock screen, the Mac's desktop or Windows' Widgets board (*panel de widgets*). It's a place:
+it shows the overview or a part of it. The app's home page, the notification and the Mac's panel aren't widgets.
 
 **Glucose notification** · Notificación de glucosa:
 The notification that stays on the phone with the glucose and the graph.

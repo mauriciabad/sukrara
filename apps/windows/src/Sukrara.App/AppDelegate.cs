@@ -26,6 +26,7 @@ sealed class AppDelegate
         this.services = services;
         this.sleep = sleep ?? Sleep.For;
         Model = model;
+        services.Widgets?.Follow(model);
         if (model.SettingsFile is not { } file) return;
         // whoever changed it: the panel, a settings page, the glucose dragged somewhere else
         file.Changed += _ => model.SettingsTouched();

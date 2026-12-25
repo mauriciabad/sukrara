@@ -1,6 +1,6 @@
 # 66 — Windows: how you get it, update it and remove it
 
-*2026-12-24 · decision paper · sources: Microsoft's developer pages and policies, the source code of Velopack, NetSparkle and
+*2026-12-24, the package 2026-12-25 · decision paper · sources: Microsoft's developer pages and policies, the source code of Velopack, NetSparkle and
 Inno Setup, the certificate sellers' shops, all read this day · nothing was bought, signed, installed or published · what is
 built: [In Sukrara](#in-sukrara)*
 
@@ -127,6 +127,58 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
   *Coming to Windows* until a release has an installer, and then changes by itself; what the app reads is switched on in
   `website/src/lib/windows.ts` as each source works.
 
+## The package, and the Widgets board
+
+The Microsoft Store's version is the same program in an MSIX: `apps/windows/package/` has its manifest, its texts and its build
+(`Package.targets`), which `Sukrara.csproj` takes in only with `SukraraPackaged=true`. The program asks Windows whether it runs from a
+package (`PackageIdentity`), and then has widgets and no updater. **The website's version has nothing of it**: no program, library,
+registration or COM class (`WidgetPackageTests`; the release script refuses a build with a widget file).
+
+**What Windows asks of a widget** (Microsoft's pages, with the day each was last changed):
+
+| | What it says | What Sukrara does |
+|---|---|---|
+| Who may have one | Of the desktop apps, [only one in a package](https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widget-providers); Windows 11 (2026-10-27) | The Store's version only |
+| How it is called | [`IWidgetProvider`, an out-of-process COM server](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.widgets.providers.iwidgetprovider) (2026-07-28), named in [the manifest](https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widget-provider-manifest) with each widget's sizes, texts and pictures (2026-10-27). `IWidgetProvider2` only adds *Customize widget* | `Sukrara.Widget.exe`, class `15e9c463-…`; no *Customize*: the settings are in Sukrara |
+| Library | Since the Windows App SDK is split, [Microsoft.WindowsAppSDK.Widgets](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets) | 2.7.2, as WinUI's |
+| Its life | [Windows starts it and lets it go when it likes](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.widgets.providers.iwidgetprovider#remarks), widgets or not; `Activate` and `Deactivate` say when the board looks, and it may be [updated at any time](https://learn.microsoft.com/en-us/windows/apps/develop/widgets/implement-widget-provider-cs), with no number for how often (2026-12-03) | Nothing is drawn while nobody looks; it ends when no widget is left |
+| Without the program | The board goes on [showing the card it kept](https://learn.microsoft.com/en-us/windows/apps/design/widgets/widgets-states-and-ui), its age in the header (2026-10-27) | So the kept card has no number |
+| The card | An [Adaptive Card](https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widgets-create-a-template) 1.6; `$host.hostTheme` is light or dark (2026-10-27). HTML only in the [EEA](https://learn.microsoft.com/en-us/windows/apps/design/widgets/) | One picture a theme, as `data:` addresses. No page says how large they may be; [Microsoft's own widgets](https://github.com/microsoft/devhome/blob/main/extensions/CoreWidgetProvider/Helpers/ChartHelper.cs) send their charts so. Ours are under 300 kB |
+| Sizes | Small, medium, large; [16 px margins, 48 px for the header](https://learn.microsoft.com/en-us/windows/apps/design/widgets/widgets-design-fundamentals) (2026-12-18); [the medium one 300 × 304](https://learn.microsoft.com/en-us/windows/apps/design/widgets/widgets-picker-integration) (2026-10-27) | Pictures of 268 × 208 and 268 × 364. The large one's 300 × 462 is worked out from the grid: no page has it |
+| Lock screen | A widget goes there [if it has the small size](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-lock-screen-in-windows) (no date) | No small size |
+| Where in the world | A widget can leave out countries; nothing else is said | Everywhere |
+
+**What Windows can't, and the Mac can:** a timeline of cards ahead that the system shows by itself. The board shows the one card it
+has, so an old number is avoided by taking it away when the board closes ([FEATURES](FEATURES.md#widgets-board-windows)). **One hole is
+left:** the widgets' program ended by force *while the board is open and shows a number*. That card stays until the board is opened again and
+Windows starts the program, with its reading's day and time under it.
+
+**Built, and seen:** `python tools/release/windows-release.py package --dry-run` makes the `.msix` of x64 and arm64, and Microsoft's own
+`makeappx` takes the manifest. The three cards were looked at as pictures. **Seen by nobody:** the package installed, the widgets on a board,
+Narrator on one, the click, how fast the glucose replaces *Getting your glucose…*. Nothing was registered, installed or signed.
+
+**With the first package, before anything else** (QA.md Q39 has the rest):
+
+1. Does the resting card arrive after `Deactivate`, and is it the one that shows when the board opens? All of the above stands on it.
+2. Does the board say `Activate` right after a widget is added? If not, it stays at *Getting your glucose…* until the next time.
+3. End `Sukrara.Widget.exe` with the board open: what stays, for how long? If too long, try a card that hides its number by itself: the
+   card's language has `utcNow()`, and no page says whether the board knows it, or when it looks.
+4. A small widget on the lock screen of a PC that slept.
+
+**What a package changes for the rest of the app, and isn't written yet** (`STORE_WAITS` in the script, which refuses a release until then).
+A package writes the registry [only for itself](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) (2026-10-12), so:
+
+- [ ] **Alerts:** a package's notifications go through its manifest (`toastNotificationActivation` and a COM class); Sukrara registers
+      them itself (`NotificationActivator`). As it is now, **it would alert nobody**.
+- [ ] ***Start with Windows*:** the switch writes the `Run` key, which Windows wouldn't see. A package has a startup task.
+- [ ] **An update by the Store** of a Sukrara that watches: does it close it, and does it open it again? [The notice](#the-notice) isn't
+      left before one.
+- [ ] Both versions on one PC: one runs at a time, and the widgets only know the package's.
+- [ ] In Settings, *Sukrara has no widget on Windows yet* becomes where to get them; the website's `/windows/` says the same.
+
+**Steps, once the account is there:** its *Product identity* (name, publisher) goes into `Package.appxmanifest` · the list above, tried on
+a PC of our own · `package --logic <zip>` · the owner uploads both files; the Store signs them.
+
 ## The words for the download page
 
 > **Download Sukrara for Windows** · Windows 10 (1809) or 11
@@ -166,14 +218,16 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
 1. **The update key** is made (2026-12-25, on the owner's Mac, keychain account `sukrara-windows`); its public half is in `UpdateKey.cs`. Before
    the first release: compare it once with what `generate_keys --account sukrara-windows -p` prints there. Whoever has the other half can change every
    installed Sukrara. *It is the same / it isn't.*
-2. **Add a permission to the licence** for Microsoft's WinUI parts (GPL-3.0, section 7), after asking someone who knows? *Yes / no.* The words would
-   be the GNU project's own model ([its FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs), kept by
-   [SPDX](https://spdx.org/licenses/GPL-3.0-linking-exception.html)), in a file of its own under `apps/windows`, named in the README and in About ›
-   Licences: "Additional permission under GNU GPL version 3 section 7: If you modify this Program, or any covered work, by linking or combining it
-   with the Windows App SDK and WinUI (or a modified version of those libraries), containing parts covered by the terms of the Microsoft Software
-   License for the Windows App SDK, the licensors of this Program grant you additional permission to convey the resulting work." Only for our own work: so
+2. **The licence's permission** for Microsoft's WinUI parts (GPL-3.0, section 7): the owner said yes, 2026-12-25. It is
+   [LICENSE-EXCEPTION.md](../apps/windows/LICENSE-EXCEPTION.md); whoever knows such things may still look at it. The words are
+   the GNU project's own model ([its FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs), kept by
+   [SPDX](https://spdx.org/licenses/GPL-3.0-linking-exception.html)), named in the README and in what the app
+   installs (About › Licences). Only for our own work: so
    Juggluco's launcher icon isn't in the Windows app, which has a sign of its own.
 3. **Open a Microsoft Store account** ([free, with an ID and a selfie](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer)) for the version after? *Yes / later.*
+   Then: reserve the name *Sukrara* there, and send the *Product identity* page's *Package/Identity/Name* and *Publisher*. The widgets and the
+   package wait for it.
+4. **A PC to try the package on** before the Store: it needs Windows' developer mode on, which is yours to switch. *Which PC?*
 
 **If a certificate is wanted one day** (prices of 2026-12-24): [Certum, open source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html)
 49 € a year; [others](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) 150 to 300 $, EV 400 $ or

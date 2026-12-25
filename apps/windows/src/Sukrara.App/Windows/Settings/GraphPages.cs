@@ -87,7 +87,7 @@ static class TimeShownPage
                 From = model.Editable ? null : model.MirrorSource, Settings = ["graph.hours"],
             },
         ]) { Id = "panel" },
-        WidgetsSection.Of(new NumberRow(
+        WidgetsSection.Of(model, new NumberRow(
             L10n.T("Widgets"), GraphPlace.Widget.Hours.Format, model.PlaceHours(GraphPlace.Widget),
             v => model.SetPlaceHours(v, GraphPlace.Widget))
         {
@@ -186,7 +186,7 @@ static class GraphPartPage
 
     /// <summary>The widgets' own switch of a part, at its page's end.</summary>
     internal static SettingsSection Widgets(SettingsModel model, GraphPart part) => WidgetsSection.Of(
-        [true, false], NumberSettingRow.OnOff, model.Shows(part), model.WidgetsShow(part),
+        model, [true, false], NumberSettingRow.OnOff, model.Shows(part), model.WidgetsShow(part),
         own => model.SetWidgetsShow(part, own), $"{part.SchemaId}.place");
 
     static readonly ValueList<BadgeFormat> formats =

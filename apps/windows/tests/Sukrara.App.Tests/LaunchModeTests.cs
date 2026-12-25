@@ -31,13 +31,32 @@ public class LaunchModeTests
         {
             var p = Plan(build);
             Assert.IsType<LaunchMode.Normal>(p.Mode);
-            Assert.Equal(ServicesPlan.All, p.Services);
+            Assert.Equal(ServicesPlan.All.Enabled.Except([Service.WidgetFeed]), p.Services.Enabled);
             Assert.Equal(DataScope.User(Local), p.Data);
             Assert.Equal(@"C:\Users\u\AppData\Local\Sukrara", p.Data.Paths.Root);
             Assert.Equal("app.mauri.sukrara", p.Data.SecretsService);
             Assert.False(p.Data.IsIsolated);
             Assert.False(p.IsOffline);
         }
+    }
+
+    /// <summary>Windows shows no widgets of a program that isn't a package: the website's version makes nothing for them, whatever
+    /// asks.</summary>
+    [Fact]
+    public void OnlyThePackageFeedsWidgets()
+    {
+        var website = Plan(Installed);
+        Assert.False(website.Services.LimitedBy(ServicesPlan.All).Allows(Service.WidgetFeed));
+        var made = new AppServices(website);
+        new ServicesPlan(Service.WidgetFeed).LimitedBy(website.Services).Start(made);
+        Assert.Null(made.Widgets);
+        var store = Plan(Installed with { Distribution = Distribution.Store });
+        made = new AppServices(store);
+        new ServicesPlan(Service.WidgetFeed).LimitedBy(store.Services).Start(made);
+        using var widgets = made.Widgets;
+        Assert.NotNull(widgets);
+        // the tests' own process is no package
+        Assert.Equal(Distribution.Github, PackageIdentity.Distribution);
     }
 
     [Fact]

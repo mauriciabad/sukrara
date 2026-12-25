@@ -209,9 +209,9 @@ public class PumpFloorFixtureTests
                 }
             }
         }
-        var mac = Root.Child("surfaces").Child("mac");
+        var windows = Root.Child("surfaces").Child("windows");
         Assert.Equal(
-            string.Join("\n", mac.Keys.Order(StringComparer.Ordinal).Select(k => $"{k}: {mac.Bool(k)}")),
+            string.Join("\n", windows.Keys.Order(StringComparer.Ordinal).Select(k => $"{k}: {windows.Bool(k)}")),
             string.Join("\n", got.Select(x => $"{x.Key}: {x.Value}")));
     }
 }

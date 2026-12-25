@@ -7,7 +7,7 @@ writing a Windows **twin** of a Mac file, and for changing one later.
 
 - Each Mac package has a project with the same job: `SukraraCore` → `Sukrara.Core`, `SukraraGraph` → `Sukrara.Graph`,
   `SukraraAlerts` → `Sukrara.Alerts`, `SukraraShare` → `Sukrara.Share`, `SukraraApp` → `Sukrara.App`, `sukrara-snap` →
-  `Sukrara.Snap`, and the test targets the same.
+  `Sukrara.Snap`, and the test targets the same. `SukraraWidget` is in `Sukrara.App/Widget`, and its program is `Sukrara.Widget`.
 - `Chart.swift` → `Chart.cs`, in the same folder, with the same types, members and order. Swift's `yRange(…)` is
   `YRange(…)`. Someone who has just changed the Mac file must find the same place here at once.
 - [`twins.json`](twins.json) lists every Mac source file: its twin, `pending` (not built yet: the feature it belongs to)

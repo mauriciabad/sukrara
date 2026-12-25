@@ -78,9 +78,10 @@ public readonly record struct ServicesPlan(Service Allowed)
     public static readonly ServicesPlan All = new(Enum.GetValues<Service>().Aggregate((a, b) => a | b));
 
     /// <summary>Everything the installed app of <paramref name="distribution"/> starts: all, except the updater in the
-    /// Store version (only the Store updates it).</summary>
+    /// Store version (only the Store updates it) and the widgets' feed in the other (Windows shows no widgets of
+    /// it).</summary>
     public static ServicesPlan AllFor(Distribution distribution) =>
-        distribution.HasOwnUpdater() ? All : new(All.Allowed & ~Service.Updater);
+        new(All.Allowed & ~(distribution.HasOwnUpdater() ? Service.WidgetFeed : Service.Updater));
 
     public bool Allows(Service service) => service != Service.None && (Allowed & service) == service;
 
@@ -128,12 +129,13 @@ public sealed record DataScope(SukraraPaths Paths, string SecretsService)
     public static DataScope Isolated(string root) => new(new SukraraPaths(root), Dev);
 }
 
-/// <summary>Where this copy of Sukrara comes from: the same app, only the updater differs.</summary>
+/// <summary>Where this copy of Sukrara comes from: the same app, only the updater and the widgets differ.</summary>
 public enum Distribution
 {
     /// <summary>GitHub releases and winget: looks for updates itself.</summary>
     Github,
-    /// <summary>The Microsoft Store: updates come only from it.</summary>
+    /// <summary>The Microsoft Store: a package (<see cref="PackageIdentity"/>), which only the Store updates, and the only one whose
+    /// widgets Windows' board shows.</summary>
     Store,
 }
 
@@ -141,6 +143,9 @@ public static class Distributions
 {
     /// <summary>Whether this version looks for updates itself.</summary>
     public static bool HasOwnUpdater(this Distribution d) => d == Distribution.Github;
+
+    /// <summary>Whether this version has widgets.</summary>
+    public static bool HasWidgets(this Distribution d) => d == Distribution.Store;
 }
 
 /// <summary>How this build was made and where it runs from. <paramref name="Folder"/> = the folder of its .exe.
