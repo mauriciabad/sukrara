@@ -18,7 +18,9 @@ nonisolated struct ActivityPicture: Equatable, Sendable {
     /// Worth a new one. One that is there goes on in any case.
     let starts: Bool
 
-    init?(_ card: CardData) {
+    /// `isFirst`: a sensor was scanned and its first reading is on its way. One that starts now, with Sukrara on the screen,
+    /// shows it by itself then.
+    init?(_ card: CardData, isFirst: Bool = false) {
         let phase = card.sensor.map {
             SensorTiming.phase(
                 start: $0.start, warmupEnd: $0.warmupEnd, end: $0.end, latest: card.latest?.t, now: card.now,
@@ -34,7 +36,7 @@ nonisolated struct ActivityPicture: Equatable, Sendable {
             stale = at.addingTimeInterval(latest.stale ?? 300)
             starts = true
         } else if phase == .active {
-            (at, stale, starts) = (Date(timeIntervalSince1970: card.now), nil, false)
+            (at, stale, starts) = (Date(timeIntervalSince1970: card.now), nil, isFirst)
         } else {
             return nil
         }

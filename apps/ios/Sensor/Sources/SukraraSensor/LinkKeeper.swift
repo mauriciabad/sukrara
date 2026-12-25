@@ -75,6 +75,9 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     static let discoveryWait: TimeInterval = 20
     /// Failures in a row after which iOS waits before the next connect.
     static let failuresToSlowDown = 5
+    /// How long then. Somebody who has just scanned the sensor sits there without glucose: short.
+    static let slow: TimeInterval = 30
+    static let slowWhileAwaited: TimeInterval = 5
 
     private let radio: any SensorRadio
     private let clock: SensorClock
@@ -88,6 +91,8 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     private var changed: (Phase) -> Void = { _ in }
     private(set) var phase = Phase.off { didSet { if phase != oldValue { changed(phase) } } }
     private var isWanted = false
+    /// The first value since the scan is still to come.
+    private var isAwaited = false
     private var waitsSince: TimeInterval = 0
     /// Connections in a row in which the sensor sent nothing that counts.
     private var failures = 0
@@ -117,12 +122,13 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     // MARK: for the source
 
     func keep(
-        name: String, id: UUID?, driver: any SensorDriver, identified: @escaping (UUID) -> Void,
-        changed: @escaping (Phase) -> Void
+        name: String, id: UUID?, driver: any SensorDriver, isAwaited: Bool = false,
+        identified: @escaping (UUID) -> Void, changed: @escaping (Phase) -> Void
     ) {
         self.name = name
         self.id = id
         self.driver = driver
+        self.isAwaited = isAwaited
         self.identified = identified
         self.changed = changed
         isWanted = true
@@ -138,7 +144,11 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         case .waiting where clock.now() - waitsSince > 90 && radio.state == .on:
             // a pending connect is enough by all accounts; looking for it as well costs little while the app is open
             radio.search(for: name)
-        case .waiting, .searching, .preparing, .open: break
+        case .searching:
+            // iOS tells of a sensor once a search, and with the app not on the screen without its name (`BluetoothRadio`): anew
+            log("link: looking for the sensor, once more")
+            radio.search(for: name)
+        case .waiting, .preparing, .open: break
         }
     }
 
@@ -150,7 +160,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
             return
         case .on: break
         }
-        if let id, radio.connect(id, delay: failures >= Self.failuresToSlowDown ? 30 : 0) {
+        if let id, radio.connect(id, delay: delay) {
             waitsSince = clock.now()
             phase = .waiting
             log("link: iOS connects when the sensor is near")
@@ -160,6 +170,11 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
             phase = .searching
             radio.search(for: name)
         }
+    }
+
+    private var delay: TimeInterval {
+        if failures < Self.failuresToSlowDown { return 0 }
+        return isAwaited ? Self.slowWhileAwaited : Self.slow
     }
 
     private func end() {
@@ -252,7 +267,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
 
     func received(_ data: Data, _ channel: SensorChannel) {
         guard phase == .open else { return }
-        if channel == .glucose { failures = 0 }
+        if channel == .glucose { (failures, isAwaited) = (0, false) }
         driver?.received(data, channel)
     }
 

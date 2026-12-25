@@ -11,12 +11,14 @@ struct HomeBlocks: View {
     let blocks: [HomeBlock]
     let now: Date
     let scan: () -> Void
+    /// What to do when a scanned sensor gives no first reading.
+    let help: () -> Void
     let openSource: () -> Void
 
     var body: some View {
         ForEach(blocks) { block in
             Section {
-                BlockView(block: block, now: now, scan: scan, openSource: openSource)
+                BlockView(block: block, now: now, scan: scan, help: help, openSource: openSource)
                     .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
                     .listRowBackground(Color.group)
             }
@@ -28,6 +30,7 @@ private struct BlockView: View {
     let block: HomeBlock
     let now: Date
     let scan: () -> Void
+    let help: () -> Void
     let openSource: () -> Void
 
     var body: some View {
@@ -39,8 +42,9 @@ private struct BlockView: View {
         case .sideMuted(let kind, let until): SideMutedBlock(kind: kind, until: until, now: now)
         case .muted(let mute): MutedBlock(mute: mute, now: now)
         case .alertsOff: AlertsOffBlock()
-        case .noReadings(let state, let canMute):
-            NoReadingsBlock(state: state, canMute: canMute, scan: scan, openSource: openSource)
+        case .noReadings(let state, let canMute, let isFirst):
+            NoReadingsBlock(
+                state: state, canMute: canMute, isFirst: isFirst, scan: scan, help: help, openSource: openSource)
         case .warmUp(let until): WarmUpBlock(until: until)
         case .noSensor: NoSensorBlock(scan: scan, openSource: openSource)
         case .cantRing(let notifications, let alarms, let asks):
@@ -331,18 +335,24 @@ private struct MutedBlock: View {
 private struct NoReadingsBlock: View {
     let state: WhyFacts.State
     let canMute: Bool
+    let isFirst: Bool
     let scan: () -> Void
+    let help: () -> Void
     let openSource: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var problem: Problem?
 
     var body: some View {
-        Block(title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: line) {
+        Block(title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: whole) {
             EmptyView()
         } buttons: {
-            if canScan || needsSource || state == .bluetoothRefused || canMute {
+            if canScan || needsSource || needsHelp || state == .bluetoothRefused || canMute {
                 ButtonPair {
+                    if needsHelp {
+                        Button(action: help) { WideLabel("What to Do", colour: .accentColor) }
+                            .blockButton(.accentColor)
+                    }
                     if needsSource {
                         Button(action: openSource) { WideLabel("Go to Source", colour: .accentColor) }
                             .blockButton(.accentColor)
@@ -372,11 +382,19 @@ private struct NoReadingsBlock: View {
 
     private var canScan: Bool { (state == .sensorEnded || state == .sensorTaken) && model.source.readsSensor }
 
+    private var needsHelp: Bool { if case .connecting(let link) = state { link.isLate } else { false } }
+
+    /// With what it means until the first reading, whatever holds that up.
+    private var whole: Text {
+        isFirst ? Text("\(line) Until the first reading, nothing here warns you of a low.") : line
+    }
+
     /// Its page has what ends it.
     private var needsSource: Bool { if case .account(let trouble) = state { trouble.needsPerson } else { false } }
 
     private var line: Text {
         switch state {
+        case .connecting(let link): Text(verbatim: Words.line(link))
         case .account(let trouble): Text(verbatim: Words.line(trouble, model.source.kind))
         case .theirSource(let status): Text(verbatim: StatusWords().why(status.st) ?? "")
         case .otherVersion(true):
@@ -389,7 +407,6 @@ private struct NoReadingsBlock: View {
 
     private var phrase: LocalizedStringKey {
         switch state {
-        case .connecting: "Keep the phone near it. The first reading takes one or two minutes."
         case .sensorTaken: "Scan it to read it here again. The other one then stops."
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .bluetoothRefused: "Without it there are no readings from the sensor."
@@ -399,7 +416,7 @@ private struct NoReadingsBlock: View {
         case .offline: "Readings come back by themselves once there is a connection."
         case .maintenance: "Readings come back by themselves when it is over."
         case .live where !model.source.readsSensor: "They come back by themselves."
-        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion:
+        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion, .connecting:
             "Keep the phone near it. It reconnects by itself."
         }
     }
@@ -412,7 +429,7 @@ private struct WarmUpBlock: View {
         Block(
             title: until.map { Text("Nothing to do until \(Clock.time($0))") } ?? Text("Warming Up"),
             line: Text(
-                "Your glucose and its graph start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts."
+                "Your glucose, its graph and your alerts start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts."
             )
         ) {
             EmptyView()

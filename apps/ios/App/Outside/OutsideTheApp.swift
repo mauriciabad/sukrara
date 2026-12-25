@@ -132,8 +132,10 @@ final class OutsideTheApp: Outside {
     private func updateActivity(_ facts: OutsideFacts, mayStart: Bool = false) {
         let inFront = mayStart || UIApplication.shared.applicationState == .active
         let snapshot = snapshot(facts)
-        let picture = snapshot.flatMap { ActivityPicture($0.data) }
-        let state = picture.flatMap { picture in snapshot.flatMap { GlucoseActivity.state($0, at: picture.at) } }
+        let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
+        let state = picture.flatMap { picture in
+            snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }
+        }
         let release = ThisApp.time.take("live activity")
         let before = line
         newest += 1

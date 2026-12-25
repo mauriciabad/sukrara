@@ -100,6 +100,8 @@ private struct Shown {
     let isOld: Bool
     /// The sensor has said no value yet: it warms up, or its first reading is on its way.
     let waits: Bool
+    /// The sensor isn't found yet, and won't be without Sukrara on the screen.
+    let needsOpenApp: Bool
     /// The one that warms up.
     private let sensor: SensorInfo?
 
@@ -113,8 +115,10 @@ private struct Shown {
         look = GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue)
         // as it was when it was told: a reading of the sensor before doesn't come back when the warm-up is over
         let told = GlucoseCard.face(card.data(at: at), unit: card.unit, surface: .widgetValue)
-        waits = told.state == .warmingUp || card.data.latest == nil
-        sensor = told.state == .warmingUp ? card.data.sensor : nil
+        needsOpenApp = context.state.needsOpenApp && (isOld || card.data.latest == nil || told.state == .warmingUp)
+        waits = needsOpenApp || told.state == .warmingUp || card.data.latest == nil
+        // what counts down would say that all goes by itself
+        sensor = told.state == .warmingUp && !needsOpenApp ? card.data.sensor : nil
     }
 
     /// The end of the warm-up.
@@ -205,7 +209,11 @@ private struct WaitingText: View {
             if let warmUp = shown.warmUp { WarmUpRing(warmUp: warmUp).frame(width: 40, height: 40) }
             VStack(alignment: .leading, spacing: 2) {
                 if let name = shown.snapshot.name { Text(verbatim: name).font(.footnote).fontWeight(.semibold) }
-                if shown.warmUp != nil, let ready = shown.ready {
+                if shown.needsOpenApp {
+                    Text("Looking for the sensor").font(.headline)
+                    Text("Open Sukrara and keep it open until the sensor is found. No glucose or alerts until then.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } else if shown.warmUp != nil, let ready = shown.ready {
                     Text("Sensor warming up").font(.headline)
                     Text("Ready at \(Text(ready, style: .time)). No glucose or alerts until then.")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -214,6 +222,8 @@ private struct WaitingText: View {
                     if let ready = shown.ready {
                         Text("The warm-up ended at \(Text(ready, style: .time)).")
                             .font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        Text("No glucose or alerts until then.").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
             }

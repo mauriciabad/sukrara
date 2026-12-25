@@ -11,6 +11,7 @@
     /// Picked in Settings › Debug, or at the start with `-scene low`.
     enum DebugScene: String, CaseIterable, Identifiable {
         case ordinary, saved, setChange, low, veryLow, afterCarbs, carbsAndStillLow, lowsMuted, muted, high
+        case looking, lookingNew, notFound, connected, connectedLate
         case noReadings, longQuiet, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff, warmUp, maintenance
         case following, followingLow, followingQuiet, followingReadOnly, otherPhone, waiting, declined
         case firstStart, newSensor, invited, starting, notConnected
@@ -29,6 +30,11 @@
             case .lowsMuted: "Lows muted by hand"
             case .muted: "All muted"
             case .high: "High"
+            case .looking: "Scanned, looking for the sensor"
+            case .lookingNew: "New sensor, looking for it"
+            case .notFound: "Scanned, not found"
+            case .connected: "Scanned, connected"
+            case .connectedLate: "Scanned, connected, no reading"
             case .noReadings: "No readings"
             case .longQuiet: "No readings for hours"
             case .bluetoothOff: "Bluetooth off"
@@ -154,6 +160,16 @@
                         start: t - 14 * 86400, end: t - 25 * 60, warmupEnd: t - 13 * 86400, renew: .here,
                         endedAt: t - 25 * 60)
                 }
+            case .looking, .lookingNew, .notFound, .connected, .connectedLate:
+                let isNew = scene == .lookingNew
+                let ready = now.addingTimeInterval(59 * 60)
+                if isNew {
+                    sensor = SensorInfo(start: t - 60, end: t + 14 * 86400, warmupEnd: ready.timeIntervalSince1970)
+                }
+                let link = FirstLink(
+                    isConnected: scene == .connected || scene == .connectedLate,
+                    isLate: scene == .notFound || scene == .connectedLate, tookOver: !isNew, ready: isNew ? ready : nil)
+                why = WhyFacts(state: .connecting(link), isFirst: true)
             case .warmUp:
                 let end = now.addingTimeInterval(42 * 60)
                 sensor = SensorInfo(

@@ -82,6 +82,8 @@ public final class Libre3Reader {
     private var driver: Libre3Driver?
     private var takenAt: TimeInterval = 0
     private var state = ReaderState.none
+    /// Since when it isn't connected; nil while it is.
+    private var lost: TimeInterval?
     private var isStarted = false
 
     /// The real one: everything in `folder` and the Keychain.
@@ -277,7 +279,7 @@ public final class Libre3Reader {
         self.driver = driver
         log.add("reading sensor \(pairing.shortSerial)" + (pairing.key == nil ? ", for the first time" : ""))
         keeper.keep(
-            name: pairing.address, id: pairing.peripheral, driver: driver,
+            name: pairing.address, id: pairing.peripheral, driver: driver, isAwaited: pairing.wait != nil,
             identified: { [weak self] id in self?.save { $0.peripheral = id } },
             changed: { [weak self] in self?.link($0) })
         link(keeper.phase)
@@ -285,9 +287,26 @@ public final class Libre3Reader {
 
     private var isFirst: Bool { pairing?.isProven != true }
 
+    /// How it stands with the first value since the scan; nil = it was here.
+    public var firstReading: FirstReading? {
+        guard let pairing, let wait = pairing.wait else { return nil }
+        return .of(
+            wait, isKnown: pairing.isProven, lost: lost, warmupEnd: pairing.start > 0 ? pairing.warmupEnd : nil,
+            now: clock.now())
+    }
+
     private func set(_ state: ReaderState) {
         guard state != self.state else { return }
         self.state = state
+        switch state {
+        case .searching, .none: lost = lost ?? clock.now()
+        case .bluetoothOff, .bluetoothRefused, .taken, .connecting, .warmingUp, .live, .ended: lost = nil
+        }
+        // the first value is here, or none will come
+        switch state {
+        case .live, .ended: save { $0.wait = nil }
+        default: break
+        }
         tell(.state(state))
     }
 

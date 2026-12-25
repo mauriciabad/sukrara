@@ -29,12 +29,12 @@ import Testing
         sensor.during = { [life] in
             sensor.isPaired = true
             sensor.tell?(.sensor(life))
-            sensor.tell?(.why(WhyFacts(state: .connecting)))
+            sensor.tell?(.why(WhyFacts(state: .connecting(FirstLink()), isFirst: true)))
         }
         #expect(await desk.scanSensor() == .success(.paired))
         #expect(told.source.pairing == .paired && told.history == "sensor-own")
         #expect(told.sensor == life)
-        #expect(told.why.state == .connecting)
+        #expect(told.why.state == .connecting(FirstLink()) && told.why.isFirst)
         await desk.end()
     }
 

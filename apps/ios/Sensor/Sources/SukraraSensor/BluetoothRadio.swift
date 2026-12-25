@@ -74,8 +74,13 @@ final class BluetoothRadio: NSObject, SensorRadio {
         return true
     }
 
+    /// The name comes in the sensor's second packet: with its service's long id, the first has no room for it. iOS asks for the
+    /// second only while the app is on the screen (Apple, forums 65769), and tells of each sensor once a search. So one that
+    /// was never found before is found only with Sukrara open; its later links go by iOS's own id and need no name.
     func search(for name: String) {
         guard state == .on else { return }
+        if central.isScanning { central.stopScan() }
+        strangers = []
         self.name = name
         // the Libre app on this iPhone may hold it: it doesn't advertise then
         let held = central.retrieveConnectedPeripherals(withServices: Self.services)
@@ -152,7 +157,9 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
         let said = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? sensor.name
         guard said?.uppercased() == name else {
             if strangers.insert(sensor.identifier).inserted {
-                log("Bluetooth: another Libre 3 is near (\(said == nil ? "no name" : "another name")), \(rssi) dBm")
+                log(
+                    "Bluetooth: a Libre 3 is near, \(said == nil ? "iOS doesn't say which one" : "another one"), \(rssi) dBm"
+                )
             }
             return
         }

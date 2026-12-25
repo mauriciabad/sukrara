@@ -844,16 +844,6 @@
         }
       }
     },
-    "Connecting to the sensor" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conectando con el sensor"
-          }
-        }
-      }
-    },
     "Connection" : {
       "localizations" : {
         "es" : {
@@ -1650,16 +1640,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su estado y sus alarmas"
-          }
-        }
-      }
-    },
-    "Keep the phone near it. The first reading takes one or two minutes." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ten el móvil cerca. La primera lectura tarda uno o dos minutos."
           }
         }
       }
@@ -2864,16 +2844,6 @@
         }
       }
     },
-    "Scan the sensor with your other phone, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escanea el sensor con tu otro móvil, con la misma cuenta de LibreView: desde entonces lo lee allí Sukrara o la app Libre. Luego olvídalo aquí, o este iPhone avisará de Sin lecturas."
-          }
-        }
-      }
-    },
     "Scan Their QR Code" : {
       "localizations" : {
         "es" : {
@@ -3240,16 +3210,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara no es un producto sanitario: los valores pueden ser erróneos, llegar tarde o faltar, y las alertas pueden no sonar. Mira la app de tu sensor o un glucómetro, y consulta a tu médico, antes de decidir un tratamiento."
-          }
-        }
-      }
-    },
-    "Sukrara reads this sensor now." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara lee ahora este sensor."
           }
         }
       }
@@ -4120,16 +4080,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu otro móvil"
-          }
-        }
-      }
-    },
-    "Your glucose and its graph start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entonces aparecerán aquí tu glucosa y su gráfica. Puedes usar otras apps o bloquear el iPhone. No cierres Sukrara deslizándola: así se paran sus lecturas y alertas."
           }
         }
       }
@@ -7413,6 +7363,216 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Día"
+          }
+        }
+      }
+    },
+    "Looking for the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando el sensor"
+          }
+        }
+      }
+    },
+    "The sensor isn't answering yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor aún no responde"
+          }
+        }
+      }
+    },
+    "Connected to the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado al sensor"
+          }
+        }
+      }
+    },
+    "The sensor gives no reading yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor aún no da lecturas"
+          }
+        }
+      }
+    },
+    "The first reading comes within two minutes. You can lock the iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera lectura llega en menos de dos minutos. Puedes bloquear el iPhone."
+          }
+        }
+      }
+    },
+    "It is connected, but a sensor can need some minutes more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está conectado, pero un sensor puede necesitar unos minutos más."
+          }
+        }
+      }
+    },
+    "Most often another phone or app still holds it. Turn off Bluetooth there, and the first reading comes here by itself. Keep Sukrara open meanwhile." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casi siempre lo retiene aún otro móvil u otra app. Apaga allí el Bluetooth y la primera lectura llegará aquí sola. Mientras tanto, deja Sukrara abierta."
+          }
+        }
+      }
+    },
+    "Keep Sukrara open and the iPhone near the sensor until it is found." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja Sukrara abierta y el iPhone cerca del sensor hasta que lo encuentre."
+          }
+        }
+      }
+    },
+    "It warms up until %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se calienta hasta las %@."
+          }
+        }
+      }
+    },
+    "%@ Until the first reading, nothing here warns you of a low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hasta la primera lectura, nada te avisa aquí de una baja."
+          }
+        }
+      }
+    },
+    "What to Do" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué hacer"
+          }
+        }
+      }
+    },
+    "Your glucose, its graph and your alerts start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entonces empezarán aquí tu glucosa, su gráfica y tus alertas. Puedes usar otras apps o bloquear el iPhone. No cierres Sukrara deslizándola: así se paran sus lecturas y alertas."
+          }
+        }
+      }
+    },
+    "On Android: swipe down from the top of the screen and tap Bluetooth." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Android: desliza hacia abajo desde arriba de la pantalla y toca Bluetooth."
+          }
+        }
+      }
+    },
+    "On an iPhone: open Settings, tap Bluetooth and turn it off. Its button in Control Center isn't enough." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En un iPhone: abre Ajustes, toca Bluetooth y desactívalo. El botón del centro de control no basta."
+          }
+        }
+      }
+    },
+    "If the sensor doesn't answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el sensor no responde"
+          }
+        }
+      }
+    },
+    "It speaks with one phone or app at a time. Once the one before lets go, the first reading comes here by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo habla con un móvil o una app a la vez. Cuando el anterior lo suelte, la primera lectura llegará aquí sola."
+          }
+        }
+      }
+    },
+    "Keep Sukrara open and the iPhone close to the sensor for a minute. Then scan it again: nothing gets lost." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja Sukrara abierta y el iPhone junto al sensor un minuto. Luego escanéalo otra vez: no se pierde nada."
+          }
+        }
+      }
+    },
+    "If Nothing Else Reads It" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si no lo lee nada más"
+          }
+        }
+      }
+    },
+    "Turn on its Bluetooth and scan the sensor with it, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa su Bluetooth y escanea el sensor con él, con la sesión iniciada en la misma cuenta de LibreView: a partir de ahí lo lee Sukrara o la app Libre. Luego olvídalo aquí, o este iPhone avisará de Sin lecturas."
+          }
+        }
+      }
+    },
+    "Started. It warms up now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciado. Ahora se calienta."
+          }
+        }
+      }
+    },
+    "Done. The first reading takes a minute or two." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho. La primera lectura tarda uno o dos minutos."
           }
         }
       }

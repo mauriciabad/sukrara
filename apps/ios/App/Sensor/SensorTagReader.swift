@@ -73,8 +73,12 @@ final class SensorTagReader: NSObject {
                 return
             }
             switch result {
-            case .paired:
-                session.alertMessage = String(localized: "Sukrara reads this sensor now.")
+            case .paired(_, let isNew):
+                // not that it is read: the first reading is still to come
+                session.alertMessage =
+                    isNew
+                    ? String(localized: "Started. It warms up now.")
+                    : String(localized: "Done. The first reading takes a minute or two.")
                 session.invalidate()
             case .needsAccount:
                 session.alertMessage = String(localized: "Sensor found.")

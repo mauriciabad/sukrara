@@ -20,7 +20,7 @@ final class Libre3Source: SensorSource {
     private static let quietAfter: TimeInterval = 180
     /// Nor is the moment a link takes, when the app was just opened and the last reading is older than that.
     private static let linkTakes: TimeInterval = 20
-    /// A sensor's first minutes: it should have worked by then.
+    /// After its warm-up: it should have worked by then.
     private static let firstTakes: TimeInterval = 300
 
     let kind = SourceKind.sensor
@@ -32,6 +32,8 @@ final class Libre3Source: SensorSource {
     /// Since when it isn't heard; nil while it is.
     private var unheardSince: Date?
     private var awake: (() -> Void)?
+    /// The log says when Sukrara was on the screen: iOS finds a new sensor only then.
+    private var screen: [Task<Void, Never>] = []
 
     init() {
         let info = Bundle.main.infoDictionary
@@ -57,12 +59,23 @@ final class Libre3Source: SensorSource {
     func start(since: Date?, telling tell: @escaping (SourceNews) -> Void) {
         self.tell = tell
         newest = since
+        screen = [
+            (UIApplication.didBecomeActiveNotification, "Sukrara is on the screen"),
+            (UIApplication.didEnterBackgroundNotification, "Sukrara left the screen"),
+        ].map { name, line in
+            Task {
+                for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) {
+                    Self.log.add(line)
+                }
+            }
+        }
         reader.start(fromNothing: since == nil) { [weak self] in self?.take($0) }
     }
 
     func stop() async {
         tell = nil
         quiet?.cancel()
+        screen.forEach { $0.cancel() }
         reader.stop()
         sleep()
     }
@@ -103,27 +116,47 @@ final class Libre3Source: SensorSource {
     }
 
     private func say(_ state: ReaderState) {
+        let first = reader.firstReading
         switch state {
         case .live: tell?(.why(WhyFacts()))
         case .none: tell?(.why(WhyFacts(state: .sensorQuiet)))
-        case .bluetoothOff: tell?(.why(WhyFacts(state: .bluetoothOff, since: newest)))
-        case .bluetoothRefused: tell?(.why(WhyFacts(state: .bluetoothRefused, since: newest)))
-        case .searching(let isFirst), .connecting(let isFirst):
+        case .bluetoothOff: tell?(.why(WhyFacts(state: .bluetoothOff, since: newest, isFirst: first != nil)))
+        case .bluetoothRefused: tell?(.why(WhyFacts(state: .bluetoothRefused, since: newest, isFirst: first != nil)))
+        case .searching, .connecting:
+            if let first { return say(first) }
             let since = unheardSince ?? .now
             unheardSince = since
             if let end = reader.facts?.warmupEnd, end > .now {
                 // it warms up by its own clock, near this iPhone or not
                 tell?(.why(WhyFacts(state: .warmUp, until: end)))
                 sayQuiet(at: end + Self.firstTakes)
-            } else if isFirst {
-                tell?(.why(WhyFacts(state: .connecting)))
-                sayQuiet(at: since + Self.firstTakes)
             } else {
                 sayQuiet(at: max(since + Self.linkTakes, (newest ?? since) + Self.quietAfter))
             }
-        case .warmingUp(let until): tell?(.why(WhyFacts(state: .warmUp, until: until)))
+        case .warmingUp(let until):
+            if let first { return say(first) }
+            tell?(.why(WhyFacts(state: .warmUp, until: until)))
         case .ended(let at): tell?(.why(WhyFacts(state: .sensorEnded, since: at)))
-        case .taken: tell?(.why(WhyFacts(state: .sensorTaken, since: newest)))
+        case .taken: tell?(.why(WhyFacts(state: .sensorTaken, since: newest, isFirst: first != nil)))
+        }
+    }
+
+    /// From the scan to the first reading; said anew when it takes too long, and when the warm-up is over.
+    private func say(_ first: FirstReading) {
+        let ready = reader.facts?.warmupEnd
+        switch first.stage {
+        case .warmingUp: tell?(.why(WhyFacts(state: .warmUp, until: ready, isFirst: true)))
+        case .looking, .connected:
+            let link = FirstLink(
+                isConnected: first.stage == .connected, isLate: first.isLate, tookOver: first.tookOver,
+                ready: ready.flatMap { $0 > .now ? $0 : nil })
+            tell?(.why(WhyFacts(state: .connecting(link), isFirst: true)))
+        }
+        guard let next = first.next else { return }
+        quiet = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0.1, next.timeIntervalSinceNow)))
+            guard !Task.isCancelled, let self, let now = reader.firstReading else { return }
+            say(now)
         }
     }
 

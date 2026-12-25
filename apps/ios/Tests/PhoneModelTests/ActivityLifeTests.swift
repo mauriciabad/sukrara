@@ -76,6 +76,13 @@ struct ActivityLifeTests {
         CardData(readings: readings, sensor: sensor, now: now)
     }
 
+    /// Scanned with Sukrara on the screen, then put away: only one that began then can show the first reading by itself.
+    @Test func theWaitAfterAScanStartsOne() throws {
+        let sensor = SensorInfo(start: now - 3 * 86_400, end: now + 11 * 86_400, warmupEnd: now - 3 * 86_400 + 3600)
+        #expect(try #require(ActivityPicture(card(sensor))).starts == false)
+        #expect(try #require(ActivityPicture(card(sensor), isFirst: true)).starts)
+    }
+
     /// iOS lets one start only with Sukrara on the screen: it must not end where glucose is about to begin.
     @Test func aWarmUpKeepsIt() throws {
         let sensor = SensorInfo(start: now - 600, end: now + 14 * 86_400, warmupEnd: now + 3000)

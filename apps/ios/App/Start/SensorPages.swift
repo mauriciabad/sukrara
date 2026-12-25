@@ -64,6 +64,7 @@ struct SensorStepPage: View {
         case .libreAppHasIt: LibreAccountPage(isNew: false, answer: answer)
         case .accountForNew: LibreAccountPage(isNew: true, answer: answer)
         case .stopLibreApp: StopLibreAppPage(found: found)
+        case .noAnswer: NoAnswerPage(found: found) { answer(.left) }
         }
     }
 
@@ -208,22 +209,7 @@ private struct StopLibreAppPage: View {
                 "With two apps on the sensor, neither gets readings. Sukrara can't stop the other one: only you can."
             )
         ) {
-            Section {
-                NumberedRow(number: 1, text: "Open the Settings app")
-                NumberedRow(number: 2, text: "Tap Apps, then the Libre app")
-                NumberedRow(number: 3, text: "Turn off Bluetooth")
-            } header: {
-                Text("If the Libre App Is on This iPhone")
-            } footer: {
-                Text("Or delete the Libre app: what it sent stays in LibreView.")
-            }
-            Section {
-                Text(
-                    "Turn off its Bluetooth until this iPhone shows the first reading. Afterwards that phone gets no readings from this sensor and rings no alerts for it."
-                )
-            } header: {
-                Text("If Another Phone Reads It")
-            }
+            LetsGoSections()
         } buttons: {
             Button {
                 work.scan(model, $problem, found)
@@ -235,6 +221,100 @@ private struct StopLibreAppPage: View {
         }
         .problemAlert($problem)
         .ends(work)
+    }
+}
+
+/// How whatever reads the sensor lets go of it, named by what the person sees there.
+private struct LetsGoSections: View {
+    var body: some View {
+        Section {
+            NumberedRow(number: 1, text: "Open the Settings app")
+            NumberedRow(number: 2, text: "Tap Apps, then the Libre app")
+            NumberedRow(number: 3, text: "Turn off Bluetooth")
+        } header: {
+            Text("If the Libre App Is on This iPhone")
+        } footer: {
+            Text("Or delete the Libre app: what it sent stays in LibreView.")
+        }
+        Section {
+            Text(
+                "Turn off its Bluetooth until this iPhone shows the first reading. Afterwards that phone gets no readings from this sensor and rings no alerts for it."
+            )
+            Text("On Android: swipe down from the top of the screen and tap Bluetooth.")
+            Text(
+                "On an iPhone: open Settings, tap Bluetooth and turn it off. Its button in Control Center isn't enough."
+            )
+        } header: {
+            Text("If Another Phone Reads It")
+        }
+    }
+}
+
+/// The sensor was scanned and gives no first reading: what may hold it, and every way out. It goes by itself once a reading
+/// is here.
+private struct NoAnswerPage: View {
+    let found: (ScanOutcome) -> Void
+    let leave: () -> Void
+    @Environment(AppModel.self) private var model
+    @State private var work = PageWork()
+    @State private var problem: Problem?
+
+    var body: some View {
+        StartPage(
+            title: Text("If the sensor doesn't answer"),
+            line: Text(
+                "It speaks with one phone or app at a time. Once the one before lets go, the first reading comes here by itself."
+            )
+        ) {
+            LetsGoSections()
+            Section {
+                Text(
+                    "Keep Sukrara open and the iPhone close to the sensor for a minute. Then scan it again: nothing gets lost."
+                )
+            } header: {
+                Text("If Nothing Else Reads It")
+            }
+            BackToOtherPhoneSection(problem: $problem)
+        } buttons: {
+            Button {
+                work.scan(model, $problem, found)
+            } label: {
+                MainLabel(title: "Scan Again", isWorking: work.isRunning)
+            }
+            .mainButton()
+            SensorLogButton()
+        }
+        .problemAlert($problem)
+        .ends(work)
+        .onChange(of: model.why.isFirst) { if !model.why.isFirst, !work.isRunning { leave() } }
+        .onChange(of: model.source.pairing) { if model.source.pairing != .paired { leave() } }
+    }
+}
+
+/// The sensor goes back to the phone that read it before; in Settings › Sensor too.
+struct BackToOtherPhoneSection: View {
+    @Binding var problem: Problem?
+    @Environment(AppModel.self) private var model
+    @State private var isForgetting = false
+
+    var body: some View {
+        Section {
+            Button("Forget This Sensor", role: .destructive) { isForgetting = true }
+                .confirmationDialog("Forget this sensor?", isPresented: $isForgetting, titleVisibility: .visible) {
+                    Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(
+                        "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
+                    )
+                }
+        } header: {
+            Text("Back to Your Other Phone")
+        } footer: {
+            Text(
+                "Turn on its Bluetooth and scan the sensor with it, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings."
+            )
+        }
     }
 }
 

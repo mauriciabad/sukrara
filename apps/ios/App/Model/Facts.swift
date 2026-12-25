@@ -28,8 +28,8 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     enum State: Equatable, Sendable {
         /// Nothing to say: readings come.
         case live
-        /// Just paired: the first connection, before any reading.
-        case connecting
+        /// Scanned, and its first reading isn't here yet.
+        case connecting(FirstLink)
         /// Nothing comes from the sensor.
         case sensorQuiet
         /// Another phone or app scanned the sensor since and reads it now.
@@ -59,6 +59,24 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     var since: Date?
     /// The end of the warm-up or of the maintenance.
     var until: Date?
+    /// The sensor was scanned and has given no reading since: whatever `state` says, nothing here can warn of a low yet.
+    var isFirst = false
+
+    /// iOS finds a sensor it never met only while Sukrara is on the screen (`BluetoothRadio.search`).
+    var needsOpenApp: Bool { if case .connecting(let link) = state { !link.isConnected } else { false } }
+}
+
+/// Between the scan and the first reading, as far as this iPhone can tell. Out of reach and held by another phone look the
+/// same from here.
+nonisolated struct FirstLink: Equatable, Sendable {
+    /// The sensor let Sukrara in: only the value is missing.
+    var isConnected = false
+    /// It takes longer than it should: time to say what helps.
+    var isLate = false
+    /// Something else read it until the scan, and may still hold it.
+    var tookOver = true
+    /// The end of its warm-up, while that is to come.
+    var ready: Date?
 }
 
 /// `treatments`: the log, and which of its entries this phone can't change.

@@ -24,6 +24,8 @@ public struct SensorPairing: Codable, Equatable, Sendable {
     var peripheral: UUID?
     /// When it said that it ended (epoch s).
     public var ended: TimeInterval?
+    /// From the scan until its first value was here; nil since then.
+    var wait: FirstWait?
 
     var warmupEnd: TimeInterval { start + TimeInterval(warmup * 60) }
     var end: TimeInterval { start + TimeInterval(wear * 60) }
@@ -33,6 +35,14 @@ public struct SensorPairing: Codable, Equatable, Sendable {
 
     /// All a log may say of which sensor it is.
     var shortSerial: String { "…" + serial.suffix(3) }
+}
+
+/// A sensor was scanned and hasn't given a value yet.
+struct FirstWait: Codable, Equatable, Sendable {
+    /// The scan (epoch s).
+    var since: TimeInterval
+    /// It was running before: something else read it.
+    var tookOver: Bool
 }
 
 /// Where secrets are kept: the Keychain, or a dictionary in tests.

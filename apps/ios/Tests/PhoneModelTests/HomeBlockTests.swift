@@ -200,4 +200,28 @@ struct HomeBlockTests {
         #expect(HomePage.of(isReady: true, link: asked) == .waiting(name: "Ana", code: "4821"))
         #expect(HomePage.of(isReady: true, link: LinkFacts(state: .declined)) == .ended(.declined, name: nil))
     }
+
+    /// From the scan to the first reading: calm at first, then with what helps; nothing to mute before it is late.
+    @Test(arguments: [false, true], [false, true]) func theWaitForTheFirstReading(isConnected: Bool, isLate: Bool) {
+        let link = FirstLink(isConnected: isConnected, isLate: isLate)
+        let why = WhyFacts(state: .connecting(link), isFirst: true)
+        let home = HomeBlock.of(
+            why: why, alerts: AlertFacts(), phone: PhoneFacts(notifications: .allowed, alarms: .allowed, setUp: true),
+            source: SourceFacts(person: .yours, kind: .sensor, pairing: .paired), treatments: [], oneTap: nil,
+            logsInOneTap: true, now: .now)
+        #expect(home == [.noReadings(.connecting(link), canMute: isLate, isFirst: true)])
+        #expect(why.needsOpenApp == !isConnected)
+    }
+
+    /// Whatever holds the first reading up, home says that no low is heard meanwhile.
+    @Test(arguments: [WhyFacts.State.bluetoothOff, .bluetoothRefused, .sensorTaken]) func whatHoldsTheFirstReadingUp(
+        state: WhyFacts.State
+    ) {
+        let home = HomeBlock.of(
+            why: WhyFacts(state: state, isFirst: true), alerts: AlertFacts(),
+            phone: PhoneFacts(notifications: .allowed, alarms: .allowed, setUp: true),
+            source: SourceFacts(person: .yours, kind: .sensor, pairing: .paired), treatments: [], oneTap: nil,
+            logsInOneTap: true, now: .now)
+        #expect(home == [.noReadings(state, canMute: true, isFirst: true)])
+    }
 }

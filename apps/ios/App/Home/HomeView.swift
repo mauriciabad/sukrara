@@ -135,7 +135,11 @@ private struct GlucosePage: View {
                 .listRowSeparator(.hidden)
             }
             .listSectionMargins(.horizontal, 0)
-            HomeBlocks(blocks: blocks, now: now, scan: scan) { path.append(HomeRoute.source) }
+            HomeBlocks(blocks: blocks, now: now, scan: scan) {
+                path.append(HomeRoute.sensor(.noAnswer))
+            } openSource: {
+                path.append(HomeRoute.source)
+            }
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
@@ -175,7 +179,7 @@ private struct GlucosePage: View {
     private func spoken(_ block: HomeBlock) -> String? {
         switch block {
         case .alert(let kind, _, _, _): Words.alert(kind)
-        case .noReadings(let state, _): Words.noReadings(state, model.followed, model.source.kind)
+        case .noReadings(let state, _, _): Words.noReadings(state, model.followed, model.source.kind)
         case .cantRing: String(localized: "Alerts may not ring")
         case .alertsOff: String(localized: "Alerts are off")
         case .treated, .sideMuted, .muted, .warmUp, .noSensor, .noLogic: nil

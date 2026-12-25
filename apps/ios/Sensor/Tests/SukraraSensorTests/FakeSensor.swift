@@ -47,6 +47,9 @@ final class FakeSensor: SensorRadio {
     private(set) var isConnected = false
     private(set) var isPending = false
     private(set) var isSearching = false
+    private(set) var searches = 0
+    /// What iOS was asked to wait before each connect.
+    private(set) var delays: [TimeInterval] = []
 
     private var certificateIn = Data()
     private var challengeIn = Data()
@@ -83,6 +86,7 @@ final class FakeSensor: SensorRadio {
 
     func connect(_ id: UUID, delay: TimeInterval) -> Bool {
         guard isKnown, id == self.id else { return false }
+        delays.append(delay)
         isPending = true
         near()
         return true
@@ -106,8 +110,16 @@ final class FakeSensor: SensorRadio {
     /// The Libre app on this iPhone holds the link: found within the call.
     var isHeld = false
 
+    /// The other phone lets go of it: it is there for whoever looks or waits.
+    func letGo() {
+        isNear = true
+        if isSearching { search(for: address) }
+        near()
+    }
+
     func search(for name: String) {
         isSearching = true
+        searches += 1
         if isHeld { return delegate!.found(id) }
         guard isNear, name == address else { return }
         work.append { [self] in
