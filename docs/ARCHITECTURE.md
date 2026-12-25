@@ -690,9 +690,10 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
   builds it for `AppGraph` from only the storage it uses (the secure store, the settings, the treatment log, the
   seen-wraps ledger as a `SeenWraps` port), not the whole `DataModule`; `FollowerModule` likewise.
 - `ble/` — Bluetooth share (ogs-ble). Pure protocol cores without android.bluetooth, JVM-tested with fake frames:
-  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits) and
-  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight). Thin adapters run them on one
-  handler thread: `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
+  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits),
+  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight) and `NearbyCentralCore` (follower,
+  over any radio: who waits for a send, the silences, the backoff). Thin adapters run them on one handler thread:
+  `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
   `sharing.bleFollowers` switch) and `AndroidNearbyCentral` (the follower engine's `NearbyTransport`; scan, connect,
   timeouts, backoff). `OwnerEngine.send` keeps the backup and the invite wrap off Bluetooth; `FollowerEngine` runs the
   transport beside the relays while attached and feeds its events to the same `StreamFollower`. Tests:
