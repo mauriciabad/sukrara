@@ -318,12 +318,14 @@ static class AlertsRangesPane
                 ?? Greyed.Unless(host.Play != null, L10n.T("This is a trial run: it makes no sound")),
         };
 
-    /// <summary>"Always on · Up to 55 mg/dL · every 5 min", "Off" (one alert's night rule).</summary>
+    /// <summary>"Always on · Up to 55 mg/dL · every 5 min · like an alarm", "Off" (one alert's night rule).</summary>
     internal static string NightSummary(AlertKind kind, NightSettings n, GlucoseUnit unit)
     {
         // the sounds are the same day and night: not spoken of here
-        var rule = string.Join(" · ", RuleParts(kind, n[kind], unit));
-        return kind == AlertKind.VeryLow ? L10n.T("Always on") + " · " + rule : rule;
+        List<string> parts = [.. RuleParts(kind, n[kind], unit)];
+        if (n[kind].Alarm) parts.Add(L10n.T("like an alarm"));
+        if (kind == AlertKind.VeryLow) parts.Insert(0, L10n.T("Always on"));
+        return string.Join(" · ", parts);
     }
 
     /// <summary>"Below 70 mg/dL · every 5 min · Quest · like an alarm" (what applies; very low "Up to 55 mg/dL").</summary>

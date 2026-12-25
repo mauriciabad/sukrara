@@ -22,6 +22,13 @@ public class AlertsPaneTests
         s = s with { Sounds = s.Sounds with { Kinds = s.Sounds.Kinds.With(AlertKind.High.RawValue, "none") } };
         Assert.Equal("Off · From 180 mg/dL · once · silent", Of(AlertKind.High));
         Assert.StartsWith("After 20 min without data", Of(AlertKind.NoData));
+        // the night's list too, without the sound, which is the same day and night
+        var n = s.Night;
+        n = n.With(AlertKind.VeryLow, n[AlertKind.VeryLow] with { On = true, Threshold = 55, RepeatMin = 5, Alarm = true });
+        n = n.With(AlertKind.Low, n[AlertKind.Low] with { On = true, Threshold = 70, RepeatMin = 5, Alarm = false });
+        string AtNight(AlertKind kind) => AlertsRangesPane.NightSummary(kind, n, GlucoseUnit.Mgdl);
+        Assert.Equal("Always on · Up to 55 mg/dL · every 5 min · like an alarm", AtNight(AlertKind.VeryLow));
+        Assert.Equal("Below 70 mg/dL · every 5 min", AtNight(AlertKind.Low));
         Assert.StartsWith("Below 3.9 mmol/L", Of(AlertKind.Low, GlucoseUnit.Mmol));
     }
 
