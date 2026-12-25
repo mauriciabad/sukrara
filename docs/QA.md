@@ -760,6 +760,9 @@ over nothing:
       on by itself (or says another device uploads: *Take over* / *Cancel*). *Sign out* on the account screen asks
       first, then Settings › Sensor says *Sign in to LibreView*, the upload says *Sign in to LibreView first*, and the
       next new sensor asks to sign in. `adb logcat | grep -i <the password>` finds nothing.
+- [ ] One sensor, two phones (only with the owner, their own account; the rule itself is `LibreViewTwoPhonesTest`): a Libre 3
+      goes to another phone that uploads, and back; the page says that another device uploads → *Take over* → what waits is offered
+      right there as *Send earlier glucose*. The day after, LibreView's *Download glucose data*: each 5 minutes once.
 - [ ] **Libre 3 unchanged by the brand step** (investigation 23): the screen opens on *Which sensor are you
       starting?* with *FreeStyle Libre 3 / 3 Plus* selected; tapping the sensor right there starts the scan (no
       *Continue* needed); *Continue* → the same NFC flow as before; no *Untested* tag, no confirmation, no banner on

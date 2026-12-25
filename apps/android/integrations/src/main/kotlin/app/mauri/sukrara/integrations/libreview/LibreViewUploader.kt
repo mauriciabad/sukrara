@@ -393,7 +393,14 @@ class LibreViewUploader(
         val scanned = sensor.first()?.takeIf { it.serial == r.serial }.scannedS
         val changed = buffer(r, scanned)
         // the first scan is the one that counts: noted before another one can come
-        if (!r.everyMinute && store.data.first().sensors.none { it.serial == r.serial }) mutex.withLock { noteScan(r.serial) }
+        if (!r.everyMinute &&
+            store.data
+                .first()
+                .sensors
+                .none { it.serial == r.serial }
+        ) {
+            mutex.withLock { noteScan(r.serial) }
+        }
         if (changed) keepUnsent()
         // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
         if (r.current != null && !r.everyMinute) {
@@ -562,7 +569,10 @@ class LibreViewUploader(
             val (serial, hist) =
                 synchronized(history) {
                     // the sensor before this one is in use again: what it still had to send is this one's
-                    kept.before?.takeIf { it.serial == bufferSerial }?.history?.forEach { history.putIfAbsent(it.lifeCount, it) }
+                    kept.before
+                        ?.takeIf { it.serial == bufferSerial }
+                        ?.history
+                        ?.forEach { history.putIfAbsent(it.lifeCount, it) }
                     bufferSerial to history.values.toList()
                 }
             val state = store.data.first()

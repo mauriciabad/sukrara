@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -1137,6 +1138,20 @@ class LibreViewUploaderTest {
         val later = LibreViewQueue.keep(LvUnsent(before = old), "3MH000EFGH", LvUnsent(), state, t + month + 1)
         assertEquals(listOf(18_735), later.before?.history?.map { it.lifeCount })
         assertEquals(LvUnsent(), LibreViewQueue.keep(later, "3MH000EFGH", LvUnsent(), state, t + month + 301))
+    }
+
+    /** A file that can't be read begins anew, as a new LibreView device that sends all of it again. */
+    @Test
+    fun `an update in the middle of a sensor reads what the version before (0,28,1) left`() {
+        val state =
+            """{"deviceId":"d-1","email":"me@example.com","accountId":"a","glucoseFrom":1766650000,"sensors":[{"serial":"3MH000ABCD",""" +
+                """"sent":[{"first":5,"last":900}],"lastCurrent":920,"registered":true,"startSent":true}],"glucoseUpToS":1766660000}"""
+        val st = Json.decodeFromString(LvState.serializer(), state)
+        assertEquals("d-1", st.deviceId)
+        assertEquals(0L, st.aloneFrom)
+        assertEquals(0L, st.sensors.single().scannedS)
+        val waits = """{"serial":"3MH000ABCD","history":[{"lifeCount":905,"mgdl":118,"epochSec":1766660300}]}"""
+        assertEquals(LvUnsent("3MH000ABCD", listOf(LvGlucose(905, 118, 1766660300))), Json.decodeFromString(LvUnsent.serializer(), waits))
     }
 
     /** The serials registered, in order. */
