@@ -4,6 +4,10 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.28.1 — 2026-12-25
+
+- **Only your insulin and carbs go to your followers**: when a phone went from someone else's glucose to your own, that person's treatments of the last 30 days could reach your followers as yours, and could go up to LibreView, Nightscout or Tidepool. Now nothing is shared, uploaded or exported until the earlier history is deleted; your glucose and alerts go on meanwhile. If it can't be deleted, because the phone is full, Sukrara keeps trying and says so on the home screen. What you log for someone else is never sent as yours either ([#402](https://github.com/mauriciabad/sukrara/issues/402)).
+
 ## 0.28.0 — 2026-12-25
 
 - **See your glucose in the car, with Android Auto**: the number, its arrow and a mini graph, on the cover of the music or podcast that

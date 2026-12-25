@@ -82,8 +82,10 @@ class TreatmentsModule(
     pumpParams: Flow<PumpParams> = GraphSettings.config(settings).map { it.pumpParams() }.distinctUntilChanged(),
     /** The new reservoir *Did you change the set too?* asks about and nobody answered (epoch s), or null. */
     private val pendingRefill: suspend () -> Long? = { null },
+    /** The moment of a change of whose glucose that isn't finished, else null: what was logged before it only reads ([TreatmentLog]). */
+    leftAt: suspend () -> Instant? = { null },
 ) {
-    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
+    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } }, leftAt = leftAt)
 
     private val person: Flow<SourceSpec?> = glucose.map { it.spec }.distinctUntilChanged()
 

@@ -155,10 +155,10 @@ class InMemoryReadingsRepository : ReadingsRepository {
             StoredSpan(t.size, t.minOrNull(), t.maxOrNull(), t.map { Math.floorDiv(it.epochSecond, GLUCOSE_SLOT_S) }.distinct().size)
         }
 
-    override suspend fun deleteAll(): Int {
-        val before = readings.value.size
-        readings.value = emptyList()
-        return before
+    override suspend fun deleteAll(before: Instant?): Int {
+        val had = readings.value.size
+        readings.update { all -> if (before == null) emptyList() else all.filter { it.t >= before } }
+        return had - readings.value.size
     }
 }
 
@@ -230,7 +230,13 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
             .filter { !it.treatment.deleted && it.treatment.at >= from && it.treatment.at < to }
             .sortedBy { it.treatment.at }
 
-    override suspend fun deleteAll() = records.update { emptyMap() }
+    /** As Room's: with [before], what was logged here since then stays. */
+    override suspend fun deleteAll(before: Instant?) =
+        records.update { all ->
+            all.filterValues { r ->
+                before != null && r.treatment.modifiedAt >= before && r.creator == null && !r.imported && (r.via == null || r.fromWatch)
+            }
+        }
 
     /** Everything stored, tombstones included (the import fake reads it). */
     val all: List<TreatmentRecord> get() = records.value.values.toList()

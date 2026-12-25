@@ -96,6 +96,9 @@ interface RelayTransport {
     /** Sends to every relay now and again after reconnects for an hour (or until replaced by a newer version). */
     fun publish(event: SignedEvent)
 
+    /** The events of [which] that wait for a relay go: nothing of them is sent any more. */
+    fun forget(which: (SignedEvent) -> Boolean) = Unit
+
     /** The network came back: reconnect now instead of waiting out the backoff. */
     fun reconnectNow()
 
