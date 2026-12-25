@@ -49,6 +49,11 @@ public struct Libre3Scan {
         }
     }
 
+    /// *Activate* and *switch receiver*: after one of them whoever read the sensor before may be out.
+    public static func changesTheSensor(_ code: UInt8) -> Bool {
+        [.activate, .switchReceiver].contains(NFCActivationCommandCode(rawValue: code))
+    }
+
     /// Throws what `command` throws: the phone was moved, and the same tap may go on.
     public func run(_ command: TagCommand) async throws -> ScanResult {
         let answer = try await command(0xa1, Data())

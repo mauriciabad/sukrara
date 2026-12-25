@@ -5,6 +5,8 @@ import Foundation
 
 /// How far a sensor's values are known, kept over restarts.
 struct SensorProgress: Codable, Equatable {
+    /// Whose minutes these are, a hash of its serial: a sensor forgotten and scanned again goes on where it was.
+    var sensor: String?
     /// The newest minute told.
     var newest: Int?
     /// Up to this one nothing is missing that the sensor still had.

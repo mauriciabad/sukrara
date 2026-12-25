@@ -34,10 +34,20 @@ struct SukraraApp: App {
 private struct LiveRoot: View {
     let live: Live
 
+    #if DEBUG
+        private static var isSimulated: Bool {
+            #if targetEnvironment(simulator)
+                SimulatedSensor.isThere
+            #else
+                false
+            #endif
+        }
+    #endif
+
     var body: some View {
         RootView()
             #if DEBUG
-                .modifier(ExampleMark(isShown: live.isMadeUp))
+                .modifier(ExampleMark(isShown: live.isMadeUp || Self.isSimulated))
             #endif
             .environment(live.model)
             .modifier(Life(logic: live.logic))
