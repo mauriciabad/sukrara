@@ -53,6 +53,24 @@ import Testing
         }
     }
 
+    /// The only one there is, deleted on the site: the log says so itself, for whoever has it from here. A site that gives no answer
+    /// or an error leaves it as it is.
+    @Test func whatTheSiteDeletedIsSaidAlsoWhenNothingIsLeft() async throws {
+        try await NightscoutWorld.run { w in
+            let dose = try await w.dose(8)
+            try await w.later()
+            w.old.delete(dose.id)
+            w.old.errorPage.withLock { $0 = true }
+            try await w.later()
+            #expect(await w.snapshot()?.deleted == [])
+            w.old.errorPage.withLock { $0 = false }
+            try await w.later()
+            let now = try #require(await w.snapshot())
+            #expect(now.treatments.isEmpty)
+            #expect(now.deleted.map(\.id) == [dose.id] && now.deleted.allSatisfy { $0.del && $0.u > dose.u })
+        }
+    }
+
     /// Read again exactly a day later, and a fraction of a second: still on the site, so still here.
     @Test func anotherAppsDoseStaysOnTheSecondItIsADayOld() async throws {
         try await NightscoutWorld.run { w in

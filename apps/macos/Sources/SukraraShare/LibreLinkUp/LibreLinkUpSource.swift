@@ -54,6 +54,8 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     public var monitoring: Bool
     /// This Mac's treatment log (live entries, oldest first).
     public var treatments: [Treatment]
+    /// Those of the log that were deleted. Only this says it, never that one isn't in `treatments` any more.
+    public var deleted: [Treatment] = []
     /// When LibreLinkUp last answered.
     public var lastAnswer: Date?
     /// The sensor LibreLinkUp says is running (nil = its life is unknown).
@@ -354,6 +356,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             snap.patient = ""
             snap.name = ""
             snap.treatments = []
+            snap.deleted = []
             snap.sensor = nil
             snap.readings = []
             current = snap
@@ -452,6 +455,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         guard histories.key == patient else { return true }
         var snap = current
         snap.treatments = s.live
+        snap.deleted = s.deleted
         publish(snap)
         return true
     }
@@ -492,6 +496,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             snap.patient = reads.patient
             snap.name = history.log.name
             snap.treatments = history.log.live
+            snap.deleted = history.log.deleted
             snap.sensor = history.log.sensor
         }
         current = snap
@@ -524,6 +529,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         snap.people = reads.people
         snap.sensor = log.sensor
         snap.treatments = log.live
+        snap.deleted = log.deleted
         snap.running = true
         // asked to wait: it still is (no call before then), not "connecting"
         snap.outcome = holding ? .rateLimited : nil

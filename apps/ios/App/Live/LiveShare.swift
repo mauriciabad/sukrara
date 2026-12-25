@@ -55,6 +55,9 @@ final class LiveShare: Sharing {
     /// Keeps a change on the disk; false = refused.
     typealias Keep = (_ change: @escaping (inout KeptSharing) -> Void) async -> Bool
     private let keep: Keep
+    /// The same without waiting. It has its turn before this comes back, so whoever waits for the disk afterwards waits for it too.
+    typealias Note = (_ change: @escaping (inout KeptSharing) -> Void) -> Void
+    private let note: Note
     private let tell: (SharingFacts) -> Void
     /// How long between two looks at what can't be read (`tryAgain`).
     private let pause: Duration
@@ -69,10 +72,12 @@ final class LiveShare: Sharing {
 
     init(
         engine make: Engine, log: any SharedLog, secrets: any SecretStoring, chosen: KeptSharing,
-        hold: @escaping (String) -> @Sendable () -> Void, keep: @escaping Keep,
+        hold: @escaping (String) -> @Sendable () -> Void, keep: @escaping Keep, note: @escaping Note,
         pause: Duration = .seconds(5), telling tell: @escaping (SharingFacts) -> Void
     ) {
-        (self.secrets, self.chosen, self.hold, self.keep, self.tell) = (secrets, chosen, hold, keep, tell)
+        (self.secrets, self.chosen, self.hold, self.keep, self.note, self.tell) = (
+            secrets, chosen, hold, keep, note, tell
+        )
         self.pause = pause
         let news = News()
         engine = make(log) { news.tell($0) }
@@ -95,12 +100,9 @@ final class LiveShare: Sharing {
             let waiting = links.filter { link in now.invites.contains { $0.id == link.key } }
             if waiting != links { keepLinks(waiting) }
         }
-        var next = chosen
-        next.hear(now)
-        if next != chosen {
-            chosen = next
-            Task { [keep] in _ = await keep { $0.hear(now) } }
-        }
+        chosen.hear(now)
+        // each time: a disk that refused it is asked again, and one that has it writes nothing
+        note { $0.hear(now) }
         everLeft = now.left
         show(now)
     }

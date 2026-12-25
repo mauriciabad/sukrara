@@ -6238,12 +6238,14 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   iPhone reads** (#402): bound to the history, not to the chosen source, so a change of source, or Sukrara ended in the middle
   of it, never sends another person's. Nothing of it, not even encrypted, before the first *Allow* and after the last follower
   is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one (`SharingRelays`).
-- **A deleted entry is deleted for them too**, also when the glucose is an account's or a site's, whose log tells only what is still there
-  (`KeptLog.given`, `wrote`): deleted here, by *Undo*, by a follower or on the Nightscout site. A log that comes back with nothing in it
-  deletes nothing: a source that lost its file looks the same. What a follower wrote stays theirs in everybody's list.
-- **Nobody answers a very low**: here the first touch after Sukrara came to the front is an answer, or a tap on a notification (`FirstTouch`,
-  `LiveLogic.touched`, SPEC §4). iOS doesn't say whether the icon, an unlock or a call that ended brought it there, so coming to the
-  front alone answers nothing; the followers' wait goes on until the touch. An answer that starts Sukrara counts once its history is open.
+- **A deleted entry is deleted for them too**, also when the glucose is an account's or a site's: deleted here, by *Undo*, by a follower or
+  on the Nightscout site, the last one too. The source's log says which were deleted (`deleted` of its snapshot); one that is only
+  missing deletes nothing, for a source that lost its file or a site with an error looks the same. What a follower wrote stays theirs in
+  everybody's list, until somebody else changes it.
+- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does, or a
+  tap on a notification. iOS only says that Sukrara came to the front, the same for the icon, an unlock or a call that ended, and in
+  doubt the followers are told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The
+  iPhone's exception*; `FirstTouch`, `LiveLogic.touched`). An answer that starts Sukrara counts once its history is open.
   Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).

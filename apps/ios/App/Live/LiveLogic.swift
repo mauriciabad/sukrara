@@ -106,6 +106,9 @@ final class LiveLogic: Logic {
                 engine: shares.engine, log: HubLog(self), secrets: shares.secrets,
                 chosen: state.sharing ?? KeptSharing(),
                 hold: hold, keep: { [weak self] in await self?.keep(sharing: $0) ?? false },
+                note: { [weak self] change in
+                    self?.line.add { [weak self] in _ = await self?.save(sharing: change) }
+                },
                 telling: { [weak self] in self?.tell(.sharing($0)) })
         }
         alerts.beside = { [weak self] in self?.tellFollowersRules($0) }
@@ -198,7 +201,7 @@ final class LiveLogic: Logic {
         case .treatments(let now):
             let before = Set(log.entries)
             await keepLog {
-                $0.given(now.entries, isShared: state.isOwn == true, at: clock.now)
+                $0.given = now.entries
                 $0.locks = now.locks
             }
             if let id = history?.id {
@@ -707,19 +710,21 @@ final class LiveLogic: Logic {
     private func shareSettings() { share?.settings(own, ownLook.config) }
 
     private func keep(sharing change: @escaping (inout KeptSharing) -> Void) async -> Bool {
-        await line.answer(false) { [weak self] in
-            guard let self else { return false }
-            var next = state.sharing ?? KeptSharing()
-            change(&next)
-            guard next != state.sharing else { return true }
-            let before = state.sharing
-            state.sharing = next
-            do { try await kept.save(state) } catch {
-                state.sharing = before
-                return false
-            }
-            return true
+        await line.answer(false) { [weak self] in await self?.save(sharing: change) ?? false }
+    }
+
+    /// In the line only.
+    private func save(sharing change: (inout KeptSharing) -> Void) async -> Bool {
+        var next = state.sharing ?? KeptSharing()
+        change(&next)
+        guard next != (state.sharing ?? KeptSharing()) else { return true }
+        let before = state.sharing
+        state.sharing = next
+        do { try await kept.save(state) } catch {
+            state.sharing = before
+            return false
         }
+        return true
     }
 
     /// `id`'s entries as followers get them: none unless it is open and one's own.
@@ -727,10 +732,11 @@ final class LiveLogic: Logic {
         guard let history, history.id == id, share?.history == id else { return [] }
         return log.entries.map {
             let writers = history.files.log.writers?[$0.id]
+            let author = writers?.u == $0.u ? writers?.author : nil
             var entry = $0
             // an account's log calls everything its own: whoever follows would see that you wrote it
-            if writers?.author != nil { entry.o = .follower }
-            return SharedEntry(treatment: entry, creator: writers?.creator, author: writers?.author)
+            if author != nil { entry.o = .follower }
+            return SharedEntry(treatment: entry, creator: writers?.creator, author: author)
         }
     }
 

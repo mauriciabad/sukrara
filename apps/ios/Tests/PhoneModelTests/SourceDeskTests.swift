@@ -84,6 +84,11 @@ import Testing
         #expect(await said(desk.log([entry])) == .yes)
         #expect(await told.until { $0.log.entries.map(\.id) == [entry.id] })
         #expect(told.log.entries.first?.o == .here)
+        // and says what was deleted: followers have it too
+        var gone = entry
+        (gone.del, gone.u) = (true, entry.u + 1000)
+        #expect(await said(desk.log([gone])) == .yes)
+        #expect(await told.until { $0.log.entries.map(\.id) == [entry.id] && $0.log.entries.allSatisfy(\.del) })
 
         // signed out: nobody's glucose, and what was kept is listed
         let old = told.history
@@ -362,13 +367,17 @@ import Testing
         entry.u += 1000
         #expect(await said(desk.log([entry])) == .yes)
         #expect(try await sent() == [45])
+        #expect(await told.until { $0.log.entries.filter(\.del).map(\.id) == [entry.id] })
 
         // opened again
         let mine = told.history
         await desk.end()
         (told, desk) = (Told(), servers.desk())
         desk.begin(told)
-        #expect(await told.until { !$0.readings.isEmpty && $0.pump?.status?.iob != nil && $0.log.entries.count == 2 })
+        #expect(
+            await told.until {
+                !$0.readings.isEmpty && $0.pump?.status?.iob != nil && $0.log.entries.filter { !$0.del }.count == 2
+            })
         #expect(told.histories == [mine])
 
         // the token is taken away: said, with what helps

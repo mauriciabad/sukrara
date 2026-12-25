@@ -128,7 +128,7 @@ struct HandOverTests {
 
     // MARK: an account's log
 
-    /// Who has the glucose from an account keeps the log there too, and it tells only what isn't deleted.
+    /// Who has the glucose from an account keeps the log there too.
     @Test func whatIsDeletedHereIsDeletedForTheFollowers() async {
         let it = Sharer()
         await it.world.start(mine, "my account")
@@ -141,7 +141,7 @@ struct HandOverTests {
         var gone = dose
         (gone.del, gone.u) = (true, dose.u + 5000)
         _ = await it.world.logic.log([gone])
-        await it.world.tell(.treatments(LogFacts(entries: [other])))
+        await it.world.tell(.treatments(LogFacts(entries: [other, gone])))
         #expect(it.engine.lines.filter { !$0.hasPrefix("look") } == ["gone my account 10.0"])
         #expect(
             await it.engine.log.changed(in: "my account", since: .distantPast).contains {
@@ -150,7 +150,7 @@ struct HandOverTests {
         // the app is started anew: whoever is allowed then hears of it too, and nothing is told twice
         it.world.endAndMakeAgain()
         await it.world.start(nil, "my account")
-        await it.world.tell(.treatments(LogFacts(entries: [other])))
+        await it.world.tell(.treatments(LogFacts(entries: [other, gone])))
         #expect(await it.engine.log.find(dose.id, in: "my account")?.treatment == gone)
         #expect(!it.engine.lines.contains { $0.hasPrefix("gone") || $0.hasPrefix("entry") })
         // brought back with *Undo*
@@ -163,7 +163,7 @@ struct HandOverTests {
         #expect(it.world.seen.log.entries.first { $0.id == dose.id } == back)
     }
 
-    /// On a Nightscout site somebody else can delete it, also what a follower wrote.
+    /// On a Nightscout site somebody else can delete it, also what a follower wrote, and also the last one that is left.
     @Test func whatIsDeletedOnTheSiteIsDeletedForTheFollowers() async {
         let it = Sharer()
         await it.world.start(SourceFacts(person: .yours, kind: .nightscout), "my site")
@@ -174,25 +174,49 @@ struct HandOverTests {
         #expect(
             await it.engine.log.store(
                 SharedEntry(treatment: theirs, creator: "x", author: "x"), in: "my site"))
-        await it.world.tell(.treatments(LogFacts(entries: [mine, theirs, it.world.entry(.note, 0)])))
+        await it.world.tell(.treatments(LogFacts(entries: [mine, theirs])))
         it.engine.clearLines()
-        it.world.clock.advance(by: 60)
-        await it.world.tell(.treatments(LogFacts(entries: [it.world.entry(.note, 0)])))
-        #expect(
-            it.engine.lines.contains("gone my site 3.0") && it.engine.lines.contains("gone my site 20.0"))
-        let told = await it.engine.log.find(mine.id, in: "my site")?.treatment
-        #expect(told?.del == true && told?.u ?? 0 > mine.u)
+        let gone = [mine, theirs].map {
+            var one = $0
+            (one.del, one.u) = (true, $0.u + 60_000)
+            return one
+        }
+        await it.world.tell(.treatments(LogFacts(entries: gone)))
+        #expect(it.engine.lines == ["gone my site 3.0", "gone my site 20.0"])
+        #expect(it.world.seen.log.entries.allSatisfy(\.del))
+        #expect(await it.engine.log.changed(in: "my site", since: .distantPast).map(\.author) == [nil, nil])
     }
 
-    /// A source that lost its file, or whose history was deleted here, has no log: that takes back nobody's doses.
-    @Test func anEmptyLogDeletesNothing() async {
+    /// A follower deleted it: they all have it from there, and the site's own word for it isn't sent after it.
+    @Test func whatAFollowerDeletedIsntToldTwice() async {
+        let it = Sharer()
+        await it.world.start(SourceFacts(person: .yours, kind: .nightscout), "my site")
+        it.world.desk.takes = .success(())
+        let mine = it.world.entry(.rapid, 3)
+        await it.world.tell(.treatments(LogFacts(entries: [mine])))
+        it.engine.clearLines()
+        var gone = mine
+        (gone.del, gone.u, gone.o) = (true, mine.u + 5000, .follower)
+        #expect(
+            await it.engine.log.store(SharedEntry(treatment: gone, creator: nil, author: "x"), in: "my site"))
+        gone.o = .phone
+        await it.world.tell(.treatments(LogFacts(entries: [gone])))
+        #expect(!it.engine.lines.contains { $0.hasPrefix("gone") })
+    }
+
+    /// A source that lost its file, whose site gave an error, or whose history was deleted here, has less in its log or nothing.
+    /// It doesn't say that anything was deleted, and then nobody's doses are taken back.
+    @Test func whatIsOnlyMissingIsntDeleted() async {
         let it = Sharer()
         await it.world.start(mine, "my account")
-        await it.world.tell(
-            .treatments(LogFacts(entries: [it.world.entry(.rapid, 3), it.world.entry(.carbs, 20)])))
+        let (dose, other) = (it.world.entry(.rapid, 3), it.world.entry(.carbs, 20))
+        await it.world.tell(.treatments(LogFacts(entries: [dose, other])))
         it.engine.clearLines()
+        await it.world.tell(.treatments(LogFacts(entries: [other])))
         await it.world.tell(.treatments(LogFacts()))
         #expect(!it.engine.lines.contains { $0.hasPrefix("gone") })
+        let told = await it.engine.log.changed(in: "my account", since: .distantPast)
+        #expect(!told.contains { $0.treatment.del })
     }
 
     /// The account's log calls everything its own; the followers must not see the wearer's name on what one of them wrote.
@@ -212,6 +236,11 @@ struct HandOverTests {
         let sent = try #require(
             await it.engine.log.changed(in: "my account", since: .distantPast).first)
         #expect(sent == SharedEntry(treatment: theirs, creator: "x", author: "x"))
+        // changed on the site, by nobody of these: the followers hear of it
+        kept.a = 22
+        kept.u += 500
+        await it.world.tell(.treatments(LogFacts(entries: [kept])))
+        #expect(it.engine.lines.last { !$0.hasPrefix("look") } == "entry my account 22.0")
         // changed here: from now on it is the wearer's word
         var changed = kept
         (changed.a, changed.u) = (25, kept.u + 1000)
@@ -308,7 +337,7 @@ struct HandOverTests {
                 engine = HandSharing(log, telling)
                 return engine
             }, log: NoLog(), secrets: InMemorySecretStore(), chosen: KeptSharing(), hold: { _ in {} },
-            keep: { _ in true }, pause: .milliseconds(5), telling: { told.append($0) })
+            keep: { _ in true }, note: { _ in }, pause: .milliseconds(5), telling: { told.append($0) })
         engine.facts = SharingFacts(state: .unreadable(passes: true))
         try await Task.sleep(for: .milliseconds(60))
         #expect(told.last?.isStuck == false)  // in a pocket: the lock, as ever
