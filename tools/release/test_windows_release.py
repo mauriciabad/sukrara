@@ -24,6 +24,14 @@ spec.loader.exec_module(wr)
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
+def wr_rmtree(folder):
+    """Git leaves files nobody may write; Windows deletes none of those."""
+    for d, _, names in os.walk(folder):
+        for n in names:
+            os.chmod(os.path.join(d, n), 0o600)
+    shutil.rmtree(folder)
+
+
 def program(machine=0x8664, version=(0, 2, 0), more=b""):
     """The least of a Windows program these checks read."""
     head = b"MZ" + b"\0" * 58 + struct.pack("<I", 64) + b"PE\0\0" + struct.pack("<H", machine)
@@ -108,7 +116,7 @@ class Logic(unittest.TestCase):
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.home)
+        self.addCleanup(wr_rmtree, self.home)
 
     def folder(self, name="one", without=(), **said):
         what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.1"}
@@ -159,6 +167,58 @@ class Logic(unittest.TestCase):
         folder, said, sha = self.take(zipped)["x64"]
         self.assertTrue(os.path.exists(os.path.join(folder, "bin", "java.exe")))
         self.assertEqual((said["java"], sha), ("25.0.1", wr.sha256(zipped)))
+
+    def built(self, *ours, **jars):
+        """What `./gradlew kit` leaves, with these files of ours in its jar, in a checkout of its own."""
+        root, folder = os.path.join(self.home, "repo"), os.path.join(self.home, "repo", "apps", "windows", "logic", "build", "logic")
+        for path, data in {"bin/java.exe": program(0x8664), "release": b'JAVA_VERSION="25.0.1"\n', "legal/java.base/LICENSE": b"GPL"}.items():
+            os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
+            with open(os.path.join(folder, path), "wb") as f:
+                f.write(data)
+        os.makedirs(os.path.join(folder, "lib"))
+        for name, inside in dict({"logic": ["app/mauri/sukrara/desktop/%s.class" % n for n in ours]}, **jars).items():
+            with zipfile.ZipFile(os.path.join(folder, "lib", name.replace("_", "-") + ".jar"), "w") as z:
+                for n in inside:
+                    z.writestr(n, "the words of " + name)
+        source = os.path.join(root, wr.LOGIC_PAGE)
+        os.makedirs(os.path.dirname(source))
+        wr.write(source, "const val VERSION = 1\n")
+        wr.write(os.path.join(root, ".gitignore"), "build/\n")
+        for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "core.hooksPath=", "commit", "-q", "-m", "one"]):
+            subprocess.run(["git", "-C", root] + args, check=True, capture_output=True)
+        return root, folder
+
+    def test_a_build_says_itself_what_it_is(self):
+        root, folder = self.built("MainKt", "ReleaseServersKt", okio_1=["okio/A.class"], room_1=["META-INF/androidx/room/LICENSE.txt"])
+        said = wr.describe_logic(root, folder)
+        commit = wr.git(root, "rev-parse", "HEAD")[1]
+        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.1"})
+        self.assertEqual(wr.logic_problems(wr.folder_files(folder), wr.logic_of(folder, "")[1], commit, 1), [])
+        notices = wr.read(folder, wr.NOTICES)
+        self.assertIn("Copyright Square, Inc.", notices)
+        self.assertIn("the words of room", notices)
+        self.assertNotIn("logic.jar", notices)
+        # a log of the build is no change of its sources; a file nobody committed is
+        wr.write(os.path.join(root, "apps", "windows", "logic", "compile.log"), "")
+        self.assertTrue(wr.describe_logic(root, folder)["clean"])
+        wr.write(os.path.join(root, "apps", "windows", "logic", "New.kt"), "")
+        self.assertFalse(wr.describe_logic(root, folder)["clean"])
+
+    def test_made_up_things_make_a_test_build(self):
+        root, folder = self.built("MainKt", "TestServers", "TestWorld$World")
+        self.assertEqual(wr.describe_logic(root, folder)["kind"], "test")
+
+    def test_neither_one_nor_the_other_is_refused(self):
+        for ours in (("MainKt", "ReleaseServersKt", "ToldTime$clock$1"), ("MainKt",)):
+            root, folder = self.built(*ours)
+            with self.assertRaises(wr.Refused):
+                wr.describe_logic(root, folder)
+            wr_rmtree(root)
+
+    def test_a_jar_without_a_word_of_its_licence_stops_it(self):
+        root, folder = self.built("ReleaseServersKt", stranger_2=["a/B.class"])
+        with self.assertRaisesRegex(wr.Refused, "stranger-2.jar"):
+            wr.describe_logic(root, folder)
 
     def test_its_programs_are_of_its_own_processor(self):
         files = a_build(**{"logic/bin/java.exe": program(0x8664), "Sukrara.exe": program(0xAA64),

@@ -9,6 +9,8 @@
     python tools/release/windows-release.py build --dry-run        the first step from any tree, to try it: nothing in
                                                                    it can be released
 
+    python tools/release/windows-release.py logic DIR              where the logic is built (GitHub): the folder says what it is
+
     python tools/release/windows-release.py package --dry-run      on Windows: the Microsoft Store's version, a .msix a
                                                                    processor, unsigned. Only to look at yet (STORE_WAITS)
 
@@ -27,7 +29,9 @@ with these files comes first, then the feed is committed, so no item names a dow
 
 `--logic` is the other half of the app (docs/67): the folder `logic` with Android's Kotlin and its Java, built on GitHub from the
 same commit, one a processor, as the zip GitHub made or unpacked. It says in build.json what it is, and only a release build
-of a clean commit gets in. Without one for arm64 the x64 one goes there too: Windows runs it emulated.
+of a clean commit gets in. Without one for arm64 the x64 one goes there too: Windows runs it emulated. `logic` writes that
+build.json and the others' licences into the folder that its build (`./gradlew kit -Prelease`) left. The kind is read from the
+code that is in it, never told: a build with made-up servers or a made-up world in it is a test build, whatever anyone says.
 
 Python 3.9 stdlib. Tests: python3 tools/release/test_windows_release.py
 """
@@ -56,6 +60,7 @@ KEY_SOURCE = SOURCES + "Sukrara/Updater/UpdateKey.cs"
 IDS_SOURCE = SOURCES + "Sukrara.Core/Identifiers.cs"
 PLACE_SOURCE = SOURCES + "Sukrara/Updater/VelopackPlace.cs"
 PAGE_SOURCE = SOURCES + "Sukrara.App/Logic/LogicJson.cs"
+LOGIC_PAGE = WINDOWS + "logic/src/main/kotlin/Messages.kt"
 FEED = "website/public/appcast-windows.xml"
 ACCOUNT = "sukrara-windows"  # the key's name in the Mac's keychain
 MIN_WINDOWS = "10.0.17763"  # Sukrara.csproj's TargetPlatformMinVersion
@@ -304,6 +309,74 @@ def logic_problems(files, said, commit, page):
     if not any(n.startswith("legal/") for n in files):
         out.append("it has no legal/: Java's licences")
     return out
+
+
+OUR_JARS = ("logic.jar", "jrt-fs.jar")  # and Java's own, whose licences are in legal/
+LOGIC_MAIN = "app/mauri/sukrara/desktop/"
+JAR_NOTICE = re.compile(r"^(META-INF/(.+/)?(LICEN[SC]E|NOTICE|AL2\.0)|.+/NOTICE)(\.(txt|md))?$")
+# the jars that bring no licence of their own: what their makers say on Maven Central and in their repositories
+JARS = (
+    (r"kotlin-stdlib|kotlinx-|atomicfu-|annotations-|skiko-|jbr-api-", "Copyright JetBrains s.r.o. and contributors", "Apache-2.0"),
+    (r"okhttp-|okio-", "Copyright Square, Inc.", "Apache-2.0"),
+    (r"nostr-sdk-jvm", "Copyright (c) 2022-2023 Yuki Kishimoto\nCopyright (c) 2023-2025 Rust Nostr Developers", "MIT"),
+    (r"slf4j-api-", "Copyright (c) 2004-2017 QOS.ch", "MIT"),
+)
+
+
+def jar_notice(path):
+    """What a jar's makers ask to be passed on; None = nobody has looked at it yet."""
+    name, texts = os.path.basename(path), []
+    with zipfile.ZipFile(path) as jar:
+        for inside in sorted(n for n in jar.namelist() if JAR_NOTICE.match(n)):
+            texts.append(jar.read(inside).decode("utf-8", "replace").strip())
+    for jars, who, licence in JARS:
+        if re.match(jars, name):
+            texts += [who, licence_text(ROOT, "tools", "release", "licences", licence + ".txt")]
+    return "\n\n".join(texts) or None
+
+
+def logic_kind(jar):
+    """"release" or "test", by the code in it."""
+    with zipfile.ZipFile(jar) as z:
+        ours = [n[len(LOGIC_MAIN):] for n in z.namelist() if n.startswith(LOGIC_MAIN)]
+    made_up = sorted({re.split(r"[.$]", n)[0] for n in ours if re.match(r"(Test|MadeUp|Told)", n)})
+    real = "ReleaseServersKt.class" in ours
+    if real and made_up:
+        raise Refused("the logic has the real servers and made-up things beside them: %s" % ", ".join(made_up))
+    if not real and not made_up:
+        raise Refused("the logic has neither the real servers nor a test build's: the script and its code no longer fit")
+    return "release" if real else "test"
+
+
+def describe_logic(root, folder):
+    """The folder a build of the logic left says what it is (build.json), and has others' licences."""
+    lib = os.path.join(folder, "lib")
+    jars = [n for n in sorted(os.listdir(lib), key=str.lower) if n.endswith(".jar") and n not in OUR_JARS]
+    texts = {n: jar_notice(os.path.join(lib, n)) for n in jars}
+    silent = [n for n, t in texts.items() if not t]
+    if silent:
+        raise Refused("no licence found for: %s" % ", ".join(silent))
+    same = {}
+    for name in jars:
+        same.setdefault(texts[name], []).append(name)
+    line = "=" * 100
+    out = ["The logic of Sukrara for Windows ships with these parts made by others, and with Java, whose own licences are in legal/.",
+           "This is what their makers ask to be passed on.", ""]
+    for text, names in same.items():
+        out += [line] + names + [line, "", text, ""]
+    write(os.path.join(folder, NOTICES), "\n".join(out).replace("\r\n", "\n") + "\n")
+
+    # what a build leaves beside the sources isn't a change of them
+    changed = [l for l in git(root, "status", "--porcelain", "--", "apps", "contracts")[1].splitlines() if not l.endswith(".log")]
+    java = os.path.join(folder, "bin", "java.exe")
+    with open(java if os.path.exists(java) else os.path.join(folder, "bin", "java"), "rb") as f:
+        processor = {m: a for a, (_, m) in ARCHS.items()}.get(machine(f.read()))
+    page = re.search(r"const val VERSION = (\d+)\n", read(root, LOGIC_PAGE))
+    version = re.search(r'JAVA_VERSION="([^"]+)"', read(folder, "release"))
+    said = {"kind": logic_kind(os.path.join(lib, "logic.jar")), "commit": git(root, "rev-parse", "HEAD")[1], "clean": not changed,
+            "page": int(page.group(1)) if page else None, "processor": processor, "java": version.group(1) if version else None}
+    write(os.path.join(folder, "build.json"), json.dumps(said, indent=2) + "\n")
+    return said
 
 
 def page_version(root):
@@ -816,6 +889,9 @@ def main(argv):
     m.add_argument("--out", help="an empty folder (default: apps/windows/artifacts/store/<version>)")
     m.add_argument("--logic", action="append", default=[], metavar="ZIP", help="as for `build`")
     m.add_argument("--dry-run", action="store_true", help="from any tree, to look at it; nothing in it can be released")
+    g = steps.add_parser("logic", help="where the logic is built: its folder says what it is, with others' licences")
+    g.add_argument("folder", help="what `./gradlew kit` left: apps/windows/logic/build/logic")
+    g.add_argument("--root", default=ROOT, help="the checkout it was built from (default: this one)")
     s = steps.add_parser("sign", help="on the Mac with the key: sign and write the feed")
     s.add_argument("folder", help="what `build` left")
     s.add_argument("--key-file", help="Sparkle's private key file, outside the repository (default: the keychain)")
@@ -826,6 +902,8 @@ def main(argv):
             build(ROOT, a.out, a.dry_run, a.logic)
         elif a.step == "package":
             package(ROOT, a.out, a.dry_run, a.logic)
+        elif a.step == "logic":
+            print(json.dumps(describe_logic(os.path.abspath(a.root), a.folder)))
         else:
             sign(ROOT, a.folder, a.key_file, a.feed)
     except (Refused, ValueError) as e:
