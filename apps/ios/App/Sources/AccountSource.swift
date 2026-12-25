@@ -17,7 +17,8 @@ nonisolated struct AccountCalls<Snapshot: Sendable>: Sendable {
     var write: @Sendable (Treatment) async -> Bool
     /// What a snapshot says of that person; nil = it speaks of someone else, or of nobody yet.
     var heard: @Sendable (Snapshot, Date) -> Heard?
-    /// Older days are being read and stored now, a page at a time: no snapshot has them. nil = this service gives none.
+    /// Older days are being read and stored now, a page at a time, the newest first: no snapshot has them. nil = this
+    /// service gives none.
     var isFilling: (@Sendable (Snapshot) -> Bool)?
 }
 
@@ -30,6 +31,7 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     private var last: Snapshot?
     private var heard: Heard?
     private var isFilling = false
+    private var older: Task<Void, Never>?
     private var tasks: [Task<Void, Never>] = []
     private var asked = Date.distantPast
 
@@ -85,15 +87,26 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
         }
         let wasFilling = isFilling
         isFilling = calls.isFilling?(snapshot) ?? false
-        if wasFilling, !isFilling { tellOlder(of: new.history) }
+        guard isFilling, !wasFilling else { return }
+        older?.cancel()
+        older = Task { [weak self] in await self?.tellOlder(of: new.history) }
     }
 
-    /// The older days have come, all or as many as did.
-    private func tellOlder(of history: String) {
-        Task { [weak self, calls, clock] in
-            let kept = await calls.readings(clock.now.addingTimeInterval(-Self.span))
-            guard let self, heard?.history == history, !kept.isEmpty else { return }
-            tell?(.readings(kept))
+    /// Tells what is stored of the older days while they come: a site with years behind it takes many minutes for all.
+    private func tellOlder(of history: String) async {
+        var oldest = Date.distantFuture
+        while !Task.isCancelled {
+            let isLast = !isFilling
+            let start = clock.now.addingTimeInterval(-Self.span)
+            let kept = await calls.readings(start)
+            guard !Task.isCancelled, heard?.history == history else { return }
+            if let first = kept.first?.t, first < oldest {
+                oldest = first
+                tell?(.readings(kept))
+            }
+            // nothing older is told
+            if isLast || oldest < start.addingTimeInterval(86_400) { break }
+            try? await Task.sleep(for: .seconds(3))
         }
     }
 
@@ -105,6 +118,7 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
         tell = nil
         tasks.forEach { $0.cancel() }
         tasks = []
+        older?.cancel()
         await calls.end()
     }
 

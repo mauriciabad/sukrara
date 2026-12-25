@@ -231,6 +231,26 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     func hasEverything(readsSensor: Bool) -> Bool {
         notifications == .allowed && alarms == .allowed && (!readsSensor || bluetooth == .allowed)
     }
+
+    /// What becomes of an alert on this iPhone, in one word for Settings.
+    enum Reach: Equatable, Sendable {
+        /// iOS hasn't said yet.
+        case unknown
+        /// It may not sound: something isn't allowed, or sounds or the way through a Focus were turned off.
+        case mayNotRing
+        /// It sounds, and waits in Notification Center.
+        case mayNotShow
+        /// All is on, and still an account or another phone brings the glucose only while Sukrara may ask.
+        case whileOpen
+        case all
+    }
+
+    func reach(_ source: SourceFacts) -> Reach {
+        guard isKnown else { return .unknown }
+        guard hasEverything(readsSensor: source.readsSensor), sounds, throughFocus else { return .mayNotRing }
+        guard banners else { return .mayNotShow }
+        return source.mustBeAsked ? .whileOpen : .all
+    }
 }
 
 /// What happened when the phone was held to a sensor.

@@ -46,7 +46,9 @@ final class MadeUpServers {
         ports[server.rawValue] = port
         // it listens in a moment
         for _ in 0..<200 {
-            if (try? await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/_fake")!)) != nil { return }
+            if (try? await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/_fake")!)) != nil {
+                return
+            }
             if server == .relay, process.isRunning { try await Task.sleep(for: .milliseconds(700)); return }
             try await Task.sleep(for: .milliseconds(50))
         }
@@ -86,6 +88,7 @@ final class Told {
     var pump: PumpState?
     var alerts: [AlertPayload] = []
     var wearer: FollowerSnapshot?
+    var forgotten: [String] = []
 
     func take(_ news: SourceNews) {
         switch news {
@@ -106,7 +109,8 @@ final class Told {
         case .wearer(let it): wearer = it
         case .wearerAlert(let it): alerts.append(it)
         case .stored(let done): done()
-        case .answered, .forgotten, .pumpAlarms: break
+        case .forgotten(let id): forgotten.append(id)
+        case .answered, .pumpAlarms: break
         }
     }
 

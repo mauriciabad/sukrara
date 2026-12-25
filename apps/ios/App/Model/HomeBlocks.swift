@@ -46,6 +46,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     /// rings, so that a mute never goes on unseen.
     case sideMuted(AlertKind, until: Date?)
     case muted(MuteAll)
+    /// Turned off in Settings › Alerts, for good: nothing rings.
+    case alertsOff
     case noReadings(WhyFacts.State, canMute: Bool)
     case warmUp(until: Date?)
     /// No sensor is paired: it was forgotten here.
@@ -70,7 +72,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .treated(let kind, _, _, let undo): return "treated \(kind.side.rawValue) \(undo?.id.uuidString ?? "")"
         case .noReadings(let state, let canMute): return "readings \(state) \(canMute)"
         case .cantRing(let notifications, _, _): return "phone \(notifications)"
-        case .sideMuted, .muted, .warmUp, .noSensor, .noLogic: return id
+        case .sideMuted, .muted, .alertsOff, .warmUp, .noSensor, .noLogic: return id
         }
     }
 
@@ -79,7 +81,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         switch self {
         case .treated(_, _, _, let undo): undo
         case .alert(_, _, _, .logged(let change)): change
-        case .alert, .sideMuted, .muted, .noReadings, .warmUp, .noSensor, .cantRing, .noLogic: nil
+        case .alert, .sideMuted, .muted, .alertsOff, .noReadings, .warmUp, .noSensor, .cantRing, .noLogic: nil
         }
     }
 
@@ -88,7 +90,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         switch self {
         case .alert, .treated: "alert"
         case .sideMuted(let kind, _): "muted \(kind.side.rawValue)"
-        case .muted: "muted"
+        case .muted, .alertsOff: "muted"
         case .noReadings, .warmUp, .noSensor, .noLogic: "readings"
         case .cantRing: "phone"
         }
@@ -102,16 +104,18 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         if source.lacksSensor { return [.noSensor] }
         var blocks: [HomeBlock] = []
         let muteAll = alerts.muteAll.flatMap { $0.isOver(at: now) ? nil : $0 }
-        if let muteAll { blocks.append(.muted(muteAll)) }
+        // off, no mute matters: ending one would bring nothing back
+        if !alerts.rules.on { blocks.append(.alertsOff) } else if let muteAll { blocks.append(.muted(muteAll)) }
 
         // the level before the trend: one alert block
         let active = alerts.active.filter { $0.kind != .noData }
             .min { $0.kind.group == .level && $1.kind.group != .level }
-        if let kind = active?.kind, muteAll == nil {
+        let isHeard = alerts.rules.on && muteAll == nil
+        if let kind = active?.kind, isHeard {
             blocks.append(
                 ringing(kind, alerts, treatments: treatments, oneTap: oneTap, logsInOneTap: logsInOneTap, now: now))
         }
-        if muteAll == nil {
+        if isHeard {
             for side in AlertSide.allCases where side != active?.kind.side {
                 if let quiet = alerts.mutedByHand(side, at: now) { blocks.append(quiet) }
             }
@@ -170,7 +174,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     }
 
     private static func canMuteNoReadings(_ alerts: AlertFacts, _ muteAll: MuteAll?, _ now: Date) -> Bool {
-        muteAll == nil && alerts.rules[.noData].on && alerts.quiet(.noData, at: now) == nil
+        muteAll == nil && alerts.rules.on && alerts.rules[.noData].on && alerts.quiet(.noData, at: now) == nil
     }
 }
 

@@ -115,6 +115,21 @@ enum QRPicture {
     }
 }
 
+/// A link was opened: its invite is looked up, and *Follow Ana?* takes this page's place.
+struct OpenedInvitePage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ProgressView("Looking up the invite…")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .problemAlert(
+                Binding(
+                    get: { if case .failed(let problem) = model.openedInvite { problem } else { nil } },
+                    set: { if $0 == nil { model.leaveOpenedInvite() } })
+            )
+    }
+}
+
 /// *Follow Ana?*: nothing is sent before *Follow*.
 struct FollowPage: View {
     let invite: InviteFacts
@@ -150,6 +165,12 @@ struct FollowPage: View {
                 case .yours: Text("So you know it in the list on your other phone.")
                 }
             }
+            if let kind = model.source.kind, kind != .sukrara {
+                Section {
+                } footer: {
+                    Text("\(SourceView.title(model)) goes on until this one gives glucose.")
+                }
+            }
             LateNote()
             // over the button it would hide half of the page
             if textSize.isAccessibilitySize { Section { trust.listRowBackground(Color.clear) } }
@@ -168,7 +189,7 @@ struct FollowPage: View {
         .problemAlert($problem)
         .onDisappear {
             // left without *Follow*, a link that was opened isn't offered again
-            if model.link.opened == invite, model.link.state == .none { Task { await model.forgetInvite() } }
+            if model.openedInvite == .found(invite) { Task { await model.forgetInvite() } }
         }
         .ends(work)
     }

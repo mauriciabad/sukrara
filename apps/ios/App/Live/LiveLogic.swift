@@ -352,8 +352,11 @@ final class LiveLogic: Logic {
     private func newest(of id: String) async -> Date? {
         let now = clock.now
         if let history, history.id == id { return readings.since.map { min($0, now) } }
-        let stored = try? await files.open(id, clock).readings.load(since: now.addingTimeInterval(-Readings.span))
-        return (stored?.last?.t).map { min($0, now) }
+        let store = await files.open(id, clock).readings
+        var last = try? await store.load(since: now.addingTimeInterval(-Readings.span)).last
+        // from long ago: rarely, for it reads all of them
+        if last == nil { last = try? await store.load(since: .distantPast).last }
+        return (last?.t).map { min($0, now) }
     }
 
     // MARK: what the rules know
@@ -422,7 +425,9 @@ final class LiveLogic: Logic {
     /// Readings have shown that another sensor is on (`SensorEndedNotice.disproves`).
     private func isDisproved(_ sensor: SensorInfo) -> Bool {
         alerts.sensorEnded.disproves(
-            SensorEndNow(end: sensor.end.isFinite ? Int64(sensor.end) : nil, start: Int64(sensor.start), id: String(Int64(sensor.start))),
+            SensorEndNow(
+                end: sensor.end.isFinite ? Int64(sensor.end) : nil, start: Int64(sensor.start),
+                id: String(Int64(sensor.start))),
             latest: readings.newest.map { Int64($0.t.timeIntervalSince1970) })
     }
 

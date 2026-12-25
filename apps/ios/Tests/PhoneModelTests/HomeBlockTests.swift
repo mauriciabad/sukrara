@@ -33,6 +33,38 @@ struct HomeBlockTests {
         #expect(blocks(.followingLow) == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .none)])
     }
 
+    /// Turned off for good, home says it for as long as it is so, and offers no mute that would change nothing.
+    @Test func alertsTurnedOffAreSaid() {
+        let off: (inout DebugFacts) -> Void = { $0.alerts.rules.on = false }
+        #expect(blocks(.ordinary, change: off) == [.alertsOff])
+        #expect(blocks(.low, change: off) == [.alertsOff])
+        #expect(
+            blocks(
+                .ordinary,
+                change: {
+                    off(&$0)
+                    $0.alerts.muteAll = .untilTurnedOff
+                }) == [.alertsOff])
+        #expect(
+            blocks(
+                .ordinary,
+                change: {
+                    off(&$0)
+                    $0.why.state = .sensorQuiet
+                }) == [.alertsOff, .noReadings(.sensorQuiet, canMute: false)])
+    }
+
+    /// No reading comes at all then: that is said first, and it says too that nothing rings.
+    @Test func withoutASensorOnlyThatIsSaid() {
+        #expect(
+            blocks(
+                .ordinary,
+                change: {
+                    $0.alerts.rules.on = false
+                    $0.source.pairing = .none
+                }) == [.noSensor])
+    }
+
     @Test func aHighOffersNoCarbs() {
         #expect(blocks(.high) == [.alert(.high, everyMin: 15, relaxed: false, quickCarbs: .none)])
     }
@@ -146,7 +178,7 @@ struct HomeBlockTests {
 
     @Test func offInIOSIsSaidUntilItIsOn() {
         #expect(blocks(.notificationsOff) == [.cantRing(notifications: true, alarms: false, asks: false)])
-        #expect(blocks(.notificationsOff, change: { $0.alerts.rules.on = false }).isEmpty)
+        #expect(blocks(.notificationsOff, change: { $0.alerts.rules.on = false }) == [.alertsOff])
     }
 
     @Test func aBuildWithoutLogicSaysOnlyThat() {

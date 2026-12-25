@@ -444,6 +444,26 @@
         }
       }
     },
+    "Alerts are off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas están desactivadas"
+          }
+        }
+      }
+    },
+    "Alerts come only while Sukrara is open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas solo llegan con Sukrara abierto"
+          }
+        }
+      }
+    },
     "Alerts Muted" : {
       "localizations" : {
         "es" : {
@@ -470,6 +490,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puede que las alertas no suenen"
+          }
+        }
+      }
+    },
+    "Alerts sound, but don't show" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas suenan, pero no se ven"
           }
         }
       }
@@ -790,6 +820,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viene de su móvil"
+          }
+        }
+      }
+    },
+    "Comes from your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene de tu otro móvil"
           }
         }
       }
@@ -1544,6 +1584,16 @@
         }
       }
     },
+    "It was swiped away. It comes back by itself after %@, when you open Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La quitaste deslizándola. Vuelve sola después de las %@, cuando abras Sukrara."
+          }
+        }
+      }
+    },
     "It's a Libre 1 or 2. Sukrara reads the Libre 3 and 3 Plus." : {
       "localizations" : {
         "es" : {
@@ -1570,6 +1620,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sus días y recordatorios"
+          }
+        }
+      }
+    },
+    "Its state and alarms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su estado y sus alarmas"
           }
         }
       }
@@ -2034,16 +2094,6 @@
         }
       }
     },
-    "No pump chosen" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ninguna bomba elegida"
-          }
-        }
-      }
-    },
     "No readings from %@" : {
       "localizations" : {
         "es" : {
@@ -2240,6 +2290,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora nada suena en modo silencio. El iPhone pregunta una sola vez: actívalas en Ajustes."
+          }
+        }
+      }
+    },
+    "Nothing rings, not even for a very low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No suena nada, ni siquiera con una muy baja."
           }
         }
       }
@@ -2944,6 +3004,16 @@
         }
       }
     },
+    "Show It Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrarla otra vez"
+          }
+        }
+      }
+    },
     "Sign In" : {
       "localizations" : {
         "es" : {
@@ -3170,6 +3240,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara lo ve sola cuando vuelves."
+          }
+        }
+      }
+    },
+    "Swiped away, it stays away for 8 hours, or until you show it again here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la quitas deslizándola, no vuelve en 8 horas, o hasta que la muestres otra vez aquí."
           }
         }
       }
@@ -3534,6 +3614,16 @@
         }
       }
     },
+    "Turn On Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar alertas"
+          }
+        }
+      }
+    },
     "Type a note" : {
       "localizations" : {
         "es" : {
@@ -3710,6 +3800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calentando"
+          }
+        }
+      }
+    },
+    "What iPhone lets through" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que deja pasar el iPhone"
           }
         }
       }
@@ -6143,16 +6243,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empieza cuando abres Sukrara. El iPhone la termina a las 8 horas: vuelve a abrir Sukrara para tenerla otra vez."
-          }
-        }
-      }
-    },
-    "Swiped away, it stays away for 8 hours." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si la quitas deslizándola, no vuelve en 8 horas."
           }
         }
       }

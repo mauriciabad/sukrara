@@ -218,7 +218,9 @@ import Testing
         var desk = servers.desk()
         desk.begin(told)
         _ = await told.until { !$0.histories.isEmpty }
-        func signIn(_ region: DexcomShare.Region = .ous, _ password: String = "right") async -> Result<SignedIn, SignInTrouble> {
+        func signIn(_ region: DexcomShare.Region = .ous, _ password: String = "right") async -> Result<
+            SignedIn, SignInTrouble
+        > {
             await desk.signIn(.dexcomShare(region: region, name: "alex", password: password))
         }
 
@@ -312,7 +314,8 @@ import Testing
         // the glucose, the log, the pump and the sensor
         #expect(await signIn(site, "sukrara-0123456789abcdef") == .success(.ready))
         #expect(await said(desk.choose(.yours, .nightscout)) == .yes)
-        #expect(await told.until { $0.readings.count > 200 && $0.pump?.status?.iob != nil && $0.log.entries.count == 2 })
+        #expect(
+            await told.until { $0.readings.count > 200 && $0.pump?.status?.iob != nil && $0.log.entries.count == 2 })
         #expect(told.why.state == .live && told.sensor?.renew == .itsApp)
         #expect(Set(told.log.entries.map(\.k)) == [.rapid, .carbs])
         // what the site has is changed there
@@ -411,7 +414,78 @@ import Testing
         #expect(SourceDesk.takesOver(old: nil, new: nil, now: now))
     }
 
+    /// The site's older days come after its newest reading: the hub hears of them too, in this run or the next.
+    @Test func nightscoutsOlderDaysAreTold() async throws {
+        let servers = MadeUpServers()
+        try await servers.start(.nightscout)
+        var told = Told()
+        var desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        _ = await desk.signIn(
+            .nightscout(address: "http://127.0.0.1:\(servers.port(.nightscout))", token: "sukrara-0123456789abcdef"))
+        _ = await desk.choose(.yours, .nightscout)
+        func reaches(_ days: Double) -> Bool {
+            told.readings.keys.min().map { Date.now.timeIntervalSince($0) > days * 86_400 } ?? false
+        }
+        #expect(await told.until { !$0.readings.isEmpty })
+        // it has 14 days
+        #expect(await told.until { _ in reaches(13) })
+        #expect(told.histories.compactMap(\.self).count == 1)
+        let newest = told.newest
+        await desk.end()
+
+        // iOS had ended the app before the hub had them
+        told = Told()
+        desk = servers.desk()
+        desk.begin(told, newest: { _ in newest })
+        #expect(await told.until { _ in reaches(13) })
+        await desk.end()
+    }
+
     // MARK: Following
+
+    /// A link that starts the app comes before anything is read.
+    @Test func anOpenedLinkIsFoundAlsoWhenItStartsTheApp() async throws {
+        let (servers, invite) = try await shared(["--ask"])
+        try await servers.start(.libreLinkUp)
+        var told = Told()
+        var desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        _ = await signIn(desk)
+        _ = await desk.choose(.yours, .libreLinkUp)
+        _ = await told.until { !$0.readings.isEmpty }
+        await desk.end()
+
+        told = Told()
+        desk = servers.desk()
+        desk.begin(told)
+        #expect(await said(desk.open(invite: invite)) == .yes)
+        #expect(told.link.opened?.by == "Ana" && told.link.state == .none)
+        #expect(told.source.kind == .libreLinkUp && told.source.next == nil)
+        // not wanted: nothing is left of it
+        await desk.forgetInvite()
+        #expect(told.link.opened == nil)
+        #expect(await said(desk.open(invite: "https://sukrara.mauri.app/join#x")) == .no(.notAnInvite))
+
+        // left while it is looked up
+        async let left = desk.open(invite: invite)
+        await Task.yield()
+        await desk.forgetInvite()
+        // the relay beside it may have answered already
+        #expect([.no(.cancelled), .yes].contains(await said(left)))
+        #expect(told.link.opened == nil)
+
+        #expect(await said(desk.open(invite: invite)) == .yes)
+        #expect(await said(desk.join(try #require(told.link.opened), whose: .theirs, as: "Mum")) == .yes)
+        #expect(told.link.opened == nil)
+        #expect(await told.until { if case .requested = $0.link.state { true } else { false } })
+        #expect(told.source.kind == .libreLinkUp && told.source.next == .sukrara)
+        // one person at a time
+        #expect(await said(desk.open(invite: invite)) == .no(.following))
+        await desk.end()
+    }
 
     private func shared(_ arguments: [String] = []) async throws -> (servers: MadeUpServers, invite: String) {
         let servers = MadeUpServers()
