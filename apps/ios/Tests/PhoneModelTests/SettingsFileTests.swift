@@ -237,7 +237,7 @@ struct SettingsFileTests {
         let change = { (new: inout OwnSettings) in
             if allOff { new.alerts.on = false } else { new.alerts[.veryLow].on = false }
         }
-        let found = try await opened(try file(change), model)
+        let found = try await opened(try file(Self.loud, change), model)
         #expect((model.quieter(with: found.settings).asked != nil) == allOff)
         await model.shownFile?.takeSettings()
         let now = Int(world.clock.now.timeIntervalSince1970)
