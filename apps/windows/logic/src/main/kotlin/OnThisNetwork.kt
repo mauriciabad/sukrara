@@ -43,7 +43,7 @@ object OnThisNetwork {
         when (m) {
             is LookFor -> return source.look()
             is Site -> return source.site(m.url, m.token, m.same, holds) { another, change -> logic.readPhone(another, m.same, change) }
-            is Patient -> return source.patient(m.id, m.same) { another, change -> logic.readPhone(another, m.same, change) }
+            is Patient -> return source.patient(m.id, m.same, holds) { another, change -> logic.readPhone(another, m.same, change) }
             is Retry -> source.retry()
             is SignOut -> source.signOut { another, change -> logic.readPhone(another, null, change) }
             is BringBack -> if (!source.bringBack(m.on)) return "unknown"

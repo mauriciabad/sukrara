@@ -64,6 +64,7 @@ import app.mauri.sukrara.sensor.juggluco.lan.HomeNetwork
 import app.mauri.sukrara.sensor.juggluco.lan.LanJuggluco
 import app.mauri.sukrara.sensor.juggluco.lan.LanMemory
 import app.mauri.sukrara.sensor.juggluco.lan.LanRecord
+import app.mauri.sukrara.sensor.juggluco.lan.LanTypedSecret
 import app.mauri.sukrara.settings.SettingsSpec
 import app.mauri.sukrara.share.FollowerModule
 import app.mauri.sukrara.share.follower.FollowState
@@ -116,7 +117,7 @@ class Setup(
     /** Tests: a LibreLinkUp of this machine instead of Abbott's (scheme, host). */
     val lluServer: Pair<String, String>? = null,
     /** Where the phones with Juggluco are; tests: made-up ones on this machine. */
-    val home: HomeNetwork = HomeNetwork.Real,
+    val home: HomeNetwork,
     val restart: (String) -> Unit,
 )
 
@@ -348,6 +349,8 @@ class Logic(
             JugglucoSecret(data.secureStore),
             start.home,
             data.readings,
+            { phonesOf(people.now().current.people) },
+            LanTypedSecret(data.secureStore),
             network,
             clock,
             moment::elapsedMs,
@@ -808,13 +811,26 @@ class Logic(
         }
     }
 
+    /** Those of [people] that Juggluco on this network is read for, by its own keys. */
+    private fun phonesOf(people: Set<String>): Set<String> {
+        val phones = Whom(SourceKind.PhoneApp, "").key
+        return people.filter { it.startsWith(phones) }.map { it.removePrefix(phones) }.toSet()
+    }
+
     /** [change] is what is read of Juggluco on this network from now on: [another] person's, [same] as in [choose]. */
     suspend fun readPhone(
         another: Boolean,
         same: Boolean?,
         change: suspend () -> Unit,
     ) {
-        if (source.data.first().spec?.kind != SourceKind.PhoneApp) return change()
+        if (source.data.first().spec?.kind != SourceKind.PhoneApp) {
+            change()
+            val whom = juggluco.who.value.takeIf { same == true && it.isNotEmpty() } ?: return
+            // the history that is here is theirs too, whenever the phone is chosen
+            val key = Whom(SourceKind.PhoneApp, whom).key
+            people.update { i -> i.copy(all = i.all.map { it.copy(people = if (it.id == i.now) it.people + key else it.people - key) }) }
+            return
+        }
         asked {
             people.update { i -> i.changed().let { if (another) it.copy(said = SaidOf(SourceKind.PhoneApp.id, same)) else it } }
             change()
@@ -829,8 +845,7 @@ class Logic(
         people.update { it.changed() }
         // the next account's person is no longer compared with them
         lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
-        val phones = Whom(SourceKind.PhoneApp, "").key
-        juggluco.forget(gone.people.filter { it.startsWith(phones) }.map { it.removePrefix(phones) }.toSet())
+        juggluco.forget(phonesOf(gone.people))
         return true
     }
 

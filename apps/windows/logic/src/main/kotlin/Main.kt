@@ -20,7 +20,7 @@ private const val OTHER_VERSION = 77
 /**
  * The process behind the windows. It talks over its input and output (Messages.kt) and ends with them: its parent gone, nothing is
  * left behind. `--test`: the messages are its clock and its world ([TestWorld]); `--test disk`: that world outlives the process. Its
- * servers: [TestServers].
+ * servers: [serversOf].
  */
 fun main(args: Array<String>) {
     val pipe = Pipe(System.`in`, System.out)
@@ -31,7 +31,7 @@ fun main(args: Array<String>) {
         pipe.flush(300)
         exitProcess(FAILED)
     }
-    val servers = TestServers(args).also { it.onlyThisPc() }
+    val servers = serversOf(args)
     val start = pipe.next() as? Start ?: exitProcess(0)
     pipe.send(Hello(VERSION, Logic.BUILD))
     if (start.v != VERSION) {

@@ -99,6 +99,8 @@ data class LanPace(
     val check: Long = 30_000,
     /** A connection that lasted no longer is followed by a wait. */
     val short: Long = 10_000,
+    /** The longest a look takes that the person asked for. */
+    val look: Long = 28_000,
 )
 
 /**
@@ -120,6 +122,10 @@ class LanJuggluco(
     private val home: HomeNetwork,
     /** The readings of whoever's history is here. */
     private val stored: ReadingsRepository,
+    /** Of whom of [LanRecord.people] that history is: nobody when another source brought it. */
+    private val here: suspend () -> Set<String>,
+    /** The secret of a phone that isn't read yet. */
+    private val typed: LanTypedSecret,
     private val network: NetworkState,
     private val clock: Clock,
     /** A clock that never jumps and runs on through a sleep (ms). */
@@ -131,7 +137,7 @@ class LanJuggluco(
     private val pace: LanPace = LanPace(),
     private val log: (String) -> Unit = {},
 ) : ReadingSource {
-    private val http = LanHttp(home)
+    private val http = LanHttp(home, clock::now)
 
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = statusFlow.asStateFlow()
@@ -185,7 +191,17 @@ class LanJuggluco(
     /** Before anything is shown of it. */
     suspend fun load() {
         memory.load()
+        takeTyped()
         secret.refresh()
+    }
+
+    /** The secret typed for the phone that is read from now on takes the place of the one before; a start does what an end cut off. */
+    private suspend fun takeTyped() {
+        val r = memory.now.value
+        // one that waits is at the address of theirs
+        if (!r.picked && r.waits?.address == r.address) return
+        secret.save(typed.of(r.address) ?: return)
+        typed.forget()
     }
 
     val view: Flow<LanView> =
@@ -228,32 +244,38 @@ class LanJuggluco(
 
     // region what the person asks
 
-    /** Looks once for the phones on this computer's networks; nothing but whether it is Juggluco is asked of any. Null = done, else why not. */
+    /** Looks once for the phones on this computer's networks; nothing but whether it is Juggluco is asked of any. Null = everywhere, else why not. */
     suspend fun look(): String? {
         val hosts = home.networks().sortedByDescending { it.prefix }.flatMap { it.others() }.distinct()
         if (hosts.isEmpty()) return "offline"
         val seen = ConcurrentHashMap<LanAddress, Boolean>()
-        withTimeoutOrNull(LOOK_MS) { http.sweep(hosts) { at, answer -> seen[at] = answer == LanAnswer.Refused } }
+        val whole =
+            withTimeoutOrNull(pace.look) {
+                http.sweep(hosts) { at, answer -> seen[at] = answer == LanAnswer.Refused }
+                true
+            }
         found.value = seen.map { (at, refused) -> LanFound(at, refused) }.sortedBy { it.address.ip }
-        return null
+        // the phone may be where nobody has looked
+        return if (whole == true) null else "unreachable"
     }
 
     /**
-     * The person's yes to the phone at [typed]. [token]: its API secret, null = the one that is kept, empty = none from now on. [change]
-     * runs what it is given, with whether another person's history is to be read from then on. [holds]: what [same] was said of is
-     * still so. Null = it is read from now on, unless it is another one that waits for an answer; else why not, and nothing changed.
+     * The person's yes to the phone at [url]. [token]: its API secret, null = the one that is kept, empty = none from now on. [same]: the
+     * history that is here goes on with it, or it is somebody else's; null = nobody was asked. [holds]: what [same] was said of is still
+     * so. [change] runs what it is given, with whether another person's history is to be read from then on. Null = it is read from now
+     * on, unless it is another one that waits for an answer: whoever is read stays until then. Else why not, and nothing changed.
      */
     suspend fun site(
-        typed: String,
+        url: String,
         token: String?,
         same: Boolean?,
         holds: () -> Boolean,
         change: suspend (another: Boolean, block: suspend () -> Unit) -> Unit,
     ): String? {
-        val at = LanAddress.of(typed) ?: return "notHome"
+        val at = LanAddress.of(url) ?: return "notHome"
         commands.withLock {
-            val key = if (token == null) secret.read() else token.trim().ifEmpty { null }
-            val asked = http.ask(at, key)
+            val its = token?.trim() ?: typed.of(at.toString())
+            val asked = http.ask(at, if (its == null) secret.read() else its.ifEmpty { null })
             when (asked.answer) {
                 LanAnswer.Nobody -> return if (network.online()) "unreachable" else "offline"
                 LanAnswer.Other -> return "notJuggluco"
@@ -263,60 +285,91 @@ class LanJuggluco(
             val page = http.newest(at, asked.secret) ?: return "unreachable"
             val r = memory.now.value
             val whose = r.person.whose(page, r.waits, { http.before(at, asked.secret, it) }, ::isHere) ?: return "unreachable"
-            val sensors = (whose as? LanWhose.Theirs)?.sensors ?: (whose as? LanWhose.Another)?.sensors.orEmpty()
-            val known = sensors.any { it in r.person.sensors }
-            // of nobody that is read, and nobody was asked
-            val waits = whose is LanWhose.Another && same == null
-            val read =
-                when {
-                    waits -> r.read
-                    r.read.isEmpty() || (same == false && !known) -> r.other(sensors) ?: LanRecord.newKey()
-                    else -> r.read
+            val own = here()
+            val sensors: Set<String> =
+                when (whose) {
+                    LanWhose.Unsaid -> emptySet()
+
+                    is LanWhose.Another -> whose.sensors
+
+                    // said to be theirs once: taken back whole, or its older sensors would still say so
+                    is LanWhose.Theirs -> if (same == false) whose.sensors + (knownBy(r, own, at, asked.secret) ?: return "unreachable") else whose.sensors
                 }
+            // of nobody that is read, and nobody was asked
+            val waits = LanStranger(at.toString(), sensors, chosen = true).takeIf { whose is LanWhose.Another && same == null }
+            val names = LanStranger(at.toString(), sensors).names
+            if (!holds()) return "changed"
+            if (waits != null && r.address.isNotEmpty() && !r.picked) {
+                // whoever is read goes on being read until the person answers
+                typed.keep(at.toString(), its)
+                memory.update { it.copy(waits = waits, declined = it.declined - names) }
+                return null
+            }
+            val read = if (waits != null) r.read else r.whom(sensors, whose is LanWhose.Theirs, same, own)
             val next = { was: LanRecord ->
-                val chosen = was.copy(address = at.toString(), read = read, picked = waits || whose is LanWhose.Unsaid)
-                if (waits) {
-                    chosen.copy(waits = LanStranger(at.toString(), sensors))
+                val chosen = was.copy(address = at.toString(), read = read, waits = waits, picked = true, declined = was.declined - names)
+                if (waits != null) {
+                    chosen
                 } else {
-                    chosen.copy(waits = null, declined = was.declined - sensors).with(read) { it.saw(page, sensors, at) }
+                    (if (same == false) chosen.parted(own, sensors) else chosen)
+                        .with(read) { p -> (if (same != null && whose != LanWhose.Unsaid) p.joined(sensors) else p).saw(page, sensors, at) }
+                        .let { it.copy(picked = whose == LanWhose.Unsaid || it.person.untold) }
                 }
             }
-            if (!holds()) return "changed"
             change(read != r.read) {
-                if (token != null) secret.save(token)
-                live.update { Live(at.toString(), CallOutcome.Ok, page.newest.takeIf { !waits }, running = it.running, at = clock.now()) }
+                typed.keep(at.toString(), its)
+                live.update { Live(at.toString(), CallOutcome.Ok, page.newest.takeIf { waits == null }, running = it.running, at = clock.now()) }
                 memory.update(next)
+                takeTyped()
             }
         }
         return null
     }
 
+    /** The sensors by which the phone at [at] could be taken for [those]' ([whose]); null = it didn't say. */
+    private suspend fun knownBy(
+        r: LanRecord,
+        those: Set<String>,
+        at: LanAddress,
+        key: String?,
+    ): Set<String>? {
+        val all = LinkedHashSet<String>()
+        for (s in those.mapNotNull { r.people[it]?.seenS }.toSet() + clock.now().epochSecond) all += (http.before(at, key, s + 1) ?: return null).sensors
+        return all
+    }
+
     /**
-     * Whom to read: the one that waits, whose the person says it is ([same]; [id] null = they don't, and it waits on), or the other of
-     * the two sensors Juggluco reads. Null = done, else why not.
+     * Whom to read: the one that waits, whose the person says it is ([same]; [id] null = they don't: it waits on, and whoever is read
+     * stays), or the other of the two sensors Juggluco reads. [holds], [change] as in [site]. Null = done, else why not.
      */
     suspend fun patient(
         id: String?,
         same: Boolean?,
+        holds: () -> Boolean,
         change: suspend (another: Boolean, block: suspend () -> Unit) -> Unit,
     ): String? {
         commands.withLock {
+            // what was asked for before it may have opened another history
+            if (!holds()) return "changed"
             val r = memory.now.value
             val other = r.waits
             if (id == null) {
-                if (other != null) memory.update { it.copy(declined = it.declined + other.sensors) }
+                if (other != null) memory.update { it.copy(declined = it.declined + other.names) }
                 return null
             }
             if (other != null && id == other.address) {
                 if (same == null) return "whose"
-                val read = if (same && r.read.isNotEmpty()) r.read else r.other(other.sensors) ?: LanRecord.newKey()
+                val own = here()
+                val read = r.whom(other.sensors, theirs = false, same, own)
                 change(read != r.read) {
                     live.update { Live(other.address, running = it.running) }
                     memory.update { was ->
-                        was
-                            .copy(address = other.address, read = read, waits = null, picked = false, declined = was.declined - other.sensors)
-                            .with(read) { it.copy(sensors = it.sensors + other.sensors) }
+                        (if (same) was else was.parted(own, other.sensors))
+                            .copy(address = other.address, read = read, waits = null, declined = was.declined - other.names)
+                            .with(read) { it.joined(other.sensors) }
+                            .let { it.copy(picked = it.person.untold) }
                     }
+                    takeTyped()
                 }
                 return null
             }
@@ -335,6 +388,7 @@ class LanJuggluco(
         commands.withLock {
             change(false) {
                 secret.save("")
+                typed.forget()
                 memory.update { it.copy(address = "", waits = null, picked = false) }
                 live.update { Live(running = it.running) }
             }
@@ -600,7 +654,7 @@ class LanJuggluco(
                 is LanWhose.Another -> {
                     // the one the person chose answers, and waits for them; else theirs has gone, and somebody has its address
                     if (!r.picked) return ended(at, CallOutcome.Network, End.Strange)
-                    change(r) { it.copy(waits = LanStranger(r.address, w.sensors)) }
+                    change(r) { it.copy(waits = LanStranger(r.address, w.sensors, chosen = true)) }
                     says(at) { it.copy(newest = null) }
                     return ended(at, CallOutcome.Ok, End.Strange)
                 }
@@ -614,8 +668,11 @@ class LanJuggluco(
         val back = page.newest?.let(::recent) == true
         safely("whose it is") {
             change(r) { was ->
-                val waits = was.waits?.takeUnless { back || it.address == was.address }
-                was.copy(read = read, picked = false, waits = waits).with(read) { it.saw(page, sensors, at).missing(since) }
+                val waits = was.waits?.takeUnless { it.address == was.address || (back && !it.chosen) }
+                was
+                    .copy(read = read, waits = waits)
+                    .with(read) { it.saw(page, sensors, at).missing(since) }
+                    .let { it.copy(picked = it.person.untold) }
             }
         }
         if (read != r.read) {
@@ -624,7 +681,7 @@ class LanJuggluco(
             return ended(at, CallOutcome.Network, End.Gone)
         }
         says(at) { it.copy(newest = listOfNotNull(it.newest, page.newest).maxOrNull()) }
-        return when (val end = readFrom(at, asked.secret, since, out)) {
+        return when (val end = readFrom(at, asked.secret, read, since, out)) {
             End.Gone -> ended(at, CallOutcome.Network, end)
             End.Refused -> ended(at, CallOutcome.Refused, end)
             else -> end
@@ -637,12 +694,17 @@ class LanJuggluco(
         with: (LanRecord) -> LanRecord,
     ) = memory.update { if (it.address == r.address && it.read == r.read) with(it) else it }
 
-    private suspend fun learn(change: (LanPerson) -> LanPerson) = memory.update { r -> if (r.read in r.people) r.with(r.read, change) else r }
+    /** What a connection says of [who], whose it was as it began: by now somebody else may be read. */
+    private suspend fun learn(
+        who: String,
+        change: (LanPerson) -> LanPerson,
+    ) = memory.update { r -> if (who in r.people) r.with(who, change) else r }
 
-    /** Reads the phone until the connection ends, whatever ends it: a new one asks first whose it is. */
+    /** Reads [who]'s phone until the connection ends, whatever ends it: a new one asks first whose it is. */
     private suspend fun readFrom(
         at: LanAddress,
         key: String?,
+        who: String,
         since: Instant?,
         out: SendChannel<List<Reading>>,
     ): End =
@@ -650,7 +712,7 @@ class LanJuggluco(
             val end = CompletableDeferred<End>()
             val opened = CompletableDeferred<Unit>()
             val work = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-            val sink = sinkOf(at, work, end, opened, out)
+            val sink = sinkOf(at, who, work, end, opened, out)
             var connections = 0
             val source =
                 JugglucoSource(
@@ -661,7 +723,7 @@ class LanJuggluco(
                         key
                     },
                     now = { clock.now().epochSecond },
-                    remembered = { memory.now.value.person.turns },
+                    remembered = { memory.now.value.people[who]?.turns ?: JugglucoTurns() },
                     elapsed = { elapsed() / 1000 },
                 ) { clock.zone }
             val told = launch { for (what in work) safely("what it said", what) }
@@ -669,8 +731,8 @@ class LanJuggluco(
             val back =
                 launch(io) {
                     opened.await()
-                    missed(source, work, out)
-                    val history = historyOf(memory.now.value.read)
+                    missed(who, source, work, out)
+                    val history = historyOf(who)
                     history.connected(true)
                     history.run(source) { batch -> work.trySend { out.send(batch) } }
                 }
@@ -711,6 +773,7 @@ class LanJuggluco(
     /** What the reader says, done one after the other: the readings first, so that a sensor never shows without one. */
     private fun sinkOf(
         at: LanAddress,
+        who: String,
         work: Channel<suspend () -> Unit>,
         end: CompletableDeferred<End>,
         opened: CompletableDeferred<Unit>,
@@ -723,7 +786,7 @@ class LanJuggluco(
             live: Boolean,
         ) {
             had = true
-            work.trySend { store(at, readings, out) }
+            work.trySend { store(at, who, readings, out) }
         }
 
         override fun onStatus(status: JugglucoStatus) {
@@ -751,45 +814,58 @@ class LanJuggluco(
             work.trySend {
                 says(at) { it.copy(info = info) }
                 publish()
-                if (info.serial.isNotEmpty()) learn { it.copy(sensors = it.sensors + info.serial) }
+                if (info.serial.isNotEmpty()) learn(who) { it.copy(sensors = it.sensors + info.serial) }
             }
         }
 
         override fun onPair(pair: JugglucoPair?) {
             work.trySend {
                 says(at) { it.copy(pair = pair) }
-                pair?.other?.let { other -> learn { it.copy(sensors = it.sensors + other) } }
+                pair?.other?.let { other -> learn(who) { it.copy(sensors = it.sensors + other) } }
             }
         }
 
         override fun onTurns(turns: JugglucoTurns) {
-            work.trySend { remember(turns) }
+            work.trySend { remember(who, turns) }
         }
     }
 
     private suspend fun store(
         at: LanAddress,
+        who: String,
         batch: List<Reading>,
         out: SendChannel<List<Reading>>,
     ) {
         out.send(batch)
         // taken once the one before is stored: from then on it has answered
         out.send(emptyList())
-        val newest = batch.mapNotNull { GlucoseRange.normalise(it)?.t }.filter { it <= clock.now() + AHEAD }.maxOrNull()
+        val newest = batch.mapNotNull { GlucoseRange.normalise(it)?.t }.filter { it <= clock.now() + LanHttp.AHEAD }.maxOrNull()
         says(at) { it.copy(outcome = CallOutcome.Ok, newest = listOfNotNull(it.newest, newest).maxOrNull()) }
         answeredBy(clock.now().epochSecond)
         publish()
         rounds.update { it + 1 }
-        // theirs reads again: nobody has to say anything of the other one
-        if (newest?.let(::recent) == true && memory.now.value.waits != null) {
-            memory.update { if (it.address == at.toString() && !it.picked) it.copy(waits = null) else it }
+        if (newest == null) return
+        // theirs reads again: nobody has to say anything of one that a look found
+        if (recent(newest) && memory.now.value.waits?.chosen == false) {
+            memory.update { if (it.address == at.toString() && !it.picked && it.waits?.chosen == false) it.copy(waits = null) else it }
+        }
+        // one that names no sensor is known by these from now on
+        if (memory.now.value.people[who]?.untold == true) {
+            val seenS = minOf(newest, clock.now()).epochSecond
+            memory.update { r ->
+                val picked = r.picked && (r.read != who || r.address != at.toString())
+                if (r.people[who]?.untold == true) r.with(who) { it.copy(seenS = seenS) }.copy(picked = picked) else r
+            }
         }
     }
 
     /** Whose readings count is kept over a restart. One that can't be saved is decided again by the next start. */
-    private suspend fun remember(turns: JugglucoTurns) {
+    private suspend fun remember(
+        who: String,
+        turns: JugglucoTurns,
+    ) {
         val serial = turns.serial?.takeUnless { it.startsWith(JugglucoTurns.UNNAMED) }
-        learn { p -> p.copy(turns = turns, reads = serial ?: p.reads, sensors = p.sensors + listOfNotNull(serial)) }
+        learn(who) { p -> p.copy(turns = turns, reads = serial ?: p.reads, sensors = p.sensors + listOfNotNull(serial)) }
     }
 
     // endregion
@@ -830,12 +906,12 @@ class LanJuggluco(
         at: LanAddress,
     ): LanPerson {
         val newest = page.newest ?: return copy(sensors = this.sensors + sensors)
-        val counts = turns.serial?.takeIf { it in sensors }
-        val last = page.named.maxByOrNull { it.reading.t }?.serial
         return copy(
             sensors = this.sensors + sensors,
-            seenS = maxOf(seenS, minOf(newest, clock.now()).epochSecond),
-            reads = counts ?: last ?: at.toString(),
+            unnamed = sensors.isEmpty(),
+            // one that names none is known by its readings, once they are here ([store])
+            seenS = if (sensors.isEmpty() && seenS == 0L) 0 else maxOf(seenS, minOf(newest, clock.now()).epochSecond),
+            reads = turns.serial?.takeIf { it in sensors } ?: page.last ?: at.toString(),
         )
     }
 
@@ -849,11 +925,12 @@ class LanJuggluco(
 
     /** Those days, newest first. The place it got to is kept with each page. */
     private suspend fun missed(
+        who: String,
         source: JugglucoSource,
         work: SendChannel<suspend () -> Unit>,
         out: SendChannel<List<Reading>>,
     ) {
-        var left = memory.now.value.person.missed ?: return
+        var left = memory.now.value.people[who]?.missed ?: return
         try {
             while (true) {
                 val page = source.historyPage(left.toS * 1000)
@@ -862,7 +939,7 @@ class LanJuggluco(
                 val next = if (done) null else left.copy(toS = oldest ?: left.fromS)
                 work.send {
                     out.send(page.readings)
-                    learn { it.copy(missed = next) }
+                    learn(who) { it.copy(missed = next) }
                 }
                 left = next ?: return
                 delay(PAGE_PAUSE_MS)
@@ -930,11 +1007,18 @@ class LanJuggluco(
         val to = reads ?: best?.first.takeIf { !answers }
         // one that reads now comes before an old phone that is still on; any other only when theirs isn't there
         val asks =
-            others.firstOrNull { (s, newest) -> newest?.let(::recent) == true && s.sensors.none { it in r.declined } }
+            others.firstOrNull { (s, newest) -> newest?.let(::recent) == true && s.names.none { it in r.declined } }
                 ?: others.firstOrNull().takeIf { !answers && theirs.isEmpty() }
         if (to == null && asks == null) return false
         change(r) { now ->
-            val waits = if (reads != null) null else asks?.first ?: now.waits
+            val waiting = now.waits?.takeUnless { it.address == to?.toString() }
+            val waits =
+                when {
+                    // the one the person chose waits for their answer, whatever a look finds
+                    waiting?.chosen == true && (reads != null || asks == null || !now.refused || asks.first.address == waiting.address) -> waiting
+                    reads != null -> null
+                    else -> asks?.first ?: waiting
+                }
             now.copy(address = to?.toString() ?: now.address, waits = waits)
         }
         if (to == null) {
@@ -1000,14 +1084,10 @@ class LanJuggluco(
         /** A stream that says nothing for so long is closed ([JugglucoSource]). */
         private const val SILENT_S = 90L
 
-        /** The longest a look takes, and what waits for a try. */
-        private const val LOOK_MS = 28_000L
+        /** The longest that what waits for a try does. */
         private const val ASKED_MS = 15_000L
         private const val TELL_MS = 5_000L
         private const val PAGE_PAUSE_MS = 1_000L
-
-        /** A reading stamped a little ahead (this computer's clock behind) still counts, as for the hub. */
-        private val AHEAD: Duration = Duration.ofMinutes(5)
 
         /** [SourceStatus.Interrupted.since] of a phone that has no reading at all. */
         val NEVER: Instant = Instant.EPOCH

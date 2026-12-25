@@ -7,6 +7,7 @@ import app.mauri.sukrara.desktop.FakePhones.Companion.DAY
 import app.mauri.sukrara.desktop.FakePhones.Companion.now
 import app.mauri.sukrara.desktop.FakePhones.Phone
 import app.mauri.sukrara.desktop.FakePhones.Worn
+import app.mauri.sukrara.sensor.juggluco.JugglucoSecret
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
@@ -20,7 +21,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.security.MessageDigest
 
 /** docs/67 "Juggluco on this network", over the process as it ships and made-up phones on this machine ([FakePhones]). */
 class OnThisNetworkTest {
@@ -176,12 +176,16 @@ class OnThisNetworkTest {
                 assertEquals("refused", p.site("192.168.1.42"))
             }
             assertTrue(phones.at("192.168.1.23").asked.isEmpty())
-            val hash = MessageDigest.getInstance("SHA-1").digest(SECRET.encodeToByteArray()).joinToString("") { "%02x".format(it) }
-            for (f in dir.walk().filter { it.isFile }) {
-                val text = f.readBytes().toString(Charsets.ISO_8859_1)
-                assertTrue("in $f", SECRET !in text && hash !in text)
-            }
+            assertNowhere(SECRET)
         }
+
+    /** On the disk, as it is or as it is sent. */
+    private fun assertNowhere(secret: String) {
+        for (f in dir.walk().filter { it.isFile }) {
+            val text = f.readBytes().toString(Charsets.ISO_8859_1)
+            assertTrue("in $f", secret !in text && JugglucoSecret.header(secret) !in text)
+        }
+    }
 
     /** A reading the phone takes now comes at once, over the open stream. */
     private fun LogicProcess.reads(
@@ -227,6 +231,7 @@ class OnThisNetworkTest {
     @Test fun theSamePhoneElsewhere() =
         home("192.168.1.23", "192.168.1.77", "10.0.0.5") { phones ->
             val ana = ana(SECRET)
+            val leo = leo()
             phones["192.168.1.23"] = ana
             process(phones).use { p ->
                 p.ready()
@@ -236,11 +241,11 @@ class OnThisNetworkTest {
                 phones["192.168.1.23"] = null
                 p.until("gone") { lan().state == "unreachable" && why().problem == "unreachable" }
                 phones["192.168.1.77"] = ana
-                phones["10.0.0.5"] = leo()
+                phones["10.0.0.5"] = leo
                 p.until("elsewhere", 120) { lan().account == "192.168.1.77" && lan().state == "live" }
                 p.reads(101, ana)
                 // and there the address goes to somebody else
-                phones["192.168.1.77"] = leo()
+                phones["192.168.1.77"] = leo
                 phones["192.168.1.23"] = ana
                 p.until("back", 150) { lan().account == "192.168.1.23" && lan().state == "live" }
                 p.reads(102, ana)
@@ -249,7 +254,9 @@ class OnThisNetworkTest {
             }
             // another network was never looked at, and nobody else was sent the secret
             assertEquals(0, phones.at("10.0.0.5").asked.size)
-            assertTrue(phones.at("192.168.1.77").asked.any { it.secret != null })
+            assertTrue(ana.asked.any { it.secret != null })
+            assertTrue("his was never asked", leo.asked.isNotEmpty())
+            assertEquals(emptyList<String>(), leo.asked.mapNotNull { it.secret })
         }
 
     /** Another person's phone where hers was: nothing of it is read until somebody says whose it is, also after *Cancel* and a start; then two histories, never mixed. */
@@ -301,7 +308,7 @@ class OnThisNetworkTest {
             }
         }
 
-    /** The same person's new phone: the history goes on with it, and nobody is asked again. */
+    /** The same person's new phone, typed while hers is read: hers goes on until the answer, also after *Cancel*. Then the history goes on with the new one, and nobody is asked again. */
     @Test fun theSamePersonsNewPhone() =
         home("192.168.1.23", "192.168.1.77") { phones ->
             val ana = ana()
@@ -310,20 +317,34 @@ class OnThisNetworkTest {
             phones["192.168.1.77"] = leo
             process(phones).use { p ->
                 p.reads("192.168.1.23", ana)
-                // chosen by hand while hers is there: read by nobody's yes but the person's
                 assertNull(p.site("192.168.1.77"))
-                assertEquals("192.168.1.77", p.lan().account)
+                assertEquals(Waits("192.168.1.77", "192.168.1.77", glucose = true, other = true), p.lan().waits)
+                assertEquals(listOf("192.168.1.23", "ANA1"), p.lan().let { listOf(it.account, it.reads) })
+                p.reads(100, ana)
+                // the PC slept: a new connection to hers, and the question is still there
+                assertNull(p.ask(20) { Awake(it, online = true) })
+                p.reads(101, ana)
                 assertEquals("192.168.1.77" to false, p.lan().waits?.let { it.id to it.declined })
-                assertNull(p.lan().reads)
-                Thread.sleep(3_000)
-                assertEquals("192.168.1.77", p.lan().account)
-                assertTrue(p.values().all { it in ana.values() })
-                // back to hers, without an answer
+                // Cancel
+                assertNull(p.patient(null, null))
+                assertEquals("192.168.1.77" to true, p.lan().waits?.let { it.id to it.declined })
+                p.reads(102, ana)
+                assertEquals("192.168.1.23", p.lan().account)
+                assertTrue("${p.values()}", p.values().all { it in ana.values() || it in 100..102 })
+                assertTrue("his was read", leo.asked.none { "/x/live" in it.path })
+            }
+            process(phones).use { p ->
+                p.ready()
+                p.until("live") { lan().state == "live" }
+                assertEquals("192.168.1.23" to true, p.lan().let { it.account to it.waits?.declined })
+                // hers again: there is nothing left to answer
                 assertNull(p.site("192.168.1.23"))
                 assertNull(p.lan().waits)
-                p.reads(100, ana)
+                // chosen again it is asked about again
                 assertNull(p.site("192.168.1.77"))
+                assertEquals(false, p.lan().waits?.declined)
                 assertNull(p.patient("192.168.1.77", true))
+                assertEquals("192.168.1.77", p.lan().account)
                 p.until("the new phone's", 90) { shown() in leo.values() }
                 assertTrue("a history was lost", p.values().any { it in ana.values() })
                 assertEquals(emptyList<KeptHistory>(), p.sources().kept)
@@ -332,6 +353,124 @@ class OnThisNetworkTest {
                 p.ready()
                 p.until("live") { lan().state == "live" }
                 assertEquals("192.168.1.77" to null, p.lan().let { it.account to it.waits })
+                // it was somebody else's after all: from now on beside hers
+                assertNull(p.site("192.168.1.77", same = false))
+                assertEquals(1, p.sources().kept.size)
+                p.until("his own") { values() == leo.values() }
+            }
+        }
+
+    /** Leo is read by another source: *the same person* is said of his history, not of Ana's, whom Juggluco read last. */
+    @Test fun anotherSourceInBetween() =
+        home("192.168.1.23", "192.168.1.77") { phones ->
+            FakeLibreLinkUp().use { cloud ->
+                val ana = ana()
+                val leo = leo()
+                phones["192.168.1.23"] = ana
+                phones["192.168.1.77"] = leo
+                cloud.mgdl = 207
+                LogicProcess(dir, "--juggluco", phones.argument, "--llu", cloud.url).use { p ->
+                    p.reads("192.168.1.23", ana)
+                    assertNull(p.ask { SignIn(it, "libreLinkUp", "leo@example.com", "right") })
+                    assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
+                    p.until("Leo's from the cloud") { shown() == 207 }
+                    val anas = p.sources().kept.single().id
+                    assertNull(p.site("192.168.1.77"))
+                    assertEquals("192.168.1.77", p.lan().waits?.id)
+                    assertNull(p.patient("192.168.1.77", true))
+                    assertNull(p.choose())
+                    p.until("Leo's phone") { lan().reads == "LEO1" && shown() in leo.values() }
+                    assertEquals("only hers is apart", listOf(anas), p.sources().kept.map { it.id })
+                    assertTrue("${p.values()}", p.values().all { it in leo.values() || it == 207 })
+                    // and her phone is still hers alone
+                    assertNull(p.site("192.168.1.23"))
+                    assertEquals("192.168.1.23", p.lan().waits?.id)
+                    assertNull(p.patient("192.168.1.23", false))
+                    p.until("Ana's") { shown() in ana.values() }
+                    p.until("only Ana's") { values() == ana.values() }
+                }
+            }
+        }
+
+    /** The secret typed for a phone that waits goes to it alone: hers is read on with her own. */
+    @Test fun theSecretOfAPhoneThatWaits() =
+        home("192.168.1.23", "192.168.1.77") { phones ->
+            val ana = ana(SECRET)
+            val leo = Phone(*leo().sensors.toTypedArray(), secret = HIS)
+            phones["192.168.1.23"] = ana
+            phones["192.168.1.77"] = leo
+            process(phones).use { p ->
+                p.ready()
+                assertNull(p.site("192.168.1.23", SECRET))
+                assertNull(p.choose())
+                p.until("a value") { shown() in ana.values() }
+                assertNull(p.site("192.168.1.77", HIS))
+                assertEquals("192.168.1.77", p.lan().waits?.id)
+                assertNowhere(HIS)
+                assertNull(p.ask(20) { Awake(it, online = true) })
+                p.reads(100, ana)
+                assertEquals("live", p.lan().state)
+            }
+            process(phones).use { p ->
+                p.ready()
+                assertNull(p.patient("192.168.1.77", true))
+                p.until("his", 90) { shown() in leo.values() }
+                assertTrue(p.lan().token)
+            }
+            assertEquals(setOf(null, JugglucoSecret.header(SECRET)), phones.at("192.168.1.23").asked.map { it.secret }.toSet())
+            assertEquals(setOf(null, JugglucoSecret.header(HIS)), phones.at("192.168.1.77").asked.map { it.secret }.toSet())
+            assertNowhere(HIS)
+        }
+
+    /** A Juggluco that names no sensor can't be told from any other: it waits, is known by its readings once somebody said whose it is, and the next one waits too. */
+    @Test fun aPhoneThatNamesNoSensor() =
+        home("192.168.1.23", "192.168.1.77") { phones ->
+            val ana = ana()
+            val leo = Phone(*leo().sensors.toTypedArray(), names = false)
+            phones["192.168.1.23"] = ana
+            process(phones).use { p ->
+                p.reads("192.168.1.23", ana)
+                phones["192.168.1.23"] = null
+                phones["192.168.1.77"] = leo
+                p.until("asked about", 120) { lan().waits?.id == "192.168.1.77" }
+                assertNull(p.patient(null, null))
+                assertEquals(true, p.lan().waits?.declined)
+                assertTrue("${p.values()}", p.values().all { it in ana.values() })
+                assertTrue("his was read", leo.asked.none { "/x/live" in it.path })
+                assertNull(p.patient("192.168.1.77", false))
+                p.until("Leo's") { shown() in leo.values() && lan().reads == "192.168.1.77" }
+                assertEquals(1, p.sources().kept.size)
+            }
+            process(phones).use { p ->
+                p.ready()
+                p.until("live") { lan().state == "live" }
+                assertNull("known by its readings", p.lan().waits)
+                val mia = Phone(Worn("MIA1", now() - 4 * DAY, 160, second = 40), names = false)
+                phones["192.168.1.77"] = null
+                phones["192.168.1.23"] = mia
+                p.until("asked about hers", 120) { lan().waits?.id == "192.168.1.23" }
+                assertEquals("192.168.1.77", p.lan().account)
+                assertTrue("${p.values()}", p.values().all { it in leo.values() })
+                assertTrue("hers was read", mia.asked.none { "/x/live" in it.path })
+            }
+        }
+
+    /** One stamped later than now doesn't make an old phone live. */
+    @Test fun aReadingFromLaterThanNow() =
+        home("192.168.1.23") { phones ->
+            val ana = ana().apply { until = now() - 20 * 60 }
+            ana.ahead = now() + 3_600 to 115
+            phones["192.168.1.23"] = ana
+            process(phones).use { p ->
+                p.ready()
+                assertNull(p.site("192.168.1.23"))
+                assertEquals("noNewReadings", p.lan().state)
+                assertTrue(p.lan().last!! <= now() - 20 * 60)
+                assertNull(p.choose())
+                p.until("read") { rows().isNotEmpty() && ana.asked.any { "/x/live" in it.path } }
+                Thread.sleep(3_000)
+                assertEquals("noNewReadings", p.lan().state)
+                assertTrue(p.lan().last!! <= now() - 20 * 60)
             }
         }
 
@@ -448,5 +587,6 @@ class OnThisNetworkTest {
 
     private companion object {
         const val SECRET = "made-up-S3CRET"
+        const val HIS = "made-up-0THER"
     }
 }

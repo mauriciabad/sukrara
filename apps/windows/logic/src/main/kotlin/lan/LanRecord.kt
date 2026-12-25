@@ -4,6 +4,8 @@
 package app.mauri.sukrara.sensor.juggluco.lan
 
 import app.mauri.sukrara.core.data.history.FillMemory
+import app.mauri.sukrara.core.model.storage.SecretUnreadableException
+import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.sensor.juggluco.JugglucoTurns
 import kotlinx.coroutines.NonCancellable
@@ -39,7 +41,23 @@ data class LanPerson(
     val fill: FillMemory = FillMemory(),
     /** The days this computer was away that are still to be read; null = none. */
     val missed: LanMissed? = null,
-)
+    /** The phone read last names no sensor: it is known only by its readings, once they are here ([seenS] is 0 until then). */
+    val unnamed: Boolean = false,
+) {
+    /** Their phone names no sensor and nothing of it is here yet: only its address says that it is theirs. */
+    val untold: Boolean get() = unnamed && seenS == 0L
+
+    /** The person said that the phone with [found] is theirs. One that names none is so when it is read, whoever's sensors were read before. */
+    fun joined(found: Set<String>) = copy(sensors = sensors + found, unnamed = found.isEmpty(), seenS = if (found.isEmpty()) 0 else seenS)
+
+    /** The person said that the phone with [found] is somebody else's. */
+    fun parted(found: Set<String>) =
+        copy(
+            sensors = sensors - found,
+            turns = if (turns.serial in found) JugglucoTurns() else turns,
+            reads = if (reads in found) "" else reads,
+        )
+}
 
 /** What is missing between two moments (epoch s): read from [toS] back to [fromS]. */
 @Serializable
@@ -53,7 +71,12 @@ data class LanMissed(
 data class LanStranger(
     val address: String,
     val sensors: Set<String>,
-)
+    /** The person chose it: only they end its question, never whoever is read answering again. */
+    val chosen: Boolean = false,
+) {
+    /** What a *Cancel* about it is remembered by: one that names no sensor has only its address. */
+    val names: Set<String> get() = sensors.ifEmpty { setOf(address) }
+}
 
 /** What is kept of the phones with Juggluco on this network. */
 @Serializable
@@ -66,17 +89,42 @@ data class LanRecord(
     val waits: LanStranger? = null,
     /** The person chose [address] and nothing says that it is of whom is read: only their answer goes on from there, never a look. */
     val picked: Boolean = false,
-    /** The sensors of a phone the person didn't want to answer about: it isn't asked about by itself again. */
+    /** The sensors ([LanStranger.names]) of a phone the person didn't want to answer about: it isn't asked about by itself again. */
     val declined: Set<String> = emptySet(),
 ) {
     val person: LanPerson get() = people[read] ?: LanPerson()
 
     /** The person said no to the one that waits. */
-    val refused: Boolean get() = waits?.sensors.orEmpty().any { it in declined }
+    val refused: Boolean get() = waits?.names.orEmpty().any { it in declined }
 
-    /** The one other person who has any of [sensors], when there is only one. */
-    fun other(sensors: Set<String>): String? =
-        people.filter { (key, p) -> key != read && p.sensors.any { it in sensors } }.keys.singleOrNull()
+    /** The one other person who has any of [sensors], when there is only one, and none of [not]. */
+    fun other(
+        sensors: Set<String>,
+        not: Set<String> = emptySet(),
+    ): String? = people.filter { (key, p) -> key != read && key !in not && p.sensors.any { it in sensors } }.keys.singleOrNull()
+
+    /**
+     * Into whose history the phone with [sensors] is read. [same]: the person said that the history that is here goes on with it, or
+     * that it is somebody else's; null = nobody was asked. [here]: the keys of whom that history is; [read] may be another's, from
+     * before another source was read. [theirs]: it is [read]'s phone.
+     */
+    fun whom(
+        sensors: Set<String>,
+        theirs: Boolean,
+        same: Boolean?,
+        here: Set<String>,
+    ): String =
+        when (same) {
+            true -> read.takeIf { it in here } ?: here.firstOrNull()
+            false -> read.takeIf { theirs && it.isNotEmpty() && it !in here } ?: other(sensors, not = here)
+            null -> read.ifEmpty { other(sensors) }
+        } ?: newKey()
+
+    /** The phone with [sensors] is none of [those]' any more: the person said so. */
+    fun parted(
+        those: Set<String>,
+        sensors: Set<String>,
+    ) = copy(people = people.mapValues { (key, p) -> if (key in those) p.parted(sensors) else p })
 
     fun with(
         key: String,
@@ -118,16 +166,44 @@ suspend fun LanPerson.whose(
     same: suspend (LanPage) -> Boolean,
 ): LanWhose? {
     if (page.sensors.any { it in sensors }) return LanWhose.Theirs(page.sensors)
-    if (page.readings.isEmpty()) return LanWhose.Unsaid
-    // a list without its sensors' names can't be told from any other, and the first one is whose it is said to be
-    if (page.sensors.isEmpty() || (sensors.isEmpty() && seenS == 0L)) return LanWhose.Theirs(page.sensors)
-    if (waits != null && waits.sensors.containsAll(page.sensors)) return LanWhose.Another(waits.sensors)
+    if (page.readings.isEmpty() && page.sensors.isEmpty()) return LanWhose.Unsaid
+    // the first one that is read is whose it is said to be
+    val first = seenS == 0L && (if (unnamed) page.sensors.isEmpty() else sensors.isEmpty())
+    if (first) return LanWhose.Theirs(page.sensors)
+    // one that names none can't be told from another that names none
+    if (waits != null && page.sensors.isNotEmpty() && waits.sensors.containsAll(page.sensors)) return LanWhose.Another(waits.sensors)
     // a new sensor: the same phone still has the one read before, at the time it was read
     val then = older(seenS + 1) ?: return null
     val all = page.sensors + then.sensors
-    // read by a Juggluco that didn't name them: its readings are the ones here
-    val theirs = all.any { it in sensors } || (sensors.isEmpty() && same(then))
+    // read by a Juggluco that didn't name them: its readings are the ones here. Whoever's sensors are known has a phone that names them
+    val theirs = all.any { it in sensors } || ((unnamed || sensors.isEmpty()) && same(then))
     return if (theirs) LanWhose.Theirs(all) else LanWhose.Another(all)
+}
+
+/**
+ * The secret typed for a phone, until that phone is the one that is read: whoever is read meanwhile keeps their own. It is kept with
+ * the phone's address and counts for no other.
+ */
+class LanTypedSecret(private val secure: SecureStore) {
+    /** [typed]: empty = it takes none; null = nothing was typed. */
+    suspend fun keep(
+        address: String,
+        typed: String?,
+    ) = if (typed == null) forget() else secure.write(NAME, "$address $typed".encodeToByteArray())
+
+    /** Null = nothing was typed for [address]. */
+    suspend fun of(address: String): String? =
+        try {
+            secure.read(NAME)?.decodeToString()?.takeIf { it.substringBefore(' ') == address }?.substringAfter(' ')
+        } catch (_: SecretUnreadableException) {
+            null // it is typed again
+        }
+
+    suspend fun forget() = secure.delete(NAME)
+
+    private companion object {
+        const val NAME = "juggluco-lan-typed"
+    }
 }
 
 /**

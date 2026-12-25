@@ -38,6 +38,8 @@ class FakePhones(
     class Phone(
         vararg worn: Worn,
         val secret: String? = null,
+        /** It names its sensors; one that doesn't has no list of them either. */
+        val names: Boolean = true,
     ) {
         val sensors = CopyOnWriteArrayList(worn.toList())
         val asked = CopyOnWriteArrayList<Asked>()
@@ -51,6 +53,9 @@ class FakePhones(
             extra[now()] = mgdl
         }
 
+        /** A reading of the newest sensor stamped later than now, and its time. */
+        @Volatile var ahead: Pair<Long, Int>? = null
+
         fun values() = sensors.flatMap { it.flat..it.flat + 6 }.toSet()
 
         /** What sensor [i] gave until now, newest first. */
@@ -59,7 +64,7 @@ class FakePhones(
             val first = (s.start + 3_600 + 59) / 60 * 60 + s.second
             val last = minOf(now(), until ?: Long.MAX_VALUE, s.end)
             val each = generateSequence(first + Math.floorDiv(last - first, 60L) * 60) { it - 60 }.takeWhile { it >= first }.map { it to s.flat + (it / 60 % 7).toInt() }.toList()
-            val more = if (i == sensors.lastIndex) extra.entries.filter { it.key <= last }.map { it.key to it.value } else emptyList()
+            val more = if (i == sensors.lastIndex) extra.entries.filter { it.key <= last }.map { it.key to it.value } + listOfNotNull(ahead) else emptyList()
             return if (more.isEmpty()) each else (more + each).distinctBy { it.first }.sortedByDescending { it.first }
         }
 
@@ -88,7 +93,8 @@ class FakePhones(
                     if (t < from || out.size >= count) return out.joinToString(",", "[", "]")
                     val start = START.format(Instant.ofEpochSecond(sensors[i].start).atOffset(ZoneOffset.UTC))
                     val said = if (status && out.isEmpty()) ""","sensor_status":"$start (1d 2h)"""" else ""
-                    out += """{"_id":"${sensors[i].serial}#${minute(i, t)}","device":"Juggluco","date":${t}000,"sgv":$v,"delta":0.000,"direction":"Flat"$said}"""
+                    val id = if (names) """"_id":"${sensors[i].serial}#${minute(i, t)}",""" else ""
+                    out += """{$id"device":"Juggluco","date":${t}000,"sgv":$v,"delta":0.000,"direction":"Flat"$said}"""
                     next = t
                 }
             }
@@ -170,7 +176,7 @@ class FakePhones(
                 val before = number("find\\[date]\\[\\\$lt]")?.div(1000) ?: Long.MAX_VALUE
                 x.say(phone.entries(number("count")!!.toInt(), number("interval") ?: 0, number("find\\[date]\\[\\\$gte]")?.div(1000) ?: 0, before))
             }
-            "/x/stream" -> x.say(phone.list(number("starttime")!!, number("endtime")!!))
+            "/x/stream" -> if (!phone.names) x.say("", 404) else x.say(phone.list(number("starttime")!!, number("endtime")!!))
             "/x/live" -> x.live(place, phone)
             else -> x.say("", 404)
         }

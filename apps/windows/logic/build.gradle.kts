@@ -107,9 +107,16 @@ val notHere =
         "**/WatchSettingsTest.kt", "**/WatchWritesTest.kt",
     )
 
+/** `-Prelease`: the real servers (`src/release`) in the place of a test build's made-up ones (TestServers.kt). */
+val release = providers.gradleProperty("release").isPresent
+
 kotlin {
     jvmToolchain(21)
     sourceSets.main {
+        if (release) {
+            kotlin.srcDirs("src/release/kotlin")
+            kotlin.exclude("TestServers.kt")
+        }
         kotlin.srcDirs(listOf("core/model", "core/alerts", "core/protocol", "core/data", "core/graph", "share").map(::module))
         kotlin.srcDirs("src/graphics/kotlin", names)
         kotlin.exclude(left)

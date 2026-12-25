@@ -25,15 +25,19 @@ import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.ProtocolException
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
 import java.time.Instant
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The rules of the plain http in the home network, and whose phone it is (docs/67 "Juggluco on this network"). */
 class LanRulesTest {
@@ -116,6 +120,15 @@ class LanRulesTest {
             }
             assertEquals("asked", 0, phones.at("192.168.1.23").asked.size)
         }
+
+    /** Without an address a test build has no home network at all; only what the release build is made with (`src/release`) asks for the real one. */
+    @Test fun onlyAReleaseHasTheRealHome() {
+        val home = TestServers(emptyArray()).home
+        assertEquals(emptyList<LanNetwork>(), home.networks())
+        assertNull(home.way(address("192.168.1.23")))
+        assertSame(HomeNetwork.Real, RealServers.home)
+        assertNull(RealServers.libreLinkUp)
+    }
 
     private fun home(phones: FakePhones) = TestServers(arrayOf("--juggluco", phones.argument)).home
 
@@ -209,6 +222,77 @@ class LanRulesTest {
             }
         }
 
+    /** What a page or the live stream sends without an end, much at once or a little for good, takes neither the memory nor the reader. */
+    @Test fun aReadersQuestionHasAnEnd() =
+        FakePhones("192.168.1.23").use { phones ->
+            val http = LanHttp(home(phones), longest = 3_000)
+            val reader = http.client.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
+
+            fun ask(path: String): Pair<IOException?, Long> {
+                val began = System.nanoTime()
+                val how =
+                    try {
+                        reader.newCall(Request.Builder().url("http://192.168.1.23:17580$path").build()).execute().use { it.body?.source()?.readUtf8Line() }
+                        null
+                    } catch (e: IOException) {
+                        e
+                    }
+                return how to (System.nanoTime() - began) / 1_000_000
+            }
+            phones.at("192.168.1.23").other = { x ->
+                x.sendResponseHeaders(200, 0)
+                val much = ByteArray(1 shl 16) { 'x'.code.toByte() }
+                repeat(200) { x.responseBody.write(much) }
+            }
+            for (path in listOf("/x/live", "/api/v1/entries.json?count=10")) {
+                val (how, _) = ask(path)
+                assertTrue("$path: $how", how is ProtocolException)
+            }
+            phones.at("192.168.1.23").other = { x ->
+                x.sendResponseHeaders(200, 0)
+                while (true) {
+                    x.responseBody.write('['.code)
+                    x.responseBody.flush()
+                    Thread.sleep(50)
+                }
+            }
+            for (path in listOf("/api/v1/entries.json?count=10", "/x/stream?starttime=0&endtime=1", "/sgv.json?count=1")) {
+                val (how, ms) = ask(path)
+                assertTrue("$path: $how after $ms ms", how != null && ms < 10_000)
+            }
+        }
+
+    /** A reading stamped later than now isn't the newest, and still names its sensor. */
+    @Test fun aReadingFromLaterThanNow() =
+        FakePhones("192.168.1.23").use { phones ->
+            phones["192.168.1.23"] = ana().apply { ahead = FakePhones.now() + 3_600 to 115 }
+            val page = runBlocking { LanHttp(home(phones)).newest(address("192.168.1.23"), null) }!!
+            assertTrue("${page.newest}", page.newest!! <= Instant.now())
+            assertEquals(setOf("ANA1") to "ANA1", page.sensors to page.last)
+        }
+
+    /** docs/67: 64 at a time, each once. */
+    @Test fun sixtyFourAtATime() =
+        FakePhones("192.168.1.1").use { phones ->
+            val asked = AtomicInteger()
+            val now = AtomicInteger()
+            val most = AtomicInteger()
+            phones.at("192.168.1.1").other = { x ->
+                asked.incrementAndGet()
+                val n = now.incrementAndGet()
+                most.updateAndGet { maxOf(it, n) }
+                Thread.sleep(200)
+                now.decrementAndGet()
+                with(FakePhones) { x.say("") }
+            }
+            val here = phones.argument.substringAfter('=')
+            val all = (1..200).map { "192.168.1.$it" }
+            val http = LanHttp(TestServers(arrayOf("--juggluco", all.joinToString(",") { "$it=$here" })).home)
+            runBlocking { http.sweep(all.map(::address)) { at, _ -> error("$at is something else") } }
+            assertEquals(200, asked.get())
+            assertTrue("${most.get()} at a time", most.get() in 33..64)
+        }
+
     // endregion
     // region whose it is
 
@@ -238,7 +322,8 @@ class LanRulesTest {
         // it didn't say what it had then: nobody is asked for want of an answer
         assertNull(ana.of(page("LEO1"), older = null))
         assertEquals(LanWhose.Unsaid, ana.of(page()))
-        assertEquals("one without names can't be told from any other", LanWhose.Theirs(emptySet()), ana.of(page("")))
+        assertEquals("one without names can't be told from any other", LanWhose.Another(emptySet()), ana.of(page("")))
+        assertEquals("whatever it reads", LanWhose.Another(emptySet()), ana.of(page(""), same = true))
         // the one that is known to be another's isn't asked for its weeks again
         val leo = LanStranger("192.168.1.77", setOf("LEO1", "LEO0"))
         assertEquals(LanWhose.Another(leo.sensors), ana.of(page("LEO1"), older = null, waits = leo))
@@ -248,6 +333,46 @@ class LanRulesTest {
         // read by a Juggluco that named none: by its readings
         assertEquals(LanWhose.Theirs(setOf("ANA1")), LanPerson(seenS = now).of(page("ANA1"), same = true))
         assertEquals(LanWhose.Another(setOf("ANA1")), LanPerson(seenS = now).of(page("ANA1")))
+    }
+
+    /** Hers names no sensor: the first one chosen is hers, and from then on the one that has the readings that are here. */
+    @Test fun onesThatNameNoSensor() {
+        assertEquals("the first one", LanWhose.Theirs(emptySet()), LanPerson().of(page(""), older = null))
+        val ana = LanPerson(seenS = now, unnamed = true)
+        assertEquals(LanWhose.Theirs(emptySet()), ana.of(page(""), same = true))
+        assertEquals(LanWhose.Another(emptySet()), ana.of(page("")))
+        assertNull("it didn't say", ana.of(page(""), older = null, same = true))
+        assertEquals("it has learnt to name them", LanWhose.Theirs(setOf("ANA1")), ana.of(page("ANA1"), same = true))
+        // another one that names none waits: that says nothing of this one
+        val leo = LanStranger("192.168.1.77", emptySet())
+        assertEquals(LanWhose.Theirs(emptySet()), ana.of(page(""), waits = leo, same = true))
+        assertEquals(setOf("192.168.1.77"), leo.names)
+        // said to be hers, whose sensors were read before
+        val said = LanPerson(setOf("ANA1"), seenS = now).joined(emptySet())
+        assertTrue(said.untold)
+        assertEquals(LanWhose.Theirs(emptySet()), said.of(page("")))
+        assertEquals("not whoever else has the address by then", LanWhose.Another(setOf("LEO1")), said.of(page("LEO1")))
+        assertEquals(LanWhose.Theirs(setOf("ANA1")), said.of(page("ANA1")))
+        assertEquals(LanWhose.Another(emptySet()), said.copy(seenS = now).of(page("")))
+    }
+
+    /** What the person says is said of the history that is here, whoever Juggluco read last. */
+    @Test fun intoWhoseHistory() {
+        val r = LanRecord(read = "a", people = mapOf("a" to LanPerson(setOf("ANA1")), "l" to LanPerson(setOf("LEO1"))))
+        val leos = setOf("LEO1")
+        val new = { key: String -> key !in r.people && key.isNotEmpty() }
+        assertEquals("a", r.whom(leos, theirs = false, same = true, here = setOf("a")))
+        assertTrue("another source's history is here", new(r.whom(leos, theirs = false, same = true, here = emptySet())))
+        assertEquals("l", r.whom(setOf("LEO2"), theirs = false, same = true, here = setOf("l")))
+        assertEquals("l", r.whom(leos, theirs = false, same = false, here = setOf("a")))
+        assertTrue("not the one it was said not to be", new(r.whom(leos, theirs = false, same = false, here = setOf("l"))))
+        assertEquals("nobody was asked", "a", r.whom(setOf("ANA1"), theirs = true, same = null, here = emptySet()))
+        assertEquals("beside another source's", "a", r.whom(setOf("ANA1"), theirs = true, same = false, here = emptySet()))
+        // a wrong *the same person* is taken back, though its sensor is known by now
+        val wrong = r.with("a") { it.joined(leos).copy(reads = "LEO1") }
+        assertEquals("l", wrong.whom(leos, theirs = true, same = false, here = setOf("a")))
+        assertEquals(LanPerson(setOf("ANA1")), wrong.parted(setOf("a"), leos).people["a"])
+        assertEquals(leos, wrong.parted(setOf("a"), leos).people["l"]?.sensors)
     }
 
     @Test fun theOtherPerson() {

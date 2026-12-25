@@ -7,7 +7,7 @@ set -u
 py=$(command -v python3 || command -v python)
 logic=apps/windows/logic
 {
-  cat $logic/compile.log $logic/test.log 2>/dev/null | grep -E '^e: |went wrong|Unresolved|Execution failed' | sort -u
+  cat $logic/compile.log $logic/test.log $logic/release.log 2>/dev/null | grep -E '^e: |went wrong|Unresolved|Execution failed' | sort -u
   PYTHONUTF8=1 "$py" .github/probe/summary.py $logic/build/test-results 1500 2>/dev/null | grep -A6 -E '^FAILED'
 } | sed "s|file://${GITHUB_WORKSPACE:-}/||g" | head -c 24000 > said.txt
 [ -s said.txt ] || tail -c 3000 $logic/compile.log > said.txt 2>/dev/null

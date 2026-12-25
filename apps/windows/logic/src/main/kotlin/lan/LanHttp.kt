@@ -21,6 +21,12 @@ import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.AsyncTimeout
+import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.buffer
 import java.io.IOException
 import java.net.ConnectException
 import java.net.Inet4Address
@@ -31,6 +37,7 @@ import java.net.Proxy
 import java.net.Socket
 import java.net.SocketAddress
 import java.net.UnknownHostException
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
@@ -54,13 +61,16 @@ class LanAsked(
     val secret: String? = null,
 )
 
-/** Readings of a phone, and those of them whose sensor it names. */
+/** Readings of a phone that aren't from later than now, and all those whose sensor it names. */
 class LanPage(
     val readings: List<Reading>,
     val named: List<JugglucoEntry>,
 ) {
     val sensors: Set<String> = named.mapTo(LinkedHashSet()) { it.serial }
     val newest: Instant? = readings.maxOfOrNull { it.t }
+
+    /** The sensor of the newest reading that has one. */
+    val last: String? get() = named.filter { e -> newest != null && e.reading.t <= newest }.maxByOrNull { it.reading.t }?.serial
 }
 
 /**
@@ -70,6 +80,9 @@ class LanPage(
  */
 class LanHttp(
     private val home: HomeNetwork,
+    private val now: () -> Instant = Instant::now,
+    /** The longest a question may take, whatever it is given meanwhile (ms). The live stream has no end: a silent one is given up by its reader. */
+    private val longest: Long = 90_000,
 ) {
     private val sockets =
         object : SocketFactory() {
@@ -99,23 +112,54 @@ class LanHttp(
 
     private fun nowhere(): Nothing = throw ConnectException("not in the home network")
 
-    /** The same rule before anything is sent, and an end to an answer that has none: it would fill this process' memory. */
+    /** The same rule before anything is sent, and an end to an answer that has none: it would fill this process' memory, or hold it up for good. */
     private val guard =
         Interceptor { chain ->
             val url = chain.request().url
             if (url.isHttps || LanAddress.of("${url.host}:${url.port}") == null) nowhere()
-            val response = chain.proceed(chain.request())
+            if (url.encodedPath == LIVE) {
+                val response = chain.proceed(chain.request())
+                val body = response.body ?: return@Interceptor response
+                // days of it; its reader connects again then
+                return@Interceptor response.newBuilder().body(upTo(LONG, body.source()).asResponseBody(body.contentType())).build()
+            }
             val most = if (url.encodedPath == STATUS) SHORT else LONG
-            if (url.encodedPath != "/x/live") {
+            val clock =
+                object : AsyncTimeout() {
+                    override fun timedOut() = chain.call().cancel()
+                }
+            clock.timeout(longest, TimeUnit.MILLISECONDS)
+            clock.enter()
+            try {
+                val response = chain.proceed(chain.request())
                 try {
-                    if (response.body?.source()?.request(most + 1) == true) throw ProtocolException("more than Juggluco says")
+                    if (response.body?.source()?.request(most + 1) == true) throw ProtocolException(MORE)
                 } catch (e: IOException) {
                     response.close()
                     throw e
                 }
+                response
+            } finally {
+                clock.exit()
             }
-            response
         }
+
+    /** [from], and an error after [most] bytes of it. */
+    private fun upTo(
+        most: Long,
+        from: BufferedSource,
+    ): BufferedSource =
+        object : ForwardingSource(from) {
+            private var had = 0L
+
+            override fun read(
+                sink: Buffer,
+                byteCount: Long,
+            ): Long {
+                if (had > most) throw ProtocolException(MORE)
+                return super.read(sink, byteCount).also { had += it }
+            }
+        }.buffer()
 
     private val noNames =
         object : Dns {
@@ -234,15 +278,22 @@ class LanHttp(
     ): LanPage? {
         val (code, text) = get(to, path, secret, PAGE_MS) ?: return null
         if (code != 200) return null
-        return read { JugglucoSource.parseHistory(text).let { (readings, named) -> LanPage(readings, named) } }
+        // one from later than now would say for hours that it is new
+        val latest = now() + AHEAD
+        return read { JugglucoSource.parseHistory(text).let { (readings, named) -> LanPage(readings.filter { it.t <= latest }, named) } }
     }
 
     companion object {
         private const val STATUS = "/api/v1/status.json"
+        private const val LIVE = "/x/live"
 
-        /** The most an answer may have (bytes): the status, and a page of readings. */
+        /** A reading stamped a little ahead (this computer's clock behind) still counts, as for the hub. */
+        val AHEAD: Duration = Duration.ofMinutes(5)
+
+        /** The most an answer may have (bytes): the status, and a page of readings or what comes live. */
         private const val SHORT = 64 * 1024L
         private const val LONG = 4 * 1024 * 1024L
+        private const val MORE = "more than Juggluco says"
 
         /** How long each question may take. */
         private const val ASK_MS = 5_000L
