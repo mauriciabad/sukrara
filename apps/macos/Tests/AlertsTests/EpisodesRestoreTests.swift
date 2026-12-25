@@ -115,20 +115,22 @@ import Testing
         #expect(clears(over) && seen(late.handle(.tick, at: minute(20))).isEmpty)
     }
 
-    /// A No data that was up is up again, however long Sukrara was closed and however short its repeat, until a reading comes.
-    @Test(arguments: [0, 60]) func aNoDataThatWasUpStaysUntilAReading(_ repeatMin: Int) {
+    /// The readings of minutes 60 to 120 come only as Sukrara is back at 600: by then nothing has come for eight hours again, and
+    /// a second failure must ring, also without repeats.
+    @Test(arguments: [0, 60]) func aNoDataRingsAgainWhenReadingsHadComeAndStoppedMeanwhile(_ repeatMin: Int) {
         var s = AlertSettings()
         s[.noData].repeatMin = repeatMin
         var before = AlertEngine(context: AlertContext(settings: s))
         _ = before.handle(.reading(GlucoseSample(at: minute(0), mgdl: 110, rate: 0)), at: minute(0))
         #expect(fired(before.handle(.tick, at: minute(20))).map(\.kind) == [.noData])
-        var (e, effects) = AlertEngine.restore(before.snapshot, context: AlertContext(settings: s), at: minute(200))
-        #expect(seen(effects).count == 1 && e.showing(.noData) != nil)
-        guard case .resume? = effects.first else {
-            Issue.record("\(effects)")
-            return
+        var (e, effects) = AlertEngine.restore(before.snapshot, context: AlertContext(settings: s), at: minute(600))
+        #expect(effects.contains { if case .clear = $0 { true } else { false } } && e.showing(.noData) == nil)
+        effects = []
+        for m in stride(from: 60, through: 120, by: 5) {
+            effects += e.handle(.reading(GlucoseSample(at: minute(m), mgdl: 111, rate: 0)), at: minute(600))
         }
-        effects = e.handle(.reading(GlucoseSample(at: minute(201), mgdl: 112, rate: 0)), at: minute(201))
+        #expect(fired(effects).map(\.kind) == [.noData])
+        effects = e.handle(.reading(GlucoseSample(at: minute(601), mgdl: 112, rate: 0)), at: minute(601))
         #expect(fired(effects).isEmpty && e.showing(.noData) == nil)
     }
 

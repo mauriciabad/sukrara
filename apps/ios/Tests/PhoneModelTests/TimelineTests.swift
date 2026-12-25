@@ -63,6 +63,12 @@ import Testing
 
     /// What iOS rings of what it was given before (`AlertController.plansAhead`), where the timeline has it otherwise.
     private static let iOSRings: [String: [String]] = [
+        // started again, it asks its source before it says that nothing comes (SPEC §1 "A source that must be asked")
+        "A No data without repeats, the app gone for over five minutes: it rings once more, as readings may have come and stopped again":
+            [
+                "minute 40: expected [clear no_data, No glucose data], got [clear no_data]",
+                "minute 42: expected [nothing], got [No glucose data]",
+            ],
         // Mute all ends with Sukrara gone: iOS rings the low at that minute, not only as Sukrara is back
         "Mute all ended while the app was closed, and again and again it ends: the low it held back rings once, then at its repeat":
             [

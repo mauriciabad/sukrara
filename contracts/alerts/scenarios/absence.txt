@@ -33,8 +33,8 @@ settings low.repeat=0
 15  glucose 90                      => clear low
 16
 
-scenario A No data that was up is there again without sound, and goes with the first glucose
-settings no_data.repeat=0
+scenario A No data that was up is there again without sound within its repeat, and goes with the first glucose
+settings no_data.repeat=30
  0  glucose 120
  1  sensor off
 20                                  => No glucose data
@@ -42,6 +42,16 @@ settings no_data.repeat=0
 40  restart                         => resume no_data
 45  sensor on                       => clear no_data
 46
+
+scenario A No data without repeats, the app gone for over five minutes: it rings once more, as readings may have come and stopped again
+settings no_data.repeat=0
+ 0  glucose 120
+ 1  sensor off
+20                                  => No glucose data
+22  closed
+40  restart                         => clear no_data; No glucose data
+60  sensor on                       => clear no_data
+61
 
 scenario Mute all ended while the app was closed, and again and again it ends: the low it held back rings once, then at its repeat
 settings low.repeat=30

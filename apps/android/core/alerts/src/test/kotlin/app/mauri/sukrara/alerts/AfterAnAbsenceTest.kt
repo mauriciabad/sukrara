@@ -52,10 +52,10 @@ class AfterAnAbsenceTest {
             machine = make()
             return rang(machine.start(saved, last, null, t, t))
         }
-
-        private fun rang(effects: List<AlertEffect>) =
-            effects.filterIsInstance<AlertEffect.Fire>().filterNot { it.silent }.map { it.firing.kind }
     }
+
+    private fun rang(effects: List<AlertEffect>) =
+        effects.filterIsInstance<AlertEffect.Fire>().filterNot { it.silent }.map { it.firing.kind }
 
     @Test fun `it rings as Sukrara is back, once, also when that ends every few seconds`() {
         for (role in AlertRole.entries) {
@@ -81,6 +81,24 @@ class AfterAnAbsenceTest {
             assertEquals("$role", emptyList<AlertKind>(), phone.starts(at(17)))
             assertEquals("$role", emptyList<AlertKind>(), phone.hears(95, 19))
             assertEquals("$role", emptyList<AlertKind>(), phone.starts(at(20)))
+        }
+    }
+
+    /** The readings of minutes 60 to 120 come only as Sukrara is back at 600: by then nothing has come for eight hours again. */
+    @Test fun `a no data without repeats rings again when readings had come and stopped meanwhile`() {
+        val once = AlertSettings().let { s -> s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(repeatMin = 0)) }
+        for (role in AlertRole.entries) {
+            val before = AlertMachine(role, once, newId = { "first" }, zone = { ZoneOffset.UTC })
+            before.start(null, null, null, at(0), at(0))
+            before.handle(AlertInput.Reading(AlertReading(at(0), 110)), at(0), at(0))
+            assertEquals("$role", listOf(AlertKind.NO_DATA), rang(before.handle(AlertInput.Tick, at(21), at(21))))
+            val after = AlertMachine(role, once, newId = { "second" }, zone = { ZoneOffset.UTC })
+            val saved = AlertStateCodec.decode(AlertStateCodec.encode(before.snapshot()))
+            assertEquals(
+                "$role",
+                listOf(AlertKind.NO_DATA),
+                rang(after.start(saved, AlertReading(at(120), 110), null, at(600), at(600))),
+            )
         }
     }
 }

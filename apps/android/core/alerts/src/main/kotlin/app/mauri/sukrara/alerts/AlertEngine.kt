@@ -171,10 +171,11 @@ class AlertEngine(
     )
 
     /**
-     * Back to [m]. The next [evaluate] goes on from there. An alert that was up is there again as long as it would have stayed with
-     * Sukrara running (SPEC §1 "After a start of the app"): a no data until something comes, another while its glucose can still
-     * alert, however short its repeat. The other episodes over by [now] are dropped. A Mute all that ended meanwhile keeps its end,
-     * as a side's Mute does: what it held back is due ([due]).
+     * Back to [m]. The next [evaluate] goes on from there. A level or rate alert that was up is there again as long as it would have
+     * stayed with Sukrara running, however short its repeat: while its glucose can still alert (SPEC §1 "After a start of the app").
+     * The other episodes over by [now] are dropped, a no data too: whether readings came and stopped again meanwhile nobody knows
+     * here, and a second failure must ring. A Mute all that ended meanwhile keeps its end, as a side's Mute does: what it held back is
+     * due ([due]).
      */
     fun restore(m: AlertMemory, settings: AlertSettings, now: Long): Restored {
         val s = inForce(settings, now)
@@ -188,7 +189,7 @@ class AlertEngine(
         recent = m.recent.sortedBy { it.t }
         seed(m.last)
         for ((g, e) in m.episodes) {
-            val lasts = e.shown != null && (g == AlertGroup.NO_DATA || Rules.fresh(last, now))
+            val lasts = e.shown != null && g != AlertGroup.NO_DATA && Rules.fresh(last, now)
             if (e.kind.group == g && (lasts || now - e.lastIn < hold(e, s))) episodes[g] = e.copy()
         }
         val (up, over) = m.episodes.entries.partition { it.key in episodes }

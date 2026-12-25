@@ -293,11 +293,11 @@ final class WristShade {
         case .closed: return []
         case .restart:
             closed = false
-            return try restart(now)
+            return try restart(now, monotonic)
         }
     }
 
-    private func restart(_ now: Date) throws -> [ScenarioSaw] {
+    private func restart(_ now: Date, _ monotonic: TimeInterval) throws -> [ScenarioSaw] {
         func saved<T: Codable>(_ value: T) throws -> T {
             try JSONDecoder().decode(T.self, from: try JSONEncoder().encode(value))
         }
@@ -315,6 +315,8 @@ final class WristShade {
                 AlertEngine.Snapshot.decode(engine.snapshot.encoded()), context: engine.context, at: now)
             engine = restarted
             out += effects.compactMap { saw($0, now: now) }
+            // an app that starts gives its rules what it has, and they look
+            out += engine.handle(.tick, at: now, monotonic: monotonic).compactMap { saw($0, now: now) }
             highCheck = HighCheck(try saved(highCheck.state))
             out += checks(highCheck.resume())
         }
