@@ -40,6 +40,30 @@ public static class KotlinsAlone
 
         // #382: what the unexplained-high checklist keeps moves with a clock that was set back
         "The clock set back two hours: a high that stays is asked about 90 min after the bolus all the same",
+
+        // #395: how long a followed person's alert lasts here when the word that it is over was missed (missed.txt)
+        "Their low ended while this device had no connection: the end of Mute all rings nothing",
+        "They are still low when Mute all ends: it rings, though their phone rang only once",
+        "This device sleeps past the end of Mute all: a low that lasts rings with the first glucose after",
+        "This device sleeps past the end of their low and of Mute all: nothing rings",
+        "Mute all ends without a connection: their low waits for a glucose that says it lasts",
+        "Without a Mute, their low whose end was missed goes with the first glucose back in range",
+        "A gap shorter than their repeats: their low stays up, and no ring is lost",
+        "With alerts turned off here the end of Mute all rings nothing; turned on again, a low that lasts rings",
+        "Their low ends while alerts are turned off here: turned on again, nothing rings",
+        "A low of theirs that came while alerts were turned off here rings when they are turned on",
+        "Sukrara starts again here: their low is up again without sound, and its repeats ring",
+        "Sukrara starts again here with a glucose over 15 minutes old: their low goes",
+        "Sukrara starts again here with a glucose over 15 minutes old: their low that lasts is there again once it is known",
+        "Mute all ends just after Sukrara started here, with nothing heard yet: their low that is over never rings",
+        "Mute all ends just after Sukrara started here, with nothing heard yet: their low that lasts rings once it is known",
+        "Remind as usual rings nothing of a low whose end was missed",
+        "Unmute rings nothing of a low whose end was missed",
+        "Unmute without a connection: their low waits for a glucose that says it lasts",
+        "Their low got worse while this device had no connection: the end of Mute all rings what it is now",
+        "Their fast fall ended while this device had no connection: the end of Mute all rings nothing",
+        "Insulin logged while this device had no connection: the high it quiets doesn't ring when Mute all ends",
+        "Nobody answers their very low while alerts are turned off here: turned on again, it rings as that",
     };
 
     /// <summary>The same for contracts/sources: what a Nightscout site may answer is read by the logic, and the C# of it

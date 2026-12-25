@@ -76,6 +76,11 @@ public sealed class ScenarioRun
     DateTimeOffset real;
     double offset, followerOffset;
     DateTimeOffset FollowerClock => real.AddSeconds(followerOffset);
+    // `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor does it wake for anything
+    bool offline, asleep;
+    bool Reached => !offline && !asleep;
+    // `follower alerts off|on`: its own switch, beside the wearer's
+    bool followerOn = true;
     readonly List<(TreatmentKind Kind, DateTimeOffset At, bool Deleted)> treatments = [];
     readonly Dictionary<int, List<string>> got = [];
 
@@ -290,7 +295,8 @@ public sealed class ScenarioRun
     {
         if (!sc.Mirror || sc.Own) return;
         foreach (var e in watch.Step(
-            effects, answer: answer, newest: shared.Showing(AlertGroup.Level), s.Escalation, clock)) follower.Hears(e);
+            effects, answer: answer, newest: shared.Showing(AlertGroup.Level), s.Escalation, clock))
+            if (Reached) follower.Hears(e);
     }
 
     /// <summary>A wearer's own action (never shared): <paramref name="answer"/> = it answers a very low on the wearer's
@@ -306,11 +312,32 @@ public sealed class ScenarioRun
     void Both(AlertInput input)
     {
         wearer.Do(input);
-        if (input is AlertInput.Settings || sc.Own && input is AlertInput.Sensor or AlertInput.Treatments)
+        if (input is AlertInput.Settings) FollowersOwn(FollowerRules);
+        // a treatment holds back what a mirroring one would ring too (SPEC §4)
+        else if (Reached && (sc.Mirror && input is AlertInput.Treatments || sc.Own && input is AlertInput.Sensor))
             follower.Do(input);
         if (!sc.Mirror || sc.Own) return;
         var answer = input is AlertInput.Treatments { List: var list } && watch.AnsweredBy(list);
         Share(shared.Handle(input, clock, Mono), answer);
+    }
+
+    AlertInput.Settings FollowerRules => new(s with { On = s.On && followerOn });
+
+    /// <summary>What the follower's own person or system does on it.</summary>
+    void FollowersOwn(AlertInput input)
+    {
+        if (!asleep) follower.Do(input);
+    }
+
+    void FollowerTicks()
+    {
+        if (!asleep) follower.Tick();
+    }
+
+    /// <summary>The wearer's log, which comes whole.</summary>
+    void FollowerHearsTheLog()
+    {
+        if (sc.Mirror && Reached) follower.Do(new AlertInput.Treatments(Live()));
     }
 
     static int? Minutes(string[] w, int from)
@@ -343,7 +370,7 @@ public sealed class ScenarioRun
     void PumpSend(long t)
     {
         var at = t - pumpLate * 60;
-        follower.Pump(pumpGone ? PumpAlarmsNow.NoPump : new PumpAlarmsNow(
+        if (Reached) follower.Pump(pumpGone ? PumpAlarmsNow.NoPump : new PumpAlarmsNow(
             at, PumpFresh.StaleAfterS(everyS: PumpEveryS, delayS: 0),
             [.. pumpAlarms.Where(a => a.T <= at && (a.Cleared ?? long.MaxValue) > at).Select(a => a with { Cleared = null })]));
         nextPumpEvent = pumpFlow && !pumpGone ? t + PumpEveryS : null;
@@ -569,7 +596,21 @@ public sealed class ScenarioRun
             case ("clock", _):
                 followerOffset += ClockChange(w, 2, ev);
                 follower.Now(FollowerClock, Mono);
-                follower.Tick();
+                FollowerTicks();
+                break;
+            case ("offline" or "online", _):
+                offline = w[1] == "offline";
+                FollowerHearsTheLog();
+                break;
+            case ("asleep" or "awake", _):
+                asleep = w[1] == "asleep";
+                if (!asleep) follower.Now(FollowerClock, Mono);
+                FollowerTicks();
+                FollowerHearsTheLog();
+                break;
+            case ("alerts", "on" or "off"):
+                followerOn = w[2] == "on";
+                FollowersOwn(FollowerRules);
                 break;
             // its process restarts, and its source starts again too (SPEC §8, §10)
             case ("restart", _):
@@ -584,7 +625,7 @@ public sealed class ScenarioRun
                 follower.Swipe(swiped);
                 break;
             case ("lock" or "unlock", _): followerTells.Wrist.Lock(w[1] == "lock"); break;
-            default: follower.Do(Action(w[1..], FollowerClock) ?? throw Unknown(ev)); break;
+            default: FollowersOwn(Action(w[1..], FollowerClock) ?? throw Unknown(ev)); break;
         }
     }
 
@@ -601,7 +642,7 @@ public sealed class ScenarioRun
         var read = TrendRate.Annotate(delivered, same.Use(own, pump: pump)).Last(r => r.T == stamp);
         wearer.Reads(read);
         if (sc.Mirror && !sc.Own) Share(shared.Handle(new AlertInput.Reading(new(read)), clock, Mono), answer: false);
-        follower.Reads(read with { T = read.T.AddSeconds(-offset) });
+        if (Reached) follower.Reads(read with { T = read.T.AddSeconds(-offset) });
         ownNewest = Math.Max(ownNewest, t - age * 60);
         nextReading = t + every * 60;
     }
@@ -610,7 +651,7 @@ public sealed class ScenarioRun
     {
         bool Goes((long T, double Mgdl) i) => i.T <= ownNewest || t - i.T >= ImportedHold;
         foreach (var i in imports.Where(Goes).OrderBy(i => i.T).ToList())
-            if (sc.Mirror) follower.Reads(new Reading(DateTimeOffset.FromUnixTimeSeconds(i.T), (int)i.Mgdl));
+            if (sc.Mirror && Reached) follower.Reads(new Reading(DateTimeOffset.FromUnixTimeSeconds(i.T), (int)i.Mgdl));
         imports.RemoveAll(Goes);
     }
 
@@ -629,7 +670,7 @@ public sealed class ScenarioRun
             clock = real.AddSeconds(offset);
             wearer.Now(clock, Mono);
             // the follower is another device
-            follower.Now(FollowerClock, Mono);
+            if (!asleep) follower.Now(FollowerClock, Mono);
             foreach (var ev in byTime.GetValueOrDefault(t)?.Events ?? []) Happens(ev, t);
             if (nextPumpEvent <= t) PumpSend(t);
             if (sensorOn && nextReading <= t)
@@ -639,15 +680,15 @@ public sealed class ScenarioRun
             else if (timer <= t)
             {
                 Both(new AlertInput.Tick());
-                follower.Tick();
+                FollowerTicks();
             }
             else if (followerTimer <= t)
             {
-                follower.Tick();
+                FollowerTicks();
             }
             SendImports(t);
             wearer.Settle();
-            follower.Settle();
+            if (!asleep) follower.Settle();
             wearerTells.TellWrist();
             followerTells.TellWrist();
 

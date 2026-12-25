@@ -23,7 +23,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | MiniMed as a source | 2894 lines: CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
 | Their phone and its source | 3086 lines: FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | LinkRules: keeping a history apart from the next source's, which is the logic's; FollowerState: the state itself: only what the windows read of it is there; Invite: opening an invite, which is the logic's; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
 | Readings and backfill | 582 lines: HistoryFill, Histories, KeptHistory |  |
-| Insulin pump | 1415 lines: PumpPaneSnapshots, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
+| Insulin pump | 1425 lines: PumpPaneSnapshots, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
 | Sharing over Bluetooth | 419 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
 | Juggluco on this network | 1858 lines: JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 

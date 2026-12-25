@@ -185,6 +185,10 @@ sealed class RuntimeDevice : ScenarioDevice
     readonly HashSet<PumpAlertKind> pumpOpen = [];
     bool endedOpen, checkOpen, starting;
     readonly HashSet<AlertGroup> resumed = [];
+    /// <summary>The wearer's alerts that a start took away, as nobody knew whether they last: there again without sound with the
+    /// first glucose that says so (SPEC §4), by their firing.</summary>
+    readonly Dictionary<AlertGroup, string> away = [];
+    DateTimeOffset? startedAt;
     /// <summary>What it does now is nobody's to compare.</summary>
     bool unseen;
 
@@ -281,6 +285,7 @@ sealed class RuntimeDevice : ScenarioDevice
         }
         // the same alert with another value, or without "no response" once it was answered
         else if (known) return;
+        else if (away.Remove(group, out var before) && before == firing) report.Resumed(kind);
         else if (rule.Ring(kind) == AlertRing.Silent) report.Rang(kind, treated, AlertRing.Silent);
         else report.Shown(kind, treated);
     }
@@ -289,7 +294,11 @@ sealed class RuntimeDevice : ScenarioDevice
     {
         if (Alerts.Player.Going.ContainsKey(id)) Break($"{id} is gone and still sounds");
         if (unseen) return;
-        if (groups.TryGetValue(id, out var group) && open.Remove(group, out var was)) report.Cleared(was.Kind);
+        if (groups.TryGetValue(id, out var group) && open.Remove(group, out var was))
+        {
+            if (role == ScenarioRole.Mirror && startedAt == clock.Now) away[group] = was.Firing;
+            report.Cleared(was.Kind);
+        }
         else if (pumps.TryGetValue(id, out var pump) && pumpOpen.Remove(pump)) report.PumpCleared(pump);
         else if (id == AlertNotificationIDs.SensorEndedID && endedOpen)
         {
@@ -441,6 +450,7 @@ sealed class RuntimeDevice : ScenarioDevice
     {
         // no goodbye: what counts is what was saved up to here
         starting = true;
+        startedAt = clock.Now;
         resumed.Clear();
         Alerts.Open(settings);
         // one the person closed is still the episode's alert, on the record and not on screen
