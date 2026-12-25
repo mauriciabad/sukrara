@@ -334,6 +334,7 @@ private let start = 1_800_000_000
         world.server.hole.withLock { $0 = (first + 300 * 60...first + 400 * 60, sgv) }
         world.server.pageSeconds.withLock { $0 = 3600 }
         await world.read(Self.site)
+        try await world.later(5)
         for _ in 0..<20 where try world.fill()?.whole != true { try await world.later(4 * 3600) }
         #expect(try world.fill()?.whole == true)
         #expect(try world.fill()?.failures == 0)
