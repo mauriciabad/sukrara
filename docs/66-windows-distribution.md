@@ -279,6 +279,7 @@ A PC with Windows' developer mode on, the package registered from a folder (`Add
 Sukrara's place, or show a made-up glucose beside theirs. So the trial's build has a package name, a data folder, a notification name, a `Run` value and a link scheme of its own, and theirs stays
 open the whole time. It puts no glucose on the taskbar, where theirs is; everything it shows says that it is made up; and it is silent in itself (muting the PC would mute their alarms too).
 Its logic is a test build, which asks only servers of that PC. The rest is the Store's: the manifest, the programs, the code.
+Started from a terminal of Windows' own: inside another package's app (Claude's), Windows keeps what is written to `AppData` and the registry for that app, and no Sukrara finds it.
 
 | | What | How it is seen | Wanted |
 |---|---|---|---|
