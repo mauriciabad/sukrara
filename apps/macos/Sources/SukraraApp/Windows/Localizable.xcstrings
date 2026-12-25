@@ -22997,6 +22997,22 @@
         }
       }
     },
+    "The sensor sends your glucose to Sukrara by Bluetooth." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor sends your glucose to Sukrara by Bluetooth."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor envía tu glucosa a Sukrara por Bluetooth."
+          }
+        }
+      }
+    },
     "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet." : {
       "localizations" : {
         "en" : {

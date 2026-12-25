@@ -172,7 +172,8 @@ val r = DebugReceiver()"
 case_ "Mac debugsend outside #if DEBUG fails" fail debug apps/macos/Sources/SukraraApp/Launch.swift "$HDR
 let flag = \"-debugsend\"
 func debugsend() {}"
-case_ "Mac debugsend inside #if DEBUG passes" pass "" apps/macos/Sources/SukraraApp/Launch.swift "$HDR
+# about its own check only: a new Mac file without its Windows twin is one more finding (twins)
+case_ "Mac debugsend inside #if DEBUG passes" pass debug apps/macos/Sources/SukraraApp/Launch.swift "$HDR
 #if DEBUG
     func debugsend() {}
 #else
@@ -377,7 +378,7 @@ material3 = "1.5.0"'
 if command -v swift >/dev/null 2>&1; then  # the format check needs a Swift toolchain (NOTE without one)
   case_ "unformatted Mac Swift fails" fail format apps/macos/Sources/SukraraCore/F.swift "$HDR
 let  x=1"
-  case_ "formatted Mac Swift passes" pass "" apps/macos/Sources/SukraraCore/F.swift "$HDR
+  case_ "formatted Mac Swift passes" pass format apps/macos/Sources/SukraraCore/F.swift "$HDR
 let x = 1"
 fi
 

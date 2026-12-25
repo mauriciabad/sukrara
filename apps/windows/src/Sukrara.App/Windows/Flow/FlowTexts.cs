@@ -63,6 +63,7 @@ static class FlowTexts
             "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet.",
         FlowSay.ListOther =>
             "Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet.",
+        FlowSay.ListSensor => "The sensor sends your glucose to Sukrara by Bluetooth.",
         FlowSay.ListTogetherOnline =>
             "The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them through its online account.",
         FlowSay.Nothing => "Nothing is connected yet. Choose where your glucose comes from.",

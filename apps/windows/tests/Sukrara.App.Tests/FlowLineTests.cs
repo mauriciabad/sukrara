@@ -17,8 +17,7 @@ public class FlowLineTests
 
     static IEnumerable<FlowPicture> AllMaps()
     {
-        foreach (var list in FlowList.AllCases)
-            if (list != FlowList.Sensor) yield return FlowMap.List(list);
+        foreach (var list in FlowList.AllCases) yield return FlowMap.List(list);
         FlowSource?[] sources =
         [
             null, .. FlowSource.AllCases
