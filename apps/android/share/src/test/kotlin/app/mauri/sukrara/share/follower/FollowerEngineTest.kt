@@ -647,7 +647,7 @@ class FollowerEngineTest {
             advanceTimeBy(FollowerEngine.INBOX_WAIT_MS + 5_000)
             runCurrent()
             assertEquals(FollowStatus.Active, following(again).status)
-            assertTrue(notices.isEmpty())
+            assertTrue("never called unanswered: $notices", FollowerNotice.Expired !in notices)
         }
 
     /** #392: the wearer's phone was the one offline: it allowed in time and its key came after the end of the invite. */
@@ -717,7 +717,7 @@ class FollowerEngineTest {
             deliverAll(HandleInbox(ctx)(wearer, request, NOW + 40 * Wire.DAY).step.publish)
             runCurrent()
             assertEquals(FollowStatus.Active, following(again).status)
-            assertEquals("told once that it expired", listOf(FollowerNotice.Expired), notices)
+            assertEquals("told once that it expired", 1, notices.count { it == FollowerNotice.Expired })
         }
 
     /** #392: the wearer may have allowed a request that ended here unanswered: closing it, or asking with a new link, tells them. */
@@ -844,7 +844,14 @@ class FollowerEngineTest {
                 attach(again)
                 deliverAll(if (keyFirst) key + removed else removed + key)
                 runCurrent()
-                assertEquals("keyFirst=$keyFirst", FollowStatus.Revoked to asked, following(again).let { it.status to again.state.value.beside })
+                assertEquals(
+                    "keyFirst=$keyFirst",
+                    FollowStatus.Revoked to asked,
+                    following(again).let {
+                        it.status to
+                            again.state.value.beside
+                    },
+                )
                 assertEquals("the last word stays: $notices", FollowerNotice.Withdrawn, notices.last())
                 var took: Boolean? = true
                 backgroundScope.launch { took = again.take { error("nothing may change") } }

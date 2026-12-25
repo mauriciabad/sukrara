@@ -271,7 +271,10 @@ class HomeGallery {
                     .copy(askedFollow = AskedFollowTip("Ana", "0420", Link.Answer.None, reads = false)),
             // allowed: *Follow* where the request was, and *Not now*
             "asked-follow-allowed" to
-                ui(Samples.wearer(), banner = BannerKind.AskedFollow).copy(askedFollow = AskedFollowTip("Ana", "0420", Link.Answer.Allowed)),
+                ui(
+                    Samples.wearer(),
+                    banner = BannerKind.AskedFollow,
+                ).copy(askedFollow = AskedFollowTip("Ana", "0420", Link.Answer.Allowed)),
         )
     }
 

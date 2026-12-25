@@ -65,8 +65,10 @@ class AskedFollow(
         }.distinctUntilChanged().collectLatest { now ->
             when (now) {
                 Now.Listens -> listen()
+
                 // the source was changed, and Android ended the app before the rest
                 Now.Cut -> changed(cut = true) { sources.finish().let { true } }
+
                 null -> Unit
             }
         }

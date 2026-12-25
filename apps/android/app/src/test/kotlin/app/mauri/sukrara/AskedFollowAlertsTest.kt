@@ -175,7 +175,12 @@ class AskedFollowAlertsTest {
                 listen = { awaitCancellation() },
                 upToDate = { true },
                 take = { _, change ->
-                    change(AskedBeside(Person.Theirs.id, "request")).also { if (it) follow.value = (follow.value as FollowState.Following).copy(beside = null) }
+                    change(AskedBeside(Person.Theirs.id, "request")).also {
+                        if (it) {
+                            follow.value =
+                                (follow.value as FollowState.Following).copy(beside = null)
+                        }
+                    }
                 },
                 resetMonitoring = ::reset,
                 startMonitoring = { hub.expectReadings(spec.first()!!) },

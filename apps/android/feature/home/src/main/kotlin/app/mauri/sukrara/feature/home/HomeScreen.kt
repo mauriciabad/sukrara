@@ -1685,7 +1685,8 @@ private fun banner(
                 stringResource(tip.text),
                 stringResource(if (offered) R.string.banner_asked_follow else R.string.banner_asked_action),
                 open(if (offered) HomeAction.FollowAllowed else HomeAction.OpenSource),
-                dismiss,
+                // *Not now* is that button
+                dismiss.takeUnless { offered },
                 severity,
                 secondary = dismiss?.takeIf { offered }?.let { stringResource(R.string.banner_asked_not_now) to it },
             )

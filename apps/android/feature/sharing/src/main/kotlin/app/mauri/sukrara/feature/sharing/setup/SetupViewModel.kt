@@ -272,7 +272,7 @@ class SetupViewModel(
     /** A pump chosen before this opened (`PumpSystem.id`, `none`): stored with the source picked here, not before. */
     pump: String? = null,
     /** *Follow* was tapped on home or on the notification: what it asks shows at once ([followAllowed]). */
-    follow: Boolean = false,
+    private val toFollow: Boolean = false,
 ) : ViewModel() {
     /** Walk, Finish or Visit ([Mode]); null until setup opened from home has read what is left. */
     private val mode = saved.getMutableStateFlow(MODE, if (openedOn != null) Mode.Visit.name else null)
@@ -394,7 +394,8 @@ class SetupViewModel(
                 )
             val waitingFor = waiting?.let(::specOf)?.takeIf { it != i.spec }
             // *Follow someone* belongs to a phone that reads another Sukrara, and to one that asks for it beside its source
-            val asks = waitingFor?.stream == true || i.follow.asked != null
+            // (opened from the notification that they allow it, the app just started: the request isn't read yet)
+            val asks = waitingFor?.stream == true || i.follow.asked != null || (toFollow && i.follow == FollowState.Loading)
             val steps = SetupMachine.steps(facts).let { if (asks && SetupStep.Join !in it) it + SetupStep.Join else it }
             val single = mode != Mode.Walk
             val step =
@@ -457,7 +458,7 @@ class SetupViewModel(
             viewModelScope.launch { reviewChosen(review) }
         }
         // with nothing to ask, the step has the button: one tap in the notification shade changes no source
-        if (follow) {
+        if (toFollow) {
             viewModelScope.launch {
                 m.follower.state.first { it != FollowState.Loading }
                 offered()?.takeIf { it.asks }?.let { sourceChange.value = it }

@@ -63,8 +63,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -244,7 +244,7 @@ class SetupViewModelTest {
         saved: SavedStateHandle = SavedStateHandle(),
         review: SourceSpec? = null,
         follow: Boolean = false,
-    ) = SetupViewModel(module, startAt, saved, review, follow = follow)
+    ) = SetupViewModel(module, startAt, saved, review, toFollow = follow)
 
     /** The same screen after a process death: a new view model over what the old one saved. */
     private fun SavedStateHandle.restored() = SavedStateHandle(keys().associateWith { get<Any?>(it) })
@@ -701,7 +701,12 @@ class SetupViewModelTest {
                 val vm = opened(SetupStep.Join)
                 followed.clear()
                 vm.followAllowed()
-                vm.chooseSource(vm.ui.first { it?.sourceChange?.whose != null }!!.sourceChange!!.spec)
+                vm.chooseSource(
+                    vm.ui
+                        .first { it?.sourceChange?.whose != null }!!
+                        .sourceChange!!
+                        .spec,
+                )
                 testScheduler.advanceUntilIdle()
                 assertEquals(listOf(FollowAnswer(picked, HistoryAnswer.Same, "person-1")), followed)
 
@@ -890,8 +895,6 @@ class SetupViewModelTest {
             vm.ui.launchIn(backgroundScope)
             vm.ui.first { it?.step == SetupStep.Source }
             vm.reviewSource(SourceSpec.TheirSukrara)
-            vm.ui.first { it?.sourceChange != null }
-            vm.chooseSource(SourceSpec.TheirSukrara)
             vm.ui.first { it?.step == SetupStep.Join }
             assertEquals(SourceSpec.TheirSukrara, roles.role.value)
         }

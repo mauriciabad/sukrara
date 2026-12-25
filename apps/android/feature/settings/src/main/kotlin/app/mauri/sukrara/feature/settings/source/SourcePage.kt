@@ -657,9 +657,12 @@ private fun AskedStrip(
     val (go, out) =
         when (request) {
             Link.Request.Waits -> R.string.st_source_asked_see to R.string.st_source_asked_cancel
+
             Link.Request.Compares -> R.string.st_source_asked_code to R.string.st_source_asked_cancel
+
             // *Not now* is to leave it here: it asks for nothing, and the source goes on
             Link.Request.Offered -> R.string.st_source_asked_follow to R.string.st_source_asked_cancel
+
             Link.Request.Told, Link.Request.Gone -> R.string.st_source_asked_again to R.string.st_source_asked_close
         }
     StateStrip(
