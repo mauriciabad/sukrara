@@ -128,7 +128,8 @@ class Logbook(private val logic: Logic) {
         /** The window knows no word for one that nobody took yet: it is tried again at every connection, so it is on its way. */
         private fun howFar(d: TreatmentDelivery) =
             when (d) {
-                TreatmentDelivery.Pending, TreatmentDelivery.Failed -> "sending"
+                TreatmentDelivery.Pending -> "sending"
+                TreatmentDelivery.Failed -> "failed"
                 TreatmentDelivery.Delivered -> "sent"
                 TreatmentDelivery.Local -> "accepted"
             }
