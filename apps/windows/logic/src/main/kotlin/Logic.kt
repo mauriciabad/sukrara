@@ -328,6 +328,7 @@ class Logic(
     /** The treatments: the followed person's log, or this PC's own. */
     val logbook: Logbook by lazy { Logbook(this) }
 
+    /** Held while a history opens, from the look at whose it is on: what is stored or said of the one before comes before that, or not at all. */
     private val still = Mutex()
 
     /**
@@ -341,6 +342,12 @@ class Logic(
         withTimeoutOrNull(SENT_MS) { changing.first { it == 0 } } ?: return "changed"
         return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
     }
+
+    /** Runs [change], what the person said of whose the history here is, while that one is still here ([holds]); false = another is by now. */
+    suspend fun whileItHolds(
+        holds: () -> Boolean,
+        change: suspend () -> Unit,
+    ): Boolean = still.withLock { holds().also { if (it) change() } }
 
     val presenter =
         WindowPresenter(send, ::because, { clock.now().epochSecond }) { ring, heard, how ->
@@ -378,8 +385,8 @@ class Logic(
         spec.flatMapLatest { s ->
             when (s?.kind) {
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
-                SourceKind.Nightscout -> sites.answeredAt
-                SourceKind.DexcomShare -> dexcomAccount.answeredAt
+                SourceKind.Nightscout -> sites.calls.answeredAt
+                SourceKind.DexcomShare -> dexcomAccount.calls.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -525,7 +532,10 @@ class Logic(
                 theirs.value = false
                 heard.value = false
                 here.value = null
-                withContext(NonCancellable) { settle(spec, whom) }
+                withContext(NonCancellable) { still.withLock { settle(spec, whom) } }
+                // what another site or account answered says nothing of this one
+                sites.calls.reads(whom?.key)
+                dexcomAccount.calls.reads(whom?.key)
                 settled.value = n
                 // more is asked already: it begins again right away
                 if (asking.value != n) return@collectLatest
@@ -638,7 +648,7 @@ class Logic(
 
     /**
      * The history that [to] says is opened in the place of this one. What is known here of the one before goes first from every
-     * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one.
+     * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one. [still] is held.
      */
     private suspend fun open(to: HistoryIndex) {
         val before = people.now().now
@@ -647,16 +657,16 @@ class Logic(
         histories.value = null
         var changed = false
         try {
-            still.withLock {
-                pumpHub.another {
-                    closing = data.anotherHistory {
-                        people.open(to)
-                        changed = true
-                    }
+            pumpHub.another {
+                closing = data.anotherHistory {
+                    people.open(to)
+                    changed = true
                 }
             }
             source.update { it.anotherShown() }
             alerts.reset()
+            sites.calls.forget()
+            dexcomAccount.calls.forget()
             hub.resetMonitoring()
             shown()
             if (empty) {
@@ -823,18 +833,20 @@ class Logic(
         return { before ->
             val here = people.now().current
             val was = index.all.firstOrNull { it.id == here.id }
+            // nobody was in it before
+            val begun = was?.untaken != false
             val read = source.data.first().spec?.kind == kind && (here.id != index.now || here.people != was?.people)
             if (read) {
                 // what was here before is here again, and what began with them goes
                 asked {
                     people.update { i ->
                         // what is about to go is nobody's from here on: the same person signed in again begins anew
-                        val gone = if (was?.people.isNullOrEmpty()) i.with(i.current.copy(people = emptySet())) else i
+                        val gone = if (begun) i.with(i.current.copy(people = emptySet())) else i
                         gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
                     }
                     before()
                 }
-                if (was?.people.isNullOrEmpty()) scope.keep("a history nobody read") { deleteKept(here.id) }
+                if (begun) scope.keep("a history nobody read") { deleteKept(here.id) }
             }
             read
         }

@@ -31,7 +31,10 @@ data class History(
     val at: Long? = null,
     /** The last reading of the source before the one in use, for the same person (`HistoryFence`); 0 = none. */
     val fenceS: Long = 0,
-)
+) {
+    /** Nobody was read into it yet: it is for whoever is next. One that was somebody's stays theirs, also once nobody knows whose it is. */
+    val untaken get() = people.isEmpty() && at == null
+}
 
 /** What the person said of the next one [kind] reads, until it is known who that is. [same]: null = nobody was asked. [back] = to this history. */
 @Serializable
@@ -112,8 +115,8 @@ class Histories(
 
     /**
      * What is to be done before source [kind] is read: [whom] it reads, null = nobody yet. The answer that waits ([HistoryIndex.said])
-     * counts once: *the same person* joins them to the history that is here, *someone else* parts them from it. Without one they go
-     * where they were before, else beside what is here.
+     * counts once: *the same person* joins them to the history that is here, *someone else* parts them from it, also when it was read
+     * through the same account or site. Without one they go where they were before, else beside what is here.
      */
     suspend fun next(
         kind: SourceKind,
@@ -135,7 +138,7 @@ class Histories(
             if (whom != null) save(i.copy(all = i.all.map { it.copy(people = it.people - whom.key) }, said = null).with(here.readBy(whom)))
             return Settle.Stay
         }
-        val parted = said?.same == false && (whom == null || here.kind != kind.id)
+        val parted = said?.same == false
         val all = if (parted && whom != null && whom.key in here.people) i.with(here.copy(people = here.people - whom.key)) else i
         val theirs = whom?.let { w -> all.all.firstOrNull { w.key in it.people } }
         return when {
@@ -144,7 +147,7 @@ class Histories(
             theirs != null -> Settle.Open(all.copy(said = null).with(theirs.readBy(whom)).copy(now = theirs.id))
 
             // nobody's yet: what this PC logged while the source had no one to read is about who it reads now
-            here.people.isEmpty() && (here.kind == null || here.kind == kind.id) -> {
+            here.untaken && (whom == null || !parted) && (here.kind == null || here.kind == kind.id) -> {
                 Settle.Stay.also { save(i.copy(said = null).with(if (whom != null) here.readBy(whom) else here.copy(kind = kind.id))) }
             }
 

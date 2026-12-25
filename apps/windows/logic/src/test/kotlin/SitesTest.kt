@@ -15,6 +15,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -273,6 +274,124 @@ class SitesTest {
                 p.sees<Treatments>("what the site has") { it.amounts() == listOf(33.0) }
                 Thread.sleep(3_000)
                 assertEquals(listOf(33.0), b.amounts("carbs"))
+            }
+        }
+
+    /**
+     * The same site, and it is somebody else's: said after a sign-out, while it is read, and in a process that ends as it changes. Nothing
+     * of theirs stands in the history before, and nothing of that one beside theirs.
+     */
+    @Test fun theSameSiteOfSomeoneElse() =
+        FakeNightscout().use { ns ->
+            val site = ns.site("a.example", 118).apply { has.readOnly = true }
+            var anas = ""
+            process(ns).use { p ->
+                p.reads(site)
+                p.logs(22)
+                assertNull(p.ask { SignOut(it, KIND) })
+            }
+            site.has.readOnly = false
+            site.mgdl = 205
+            site.carbs(41.0)
+            process(ns).use { p ->
+                p.ready()
+                assertEquals(setOf(118) to listOf(22.0), p.values() to p.last<Treatments>().amounts())
+                val before = p.history!!
+                assertNull(p.connect(site, same = false))
+                assertTrue("in the history before", p.history!! > before)
+                // from the first line on: whoever is shown now is alone
+                assertFalse("${p.values()}", 118 in p.values())
+                assertFalse("${p.last<Treatments>().amounts()}", 22.0 in p.last<Treatments>().amounts())
+                p.shows(205)
+                assertEquals(setOf(205), p.values())
+                p.sees<Treatments>("what the site has") { it.amounts() == listOf(41.0) }
+                anas = p.last<Sources>().kept.single().id
+                p.logs(33)
+                assertTrue(within(40) { site.amounts("carbs") == listOf(33.0, 41.0) })
+                // while it is read
+                val theirs = p.history!!
+                assertNull(p.connect(site, same = false))
+                assertTrue("in the history before", p.history!! > theirs)
+                p.shows(205)
+                p.send(Site(800, KIND, site.url, site.token, treatments = true, same = false, history = p.history))
+                Thread.sleep(40)
+            }
+            process(ns).use { p ->
+                p.ready()
+                assertTrue("mixed: ${p.values()}", p.values().all { it == 205 })
+                // the change that was cut off may be done only now, behind `ready`: then the window asks anew
+                assertTrue("still changing", within(20) { p.connect(site).also { assertTrue(it, it == null || it == "changed") } == null })
+                p.shows(205)
+                assertEquals(setOf(205), p.values())
+                p.sees<Treatments>("what the site has") { it.amounts() == listOf(33.0, 41.0) }
+            }
+            LogicProcess.opensNext(dir, anas)
+            process(ns).use { p ->
+                p.ready()
+                assertEquals("the history before", setOf(118) to listOf(22.0), p.values() to p.last<Treatments>().amounts())
+            }
+            assertEquals("a dose of the one before went there", listOf(33.0, 41.0), site.amounts("carbs"))
+        }
+
+    /**
+     * Rows that nobody can read are no answer, and what one site answered says nothing of the next: either would keep No data quiet past a
+     * sensor's known end.
+     */
+    @Test fun rowsNobodyCanRead() =
+        FakeNightscout().use { ns ->
+            val a = ns.site("a.example", 118)
+            val b = ns.site("b.example", 119).apply { rubbish = true }
+            process(ns).use { p ->
+                p.reads(a)
+                p.answered(true)
+                val history = p.history
+                assertNull(p.connect(b, same = true))
+                assertEquals(history, p.history)
+                p.answered(false, 10)
+                val from = p.got.size
+                repeat(3) {
+                    val read = b.read.get()
+                    // the answer's own look at it, and the source's
+                    assertNull(p.ask(60) { q -> Retry(q, KIND) })
+                    assertTrue("asked no more", within(20) { b.read.get() >= read + 2 })
+                    Thread.sleep(1_500)
+                }
+                p.sees<Sources>("that it can't be read") { it.site().state == "unreachable" }
+                assertTrue("rows nobody can read count", p.got.drop(from).mapNotNull { it.m as? Glucose }.all { it.answered == null })
+                b.rubbish = false
+                assertNull(p.ask(60) { Retry(it, KIND) })
+                p.answered(true)
+                // its last word says nothing of the one that comes next
+                assertNull(p.ask { SignOut(it, KIND) })
+                p.answered(false, 10)
+            }
+        }
+
+    /** What counts as a site's answer: to a question of what is new, with entries as the source itself can read them, or none. */
+    @Test fun whatCountsAsAnAnswer() {
+        fun asksTheNewest(query: String) = Sites.asksTheNewest(Request.Builder().url("https://a.example/api/v1/$query").build())
+        assertTrue(asksTheNewest("entries/sgv.json?count=1000&find[date][\$gte]=1766600000000"))
+        assertFalse(asksTheNewest("entries/sgv.json?count=1000&find[date][\$gte]=0&find[date][\$lt]=1766600000000"))
+        assertFalse(asksTheNewest("treatments.json?count=10"))
+        for (answer in listOf("[]", """[{"type":"sgv","sgv":118,"date":1766600000000}]""")) assertTrue(answer, Sites.readable(answer))
+        for (rubbish in listOf("", "[", "{}", "[1]", """[{"type":"sgv"}]""", "<html></html>")) assertFalse(rubbish, Sites.readable(rubbish))
+    }
+
+    /** Signed out, nothing may ring, also not what Windows keeps for when Sukrara is gone, nor after a start; connected again it counts anew. */
+    @Test fun signedOutNothingRings() =
+        FakeNightscout().use { ns ->
+            val site = ns.site("a.example", 118)
+            process(ns).use { p ->
+                p.reads(site)
+                p.noDataCounts(true)
+                assertNull(p.ask { SignOut(it, KIND) })
+                p.noDataCounts(false)
+            }
+            process(ns).use { p ->
+                p.ready()
+                p.noDataCounts(false)
+                assertNull(p.connect(site))
+                p.noDataCounts(true)
             }
         }
 

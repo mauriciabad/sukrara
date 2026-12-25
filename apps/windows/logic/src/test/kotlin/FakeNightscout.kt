@@ -47,8 +47,12 @@ internal class FakeNightscout : AutoCloseable {
         /** How long it takes to answer (ms). */
         @Volatile var slow = 0L
 
-        /** What it was asked. */
+        /** Its entries are rows that nobody can read. */
+        @Volatile var rubbish = false
+
+        /** What it was asked, and how often for entries. */
         val asked = AtomicInteger()
+        val read = AtomicInteger()
 
         /** The amounts of what it has of [field], the smallest first. */
         fun amounts(field: String): List<Double> = synchronized(has) { has.treatments.mapNotNull { (it[field] as? JsonPrimitive)?.doubleOrNull }.sorted() }
@@ -75,6 +79,10 @@ internal class FakeNightscout : AutoCloseable {
             }
             if (x.requestHeaders.getFirst("Authorization") != "Bearer jwt-$token") return 401 to "{}"
             if (path == "/api/v1/devicestatus.json") return 200 to iob?.let { "[${loop(it)}]" }.orEmpty().ifEmpty { "[]" }
+            if (path.startsWith("/api/v1/entries")) {
+                read.incrementAndGet()
+                if (rubbish) return 200 to """[{"_id":"e1","type":"sgv","sgv":"?","date":"?"}]"""
+            }
             val r = Request.Builder().url("$url${x.requestURI}".toHttpUrl())
             r.method(x.requestMethod, body.toRequestBody().takeIf { x.requestMethod == "POST" })
             return synchronized(has) {

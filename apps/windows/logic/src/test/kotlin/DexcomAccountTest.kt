@@ -313,6 +313,116 @@ class DexcomAccountTest {
             }
         }
 
+    /**
+     * The same account, and it is somebody else's: said after a sign-out, while Share has no glucose, and in a process that ends as it is
+     * said. Nothing of theirs stands in the history before, and nothing of that one beside theirs.
+     */
+    @Test fun theSameAccountOfSomeoneElse() =
+        with { dexcom ->
+            var anas = ""
+            process(dexcom).use { p ->
+                p.reads("made-up")
+                p.logs(22)
+                assertNull(p.ask { SignOut(it, KIND) })
+            }
+            dexcom.does("share=off&value=205")
+            process(dexcom).use { p ->
+                p.ready()
+                assertEquals(setOf(118) to listOf(22.0), p.values() to p.amounts())
+                val before = p.history!!
+                assertNull(p.signIn("made-up"))
+                val waits = p.account().waits!!
+                assertEquals(listOf(false, true), listOf(waits.glucose, waits.other))
+                assertNull(p.pick(waits.id, same = false))
+                assertTrue("in the history before", p.history!! > before)
+                assertEquals(emptySet<Int>() to emptyList<Double>(), p.values() to p.amounts())
+                anas = p.last<Sources>().kept.single().id
+                dexcom.does("share=on")
+                assertNull(p.ask { Retry(it, KIND) })
+                p.shows(205)
+                assertEquals(setOf(205), p.values())
+                p.logs(33)
+                // of the one that is read nobody was asked: never done when nothing was
+                assertEquals("unknown", p.pick(p.account().reads, same = false))
+                // and once more, cut short
+                assertNull(p.ask { SignOut(it, KIND) })
+                dexcom.does("share=off")
+                assertNull(p.signIn("made-up"))
+                p.send(Patient(800, KIND, p.account().waits!!.id, same = false, history = p.history))
+                Thread.sleep(40)
+            }
+            dexcom.does("share=on")
+            process(dexcom).use { p ->
+                p.ready()
+                assertTrue("mixed: ${p.values()}", p.values().all { it == 205 })
+                Thread.sleep(2_000)
+                if (p.account().reads == null) assertNull(p.signIn("made-up"))
+                p.shows(205)
+                assertEquals(setOf(205), p.values())
+                assertTrue("${p.amounts()}", p.amounts() in listOf(emptyList(), listOf(33.0)))
+            }
+            LogicProcess.opensNext(dir, anas)
+            process(dexcom).use { p ->
+                p.ready()
+                assertEquals("the history before", setOf(118) to listOf(22.0), p.values() to p.amounts())
+            }
+        }
+
+    /**
+     * Rows that nobody can read are no answer, and neither is what an account answered that isn't the one read: either would keep No data
+     * quiet past a sensor's known end.
+     */
+    @Test fun rowsNobodyCanRead() =
+        with { dexcom ->
+            process(dexcom).use { p ->
+                p.reads("made-up")
+                p.answered(true)
+                val history = p.history
+                assertNull(p.signIn("made-up-2"))
+                val waits = p.account().waits!!
+                dexcom.does("value=1000000000000000") // no glucose is this large (AnswerNumber)
+                assertNull(p.pick(waits.id, same = true))
+                assertEquals(history, p.history)
+                p.answered(false, 10)
+                val from = p.got.size
+                repeat(3) {
+                    val reads = dexcom.reads
+                    assertNull(p.ask { q -> Retry(q, KIND) })
+                    assertTrue("asked no more", within(20) { dexcom.reads > reads })
+                    Thread.sleep(1_500)
+                }
+                // somebody else's account, with glucose, that only waits
+                assertNull(p.signIn("other"))
+                assertEquals(true, p.account().waits?.glucose)
+                Thread.sleep(1_500)
+                assertTrue("rows nobody can read count", p.got.drop(from).mapNotNull { it.m as? Glucose }.all { it.answered == null })
+                assertNull(p.pick(null))
+                dexcom.does("value=121")
+                assertNull(p.ask { Retry(it, KIND) })
+                p.answered(true)
+                // its last word says nothing of the one that comes next
+                assertNull(p.ask { SignOut(it, KIND) })
+                p.answered(false, 10)
+            }
+        }
+
+    /** Signed out, nothing may ring, also not what Windows keeps for when Sukrara is gone, nor after a start; signed in again it counts anew. */
+    @Test fun signedOutNothingRings() =
+        with { dexcom ->
+            process(dexcom).use { p ->
+                p.reads("made-up")
+                p.noDataCounts(true)
+                assertNull(p.ask { SignOut(it, KIND) })
+                p.noDataCounts(false)
+            }
+            process(dexcom).use { p ->
+                p.ready()
+                p.noDataCounts(false)
+                assertNull(p.signIn("made-up"))
+                p.noDataCounts(true)
+            }
+        }
+
     /** An account without glucose waits, and is read again without a new sign-in; Dexcom away and back. */
     @Test fun anAccountWithoutGlucose() =
         with { dexcom ->

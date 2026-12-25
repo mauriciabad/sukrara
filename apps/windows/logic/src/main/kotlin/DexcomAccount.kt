@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.core.data.dexcomshare.DexcomAnswer
 import app.mauri.sukrara.core.data.dexcomshare.DexcomRegion
 import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.dexcomshare.DexcomTries
@@ -17,17 +18,14 @@ import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareView
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -37,7 +35,6 @@ import kotlinx.serialization.json.JsonObject
  * asks and shows of it. **One `signIn` is one try**: each refused one counts towards Dexcom's lock, which locks the person's own Dexcom app
  * too, so nothing here tries by itself what the person typed, and what was counted outlives a sign-in taken back.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class DexcomAccount(
     private val logic: Logic,
     /** Tests: a Dexcom Share of this machine; null = Dexcom's own. */
@@ -46,7 +43,14 @@ class DexcomAccount(
     private val clock = logic.moment.clock
 
     /** A sign-in may go out while another source reads. */
-    val calls = Calls(logic.data.http, { clock.now().epochSecond }, gated = false) { "ReadPublisherLatestGlucoseValues" in it.url.encodedPath }
+    val calls =
+        Calls(
+            logic.data.http,
+            { clock.now().epochSecond },
+            gated = false,
+            newest = { "ReadPublisherLatestGlucoseValues" in it.url.encodedPath },
+            readable = { DexcomShare.parseReadings(200, it, null) is DexcomAnswer.Readings },
+        )
     private val secure = logic.data.secureStore
     private val account = DexcomShareAccount(secure, DexcomShare(calls.http) { server }, clock) { logic.log("dexcom", it) }
     private val file = logic.data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), DexcomShareState())
@@ -62,7 +66,7 @@ class DexcomAccount(
             override suspend fun update(transform: (DexcomShareState) -> DexcomShareState) = file.update(transform)
         }
 
-    /** What the person said of the account that waits, as it is taken. */
+    /** What the person said of the account that waits, only as it is taken ([patient]). */
     @Volatile private var same: Boolean? = null
 
     private val config =
@@ -97,9 +101,6 @@ class DexcomAccount(
             logic.wakes,
         )
 
-    /** When Dexcom last answered; told once its readings had the time to be stored, or it would look like one that has none. */
-    val answeredAt: Flow<Long?> = calls.answeredAt.mapLatest { it?.also { delay(STORED_MS) } }
-
     /** The account Dexcom took that isn't read until the person says so. */
     private val waits = MutableStateFlow<Waits?>(null)
 
@@ -112,12 +113,15 @@ class DexcomAccount(
 
     private suspend fun reads() = logic.source.data.first().spec?.kind == SourceKind.DexcomShare
 
-    /** Null = done, else why not. */
-    suspend fun act(m: Question): String? =
+    /** Null = done, else why not. [holds]: the readings the person answered about are still the ones here. */
+    suspend fun act(
+        m: Question,
+        holds: () -> Boolean,
+    ): String? =
         when (m) {
             is SignIn -> signIn(DexcomRegion.byId(m.region) ?: return "unknown", m.account.orEmpty(), m.password.orEmpty())
             is Retry -> again()
-            is Patient -> patient(m.id, m.same)
+            is Patient -> patient(m.id, m.same, holds)
             is SignOut -> signOut()
             else -> "unknown"
         }
@@ -128,7 +132,6 @@ class DexcomAccount(
         password: String,
     ): String? {
         waits.value = null
-        same = null
         val said = endsWithIt { source.connect(region, name, password) }
         waiting(said, "${region.id}:${DexcomShare.accountName(name)}", name.trim())
         return read(said)
@@ -146,7 +149,7 @@ class DexcomAccount(
                         if (!done) calls.stop()
                     }
                 }
-            call().also {
+            calls.ofAnother(call).also {
                 done = true
                 watch.cancel()
             }
@@ -176,7 +179,6 @@ class DexcomAccount(
     private suspend fun again(): String? {
         val w = waits.value
         if (w != null) {
-            same = null
             val said = endsWithIt { source.recheck() }
             if (waits.value == w) waiting(said, w.id, w.name.orEmpty())
             return read(said)
@@ -190,6 +192,7 @@ class DexcomAccount(
     private suspend fun patient(
         id: String?,
         said: Boolean?,
+        holds: () -> Boolean,
     ): String? {
         val w = waits.value
         if (id == null) {
@@ -197,13 +200,23 @@ class DexcomAccount(
             waits.value = null
             return null
         }
-        if (w?.id != id) return if (id == logic.source.data.first().dexcomShareAccount) null else "unknown"
-        same = said
-        var taken: DexcomConnectResult = DexcomConnectResult.Unreachable
-        logic.asked { taken = source.accept(said == true) }
-        same = null
+        // of the one that is read nobody is asked: *someone else's* never passes for done when nothing was
+        if (w?.id != id) return if (id == logic.source.data.first().dexcomShareAccount && said != false) null else "unknown"
+        var taken: DexcomConnectResult? = null
+        logic.asked {
+            logic.whileItHolds(holds) {
+                same = said
+                try {
+                    taken = source.accept(said == true)
+                } finally {
+                    same = null
+                }
+            }
+        }
+        // somebody else's history is here by now: it waits on, and the window asks anew
+        val done = taken ?: return "changed"
         waits.value = null
-        return why(taken)
+        return why(done)
     }
 
     /** The account goes; the history stays, and whose it is. */
@@ -274,7 +287,6 @@ class DexcomAccount(
 
     companion object {
         private val KIND = SourceKind.DexcomShare.id
-        private const val STORED_MS = 1_000L
         private const val ACCOUNT = "account"
         private const val LOCK = "lock"
 

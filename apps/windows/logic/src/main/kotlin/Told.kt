@@ -15,7 +15,7 @@ fun HistoryIndex.told(
     reads: Boolean,
 ): HistoryIndex {
     if (!reads && same == true) return copy(all = all.map { it.copy(people = if (it.id == now) it.people + whom.key else it.people - whom.key) })
-    // somebody else, whatever was said before
+    // somebody else, whatever was said before: what is here is nobody's from now on, and never whom that brings
     val parted = if (same == false) with(current.copy(people = current.people - whom.key)) else this
     if (!reads) return parted
     // nobody asked now: what was said as the source was chosen still waits for whom it reads

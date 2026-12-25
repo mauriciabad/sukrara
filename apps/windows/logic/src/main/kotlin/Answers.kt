@@ -95,7 +95,7 @@ class Answers(
             return null
         }
         if (Sites.isOf(m)) return logic.sites.act(m) { !answersAnother(m) }
-        if (DexcomAccount.isOf(m)) return logic.dexcomAccount.act(m)
+        if (DexcomAccount.isOf(m)) return logic.dexcomAccount.act(m) { !answersAnother(m) }
         when (m) {
             is Seen -> logic.seen(m.slot, m.id)
 

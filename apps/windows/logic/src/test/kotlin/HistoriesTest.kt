@@ -106,6 +106,29 @@ class HistoriesTest {
             assertEquals(moved.id, histories.now().readThrough(SourceKind.Nightscout, site.id))
         }
 
+    /** The only one that was ever read here is somebody else's: the history before has nobody then, and nobody is read into it again. */
+    @Test fun theSameOneOfSomeoneElse() =
+        world {
+            suspend fun people(id: String) = histories.now().all.first { it.id == id }.people
+            assertEquals("1", reads(site))
+            histories.update { it.told(site, same = false, reads = true) }
+            // cut short there: nobody is read until the next sign-in
+            assertEquals("1", reads(null, SourceKind.Nightscout))
+            assertEquals("2", reads(site))
+            assertEquals(emptySet<String>(), people("1"))
+            assertEquals(setOf(site.key), people("2"))
+            // nobody asked: they stay where they are
+            assertEquals("2", reads(site))
+            // said while another source is the one chosen, and this one is read later
+            histories.update { it.told(site, same = false, reads = false) }
+            says(SourceKind.Nightscout, null)
+            assertEquals("3", reads(site))
+            // said as the source is chosen
+            says(SourceKind.Nightscout, false)
+            assertEquals("4", reads(site))
+            assertEquals(emptySet<String>(), people("1") + people("2") + people("3"))
+        }
+
     @Test fun deleted() =
         world {
             reads(ana)

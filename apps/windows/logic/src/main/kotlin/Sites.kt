@@ -14,26 +14,25 @@ import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSite
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
 import app.mauri.sukrara.integrations.nightscout.site.NsConnectResult
+import app.mauri.sukrara.integrations.nightscout.site.NsEntries
 import app.mauri.sukrara.integrations.nightscout.site.NsPump
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceView
 import app.mauri.sukrara.integrations.nightscout.site.NsTreatments
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.time.Duration
 import java.time.Instant
 
@@ -60,7 +59,6 @@ fun SourceRecord.sitePump(): String? = nightscoutUrl.ifEmpty { null }?.let(NsPum
  * Nightscout as a source (docs/67 "The sources"): the site the person gave, read by Android's [NightscoutSource], and what the window asks
  * and shows of it. A site is https only, and nothing is asked of it but what the person asked for while it isn't the source.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class Sites(
     private val logic: Logic,
     /** Tests: where every site is asked, on this machine; null = at its own address. */
@@ -69,7 +67,7 @@ class Sites(
     private val clock = logic.moment.clock
     private val io = DefaultDispatchers.io
     private val http = at?.let { madeUp(logic.data.http, it.toHttpUrl()) } ?: logic.data.http
-    val calls = Calls(http, { clock.now().epochSecond }) { "/api/v1/entries" in it.url.encodedPath }
+    val calls = Calls(http, { clock.now().epochSecond }, newest = { asksTheNewest(it) }, readable = { readable(it) })
     private val account =
         NightscoutAccount(logic.data.secureStore, http.newBuilder().callTimeout(ANSWERS_IN).build(), clock, io, logic.network::online)
 
@@ -114,9 +112,6 @@ class Sites(
             settled = { logic.histories.value != null },
         )
 
-    /** When the site last answered; told once its readings had the time to be stored, or it would look like one that has none. */
-    val answeredAt: Flow<Long?> = calls.answeredAt.mapLatest { it?.also { delay(STORED_MS) } }
-
     /** Its token can only read: what is logged here stays here. */
     val onlyReads: Flow<Boolean> =
         combine(logic.spec, source.view) { s, v -> s?.kind == SourceKind.Nightscout && v.treatments == NsTreatments.ReadOnly }.distinctUntilChanged()
@@ -160,7 +155,7 @@ class Sites(
         if (next.problem != null || !next.root.startsWith("https:")) return "invalid"
         val was = logic.source.data.first()
         val before = was.nightscoutUrl
-        if (next.root == before && m.token == null && next.token == null && m.treatments != was.nightscoutTreatments) {
+        if (next.root == before && m.same != false && m.token == null && next.token == null && m.treatments != was.nightscoutTreatments) {
             // the switch alone: no site has to answer for it
             logic.source.update { it.copy(nightscoutTreatments = m.treatments) }
             if (m.treatments) source.retryWrites()
@@ -170,39 +165,47 @@ class Sites(
         // the token of the site that is read stays beside the new one until the address changes too
         val (_, said) = account.connect(m.url, m.token.orEmpty(), before.takeIf { it.isNotEmpty() && m.token != "" })
         if (said !is NsConnectResult.Connected) return why(said)
-        if (!holds()) {
+        if (!change(next.root, before, m, holds)) {
             // somebody else's history is here by now: what was said was about the one before
             secret()
             account.load()
             return "changed"
         }
-        change(next.root, before, m)
         account.settled()
         source.retryWrites()
         return null
     }
 
-    /** [root] is the site from now on. */
+    /** [root] is the site from now on; false = what the person said doesn't hold any more, and nothing changed. */
     private suspend fun change(
         root: String,
         before: String,
         m: Site,
-    ) {
+        holds: () -> Boolean,
+    ): Boolean {
         fun SourceRecord.next() = copy(nightscoutUrl = root, nightscoutTreatments = m.treatments)
         val whom = Whom(SourceKind.Nightscout, root)
-        if (root == before) return logic.source.update { it.next() }
+        // the same site may turn out to be somebody else's
+        if (root == before && m.same != false) return logic.whileItHolds(holds) { logic.source.update { it.next() } }
         if (!reads()) {
-            logic.people.update { it.told(whom, m.same, reads = false) }
-            return logic.source.update { it.next() }
+            return logic.whileItHolds(holds) {
+                logic.people.update { it.told(whom, m.same, reads = false) }
+                logic.source.update { it.next() }
+            }
         }
+        var done = false
         logic.asked {
-            val here = logic.people.now().current
-            // the same history goes on at another address: said now, or before
-            if (before.isNotEmpty() && (m.same == true || m.same == null && whom.key in here.people)) source.moves(before, root, pump = m.same == true)
-            logic.people.update { it.told(whom, m.same, reads = true) }
-            // what was said of a pump was said beside the site before
-            logic.source.update { r -> r.next().let { if (m.same == true) it else it.anotherShown() } }
+            done =
+                logic.whileItHolds(holds) {
+                    val here = logic.people.now().current
+                    // the same history goes on at another address: said now, or before
+                    if (before.isNotEmpty() && (m.same == true || m.same == null && whom.key in here.people)) source.moves(before, root, pump = m.same == true)
+                    logic.people.update { it.told(whom, m.same, reads = true) }
+                    // what was said of a pump was said beside the site before
+                    logic.source.update { r -> r.next().let { if (m.same == true) it else it.anotherShown() } }
+                }
         }
+        return done
     }
 
     /** *Try again*: asked once for the answer, and the source goes on at once. */
@@ -239,7 +242,12 @@ class Sites(
 
         /** The window waits a minute for `site`, which takes up to three questions. */
         private val ANSWERS_IN: Duration = Duration.ofSeconds(15)
-        private const val STORED_MS = 1_000L
+
+        /** A question of what is new: a page of older days, as they are brought back, says nothing of a new sensor. */
+        fun asksTheNewest(r: Request): Boolean = "/api/v1/entries" in r.url.encodedPath && r.url.queryParameterNames.none { it.endsWith("[\$lt]") }
+
+        /** As the source takes it: entries that can be read, or none. */
+        fun readable(body: String): Boolean = runCatching { NsEntries.parse(body, null) }.isSuccess
 
         /** The question is about it, and [act] answers: a site is asked, so nothing else waits for it. */
         fun isOf(m: Question): Boolean =

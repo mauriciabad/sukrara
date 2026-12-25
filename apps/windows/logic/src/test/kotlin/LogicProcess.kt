@@ -106,6 +106,31 @@ class LogicProcess(
         }
     }
 
+    /** Whether No data rings if nothing comes, as Windows is told, and whether a stop of Sukrara may cost an alert, now or in 30 s. */
+    fun noDataCounts(counts: Boolean) {
+        val end = System.nanoTime() + 30_000_000_000
+
+        fun now() = (got.mapNotNull { it.m as? Plan }.last().noData != null) to got.mapNotNull { it.m as? Glucose }.last().awaits
+        while (now() != (counts to counts)) {
+            check(System.nanoTime() < end) { "No data rings, a stop may cost an alert: ${now()}, not $counts" }
+            Thread.sleep(100)
+        }
+    }
+
+    /** The source has answered, or hasn't yet, now or in [s] s. */
+    fun answered(
+        so: Boolean,
+        s: Long = 40,
+    ) {
+        val end = System.nanoTime() + s * 1_000_000_000
+
+        fun now() = got.mapNotNull { it.m as? Glucose }.last().answered
+        while ((now() != null) != so) {
+            check(System.nanoTime() < end) { "answered: ${now()}, after $s s" }
+            Thread.sleep(50)
+        }
+    }
+
     /** The number of the last readings, as the window sends it with an answer about them. */
     val history: Int? get() = got.mapNotNull { (it.m as? Readings)?.history }.lastOrNull()
 
@@ -147,5 +172,20 @@ class LogicProcess(
 
     companion object {
         val KIT = File(System.getProperty("sukrara.kit"))
+
+        /** The next start over [dir] opens history [id] with no source chosen: what stands in it, whoever was read last. */
+        fun opensNext(
+            dir: File,
+            id: String,
+        ) {
+            val state = File(dir, "files/state")
+            val now = Regex("\"now\":\"[0-9]+\"")
+            for (name in listOf("histories", "histories-backup")) {
+                val index = File(state, "$name.json").readText()
+                check(now.containsMatchIn(index)) { index }
+                File(state, "$name.json").writeText(index.replace(now, "\"now\":\"$id\""))
+            }
+            for (name in listOf("source", "source-backup")) File(state, "$name.json").delete()
+        }
     }
 }
