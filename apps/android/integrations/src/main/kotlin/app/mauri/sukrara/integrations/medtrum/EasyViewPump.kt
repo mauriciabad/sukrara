@@ -349,6 +349,7 @@ class EasyViewPump(
                 if (kept.pump == id) {
                     kept
                 } else {
+                    // the rows go first: an app that ends in between still has the one before here, and drops them at its next start
                     kept.pump?.let { left(it) }
                     EasyViewState(id).also { fresh -> store.update { fresh } }
                 }

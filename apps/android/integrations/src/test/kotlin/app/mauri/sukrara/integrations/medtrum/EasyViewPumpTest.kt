@@ -10,7 +10,10 @@ import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -118,14 +121,14 @@ class EasyViewPumpTest {
     private val state = InMemoryEasyViewState()
     private val left = CopyOnWriteArrayList<String>()
 
-    private fun pump() =
+    private fun pump(left: suspend (String) -> Unit = { this.left += it }) =
         EasyViewPump(
             secure,
             EasyView(OkHttpClient(), "http", "127.0.0.1:${server.port}"),
             state,
             clock,
             Dispatchers.IO,
-            left = { left += it },
+            left = left,
             wakes = wakes,
         ) { true }
 
@@ -331,10 +334,41 @@ class EasyViewPumpTest {
             answer = body("the CGM user picked")
             p.choose("70001")
             val reading = launch(Dispatchers.IO) { p.now().updates.collect {} }
-            withTimeout(10_000) { while (!p.view.value.noPump) delay(10) }
+            // kept last: the page says it, then the rows go, then whose pump it is now
+            withTimeout(10_000) { state.data.first { it.pump == EasyViewPump.idOf("ana@example.com", "70001") } }
             reading.cancel()
-            assertEquals(EasyViewPump.idOf("ana@example.com", "70001"), state.data.first().pump)
-            assertEquals(1, left.size)
+            assertTrue(p.view.value.noPump)
+            assertEquals(listOf(EasyViewPump.idOf("ana@example.com", "70002")), left.toList())
+        }
+
+    /** The app ends once the page names the next person, before the rows of the one before have gone: the next start drops them. */
+    @Test
+    fun anAppThatEndsBeforeTheRowsWentDropsThemAtItsNextStart() =
+        runBlocking {
+            answer = body("two pump users, none picked")
+            val going = CompletableDeferred<String>()
+            val ends =
+                pump {
+                    going.complete(it)
+                    awaitCancellation()
+                }
+            ends.signIn("ana@example.com", "right", "eu")
+            ends.choose("70002")
+            withTimeout(10_000) { ends.now().updates.first() }
+            answer = body("the CGM user picked")
+            ends.choose("70001")
+            val reading = launch(Dispatchers.IO) { ends.now().updates.collect {} }
+            assertEquals(EasyViewPump.idOf("ana@example.com", "70002"), withTimeout(10_000) { going.await() })
+            assertTrue("the page says it already", ends.view.value.noPump)
+            reading.cancelAndJoin()
+            assertEquals("still to go", EasyViewPump.idOf("ana@example.com", "70002"), state.data.first().pump)
+
+            val next = pump()
+            next.load()
+            val again = launch(Dispatchers.IO) { next.now().updates.collect {} }
+            withTimeout(10_000) { state.data.first { it.pump == EasyViewPump.idOf("ana@example.com", "70001") } }
+            again.cancel()
+            assertEquals(listOf(EasyViewPump.idOf("ana@example.com", "70002")), left.toList())
         }
 
     @Test
