@@ -12,6 +12,8 @@ final class ThisPhone: NSObject, Phone {
     private var radio: CBCentralManager?
     private var asked: CheckedContinuation<Void, Never>?
 
+    var isSetUp: Bool { UserDefaults.standard.bool(forKey: Self.setUpKey) }
+
     func facts() async -> PhoneFacts {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         var facts = PhoneFacts()
@@ -33,7 +35,7 @@ final class ThisPhone: NSObject, Phone {
             case .allowedAlways: .allowed
             default: .notAsked
             }
-        facts.setUp = UserDefaults.standard.bool(forKey: Self.setUpKey)
+        facts.setUp = isSetUp
         if facts.notifications == .allowed {
             facts.sounds = settings.soundSetting != .disabled
             facts.banners = settings.alertSetting != .disabled
