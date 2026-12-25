@@ -8,17 +8,19 @@
  *   On a Mac, <OnWindows>a PC </OnWindows>or another Android phone.
  *   <OnWindows><p slot="before">It isn't out yet.</p>It's here.</OnWindows>
  * `has`: only once Windows reads that source too (lib/windows.ts).
+ * `store`: only once Sukrara is in the Microsoft Store too.
  * In a sentence, put a space before the tag and one inside at its end: the sentence reads well with and without it. Never
  * a heading: the page's table of contents would link it when it isn't there.
  */
 import { windowsReleased } from '../lib/release';
-import { WINDOWS_READS, type WindowsSource } from '../lib/windows';
+import { IN_THE_MICROSOFT_STORE, WINDOWS_READS, type WindowsSource } from '../lib/windows';
 
 interface Props {
 	has?: WindowsSource;
+	store?: boolean;
 }
-const { has } = Astro.props;
-const shown = (await windowsReleased()) && (!has || WINDOWS_READS[has]);
+const { has, store } = Astro.props;
+const shown = (await windowsReleased()) && (!has || WINDOWS_READS[has]) && (!store || IN_THE_MICROSOFT_STORE);
 ---
 
 {shown ? <slot /> : <slot name="before" />}
