@@ -289,6 +289,22 @@ def logic_of(path, work):
     return path, said, said_by
 
 
+# The Java that a release may carry, by its major version: from here on. 21.0.13.1 cures CVE-2026-114938 ("java4shell": what someone
+# sends can run code on the PC). Raise it with every cure that concerns what the logic does (it decodes what servers send).
+JAVA_LEAST = {21: (21, 0, 13, 1), 25: (25, 0, 5, 1)}
+
+
+def java_problem(said):
+    """Why a release can't carry the Java `said` names, "21.0.13.1"; None = it can."""
+    if not re.fullmatch(r"\d+(\.\d+)*", said or ""):
+        return "it doesn't say which Java it has"
+    version = tuple(int(n) for n in said.split("."))
+    least = JAVA_LEAST.get(version[0])
+    if least is None:
+        return "nobody has looked yet from which version on Java %d is safe (JAVA_LEAST)" % version[0]
+    return None if version >= least else "its Java %s has known holes: %s or later" % (said, ".".join(map(str, least)))
+
+
 def logic_problems(files, said, commit, page):
     """Why this logic ([] = it may) can't go into a release of `commit`, whose app speaks version `page` of docs/67."""
     out = []
@@ -302,6 +318,7 @@ def logic_problems(files, said, commit, page):
         out.append("it speaks version %s of docs/67, the app %s" % (said.get("page"), page))
     if said.get("processor") not in ARCHS:
         out.append("it says no processor that is known: %s" % said.get("processor"))
+    out += [p for p in [java_problem(said.get("java"))] if p]
     out += ["it has no %s" % n for n in LOGIC_NEEDS if n not in files]
     if not any(n.startswith("legal/") for n in files):
         out.append("it has no legal/: Java's licences")

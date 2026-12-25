@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.ComponentModel;
 using Sukrara.App;
 using Sukrara.Core;
 using Windows.UI.Notifications;
@@ -8,20 +9,68 @@ using Windows.UI.Notifications;
 namespace Sukrara.Desktop;
 
 /// <summary>What Sukrara does when Velopack runs it for a moment (<see cref="LaunchPlan.FromInstaller"/>): nothing when it was
-/// installed, updated or is about to be replaced; when it is removed, it takes away what would go on without it. The
-/// readings, the settings and the keys stay: they are the person's.</summary>
+/// installed, updated or is about to be replaced; when it is removed, it takes away what would go on without it, and asks
+/// whether the readings, the settings and the keys go too. They are the person's: without an answer they stay.</summary>
 static class InstallHooks
 {
     static readonly Log log = new("update");
 
+    /// <summary>The uninstaller ends this process after 60 s and goes on: the question is over before that.</summary>
+    static readonly TimeSpan answers = TimeSpan.FromSeconds(45);
+
     public static int Run(IReadOnlyList<string> args)
     {
-        if (args[0] == "--veloapp-uninstall")
-            Removed(
-                new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices,
-                () => TaskbarList.Remove(TaskbarList.Told(SukraraPaths.User(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)))));
+        if (args[0] != "--veloapp-uninstall") return 0;
+        var paths = SukraraPaths.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        Removed(
+            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices,
+            () => TaskbarList.Remove(TaskbarList.Told(paths)));
+        TheData(paths, DeletesToo, StaysThere);
         return 0;
+    }
+
+    /// <summary>What Sukrara kept on this PC goes with it when the person says so (<paramref name="asked"/>), and only then: the
+    /// app may be installed again.</summary>
+    /// <param name="failed">Told the folder that couldn't be deleted whole.</param>
+    internal static void TheData(SukraraPaths paths, Func<bool> asked, Action<string> failed)
+    {
+        if (!Directory.Exists(paths.Root) || !asked()) return;
+        // the logic was ended a moment ago: its files are let go of soon after
+        for (var tries = 0; ; tries++)
+        {
+            try { Directory.Delete(paths.Root, recursive: true); return; }
+            catch (DirectoryNotFoundException) { return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (tries == 10)
+                {
+                    log.Error("the data stays", e);
+                    failed(paths.Root);
+                    return;
+                }
+                Thread.Sleep(300);
+            }
+        }
+    }
+
+    static bool DeletesToo() => !Silently && Message.Ask(
+        L10n.T("Delete your data too?"),
+        L10n.T("Your readings, treatments, settings and passwords are still on this PC. Keep them if you may install Sukrara again."),
+        answers);
+
+    static void StaysThere(string folder) => Message.Show(
+        L10n.T("Some of your data is still there"), L10n.F($"Delete this folder yourself: {folder}"));
+
+    /// <summary>Whoever uninstalls by a script asked for no windows: <c>Update.exe --uninstall --silent</c>, as Windows' own
+    /// entry of the app has it (QuietUninstallString).</summary>
+    static bool Silently
+    {
+        get
+        {
+            try { return ParentProcess.Arguments().Any(a => a is "--silent" or "-s"); }
+            // Windows didn't say: the person is asked, and nothing goes without an answer
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }
+        }
     }
 
     /// <summary>A person who removes Sukrara hears nothing of it again. Each step on its own: none keeps the others from

@@ -24,7 +24,8 @@ every source the Mac reads, and be woken by it.
   - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
         only `flow`: their alert rang here and ended with
         their phone's, a mute here stayed here, their phone gone silent rang *No data* after 20 min
-  - [ ] Nightscout
+  - [ ] Nightscout. Not before [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic: until then years of history that
+        come back hold up the live glucose
   - [ ] Dexcom Share
   - [ ] MiniMed CareLink, with its pump
   - [ ] Medtrum EasyView's pump
@@ -62,9 +63,14 @@ every source the Mac reads, and be woken by it.
 ## 3. It installs and updates
 
 - [ ] **The logic's release build** for x64 (and arm64, or x64 emulated there): clean, of the release's commit, with `build.json` and its licences, and
-      proven free of the test's doors. *L.*
+      proven free of the test's doors. *W.*
+      Written on 2026-12-25: `-Prelease` has no made-up server or world in it, `windows-release.py logic` reads the kind from its code, and GitHub
+      starts it once. Left: its first green run.
 - [ ] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
       file or exported settings; uninstalling leaves the history only if the person wants it kept. *W, L for the logic's half.*
+      2026-12-25: in the files of twelve walks (LibreLinkUp, following by invite, made up) no password, token or `nsec` stands anywhere, in any
+      encoding; the keys are DPAPI's, and the log has only lines such as `alerts low: rang`. The uninstaller asks *Delete your data too?*: yes and
+      no tried on this PC, no answer in 45 s keeps them. Left: the same look after the walk of the other sources, whose secrets are others.
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
@@ -81,6 +87,8 @@ every source the Mac reads, and be woken by it.
       own now.
 - [ ] **The Java that ships is known to be clean**: api.adoptium.net, whose Temurin the logic's folder carries, went offline on 2026-12-25 "while we
       investigate a security incident". No release before they have said what happened, and the kit is taken anew after it if it was touched. *W.*
+      Looked at again at 08:30: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
+      cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
 
 ## 4. Everyone can use it
 

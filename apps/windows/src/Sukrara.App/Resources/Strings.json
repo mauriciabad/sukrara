@@ -1,4 +1,8 @@
 {
+  "Delete your data too?": "¿Eliminar también tus datos?",
+  "Your readings, treatments, settings and passwords are still on this PC. Keep them if you may install Sukrara again.": "Tus lecturas, tratamientos, ajustes y contraseñas siguen en este PC. Consérvalos si quizá vuelvas a instalar Sukrara.",
+  "Some of your data is still there": "Parte de tus datos sigue ahí",
+  "Delete this folder yourself: %@": "Elimina tú esta carpeta: %@",
   "Sukrara can't start": "Sukrara no puede arrancar",
   "This version can't read glucose yet": "Esta versión aún no puede leer la glucosa",
   "Sukrara for Windows is being built. It has no way to receive your readings, and it can't alert you.": "Sukrara para Windows está en construcción. No tiene forma de recibir tus lecturas ni puede avisarte.",

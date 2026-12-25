@@ -5,18 +5,17 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **85 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **86 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| The map of how the glucose arrives |  | SourceNow: its case for EasyView's pump, whose source isn't written |
 | Nightscout as a source | 2360 lines: NightscoutPump, NightscoutState, NightscoutSource |  |
 | Dexcom Share as a source | 1188 lines: DexcomShareApi, DexcomShareSource |  |
 | MiniMed as a source | 2894 lines: CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
 | Insulin pump | 938 lines: EasyView, EasyViewPumpMap, EasyViewApi, EasyViewPumpSource |  |
-| Sharing over Bluetooth | 419 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
+| Sharing over Bluetooth | 419 lines: BleProtocol, NearbyLink |  |
 | Juggluco on this network | 1858 lines: JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
 ## Without a twin of their own

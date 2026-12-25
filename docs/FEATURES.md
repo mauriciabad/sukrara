@@ -782,6 +782,8 @@ docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: 
 - **A right click on Sukrara's taskbar button**, or on Sukrara in the Start menu: *Add treatment*, *Treatments*, *Glucose report*,
   *Settings*. **`sukrara:` links** open Sukrara too, started or not (`SukraraLinks`, installed app only): an invite goes to the follow step,
   which asks before it follows anyone. Uninstalling takes that away.
+- **Uninstalled**, Sukrara asks *Delete your data too?* (`InstallHooks`): *Yes* deletes the readings, treatments, settings and passwords of this
+  PC; *No*, closing the box, or no answer in 45 s keep them for the next time. An uninstall by a script (`--silent`) keeps them without asking.
 - **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
 - **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
   *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
