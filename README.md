@@ -401,9 +401,9 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
   bar (no Dock icon). Or with Homebrew: `brew install --cask mauriciabad/tap/sukrara`. Either way Sukrara then
   updates itself (the cask says `auto_updates`, so `brew upgrade` leaves it to the app; `brew upgrade --greedy` still
   works).
-- **Windows** (Windows 10 1809+ and 11): download `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon,
-  and open it. It needs no administrator. It has no certificate that Windows knows, so Windows asks first:
-  [what to press, and what it does](https://sukrara.mauri.app/windows/). Sukrara then updates itself.
+- **Windows** (Windows 10 1809+ and 11): from [its page](https://sukrara.mauri.app/windows/), once its first version is there:
+  `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon. It needs no administrator. It has no certificate
+  that Windows knows, so Windows asks first; the page says what to press, and what it does. Sukrara then updates itself.
 - **Garmin**: from the Connect IQ store
   ([Sukrara Aura](https://apps.garmin.com/en-US/apps/2859fe48-7e9e-4e52-ae2a-a319fa76fcfc),
   [the watch app](https://apps.garmin.com/en-US/apps/c8c7b5e9-35e6-4941-b811-3bf7c9238c9a),
