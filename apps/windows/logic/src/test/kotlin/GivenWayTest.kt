@@ -77,7 +77,10 @@ class GivenWayTest {
         return so()
     }
 
-    /** A dose that waited for the internet as it changed, one logged after it, and one after a start: none reaches her. */
+    /**
+     * A dose that waited for the internet as it changed, one logged after it, and one after a start: none reaches her. A follow that is
+     * still there isn't heard beside another source (contracts/sources/link.json `after`); chosen again, it brings her nothing of one's own.
+     */
     private fun nothingReachesHer(left: Boolean) =
         with { llu, relay, ana ->
             val waited: String
@@ -93,9 +96,7 @@ class GivenWayTest {
                 p.readsOwn()
                 mine = p.logs(33)
                 relay.back()
-                // beside another source the link doesn't say how it is heard: her phone does
-                if (!left) assertNull(p.ask { ProfileIs(it, "The PC") })
-                assertTrue("this PC and her phone hear each other again", within(120) { ana.followers() == 0 || "The PC" in ana.names() })
+                if (left) assertTrue("her phone hears that this PC left", within(120) { ana.followers() == 0 })
                 Thread.sleep(8_000)
             }
             process(llu, relay).use { p ->
@@ -105,6 +106,12 @@ class GivenWayTest {
                 Thread.sleep(8_000)
                 assertEquals("what reached her", emptyList<String>(), listOf("waited" to waited, "mine" to mine, "later" to later).filter { ana.entry(it.second) != null }.map { it.first })
                 assertTrue("hers aren't among one's own", p.last<Treatments>().entries.none { it["a"]?.jsonPrimitive?.content?.toDouble() == 11.0 })
+                if (left) return@use
+                assertNull(p.ask { Choose(it, "theirs", "sukrara", history = p.history) })
+                ana.reads(HERS)
+                p.shows(HERS, 120)
+                Thread.sleep(8_000)
+                assertEquals("what reached her", emptyList<String>(), listOf("mine" to mine, "later" to later).filter { ana.entry(it.second) != null })
             }
         }
 
