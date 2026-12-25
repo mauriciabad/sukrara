@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.PumpArrows
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
@@ -670,7 +671,9 @@ class Logic(
                 spec?.let { s ->
                     // the hub drops what comes of another source than the one it knows of
                     hub.state.first { it.spec == s }
-                    read(s)?.let { attach(it, s.kind, whom) }
+                    // nobody to read: the sensor that was theirs ends for nobody here
+                    val from = read(s) ?: return@let hub.setSensor(SensorState.None)
+                    attach(from, s.kind, whom)
                 }
             }
         }

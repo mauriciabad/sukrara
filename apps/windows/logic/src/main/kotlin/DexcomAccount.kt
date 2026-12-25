@@ -82,8 +82,8 @@ class DexcomAccount(
                 if (account.isNotEmpty()) logic.people.update { it.told(Whom(SourceKind.DexcomShare, account), same, reads) }
                 logic.source.update { r ->
                     val next = r.copy(dexcomShareAccount = account)
-                    // what was said of a pump was said beside the account before
-                    if (account.isEmpty() || account == r.dexcomShareAccount || same == true) next else next.anotherShown()
+                    // what was said of a pump was said beside the account before; it stands while another source is read
+                    if (!reads || account.isEmpty() || account == r.dexcomShareAccount || same == true) next else next.anotherShown()
                 }
             }
         }

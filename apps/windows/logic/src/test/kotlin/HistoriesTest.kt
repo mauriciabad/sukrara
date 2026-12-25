@@ -146,6 +146,18 @@ class HistoriesTest {
             assertEquals(30, record.data.first().sensorLook.size)
         }
 
+    /** Somebody else's from now on, said while another source is read: what was said of a pump beside the person before isn't about them. */
+    @Test fun someoneElseHasNoOnesPump() =
+        world {
+            reads(site)
+            histories.update { it.shows(site, null, "void") }
+            val anas = histories.now().person
+            histories.update { it.told(site, same = null, reads = false).shows(site, null, anas) }
+            assertEquals("nobody said that they are another", anas, histories.now().person)
+            histories.update { it.told(site, same = false, reads = false).shows(site, null, anas) }
+            assertNotEquals(anas, histories.now().person)
+        }
+
     /** What was said of who a site is of: before it is read, as it moves, and once it turns out to be somebody else's. */
     @Test fun toldOfASite() =
         world {
