@@ -286,9 +286,9 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
   `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
-  `sensor`, `settings` or `sources` changed, because GitHub gives the repository one Mac with Xcode 27 at a time and the `mac` job (about 22
-  minutes) needs it too. The timelines with restarts (8 minutes on the owner's Mac) run only when the alerts,
-  their timelines or what the app keeps and gives back changed. What the job costs there isn't measured yet.
+  `sensor`, `settings` or `sources` changed, and once the `rules` job has passed, because GitHub gives the repository one Mac with Xcode 27
+  at a time and the `mac` job (about 22 minutes) needs it too. The timelines with restarts (8 minutes on the owner's Mac) run only when
+  something changed that they go through (`iphone-restarts` in `tools/ci/changes.py`). What the job costs there isn't measured yet.
 
 ## Garmin face on CI
 
