@@ -19,7 +19,13 @@ struct NightAlertsView: View {
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
         List {
             Section {
-                Toggle(isOn: $draft.rules.night.on) {
+                Toggle(
+                    isOn: Binding {
+                        night.on
+                    } set: {
+                        draft.rules.turnNight(on: $0)
+                    }
+                ) {
                     Text("Night Alerts")
                     if let until = model.alerts.nightUntil { Text("On now · until \(Clock.time(until))") }
                 }
@@ -39,7 +45,7 @@ struct NightAlertsView: View {
             }
             Section {
                 ForEach(AlertKind.asListed, id: \.self) { kind in
-                    NavigationLink(value: night.on ? AlertsPage.atNight(kind) : .byDay(kind)) {
+                    NavigationLink(value: night.applies ? AlertsPage.atNight(kind) : .byDay(kind)) {
                         NightRowLabel(
                             kind: kind, rules: draft.rules, unit: model.look.unit, alarmsAllowed: alarmsAllowed)
                     }
@@ -49,7 +55,7 @@ struct NightAlertsView: View {
                 Text("What Rings at Night")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    if !night.on { Text("The same as by day, while Night Alerts are off.") }
+                    if !night.applies { Text("The same as by day, while Night Alerts are off.") }
                     Text(
                         "An alarm rings in silent mode and Focus too, until you stop it. A notification sounds once, and silent mode or a Focus like Sleep keeps it quiet."
                     )
@@ -73,7 +79,7 @@ private struct NightRowLabel: View {
     let alarmsAllowed: Bool
 
     var body: some View {
-        let rule = rules.night.on ? rules.night[kind] : rules[kind]
+        let rule = rules.night.applies ? rules.night[kind] : rules[kind]
         let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed)
         LabeledContent {
             Text(verbatim: Words.reach(reach))

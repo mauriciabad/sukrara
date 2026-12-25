@@ -137,6 +137,37 @@ private final class Evening {
         #expect(world.planned("High") == [15])
     }
 
+    /// Turning them on changes nothing yet: what was chosen for the day is there at night too, until the night is changed.
+    @Test func theNightBeginsAsTheDayIs() async {
+        let world = await Evening()
+        await world.set {
+            $0[.low].alarm = true
+            $0[.high].threshold = 240
+            $0.night.from = 21 * 60
+        }
+        await world.read(65)
+        world.pass(minutes: 1)
+        // the first rings by the alarm; those of the next quarter of an hour are notifications of an alert like an alarm
+        func toCome() -> [String] {
+            world.ios.toCome.values.map {
+                "\($0.request.content.title) \($0.at) \($0.request.content.userInfo[Notifier.alarmKey] ?? "-")"
+            }.sorted() + world.ios.alarmsToCome.values.map { "\($0.title) \($0.at)" }.sorted()
+        }
+        let before = toCome()
+        #expect(world.ios.ringing.values.map(\.title) == ["Low"])
+        #expect(before.contains { $0.hasPrefix("Low") && $0.hasSuffix("low") }, "\(before)")
+        await world.set { $0.turnNight(on: true) }
+        #expect(world.seen.alerts.nightUntil != nil)
+        #expect(world.seen.alerts.rules.night[.high].threshold == 240)
+        #expect(toCome() == before)
+        // from then on it is its own, also after off and on
+        await world.set { $0.night[.high].threshold = 300 }
+        await world.set { $0.turnNight(on: false) }
+        await world.set { $0.turnNight(on: true) }
+        #expect(world.seen.alerts.rules.night[.high].threshold == 300)
+        #expect(world.seen.alerts.rules[.high].threshold == 240)
+    }
+
     /// Its own levels, also for what iOS holds already, and only in its hours.
     @Test func aHighOfTheEveningIsNoneAtNight() async {
         let world = await Evening()

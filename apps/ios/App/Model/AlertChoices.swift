@@ -19,16 +19,27 @@ nonisolated enum Reach: Equatable, Sendable {
 nonisolated extension AlertSettings {
     /// `alarmsAllowed`: iOS lets Sukrara ring alarms.
     func reach(_ kind: AlertKind, atNight: Bool, alarmsAllowed: Bool) -> Reach {
-        let rule = atNight && night.on ? night[kind] : self[kind]
+        let rule = atNight && night.applies ? night[kind] : self[kind]
         guard on, rule.on else { return .off }
         if soundPack(for: kind) == "none" { return .silent }
         return rule.alarm && alarmsAllowed ? .alarm : .notification
     }
 }
 
+nonisolated extension AlertSettings {
+    /// *Night Alerts* turned on or off. While nothing was set for the night yet, it begins as the day is: that a low rings
+    /// like an alarm, chosen at the first start, must not be lost by it, nor a high ring that was put higher by day.
+    mutating func turnNight(on: Bool) {
+        if on, !night.on, night.rules == NightSettings().rules { night.rules = rules }
+        night.on = on
+    }
+}
+
 nonisolated extension NightSettings {
     /// They begin when they end: never on.
     var isNever: Bool { from == to }
+    /// The night has rules of its own.
+    var applies: Bool { on && !isNever }
 }
 
 /// The four *Automatic Mutes*: an alert stays quiet by itself when the person has already done something about it, or
