@@ -43,12 +43,13 @@ every source the Mac reads, and be woken by it.
       vouches for its real server was never looked at against the Java that ships (we don't connect to it), so a first sign-in there says it. *Owner.*
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
       gives for free. Before any package goes out, *W*: it must alert, start with Windows, and survive a Store update while it runs. Written on 2026-12-25 with
-      its tests, and seen by nobody in an installed package: [what has to be tried](../../docs/66-windows-distribution.md#with-the-first-installed-package-before-anything-else).
+      its tests; seen in an installed package: [what was tried, and what is left](../../docs/66-windows-distribution.md#with-the-first-installed-package-before-anything-else).
       The release script refuses a real package until then. The website's version has none of this.
       The owner, 2026-12-25: "i want widgets for the release". Their Store account is ready since that evening, and the name *Sukrara* was free. So the
       Store's version is part of this release: published there too, and seen on a real Widgets board. *W, Owner.*
       First round on the owner's PC (2026-12-25, a package of the trial's own beside their Sukrara): a scheduled notice outlives an update, `defer` refuses even a forced one,
-      *Start with Windows* stays on, one version hands over to the other within a second. **Only the Store itself can show, in a private audience**: its own update, with Sukrara running, closed
+      *Start with Windows* stays on, one version hands over to the other within a second. Two things weren't as wanted: closed for an update all the same, Sukrara
+      left no notice (cured since, to be seen again); the Widgets board didn't have the trial in its list (to be seen after a restart). **Only the Store itself can show, in a private audience**: its own update, with Sukrara running, closed
       and the PC asleep; *Close and update*; the version it names.
 
 ## 2. Its alerts can be trusted

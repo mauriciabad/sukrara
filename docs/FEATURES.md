@@ -977,7 +977,8 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **While it is up** it shows the newest value, changed without a sound. Dismissed, it stays away until its next ring, also after a
   restart. Never two sounds for one alert. After a crash every alert that was up is there again without a sound, an alarm too.
 - **By day and at night each rings by its own rules**, *like an alarm* included.
-- **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
+- **Do not disturb**: alerts like an alarm pass it; the others only with *Let Sukrara through*, once the person allows Sukrara's important notifications: Windows
+  asks at the first such alert, not at the switch ([docs/66](66-windows-distribution.md#with-the-first-installed-package-before-anything-else)). Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
 - **A silent PC says an alert once**: muted, without speakers, or with Sukrara's notifications or their sound off, each new try would be one
   more banner, so there is none; the alert stays in the panel and on the taskbar, and its own repeats come as set. Once the PC sounds again (looked at
