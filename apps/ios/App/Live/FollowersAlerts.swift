@@ -36,7 +36,10 @@ final class FollowersAlerts {
         (self.history, self.file, self.clock, self.wake, self.zone, self.send) = (
             history, file, clock, wake, zone, send
         )
-        let kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+        // damaged, with a number that can't be true, it isn't taken: a very low would never have reached them after it
+        let kept = (try? Data(contentsOf: file)).flatMap {
+            StoreFiles.makesSense($0) ? try? JSONDecoder().decode(Kept.self, from: $0) : nil
+        }
         let mine = kept.flatMap { $0.history == history ? $0 : nil }
         let (engine, effects) = AlertEngine.restore(
             mine?.engine, context: AlertContext(settings: settings, timeZone: zone()), at: clock.now)

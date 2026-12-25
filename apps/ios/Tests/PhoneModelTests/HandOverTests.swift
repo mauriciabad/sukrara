@@ -488,6 +488,33 @@ struct HandOverTests {
         #expect(it.engine.alerts.filter { $0.esc != nil }.count == (goesOn ? 1 : 0))
     }
 
+    /// What is kept of their alerts, damaged: each number in it out of all sense once. The app goes on, and a very low rings there.
+    @Test func anAbsurdNumberInWhatIsKeptOfTheirs() async throws {
+        let it = Sharer()
+        await it.world.start()
+        for _ in 1...7 {
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+            it.world.clock.advance(by: 60)
+        }
+        #expect(it.engine.alerts.contains { $0.esc != nil })
+        let file = LiveFiles(paths: SukraraPaths(home: it.world.home)).followersAlerts
+        let good = try Data(contentsOf: file)
+        #expect(StoreFiles.makesSense(good))
+        let odd = OddNumbers.variants(try JSONSerialization.jsonObject(with: good), texts: false)
+        #expect(odd.count > 100)
+        for v in odd {
+            OddNumbers.running("the followers' alerts: \(v.what)")
+            it.world.endAndMakeAgain()
+            let data = try JSONSerialization.data(withJSONObject: v.message)
+            try data.write(to: file)
+            await it.world.start(opens: false)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+            if !StoreFiles.makesSense(data) { #expect(it.engine.alerts.map(\.kind) == ["very_low"], "\(v.what)") }
+        }
+    }
+
     /// Sukrara was gone for hours, twice, with nothing new between: the source is asked first, for the followers as here.
     @Test func noDataWaitsForTheSourceAfterEveryStart() async {
         let it = Sharer()
