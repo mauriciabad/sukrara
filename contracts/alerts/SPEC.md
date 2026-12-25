@@ -264,6 +264,9 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   *A follower in the wearer's night* who never set one here: what stays each device's own (*like an alarm*, no data's rule)
   is **read from the day here**, for as long as that is so. It is never stored as a copy when the wearer's night comes on: a low
   set to ring like an alarm the week after would then be a plain notification every night.
+  *What followers are told of it* is the night's switch, hours and each alert's *on*, level and repeat, never that it was set: a
+  follower's device takes it as set when it is on, or its rules aren't the standard. Android and the iPhone send the same, step by step
+  (`first-night.json` `sent`).
   *An update* from a version that didn't store `night.set` never makes a night quieter, and brings nothing back that somebody had
   turned off. A night that was set (it is on, or its rules aren't the standard) is only marked as set. Of a night never set here:
   whoever is in the wearer's night at that moment and has something quieter by day than the standard, which rang there until now,

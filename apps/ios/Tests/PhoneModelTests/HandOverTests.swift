@@ -634,7 +634,7 @@ struct HandOverTests {
         let theirs = try #require(
             WearerSettings(json: #"{"graph":\#(sent.graph),"alerts":\#(sent.alerts)}"#, wearer: nil))
         #expect(GraphConfig.theirs(theirs) == look.config)
-        #expect(theirs.number("alerts.kind.value", kind: "low") ?? 80 == 80)
+        #expect(theirs.number("alerts.threshold.low") == 80)
     }
 }
 

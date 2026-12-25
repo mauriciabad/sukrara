@@ -237,5 +237,66 @@
       "set": true,
       "says": {"low": "none", "very_low": "none"}
     }
-  ]
+  ],
+  "sent": {
+    "about": [
+      "What a wearer's phone tells its followers of the night ('night' of the settings event, PROTOCOL-v2 §Settings), step by step: the same from Android and from an iPhone. The settings begin as a new install's.",
+      "do: as in the cases' steps; none = nothing yet. night: what is different from the message before; the whole message is compared. Never in it: set, alarm, no data.",
+      "follower: the night in force on a device with 'Their settings' that never set a night and rings like an alarm for a low by day. Only the fields given are compared."
+    ],
+    "steps": [
+      {
+        "name": "Never on",
+        "night": {"on": false, "from": 1320, "to": 420, "alerts": {
+          "very_low": {"on": true, "mgdl": 55, "repeatMin": 5},
+          "low": {"on": true, "mgdl": 70, "repeatMin": 5},
+          "high": {"on": true, "mgdl": 180, "repeatMin": 15},
+          "very_high": {"on": true, "mgdl": 250, "repeatMin": 10},
+          "extremely_high": {"on": true, "mgdl": 300, "repeatMin": 5},
+          "falling_fast": {"on": false, "rate": 2.0, "repeatMin": 30},
+          "rising_fast": {"on": false, "rate": 2.0, "repeatMin": 30}
+        }}
+      },
+      {
+        "name": "The day changed: the night was never set, so nothing of it is said yet",
+        "do": {"day": {"very_low": {"on": false}, "low": {"mgdl": 80, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "falling_fast": {"on": true, "rate": 3.0}, "no_data": {"min": 40}}},
+        "night": {}
+      },
+      {
+        "name": "On for the first time: the copy of the day, with a very low on",
+        "do": {"turn": "on"},
+        "night": {"on": true, "alerts": {"low": {"mgdl": 80, "repeatMin": 10}, "high": {"on": false}, "falling_fast": {"on": true, "rate": 3.0}}},
+        "follower": {"very_low": {"on": true, "mgdl": 55, "alarm": true}, "low": {"on": true, "mgdl": 80, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "falling_fast": {"on": true, "rate": 3.0}, "no_data": {"on": true, "min": 20}}
+      },
+      {
+        "name": "An alert changed at night",
+        "do": {"night": {"low": {"mgdl": 90, "alarm": false}}},
+        "night": {"alerts": {"low": {"mgdl": 90}}},
+        "follower": {"low": {"on": true, "mgdl": 90, "repeatMin": 10, "alarm": true}, "high": {"on": false}}
+      },
+      {
+        "name": "Its hours",
+        "do": {"hours": {"from": 1380, "to": 480}},
+        "night": {"from": 1380, "to": 480},
+        "follower": {"low": {"mgdl": 90}}
+      },
+      {
+        "name": "The day changed later leaves it as it is",
+        "do": {"day": {"low": {"mgdl": 65}, "high": {"on": true}}},
+        "night": {},
+        "follower": {"low": {"mgdl": 90}, "high": {"on": false}}
+      },
+      {
+        "name": "Off: the followers' night ends too",
+        "do": {"turn": "off"},
+        "night": {"on": false}
+      },
+      {
+        "name": "On again: as it was left",
+        "do": {"turn": "on"},
+        "night": {"on": true},
+        "follower": {"low": {"on": true, "mgdl": 90, "repeatMin": 10, "alarm": true}, "high": {"on": false}}
+      }
+    ]
+  }
 }
