@@ -72,6 +72,8 @@
     <string name="st_night_turn_off">Turn off</string>
     <string name="st_night_use">Use night alerts</string>
     <string name="st_night_use_summary">Their own levels, repeats and sound for the hours you sleep</string>
+    <!-- under the switch, before it is first turned on and while nothing in it was changed -->
+    <string name="st_night_as_day">Starts as a copy of your alerts by day. Change what should be different at night.</string>
     <string name="st_night_from">Starts</string>
     <string name="st_night_to">Ends</string>
     <string name="st_night_always">Always on at night</string>

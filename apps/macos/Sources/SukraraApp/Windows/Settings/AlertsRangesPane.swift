@@ -237,7 +237,8 @@ struct AlertsRangesPane: View {
     /// Night alerts (#38): the switch, its hours, and every alert's night rule (very low always on), with the line that
     /// says they apply now.
     @ViewBuilder private var nightSection: some View {
-        let n = model.shownAlerts.night
+        // never set, it shows the day's: what it would begin with
+        let n = model.shownAlerts.nightOrDay
         let readOnly = model.alertsMirrored
         Section {
             if let until = controller?.ui.nightUntil {
@@ -248,7 +249,17 @@ struct AlertsRangesPane: View {
                     ReadOnlyValue(value: ReadOnlyValue.onOff(n.on), source: model.mirrorSource)
                 }
             } else {
-                Toggle(L10n.t("Night alerts"), isOn: alertBinding(\.night.on))
+                Toggle(
+                    isOn: Binding(
+                        get: { model.alerts.settings.night.on },
+                        set: { on in model.alerts.update { $0.turnNight(on: on) } })
+                ) {
+                    Text(L10n.t("Night alerts"))
+                    if model.shownAlerts.nightIsAsDay {
+                        Text(
+                            L10n.t("Starts as a copy of your alerts by day. Change what should be different at night."))
+                    }
+                }
             }
             nightTime(L10n.t("Starts"), \.from, readOnly: readOnly)
             nightTime(L10n.t("Ends"), \.to, readOnly: readOnly)
@@ -700,7 +711,7 @@ private struct NightDetails: View {
     let done: () -> Void
 
     var body: some View {
-        let shown = model.shownAlerts.night[kind]
+        let shown = model.shownAlerts.nightOrDay[kind]
         let name = AlertsRangesPane.kindName(kind)
         let off = Greyed.unless(model.shownAlerts.night.on, L10n.t("Needs night alerts on"))
         VStack(spacing: 0) {
@@ -714,7 +725,8 @@ private struct NightDetails: View {
                         Toggle(
                             L10n.t("\(name) alert at night"),
                             isOn: Binding(
-                                get: { shown.on }, set: { v in model.alerts.update { $0.night[kind].on = v } })
+                                get: { shown.on },
+                                set: { v in model.alerts.update { $0.changeNight(kind) { $0.on = v } } })
                         )
                         .greyed(off)
                     }
@@ -726,10 +738,10 @@ private struct NightDetails: View {
                             label: L10n.t("Alert Level"), format: format,
                             value: Binding(
                                 get: { shown.threshold },
-                                set: { v in model.alerts.update { $0.night[kind].threshold = v } }),
+                                set: { v in model.alerts.update { $0.changeNight(kind) { $0.threshold = v } } }),
                             readOnly: readOnly,
                             span: { v in
-                                let night = model.shownAlerts.night
+                                let night = model.shownAlerts.nightOrDay
                                 return RangeSpans.text(
                                     RangeSpans.ofAlert(kind) { k in
                                         k == kind ? AlertRule(on: true, threshold: v, repeatMin: 0) : night[k]
@@ -742,15 +754,15 @@ private struct NightDetails: View {
                         label: L10n.t("Repeat Every"), format: SettingsSpec.alertRepeat,
                         value: Binding(
                             get: { Double(shown.repeatMin) },
-                            set: { v in model.alerts.update { $0.night[kind].repeatMin = Int(v) } }),
+                            set: { v in model.alerts.update { $0.changeNight(kind) { $0.repeatMin = Int(v) } } }),
                         readOnly: readOnly
                     )
                     .greyed(off)
                     Toggle(
                         L10n.t("Like an alarm"),
                         isOn: Binding(
-                            get: { model.alerts.settings.night[kind].alarm },
-                            set: { v in model.alerts.update { $0.night[kind].alarm = v } })
+                            get: { shown.alarm },
+                            set: { v in model.alerts.update { $0.changeNight(kind) { $0.alarm = v } } })
                     )
                     .greyed(off)
                 } footer: {

@@ -66,12 +66,20 @@ data class NightProfile(
     val fromMin: Int = DEFAULT_FROM,
     val toMin: Int = DEFAULT_TO,
     val rules: Map<AlertKind, KindRule> = AlertSettings.DEFAULT_RULES,
+    /**
+     * SPEC §3 `night.set`: this night was made here, by turning it on or by a change to one of its alerts. Null: stored by a
+     * version that didn't say ([AlertSettings.settleNight]). Read [isSet], never this.
+     */
+    val set: Boolean? = false,
 ) {
+    /** This night has rules of its own, which come back as they were left. Else it is as the day ([AlertSettings.nightOrDay]). */
+    val isSet: Boolean get() = set == true || on || rules != AlertSettings.DEFAULT_RULES
+
     /** [kind]'s night rule; very low can't be off at night (the safety net). */
     fun rule(kind: AlertKind): KindRule =
         (rules[kind] ?: AlertSettings.DEFAULT_RULES.getValue(kind)).let { if (kind == AlertKind.VERY_LOW) it.copy(on = true) else it }
 
-    fun withRule(kind: AlertKind, rule: KindRule): NightProfile = copy(rules = rules + (kind to rule))
+    fun withRule(kind: AlertKind, rule: KindRule): NightProfile = copy(rules = rules + (kind to rule), set = true)
 
     /** The night rules are in force at [epoch] (local time in [zone]). */
     fun active(epoch: Long, zone: ZoneId): Boolean {
@@ -213,6 +221,42 @@ data class AlertSettings(
 
     fun withRule(kind: AlertKind, rule: KindRule): AlertSettings = copy(rules = rules + (kind to rule))
 
+    /** The day's rules as a night has them: a very low can't be off (the safety net). */
+    private val dayAtNight: Map<AlertKind, KindRule>
+        get() = AlertKind.entries.associateWith { k -> if (k == AlertKind.VERY_LOW) rule(k).copy(on = true) else rule(k) }
+
+    /**
+     * The night as it is, or as it would begin: the day's rules while it was never set here (SPEC §1 "The first night"). On a
+     * follower's too, where the wearer's night can be on though this device never had one.
+     */
+    val nightOrDay: NightProfile get() = if (night.isSet) night else night.copy(rules = dayAtNight)
+
+    /** Every alert is at night as by day: it was never set, or nothing in it was changed yet. */
+    val nightIsAsDay: Boolean get() = nightOrDay.let { n -> dayAtNight.all { (kind, day) -> n.rule(kind) == day } }
+
+    /** Night alerts turned on or off: the first time they begin as a copy of the day; from then on they are as they were left. */
+    fun turnNight(on: Boolean): AlertSettings =
+        copy(night = if (on) nightOrDay.copy(on = true, set = true) else night.copy(on = false, set = night.isSet))
+
+    /** One alert's night rule changed. Of a night never set here the rest is the day's. */
+    fun withNightRule(
+        kind: AlertKind,
+        change: (KindRule) -> KindRule,
+    ): AlertSettings = nightOrDay.let { n -> copy(night = n.withRule(kind, change(n.rule(kind)))) }
+
+    /**
+     * Once, after an update from a version that didn't store whether the night was set ([NightProfile.set] null). It rang a
+     * follower's untouched night by the standard. So whoever is in the wearer's night then ([inTheirs]) keeps what is quieter
+     * here by day, of what each device sets for itself (*like an alarm*, no data): no night gets quieter by an update.
+     * Everybody else's night was simply never set.
+     */
+    fun settleNight(inTheirs: Boolean): AlertSettings {
+        if (night.set != null) return this
+        val day = nightOrDay.rules
+        val kept = if (inTheirs) day.mapValues { (kind, r) -> louder(kind, r, DEFAULT_RULES.getValue(kind)) } else day
+        return copy(night = if (kept == day) night.copy(set = night.isSet) else night.copy(rules = kept, set = true))
+    }
+
     /** What Sukrara does for [rings] (SPEC §2 "Alert sources"). */
     val preset: RingPreset get() = RingPreset.of(rings)
 
@@ -287,5 +331,22 @@ data class AlertSettings(
                 AlertKind.RISING_FAST to KindRule(on = false, threshold = 2.0, repeatMin = 30),
                 AlertKind.NO_DATA to KindRule(on = true, threshold = 20.0, repeatMin = 60),
             )
+
+        /** [day] with what each device sets for itself as loud as in [standard] ([settleNight]). */
+        private fun louder(
+            kind: AlertKind,
+            day: KindRule,
+            standard: KindRule,
+        ): KindRule {
+            if (kind != AlertKind.NO_DATA) return day.copy(alarm = day.alarm || standard.alarm)
+            if (!day.on) return standard
+            return KindRule(
+                on = true,
+                threshold = minOf(day.threshold, standard.threshold),
+                // 0 = once
+                repeatMin = if (day.repeatMin == 0) standard.repeatMin else minOf(day.repeatMin, standard.repeatMin),
+                alarm = day.alarm || standard.alarm,
+            )
+        }
     }
 }

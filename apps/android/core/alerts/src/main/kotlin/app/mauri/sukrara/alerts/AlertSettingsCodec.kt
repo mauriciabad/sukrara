@@ -62,6 +62,7 @@ object AlertSettingsCodec {
                 put("on", s.night.on)
                 put("from", s.night.fromMin)
                 put("to", s.night.toMin)
+                s.night.set?.let { put("set", it) }
                 put("alerts", rulesJson(s.night::rule))
             }
             putJsonObject("persistence") {
@@ -136,6 +137,7 @@ object AlertSettingsCodec {
                         rulesOf(
                             night?.obj("alerts"),
                         ).let { it + (AlertKind.VERY_LOW to it.getValue(AlertKind.VERY_LOW).copy(on = true)) },
+                    set = night?.bool("set"),
                 ),
             persistence =
                 Persistence(

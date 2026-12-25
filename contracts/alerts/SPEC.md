@@ -692,7 +692,7 @@ with its own rules the minutes the rise needs. A very low says *Eat carbs* on bo
   "escalation": {"on": true, "min": 5, "follow": true},
   "pump": "pump_stopped,pump_blocked,pump_empty",
   "sensorEnded": true,
-  "night": {"on": false, "from": 1320, "to": 420,
+  "night": {"on": false, "from": 1320, "to": 420, "set": false,
     "alerts": {
       "very_low":     {"on": true,  "mgdl": 55,  "repeatMin": 5,  "alarm": true},
       "low":          {"on": true,  "mgdl": 70,  "repeatMin": 5,  "alarm": false},

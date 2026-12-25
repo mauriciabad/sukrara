@@ -40,21 +40,47 @@ extension AlertSettings {
         if let v = wearer.number("alerts.persistence.lowMin") { s.persistence.lowMin = Int(v) }
         if let v = wearer.number("alerts.persistence.highMin") { s.persistence.highMin = Int(v) }
         if let v = wearer.number("alerts.persistence.marginMgdl") { s.persistence.marginMgdl = Int(v) }
-        // the night set (#38): its switch, hours and each kind's on / threshold / repeat; like an alarm and no data's
-        // night rule stay this Mac's
-        if let on = wearer.bool("alerts.night.on") { s.night.on = on }
-        if let v = wearer.number("alerts.night.from") { s.night.from = Int(v) }
-        if let v = wearer.number("alerts.night.to") { s.night.to = Int(v) }
-        for kind in Self.mirroredKinds {
-            var rule = s.night[kind]
-            if let on = wearer.bool("alerts.night.kind.on", kind: kind.rawValue) { rule.on = on }
-            if let threshold = wearer.number("alerts.night.threshold.\(kind.rawValue)") { rule.threshold = threshold }
-            if let repeatMin = wearer.number("alerts.night.kind.repeat", kind: kind.rawValue) {
-                rule.repeatMin = Int(repeatMin)
-            }
-            s.night[kind] = rule
-        }
+        s.night = mirroredNight(wearer, day: s)
         return s
+    }
+
+    /// The night set the same way (#38): its switch, hours and each kind's on / threshold / repeat are the wearer's; like an
+    /// alarm and no data's night rule stay this Mac's, and are as its day while its night was never set here (#405).
+    /// `day`: these settings with the wearer's day.
+    private func mirroredNight(_ wearer: WearerSettings, day: AlertSettings) -> NightSettings {
+        var mine = nightOrDay
+        if let on = wearer.bool("alerts.night.on") { mine.on = on }
+        if let v = wearer.number("alerts.night.from") { mine.from = Int(v) }
+        if let v = wearer.number("alerts.night.to") { mine.to = Int(v) }
+        var theirs = NightSettings()
+        theirs.on = mine.on
+        for kind in Self.mirroredKinds {
+            func apply(_ rule: inout AlertRule) {
+                if let on = wearer.bool("alerts.night.kind.on", kind: kind.rawValue) { rule.on = on }
+                if let threshold = wearer.number("alerts.night.threshold.\(kind.rawValue)") {
+                    rule.threshold = threshold
+                }
+                if let repeatMin = wearer.number("alerts.night.kind.repeat", kind: kind.rawValue) {
+                    rule.repeatMin = Int(repeatMin)
+                }
+            }
+            apply(&mine[kind])
+            apply(&theirs[kind])
+        }
+        if !theirs.isSet, !night.isSet {
+            // never set on either: only the hours are the wearer's
+            (mine.rules, mine.set) = (night.rules, night.set)
+            return mine
+        }
+        if !theirs.isSet {
+            // never set there: as their day
+            for kind in Self.mirroredKinds {
+                mine[kind] = day[kind]
+                mine[kind].alarm = night[kind].alarm
+            }
+        }
+        mine.set = true
+        return mine
     }
 
     /// The rules this Mac runs in "Settings from: Default": this Mac's own settings with every mirrored value at

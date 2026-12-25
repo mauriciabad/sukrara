@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -138,6 +139,31 @@ class FollowerSettingsBridge(
             val source = sourceOf(f)
             alerts.update { if (it.source == source) it else it.copy(source = source) }
         }
+    }
+
+    /**
+     * Whether *Their settings* is in use and the wearer's night alerts are on; null while that can't be read yet (a restart,
+     * locked: the choice waits for the first unlock).
+     */
+    private val inTheirNight: Flow<Boolean?> =
+        combine(role.distinctUntilChanged(), unlocked.distinctUntilChanged()) { r, open -> if (r?.stream == true) open else null }
+            .distinctUntilChanged()
+            .flatMapLatest { open ->
+                when (open) {
+                    null -> flowOf(false)
+                    false -> flowOf(null)
+                    true -> alertMirror.map { it?.night?.on == true }
+                }
+            }.distinctUntilChanged()
+
+    /**
+     * Stored settings that don't say whether the night was set are an earlier version's (an update, a settings file): said
+     * once, and no follower's night gets quieter by it ([AlertSettings.settleNight]). Runs for the app's life.
+     */
+    suspend fun settleNight() {
+        combine(alerts.settings.map { it.night.set }.distinctUntilChanged(), inTheirNight) { set, theirs -> theirs.takeIf { set == null } }
+            .filterNotNull()
+            .collect { inTheirs -> alerts.update { it.settleNight(inTheirs) } }
     }
 
     companion object {

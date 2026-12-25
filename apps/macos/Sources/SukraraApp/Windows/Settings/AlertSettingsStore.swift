@@ -50,6 +50,13 @@ public final class AlertSettingsStore {
         readError = false
     }
 
+    /// Settings that don't say whether the night was set are an earlier version's (an update): said once, as soon as it is
+    /// known whether this Mac is in the wearer's night, and no night gets quieter by it (`AlertSettings.settleNight`).
+    func settleNight(inTheirs: Bool) {
+        guard settings.night.set == nil else { return }
+        update { $0.settleNight(inTheirs: inTheirs) }
+    }
+
     /// The exit from the read error, and "Defaults": the SPEC §3 defaults (alerts ON).
     public func resetToDefaults() {
         let source = settings.source

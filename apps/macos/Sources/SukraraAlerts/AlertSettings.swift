@@ -93,10 +93,18 @@ public struct NightSettings: Equatable, Sendable {
     public var on = false
     public var from = NightSettings.defaultFrom
     public var to = NightSettings.defaultTo
-    public var rules: [AlertKind: AlertRule] = Dictionary(
-        uniqueKeysWithValues: AlertKind.allCases.map { ($0, .defaults($0)) })
+    public var rules = NightSettings.standard
+    /// SPEC §3 `night.set`: this night was made here, by turning it on or by a change to one of its alerts. nil: stored by a
+    /// version that didn't say (`AlertSettings.settleNight`). Read `isSet`, never this.
+    public var set: Bool? = false
 
     public init() {}
+
+    static let standard = Dictionary(uniqueKeysWithValues: AlertKind.allCases.map { ($0, AlertRule.defaults($0)) })
+
+    /// This night has rules of its own, which come back as they were left. Else it is as the day
+    /// (`AlertSettings.nightOrDay`).
+    public var isSet: Bool { self.set == true || on || rules != Self.standard }
 
     /// `kind`'s night rule; very low can't be off at night (the safety net).
     public subscript(kind: AlertKind) -> AlertRule {
@@ -255,6 +263,73 @@ public struct AlertSettings: Equatable, Sendable {
         var s = self
         for k in AlertKind.allCases { s[k] = night[k] }
         return s
+    }
+
+    /// The day's rules as a night has them: a very low can't be off (the safety net).
+    private var dayAtNight: [AlertKind: AlertRule] {
+        var day = Dictionary(uniqueKeysWithValues: AlertKind.allCases.map { ($0, self[$0]) })
+        day[.veryLow]?.on = true
+        return day
+    }
+
+    /// The night as it is, or as it would begin: the day's rules while it was never set here (SPEC §1 "The first night"). On
+    /// a follower's too, where the wearer's night can be on though this device never had one.
+    public var nightOrDay: NightSettings {
+        guard !night.isSet else { return night }
+        var night = night
+        night.rules = dayAtNight
+        return night
+    }
+
+    /// Every alert is at night as by day: it was never set, or nothing in it was changed yet.
+    public var nightIsAsDay: Bool {
+        let night = nightOrDay
+        return dayAtNight.allSatisfy { night[$0.key] == $0.value }
+    }
+
+    /// Night alerts turned on or off: the first time they begin as a copy of the day; from then on they are as they were
+    /// left.
+    public mutating func turnNight(on: Bool) {
+        let wasSet = night.isSet
+        if on { night = nightOrDay }
+        night.on = on
+        night.set = on || wasSet
+    }
+
+    /// One alert's night rule changed. Of a night never set here the rest is the day's.
+    public mutating func changeNight(_ kind: AlertKind, _ change: (inout AlertRule) -> Void) {
+        night = nightOrDay
+        change(&night[kind])
+        night.set = true
+    }
+
+    /// Once, after an update from a version that didn't store whether the night was set (`NightSettings.set` nil). It rang a
+    /// follower's untouched night by the standard. So whoever is in the wearer's night then (`inTheirs`) keeps what is
+    /// quieter here by day, of what each device sets for itself (*like an alarm*, no data): no night gets quieter by an
+    /// update. Everybody else's night was simply never set.
+    public mutating func settleNight(inTheirs: Bool) {
+        guard night.set == nil else { return }
+        let day = nightOrDay.rules
+        var kept = day
+        if inTheirs { for (kind, rule) in day { kept[kind] = Self.louder(kind, rule, .defaults(kind)) } }
+        if kept == day {
+            night.set = night.isSet
+        } else {
+            night.rules = kept
+            night.set = true
+        }
+    }
+
+    /// `day` with what each device sets for itself as loud as in `standard` (`settleNight`).
+    private static func louder(_ kind: AlertKind, _ day: AlertRule, _ standard: AlertRule) -> AlertRule {
+        var rule = day
+        rule.alarm = day.alarm || standard.alarm
+        guard kind == .noData else { return rule }
+        guard day.on else { return standard }
+        rule.threshold = min(day.threshold, standard.threshold)
+        // 0 = once
+        rule.repeatMin = day.repeatMin == 0 ? standard.repeatMin : min(day.repeatMin, standard.repeatMin)
+        return rule
     }
 
     /// No data is off at `t` and on again when the night starts or ends (unix s): until then *Sensor ended*, which takes its
@@ -425,6 +500,7 @@ extension AlertSettings: Codable {
             night.rules = rules(n["alerts"])
             night.rules[.veryLow]?.on = true  // never off at night
         }
+        night.set = root["night"]?["set"]?.bool
         func quiet(_ key: String, _ d: QuietRule, _ limits: NumberSpec) -> QuietRule {
             QuietRule(on: root[key]?["on"]?.bool ?? d.on, min: root[key]?["min"]?.number.map(limits.coerce) ?? d.min)
         }
@@ -491,6 +567,7 @@ extension AlertSettings: Codable {
         try n.encode(night.on, forKey: DynamicKey("on"))
         try n.encode(night.from, forKey: DynamicKey("from"))
         try n.encode(night.to, forKey: DynamicKey("to"))
+        try n.encodeIfPresent(night.set, forKey: DynamicKey("set"))
         try encodeRules(into: &n, { night[$0] })
         try c.encode(persistence, forKey: .persistence)
         try c.encode(escalation, forKey: .escalation)

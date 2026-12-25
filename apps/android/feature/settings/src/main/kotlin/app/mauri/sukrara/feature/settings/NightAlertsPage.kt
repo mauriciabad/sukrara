@@ -35,7 +35,7 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The night set's edits (SPEC §1 "Night alerts", #38): the same rule fields as the day's, on `night`. */
 object NightEdits {
-    fun on(on: Boolean): (AlertSettings) -> AlertSettings = { s -> s.copy(night = s.night.copy(on = on)) }
+    fun on(on: Boolean): (AlertSettings) -> AlertSettings = { s -> s.turnNight(on) }
 
     fun from(minute: Int): (AlertSettings) -> AlertSettings = { s -> s.copy(night = s.night.copy(fromMin = minute)) }
 
@@ -44,10 +44,10 @@ object NightEdits {
     fun rule(
         kind: AlertKind,
         change: (KindRule) -> KindRule,
-    ): (AlertSettings) -> AlertSettings = { s -> s.copy(night = s.night.withRule(kind, change(s.night.rule(kind)))) }
+    ): (AlertSettings) -> AlertSettings = { s -> s.withNightRule(kind, change) }
 
     /** The settings with the night set as their rules: what the night threshold dialog keeps in order. */
-    fun asRules(s: AlertSettings): AlertSettings = s.copy(rules = AlertKind.entries.associateWith(s.night::rule))
+    fun asRules(s: AlertSettings): AlertSettings = s.copy(rules = AlertKind.entries.associateWith(s.nightOrDay::rule))
 }
 
 /** "22:00–07:00", "Off", or "On now · until 07:00" (the night alerts' row on the Alerts page). */
@@ -75,7 +75,8 @@ fun NightAlertsContent(
     openSensorEnd: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
-    val n = ui.settings.night
+    // never set, it shows the day's: what it would begin with
+    val n = ui.settings.nightOrDay
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val words = rememberAlertWords()
     SettingsPage(stringResource(R.string.st_night_title), onBack) {
@@ -90,7 +91,13 @@ fun NightAlertsContent(
         header()
         // what the page is for (TopIntroPreference), then its main switch (MainSwitchPreference)
         SettingsIntro(stringResource(R.string.st_night_use_summary))
-        MainSwitchRow(stringResource(R.string.st_night_use), n.on, { on -> edit(NightEdits.on(on)) }, readOnly = ui.mirrored)
+        MainSwitchRow(
+            stringResource(R.string.st_night_use),
+            n.on,
+            { on -> edit(NightEdits.on(on)) },
+            readOnly = ui.mirrored,
+            note = stringResource(R.string.st_night_as_day).takeIf { ui.settings.nightIsAsDay },
+        )
         SettingsGroup(greyedAbove = greyedBySwitch(n.on)) {
             ValueRow(
                 stringResource(R.string.st_night_from),
@@ -177,7 +184,7 @@ fun NightKindContent(
     allowFullScreen: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
-    val rule = ui.settings.night.rule(kind)
+    val rule = ui.settings.nightOrDay.rule(kind)
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val label = numberLabeler()
     val readOnly = ui.mirrors(kind)

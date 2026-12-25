@@ -210,6 +210,7 @@ class SchemaSearchTest {
         mapOf(
             "alerts.source" to "set by Settings from (wearer's alerts or own rules), not a row of its own",
             "alerts.v" to "the alert settings' format version",
+            "alerts.night.set" to "a state (the night was made on this phone), beside alerts.night.on",
             "alerts.ringsPump" to "a state (the pump Alert sources was answered about), beside alerts.rings",
             "alerts.thresholdsConfirmedAt" to "a state (when the thresholds were last confirmed), shown in the review's row",
             "settings.searchRecent" to "the search's own recent queries",
