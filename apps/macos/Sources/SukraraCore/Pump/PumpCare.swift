@@ -65,7 +65,9 @@ public enum PumpTimeLeft {
     /// Seconds: the sooner of `units` at `dailyUnits` a day and the part's own end; nil = neither known.
     public static func insulin(units: Double?, dailyUnits: Double?, ownEnd: Int64?, now: Int64) -> Int64? {
         var got: [Int64] = []
-        if let units, let dailyUnits, dailyUnits > 0 { got.append(Int64((units * 86_400 / dailyUnits).rounded())) }
+        if let units, let dailyUnits, dailyUnits > 0 {
+            got.append(Int64(clamping: (units * 86_400 / dailyUnits).rounded()))
+        }
         if let ownEnd { got.append(ownEnd - now) }
         guard let left = got.min() else { return nil }
         return max(0, left)
@@ -89,6 +91,6 @@ public enum PumpTimeLeft {
         } else {
             return nil
         }
-        return max(0, Int64(left.rounded()) - (now - last.t))
+        return max(0, Int64(clamping: max(0, left).rounded()) - (now - last.t))
     }
 }

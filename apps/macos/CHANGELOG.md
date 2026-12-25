@@ -4,6 +4,27 @@ Each release of Sukrara for Mac (GitHub tag `mac-v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.24.1 — 2026-12-25
+
+- **A number that can't be true no longer closes Sukrara.** One far too large, from a source or another Sukrara, could close the app, and no
+  alert rings until it is opened again. Now it is left out or written as the largest there is, and the rest goes on.
+- **Alerts are right when Sukrara starts again after a while**, for example after an update or a restart. If *Mute all*, or a mute of
+  low alerts alone, ended meanwhile and you are still low, the low rings: before, it could come back without a sound and ring only at
+  its next repeat, or never with repeats off. And an old low no longer stays on the screen when its glucose is over 15 minutes old. A
+  low or a high that already rang comes back without a sound, also with repeats off (#406).
+- **An invite that is too old, or from another version of Sukrara, is told in two seconds**, not after 25 of looking for it.
+- **With Nightscout as the source, readings and alerts go on while your old history comes back.** Until now no new reading came in
+  until the site's whole history was read, from minutes to half an hour, so a low that began meanwhile wasn't heard. Now each new
+  reading is asked for on time, however slow the site, and the history comes back in between (#404).
+- **Old Nightscout history comes back whole.** It no longer waits up to a day after each few failures on the way, and what a full
+  disk refused is asked for again instead of left out (#404).
+- **Following: the person you follow is no longer said to need an update of Sukrara when they have it.** After Sukrara started, treatments
+  from before their update could still arrive and bring the notice back, for a minute or for as long as their phone was silent, also in the
+  title of a *No data* alert. Now only what their phone sent last counts (#408).
+- In *Choose source…*, VoiceOver says how a sensor's glucose reaches Sukrara, instead of a word from the code.
+- In Spanish, *Sin monitorizar* is said the same way everywhere, as on the phone.
+- **The time since a dose goes on in the widget while Sukrara isn't running**: *6u 12m* stood still until the next reading came, so an old dose could look like one just taken.
+
 ## 0.24.0 — 2026-12-25
 
 - **See your Dexcom's glucose from the Dexcom app on any phone, iPhone too**: choose *Dexcom Share* in Settings › Source, on Android

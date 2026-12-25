@@ -227,7 +227,8 @@ struct PumpFace: Equatable {
         let main =
             missing
             ? "--"
-            : pctBolus.map { w.floor.percent("\(Int($0.rounded()))") } ?? count ?? PumpAmount.of(iob, locale: w.locale)
+            : pctBolus.map { w.floor.percent("\(Int(clamping: $0.rounded()))") } ?? count
+                ?? PumpAmount.of(iob, locale: w.locale)
         let word: String? =
             pctBolus != nil
             ? nil

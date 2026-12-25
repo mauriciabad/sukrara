@@ -260,7 +260,7 @@ public enum PumpFloor {
         if let m = mode(.limited) { out.append(Piece(kind: .limited, origin: m.start)) }
         if stateNow, auto?.state == .limited, let since { out.append(Piece(kind: .limited, origin: since)) }
         let temp = ivs.first { $0.kind == .temp && $0.percent != nil }
-        func pct(_ v: Double?) -> Int? { v.map { Int($0.rounded()) } }
+        func pct(_ v: Double?) -> Int? { v.map { Int(clamping: $0.rounded()) } }
         if let m = mode(.manual) {
             out.append(Piece(kind: .manual, origin: m.start, percent: pct(m.percent ?? temp?.percent)))
         }
