@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** What a test's fake notification shade shows: one entry per group slot. */
@@ -54,7 +55,15 @@ class FakePresenter : AlertPresenter {
     /** Every post of an alert: its kind, the value it showed, without sound or not, and when (#195). */
     val posts = mutableListOf<Post>()
 
-    data class Post(val kind: AlertKind, val mgdl: Int?, val silent: Boolean, val now: Long, val id: String = "")
+    /** [alarm]: like an alarm, as the notifier reads it from the settings it is given (`AlertNotifier`). */
+    data class Post(
+        val kind: AlertKind,
+        val mgdl: Int?,
+        val silent: Boolean,
+        val now: Long,
+        val id: String = "",
+        val alarm: Boolean = false,
+    )
 
     /** Groups the person swiped or tapped away (gone from the shade, [isShowing] false). */
     val gone = mutableSetOf<AlertGroup>()
@@ -70,7 +79,7 @@ class FakePresenter : AlertPresenter {
         slots[firing.kind.group] = firing.kind.wire
         gone.remove(firing.kind.group)
         log += (if (silent) "resume " else "show ") + firing.kind.wire
-        posts += Post(firing.kind, firing.reading?.mgdl, silent, now, firing.id)
+        posts += Post(firing.kind, firing.reading?.mgdl, silent, now, firing.id, settings.rule(firing.kind).alarm || firing.escalated)
         this.who += who
     }
 
@@ -128,6 +137,33 @@ class FakePresenter : AlertPresenter {
     }
 }
 
+/** [base], and what a person reads on each alert's notification: its kind, its glucose and how old that looks. */
+class ReadPresenter(private val base: FakePresenter) : AlertPresenter by base {
+    private val texts = HashMap<AlertGroup, String>()
+
+    /** What [group]'s notification says ("low 63 late"), or null: none is on screen. */
+    fun says(group: AlertGroup): String? = texts[group].takeIf { base.isShowing(group) }
+
+    override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
+        base.show(firing, settings, silent, who, relaxedMin, now)
+        val look = firing.reading?.let { AlertLiveValue.look(it, now) }
+        texts[firing.kind.group] =
+            listOfNotNull(
+                firing.kind.wire,
+                look?.mgdl,
+                "late".takeIf { look?.late == true && !look.struck },
+                "old".takeIf { look?.struck == true },
+                "no response".takeIf { firing.escalated },
+                "less often".takeIf { relaxedMin > 0 },
+            ).joinToString(" ")
+    }
+
+    override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) {
+        base.showMuted(group, side, kind, until, settings, now)
+        texts[group] = "${side.wire} muted"
+    }
+}
+
 /** The checklist's notification (SPEC §9): `true` a post with sound, `false` without, null a clear. */
 class FakeHighCheck : HighCheckPresenter {
     val calls = mutableListOf<Boolean?>()
@@ -166,6 +202,13 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     val highCheck = FakeHighCheck()
     val treatments = MutableStateFlow<List<Treatment>>(emptyList())
     var published = AlertUiState()
+        set(value) {
+            field = value
+            publishes += value
+        }
+
+    /** Every [published], in order. */
+    val publishes = mutableListOf<AlertUiState>()
 
     /** The last plan the runtime saved for the time before the first unlock (lockedboot). */
     var lockedBoot: LockedBootPlan? = null
@@ -182,6 +225,9 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     /** The diagnostic log's events: what rang and how. */
     val said = mutableListOf<String>()
     private var ids = 0
+
+    /** Where the phone is. */
+    var zone: ZoneId = ZoneOffset.UTC
 
     fun runtime(
         stored: Flow<List<Treatment>> = treatments,
@@ -202,7 +248,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         newId = { "id${++ids}" },
         lockedBoot = { lockedBoot = it },
         elapsed = { elapsed },
-        zone = { ZoneOffset.UTC },
+        zone = { zone },
         locked = { locked },
         highCheckPresenter = highCheck,
         log = {

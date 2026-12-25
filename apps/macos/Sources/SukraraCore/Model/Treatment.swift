@@ -103,7 +103,10 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     /// `s` cut to whole characters within `bytes` UTF-8 bytes.
     public static func truncated(_ s: String, bytes: Int = noteBytes) -> String {
         var out = ""
-        for ch in s where out.utf8.count + String(ch).utf8.count <= bytes { out.append(ch) }
+        for ch in s {
+            guard out.utf8.count + String(ch).utf8.count <= bytes else { break }
+            out.append(ch)
+        }
         return out
     }
 

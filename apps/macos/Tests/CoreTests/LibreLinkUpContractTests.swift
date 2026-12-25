@@ -68,6 +68,10 @@ import Testing
             let want = (e["choices"] as? [[String: Any]] ?? []).map {
                 LluPerson(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "")
             }
+            guard let people, e["state"] as? String != "unreadable" else {
+                #expect(people == nil && e["state"] as? String == "unreadable", "\(name)")
+                continue
+            }
             #expect(people == want, "\(name)")
             // the Mac's pick: every connection, the account's own included (it doesn't ask whose glucose)
             let mac = try #require(c["mac"] as? [String: Any])
@@ -80,8 +84,12 @@ import Testing
     @Test func everyGraphAnswerBringsTheContractsReadingsAndSensor() throws {
         for c in try cases("graph.json") {
             let name = c["name"] as? String ?? ""
-            let e = try #require(c["expect"] as? [String: Any])
-            let g = LibreLinkUp.graph(c["body"] as? [String: Any] ?? [:])
+            let answer = LibreLinkUp.graph(c["body"] as? [String: Any] ?? [:])
+            guard let e = c["expect"] as? [String: Any] else {
+                #expect(answer == nil, "\(name)")
+                continue
+            }
+            let g = try #require(answer, "\(name)")
             let want = (e["readings"] as? [[Any]] ?? []).map { r in
                 "\(Self.double(r[0]) ?? 0) \(r[1]) \(r[2]) \(Self.double(r[3]).map { "\($0)" } ?? "nil")"
             }

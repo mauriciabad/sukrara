@@ -255,7 +255,11 @@ class HelpActivity : ComponentActivity() {
 
     /** Sukrara opens the normal way; if it crashes again, [StartGuard] brings this page back. */
     private fun tryAgain() {
-        openPage(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        openPage(
+            Intent(this, MainActivity::class.java)
+                .putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
         finish()
     }
 

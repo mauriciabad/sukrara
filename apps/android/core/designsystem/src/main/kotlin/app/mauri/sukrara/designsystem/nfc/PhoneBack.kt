@@ -4,6 +4,7 @@
 package app.mauri.sukrara.designsystem.nfc
 
 import android.nfc.NfcAdapter
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -26,6 +27,8 @@ val DefaultAntenna = Offset(0.5f, 0.45f)
  * `AvailableNfcAntenna` gives millimetres from the top left of the front in portrait, so x is mirrored.
  */
 fun antennaSpot(nfc: NfcAdapter?): Offset {
+    // Android 14 says where; before it, nobody does
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return DefaultAntenna
     val info = runCatching { nfc?.nfcAntennaInfo }.getOrNull()
     val antenna = info?.availableNfcAntennas?.firstOrNull()
     if (info == null || antenna == null || info.deviceWidth <= 0 || info.deviceHeight <= 0) return DefaultAntenna

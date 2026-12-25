@@ -36,6 +36,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.UnlockedSoundAnswer
 import app.mauri.sukrara.designsystem.rows.iconRes
 import app.mauri.sukrara.designsystem.rows.nameRes
+import app.mauri.sukrara.designsystem.rows.onThisAndroid
 import app.mauri.sukrara.designsystem.rows.whyRes
 import app.mauri.sukrara.designsystem.support.reportProblem
 import app.mauri.sukrara.feature.settings.search.Section
@@ -51,7 +52,8 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * its state (in words; the error colour while missing) and, while missing, the row opens the system screen for it
  * (TalkBack: "double tap to fix"; a failed alert step: copies the report). SPA's status banner says when all is on.
  * Two items carry their own controls: *Do Not Disturb* (never a fault: where Sukrara stands, and one button to change
- * it, #184) and *Sound while the phone is unlocked* (a test alert and what it did, #183). The page refreshes when it comes back.
+ * it, #184) and *Sound while the phone is unlocked* (a test alert and what it did, #183; from Android 15 on). The page refreshes
+ * when it comes back.
  * *Check it now* sends the real test alert ([TestAlert]; shown once [alerts] are read).
  */
 @Composable
@@ -74,7 +76,7 @@ internal fun ReliabilityContent(
         val context = LocalContext.current
         SettingsGroup {
             // a failed alert step is a state of the moment, not a setting: listed only while it lasts
-            for (requirement in AlertRequirement.entries.filter { it.inSetup || it in readiness.missing }) {
+            for (requirement in AlertRequirement.entries.filter { (it.inSetup && it.onThisAndroid) || it in readiness.missing }) {
                 val missing = requirement in readiness.missing
                 val title = stringResource(requirement.nameRes())
                 val why = stringResource(requirement.whyRes())

@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: feature
 ---
 - **See your Dexcom's glucose from the Dexcom app on any phone, iPhone too**: choose *Dexcom Share* in Settings › Source, on Android

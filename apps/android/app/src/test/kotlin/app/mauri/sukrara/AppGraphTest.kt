@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
  * must agree share one instance.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class)
+@Config(sdk = [33, 36], application = Application::class)
 class AppGraphTest {
     private val graph = AppGraph(ApplicationProvider.getApplicationContext())
 

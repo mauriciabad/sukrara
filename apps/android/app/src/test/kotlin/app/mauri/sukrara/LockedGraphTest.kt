@@ -55,7 +55,7 @@ import java.util.Collections
  * with nothing but device-protected storage; the unlock puts every reading taken before it into the history once.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = LockedGraphTest.Host::class)
+@Config(sdk = [33, 36], application = LockedGraphTest.Host::class)
 class LockedGraphTest {
     /** The app's hosts on the real graph, as `App` implements them. */
     class Host :

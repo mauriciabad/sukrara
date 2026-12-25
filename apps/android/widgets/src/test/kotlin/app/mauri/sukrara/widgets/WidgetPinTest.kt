@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /** Home's *Add widget*: once the launcher placed it, the new widget's settings open (the pin callback carries its id). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class WidgetPinTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 

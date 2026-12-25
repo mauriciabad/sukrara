@@ -184,8 +184,10 @@ final class PhoneCenter: NotificationPosting {
     private func isRinging(_ id: UUID) -> Bool { system.alarms()?[id] == true }
 
     /// The person pressed *Stop* or *Open*, or answered the notification.
-    func alarmAnswered() {
+    /// `place`: only that alert's; nil = whichever rings.
+    func alarmAnswered(_ place: String? = nil) {
         then { [self] in
+            guard place == nil || book.alarm?.place == place else { return }
             endAlarm()
             save()
         }

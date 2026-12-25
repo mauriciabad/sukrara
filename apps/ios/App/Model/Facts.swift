@@ -25,8 +25,12 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     enum State: Equatable, Sendable {
         /// Nothing to say: readings come.
         case live
+        /// Just paired: the first connection, before any reading.
+        case connecting
         /// Nothing comes from the sensor.
         case sensorQuiet
+        /// Another phone or app scanned the sensor since and reads it now.
+        case sensorTaken
         case bluetoothOff
         /// The person didn't let Sukrara use Bluetooth: turning it on in Control Center doesn't help.
         case bluetoothRefused
@@ -195,6 +199,15 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     var bluetooth = Permission.notAsked
     /// The first start was over once: its levels and permissions aren't asked again.
     var setUp = false
+    /// Notifications are allowed, but the person turned this off for Sukrara in Settings: their sound, their banners, or
+    /// that what rings like an alarm goes through a Focus (*Time Sensitive Notifications*).
+    var sounds = true
+    var banners = true
+    var throughFocus = true
+    /// Low Power Mode is on: iOS doesn't open Sukrara by itself to look for readings. A sensor's still come.
+    var lowPower = false
+    /// *Background App Refresh* is on for Sukrara (and for the iPhone).
+    var refreshes = true
 
     /// Nothing the alerts need was refused.
     func canAlert(readsSensor: Bool) -> Bool {

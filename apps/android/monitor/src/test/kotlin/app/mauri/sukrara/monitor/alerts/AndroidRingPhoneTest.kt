@@ -27,6 +27,7 @@ import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -51,7 +52,7 @@ import java.util.concurrent.TimeUnit
 
 /** What Sukrara's own ring goes by (#372): each choice of the person that keeps an alert quiet keeps it quiet here too. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AndroidRingPhoneTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -118,6 +119,18 @@ class AndroidRingPhoneTest {
         assertTrue(quiet.facts(AlertChannels.id(ctx, AlertKind.HIGH, alarm = true), AlertKind.HIGH, alarm = true).sounds)
     }
 
+    /** #371: a channel has no effect before Android 15, and asking for it there must not make a silenced alert loud. */
+    @Test
+    @Config(sdk = [33])
+    fun `on Android 13 the alert's own vibration plays, and what is silenced stays silent`() {
+        assertNull(facts(alarm = true).vibration)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        changed(alarm = true) { importance = NotificationManager.IMPORTANCE_LOW }
+        assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+    }
+
     @Test fun `a sound the person chose is played, and isn't one that asks us`() {
         val chosen = "content://media/internal/audio/media/42".toUri()
         changed(alarm = true) { setSound(chosen, AlertChannels.audioAttributes(alarm = true)) }
@@ -126,7 +139,7 @@ class AndroidRingPhoneTest {
         assertFalse(facts.asksUs)
     }
 
-    /** Android 13 and 14 have no effect of a channel; whatever else a phone refuses to say, the rest of the choices holds. */
+    /** Whatever a phone refuses to say, the rest of the choices holds. */
     @Test
     @Config(sdk = [36], shadows = [NoEffect::class, NoGroup::class])
     fun `a choice that Android can't say doesn't undo the others`() {

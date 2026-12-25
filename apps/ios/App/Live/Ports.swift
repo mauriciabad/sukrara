@@ -76,6 +76,8 @@ protocol Outside: AnyObject {
 
 /// The value and its state for the Lock Screen, the Dynamic Island and the widgets.
 nonisolated struct OutsideFacts: Sendable {
+    /// Home's card at this moment; without readings there is nothing to show.
+    var card: CardData?
     var newest: Reading?
     var why = WhyFacts()
     var alerts = AlertFacts()

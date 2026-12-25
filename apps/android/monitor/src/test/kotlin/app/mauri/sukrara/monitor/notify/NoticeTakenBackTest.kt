@@ -54,7 +54,6 @@ class NoticeTakenBackTest {
     private val sensor = AndroidSensorEndPresenter(ctx)
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         Channels.create(ctx)
     }
 

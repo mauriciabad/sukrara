@@ -28,7 +28,7 @@
   "updates on the next read), only activationType RECOMMENDED / MANUAL (automatic or unknown: none, contracts/pump/cases/automatic.json); MEAL with amount > 0 -> carbs",
   "(grams); every other type (AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id =",
   "UUID v5 (namespace bytes 'SukraraCareLink!') of 'carelink:<type>:<its anchored epoch s>' (never the stamp's",
-  "text: CareLink rewrites stamps after a clock change). 'covers' = the span the answer speaks for (clock.json's",
+  "text: CareLink rewrites stamps after a clock change). A number of 1e15 or more, anywhere, is none. 'covers' = the span the answer speaks for (clock.json's",
   "reconcile: kept entries there it no longer lists go), none when blank, without markers, or an entry's clock is",
   "doubtful. 'pump' = the pump's state now (pump.json maps it into the pump hub): t (the pump's last status,",
   "lastMedicalDeviceDataUpdateServerTime / 1000, else lastUpload), iob (activeInsulin.amount, -1 = none) and iobT",
@@ -7849,6 +7849,294 @@
      "MEAL|1797111840|13000": 1797104640
     },
     "anchors": []
+   }
+  },
+  {
+   "name": "numbers nothing can be (a glucose, doses, grams, times, a level): each as if it weren't there",
+   "previousSensor": null,
+   "payload": {
+    "metadata": {
+     "kind": "SYNTHETIC"
+    },
+    "patientData": {
+     "lastConduitDateTime": "2026-12-12T21:15:24.000",
+     "lastConduitUpdateServerDateTime": 1797106524412,
+     "sgs": [
+      {
+       "sg": 100,
+       "timestamp": "2026-12-12T20:19:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 103,
+       "timestamp": "2026-12-12T20:24:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 106,
+       "timestamp": "2026-12-12T20:29:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 1e+300,
+       "timestamp": "2026-12-12T20:34:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 112,
+       "timestamp": "2026-12-12T20:39:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 115,
+       "timestamp": "2026-12-12T20:44:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 118,
+       "timestamp": "2026-12-12T20:49:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 121,
+       "timestamp": "2026-12-12T20:54:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 124,
+       "timestamp": "2026-12-12T20:59:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 127,
+       "timestamp": "2026-12-12T21:04:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 130,
+       "timestamp": "2026-12-12T21:09:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 133,
+       "timestamp": "2026-12-12T21:14:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      }
+     ],
+     "lastSG": {
+      "sg": 133,
+      "timestamp": "2026-12-12T21:14:00"
+     },
+     "lastSGTrend": "UP",
+     "activeInsulin": {
+      "amount": 1e+300,
+      "datetime": "2026-12-12T21:14:00"
+     },
+     "sensorState": "NO_ERROR_MESSAGE",
+     "sensorDurationHours": 1.6666666666666668e+298,
+     "sensorDurationMinutes": 1e+300,
+     "conduitInRange": true,
+     "conduitMedicalDeviceInRange": true,
+     "conduitSensorInRange": true,
+     "pumpCommunicationState": true,
+     "reservoirRemainingUnits": 1e+300,
+     "pumpBatteryLevelPercent": 75,
+     "conduitBatteryLevel": 64,
+     "therapyAlgorithmState": {
+      "autoModeShieldState": "AUTO_BASAL"
+     },
+     "lastAlarm": null,
+     "markers": [
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:59:00",
+       "displayTime": "2026-12-12T20:59:00",
+       "data": {
+        "dataValues": {
+         "activationType": "MANUAL",
+         "programmedFastAmount": 1e+300,
+         "deliveredFastAmount": 1e+300
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T21:04:00",
+       "displayTime": "2026-12-12T21:04:00",
+       "data": {
+        "dataValues": {
+         "activationType": "MANUAL",
+         "programmedFastAmount": "2.0",
+         "deliveredFastAmount": "2.0",
+         "programmedExtendedAmount": "1.0",
+         "programmedDuration": 1e+300
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T21:04:00",
+       "displayTime": "2026-12-12T21:04:00",
+       "data": {
+        "dataValues": {
+         "amount": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "AUTO_BASAL_DELIVERY",
+       "timestamp": "2026-12-12T21:09:00",
+       "displayTime": "2026-12-12T21:09:00",
+       "data": {
+        "dataValues": {
+         "bolusAmount": 1e+300
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      }
+     ],
+     "medicalDeviceTime": 1e+300,
+     "lastMedicalDeviceDataUpdateServerTime": 1e+300,
+     "pumpBannerState": [
+      {
+       "type": "TEMP_TARGET",
+       "timeRemaining": 1e+300
+      }
+     ]
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "offset_s": -3600,
+    "zone_s": 0,
+    "blank": false,
+    "lastUpload": 1797106524,
+    "readings": [
+     [
+      1797103140,
+      100,
+      null
+     ],
+     [
+      1797103440,
+      103,
+      null
+     ],
+     [
+      1797103740,
+      106,
+      null
+     ],
+     [
+      1797104340,
+      112,
+      null
+     ],
+     [
+      1797104640,
+      115,
+      null
+     ],
+     [
+      1797104940,
+      118,
+      null
+     ],
+     [
+      1797105240,
+      121,
+      null
+     ],
+     [
+      1797105540,
+      124,
+      null
+     ],
+     [
+      1797105840,
+      127,
+      null
+     ],
+     [
+      1797106140,
+      130,
+      null
+     ],
+     [
+      1797106440,
+      133,
+      1.5
+     ]
+    ],
+    "treatments": [
+     {
+      "id": "f0d3a988-5fed-55ce-934f-dd4aa320e209",
+      "t": 1797105840,
+      "kind": "rapid",
+      "units": 2.0,
+      "programmed": 3.0
+     }
+    ],
+    "covers": [
+     1797103140,
+     1797106824
+    ],
+    "sensor": null,
+    "sensorState": "active",
+    "pump": {
+     "t": 1797106524,
+     "iob": null,
+     "iobT": null,
+     "shield": "AUTO_BASAL",
+     "banners": [
+      [
+       "TEMP_TARGET",
+       null
+      ]
+     ],
+     "suspended": null,
+     "reservoir": null,
+     "pumpBattery": 75,
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [
+     [
+      "078b4b410b064890482aa5029d83db14",
+      1797105840,
+      "f0d3a988-5fed-55ce-934f-dd4aa320e209",
+      2.0,
+      3.0,
+      null,
+      null,
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   }
  ]

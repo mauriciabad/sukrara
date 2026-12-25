@@ -12,6 +12,8 @@ public struct AlertUIState: Equatable, Sendable {
         public var quiet: QuietReason?
         public var firedAt: Date?
         public var n: Int
+        /// The newest reading's time while a trend keeps it quiet: the trend's minutes count from there.
+        public var trendAt: Date? = nil
     }
 
     /// A side the user can act on now: quiet (`quiet` why: Unmute / Alert me anyway) and / or relaxed (`relaxMin` > 0:
@@ -54,7 +56,14 @@ extension AlertEngine {
         func canRelax(_ k: AlertKind, _ relax: Int) -> Bool { relax == 0 && s.canRelax(k) }
         for g in AlertGroup.allCases {
             guard let e = episodes[g] else { continue }
-            if e.isOn { active[g] = AlertUIState.Active(kind: e.kind, quiet: e.quiet, firedAt: e.firedAt, n: e.n) }
+            if e.isOn {
+                var now = AlertUIState.Active(kind: e.kind, quiet: e.quiet, firedAt: e.firedAt, n: e.n)
+                switch e.quiet {
+                case .fallingBack?, .risingBack?: now.trendAt = recent.last?.at
+                default: break
+                }
+                active[g] = now
+            }
             seen.insert(e.side)
             if let l = e.liftedAt { lifted[e.side] = l }
             let sideMute = snoozes.muteEnd(e.side, at: t)

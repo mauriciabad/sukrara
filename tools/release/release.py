@@ -243,7 +243,7 @@ def files_notes(app, version, cert_sha256=None, garmin=None):
     """The release notes' Files section: each file the release carries, what it is."""
     v = version
     if app["id"] == "android":
-        lines = ["- `Sukrara-%s.apk`: Android 16+, arm64. Signed with Sukrara's release key, certificate SHA-256 `%s`."
+        lines = ["- `Sukrara-%s.apk`: Android 13+, arm64. Signed with Sukrara's release key, certificate SHA-256 `%s`."
                  % (v, cert_sha256),
                  "- `Sukrara-%s-android-mapping.txt.gz`: the R8 mapping that makes an Android crash trace readable (for "
                  "bug reports; not something to install)." % v]

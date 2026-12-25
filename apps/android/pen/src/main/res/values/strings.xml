@@ -92,7 +92,7 @@
     <string name="pen_undo_failed_text">Something changed since that read. Check your treatments in Sukrara.</string>
     <!-- The pen read's full-screen moment (PenMomentScreen) -->
     <string name="pen_moment_logged_rapid">Rapid insulin logged</string>
-    <string name="pen_moment_logged_long">Long insulin logged</string>
+    <string name="pen_moment_logged_long">Long-acting insulin logged</string>
     <plurals name="pen_moment_latest_of">
         <item quantity="one">Latest of %1$d injection logged</item>
         <item quantity="other">Latest of %1$d injections logged</item>

@@ -17,10 +17,16 @@ import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.testing.SentLog
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -120,6 +126,31 @@ class AlertProvenRingTest {
             order.clear()
             rig.runtime(presenter = phone, alarm = alarm).tick()
             assertEquals("shown without sound", 0, order.count { it == "awake" })
+        }
+
+    /** #370: the alarm's page lights the screen while its ring is on its way. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `whether an alert is up is said once a ring on its way has sounded`() =
+        runTest {
+            val sounded = CompletableDeferred<Unit>()
+            phone.proving = { sounded.await() }
+            val runtime = rig.runtime(presenter = phone)
+            assertFalse(runtime.alertUp())
+            val ring = launch { runtime.onState(low) }
+            runCurrent()
+            assertEquals("prove", order.last())
+            val up = async { runtime.alertUp() }
+            runCurrent()
+            assertFalse("it waits", up.isCompleted)
+            sounded.complete(Unit)
+            assertTrue(up.await())
+            ring.join()
+            later(1)
+            runtime.onState(rig.wearerState(rig.reading(120)))
+            later(1)
+            runtime.tick()
+            assertFalse(runtime.alertUp())
         }
 
     @Test fun `a ring is saved once it has sounded, and what is up is told before`() =
@@ -414,6 +445,47 @@ class AlertProvenRingTest {
             assertEquals("the wearer's repeat", 3, rig.loud("very_low"))
         }
 
+    /** #399: up again without sound after a restart, unless nobody has heard it yet and its own reading is news. */
+    @Test fun `the wearer's alert that nobody heard rings again also in a new process, for 15 min`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 45, th = 55.0)
+            rig.runtime(presenter = phone).run {
+                onState(rig.followerState(rig.reading(45)))
+                process(AlertInput.Remote(fire))
+            }
+
+            suspend fun restarted(min: Long) {
+                later(min)
+                rig.runtime(presenter = phone).onState(rig.followerState(rig.reading(46 + min.toInt())))
+            }
+            restarted(1)
+            assertEquals(2, rig.loud("very_low"))
+            restarted(14)
+            assertEquals("15 min old", 3, rig.loud("very_low"))
+            restarted(2)
+            assertEquals("older, whatever the readings", 3, rig.loud("very_low"))
+            assertEquals("still up", "resume very_low", rig.presenter.log.last())
+            val last = rig.presenter.posts.last()
+            assertEquals("with the glucose of now", 48, last.mgdl)
+        }
+
+    @Test fun `the wearer's alert that was heard never rings again in a new process`() =
+        runTest {
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 60, th = 70.0)
+            rig.runtime(presenter = phone).run {
+                onState(rig.followerState(rig.reading(60)))
+                process(AlertInput.Remote(fire))
+            }
+            repeat(20) {
+                later(1)
+                rig.runtime(presenter = phone).onState(rig.followerState(rig.reading(60)))
+            }
+            assertEquals(1, rig.loud("low"))
+        }
+
     /** Here this phone's own rules end it, so a new reading says that it goes on. */
     @Test fun `your own alert is tried for as long as new readings have it`() =
         runTest {
@@ -669,6 +741,56 @@ class AlertProvenRingTest {
             later(1)
             runtime.tick()
             assertEquals(1 to 1, pumpRings() to endedRings())
+        }
+
+    /** Sukrara was opened, and only later is it known that a person did it (SPEC §4, a car): an alert may have begun meanwhile. */
+    @Test fun `whether an alert has begun since a moment is said of every kind, also of one that is quiet here`() =
+        runTest {
+            fun AlertRig.saysSo(
+                runtime: AlertRuntime,
+                what: String,
+            ) {
+                val now = clock.now()
+                assertTrue("$what, its own second too", runtime.begunSince(now))
+                assertFalse("$what is from before", runtime.begunSince(now.plusSeconds(1)))
+            }
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.wearerState(rig.reading(120)))
+            rig.after(60)
+            assertFalse("none yet", runtime.begunSince(t0))
+            runtime.onState(rig.wearerState(rig.reading(50)))
+            rig.saysSo(runtime, "a very low")
+            rig.after(60)
+            val restarted = rig.clock.now()
+            val next = rig.runtime(presenter = phone)
+            next.tick()
+            assertEquals("shown again without sound", 1, rig.loud("very_low"))
+            assertFalse(next.begunSince(restarted))
+
+            val muted = AlertRig()
+            val quiet = muted.runtime()
+            quiet.onState(muted.wearerState(muted.reading(120)))
+            quiet.muteAll(30)
+            muted.after(60)
+            assertFalse(quiet.begunSince(t0))
+            quiet.onState(muted.wearerState(muted.reading(50)))
+            muted.saysSo(quiet, "one only the followers hear")
+
+            val theirs = AlertRig()
+            val follower = theirs.runtime()
+            follower.onState(theirs.followerState(theirs.reading(120)))
+            theirs.after(60)
+            assertFalse(follower.begunSince(t0))
+            follower.onPumpAlarms(PumpAlarmsNow(theirs.clock.now().epochSecond, 600, listOf(occlusion)))
+            theirs.saysSo(follower, "a pump alarm")
+
+            val ended = AlertRig()
+            val last = ended.reading(120, t0.minusSeconds(3600))
+            val over = ended.followerState(last).copy(sensor = SensorState.PastEnd(t0.minusSeconds(4000)))
+            ended.runtime().let {
+                it.onState(over.copy(monitoringStartedAt = t0.minusSeconds(7200)))
+                ended.saysSo(it, "Sensor ended")
+            }
         }
 
     @Test fun `Sensor ended and a pump alarm are proven too, a silent show never`() =

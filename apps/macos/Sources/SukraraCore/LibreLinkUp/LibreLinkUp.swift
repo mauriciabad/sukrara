@@ -237,12 +237,15 @@ public enum LibreLinkUp {
             .joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }
 
-    /// The people a connections answer (`body` = its whole object) lists, in its order.
-    public static func people(_ body: [String: Any]) -> [LluPerson] {
-        (body["data"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.compactMap { c in
+    /// The people a connections answer (`body` = its whole object) lists, in its order. nil = it can't be read (no list, or
+    /// nobody in it can be): never that no one shares.
+    public static func people(_ body: [String: Any]) -> [LluPerson]? {
+        guard let list = body["data"] as? [Any] else { return nil }
+        let people = list.compactMap { $0 as? [String: Any] }.compactMap { c -> LluPerson? in
             guard let id = text(c["patientId"]), !id.isEmpty else { return nil }
             return LluPerson(id: id, name: nameOf(c))
         }
+        return people.isEmpty && !list.isEmpty ? nil : people
     }
 
     /// Whose glucose to read among `choices` (connections.json `mac`: the Mac doesn't ask whose glucose): `saved`
@@ -276,16 +279,24 @@ public enum LibreLinkUp {
         return date.timeIntervalSince1970
     }
 
+    /// One of its LO / HI marks (`isLow`, `isHigh`) in a reading of the graph's.
+    private static func marked(_ m: [String: Any], _ k: String) -> Bool {
+        (m[k] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue } ?? false
+    }
+
+    /// Whether one of the graph's rows says when and how much, whether or not that is a glucose.
+    private static func readable(_ row: Any) -> Bool {
+        guard let m = row as? [String: Any], time(text(m["FactoryTimestamp"])) != nil else { return false }
+        return number(m["ValueInMgPerDl"]) != nil || marked(m, "isLow") || marked(m, "isHigh")
+    }
+
     static func point(_ m: [String: Any], live: Bool) -> LluGraph.Point? {
         guard let t = time(text(m["FactoryTimestamp"])) else { return nil }
-        func marked(_ k: String) -> Bool {
-            (m[k] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue } ?? false
-        }
-        var v = number(m["ValueInMgPerDl"]).flatMap { $0.isFinite ? $0 : nil } ?? 0
+        var v = number(m["ValueInMgPerDl"]) ?? 0
         // its LO / HI marks count at the sensor's limits (a 40 marked low is below 40) or where the number is missing
-        if marked("isLow"), v <= Double(GlucoseRange.floor) {
+        if marked(m, "isLow"), v <= Double(GlucoseRange.floor) {
             v = Double(GlucoseRange.lo)
-        } else if marked("isHigh"), v >= Double(GlucoseRange.ceiling) || v <= 0 {
+        } else if marked(m, "isHigh"), v >= Double(GlucoseRange.ceiling) || v <= 0 {
             v = Double(GlucoseRange.hi)
         }
         guard v > 0 else { return nil }
@@ -295,13 +306,15 @@ public enum LibreLinkUp {
             source: live ? liveId : graphId)
     }
 
-    /// One graph answer (`body` = its whole object): graph.json's rules.
-    public static func graph(_ body: [String: Any]) -> LluGraph {
-        let data = body["data"] as? [String: Any] ?? [:]
+    /// One graph answer (`body` = its whole object): graph.json's rules. nil = it can't be read (its data is no object, or
+    /// none of its rows says when and how much): never that there are no readings.
+    public static func graph(_ body: [String: Any]) -> LluGraph? {
+        guard let data = body["data"] as? [String: Any] else { return nil }
         let conn = data["connection"] as? [String: Any] ?? [:]
-        var out = (data["graphData"] as? [Any] ?? []).compactMap {
-            ($0 as? [String: Any]).flatMap { point($0, live: false) }
-        }
+        let points = data["graphData"] as? [Any] ?? [data["graphData"]].compactMap { $0 }
+        let rows = (points + [conn["glucoseMeasurement"]].compactMap { $0 }).filter { !($0 is NSNull) }
+        guard rows.isEmpty || rows.contains(where: readable) else { return nil }
+        var out = points.compactMap { ($0 as? [String: Any]).flatMap { point($0, live: false) } }
         if let m = conn["glucoseMeasurement"] as? [String: Any], let p = point(m, live: true) { out.append(p) }
         out.sort { ($0.reading.t, $0.source) < ($1.reading.t, $1.source) }
         let first = ((data["activeSensors"] as? [Any])?.first as? [String: Any])?["sensor"] as? [String: Any]
@@ -342,10 +355,7 @@ public enum LibreLinkUp {
         }
     }
 
-    static func number(_ v: Any?) -> Double? {
-        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
-        return n.doubleValue
-    }
+    static func number(_ v: Any?) -> Double? { AnswerNumber.of(v) }
 
     static func int(_ v: Any?) -> Int? {
         guard let d = number(v), d == d.rounded() else { return nil }

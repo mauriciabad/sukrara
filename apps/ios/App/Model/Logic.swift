@@ -29,6 +29,11 @@ nonisolated enum Refusal: Error, Equatable, Sendable {
     case notStored, notAllowed, offline, refused, used, expired, version, notAnInvite, cancelled
     /// Someone is followed already, or was asked.
     case following
+    /// The scan: no NFC here, held too short, nothing held to it, another kind of sensor or no sensor, one that has ended,
+    /// one that another account or the newest Libre app started.
+    case noNfc, noAnswer, timedOut, libre2, notASensor, sensorEnded, otherAccount
+    /// LibreView: new terms to accept in its app, too many tries, down for maintenance.
+    case terms, tooManyTries, maintenance
     /// This build can't do it yet.
     case noLogic
 }
@@ -80,4 +85,10 @@ protocol Phone: AnyObject {
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
+    /// Rings an alarm in some seconds, marked as a test, to hear it with the iPhone locked.
+    func tryAlarm() async
+}
+
+extension Phone {
+    func tryAlarm() async {}
 }

@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraTesting
 import Testing
 
 @testable import PhoneModel
@@ -12,12 +13,12 @@ import Testing
 /// The shared alert timelines (contracts/alerts/scenarios) through the hub: a source's news in, what the notifier is
 /// asked out. Those about followers, pumps, watches and silent shows need parts this driver doesn't play.
 @Suite(.serialized) struct LiveScenarioTests {
-    private static let events: Set<String> = [
+    nonisolated private static let events: Set<String> = [
         "glucose", "readings", "sensor", "carbs", "insulin", "delete", "mute", "unmute", "relax", "unrelax", "restart",
         "set", "clock",
     ]
 
-    static let played: [Scenario] = Scenario.all().filter { scenario in
+    nonisolated static let played: [Scenario] = Scenario.all().filter { scenario in
         guard !scenario.mirror, !scenario.wrist, !scenario.shows, !scenario.ended, !scenario.own, !scenario.sound
         else { return false }
         let settings = scenario.settings + scenario.lines.flatMap(\.events).filter { $0.hasPrefix("set ") }

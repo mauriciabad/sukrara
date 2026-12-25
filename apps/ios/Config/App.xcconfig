@@ -1,10 +1,14 @@
 #include "Shared.xcconfig"
 PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara
+INFOPLIST_FILE = Config/App-Info.plist
 CODE_SIGN_ENTITLEMENTS = Config/App.entitlements
 INFOPLIST_KEY_CFBundleDisplayName = Sukrara
 INFOPLIST_KEY_NSCameraUsageDescription = Sukrara uses the camera to scan the QR code of an invite.
+// the sensor is scanned by NFC (Bluetooth and the background modes: App-Info.plist)
+INFOPLIST_KEY_NFCReaderUsageDescription = Sukrara scans your glucose sensor to start reading it.
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 // the made-up servers of a debug build (tools/) speak plain http on this computer

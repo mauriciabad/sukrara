@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.healthconnect
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
@@ -134,9 +136,18 @@ fun HealthConnectContent(
     // turned off
     val why =
         when (ui.status) {
-            HcStatus.Follower -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
-            HcStatus.Unavailable -> Greyed(stringResource(R.string.in_hc_unavailable))
-            else -> null
+            HcStatus.Follower -> {
+                Greyed(stringResource(DsR.string.ds_only_your_glucose))
+            }
+
+            HcStatus.Unavailable -> {
+                // Android's own part from 14 on
+                NeedsAndroid.greyed(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "14") ?: Greyed(stringResource(R.string.in_hc_unavailable))
+            }
+
+            else -> {
+                null
+            }
         }
     MainSwitchRow(
         stringResource(R.string.in_hc_switch),

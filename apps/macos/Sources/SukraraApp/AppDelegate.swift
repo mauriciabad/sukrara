@@ -185,6 +185,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.settings.sensorLife.sensor = { [weak model] in model?.sourceSensor }
         windows.settings.sensorLife.latest = { [weak model] in model?.readings.last?.t.timeIntervalSince1970 }
         windows.settings.sensorLife.sourceStart = { [weak model] in model?.sourceStart }
+        model.onWearerSettings = { [weak self] snapshot in
+            self?.services.wearerSettings(WindowCoordinator.wearerSettings(snapshot))
+        }
         model.onSnapshot = { [weak self, weak windows] snapshot in
             windows?.apply(snapshot)
             self?.wearerChanged(WindowCoordinator.wearerSettings(snapshot))
@@ -404,6 +407,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in Clock.changeNotifications {
             observers.append(
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    NSTimeZone.resetSystemTimeZone()  // Foundation may keep the zone it read first
                     Task { @MainActor in
                         self?.model.clockStyleChanged()
                         self?.windows?.treatments.clockStyle += 1

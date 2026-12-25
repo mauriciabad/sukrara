@@ -32,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The alert notification as Android gets it (#82), beside the channel / category rules of
@@ -42,7 +43,7 @@ import org.robolectric.annotation.Config
  * entries, an activity PendingIntent to the quick treatment dialog; a muted card is silent and counts down to its end.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AlertNotificationShapeTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -51,8 +52,6 @@ class AlertNotificationShapeTest {
     private val now = 1_000L
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         AlertChannels.ensure(ctx)
     }
 
@@ -90,6 +89,7 @@ class AlertNotificationShapeTest {
         assertEquals("a ringing alert rings as a child", Notification.GROUP_ALERT_ALL, child.groupAlertBehavior)
         assertEquals(Notification.VISIBILITY_PUBLIC, child.visibility)
         assertNotNull("a tap opens the app", child.contentIntent)
+        assertEquals("Sukrara's drop, not the launcher icon: that is a disc in the status bar", DROP, child.smallIcon.resId)
 
         val s = summary()
         assertNotNull("the group's summary is posted with its first child", s)
@@ -97,6 +97,7 @@ class AlertNotificationShapeTest {
         assertTrue(s.flags and Notification.FLAG_GROUP_SUMMARY != 0)
         assertEquals(Notification.GROUP_ALERT_CHILDREN, s.groupAlertBehavior)
         assertTrue(s.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals(DROP, s.smallIcon.resId)
     }
 
     @Test fun `the summary stays while one alert is left and goes with the last one`() {
@@ -311,5 +312,9 @@ class AlertNotificationShapeTest {
         assertTrue(test.actions.isNullOrEmpty())
         assertEquals(AlertNotifier.TEST_TIMEOUT_MS, test.timeoutAfter)
         assertFalse("a test never replaces a real alert", nm.activeNotifications.any { it.id == AlertNotifier.idOf(AlertGroup.LEVEL) })
+    }
+
+    private companion object {
+        val DROP = DsR.drawable.ds_ic_status_sukrara
     }
 }

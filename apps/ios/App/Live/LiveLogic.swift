@@ -34,10 +34,12 @@ final class LiveLogic: Logic {
     private var why = WhyFacts()
     private var pump = PumpState.none
     private var link = LinkFacts()
-    private var look = LookFacts()
+    private(set) var look = LookFacts()
     /// The person's own settings; the rules run `inUse`.
     private var own: AlertSettings
     private var wearer: FollowerSnapshot?
+    /// Readings of someone followed that came before their settings: judged by those, not by what stands in for them.
+    private var early: [Reading] = []
     /// When the source last answered, and when this run began to read it.
     private var answered: Date?
     private var readsSince: Date?
@@ -62,7 +64,7 @@ final class LiveLogic: Logic {
         own = files.loadAlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
-            wearersOwn: state.source.person == .yours)
+            wearersOwn: state.source.person != .theirs)
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
         alerts.setPumpSet(nil)
@@ -144,7 +146,14 @@ final class LiveLogic: Logic {
             pump = now
             tell(.pump(pump))
         case .link(let now):
+            let ended = link.state == .following && ![.following, .none].contains(now.state)
             link = now
+            if ended {
+                let who = Words.sentence(Followed(whose: glucose.whose, name: glucose.name))
+                alerts.monitoringStopped(String(localized: "\(who) stopped sharing with this phone"))
+            } else if now.state == .following {
+                alerts.monitoringStopped(nil)
+            }
             tell(.link(link))
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
@@ -153,6 +162,9 @@ final class LiveLogic: Logic {
             wearer = now
             applySettings()
             applySensor()
+            let waited = early
+            early = []
+            await add(waited)
         case .wearerAlert(let theirs): alerts.wearerAlert(theirs)
         }
         tellAlerts()
@@ -160,10 +172,14 @@ final class LiveLogic: Logic {
     }
 
     private func take(_ now: SourceFacts) async {
+        let before = state.source
         state.source = now
         try? await kept.save(state)
-        applyPerson()
-        applySettings()
+        // another source: its history comes next, and until then the rules are about the one before
+        if before.kind == now.kind || history == nil {
+            applyPerson()
+            applySettings()
+        }
         tell(.source(now))
         tellGlucose()
         if !isReady {
@@ -180,6 +196,7 @@ final class LiveLogic: Logic {
         history = nil
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
+        early = []
         state.history = id
         try? await kept.save(state)
         if let id { await open(id) }
@@ -201,11 +218,12 @@ final class LiveLogic: Logic {
         readings.delay = kind?.delay ?? 60
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         _ = readings.add(stored, now: now)
+        // whose it is, their settings and their log come before anything that may ring (#395)
         applyPerson()
+        applyLog()
         applySettings()
         alerts.sourceStarted(id)
         applySensor()
-        applyLog()
         // from before the app was opened: no data counts from it, nothing rings about it
         if let newest = readings.newest {
             alerts.reading(newest, stale: readings.graph.last?.stale, answered: false)
@@ -214,6 +232,7 @@ final class LiveLogic: Logic {
 
     private func add(_ new: [Reading]) async {
         guard let history else { return }
+        if state.source.isLinked, wearer == nil { return early += new }
         let before = readings.newest
         let changed = readings.add(new, now: clock.now)
         guard !changed.isEmpty else { return }
@@ -237,20 +256,16 @@ final class LiveLogic: Logic {
 
     /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never.
     private func applyPerson() {
-        let person = state.source.person
-        alerts.setFollowsSomeoneElse(person == .theirs)
-        guard alerts.wearersOwn != (person == .yours) else { return }
-        alerts.wearersOwn = person == .yours
-        // the rules take it with a new start
-        alerts.resetMonitoring()
-        if history != nil { alerts.sourceStarted(history?.id) }
+        alerts.setFollowsSomeoneElse(state.source.person == .theirs)
+        alerts.setWearersOwn(state.source.person != .theirs)
     }
 
     private func applySettings() {
         let linked = state.source.isLinked
         let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
         alerts.settings(own.inUse(from: linked && own.source == .wearer ? .wearer : .custom, wearer: theirs))
-        alerts.setMirroring(linked && history != nil && own.source == .wearer)
+        // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
+        alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
     }
 
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
@@ -313,7 +328,8 @@ final class LiveLogic: Logic {
     private var log: LogFacts {
         guard let kept = history?.files.log else { return LogFacts() }
         let given = Set(kept.given.map(\.id))
-        return LogFacts(entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
+        return LogFacts(
+            entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
     }
 
     private var live: [Treatment] { log.entries.filter { !$0.del } }
@@ -367,7 +383,9 @@ final class LiveLogic: Logic {
         var mine = new
         if !state.source.isLinked {
             mine.source = own.source
-        } else if alerts.mirroring, let before = WearerSettings(json: String(decoding: own.encoded(), as: UTF8.self), wearer: nil) {
+        } else if alerts.mirroring,
+            let before = WearerSettings(json: String(decoding: own.encoded(), as: UTF8.self), wearer: nil)
+        {
             // the page showed the wearer's levels: one's own stay as they were
             mine = new.mirroring(before)
         }
@@ -471,7 +489,8 @@ final class LiveLogic: Logic {
     private func tellAlerts() {
         let now = clock.now
         let facts = AlertFacts(
-            alerts, marks: CardAlertsMapping.marks(live), newest: readings.newest, shown: look.config.lastShown, now: now)
+            alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20), shown: look.config.lastShown,
+            now: now)
         guard facts != toldAlerts else { return }
         toldAlerts = facts
         tell(.alerts(facts))
@@ -481,6 +500,9 @@ final class LiveLogic: Logic {
         guard isReady else { return }
         outside?.show(
             OutsideFacts(
+                card: .of(
+                    readings: readings.graph, treatments: live, sensor: sensor,
+                    alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
                 newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look))
     }
 }

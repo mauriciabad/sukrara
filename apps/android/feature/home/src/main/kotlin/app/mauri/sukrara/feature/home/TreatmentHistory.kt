@@ -148,7 +148,7 @@ fun TreatmentHistoryContent(
             Empty(Modifier.padding(padding))
             return@Scaffold
         }
-        val today = LocalDate.ofInstant(state.now, zone)
+        val today = state.now.atZone(zone).toLocalDate()
         val r = LocalReducedMotion.current
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -295,6 +295,6 @@ object TreatmentDays {
     ): List<Pair<LocalDate, List<ListRow>>> =
         rows
             .sortedWith(compareByDescending<ListRow> { it.at }.thenBy { it.key })
-            .groupBy { LocalDate.ofInstant(it.at, zone) }
+            .groupBy { it.at.atZone(zone).toLocalDate() }
             .toList()
 }

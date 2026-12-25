@@ -37,9 +37,27 @@ private struct LiveRoot: View {
 
     var body: some View {
         RootView()
-            .modifier(OutsideTheApp())
             .environment(live.model)
-            .onChange(of: phase, initial: true) { if phase == .active { live.logic.cameToFront() } }
+            .onChange(of: phase, initial: true) {
+                switch phase {
+                case .active:
+                    live.logic.cameToFront()
+                    OutsideTheApp.shared.cameToFront()
+                case .background: leave()
+                default: break
+                }
+            }
+    }
+
+    /// iOS gives some seconds more to put everything away.
+    private func leave() {
+        BackgroundLook.ask()
+        let time = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await live.logic.wentAway()
+            await PhoneAlerts.shared.settled()
+            UIApplication.shared.endBackgroundTask(time)
+        }
     }
 }
 

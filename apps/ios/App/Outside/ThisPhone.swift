@@ -1,0 +1,79 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import AlarmKit
+import CoreBluetooth
+import UIKit
+import UserNotifications
+
+/// What this iPhone allows, and iOS's questions.
+final class ThisPhone: NSObject, Phone {
+    private static let setUpKey = "phone.setUp"
+    private var radio: CBCentralManager?
+    private var asked: CheckedContinuation<Void, Never>?
+
+    func facts() async -> PhoneFacts {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        var facts = PhoneFacts()
+        facts.notifications =
+            switch settings.authorizationStatus {
+            case .notDetermined: .notAsked
+            case .denied: .denied
+            default: .allowed
+            }
+        facts.alarms =
+            switch AlarmManager.shared.authorizationState {
+            case .denied: .denied
+            case .authorized: .allowed
+            default: .notAsked
+            }
+        facts.bluetooth =
+            switch CBManager.authorization {
+            case .denied, .restricted: .denied
+            case .allowedAlways: .allowed
+            default: .notAsked
+            }
+        facts.setUp = UserDefaults.standard.bool(forKey: Self.setUpKey)
+        if facts.notifications == .allowed {
+            facts.sounds = settings.soundSetting != .disabled
+            facts.banners = settings.alertSetting != .disabled
+            facts.throughFocus = settings.timeSensitiveSetting != .disabled
+        }
+        facts.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        facts.refreshes = UIApplication.shared.backgroundRefreshStatus == .available
+        // what is planned already rings by what is allowed now
+        await PhoneAlerts.shared.permissionsMayHaveChanged()
+        return facts
+    }
+
+    func askToAlert(bluetooth: Bool) async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        _ = try? await AlarmManager.shared.requestAuthorization()
+        if bluetooth { await askForBluetooth() }
+    }
+
+    func tryAlarm() async { await PhoneAlerts.shared.tryAlarm(in: 10) }
+
+    func finishSetUp() { UserDefaults.standard.set(true, forKey: Self.setUpKey) }
+
+    /// iOS asks when the first manager is made; its state comes once the person has answered.
+    private func askForBluetooth() async {
+        guard CBManager.authorization == .notDetermined else { return }
+        await withCheckedContinuation { continuation in
+            asked = continuation
+            radio = CBCentralManager(
+                delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+        }
+        radio = nil
+    }
+}
+
+extension ThisPhone: CBCentralManagerDelegate {
+    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        MainActor.assumeIsolated {
+            guard CBManager.authorization != .notDetermined else { return }
+            asked?.resume()
+            asked = nil
+        }
+    }
+}

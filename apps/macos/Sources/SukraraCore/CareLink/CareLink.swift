@@ -503,13 +503,16 @@ public enum CareLink {
         return (.ok, role, username, text(o?["country"]))
     }
 
-    /// The people a care partner follows (links/patients), the active ones, in their order.
-    public static func patients(_ body: Data) -> [CareLinkPatient] {
-        let list = (try? JSONSerialization.jsonObject(with: body)) as? [Any] ?? []
-        return list.compactMap { $0 as? [String: Any] }.compactMap { p in
-            guard let u = text(p["username"]), !u.isEmpty,
-                (text(p["status"]) ?? "ACTIVE").uppercased() == "ACTIVE"
-            else { return nil }
+    /// The people a care partner follows (links/patients), the active ones, in their order. nil = it can't be read (no list,
+    /// or nobody in it can be): never that nobody is linked.
+    public static func patients(_ body: Data) -> [CareLinkPatient]? {
+        guard let list = (try? JSONSerialization.jsonObject(with: body)) as? [Any] else { return nil }
+        let people = list.compactMap { $0 as? [String: Any] }.filter { text($0["username"])?.isEmpty == false }
+        guard list.isEmpty || !people.isEmpty else { return nil }
+        return people.compactMap { p in
+            guard let u = text(p["username"]), (text(p["status"]) ?? "ACTIVE").uppercased() == "ACTIVE" else {
+                return nil
+            }
             let name = [text(p["firstName"]), text(p["lastName"])].compactMap { $0 }
                 .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
             return CareLinkPatient(username: u, name: name)
@@ -940,15 +943,12 @@ public enum CareLink {
         }
     }
 
-    static func number(_ v: Any?) -> Double? {
-        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
-        return n.doubleValue
-    }
+    static func number(_ v: Any?) -> Double? { AnswerNumber.of(v) }
 
     /// A marker's amount: a number or a decimal string ("0.2", "20.0"; never a boolean, an exponent or spaces).
     static func amount(_ v: Any?) -> Double? {
         if let s = v as? String {
-            return s.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) != nil ? Double(s) : nil
+            return s.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) != nil ? Double(s).flatMap(AnswerNumber.sane) : nil
         }
         return number(v)
     }

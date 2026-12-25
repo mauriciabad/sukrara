@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * What the lock-screen countdown closed on (#100): the form as typed and when the entries happen, kept so a slow hand
@@ -163,12 +164,12 @@ class AndroidDraftNotice(
         val public =
             Notification
                 .Builder(ctx, ports.channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(title)
                 .build()
         return Notification
             .Builder(ctx, ports.channel)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

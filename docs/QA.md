@@ -29,7 +29,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34), `CAR …` (what a release build takes as unknown about Android Auto and the car, for the bench: docs/58 "Before it ships"). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -91,6 +91,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   panel; *Add widget* opens the launcher's dialog with the preview; *Add to home screen* places it and the card is gone
   on return; remove the widget → the card is back; close → gone after a force-stop too (Settings › *Show closed tips*
   brings it back). Spanish wording fits.
+- [ ] In a car (Android 17; once Android Auto shows widgets): the steps in docs/12 "In a car" › *Only a device can say*.
 
 - [ ] *Use root* (Settings › Advanced › Root; also from a search for *root*): after an update it is on on a phone that had the
       text or the module, off on one without root. Off with the text on and the widget showing: the text leaves the status
@@ -285,7 +286,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Test build at another path (never over the installed `/Applications/Sukrara.app`): menubar number + colour; click → panel
       (card in its module, Return opens *Add Treatment*: Tab rapid → long → carbs → note, `4.5u` keeps `4.5`,
       quiet line, limits line at 600g, time chip popover, Return saves all, Escape cancels; Escape / click outside
-      closes the panel); right-click menu; Treatments… (7 days, delete with ⌫ / context menu, ⌘W; a pen treatment from the phone: total as title, *From the pen · 1.5u primed*, the triangle opens the doses with *primed* on air shots, tooltip *Read from the pen on …'s phone* (no serial); Add Treatment with rapid within 45 min of a pen treatment → *Already logged by the pen?*, Cancel keeps the insulin typed and saves carbs / note, Log Anyway saves; VoiceOver reads the row as one sentence and each dose as *12:37, 1 unit, primed*; a correction on the phone shows here within seconds; chart mark = the total; synthetic: `sukrara-snap windows <dir>` → `treatments-*.png`, `treatment-add-*.png`); Glucose Report (report only, period, Export CSV…); Settings (each pane; ⌘, ⌘W, paste in
+      closes the panel); right-click menu; Treatments… (7 days, delete with ⌫ / context menu, ⌘W; a pen treatment from the phone: total as title, *From the pen · 1.5u primed*, the triangle opens the doses with *primed* on air shots, tooltip *Read from the pen on …'s phone* (no serial); Add Treatment with rapid within 45 min of a pen treatment → *Already logged by the pen?*, Cancel, Return and Escape save nothing and leave everything typed (rapid, long-acting and carbs typed after two pens logged both insulins: the question names both, and Cancel adds nothing to Treatments…; two rapid injections within 45 min: it names both), Log Anyway saves, and with a pen read on the phone while the question is open it asks once more, *Another dose was just logged*, before it saves; VoiceOver reads the row as one sentence and each dose as *12:37, 1 unit, primed*; a correction on the phone shows here within seconds; chart mark = the total; synthetic: `sukrara-snap windows <dir>` → `treatments-*.png`, `treatment-add-*.png`); Glucose Report (report only, period, Export CSV…); Settings (each pane; ⌘, ⌘W, paste in
       the invite field); light and dark, over a bright and a dark window/wallpaper, Increase Contrast and Reduce
       Transparency (System Settings → Accessibility → Display).
 - [ ] Add Treatment placement and inputs (#181), in the running test build: from the panel (row, Return, a pill) it
@@ -416,12 +417,28 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
       the alert, then the card), Spanish, light and dark.
+- [ ] The unlock is heard (a phone or emulator with a PIN; Android 13 and 16): lock, unlock, and `logcat -d | grep 'Exported Denial'` names
+      no `app.mauri.sukrara`. A *Low* that rang on the locked phone leaves the Garmin watch a few seconds after the unlock; locked again,
+      only its next ring brings it back. *Add treatment* from the lock screen loses its countdown when a fingerprint unlocks the phone.
+      With screen lock *None*, 7 to 9 am on the day before the sensor's end and no unlock since 5 am: a *Very low* that lights the screen sounds to
+      its end, and the sensor's reminder comes at the next unlock without an alert.
+- [ ] The oldest Android (#371; an emulator with Android 13, then a phone): install and start; setup with the MiniMed fake as the
+      source; the value in the status bar as the notification's icon (a Xiaomi may show Sukrara's logo there) and the card
+      in the shade; each home screen widget; *Very low* (`SYNTHETIC --ei cycle 135`) with the screen off opens the alarm's page and
+      sounds once (`logcat -s SukraraDebug`: `ANDROID`), and on *Silent* or with Do Not Disturb without alarms never; a restart brings the
+      glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
+      reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
+      / *16*.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
       The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
       and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
-      Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. A
+      Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. Do Not
+      Disturb with alarms and reminders on: every alert rings and vibrates; with reminders off, `falling_fast` neither (`QUIET`), unless its
+      channel overrides Do Not Disturb. The same connected as not (`dumpsys vibrator_manager` for the vibration).
+      Reminders on, alarms off, by the rules with the phone locked: it vibrates three times, a minute apart, then at its repeat, and a
+      Garmin watch keeps the alert. A
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
       starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
@@ -440,6 +457,12 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       `SYNTHETIC --ez frozen true`: within 2.5 min of the last reading the low that came due rings at once. Settings ›
       Alerts: *Mute highs falling back into range* and *Mute lows rising back into range* side by side, each with *Back
       in range within*; off → the repeats come every 5 min. Mac Settings › Alerts › Automatic Mute shows the same pair.
+- [ ] The pill of a high falling back into range (#388): emulator `SYNTHETIC --ei cycle 45`, then wait until it falls below about
+      200 with nothing logged: the card, the widget, the lock screen, the notification's card and the watch say *8m left* (or so) with
+      the bell, never *Take insulin*, and count down. Pressed: *Highs muted while falling back into range* with **Alert me anyway**; on
+      a phone that follows and mirrors the wearer's alerts the line alone, not *You muted them on this phone*. That phone without
+      a connection: *Take insulin* again 2.5 min after the last reading, as on the wearer's; a Mac that mirrors them too, in the
+      panel and in the widget.
 - [ ] Emulator: `SYNTHETIC --ei cycle 135` (45 mg/dL now) and `--ei cycle 45` (215 mg/dL): real alerts through the
       rules; notification text, channel, sound, repeat.
 - [ ] Grouping (Android 16 / 17 emulators, chip on and off): `SYNTHETIC --ez on true --ei warmupMin 10` + `ALERTS --es
@@ -474,8 +497,21 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       phone out of its reach for 20 min an hour later (#358): the gap fills with values that join the line before and after it. The next value
       (an Aidex X: the second, when closed) shows at the time it is now, home says *Live*, and the sensor's end moves by as much
       as the clock.
-- [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertsTests`: the scenarios) and compare the
+- [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertTimelineTests`: the scenarios) and compare the
       headline and timing with Android.
+- [ ] Android following with *Their settings*, a low up there and here (#399): *Force stop*, then open Sukrara: the alert is on
+      the glucose notification again without a sound, and takes each new reading. The followed phone in airplane mode: it turns old;
+      stopped and opened again over 15 min after the last reading, it is gone. Swiped away, it stays away.
+- [ ] Following with *Their settings*, on Android and on the Mac, a low up there and here (#395): *Mute all* for 30 min, then this device
+      without a connection (the Mac: asleep). Bring the emulator back in range, and after the Mute's end connect again: nothing rings,
+      and no low is on screen. The same with the low still on: it rings within a minute or so of the first reading. The same with alerts
+      turned off here before the Mute ends: nothing rings; turned on again with the low still on, it rings.
+- [ ] Mac following the emulator, a low up there (#385): *Mute* 10 min on the Mac's notification, then the Mac's clock an hour back
+      (*Set time automatically* off). *Lows muted* in Notification Center says the new end, the panel counts the same minutes down, no
+      low rings until then; at the end the note is gone and the next one rings, with the emulator's value. Clock right again: the
+      same. *Settings from* to *This Mac's own* and back during a Mute: it goes on, and *Unmute* ends it.
+- [ ] Mac, *Night Alerts* on, System Settings › General › Date & Time, another time zone by hand so that it is night there: the panel says
+      *Night alerts until 7:00* at once; the old zone again: the line goes (#385). Neither needs Sukrara opened again.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't
       alert in Do Not Disturb* and *Let Sukrara through*, no tick, no *Allow*, no red; home has no banner for it. Turn on
       Bedtime / a mode without alarms: home says *Do Not Disturb is on: alerts make no sound* with *Change*; *Send a
@@ -501,6 +537,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Sukrara's page) and *Don't Let Sukrara Through*. A build without the profile (`--no-profile`): *This build of
       Sukrara can't send Time Sensitive alerts…* with *Open Focus Settings*. The panel says nothing about a Focus.
       VoiceOver reads statement, meaning, button. In Spanish too.
+- [ ] Mac, the same build (#385): *Night Alerts* on with hours that include now, *Low* there *Like an alarm* and by day not; Sukrara let
+      through a Focus, Do Not Disturb on, and a low on the emulator followed: it shows and plays. The other way round, *Like an alarm* only by
+      day: the Focus holds it back.
 - [ ] Mac test alert (#364; Settings › Alerts › Details… › *Send Test Alert*): *Sent*. *Play sound* off in System Settings
       → nothing new until it is pressed; then *Alert sounds are off…* with *Open Notification Settings* in place of *Sent*,
       also with the panel's warning hidden; back on → *Sent*. *No sound* chosen → *No sound is chosen*. Mac muted → *This
@@ -552,6 +591,11 @@ a tap on it opens its dialog.
 - [ ] A full phone: `dd if=/dev/zero of=/data/local/fill bs=1048576` until it fails, force stop, open: *Your phone's storage
       is full* → *Free up space* opens Android's page. Delete the file: the banner goes within half a minute, without a
       restart, and the readings since then are in the history.
+- [ ] The same full phone, with LibreLinkUp's fake reading someone else, months of history, sharing set up and a follower (#402;
+      leave about 100 KB free, so that settings are saved and the delete fails): Settings › Source → your own sensor, *Delete and
+      continue* → home says *The earlier history is still on this phone* within half a minute, your glucose shows and rings, the
+      follower gets nothing. Log a treatment, restart the app: the same. Delete the file: within 2 minutes the banner goes, the
+      follower gets your glucose and that treatment, and none of the other person's.
 - [ ] The same full phone: open a treatment from home's list, change it, *Save* → *Treatment not saved. Try again.* with the
       change still in the sheet; its bin → *Treatment not deleted. Try again.*; swipe a row → the same words below, the row
       is still there. Delete the file, *Save* → *Changed: …*.
@@ -1111,7 +1155,10 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       moment + home card + notification, *Log 1.5u* clears all three.
 - [ ] Pen treatment sheet: flip a dose → header updates, *Save* → snackbar *Treatment changed · Undo*; all priming → *Remove from
       log*; TalkBack reads one node per dose with *Mark as injected / priming*.
-- [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; carbs in the same save are saved.
+- [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; *Log anyway* saves carbs of the same save too, *Cancel*
+      saves nothing and keeps all of it typed. Both insulins typed after two pens logged both, or two injections of one
+      insulin within 45 min: the question names both. The pen held to the phone while it asks: back to the form with
+      that dose filled in, *Save* logs only the rest.
       Rotate with the question open: it is asked again. Over the lock screen the countdown ring stands still while it is
       open; *Cancel* → the form, the ring runs again.
 - [ ] Light and dark (`adb shell cmd uimode night yes|no`, #181): the read's moment over home and over another app
@@ -1679,6 +1726,10 @@ Every app change (CLAUDE.md *Design from the person's life first*, *Make it juic
 
 docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthetic data only.
 
+- [ ] Android, from someone else's glucose to yours with a follower (#402; two emulators and the local relay, Q22): LibreLinkUp's
+      fake on the first, treatments logged there for them; Settings › Source → *yours* → your sensor, *Delete and continue* → the
+      follower's list and graph never show one of those treatments or readings; log one of yours: it comes. The same in the other
+      direction, then a treatment logged for them, and back to yours within the hour: the follower never gets it.
 - [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
       `NoDataAlarmTests`): with readings on the card, stop the fake, quit and open Sukrara: the panel says *No answer from
       LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another
@@ -1708,13 +1759,21 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
       address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
-- [ ] Mac, a Nightscout test site reachable at two addresses (#356), *Treatments both ways* on: log three doses on the Mac, a
-      minute between them, and wait for the next reading. Close Sukrara; on the site, Reports › Treatments, correct the first
-      and delete the second. Open Sukrara with the network off, type the second address → *Same Person*, network on: the site
-      and the Mac show the corrected dose and the third, and the deleted one nowhere.
-- [ ] Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, type the second one's
-      address → *Same Person*, delete both doses on the second site and wait for the Mac to lose them. Type the first address
-      again → *Same Person*: both doses are on the first site, once, and on the Mac.
+- [ ] Android and Mac, a Nightscout test site reachable at two addresses, the first of which you can switch off (#356), *Treatments
+      both ways* on, connected to the first: log three doses in Sukrara, a minute between them, and wait for the next reading. Switch
+      the first address off and leave it off: Sukrara must not read what comes now before the move. At the second address, Reports ›
+      Treatments, correct the first dose and delete the second; Sukrara still shows all three as they were. *Connect* with the second
+      address → *Same Person* (Android: *It's mine*). The site and Sukrara show the corrected dose and the third, and the deleted one
+      nowhere, also after two more readings.
+- [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on, doses of the last hours on the first, one of
+      them deleted in Sukrara and gone from the site: *Set time automatically* off and the clock 30 h ahead, wait for a reading of
+      the first site, change to the second → *It's mine* (Mac: *Same Person*), wait for a reading, *Set time automatically* on. At
+      the next reading every dose but the deleted one is in Sukrara and on the second site, once. Again with the clock 40 days
+      ahead (a site whose certificate has expired by then doesn't answer: nothing changes until the clock is right).
+- [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, change to the
+      second one's address → *Same Person* (Android: *It's mine*), delete both doses on the second site and wait for Sukrara to
+      lose them. Back to the first address, the same answer: both doses are on the first site, once, and in Sukrara. Android: once
+      more, with *Force stop* right after the answer, then Sukrara opened again.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.
@@ -1986,7 +2045,8 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       for updates*, *Check again*; the debug build back: passed, readings again.
 - [ ] Process death (`run-as app.mauri.sukrara kill -9 <pid>`) and a Sukrara update (`adb install -r`): the listener is
       bound again by itself and the next post is read; Developer options on → the warning and *Turn off*.
-- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off*; the listener unbinds (no
+- [ ] MiniMed Mobile still the source: Settings › Android Auto, *Notification access* says that your glucose from MiniMed Mobile needs it too.
+- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off* (no such row while *Glucose in the car* is on); the listener unbinds (no
       reading from the fake). MiniMed picked again: reading at the next post.
 - [ ] *Pair new sensor* (home's no-sensor reason or a shortcut) while MiniMed is the source → *Is this sensor on your
       pump?*; *No, pair it here* opens the source picker, never the scan.
@@ -2461,6 +2521,46 @@ LaunchServices entry (`lsregister -u`).
 - [ ] `crash/crashes.json`: the functions have names; no glucose value, no name.
 - [ ] The App Store version (TestFlight): the first three again, from Activity Monitor (*Force Quit*) and a crash.
 - [ ] Synthetic: `sukrara-snap shell` → `panel-stopped-*.png`, `panel-stopped-missed-*.png`; `shell-es` for Spanish.
+
+## Q40 Android Auto in a real car
+
+FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator with Android Auto's Desktop Head Unit: docs/58 *Before it
+ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
+year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the
+redesign (the cover whole and bright). No picture goes in the repository. Each answer goes into docs/58's table *What it does and doesn't*;
+*Nobody has tried it in a real car yet* leaves the website, the README and FEATURES.md only once this list has been walked in one.
+
+- [ ] **An alert first.** Connected, *Glucose in the car* off, music at driving volume: Settings › Alerts › Very low › *Send a test alert*,
+      then *Low*. Each is heard from the driver's seat, within a few seconds: from the phone's own speaker, not the car's. Once more with Do
+      Not Disturb on, alarms allowed. Write down where it sounds and what the music does. Not heard: stop here, that is #372 and goes before
+      everything below.
+- [ ] The car as it is without Sukrara: does the screen behind the wheel show the song's cover? Keep a photo to compare.
+- [ ] Set up on the phone: the switch → the question → *Not now*: the switch stays off. Again → *Continue* → Android's page → back: on, and
+      *Allowed*. Music on: within seconds the card has the phone's value, arrow and time; the title, the artist, play, pause and next are the
+      music's. The music app's own buttons are there from some apps; Spotify's like isn't.
+- [ ] **Behind the wheel**: the song's own cover, or none. Never a number or a graph. Else switch it off and report it.
+- [ ] Three readings within one song: the card follows each one, and its time is the phone's. The car announces and scrolls nothing.
+- [ ] The card's buttons and the wheel's keys: pause, play, next, previous, next twice quickly; during a new song; after changing to
+      another music app. The music obeys every one, and the card says what the music does.
+- [ ] Swipe on to Android Auto's own page (*For you*) and back within 4 minutes: the number you left for a moment at most, with its time, then the
+      current one. Again for 7 minutes: once, Android Auto goes to the music's own card by itself; swipe to the glucose: the current value at once,
+      never an old one, and the wheel's keys worked all the time. Does the screen go to the glucose by itself after that, with a call or another app's
+      player? Write down how long an old number stood. Once more with the car's own screen
+      (its radio, the camera) in front of Android Auto for 7 minutes: which card is there afterwards?
+- [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. The tap opens Sukrara on the phone, and the
+      first touch there stops it. So does a tap on its notification. Out of the car for a minute, opening Sukrara by its icon stops one.
+- [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
+- [ ] No music app open: no card of Sukrara's. With *Sukrara's card* on: one swipe away, still there after a minute (or its row says that it
+      waits for music from an app that headphones can start). *Play* on it: write down what starts.
+- [ ] **The headphones after an alert** (docs/58, check 12): music paused, a test alert, the phone out of the car, *play* on the headphones: the
+      music app starts. Once more with no music app open and *Sukrara's card* on: write down what happens.
+- [ ] Each *Look* in both sizes, by day and at night: what is cut, what the car writes over, what is read at one look from the driver's seat.
+- [ ] Readings stopped (by cable, with the phone's Bluetooth off if it reads the sensor; the no-data alert will ring): from 5 minutes struck
+      through and grey, from 20 *no readings since*. Never a value that looks current.
+- [ ] **Taking it away.** The switch off: the song's cover, then the music's own card, within a few seconds: write down after how many the glucose was
+      gone. On again at once: the glucose is back, the buttons work. Off for 5 s and on: back within 10 s. Then the access removed on Android's page: the music's card within a
+      minute. The cable out, or the phone carried away: no glucose on any screen, and none when the car is started again without it.
+- [ ] Sukrara ended (App info › *Force stop*; open it right after, until then nothing alerts): the music's card is back and its keys work.
 
 ## Q29 Website
 

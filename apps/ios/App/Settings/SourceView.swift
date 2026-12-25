@@ -313,7 +313,7 @@ struct WhosePeopleView: View {
     }
 
     private func read(_ person: Account.Person) {
-        work.run { () async -> Problem? in
+        work.run { () -> Problem? in
             if let problem = await model.read(person, from: kind) { return problem }
             return await model.choose(model.source.person ?? .theirs, kind)
         } then: { answer in

@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
@@ -74,6 +75,15 @@ data class QuietTarget(
         ): List<AlertQuietSide> = QuietExits.active(alerts).filter { side == null || QuietExits.side(it) == side }
 
         /**
+         * The pill of [target] is paused and this phone muted nothing ([rows] is empty): a follower's phone, where a high that
+         * falls back into range keeps the wearer's alerts quiet (#388). Only the wearer's phone can lift that: no button here.
+         */
+        fun falling(
+            target: QuietTarget,
+            rows: List<AlertQuietSide>,
+        ): Boolean = rows.isEmpty() && target.side == Side.HIGH && target.fallback == QuietExit.Unmute
+
+        /**
          * The quiet sides home lists as chips under the card: the ones the pill doesn't already stand for ([pill]'s side
          * muted or quiet after a treatment); a side that also reminds less stays (the pill doesn't say that).
          */
@@ -108,6 +118,7 @@ internal fun QuietSheet(
     val haptics = rememberHaptics()
     val words = rememberAlertWords()
     val rows = QuietTarget.rows(alerts, target.side)
+    val falling = QuietTarget.falling(target, rows)
     val empty = rows.isEmpty() && !muted
     // opened with nothing listed (the pill's state not published yet): its own exit shows; otherwise the sheet goes
     // once its last state is left (Unmute, the mute's end, back in range)
@@ -127,7 +138,7 @@ internal fun QuietSheet(
             rows.any { it.reason == AlertQuietReason.AfterCarbs || it.reason == AlertQuietReason.AfterInsulin } -> R.string.home_quiet_taken
             rows.any { it.reason == AlertQuietReason.Muted } -> R.string.home_quiet_muted
             rows.isEmpty() && target.fallback == QuietExit.AlertAnyway -> R.string.home_quiet_taken
-            rows.isEmpty() && target.fallback == QuietExit.Unmute -> R.string.home_quiet_muted
+            rows.isEmpty() && target.fallback == QuietExit.Unmute && !falling -> R.string.home_quiet_muted
             else -> null
         }
     SukraraSheet(onDismiss, modifier = Modifier.testTag("quiet-sheet")) {
@@ -136,6 +147,7 @@ internal fun QuietSheet(
             text?.let {
                 Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (falling) Text(MuteText.line(MuteLine.SideFalling(Side.HIGH), words), style = MaterialTheme.typography.bodyLarge)
             if (muted) MuteAllState(alerts, now, onUnmute = { onAlert(HomeAlertAction.UnmuteAll) }, onChange = onChangeMute)
             rows.forEach { q ->
                 QuietRow(
@@ -147,7 +159,7 @@ internal fun QuietSheet(
             }
             val side = target.side
             val fallback = target.fallback
-            if (rows.isEmpty() && side != null && fallback != null) {
+            if (rows.isEmpty() && side != null && fallback != null && !falling) {
                 Button(
                     onClick = {
                         haptics.confirm()

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The glucose on the music's cover in Android Auto (#366, docs/58). No word about cars, on purpose: no
+     com.google.android.gms.car.application, no media browser service. A declared car app is reviewed as one, and a refusal would
+     stop the whole update on Google Play (ManifestTest). No permission either: the music is seen through Sukrara's one
+     notification access. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <queries>
+        <!-- whether Android Auto shows on a car's screen (AndroidCarLink), and whether it is on this phone -->
+        <package android:name="com.google.android.projection.gearhead" />
+        <!-- the music apps, only to say by name whose card has the glucose (CarModule.nameOf) -->
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <!-- and those that take media keys: our session names the app's own receiver, so that the headphones' play button still finds
+             it after an alert in the car (SessionWatch.keysOf) -->
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- The covers with the glucose, opened by their address from Android Auto's process: exported because a media session
+             can't grant an address, read-only, to Android Auto alone, from memory, only while a car is connected (CarCovers.kt) -->
+        <provider
+            android:name=".CarCoverProvider"
+            android:authorities="${applicationId}.carcover"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            tools:ignore="ExportedContentProvider" />
+    </application>
+</manifest>

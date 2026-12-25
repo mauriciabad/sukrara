@@ -1,1 +1,0 @@
-../../../macos/Tests/AlertsTests/ScenarioDriver.swift

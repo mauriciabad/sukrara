@@ -57,6 +57,7 @@ public struct NightscoutSite: Equatable, Sendable {
 
     /// This Mac itself: the only host plain http may reach.
     static func isLoopback(_ host: String) -> Bool {
-        host == "localhost" || host == "::1" || host == "[::1]" || host.hasPrefix("127.")
+        // the whole name: `127.example.org` is somebody's site
+        ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host)
     }
 }

@@ -7,6 +7,7 @@ import android.annotation.SuppressLint
 import android.app.BroadcastOptions
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.data.settings.HookPosition
@@ -320,7 +321,9 @@ class RootStatusBar(
                 .setPackage(SystemUi.PACKAGE)
                 .putExtras(s.toBundle())
                 .putExtra(SystemUi.EXTRA_ASK, ask)
-        // the module checks who sent it (getSentFromPackage): no other app can feed System UI a value
+        // the module checks who sent it (getSentFromPackage, Android 14): no other app can feed System UI a value. Before,
+        // Android can't say who sent it, so nothing is sent
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         val options = BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle()
         // without the module loaded nobody listens: a no-op
         runCatching { context.sendBroadcast(i, null, options) }.onFailure { Log.w(TAG, "state: ${it.javaClass.simpleName}") }

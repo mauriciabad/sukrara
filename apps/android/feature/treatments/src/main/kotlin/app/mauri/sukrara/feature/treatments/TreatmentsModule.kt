@@ -32,6 +32,8 @@ import app.mauri.sukrara.graph.stats.Bands
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
+import kotlin.math.abs
 
 /**
  * The treatments area (`AppGraph` composes it with one line): the log, whether this phone may add entries, THE kinds'
@@ -60,7 +63,7 @@ class TreatmentsModule(
     /** This phone's alert rules as the dialog needs them (the kinds' order, the quiet line). */
     val hints: AlertHints,
     /** A pen entry near a typed insulin dose (*Already logged by your pen?*); none without pens. */
-    private val penDuplicates: PenDuplicates = PenDuplicates { _, _ -> null },
+    private val penDuplicates: PenDuplicates = PenDuplicates { _, _ -> emptyList() },
     /** The lock-screen countdown's kept entry (typed state `treatment-draft`), offered on the next unlock. */
     private val drafts: StateStore<TreatmentDraft> = MemoryDraftStore(),
     /** *Treatment not saved*, the notification that offers [drafts]' entry. */
@@ -79,8 +82,10 @@ class TreatmentsModule(
     pumpParams: Flow<PumpParams> = GraphSettings.config(settings).map { it.pumpParams() }.distinctUntilChanged(),
     /** The new reservoir *Did you change the set too?* asks about and nobody answered (epoch s), or null. */
     private val pendingRefill: suspend () -> Long? = { null },
+    /** The moment of a change of whose glucose that isn't finished, else null: what was logged before it only reads ([TreatmentLog]). */
+    leftAt: suspend () -> Instant? = { null },
 ) {
-    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
+    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } }, leftAt = leftAt)
 
     private val person: Flow<SourceSpec?> = glucose.map { it.spec }.distinctUntilChanged()
 
@@ -281,35 +286,42 @@ class TreatmentsModule(
     }
 
     /**
-     * The pen entry that already logged one of [entries]' insulin doses at [at] (null = now), if any: the dialog asks
-     * before logging it twice. A failure to look is no warning (the dose is the user's to log).
+     * Every dose in the log that an insulin of [entries] at [at] (null = now) could be: what pens logged near it, then the pump's
+     * boluses ([pumpDuplicates]), each oldest first. The dialog names them all before it logs one twice: which was typed again
+     * only the person knows, and *Log anyway* logs all that is typed (#389). A failure to look is no warning (the dose is the
+     * user's to log).
      */
-    suspend fun penDuplicate(
+    suspend fun loggedAlready(
         entries: List<NewEntry>,
         at: Instant?,
-    ): Pair<NewEntry, PenNearEntry>? {
+    ): List<LoggedAlready> {
         val t = (at ?: clock.now()).epochSecond
-        return entries
-            .filter { it.kind == TreatmentKind.RapidInsulin || it.kind == TreatmentKind.LongInsulin }
-            .firstNotNullOfOrNull { e ->
-                runCatching { penDuplicates.near(if (e.kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
-                    .getOrNull()
-                    ?.let { e to it }
-            }
+        val pens =
+            entries
+                .map { it.kind }
+                .filter { it == TreatmentKind.RapidInsulin || it == TreatmentKind.LongInsulin }
+                .flatMap { kind ->
+                    runCatching { penDuplicates.near(if (kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
+                        .getOrDefault(emptyList())
+                        .map { LoggedAlready(kind, it) }
+                }.sortedBy { it.dose.t }
+        // a dialog that went while it looked gets no answer: it would save without asking
+        currentCoroutineContext().ensureActive()
+        return pens + pumpDuplicates(entries, at).map { LoggedAlready(TreatmentKind.RapidInsulin, it, pump = true) }
     }
 
     /**
-     * The pump bolus near a rapid dose of [entries] at [at] (null = now) while a pump is linked ([PumpList.near]): the
-     * dialog asks before logging the same insulin twice. Null = none, no pump, or no rapid dose.
+     * The pump's boluses near a rapid dose of [entries] at [at] (null = now) while a pump is linked ([PumpList.near]): the
+     * dialog asks before logging the same insulin twice. Empty = none, no pump, or no rapid dose.
      */
-    fun pumpDuplicate(
+    fun pumpDuplicates(
         entries: List<NewEntry>,
         at: Instant?,
-    ): PenNearEntry? {
+    ): List<PenNearEntry> {
         val p = pump.value
-        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return null
+        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return emptyList()
         val t = (at ?: clock.now()).epochSecond
-        return PumpList.near(p.boluses, t)?.let { (bt, units) -> PenNearEntry("pump", units, bt) }
+        return PumpList.near(p.boluses, t).map { (bt, units) -> PenNearEntry("pump-$bt", units, bt) }
     }
 
     /** Whether this phone offers Add treatment right now ([WriterScope]). */
@@ -347,7 +359,11 @@ class TreatmentsModule(
             if (!canAdd()) return@withLock FromWatch.Off
             val entry = NewEntry(kind, value)
             val t = minOf(at, now)
-            if (!force) penDuplicate(listOf(entry), t)?.let { return@withLock FromWatch.Pen(it.second) }
+            if (!force) {
+                // the pens' only (the watch has no question about a pump's bolus), and the nearest: it has room for one
+                val pens = loggedAlready(listOf(entry), t).filter { !it.pump }.map { it.dose }
+                pens.minByOrNull { abs(it.t - t.epochSecond) }?.let { return@withLock FromWatch.Pen(it) }
+            }
             val stored =
                 runCatching { log.add(listOf(entry), t, id, TreatmentRecord.FROM_WATCH) }.getOrNull() ?: return@withLock FromWatch.Off
             FromWatch.Stored(stored.single())
