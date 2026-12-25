@@ -275,7 +275,7 @@ sealed partial class PumpPage : Page, IShown
     TextBlock Levelled(string text, CareLevel level)
     {
         var words = Kit.Text("KitValue", text);
-        if (PumpPartLine.Color(level, ActualTheme == ElementTheme.Dark) is { } colour)
+        if (PumpPartLine.Color(level, this.OnDark()) is { } colour)
             words.Foreground = colour.Brush();
         return words;
     }

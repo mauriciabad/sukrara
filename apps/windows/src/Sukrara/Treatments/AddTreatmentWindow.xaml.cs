@@ -49,6 +49,8 @@ public sealed partial class AddTreatmentWindow : Window
         SetTitleBar(Bar);
         Captions.Follow(this, Root);
         Root.IgnoreHeldEnter();
+        // three amounts with their units, in Windows' text size
+        Root.Width = Kit.Wide(500, fix: 320);
 
         foreach (var kind in kinds) AddAmount(kind);
         form.Held = kind => kind == Treatment.Kind.Note ? note.Text : amounts.GetValueOrDefault(kind)?.Text;

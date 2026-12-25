@@ -133,7 +133,8 @@ public sealed partial class NumberField : UserControl
     public NumberField(string label, Action<int> step, double width = 72)
     {
         this.step = step;
-        box.Width = width;
+        // the digits grow with Windows' text size, the room beside them doesn't
+        box.Width = Kit.Wide(width, fix: 24);
         AutomationProperties.SetName(box, label);
         // at the keystroke: TextChanged comes later, when the next key or Enter may have been
         box.TextChanging += (_, _) => { if (!composing) Typed(); };

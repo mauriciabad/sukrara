@@ -150,7 +150,7 @@ sealed partial class RowCard : UserControl
         {
             Spacing = 8,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { Kit.Columns(16, (Words, true), (control, false)) },
+            Children = { new SideOrUnder(16, Words, control) },
         };
         greyable = new Greyable(all);
         Content = new Border { Style = Kit.Look("KitRow"), Child = greyable };
@@ -182,7 +182,7 @@ sealed partial class PageRowView : RowView
     public PageRowView()
     {
         value.VerticalAlignment = VerticalAlignment.Center;
-        button.Content = Kit.Columns(12, (words, true), (value, false), (Kit.Glyph("\uE76C", 12), false));
+        button.Content = Kit.Columns(12, (new SideOrUnder(12, words, value), true), (Kit.Glyph("\uE76C", 12), false));
         button.Click += (_, _) => row!.Open();
         Content = button;
     }
@@ -330,7 +330,8 @@ sealed partial class TextRowView : RowView
         value.VerticalAlignment = VerticalAlignment.Center;
         value.IsTextSelectionEnabled = true;
         value.MaxWidth = 320;
-        Content = card = new RowCard(Kit.Line(value, buttons));
+        // as wide as the row at most: the buttons go on under the value
+        Content = card = new RowCard(new WrapRow { Children = { value, buttons } });
     }
 
     public override void Show(SettingsRow now)
@@ -398,7 +399,7 @@ sealed partial class WornRowView : RowView
     void Paint()
     {
         if (row is null) return;
-        if (PumpPartLine.Color(row.Level, ActualTheme == ElementTheme.Dark) is { } colour) state.Foreground = colour.Brush();
+        if (PumpPartLine.Color(row.Level, this.OnDark()) is { } colour) state.Foreground = colour.Brush();
         else
         {
             state.ClearValue(TextBlock.ForegroundProperty);

@@ -1,7 +1,9 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Sukrara.App;
 using Color = Sukrara.Graph.Color;
 
 namespace Sukrara.Desktop;
@@ -10,6 +12,9 @@ namespace Sukrara.Desktop;
 /// part's level): everything else takes the theme's.</summary>
 static class Colours
 {
+    /// <summary>Whether <paramref name="element"/> stands on a dark ground: its theme's, or the contrast theme's.</summary>
+    public static bool OnDark(this FrameworkElement element) => Contrast.IsDark ?? element.ActualTheme == ElementTheme.Dark;
+
     public static SolidColorBrush Brush(this Color c)
     {
         static byte Byte(double part) => (byte)Math.Round(Math.Clamp(part, 0, 1) * 255);

@@ -126,7 +126,7 @@ public sealed partial class CardView : UserControl
         if (root is not { } window || Area.ActualWidth < 1 || Area.ActualHeight < 1) return;
         var size = new Size(Area.ActualWidth, Area.ActualHeight);
         if (card.Drawing(
-            size, window.RasterizationScale, ActualTheme == ElementTheme.Dark, theme?.HighContrast == true)
+            size, window.RasterizationScale, this.OnDark(), theme?.HighContrast == true)
             is { } drawing)
             painter.Paint(drawing);
     }

@@ -33,6 +33,8 @@ public sealed partial class MainWindow : Window
         (this.desk, this.placePath) = (desk, placePath);
         InitializeComponent();
         Root.IgnoreHeldEnter();
+        // the longest page name, in Windows' text size
+        Navigation.OpenPaneLength = Kit.Wide(220, fix: 100);
         items =
         [
             (PageId.Home, Home), (PageId.Treatments, Treatments), (PageId.Report, Report), (PageId.Pump, Pump),

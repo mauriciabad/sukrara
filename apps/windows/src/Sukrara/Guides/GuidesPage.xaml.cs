@@ -60,7 +60,7 @@ sealed partial class GuidesPage : Page, IShown
     void Lay()
     {
         if (!shown || XamlRoot is not { } root) return;
-        var dark = ActualTheme == ElementTheme.Dark;
+        var dark = this.OnDark();
         var now = (model.Graph, model.Unit, model.PumpLinked, dark, root.RasterizationScale);
         if (drawn == now) return;
         drawn = now;

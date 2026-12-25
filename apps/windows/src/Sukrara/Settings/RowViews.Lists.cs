@@ -452,5 +452,5 @@ sealed partial class OrderItem : UserControl
     /// <summary>"2 of 6", said by Narrator after its name.</summary>
     public void Place(string place) => AutomationProperties.SetName(this, $"{RingOrderList.Name(Band)}, {place}");
 
-    void Paint() => dot.Background = Band.Color(ActualTheme == ElementTheme.Dark).Brush();
+    void Paint() => dot.Background = Band.Color(this.OnDark()).Brush();
 }
