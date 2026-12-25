@@ -223,28 +223,6 @@ class EveryInputLooksTest {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
-    /** What a phone of [role] hears of [sc]: everything but its own timer, and the times. */
-    private fun heardBy(role: AlertRole, sc: AlertScenarios.Scenario): Pair<AlertSettings, List<Pair<Long, AlertInput>>> {
-        lateinit var settings: AlertSettings
-        val heard = mutableListOf<Pair<Long, AlertInput>>()
-        AlertScenarios.run(sc) { s, start ->
-            settings = s
-            heard += start to AlertInput.Tick
-            val wearer = MachineDevice(s, start)
-            object : ScenarioDevice by wearer {
-                override fun handle(input: AlertInput, t: Long, elapsed: Long) =
-                    wearer.handle(input, t, elapsed).also { did ->
-                        if (role != AlertRole.WEARER) {
-                            did.filterIsInstance<AlertEffect.Mirror>().forEach { heard += t to AlertInput.Remote(it.event) }
-                        }
-                        val hers = input is AlertInput.Acknowledge || input is AlertInput.Mute || input is AlertInput.MuteAll
-                        if (input !is AlertInput.Tick && (role == AlertRole.WEARER || !hers)) heard += t to input
-                    }
-            }
-        }
-        return settings to heard
-    }
-
     /** What rings on a phone of [role] that hears [heard], and for 3 hours after. [often]: it also looks every minute. */
     private fun rings(role: AlertRole, s: AlertSettings, heard: List<Pair<Long, AlertInput>>, often: Boolean): List<String> {
         val start = heard.first().first
@@ -282,7 +260,7 @@ class EveryInputLooksTest {
         val wrong = mutableListOf<String>()
         for (sc in timelines.filter { l -> l.lines.none { line -> line.events.any { it.startsWith("clock") } } }) {
             for (role in AlertRole.entries) {
-                val (own, heard) = heardBy(role, sc)
+                val (own, heard) = ScenarioWays.heardBy(role, sc)
                 val day = own.rule(AlertKind.NO_DATA)
                 val from = ((heard.first().first + 25 * 60) % 86_400 / 60).toInt()
 

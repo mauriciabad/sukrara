@@ -153,8 +153,10 @@ jobs:
           run() { timeout -k 10 "$1" dotnet test --project tests/Sukrara.App.Tests --no-progress --output Detailed --filter-class "$2" > "$GITHUB_WORKSPACE/$3" 2>&1; }
           run 2400 '*LogicTimeline*' joint.log && ok=0 || ok=$?
           echo "all: exit $ok"
+          # it writes in colours, also into a file
+          sed -i -E 's/\x1b\[[0-9;]*m//g' "$GITHUB_WORKSPACE/joint.log"
           grep -cE '^ *(passed|✓)' "$GITHUB_WORKSPACE/joint.log" || true
-          grep -vE '^ *(passed|✓)' "$GITHUB_WORKSPACE/joint.log" | tail -c 60000
+          grep -vE '^ *(passed|✓|from [A-Z]:)' "$GITHUB_WORKSPACE/joint.log" | tail -c 60000
           exit $ok
       - name: The process, and the logic's own tests
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
