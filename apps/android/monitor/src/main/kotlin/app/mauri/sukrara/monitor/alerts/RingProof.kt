@@ -89,7 +89,9 @@ data class RingFacts(
     val usage: Int? = null,
     /** How loud the phone is, for the log. */
     val phone: String = "volume unknown",
-)
+) {
+    internal val felt get() = sounds || vibrates
+}
 
 /** Why Android may have played nothing. */
 enum class Silencer(
@@ -286,11 +288,12 @@ class RingProof(
 
     private var theirs: Theirs? = null
 
-    /** A ring that was heard, and when. */
+    /** A ring that was heard, or felt where it only vibrates: when, and when it began. */
     private class Heard(
         val slot: String,
         val facts: RingFacts,
         val at: Long,
+        val since: Long,
     )
 
     private var last: Heard? = null
@@ -353,8 +356,9 @@ class RingProof(
                 own = null
                 phone.stop("Android plays the alert itself")
                 // the sound of one that waits for ours, which counts for the milder ones with it; or another alert's, and none of theirs
-                val heard = ours.left.firstOrNull { it.kind == kind && it.slot == post?.slot }
-                heard?.let { h -> listOf(h) + ours.left.filter(h::leads) }.orEmpty().onEach { sound.slots += it.slot }
+                val rung = ours.left.firstOrNull { it.kind == kind && it.slot == post?.slot }
+                rung?.let { heard(it.slot, unread(it)) }
+                rung?.let { h -> listOf(h) + ours.left.filter(h::leads) }.orEmpty().onEach { sound.slots += it.slot }
             }
         late.forEachIndexed { i, ring -> later(ring, if (i == 0) "rang late" else SHARED.words) }
         return true
@@ -446,14 +450,17 @@ class RingProof(
                     Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen, since)
                 }
             }
-        val inOrder = rings.sortedBy { it.due.rank }
+        // a line that an earlier ring's sound does for answers for itself alone, never for what comes with it
+        val shared = rings.filter { r -> r.seen?.let { it.line && it.facts.felt && sharesTheLast(it, listOf(r.due)) } == true }.toSet()
+        val inOrder = (rings - shared).sortedBy { it.due.rank }
         val first = inOrder.firstOrNull { it.facts?.sounds == true } ?: inOrder.firstOrNull { it.facts?.vibrates == true }
-        val lead = first?.facts ?: return rings.map { Rang(Rang.By.QUIET, quiet(it.facts)) }
+        val lead = first?.facts ?: return rings.map { if (it in shared) SHARED else Rang(Rang.By.QUIET, quiet(it.facts)) }
         // the person silenced this one, not the other
-        val silenced = rings.filter { it.facts?.sounds == false && lead.sounds }.toSet()
-        val how = prove(first, lead, (rings - silenced).map { it.due })
+        val silenced = inOrder.filter { it.facts?.sounds == false && lead.sounds }.toSet()
+        val how = prove(first, lead, (rings - shared - silenced).map { it.due })
         return rings.map { r ->
             when {
+                r in shared -> SHARED
                 r in silenced -> Rang(Rang.By.QUIET, quiet(r.facts))
                 r === first || how.by == Rang.By.NOBODY -> how
                 how == ANSWERED || how.by == Rang.By.STOPPED -> stopped(r.due.slot, r.since) ?: NOT_THEIRS
@@ -487,6 +494,7 @@ class RingProof(
         end()?.let { return it }
         if (seen != null && sharesTheLast(seen, all)) return SHARED
         if (!facts.sounds && ring.due.posted && !line && why != Silencer.CALL && why != Silencer.CAR) {
+            heard(ring.due.slot, facts)
             return Rang(Rang.By.ANDROID, "vibrated, without sound, as the phone is set (${facts.phone})")
         }
         // in use, a notification that is up has vibrated
@@ -628,25 +636,28 @@ class RingProof(
         slot: String,
         facts: RingFacts,
     ) {
-        synchronized(this) { last = Heard(slot, facts, clock()) }
+        synchronized(this) { last = Heard(slot, facts, clock(), since = beganAt[slot] ?: clock()) }
     }
 
     /**
      * Android plays one sound per app and second, so it drops a ring that comes right after another alert's. That one sounds for
      * both, as when they come together, unless the later is the one that must be heard. A line has that one's sound for as long as it may
-     * last. Only one that was heard counts, and that nobody stopped since; never a test's. [all] share it: closed in its first moment, it
-     * was theirs too ([close]).
+     * last, also one that was heard only after it. "Must be heard first" is [RingRank], the one order there is. Only a ring that was heard
+     * counts, that nobody stopped and that no newer one of its slot has followed; never a test's, nor a vibration for one that has a sound.
+     * [all] share it: closed in its first moment, it was theirs too ([close]).
      */
     @Synchronized
     private fun sharesTheLast(
         seen: Expected,
         all: List<DueRing>,
     ): Boolean {
-        val before = last?.takeIf { it.slot != DueRing.TEST && stopped(it.slot, it.at) == null } ?: return false
-        val sound = before.facts
-        if (sound.kind == seen.facts.kind) return false
-        if (seen.at - before.at !in 0..(if (seen.line) LiveNotification.RING_WINDOW_MS else SoundGap.GAP_MS)) return false
-        val louder = if (sound.alarm != seen.facts.alarm) sound.alarm else sound.kind.severity >= seen.facts.kind.severity
+        val before = last?.takeIf { it.slot != DueRing.TEST && it.since == beganAt[it.slot] && stopped(it.slot, it.since) == null }
+        val sound = before?.facts ?: return false
+        val mine = seen.facts
+        if (sound.kind == mine.kind || (mine.sounds && !sound.sounds)) return false
+        val ago = seen.at - before.at
+        if (if (seen.line) ago > LiveNotification.RING_WINDOW_MS else ago !in 0..SoundGap.GAP_MS) return false
+        val louder = RingRank(sound.alarm, sound.kind) < RingRank(mine.alarm, mine.kind)
         if (louder) theirs?.takeIf { before.slot in it.slots }?.let { it.slots += all.map(DueRing::slot) }
         return louder
     }
