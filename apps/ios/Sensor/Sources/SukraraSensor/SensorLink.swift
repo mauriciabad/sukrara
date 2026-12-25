@@ -52,5 +52,6 @@ protocol SensorDriver: AnyObject {
     func received(_ data: Data, _ channel: SensorChannel)
     /// A write the sensor refused. True = go on; the link ends otherwise.
     func refused(_ channel: SensorChannel) -> Bool
-    func disconnected()
+    /// `bySensor`: it hung up itself; else the radio lost it, Bluetooth went off or we dropped it.
+    func disconnected(bySensor: Bool)
 }

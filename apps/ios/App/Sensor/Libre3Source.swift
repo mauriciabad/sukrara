@@ -38,10 +38,12 @@ final class Libre3Source: SensorSource {
         #if DEBUG && targetEnvironment(simulator)
             if let maker = SimulatedSensor.maker {
                 reader = Libre3Reader(folder: Self.folder, log: Self.log, simulated: maker)
+                reader.wake()
                 return
             }
         #endif
         reader = Libre3Reader(folder: Self.folder, log: Self.log)
+        reader.wake()
     }
 
     // MARK: LiveSource

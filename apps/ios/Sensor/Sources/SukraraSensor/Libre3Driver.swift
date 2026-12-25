@@ -88,6 +88,9 @@ final class Libre3Driver: SensorDriver {
     private var hasCounted = false
     /// When the last live value came, by the clock that is never set.
     private var last: (minute: Int, at: TimeInterval)?
+    /// The sensor has sent something since the last request; how many waits passed without.
+    private var hasAnswered = false
+    private var silences = 0
     private var hasAsked = false
     private var hasEnded = false
     private var lifeCount = 0
@@ -129,6 +132,8 @@ final class Libre3Driver: SensorDriver {
         for channel in [SensorChannel.command, .certificate, .challenge] { link.listen(channel) }
         link.wait(Self.handshakeWait, .handshake) { [weak self] in
             guard let self, step != .done else { return }
+            // a link that is there and a sensor that doesn't answer
+            if step == .answer { refuse(by: 1) }
             fail("no end of the handshake in \(Int(Self.handshakeWait)) s, \(step.rawValue)")
         }
         if key != nil, isProven || !skipKey {
@@ -147,7 +152,7 @@ final class Libre3Driver: SensorDriver {
         }
     }
 
-    func disconnected() {
+    func disconnected(bySensor: Bool) {
         link?.cancel(.handshake)
         link?.cancel(.glucose)
         let was = step
@@ -157,9 +162,11 @@ final class Libre3Driver: SensorDriver {
         } else if was != .idle {
             log("link lost, \(was.rawValue)")
         }
+        takeTurns()
         reset()
-        // Core Bluetooth connects whatever is there: only the sensor's answer proves that it still knows us
-        if was == .answer { refuse(by: 1) }
+        // Core Bluetooth connects whatever is there: only the sensor's answer proves that it still knows us. A weak signal
+        // breaks links too, and never means that
+        if was == .answer, bySensor { refuse(by: 1) }
     }
 
     func refused(_ channel: SensorChannel) -> Bool {
@@ -184,17 +191,23 @@ final class Libre3Driver: SensorDriver {
 
     private func fail(_ why: String) {
         log("dropping the link: \(why)")
+        takeTurns()
         reset()
         link?.reconnect()
+    }
+
+    /// After a handshake that came to nothing: an unproven key and the full pairing take turns, for the sensor may or may
+    /// not have kept that key.
+    private func takeTurns() {
+        if step != .done, step != .idle, !isProven { skipKey = !isFull }
     }
 
     /// The sensor said no, or left when it had to say yes.
     private func refuse(by count: Int) {
         refusals += count
-        // an unproven key and the full pairing take turns: the sensor may or may not have kept that key
-        if !isProven { skipKey = !isFull }
         log("not recognised by the sensor (\(refusals) of \(Self.refusalsToStop))")
         guard refusals >= Self.refusalsToStop else { return }
+        takeTurns()
         log("another phone or app has the sensor: not connecting until it is scanned again")
         reset()
         events.state(.taken)
@@ -364,18 +377,26 @@ final class Libre3Driver: SensorDriver {
     /// the handshake just was, and so is one that came a minute after the last. Another may have waited until iOS woke the
     /// app: only a start that would put it in the future moves then. True: it is of now.
     @discardableResult
-    private func counts(_ minute: Int, running: Bool = true) -> Bool {
+    private func counts(_ minute: Int, running: Bool = true, live: Bool = false) -> Bool {
         let age = TimeInterval(60 * (minute + 1))
         let regular =
             last.map { abs(clock.running() - $0.at - TimeInterval(60 * (minute - $0.minute))) < SensorStart.jitter }
-        let isFresh = regular ?? !hasCounted
-        if running, isFresh {
+        if live, regular ?? isNear(age) {
+            // a live value comes at the turn of its minute
+            hasCounted = true
+            start.says(age: age)
+        } else if running, !live, !hasCounted {
             hasCounted = true
             start.says(age: age, late: 60, early: 60 + SensorStart.jitter)
         } else {
             start.measured(age: age, early: 60 + SensorStart.jitter)
         }
         return regular ?? true
+    }
+
+    /// Fits the start known to two minutes, or none is known.
+    private func isNear(_ age: TimeInterval) -> Bool {
+        start.time.map { abs(clock.now() - age - $0) <= 120 } ?? true
     }
 
     private func time(of minute: Int) -> TimeInterval? { start.time.map { $0 + TimeInterval(60 * (minute + 1)) } }
@@ -398,7 +419,7 @@ final class Libre3Driver: SensorDriver {
             return
         }
         if let newest = fill.progress.newest, minute <= newest { return keep(minute: minute, mgdl) }
-        let isFresh = counts(minute)
+        let isFresh = counts(minute, live: true)
         last = (minute, clock.running())
         lifeCount = max(lifeCount, minute)
         waitForGlucose()
@@ -448,6 +469,8 @@ final class Libre3Driver: SensorDriver {
         }
         guard !hasAsked, minute > 0 else { return }
         hasAsked = true
+        // followed from its first value on: nothing is missing
+        if fill.progress.whole == nil, minute <= pairing.warmup + 1 { fill.close(upTo: pairing.warmup - 1) }
         askHistory(now: minute)
     }
 
@@ -457,6 +480,8 @@ final class Libre3Driver: SensorDriver {
         guard let frame = try? cipher.encrypt(plaintext: command.plaintext, sequence: sent, kind: .patchControlWrite)
         else { return }
         log("asking for \(command.label)")
+        hasAnswered = false
+        silences = 0
         link?.write(frame.raw, .control)
     }
 
@@ -475,8 +500,14 @@ final class Libre3Driver: SensorDriver {
             guard let self else { return }
             tellGap()
             guard step == .done, lifeCount > 0 else { return }
+            if !hasAnswered, silences < 6 {
+                // the request may still be on its way
+                silences += 1
+                return afterGap()
+            }
             guard asksMinutes else {
-                fill.close()
+                // unanswered, the gap stays open: the next connection asks again. The last minute may still come
+                if hasAnswered { fill.close(upTo: lifeCount - 2) }
                 return events.progress(fill.progress)
             }
             asksMinutes = false
@@ -488,6 +519,7 @@ final class Libre3Driver: SensorDriver {
 
     private func history(_ packet: Data) {
         guard let d = open(packet, .kind4), d.count >= 4 else { return log("history that can't be read") }
+        hasAnswered = true
         let first = d.word(0)
         for (index, at) in stride(from: 2, to: d.count - 1, by: 2).enumerated() {
             let value = d.word(at)
@@ -499,6 +531,8 @@ final class Libre3Driver: SensorDriver {
         guard let cipher, let frame = try? DataFrame.parse(packet), let d = try? cipher.decryptTryingAllKinds(frame),
             let record = try? ClinicalReadingRecord(plaintext: d.plaintext)
         else { return }
+        // the one of this very minute comes unasked
+        if Int(record.lifeCount) < lifeCount { hasAnswered = true }
         guard let mgdl = Libre3Value(word: Int(record.currentGlucoseRaw)).mgdl else { return }
         keep(minute: Int(record.lifeCount), mgdl)
     }
@@ -519,14 +553,16 @@ final class Libre3Driver: SensorDriver {
     private func tellGap() {
         let now = clock.now()
         let all = fill.take(before: lifeCount)
-        let readings = all.compactMap { kept in
-            time(of: kept.minute).flatMap { t in
-                t <= now ? Reading(t: Date(timeIntervalSince1970: t), mgdl: kept.mgdl) : nil
-            }
+        let readings = all.map { kept in
+            // the start is right to half a minute: a kept value still comes before the ones after it
+            let latest = now - TimeInterval(60 * (lifeCount - kept.minute))
+            return Reading(
+                t: Date(timeIntervalSince1970: min(time(of: kept.minute) ?? latest, latest)), mgdl: kept.mgdl)
         }
         guard let last = all.last?.minute, !readings.isEmpty else { return }
         log("\(readings.count) values the sensor kept, minutes \(all[0].minute) to \(last)")
         events.filled(readings)
+        events.progress(fill.progress)
     }
 }
 
