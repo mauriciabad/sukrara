@@ -3553,6 +3553,86 @@
           }
         }
       }
+    },
+    "Open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        }
+      }
+    },
+    "Alarm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarma"
+          }
+        }
+      }
+    },
+    "Sukrara stopped monitoring" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara ha dejado de vigilar"
+          }
+        }
+      }
+    },
+    "This is how this alert looks and sounds. Nothing was muted or logged." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Así se ve y suena esta alerta. No se ha silenciado ni registrado nada."
+          }
+        }
+      }
+    },
+    "No glucose readings or alerts until it's back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay lecturas de glucosa ni avisos hasta que vuelva."
+          }
+        }
+      }
+    },
+    "LibreView maintenance at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenimiento de LibreView a las %@"
+          }
+        }
+      }
+    },
+    "No glucose from LibreLinkUp from %@ to %@. Readings come back by themselves after." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreLinkUp no enviará glucosa de %1$@ a %2$@. Las lecturas vuelven solas después."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

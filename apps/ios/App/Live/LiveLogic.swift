@@ -34,7 +34,7 @@ final class LiveLogic: Logic {
     private var why = WhyFacts()
     private var pump = PumpState.none
     private var link = LinkFacts()
-    private var look = LookFacts()
+    private(set) var look = LookFacts()
     /// The person's own settings; the rules run `inUse`.
     private var own: AlertSettings
     private var wearer: FollowerSnapshot?
@@ -62,7 +62,7 @@ final class LiveLogic: Logic {
         own = files.loadAlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
-            wearersOwn: state.source.person == .yours)
+            wearersOwn: state.source.person != .theirs)
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
         alerts.setPumpSet(nil)
@@ -236,13 +236,8 @@ final class LiveLogic: Logic {
 
     /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never.
     private func applyPerson() {
-        let person = state.source.person
-        alerts.setFollowsSomeoneElse(person == .theirs)
-        guard alerts.wearersOwn != (person == .yours) else { return }
-        alerts.wearersOwn = person == .yours
-        // the rules take it with a new start
-        alerts.resetMonitoring()
-        if history != nil { alerts.sourceStarted(history?.id) }
+        alerts.setFollowsSomeoneElse(state.source.person == .theirs)
+        alerts.setWearersOwn(state.source.person != .theirs)
     }
 
     private func applySettings() {
@@ -312,7 +307,8 @@ final class LiveLogic: Logic {
     private var log: LogFacts {
         guard let kept = history?.files.log else { return LogFacts() }
         let given = Set(kept.given.map(\.id))
-        return LogFacts(entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
+        return LogFacts(
+            entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
     }
 
     private var live: [Treatment] { log.entries.filter { !$0.del } }
@@ -366,7 +362,9 @@ final class LiveLogic: Logic {
         var mine = new
         if !state.source.isLinked {
             mine.source = own.source
-        } else if alerts.mirroring, let before = WearerSettings(json: String(decoding: own.encoded(), as: UTF8.self), wearer: nil) {
+        } else if alerts.mirroring,
+            let before = WearerSettings(json: String(decoding: own.encoded(), as: UTF8.self), wearer: nil)
+        {
             // the page showed the wearer's levels: one's own stay as they were
             mine = new.mirroring(before)
         }
@@ -467,7 +465,8 @@ final class LiveLogic: Logic {
     private func tellAlerts() {
         let now = clock.now
         let facts = AlertFacts(
-            alerts, marks: CardAlertsMapping.marks(live), newest: readings.newest, shown: look.config.lastShown, now: now)
+            alerts, marks: CardAlertsMapping.marks(live), newest: readings.newest, shown: look.config.lastShown,
+            now: now)
         guard facts != toldAlerts else { return }
         toldAlerts = facts
         tell(.alerts(facts))
