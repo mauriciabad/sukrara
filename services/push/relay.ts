@@ -53,7 +53,6 @@ const LIMITS = { ring: { burst: 10, rate: 6 / 60 }, read: { burst: 10, rate: 4 /
 /** After this many seconds untouched, both limits are full again and every used id is too old to come back. */
 const FORGET = 2 * CLOCK;
 const MAX_SLOTS = 5000;
-const MAX_STOPS = 1000;
 
 export interface Ask {
   slot: string;
@@ -68,7 +67,6 @@ interface Slot {
   ring: number;
   read: number;
   used: Record<string, number>;
-  stop?: number;
 }
 export interface State {
   day: string;
@@ -76,7 +74,7 @@ export interface State {
   failed: number;
   refused: number;
   slots: Record<string, Slot>;
-  tokens: { [place in Place]?: { id: string; iat: number; jwt: string } };
+  tokens: { [place in Place]?: { from: string; iat: number; jwt: string } };
 }
 export interface Pass {
   answers: ("go" | Answer)[];
@@ -93,11 +91,29 @@ export interface Trouble {
 }
 export type Take = (asks: Ask[], trouble?: Trouble) => Promise<Pass>;
 
+/** Wearers that somebody no longer wants pushes from: slot and until when. */
+export interface Stops {
+  has(slot: string, now: number): boolean;
+  add(slot: string, until: number): void;
+  forget(now: number): void;
+}
+
+/** In memory, for a server of one's own and for the stand-in. Cloudflare's are rows of their own (worker.ts). */
+class StopsInMemory implements Stops {
+  private all = new Map<string, number>();
+  has = (slot: string, now: number) => (this.all.get(slot) ?? 0) >= now;
+  add = (slot: string, until: number) => void this.all.set(slot, Math.max(until, this.all.get(slot) ?? 0));
+  forget(now: number) {
+    for (const [slot, until] of this.all) if (until < now) this.all.delete(slot);
+  }
+}
+
 export class Gate {
   constructor(
     private env: Env,
     private state: State = { day: "", requests: 0, failed: 0, refused: 0, slots: {}, tokens: {} },
     private save: (state: State) => Promise<void> = () => Promise.resolve(),
+    private stops: Stops = new StopsInMemory(),
   ) {}
 
   /** One at a time, or two requests would each make a new token for Apple, which refuses that. */
@@ -114,7 +130,10 @@ export class Gate {
     const now = seconds();
     const state = this.state;
     const day = new Date(now * 1000).toISOString().slice(0, 10);
-    if (state.day !== day) Object.assign(state, { day, requests: 0, failed: 0 });
+    if (state.day !== day) {
+      Object.assign(state, { day, requests: 0, failed: 0 });
+      this.stops.forget(now);
+    }
     if (trouble) {
       state.failed += trouble.later;
       if (trouble.broken) state.refused = now;
@@ -129,16 +148,14 @@ export class Gate {
   }
 
   private admit({ slot: name, c, i, at, x }: Ask, now: number): "go" | Answer {
+    if (c === "stop") {
+      this.stops.add(name, x);
+      return "stopped";
+    }
+    if (this.stops.has(name, now)) return "grant";
     const slots = this.state.slots;
     const old = Object.hasOwn(slots, name) ? slots[name] : undefined;
     const slot: Slot = old ?? { t: now, ring: LIMITS.ring.burst, read: LIMITS.read.burst, used: {} };
-    if (c === "stop") {
-      if (!slot.stop && Object.values(slots).filter((s) => s.stop).length >= MAX_STOPS) return "limit";
-      slot.stop = Math.max(slot.stop ?? 0, x);
-      slots[name] = slot;
-      return "stopped";
-    }
-    if (slot.stop) return "grant";
     if (Object.hasOwn(slot.used, i)) return "used";
     const passed = Math.max(0, now - slot.t);
     for (const kind of ["ring", "read"] as const) {
@@ -156,12 +173,10 @@ export class Gate {
     const slots = this.state.slots;
     for (const [name, slot] of Object.entries(slots)) {
       for (const [i, until] of Object.entries(slot.used)) if (until < now) delete slot.used[i];
-      if (slot.stop ? slot.stop < now : now - slot.t > FORGET) delete slots[name];
+      if (now - slot.t > FORGET) delete slots[name];
     }
     // Only somebody flooding the relay gets here. Limits start afresh; no alert is refused for it.
-    if (Object.keys(slots).length > MAX_SLOTS) {
-      for (const [name, slot] of Object.entries(slots)) if (!slot.stop) delete slots[name];
-    }
+    if (Object.keys(slots).length > MAX_SLOTS) this.state.slots = {};
   }
 
   /** Apple wants its token renewed after 20 minutes at the earliest and 60 at the latest. */
@@ -169,8 +184,12 @@ export class Gate {
     const { TEAM_ID, APNS_KEY_ID, APNS_KEY, APNS_DEV_KEY_ID, APNS_DEV_KEY } = this.env;
     const [id, pem] = place === "prod" ? [APNS_KEY_ID, APNS_KEY] : [APNS_DEV_KEY_ID, APNS_DEV_KEY];
     if (!id || !pem) return undefined;
+    // Made from exactly these settings: a corrected one must work at once.
+    const from = encode(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", utf8([TEAM_ID, id, pem].join("\n")))),
+    );
     const kept = this.state.tokens[place];
-    if (kept?.id === id && Math.abs(now - kept.iat) < 40 * 60) return kept.jwt;
+    if (kept?.from === from && Math.abs(now - kept.iat) < 40 * 60) return kept.jwt;
     try {
       const der = decode(pem.replace(/-----[^-]+-----|\s/g, ""));
       const curve = { name: "ECDSA", namedCurve: "P-256" };
@@ -179,7 +198,7 @@ export class Gate {
       const text = `${part({ alg: "ES256", kid: id })}.${part({ iss: TEAM_ID, iat: now })}`;
       const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(text));
       const jwt = `${text}.${encode(new Uint8Array(signature))}`;
-      this.state.tokens[place] = { id, iat: now, jwt };
+      this.state.tokens[place] = { from, iat: now, jwt };
       return jwt;
     } catch {
       return undefined; // Not a key: every push answers "broken", and GET says so.
@@ -270,7 +289,7 @@ async function push(env: Env, m: Message, jwt: string | undefined, post: Post): 
       const { reason } = await answer.json().catch(() => ({})) as { reason?: string };
       if (answer.status === 410 || reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic") return "gone";
       if (answer.status === 413) return "bad";
-      if (answer.status !== 429 && answer.status < 500) return "broken"; // Our key or our request: no use trying again.
+      if (answer.status !== 429 && answer.status < 500 && reason !== "IdleTimeout") return "broken"; // Our key or our request: no use trying again.
     } catch {
       // No answer, or a closed connection: try again.
     }
