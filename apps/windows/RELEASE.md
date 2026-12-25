@@ -136,7 +136,9 @@ every source the Mac reads, and be woken by it.
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
       Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
       nothing; 0.1.0 became 0.2.0 in 5 s; a 0.3.0 that ends as it opens left the way back, which brought 0.2.0 back, and that one says that 0.3.0
-      isn't installed. The app as it ships takes no feed that isn't https. Left: the notice of an update that doesn't open, which only a Sukrara
+      isn't installed. The app as it ships takes no feed that isn't https.
+      With the owner's own data (2026-12-25, 23:24): the installer of 0.0.3 over the 0.0.1 that followed their phone, quit first; it asks *¿Desea actualizar a la
+      versión 0.0.3?*; 11 s from quitting to running, 2332 readings and 168 treatments all there, following again within the minute, nothing rang. Left: the notice of an update that doesn't open, which only a Sukrara
       that was watching leaves.
 - [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
       notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our
