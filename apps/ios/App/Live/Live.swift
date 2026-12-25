@@ -17,7 +17,7 @@ final class Live {
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
         if files.isLocked { exit(0) }
-        logic = Self.ringing(desk: SourceDesk(places: places, sensor: nil), files: files, outside: OutsideTheApp.shared)
+        logic = Self.ringing(desk: SourceDesk(places: places, sensor: Libre3Source()), files: files, outside: OutsideTheApp.shared)
         model = AppModel(logic: logic, phone: ThisPhone())
         Self.connect(logic, model)
         BackgroundLook.start { [logic] in await logic.wake() }

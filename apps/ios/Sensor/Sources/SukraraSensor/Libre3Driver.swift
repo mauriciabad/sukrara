@@ -1,0 +1,547 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import CryptoKit
+import Foundation
+import RoundWhiteDiscKit
+import SukraraCore
+
+/// What the driver learns, for the source.
+struct SensorEvents {
+    var state: (SensorDriverState) -> Void
+    var live: (Reading) -> Void
+    /// Older values, of a gap.
+    var filled: ([Reading]) -> Void
+    var progress: (SensorProgress) -> Void
+    var started: (TimeInterval) -> Void
+    /// The key of this pairing, before (`proven` = false) and after the sensor said yes to it.
+    var key: (Data?, _ proven: Bool) -> Void
+    var ended: () -> Void
+}
+
+enum SensorDriverState: Equatable, Sendable {
+    case handshake
+    /// It knows us; no value yet.
+    case authorized
+    case warmingUp(minutesLeft: Int)
+    case live
+    case ended
+    /// Refused again and again: another phone or app scanned it.
+    case taken
+}
+
+/// The FreeStyle Libre 3 / 3 Plus over a link. The bytes are RoundWhiteDiscKit's protocol.md; what Sukrara does with
+/// them is Android's `Libre3Driver` and its tests. Nothing is written to the sensor but the handshake and requests for
+/// the values it keeps.
+final class Libre3Driver: SensorDriver {
+    /// Where the handshake is: what the sensor has to send next.
+    enum Step: String {
+        case idle = "not started"
+        case accepted = "waiting for: our certificate accepted"
+        case certificate = "waiting for: the sensor's certificate"
+        case sensorKey = "waiting for: the sensor's key"
+        case challenge = "waiting for: its challenge"
+        case answer = "waiting for: its answer to ours"
+        case done = "authorized"
+    }
+
+    /// Refusals in a row that mean the sensor is someone else's now. A clear no counts more than a lost link.
+    static let refusalsToStop = 6
+    static let glucoseWait: TimeInterval = 120
+    static let handshakeWait: TimeInterval = 40
+    static let historyStep = 5
+    static let historyBack = 24 * 60
+    static let minutesBack = 3 * 60
+
+    private let pairing: SensorPairing
+    private let credential: AppIdentity
+    private let trusted: [Data]
+    private let events: SensorEvents
+    private let clock: SensorClock
+    private let random: () -> Data
+    private let log: (String) -> Void
+    private let start: SensorStart
+    private weak var link: (any SensorLink)?
+
+    // the handshake
+    private var key: Data?
+    private var isProven: Bool
+    private(set) var step = Step.idle
+    /// The full pairing (certificates and keys), not the short way with a key of before.
+    private var isFull = false
+    /// The last try with an unproven key failed: the full pairing is next.
+    private var skipKey = false
+    private var announced: UInt8?
+    private var message = BleFraming.NotifyReassembler()
+    private var ephemeral = EphemeralKeyPair()
+    private var sensorStatic: P256.KeyAgreement.PublicKey?
+    private var r1 = Data()
+    private var r2 = Data()
+    private var refusals = 0
+
+    // the data
+    private var cipher: DataPlaneCrypto?
+    private var sent: UInt16 = 0
+    private var glucose = Data()
+    private var authorizedAt: TimeInterval = 0
+    private var waitsSince: TimeInterval = 0
+    private var hasCounted = false
+    /// When the last live value came, by the clock that is never set.
+    private var last: (minute: Int, at: TimeInterval)?
+    private var hasAsked = false
+    private var hasEnded = false
+    private var lifeCount = 0
+    private var fill: GapFill
+    private var asksMinutes = false
+
+    init(
+        pairing: SensorPairing, credential: AppIdentity, trusted: [Data] = Libre3PatchSigningKey.known,
+        progress: SensorProgress, events: SensorEvents, clock: SensorClock = .phone,
+        random: @escaping () -> Data = { Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }) },
+        log: @escaping (String) -> Void
+    ) {
+        self.pairing = pairing
+        self.credential = credential
+        self.trusted = trusted
+        self.events = events
+        self.clock = clock
+        self.random = random
+        self.log = log
+        fill = GapFill(progress)
+        key = pairing.key
+        isProven = pairing.isProven
+        hasEnded = pairing.ended != nil
+        start = SensorStart(saved: pairing.start, clock: clock, moved: events.started)
+    }
+
+    /// Epoch s; nil until the sensor counted.
+    var startTime: TimeInterval? { start.time }
+
+    /// It should have sent a value by now (iOS may have slept through the wait).
+    var isLate: Bool { step == .done && waitsSince > 0 && clock.now() - waitsSince > Self.glucoseWait + 30 }
+
+    // MARK: the link
+
+    func connected(_ link: any SensorLink) {
+        self.link = link
+        reset()
+        events.state(.handshake)
+        for channel in [SensorChannel.command, .certificate, .challenge] { link.listen(channel) }
+        link.wait(Self.handshakeWait, .handshake) { [weak self] in
+            guard let self, step != .done else { return }
+            fail("no end of the handshake in \(Int(Self.handshakeWait)) s, \(step.rawValue)")
+        }
+        if key != nil, isProven || !skipKey {
+            isFull = false
+            log("handshake: with the key of \(isProven ? "before" : "the last try")")
+            startChallenge()
+        } else {
+            isFull = true
+            ephemeral = EphemeralKeyPair()
+            log("handshake: the full pairing")
+            go(.accepted)
+            link.write(Data([0x01]), .command)
+            link.write(Data([0x02]), .command)
+            send(credential.certificate.raw, .certificate)
+            link.write(Data([0x03]), .command)
+        }
+    }
+
+    func disconnected() {
+        link?.cancel(.handshake)
+        link?.cancel(.glucose)
+        let was = step
+        if was == .done {
+            let after = Int(clock.now() - authorizedAt)
+            log("link lost \(after) s after it was authorized" + (after < 90 ? ": early" : ""))
+        } else if was != .idle {
+            log("link lost, \(was.rawValue)")
+        }
+        reset()
+        // Core Bluetooth connects whatever is there: only the sensor's answer proves that it still knows us
+        if was == .answer { refuse(by: 1) }
+    }
+
+    func refused(_ channel: SensorChannel) -> Bool {
+        // a request it won't take now costs old values, never the live ones
+        channel == .control
+    }
+
+    private func reset() {
+        step = .idle
+        cipher = nil
+        announced = nil
+        message = BleFraming.NotifyReassembler()
+        sent = 0
+        glucose = Data()
+        waitsSince = 0
+        hasCounted = false
+        hasAsked = false
+        asksMinutes = false
+        last = nil
+        link?.cancel(.gap)
+    }
+
+    private func fail(_ why: String) {
+        log("dropping the link: \(why)")
+        reset()
+        link?.reconnect()
+    }
+
+    /// The sensor said no, or left when it had to say yes.
+    private func refuse(by count: Int) {
+        refusals += count
+        // an unproven key and the full pairing take turns: the sensor may or may not have kept that key
+        if !isProven { skipKey = !isFull }
+        log("not recognised by the sensor (\(refusals) of \(Self.refusalsToStop))")
+        guard refusals >= Self.refusalsToStop else { return }
+        log("another phone or app has the sensor: not connecting until it is scanned again")
+        reset()
+        events.state(.taken)
+        link?.close()
+    }
+
+    // MARK: the handshake
+
+    private func go(_ next: Step) {
+        step = next
+        announced = nil
+        message = BleFraming.NotifyReassembler()
+        log("handshake: \(next.rawValue)")
+    }
+
+    private func send(_ data: Data, _ channel: SensorChannel) {
+        for part in BleFraming.fragmentForWrite(data) { link?.write(part, channel) }
+    }
+
+    private func startChallenge() {
+        go(.challenge)
+        link?.write(Data([0x11]), .command)
+    }
+
+    func received(_ data: Data, _ channel: SensorChannel) {
+        guard !data.isEmpty else { return }
+        switch channel {
+        case .command:
+            guard step != .done else { return log("command after the handshake: \(data.hex)") }
+            announced = data[data.startIndex]
+            advance()
+        case .certificate, .challenge:
+            guard step != .done, step != .idle else { return }
+            do { try message.feed(data) } catch { return fail("a piece of the message is missing, \(step.rawValue)") }
+            advance()
+        case .glucose: glucosePart(data)
+        case .status: status(data)
+        case .history: history(data)
+        case .minutes: minute(data)
+        case .control, .events, .factory: break
+        }
+    }
+
+    /// Goes on when both have come: the command that announces the message, and all its bytes.
+    private func advance() {
+        let (code, size): (UInt8, Int) =
+            switch step {
+            case .idle, .done: (0, .max)
+            case .accepted: (0x04, 0)
+            case .certificate: (0x0a, SensorCert.totalSize)
+            case .sensorKey: (0x0f, 65)
+            case .challenge: (0x08, 23)
+            case .answer: (0x08, Phase6Response.wireSize)
+            }
+        if let announced, announced != code {
+            let said = String(format: "%02X", announced)
+            log("the sensor said \(said), \(step.rawValue)")
+            refuse(by: 2)
+            return fail("it didn't go on")
+        }
+        guard announced == code, message.availableBytes >= size else { return }
+        do {
+            let bytes = try message.take(size)
+            switch step {
+            case .idle, .done: break
+            case .accepted:
+                go(.certificate)
+                link?.write(Data([0x09]), .command)
+            case .certificate: try takeCertificate(bytes)
+            case .sensorKey: try takeKey(bytes)
+            case .challenge: try answer(bytes)
+            case .answer: try check(bytes)
+            }
+        } catch {
+            fail("\(type(of: error)), \(step.rawValue)")
+        }
+    }
+
+    private func takeCertificate(_ bytes: Data) throws {
+        let certificate = try SensorCert(raw: bytes)
+        guard let index = try certificate.verifiedSigningKeyIndex(in: trusted) else {
+            return fail("the sensor's certificate isn't signed by a known key")
+        }
+        log("the sensor's certificate is good (signer \(index))")
+        sensorStatic = try EphemeralExchange.parsePeerPubkey(certificate.staticPub)
+        go(.sensorKey)
+        link?.write(Data([0x0d]), .command)
+        send(ephemeral.publicKey65 + Data(count: 7), .certificate)
+        link?.write(Data([0x0e]), .command)
+    }
+
+    private func takeKey(_ bytes: Data) throws {
+        guard let sensorStatic else { return fail("no certificate") }
+        key = try credential.authKey(
+            phoneEphemeral: ephemeral.privateKey, sensorEphemeral: EphemeralExchange.parsePeerPubkey(bytes),
+            sensorStatic: sensorStatic)
+        isProven = false
+        startChallenge()
+    }
+
+    private func answer(_ bytes: Data) throws {
+        guard let key else { return fail("no key") }
+        r1 = Data(bytes.prefix(16))
+        r2 = random()
+        // kept before it is sent: if the link breaks now the sensor may have said yes already, and it says it once
+        if isFull { events.key(key, false) }
+        let sealed = try Phase5Challenge.encrypt(
+            plaintext: r1 + r2 + pairing.pin, sessionKey: key, nonce: Data(bytes.suffix(7)))
+        go(.answer)
+        send(sealed.wireBytes, .challenge)
+        link?.write(Data([0x08]), .command)
+    }
+
+    private func check(_ bytes: Data) throws {
+        guard let key else { return fail("no key") }
+        let secrets: Phase6SessionMaterial
+        do {
+            secrets = try Phase6Response.decode(bytes).decrypt(aes: AESCCM.commonCryptoBlockEncrypt(key: key))
+        } catch {
+            refuse(by: 1)
+            return fail("its answer can't be read with our key")
+        }
+        guard secrets.phoneR2 == r2, secrets.sensorR1 == r1 else {
+            refuse(by: 2)
+            return fail("its answer isn't to our question")
+        }
+        cipher = try DataPlaneCrypto(sessionMaterial: secrets)
+        if !isProven {
+            isProven = true
+            events.key(key, true)
+        }
+        refusals = 0
+        skipKey = false
+        authorizedAt = clock.now()
+        step = .done
+        log("authorized")
+        link?.cancel(.handshake)
+        events.state(.authorized)
+        SensorChannel.data.forEach { link?.listen($0) }
+        waitForGlucose()
+    }
+
+    // MARK: the data
+
+    private func open(_ packet: Data, _ kind: DataPlanePacketKind) -> Data? {
+        guard let cipher, let frame = try? DataFrame.parse(packet) else { return nil }
+        return try? cipher.decrypt(frame, kind: kind)
+    }
+
+    private func waitForGlucose(more seconds: TimeInterval = 0) {
+        waitsSince = clock.now() + seconds
+        link?.wait(Self.glucoseWait + seconds, .glucose) { [weak self] in self?.noGlucose() }
+    }
+
+    private func noGlucose() {
+        if hasEnded || PatchState.giveUp(lifeCount: lifeCount, wear: pairing.wear) {
+            log("nothing more after its end: not connecting any more")
+            events.ended()
+            events.state(.ended)
+            link?.close()
+        } else {
+            fail("no glucose for \(Int(Self.glucoseWait)) s")
+        }
+    }
+
+    /// The sensor is in this minute now: the start is what follows from it. The first count of a connection is fresh, as
+    /// the handshake just was, and so is one that came a minute after the last. Another may have waited until iOS woke the
+    /// app: only a start that would put it in the future moves then.
+    private func counts(_ minute: Int, running: Bool = true) {
+        let age = TimeInterval(60 * (minute + 1))
+        let regular =
+            last.map { abs(clock.running() - $0.at - TimeInterval(60 * (minute - $0.minute))) < SensorStart.jitter }
+        if running, regular ?? !hasCounted {
+            hasCounted = true
+            start.says(age: age, late: 60, early: 60 + SensorStart.jitter)
+        } else {
+            start.measured(age: age, early: 60 + SensorStart.jitter)
+        }
+    }
+
+    private func time(of minute: Int) -> TimeInterval? { start.time.map { $0 + TimeInterval(60 * (minute + 1)) } }
+
+    /// 35 bytes in two pieces, 15 and 20.
+    private func glucosePart(_ data: Data) {
+        if data.count == 15 { glucose = Data() }
+        glucose.append(data)
+        guard glucose.count >= 35 else { return }
+        let packet = Data(glucose.prefix(35))
+        glucose = Data()
+        guard let d = open(packet, .kind3) else { return fail("a glucose packet can't be read") }
+        guard d.count >= 29 else { return fail("a glucose packet of \(d.count) bytes") }
+        let minute = d.word(0)
+        guard minute >= pairing.warmup else { return log("minute \(minute): still warming up, no value") }
+        let value = Libre3Value(capped: d.word(2), uncapped: d.word(15))
+        guard let mgdl = value.mgdl else {
+            // the wait for glucose goes on: a sensor that only errs is dropped and tried again, as on Android
+            if case .none(let why) = value { log("minute \(minute): \(why)") }
+            return
+        }
+        if let newest = fill.progress.newest, minute <= newest { return keep(minute: minute, mgdl) }
+        counts(minute)
+        last = (minute, clock.running())
+        lifeCount = max(lifeCount, minute)
+        waitForGlucose()
+        let now = clock.now()
+        let measured = time(of: minute) ?? now
+        // on its way for a moment: now, as on Android; one that iOS held back keeps its own time
+        let at = abs(now - measured) <= 90 ? now : min(measured, now)
+        let slope = Int(Int16(truncatingIfNeeded: d.word(4)))
+        let rate: Double? = if case .number = value, slope != Int(Int16.min) { Double(slope) / 100 } else { nil }
+        fill.tell(minute)
+        log("minute \(minute): \(value.name)" + (now - at > 90 ? ", \(Int(now - at)) s late" : ""))
+        events.state(.live)
+        events.live(Reading(t: Date(timeIntervalSince1970: at), mgdl: mgdl, sensorRate: rate))
+        events.progress(fill.progress)
+        // the 5-minute value that comes along, about 17 minutes old
+        let old = d.word(10)
+        if (1...minute).contains(old), Libre3Value.valid.contains(d.word(12)) { keep(five: old, d.word(12)) }
+    }
+
+    private func status(_ packet: Data) {
+        guard let d = open(packet, .kind2), d.count >= 12 else { return log("a status that can't be read") }
+        let error = d.word(2)
+        let state = Int(d[7])
+        let minute = d.word(8)
+        log(
+            "status: \(PatchState.name(state)), minute \(minute) of \(pairing.wear)"
+                + (error == 0 ? "" : ", error \(error)"))
+        if minute > 0 { counts(minute, running: !PatchState.ended(state)) }
+        lifeCount = minute
+        if PatchState.ended(state) {
+            if !hasEnded {
+                hasEnded = true
+                events.ended()
+            }
+            events.state(.ended)
+            if PatchState.stopNow(state) {
+                log("it has ended: not connecting any more")
+                link?.close()
+                return
+            }
+        }
+        if minute < pairing.warmup {
+            let left = pairing.warmup - minute
+            events.state(.warmingUp(minutesLeft: left))
+            waitForGlucose(more: TimeInterval(left * 60))
+            return
+        }
+        guard !hasAsked, minute > 0 else { return }
+        hasAsked = true
+        askHistory(now: minute)
+    }
+
+    private func ask(_ command: PatchControlCommand) {
+        guard let cipher else { return }
+        sent += 1
+        guard let frame = try? cipher.encrypt(plaintext: command.plaintext, sequence: sent, kind: .patchControlWrite)
+        else { return }
+        log("asking for \(command.label)")
+        link?.write(frame.raw, .control)
+    }
+
+    /// The newest whole 5-minute value is about 17 minutes old.
+    private func askHistory(now minute: Int) {
+        let last = (minute - 16) / Self.historyStep * Self.historyStep
+        let from = max(Self.historyStep, last - Self.historyBack, fill.progress.whole.map { $0 + 1 } ?? 0)
+        asksMinutes = fill.progress.whole.map { minute - $0 > 1 } ?? true
+        if from <= last { ask(.historicalBackfillGreaterEqual(lifeCount: UInt16(clamping: from))) }
+        afterGap()
+    }
+
+    /// The minutes are asked for once the history has come: the sensor refuses a request while it answers one.
+    private func afterGap() {
+        link?.wait(3, .gap) { [weak self] in
+            guard let self else { return }
+            tellGap()
+            guard step == .done, lifeCount > 0 else { return }
+            guard asksMinutes else {
+                fill.close()
+                return events.progress(fill.progress)
+            }
+            asksMinutes = false
+            let from = max(pairing.warmup, lifeCount - Self.minutesBack, fill.progress.whole.map { $0 + 1 } ?? 0)
+            if from < lifeCount { ask(.clinicalBackfillGreaterEqual(lifeCount: UInt16(clamping: from))) }
+            afterGap()
+        }
+    }
+
+    private func history(_ packet: Data) {
+        guard let d = open(packet, .kind4), d.count >= 4 else { return log("history that can't be read") }
+        let first = d.word(0)
+        for (index, at) in stride(from: 2, to: d.count - 1, by: 2).enumerated() {
+            let value = d.word(at)
+            if Libre3Value.valid.contains(value) { keep(five: first + index * Self.historyStep, value) }
+        }
+    }
+
+    private func minute(_ packet: Data) {
+        guard let cipher, let frame = try? DataFrame.parse(packet), let d = try? cipher.decryptTryingAllKinds(frame),
+            let record = try? ClinicalReadingRecord(plaintext: d.plaintext)
+        else { return }
+        guard let mgdl = Libre3Value(word: Int(record.currentGlucoseRaw)).mgdl else { return }
+        keep(minute: Int(record.lifeCount), mgdl)
+    }
+
+    private func keep(minute: Int, _ mgdl: Int) {
+        guard minute >= pairing.warmup else { return }
+        fill.add(minute: minute, mgdl)
+        if !fill.isEmpty { afterGap() }
+    }
+
+    private func keep(five minute: Int, _ mgdl: Int) {
+        guard minute >= pairing.warmup else { return }
+        fill.add(five: minute, GlucoseRange.normalised(Reading(t: .distantPast, mgdl: mgdl)).mgdl)
+        if !fill.isEmpty { afterGap() }
+    }
+
+    /// Never one later than now, which would pass for newer than the live value (#355).
+    private func tellGap() {
+        let now = clock.now()
+        let all = fill.take(before: lifeCount)
+        let readings = all.compactMap { kept in
+            time(of: kept.minute).flatMap { t in
+                t <= now ? Reading(t: Date(timeIntervalSince1970: t), mgdl: kept.mgdl) : nil
+            }
+        }
+        guard let last = all.last?.minute, !readings.isEmpty else { return }
+        log("\(readings.count) values the sensor kept, minutes \(all[0].minute) to \(last)")
+        events.filled(readings)
+    }
+}
+
+extension Libre3Value {
+    /// For the log, without the number.
+    fileprivate var name: String {
+        switch self {
+        case .number: "a value"
+        case .lo: "LO"
+        case .hi: "HI"
+        case .none(let why): why
+        }
+    }
+}
+
+extension Data {
+    /// Two bytes, the low one first.
+    func word(_ at: Int) -> Int { Int(self[startIndex + at]) | Int(self[startIndex + at + 1]) << 8 }
+
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
+}

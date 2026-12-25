@@ -65,7 +65,6 @@ final class AppModel {
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
-    private(set) var accounts = AccountFacts()
     private(set) var phone = PhoneFacts()
     /// iOS told what it allows: until then neither the first start nor home can be right.
     private(set) var knowsPhone = false
@@ -111,7 +110,6 @@ final class AppModel {
         case .source(let it): source = it
         case .accounts(let it): accounts = it
         case .look(let it): look = it
-        case .accounts(let it): accounts = it
         case .ready: isReady = true
         }
     }

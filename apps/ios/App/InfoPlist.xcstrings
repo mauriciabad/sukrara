@@ -18,6 +18,12 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara uses the camera to scan the QR code of an invite." } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara usa la cámara para escanear el código QR de una invitación." } }
       }
+    },
+    "NFCReaderUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo." } }
+      }
     }
   },
   "version" : "1.0"

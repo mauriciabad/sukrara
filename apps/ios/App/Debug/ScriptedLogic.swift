@@ -13,7 +13,6 @@
         private let scene: DebugScene
         private var facts: DebugFacts
         private var tell: (Fact) -> Void = { _ in }
-        let accounts: any Accounts = NoAccounts()
 
         init(_ scene: DebugScene) {
             self.scene = scene

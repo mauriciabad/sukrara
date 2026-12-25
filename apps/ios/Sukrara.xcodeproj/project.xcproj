@@ -16,6 +16,9 @@
     {
       "kind": "local",
       "path": "../macos",
+    }, {
+      "kind": "local",
+      "path": "Sensor",
     },
   ],
   "files": [
@@ -36,6 +39,7 @@
       "name": "Packages",
       "children": [
         { "path": "<PROJECT>/../macos" },
+        { "path": "<PROJECT>/Sensor" },
       ],
     },
     { "kind": "folder", "path": "../../contracts/alerts/sounds/mac", "target-membership": [ "Sukrara" ] },
@@ -83,6 +87,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "SukraraGraph",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraSensor",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "SukraraShare",

@@ -1,0 +1,374 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import RoundWhiteDiscKit
+import SukraraCore
+
+/// Where the reading of the sensor stands.
+public enum ReaderState: Equatable, Sendable {
+    /// No sensor was scanned.
+    case none
+    case bluetoothOff
+    case bluetoothRefused
+    /// Not connected: it isn't near, or it is being looked for the first time.
+    case searching(isFirst: Bool)
+    /// Connected; no value yet.
+    case connecting(isFirst: Bool)
+    case warmingUp(until: Date)
+    case live
+    case ended(Date)
+    /// Another phone or app scanned it since.
+    case taken
+}
+
+/// The sensor's facts as the card needs them; nil until its start is known.
+public struct SensorFacts: Equatable, Sendable {
+    public var start: Date
+    public var warmupEnd: Date
+    public var end: Date
+    /// When it said that it ended.
+    public var ended: Date?
+}
+
+#if DEBUG
+    /// The keys of a simulated sensor as libre3sim gives them, both JSON: the app's credential, and what signs the sensors.
+    public struct SimulatedMaker {
+        let credential: Data
+        let signingKey: Data
+
+        public init(credential: Data, signingKey: Data) {
+            self.credential = credential
+            let key = try? JSONDecoder().decode([String: String].self, from: signingKey)["publicKey"]
+            self.signingKey = key.flatMap { Data(hex: $0) } ?? Data()
+        }
+    }
+#endif
+
+public enum ReaderNews: Sendable {
+    case state(ReaderState)
+    case facts(SensorFacts?)
+    /// It answered; a value may not have come with it.
+    case heard(Date)
+    case readings([Reading])
+}
+
+/// The sensor this iPhone reads: its pairing in the Keychain, the link that is always kept, and what comes of it.
+public final class Libre3Reader {
+    private static let pairingName = "pairing"
+    private static let accountName = "libreview-account"
+
+    private let secrets: any SecretStore
+    private let progressFile: URL
+    private let credential: AppCredential
+    private let trusted: [Data]
+    private let clock: SensorClock
+    private let makeRadio: (@escaping (String) -> Void) -> any SensorRadio
+    private let attach: (any SensorRadio, LinkKeeper) -> Void
+    private let later: Later
+    public let log: SensorLog
+    private var tell: (ReaderNews) -> Void = { _ in }
+
+    public private(set) var pairing: SensorPairing?
+    /// The Keychain couldn't be read yet (the phone wasn't unlocked since it started): there may be a sensor.
+    private var isBlind = false
+    private var progress = SensorProgress()
+    private var keeper: LinkKeeper?
+    private var driver: Libre3Driver?
+    private var takenAt: TimeInterval = 0
+    private var state = ReaderState.none
+    private var isStarted = false
+
+    /// The real one: everything in `folder` and the Keychain.
+    public convenience init(folder: URL, log: SensorLog) {
+        self.init(
+            folder: folder, secrets: Keychain(), credential: AppCredential(folder: folder, log: log.add),
+            trusted: Libre3PatchSigningKey.known, log: log, makeRadio: { BluetoothRadio(log: $0) },
+            attach: { ($0 as? BluetoothRadio)?.delegate = $1 })
+    }
+
+    #if DEBUG
+        /// The same with a simulated sensor's maker in the place of the real one.
+        public convenience init(folder: URL, log: SensorLog, simulated: SimulatedMaker) {
+            self.init(
+                folder: folder, secrets: Keychain(),
+                credential: AppCredential(
+                    folder: folder, log: log.add, known: AppCredential.parse(simulated.credential)),
+                trusted: [simulated.signingKey], log: log, makeRadio: { BluetoothRadio(log: $0) },
+                attach: { ($0 as? BluetoothRadio)?.delegate = $1 })
+        }
+    #endif
+
+    init(
+        folder: URL, secrets: any SecretStore, credential: AppCredential, trusted: [Data], log: SensorLog,
+        clock: SensorClock = .phone,
+        later: @escaping Later = LinkKeeper.onMain,
+        makeRadio: @escaping (@escaping (String) -> Void) -> any SensorRadio,
+        attach: @escaping (any SensorRadio, LinkKeeper) -> Void
+    ) {
+        self.secrets = secrets
+        self.credential = credential
+        self.trusted = trusted
+        self.log = log
+        self.clock = clock
+        self.later = later
+        self.makeRadio = makeRadio
+        self.attach = attach
+        progressFile = folder.appending(path: "sensor-progress.json")
+        load()
+    }
+
+    private func load() {
+        do {
+            pairing = try secrets.read(Self.pairingName).map { try JSONDecoder().decode(SensorPairing.self, from: $0) }
+            isBlind = false
+        } catch {
+            isBlind = !(error is DecodingError)
+            log.add("the saved sensor can't be read, \(error.short)")
+        }
+        progress =
+            (try? Data(contentsOf: progressFile))
+            .flatMap { try? JSONDecoder().decode(SensorProgress.self, from: $0) } ?? SensorProgress()
+    }
+
+    private func save(_ change: (inout SensorPairing) -> Void) {
+        guard var pairing else { return }
+        change(&pairing)
+        guard pairing != self.pairing else { return }
+        self.pairing = pairing
+        store()
+    }
+
+    @discardableResult
+    private func store() -> Bool {
+        do {
+            try secrets.write(JSONEncoder().encode(pairing), Self.pairingName)
+            return true
+        } catch {
+            log.add("the sensor couldn't be saved, \(error.short)")
+            return false
+        }
+    }
+
+    private func save(_ progress: SensorProgress) {
+        self.progress = progress
+        #if os(iOS)
+            let how: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+            let how: Data.WritingOptions = .atomic
+        #endif
+        try? JSONEncoder().encode(progress).write(to: progressFile, options: how)
+    }
+
+    // MARK: the account
+
+    /// The LibreView account's id; nil = never signed in on this iPhone.
+    public var account: String? {
+        (try? secrets.read(Self.accountName)).flatMap { $0.flatMap { String(data: $0, encoding: .utf8) } }
+    }
+
+    public func keep(account: String?) throws {
+        if let account {
+            try secrets.write(Data(account.utf8), Self.accountName)
+        } else {
+            try secrets.remove(Self.accountName)
+        }
+    }
+
+    // MARK: reading
+
+    /// Call it while the app launches, before anything waits: iOS gives a woken app its Bluetooth events only then.
+    /// `fromNothing`: whoever keeps the readings has none of this sensor, so all that it still has is wanted.
+    public func start(fromNothing: Bool = false, telling tell: @escaping (ReaderNews) -> Void) {
+        self.tell = tell
+        isStarted = true
+        if isBlind { load() }
+        if fromNothing { progress = SensorProgress() }
+        tell(.facts(facts))
+        connect()
+    }
+
+    public func stop() {
+        isStarted = false
+        tell = { _ in }
+        disconnect()
+    }
+
+    /// The app came to the front, or iOS gave it a moment.
+    public func look() {
+        guard isStarted else { return }
+        if isBlind {
+            load()
+            tell(.facts(facts))
+        }
+        if keeper == nil { return connect() }
+        if let driver, driver.isLate {
+            log.add("no glucose for a while: connecting again")
+            keeper?.reconnect()
+        }
+        // someone else's by all signs, but the person opened the app: one more try now and then
+        if state == .taken, clock.now() - takenAt > 600 {
+            log.add("trying once more")
+            disconnect()
+            connect()
+        }
+        keeper?.look()
+    }
+
+    private func disconnect() {
+        let keeper = keeper
+        self.keeper = nil
+        driver = nil
+        keeper?.close()
+    }
+
+    private var radio: (any SensorRadio)?
+
+    private func connect() {
+        guard isStarted, let pairing else { return set(.none) }
+        if let ended = pairing.ended, clock.now() - ended > 3600 {
+            // it said so, and had its last wait
+            return set(.ended(Date(timeIntervalSince1970: ended)))
+        }
+        guard let identity = credential.saved() else {
+            log.add("the app credential isn't on this iPhone: fetching it")
+            Task { if (try? await credential.load()) != nil { connect() } }
+            return
+        }
+        guard keeper == nil else { return }
+        let radio = radio ?? makeRadio(log.add)
+        self.radio = radio
+        let keeper = LinkKeeper(radio: radio, clock: clock, later: later, log: log.add)
+        attach(radio, keeper)
+        let driver = Libre3Driver(
+            pairing: pairing, credential: identity, trusted: trusted, progress: progress, events: events, clock: clock,
+            log: log.add)
+        self.keeper = keeper
+        self.driver = driver
+        log.add("reading sensor \(pairing.shortSerial)" + (pairing.key == nil ? ", for the first time" : ""))
+        keeper.keep(
+            name: pairing.address, id: pairing.peripheral, driver: driver,
+            identified: { [weak self] id in self?.save { $0.peripheral = id } },
+            changed: { [weak self] in self?.link($0) })
+        link(keeper.phase)
+    }
+
+    private var isFirst: Bool { pairing?.isProven != true }
+
+    private func set(_ state: ReaderState) {
+        guard state != self.state else { return }
+        self.state = state
+        tell(.state(state))
+    }
+
+    private func link(_ phase: LinkKeeper.Phase) {
+        // the end and a taken sensor stay said when the link closes
+        switch state {
+        case .ended, .taken: if phase == .off || phase == .waiting { return }
+        default: break
+        }
+        switch phase {
+        case .off, .open: break
+        case .blocked:
+            switch radio?.state {
+            case .off: set(.bluetoothOff)
+            case .refused: set(.bluetoothRefused)
+            case .on, .unknown, nil: break
+            }
+        case .searching, .waiting: set(.searching(isFirst: isFirst))
+        case .preparing: set(.connecting(isFirst: isFirst))
+        }
+    }
+
+    private var events: SensorEvents {
+        SensorEvents(
+            state: { [weak self] in self?.driver($0) },
+            live: { [weak self] reading in self?.tell(.readings([reading])) },
+            filled: { [weak self] in self?.tell(.readings($0)) },
+            progress: { [weak self] in self?.save($0) },
+            started: { [weak self] start in
+                guard let self else { return }
+                log.add("it started at \(Date(timeIntervalSince1970: start).formatted(.iso8601))")
+                save { $0.start = start }
+                tell(.facts(facts))
+            },
+            key: { [weak self] key, proven in
+                self?.save {
+                    $0.key = key
+                    $0.isProven = proven
+                }
+            },
+            ended: { [weak self] in
+                guard let self else { return }
+                save { $0.ended = $0.ended ?? self.clock.now() }
+                tell(.facts(facts))
+            })
+    }
+
+    private func driver(_ said: SensorDriverState) {
+        let now = Date(timeIntervalSince1970: clock.now())
+        switch said {
+        case .handshake: if !isOver { set(.connecting(isFirst: isFirst)) }
+        case .authorized:
+            tell(.heard(now))
+            if !isOver { set(.connecting(isFirst: false)) }
+        case .warmingUp(let left):
+            tell(.heard(now))
+            // its end moves by seconds from one status to the next: only a real change is news
+            let end = pairing.map { Date(timeIntervalSince1970: $0.warmupEnd) } ?? now + TimeInterval(left * 60)
+            set(.warmingUp(until: end))
+        case .live:
+            tell(.heard(now))
+            set(.live)
+        case .ended: set(.ended(pairing?.ended.map { Date(timeIntervalSince1970: $0) } ?? now))
+        case .taken:
+            takenAt = clock.now()
+            set(.taken)
+        }
+    }
+
+    private var isOver: Bool { if case .ended = state { true } else { false } }
+
+    public var facts: SensorFacts? {
+        guard let pairing, pairing.start > 0 else { return nil }
+        return SensorFacts(
+            start: Date(timeIntervalSince1970: pairing.start),
+            warmupEnd: Date(timeIntervalSince1970: pairing.warmupEnd), end: Date(timeIntervalSince1970: pairing.end),
+            ended: pairing.ended.map { Date(timeIntervalSince1970: $0) })
+    }
+
+    // MARK: a sensor comes and goes
+
+    /// What a scan needs before it may change anything on the sensor: afterwards the other phone is out, so nothing this
+    /// one lacks may turn up then.
+    public func prepare() async throws { _ = try await credential.load() }
+
+    /// The scanned sensor is read from now on. Saved before anything else: its PIN was made for this scan only.
+    public func take(_ new: SensorPairing) -> Bool {
+        disconnect()
+        let isSame = pairing?.serial == new.serial
+        var new = new
+        // iOS's id stays the sensor's, and so do its values
+        if isSame { new.peripheral = pairing?.peripheral } else { save(SensorProgress()) }
+        if new.start == 0, isSame { new.start = pairing?.start ?? 0 }
+        pairing = new
+        isBlind = false
+        let isKept = store()
+        state = .none
+        if isStarted { tell(.facts(facts)) }
+        connect()
+        return isKept
+    }
+
+    /// The sensor goes on, for whoever scans it next; this iPhone keeps nothing of it.
+    public func forget() {
+        log.add("the sensor is forgotten")
+        disconnect()
+        pairing = nil
+        do { try secrets.remove(Self.pairingName) } catch { log.add("couldn't be removed, \(error.short)") }
+        try? FileManager.default.removeItem(at: progressFile)
+        progress = SensorProgress()
+        tell(.facts(nil))
+        set(.none)
+    }
+}

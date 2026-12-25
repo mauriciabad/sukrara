@@ -136,7 +136,6 @@ final class HandDesk: Desk {
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
-    let accounts: any Accounts = NoAccounts()
 }
 
 final class HandWake: WakeScheduling {

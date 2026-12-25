@@ -182,6 +182,8 @@ nonisolated enum Words {
     /// Why there are no readings, as a block's title.
     static func noReadings(_ state: WhyFacts.State, _ who: Followed, _ kind: SourceKind? = nil) -> String {
         switch state {
+        case .connecting: String(localized: "Connecting to the sensor")
+        case .sensorTaken: String(localized: "Another phone or app reads the sensor")
         case .bluetoothOff: String(localized: "Bluetooth is off")
         case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
         case .sensorEnded: String(localized: "The sensor has ended")
@@ -275,6 +277,23 @@ nonisolated enum Words {
         case (.picture, _): String(localized: "Choose a picture that shows the whole code.")
         case (.log, .notAllowed), (.undo, .notAllowed):
             String(localized: "This phone can't add or change treatments here.")
+        case (.scan, .noNfc): String(localized: "This iPhone can't scan now. Turn off Airplane Mode, or restart it.")
+        case (.scan, .noAnswer):
+            String(localized: "It moved away too soon. Hold the top of the iPhone to the sensor until it says it's done.")
+        case (.scan, .timedOut): String(localized: "Nothing was held to the iPhone. Scan again.")
+        case (.scan, .libre2): String(localized: "It's a Libre 1 or 2. Sukrara reads the Libre 3 and 3 Plus.")
+        case (.scan, .notASensor): String(localized: "It isn't a Libre 3 or 3 Plus.")
+        case (.scan, .sensorEnded): String(localized: "This sensor has ended. Start a new one.")
+        case (.scan, .otherAccount):
+            String(
+                localized:
+                    "It was started with another LibreView account, or by the newest Libre app, which Sukrara can't take over yet. Nothing changed on it. Scan again to sign in with the other account."
+            )
+        case (.signIn, .terms):
+            String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")
+        case (.signIn, .tooManyTries): String(localized: "Too many tries. Wait some minutes and try again.")
+        case (.signIn, .maintenance): String(localized: "LibreView is down for maintenance. Try again later.")
+        case (.signIn, .noAnswer): String(localized: "LibreView didn't answer as expected. Try again later.")
         case (.signIn, .refused): String(localized: "The email or the password isn't right.")
         case (.invite, .following), (.follow, .following):
             String(localized: "You already follow someone, or asked to. Stop that first.")

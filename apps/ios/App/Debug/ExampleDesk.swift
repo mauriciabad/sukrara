@@ -88,6 +88,5 @@
         }
         func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }
         func log(_ entries: [Treatment]) async -> Answer? { nil }
-        let accounts: any Accounts = NoAccounts()
     }
 #endif
