@@ -163,9 +163,16 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
 
 ## For the owner
 
-1. **Make the update key** on the Mac (`generate_keys --account sukrara-windows`), copy it to your password manager, and send its
-   public half? Without it no version can update itself. *Yes / no.*
-2. **Add a permission to the licence** for Microsoft's WinUI parts (GPL-3.0, section 7), after asking someone who knows? *Yes / no.*
+1. **The update key** is made (2026-12-25, on the owner's Mac, keychain account `sukrara-windows`); its public half is in `UpdateKey.cs`. Before
+   the first release: compare it once with what `generate_keys --account sukrara-windows -p` prints there. Whoever has the other half can change every
+   installed Sukrara. *It is the same / it isn't.*
+2. **Add a permission to the licence** for Microsoft's WinUI parts (GPL-3.0, section 7), after asking someone who knows? *Yes / no.* The words would
+   be the GNU project's own model ([its FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs), kept by
+   [SPDX](https://spdx.org/licenses/GPL-3.0-linking-exception.html)), in a file of its own under `apps/windows`, named in the README and in About ›
+   Licences: "Additional permission under GNU GPL version 3 section 7: If you modify this Program, or any covered work, by linking or combining it
+   with the Windows App SDK and WinUI (or a modified version of those libraries), containing parts covered by the terms of the Microsoft Software
+   License for the Windows App SDK, the licensors of this Program grant you additional permission to convey the resulting work." Only for our own work: so
+   Juggluco's launcher icon isn't in the Windows app, which has a sign of its own.
 3. **Open a Microsoft Store account** ([free, with an ID and a selfie](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer)) for the version after? *Yes / later.*
 
 **If a certificate is wanted one day** (prices of 2026-12-24): [Certum, open source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html)

@@ -10,9 +10,10 @@ namespace Sukrara.Desktop;
 /// private key never leaves the release computer, so neither the website nor GitHub can make an update alone.</summary>
 static class UpdateKey
 {
-    /// <summary>The key's public half, as Sparkle's <c>generate_keys</c> prints it; null = it hasn't been made yet, and this
-    /// version has no updater. Only the owner makes it (docs/66-windows-distribution.md).</summary>
-    public static string? Public => null;
+    /// <summary>The key's public half, as Sparkle's <c>generate_keys</c> prints it; null = this version has no updater. Made
+    /// on the owner's Mac on 2026-12-25 (keychain account <c>sukrara-windows</c>), where the other half stays
+    /// (docs/66-windows-distribution.md).</summary>
+    public static string? Public => "P8C0f/IkSEYiYvmcora0943TP4k8IyHCan6FjbD/CGk=";
 
     /// <summary>An Ed25519 signature's length.</summary>
     public const int SignatureSize = 64;

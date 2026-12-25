@@ -27,8 +27,12 @@
     <!-- the alert sounds, one copy for the Mac and Windows; Sukrara plays them itself -->
     <EmbeddedResource Include="../../../../contracts/alerts/sounds/mac/*.caf" LogicalName="Sounds/%(Filename).caf"
                       Link="Resources/Sounds/%(Filename).caf" />
-    <!-- the drawings of sets, sensors, pumps and pens, and the services' icons: the Mac's, one copy -->
+    <!-- the drawings of sets, sensors, pumps and pens, and the services' icons: the Mac's, one copy. Not Juggluco's
+         launcher icon, its author's under the GPL alone: a permission for Microsoft's libraries (docs/66 "For the
+         owner") can't cover it. Ours stands in its place -->
+    <EmbeddedResource Include="Resources/ServiceIcons/*.svg" LogicalName="Pictures/ServiceIcons/%(Filename).svg" />
     <EmbeddedResource Include="../../../macos/Sources/SukraraApp/Resources/**/*.svg;../../../macos/Sources/SukraraApp/Resources/**/*.png"
+                      Exclude="../../../macos/Sources/SukraraApp/Resources/ServiceIcons/juggluco.png"
                       LogicalName="Pictures/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Sukrara.App.Tests" />
     <InternalsVisibleTo Include="Sukrara.LogicStandIn" />

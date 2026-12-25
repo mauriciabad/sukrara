@@ -24,7 +24,7 @@ A folder for the app's data that stays, so that the next run goes on with it; el
 The steps, in order:
   pic <name>     pictures every window of the app: <name>-1.png, <name>-2.png…
   tree [<title>] lists the elements of its windows, as a screen reader finds them, and what the fields hold
-  press <name>   presses, selects or opens the element of that name
+  press <name>   presses, selects or opens the element of that name (`LibreLinkUp, *`: whose name begins so)
   focus <name>   puts the keyboard in it
   set <name>=<text>  writes into that field, without the keyboard
   ask <url>      asks a made-up server of this PC (its `/_fake?…` changes what it answers) and prints the answer's first line
@@ -92,9 +92,13 @@ $app = Start-Process $Exe -PassThru -RedirectStandardError $said
 
 function Get-Windows { [SukraraWindows]::Of($app.Id) | ForEach-Object { $Automation::FromHandle($_) } }
 function Find-Element([string]$name) {
-    $named = New-Object System.Windows.Automation.PropertyCondition($Automation::NameProperty, $name)
+    # "LibreLinkUp, *": the name begins so
+    $named = if ($name.EndsWith('*')) { [System.Windows.Automation.Condition]::TrueCondition }
+        else { New-Object System.Windows.Automation.PropertyCondition($Automation::NameProperty, $name) }
     foreach ($w in Get-Windows) {
-        $hit = $w.FindAll($below, $named) | Where-Object { $_.Current.ControlType.ProgrammaticName -ne 'ControlType.Text' } | Select-Object -First 1
+        $hit = $w.FindAll($below, $named) | Where-Object {
+            $_.Current.ControlType.ProgrammaticName -ne 'ControlType.Text' -and $_.Current.Name -like ($name -replace '[\[\]?]', '`$0')
+        } | Select-Object -First 1
         if ($hit) { return $hit }
     }
     throw "nothing is called '$name'"

@@ -15,7 +15,8 @@ namespace Sukrara.App;
 /// are Android's.</summary>
 enum AppService
 {
-    /// <summary>Juggluco's launcher icon (GPL-3.0, as Sukrara): its two layers, the visible part.</summary>
+    /// <summary>A sign of our own, a phone that has the glucose: Juggluco's launcher icon is its author's, and a
+    /// permission for Microsoft's libraries (docs/66 "For the owner") can't cover it.</summary>
     Juggluco,
     /// <summary>Nightscout's owl, black on white (vector).</summary>
     Nightscout,
