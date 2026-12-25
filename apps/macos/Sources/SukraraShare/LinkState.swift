@@ -39,6 +39,14 @@ public enum LinkState: Sendable, Equatable {
         }
     }
 
+    /// The wearer allowed this Mac at some time, so there may be readings and treatments of theirs here.
+    public var received: Bool {
+        switch self {
+        case .following, .revoked, .broken: true
+        case .notFollowing, .joining, .requested, .declined, .inviteUsed, .inviteExpired: false
+        }
+    }
+
     /// Readings may be shown as the wearer's (only while following).
     public var isFollowing: Bool {
         if case .following = self { return true }

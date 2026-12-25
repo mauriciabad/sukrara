@@ -44,9 +44,11 @@ public struct FollowerStores: Sendable {
             settings: WearerSettingsStore(url: paths.wearerSettingsFile, clock: clock),
             leaves: LeaveOutboxStore(url: paths.leaveOutboxFile, clock: clock),
             keep: { identity, name in
+                let id = KeptHistory.id(.sukrara, identity)
+                KeptHistory.putApart(id, in: paths.kept)
                 KeptHistory.keep(
                     from: paths.appSupport, files: ReadingsFileStore.files + [TreatmentFileStore.fileName],
-                    as: KeptHistory.Info(id: KeptHistory.id(.sukrara, identity), name: name), in: paths.kept)
+                    as: KeptHistory.Info(id: id, name: name), in: paths.kept)
             },
             restore: { identity in
                 let id = KeptHistory.id(.sukrara, identity)
@@ -258,7 +260,9 @@ public actor FollowerRuntime: FollowerService {
         }
         endKeychainRetry()
         guard let data else {
-            await wipeStores()  // a crash between the wipe and the key removal in `unfollow` left data behind
+            // data without its key (the person's Keychain was reset, a delete cut in the middle): kept without a name, never shown
+            await setAside()
+            await wipeStores()
             return await publishSnapshot()
         }
         do {
@@ -393,7 +397,8 @@ public actor FollowerRuntime: FollowerService {
     public func cancelRequest() async -> Bool {
         guard session?.state.beside == true, session?.state.status != .active, !cancelling else { return false }
         cancelling = true
-        await unfollow(tell: true)
+        // allowed and removed again before the app made it the source: what was kept of them came back, and stays
+        await unfollow(tell: true, keepHistory: true)
         return true
     }
 
@@ -557,18 +562,20 @@ public actor FollowerRuntime: FollowerService {
 
     /// What the follow that was here received goes under its wearer's name (`KeptHistory`): theirs again once they allow this Mac
     /// (`bringBack`), or listed on Settings › Source. A follow never allowed received nothing, and an earlier history of that
-    /// person stays as it is. When the follower state is damaged nobody can say whose it was: kept without a name. Whose it was;
-    /// nil = nothing set aside.
+    /// person stays as it is. When the follower state is gone or damaged nobody can say whose it was: kept without a name. Whose
+    /// it was; nil = nothing set aside.
     @discardableResult private func setAside() async -> String? {
         guard let keep = stores.keep else { return nil }
         guard let state = session?.state else {
-            guard let held = try? await stores.readings.load(since: .distantPast), !held.isEmpty else { return nil }
+            let readings = (try? await stores.readings.load(since: .distantPast)) ?? []
+            let treatments = (try? await stores.treatments.load())?.entries ?? [:]
+            guard !readings.isEmpty || !treatments.isEmpty else { return nil }
             let nobody = "unknown-\(now)"
             await keep(nobody, nil)
             return nobody
         }
         guard !state.epochs.isEmpty else { return nil }
-        await stores.restore?(state.identity)  // one that a full disk kept from coming back: `keep` replaces it
+        await stores.restore?(state.identity)  // one that a full disk kept from coming back: joined now, if it can be
         await keep(state.identity, state.wearer?.name)
         return state.identity
     }

@@ -1074,11 +1074,13 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   what this phone logged before the link stays its own when the link is left. When it changes, the notification *You
   follow Ana now* · *This phone's glucose and alerts now come from Ana's Sukrara.* The Mac keeps each source's history
   apart, so it asks nothing: what an ended follow received is set aside under its wearer's name when somebody is asked
-  next, and what was kept of somebody comes back once they allow this Mac, never before (`FollowerRuntimeTests`). With
-  no source that reads (signed out, no sensor) the link is the source at once, as before: there is nothing to go on.
-  (Android, with another person's history here: it stays until they allow it all the same.) When the source in use loses
-  what it read while the request waits, home, Settings › Source and the Mac's panel say that nothing is read until then
-  instead, and on Android, where no service runs then, the 15-minute check stays awake until the relays answered
+  next, and what was kept of somebody comes back whole once they allow this Mac, never before (`FollowerRuntimeTests`).
+  No request, new invite or ended follow deletes what was received, and another wearer's follow never shows or continues
+  it (`KeptHistoryTests`); only *Delete* does. Data without its key (a Keychain that was reset) is kept without a name.
+  With no source that reads (signed out, no sensor) the link is the source at once, as before: there is nothing to go
+  on. (Android, with another person's history here: it stays until they allow it all the same.) When the source in use
+  loses what it read while the request waits, home, Settings › Source and the Mac's panel say that nothing is read until
+  then instead, and on Android, where no service runs then, the 15-minute check stays awake until the relays answered
   (`FollowerEngine.hearAnswer`).
 - **Settings › Source, the sensor and the pump as one thing** (#315, docs/44 "The model"; Android `SourcePageContent` from
   `SourceNow`, the hubs' own answers, `SourceNowTest`; the start page's row right after Alerts). *Whose glucose*; then

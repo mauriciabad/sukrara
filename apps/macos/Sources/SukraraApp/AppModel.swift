@@ -1256,8 +1256,10 @@ public final class AppModel {
     /// `unfollow(keepHistory:)` tells the wearer (PROTOCOL-v2 `leave`).
     func leaveLink(keepHistory: Bool, continues: Bool = true) async {
         let identity = lastSnapshot?.identity
+        // a request that was never allowed received nothing: an earlier history of theirs waits for nobody by it
+        let received = lastSnapshot?.link.received ?? false
         await follower?.unfollow(keepHistory: keepHistory)
-        if keepHistory, continues, let identity, let kept {
+        if keepHistory, continues, received, let identity, let kept {
             KeptHistory.awaitNext(KeptHistory.id(.sukrara, identity), in: kept)
         }
         keptRevision += 1

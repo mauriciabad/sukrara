@@ -95,7 +95,7 @@ final class WindowCoordinator {
         leave.name = { [weak model] in model?.linkName }
         leave.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
         leave.left = { [weak setup] picked, origin in if origin == .setup { setup?.leftLink(picked) } }
-        adapter?.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
+        adapter?.withdraw = { [weak model] in await model?.leaveLink(keepHistory: true, continues: false) }
         connectSources()
         adapter?.willJoin = { [weak settings] in settings?.beginFollow() ?? false }
         follow.sourceReads = { [weak settings] in settings?.asksBeside ?? true }

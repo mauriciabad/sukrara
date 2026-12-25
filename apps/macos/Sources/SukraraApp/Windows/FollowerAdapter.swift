@@ -101,14 +101,15 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
     func setName(_ name: String) async { await follower.setProfile(name: name, avatar: me?.avatar) }
 
     func cancelJoin() async { await follower.cancelJoin() }
-    /// A request withdrawn (*Cancel* while waiting): the link left through `AppModel.leaveLink`, nothing to keep.
-    func unfollow() async { await leave(false) }
+    /// A request withdrawn (*Cancel* while waiting): the link left through `AppModel.leaveLink`. Nothing was received, unless they
+    /// allowed it that very moment: then it stays, as nobody asked to delete it.
+    func unfollow() async { await withdraw() }
 
     /// Nothing of theirs was received beside another source: only the request goes.
     func cancelRequest() async -> Bool { await follower.cancelRequest() }
 
-    /// THE one way out of a link (`AppModel.leaveLink`, set by the coordinator).
-    var leave: (_ keepHistory: Bool) async -> Void = { _ in }
+    /// THE one way out of a link (`AppModel.leaveLink`, set by the coordinator), for a request.
+    var withdraw: () async -> Void = {}
     /// A join begins (a link or nearby): true = beside a source that is read here, which goes on until the wearer allows this
     /// Mac (#392); with none, the source becomes another Sukrara first (one person, one link).
     var willJoin: () -> Bool = { false }

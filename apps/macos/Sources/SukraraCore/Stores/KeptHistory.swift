@@ -76,6 +76,16 @@ public enum KeptHistory {
         write(info, in: kept)
     }
 
+    /// An earlier history of `id` that couldn't be joined to what is kept of them now (a full disk) goes on under a name of its
+    /// own: a kept history is never replaced. A folder moves without room; its `kept.json` goes first, as it names the old one.
+    public static func putApart(_ id: String, in kept: URL) {
+        guard var info = info(id, in: kept) else { return }
+        info.id = "\(id)-\(info.keptAt)"
+        reading(id, in: kept)
+        try? FileManager.default.moveItem(at: folder(id, in: kept), to: folder(info.id, in: kept))
+        write(info, in: kept)
+    }
+
     /// The kept histories, newest first.
     public static func list(in kept: URL) -> [Info] {
         let folders =
@@ -165,11 +175,13 @@ public enum KeptHistory {
         }
     }
 
-    /// `current` is read: the kept history waiting for the next identity is continued by it (not by itself).
+    /// `current` is read: the kept history waiting for the next identity is continued by it (not by itself). Never one wearer's by
+    /// another's: two followed Sukraras say whose they are by their keys, so another key is another person (#392).
     public static func continueAwaiting(by current: String, in kept: URL) {
+        let follow = Info(id: current, name: nil, keptAt: 0).kind == .sukrara
         for var info in list(in: kept) where info.awaitingNext {
             info.awaitingNext = false
-            if info.id != current { info.continuedBy = current }
+            if info.id != current, !(follow && info.kind == .sukrara) { info.continuedBy = current }
             write(info, in: kept)
         }
     }

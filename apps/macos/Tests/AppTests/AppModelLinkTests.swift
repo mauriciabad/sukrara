@@ -252,6 +252,28 @@ actor LinkLeftovers: FollowerService {
         #expect(!askedEnded)
     }
 
+    /// #392: a request that was never allowed received nothing, so leaving it says nothing of a history kept of them before.
+    @MainActor @Test func aRequestLeftBindsNoKeptHistory() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "request-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let kept = root.appending(path: "kept")
+        let id = KeptHistory.id(.sukrara, "ana-key")
+        for (link, waits) in [
+            (LinkState.requested(code: "0420", wearer: "Ana", pairing: nil), false), (.revoked, true),
+        ] {
+            KeptHistory.write(KeptHistory.Info(id: id, name: "Ana", keptAt: 1), in: kept)
+            var snapshot = ana()
+            snapshot.identity = "ana-key"
+            snapshot.link = link
+            let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+            let model = AppModel(plan: plan, clock: clock, follower: LinkLeftovers(snapshot), kept: kept)
+            model.sourceKind = .sukrara
+            model.apply(snapshot)
+            await model.leaveLink(keepHistory: true)
+            #expect(KeptHistory.info(id, in: kept)?.awaitingNext == waits, "\(link)")
+        }
+    }
+
     /// #392: a Mac that starts while the Keychain is still locked can't say whom it asked to follow: the request was left, and a
     /// live follow taken for one that ended. Nothing is asked or left before it is read.
     @MainActor @Test func nothingIsLeftWhileTheKeyCantBeRead() async throws {

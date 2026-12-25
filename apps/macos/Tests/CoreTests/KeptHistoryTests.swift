@@ -33,6 +33,29 @@ import Testing
         #expect(KeptHistory.list(in: kept).map(\.id) == ["libreLinkUp-leo"])
     }
 
+    /// #392: an earlier history that couldn't be joined (a full disk) goes on under a name of its own, never replaced; and one
+    /// wearer's history is never continued by another wearer's follow, while another kind of source still can.
+    @Test func aKeptHistoryIsNeverReplacedNorAnotherWearers() async throws {
+        let kept = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: kept) }
+        let ana = KeptHistory.id(.sukrara, "ana"), ben = KeptHistory.id(.sukrara, "ben")
+        let store = ReadingsFileStore(directory: KeptHistory.folder(ana, in: kept))
+        try await store.merge([Reading(t: Date(timeIntervalSince1970: 1), mgdl: 100)])
+        KeptHistory.write(KeptHistory.Info(id: ana, name: "Ana", keptAt: 7), in: kept)
+        KeptHistory.putApart(ana, in: kept)
+        let apart = try #require(KeptHistory.list(in: kept).first)
+        #expect(apart.id == "\(ana)-7" && apart.name == "Ana" && apart.kind == .sukrara)
+        #expect(await KeptHistory.readings(apart.id, in: kept).map(\.mgdl) == [100])
+        #expect(KeptHistory.info(ana, in: kept) == nil)
+
+        for (next, continues) in [(ben, false), (KeptHistory.id(.libreLinkUp, "leo"), true)] {
+            KeptHistory.awaitNext(apart.id, in: kept)
+            KeptHistory.continueAwaiting(by: next, in: kept)
+            #expect(KeptHistory.info(apart.id, in: kept)?.awaitingNext == false)
+            #expect((KeptHistory.info(apart.id, in: kept)?.continuedBy == next) == continues, "\(next)")
+        }
+    }
+
     /// A folder is one person's: two keys that look alike as file names, or alike in their first letters, have two.
     @Test func twoPeopleNeverShareAFolder() {
         let partner = "a.very.long.care.partner.name@some-hospital.example.org"

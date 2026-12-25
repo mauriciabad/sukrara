@@ -140,7 +140,7 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
     @Test func aRequestLeavesTheKeptHistoryAloneUntilItIsAllowed() async throws {
         let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
         for beside in [true, false] {
-            for end in ["cancelled", "declined", "allowed"] {
+            for end in ["cancelled", "declined", "removed", "allowed"] {
                 let hub = FakeRelayHub(stored: [v.event("invite")])
                 let h = RuntimeHarness(now: v.now, hub: hub)
                 let id = KeptHistory.id(.sukrara, v.pub("I"))
@@ -158,6 +158,17 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
                     await hub.inject(try notice("declined", to: follower))
                     #expect(await eventually { await h.runtime.currentLink == .declined })
                     if beside { #expect(await h.runtime.cancelRequest()) } else { await h.runtime.unfollow() }
+                case "removed":
+                    // allowed, and removed again before anything more happened here
+                    await hub.inject(try keyDelivery(to: follower))
+                    #expect(await eventually { (try? await self.received(h)) == [111] })
+                    await hub.inject(try notice("revoked", to: follower))
+                    #expect(await eventually { await h.runtime.currentLink == .revoked })
+                    if beside {
+                        #expect(await h.runtime.cancelRequest())
+                    } else {
+                        await h.runtime.unfollow(keepHistory: true)
+                    }
                 default:
                     await hub.inject(try keyDelivery(to: follower))
                     #expect(await eventually { (try? await self.received(h)) == [111] })
@@ -182,7 +193,14 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         try await h.runtime.lookUpAndFollow(link: link)
         await hub.inject(try keyDelivery(to: try followerKey(h).pub))
         #expect(await eventually { await h.runtime.isFollowing })
-        try await h.stores.readings.merge([reading(111)])
+        // months of it: the relays would bring back 7 days of glucose and 30 of treatments
+        let old = Reading(t: Date(timeIntervalSince1970: Double(v.now - 90 * 86_400)), mgdl: 100)
+        try await h.stores.readings.merge([old, reading(111)])
+        var log = FollowedTreatments()
+        log.entries["old"] = .init(
+            treatment: Treatment(id: "old", k: .carbs, a: 25, t: Int64(v.now - 90 * 86_400), u: 1, o: .phone),
+            creator: v.pub("I"))
+        try await h.stores.treatments.save(log)
         await hub.inject(try notice("revoked", to: try followerKey(h).pub))
         #expect(await eventually { await h.runtime.currentLink == .revoked })
 
@@ -191,15 +209,17 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
             identity: v.pub("D"), token: "u", expiry: v.now + 3600, relays: Wire.defaultRelays, profile: nil)
         try await h.runtime.join(invite: other)
         #expect(try await received(h).isEmpty)
-        #expect(await kept(h) == [111])
+        #expect(try await h.stores.treatments.load().entries.isEmpty)
+        #expect(await kept(h) == [100, 111])
         await h.runtime.unfollow()
-        #expect(await kept(h) == [111])
+        #expect(await kept(h) == [100, 111])
 
         // the same person's
         try await h.runtime.lookUpAndFollow(link: link)
-        #expect(await kept(h) == [111])
+        #expect(await kept(h) == [100, 111])
         await hub.inject(try keyDelivery(to: try followerKey(h).pub))
-        #expect(await eventually { (try? await self.received(h)) == [111] })
+        #expect(await eventually { (try? await self.received(h)) == [100, 111] })
+        #expect(await eventually { (try? await h.stores.treatments.load().entries["old"]) != nil })
         await h.runtime.stop()
     }
 
@@ -554,11 +574,16 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         await runtime.stop()
     }
 
-    @Test func noKeychainItemAtStartWipesLeftovers() async throws {
+    /// Data without its key (the person's Keychain was reset): nobody's here, and kept without a name, never deleted (#392).
+    @Test func noKeychainItemAtStartSetsLeftoversAside() async throws {
         let h = RuntimeHarness(now: v.now)
         try await h.stores.readings.merge([Reading(t: Date(timeIntervalSince1970: Double(v.now)), mgdl: 120)])
         await h.runtime.start()
         #expect(try await h.stores.readings.load(since: .distantPast).isEmpty)
+        let aside = KeptHistory.list(in: h.paths.kept)
+        let one = try #require(aside.first)
+        #expect(aside.count == 1 && one.name == nil && !one.awaitingNext)
+        #expect(await KeptHistory.readings(one.id, in: h.paths.kept).map(\.mgdl) == [120])
         #expect(await h.runtime.currentLink == .notFollowing)
         await h.runtime.stop()
     }
