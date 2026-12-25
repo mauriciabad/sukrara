@@ -250,7 +250,7 @@
     <string name="in_lv_earlier">Send earlier glucose</string>
     <string name="in_lv_earlier_summary">From %1$s</string>
     <string name="in_lv_earlier_title">Send earlier glucose?</string>
-    <string name="in_lv_earlier_text">This sensor\'s glucose from %1$s goes up too. If another app already sent it, LibreView counts it twice.</string>
+    <string name="in_lv_earlier_text">Your glucose from %1$s goes up too. If another app or phone already sent it, LibreView counts it twice.</string>
     <string name="in_lv_earlier_send">Send</string>
     <string name="in_lv_entries_summary">Treatments you add or change from now on; edits and deletes correct what LibreView has</string>
     <string name="in_lv_footer">Sukrara uses the LibreView account you signed in with once (the one LibreLink or the Libre 3 app uses): its email and password stay encrypted on this phone, and the upload signs in with them by itself. LibreView takes one uploading device per Libre app: if another device uploads as the one Sukrara uses, Sukrara asks before it takes over. While the Libre app uploads your glucose (LibreLinkUp is your source), Sukrara sends only your treatments, as the other Libre app, so the Libre app\'s upload goes on. Glucose goes up from a Libre 3 connected to this phone or a Libre 1 or 2 read through Juggluco.</string>

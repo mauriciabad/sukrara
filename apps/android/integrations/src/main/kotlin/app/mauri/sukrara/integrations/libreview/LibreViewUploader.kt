@@ -23,6 +23,7 @@ import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
+import app.mauri.sukrara.integrations.upload.Span
 import app.mauri.sukrara.integrations.upload.UploadBackoff
 import app.mauri.sukrara.integrations.upload.UploadLoop
 import app.mauri.sukrara.integrations.upload.UploadStatus
@@ -87,7 +88,7 @@ data class LvPageState(
      * only a Libre 3 read here or a Libre 1 / 2 read through Juggluco can.
      */
     val otherSource: SourceId? = null,
-    /** The phone holds the current sensor's glucose from this moment, before [glucoseFrom]: *Send earlier glucose*. */
+    /** The phone holds glucose from this moment that goes up only when asked for: *Send earlier glucose*. */
     val earlierFrom: Instant? = null,
     /**
      * The official app uploads the glucose (LibreLinkUp is the source) and Sukrara sends the treatments beside it, under
@@ -223,8 +224,16 @@ class LibreViewUploader(
     private var current: LvGlucose? = null
     private val history = TreeMap<Int, LvGlucose>()
 
-    /** The buffer's sensor and its oldest reading held (epoch s): what *Send earlier glucose* can reach back to. */
-    private val held = MutableStateFlow<Pair<String, Long>?>(null)
+    /** When the buffer's sensor was heard last, its scan then, and since when without a silence (epoch s, [aloneSince]). */
+    private var heardS = 0L
+    private var heardScan = 0L
+    private var thereS = 0L
+
+    /** One at a time: what the buffer and [unsent] hold. */
+    private val keeping = Mutex()
+
+    /** [unsent] was read into the buffer: not before that is it written. */
+    private var isLoaded = false
 
     val settingsFlow: Flow<LvSettings> = settings.flow(SETTING).map(::decode)
 
@@ -260,9 +269,13 @@ class LibreViewUploader(
             }
         }.distinctUntilChanged()
 
-    /** The oldest reading held of the current sensor (epoch s), null when none. */
-    private val heldFrom: Flow<Long?> =
-        combine(held, sensor) { h, s -> h?.takeIf { s != null && it.first == s.serial }?.second }.distinctUntilChanged()
+    /** Since when the phone holds glucose that goes up only when asked for ([LibreViewQueue.earlier]). */
+    private val earlier: Flow<Long?> =
+        combine(unsent.data, sensor, store.data) { kept, s, st ->
+            LibreViewQueue.earlier(kept, st, s?.takeIf { it.serial == kept.serial }.scannedS)
+        }.distinctUntilChanged()
+
+    private val CurrentSensor?.scannedS: Long get() = this?.scanned?.epochSecond ?: 0
 
     /** Sukrara the uploader, or beside the official app (with its identity when LibreLinkUp says it). */
     private val modeFlow: Flow<LvMode> =
@@ -277,7 +290,7 @@ class LibreViewUploader(
             combine(settingsFlow, login.account, store.data, role, intervalFlow) { s, a, st, r, every -> Page(s, a, st, r, every) },
             behindS,
             otherSource,
-            heldFrom,
+            earlier,
             modeFlow,
         ) { (s, a, st, r, every), behind, other, oldest, mode ->
             val from = st.glucoseFrom.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
@@ -290,7 +303,7 @@ class LibreViewUploader(
                 every,
                 a is LibreViewAccountState.SignInAgain,
                 other,
-                oldest?.takeIf { s.on && s.glucose && it < st.glucoseFrom }?.let(Instant::ofEpochSecond),
+                oldest?.takeIf { s.on && s.glucose && st.glucoseFrom > 0 }?.let(Instant::ofEpochSecond),
                 if (mode.beside) mode.send else null,
             )
         }
@@ -359,33 +372,43 @@ class LibreViewUploader(
      */
     suspend fun load() {
         if (login.current() == LibreViewAccountState.SignedOut) dropTokens()
-        val kept = unsent.data.first()
-        if (kept.serial.isNotEmpty()) {
-            synchronized(history) {
-                // the sensor link's first batch may already be here: it wins for its own life counts
-                if (bufferSerial == null || bufferSerial == kept.serial) {
-                    bufferSerial = kept.serial
-                    kept.history.forEach { history.putIfAbsent(it.lifeCount, it) }
-                    noteHeld()
-                }
+        keeping.withLock { restore(unsent.data.first()) }
+    }
+
+    /** [kept] back in the buffer (call holding [keeping]). */
+    private fun restore(kept: LvUnsent) {
+        isLoaded = true
+        if (kept.serial.isEmpty()) return
+        synchronized(history) {
+            // the sensor link's first batch may already be here: it wins for its own life counts
+            if (bufferSerial == null || bufferSerial == kept.serial) {
+                bufferSerial = kept.serial
+                kept.history.forEach { history.putIfAbsent(it.lifeCount, it) }
             }
         }
+    }
+
+    /** A batch of the sensor's readings: held, and what LibreView lacks of it kept over a restart. True: an upload is due. */
+    internal suspend fun hear(r: LvReadings): Boolean {
+        val scanned = sensor.first()?.takeIf { it.serial == r.serial }.scannedS
+        val changed = buffer(r, scanned)
+        // the first scan is the one that counts: noted before another one can come
+        if (!r.everyMinute && store.data.first().sensors.none { it.serial == r.serial }) mutex.withLock { noteScan(r.serial) }
+        if (changed) keepUnsent()
+        // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
+        if (r.current != null && !r.everyMinute) {
+            val st = store.data.first()
+            if (st.handOver || st.handedBack) handOver()
+        }
+        // new glucose goes up once an interval has passed since the last upload (entries go at once)
+        val since = clock.now().toEpochMilli() - store.data.first().lastOkMs
+        return settingsFlow.first().glucose && since >= (intervalFlow.first() * 60_000).toLong()
     }
 
     fun start(scope: CoroutineScope) {
         if (!loop.start(scope)) return
         scope.keep("libreview") {
-            readings.collect { r ->
-                if (buffer(r)) keepUnsent()
-                // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
-                if (r.current != null && !r.everyMinute) {
-                    val st = store.data.first()
-                    if (st.handOver || st.handedBack) handOver()
-                }
-                // new glucose goes up once an interval has passed since the last upload (entries go at once)
-                val since = clock.now().toEpochMilli() - store.data.first().lastOkMs
-                if (settingsFlow.first().glucose && since >= intervalMs) loop.kick()
-            }
+            readings.collect { r -> if (hear(r)) loop.kick() }
         }
         scope.keep("libreview") {
             intervalFlow.distinctUntilChanged().collect { min ->
@@ -455,21 +478,33 @@ class LibreViewUploader(
 
     /**
      * Keeps the newest batch's readings for the next cycle; another sensor's batch replaces them. True when the history
-     * changed (what is kept in [unsent] may have to change too).
+     * changed (what is kept in [unsent] may have to change too). [scanned]: this phone's last scan of it (epoch s, 0 = not known).
      */
-    internal fun buffer(r: LvReadings): Boolean {
+    internal fun buffer(
+        r: LvReadings,
+        scanned: Long = 0,
+    ): Boolean {
         // a sensor another app reads goes up only as a Libre 1 / 2 (its serial and life count make a Libre's records;
         // any other family would show in LibreView as Abbott data), reduced to LibreView's 5-minute history
         if (r.everyMinute && !LibreSerial.libre12(r.serial)) return false
+        val nowS = clock.now().epochSecond
         val values = if (r.everyMinute) LibreViewQueue.slots(r.history) else r.history
         return synchronized(history) {
             var changed = false
             if (r.serial != bufferSerial) {
                 bufferSerial = r.serial
+                heardS = 0
                 current = null
                 changed = history.isNotEmpty()
                 history.clear()
             }
+            // the app that reads this sensor hears it too, and may upload it
+            if (r.everyMinute || scanned != heardScan || nowS - heardS !in 0..LvOwn.SILENCE_S) {
+                // just scanned: nobody else was there between the scan and the first connection
+                thereS = if (nowS - scanned in 0..LvOwn.SILENCE_S) scanned else nowS
+            }
+            heardS = nowS
+            heardScan = scanned
             r.current?.let { c -> if ((current?.lifeCount ?: -1) < c.lifeCount) current = c }
             values.forEach { v ->
                 // a slot keeps its first reading, whichever batch brings it
@@ -477,36 +512,43 @@ class LibreViewUploader(
                 if (history.put(v.lifeCount, keep) != keep) changed = true
             }
             if (history.isNotEmpty()) history.headMap(history.lastKey() - LibreViewQueue.HISTORY_MIN).clear()
-            noteHeld()
             changed
         }
     }
 
-    /** The buffer's oldest reading, for *Send earlier glucose* (call holding the buffer's lock). */
-    private fun noteHeld() {
-        val serial = bufferSerial
-        held.value = if (serial == null || history.isEmpty()) null else serial to history.values.minOf { it.epochSec }
-    }
+    /**
+     * Since when nobody else can have heard the sensor: this phone hears it without a silence since then, and only one phone at a
+     * time can. Now, if it doesn't.
+     */
+    private fun aloneSince(nowS: Long): Long = synchronized(history) { if (nowS - heardS in 0..LvOwn.SILENCE_S) thereS else nowS }
 
     /** Another person's glucose from now on: the glucose held of the one before never goes up, not after a restart either (#402). */
-    suspend fun leavePerson() {
-        synchronized(history) {
-            bufferSerial = null
-            current = null
-            history.clear()
-            noteHeld()
+    suspend fun leavePerson() =
+        keeping.withLock {
+            isLoaded = true
+            synchronized(history) {
+                bufferSerial = null
+                current = null
+                history.clear()
+            }
+            unsent.update { LvUnsent() }
         }
-        unsent.update { LvUnsent() }
-    }
 
     /**
-     * *Send earlier glucose*: the current sensor's glucose the phone holds from before the moment glucose was switched
-     * on goes up too (the person chose it: another app may have sent it already).
+     * *Send earlier glucose*: the glucose the phone holds from before the moment glucose was switched on, or that another phone
+     * may have sent, goes up too (the person chose it): all since the oldest offered ([LibreViewQueue.earlier]).
      */
     suspend fun sendEarlier() {
-        val oldest = heldFrom.first() ?: return
+        val oldest = earlier.first() ?: return
         mutex.withLock {
-            store.update { if (it.glucoseFrom > oldest) it.copy(glucoseFrom = oldest) else it }
+            val nowS = clock.now().epochSecond
+            store.update { st ->
+                st.copy(
+                    glucoseFrom = minOf(st.glucoseFrom, oldest),
+                    // the word holds for what is there now, never for another phone's time later on
+                    asked = st.asked.filter { it.last > nowS - LibreViewQueue.WINDOW_S } + Span(oldest, nowS),
+                )
+            }
         }
         log("libreview: earlier glucose goes up")
         keepUnsent()
@@ -514,11 +556,30 @@ class LibreViewUploader(
     }
 
     /** Writes what of the history LibreView still lacks to [unsent] (only when that changed). */
-    internal suspend fun keepUnsent() {
-        val (serial, hist) = synchronized(history) { bufferSerial to history.values.toList() }
-        val keep = LibreViewQueue.unsent(serial, hist, store.data.first())
-        if (unsent.data.first() != keep) unsent.update { keep }
-    }
+    internal suspend fun keepUnsent() =
+        keeping.withLock {
+            val kept = unsent.data.first()
+            if (!isLoaded) restore(kept)
+            val (serial, hist) =
+                synchronized(history) {
+                    // the sensor before this one is in use again: what it still had to send is this one's
+                    kept.before?.takeIf { it.serial == bufferSerial }?.history?.forEach { history.putIfAbsent(it.lifeCount, it) }
+                    bufferSerial to history.values.toList()
+                }
+            val state = store.data.first()
+            val life = sensor.first()?.takeIf { it.serial == serial }
+            val now =
+                LibreViewQueue.unsent(serial, hist, state).let { u ->
+                    when {
+                        u.history.isEmpty() -> u
+                        life != null -> u.copy(start = life.start.epochSecond, wearMin = life.wearMin)
+                        kept.serial == serial -> u.copy(start = kept.start, wearMin = kept.wearMin)
+                        else -> u
+                    }
+                }
+            val keep = LibreViewQueue.keep(kept, serial, now, state, clock.now().epochSecond)
+            if (kept != keep) unsent.update { keep }
+        }
 
     /** An entry or a setting changed: a refused upload may go now. */
     private suspend fun changed() {
@@ -546,7 +607,7 @@ class LibreViewUploader(
             val st = ensureDevice(id)
             when (val answer = signInOn(id, credentials.email, credentials.password, st.deviceOf(id), takeOver = true)) {
                 is LvAuth.SignedIn -> {
-                    keep(credentials.email, answer.session)
+                    keep(credentials.email, answer.session, tookOver = true)
                     log("libreview: took over as ${id.id}")
                     loop.kick()
                     LvTakeOver.Done
@@ -592,11 +653,15 @@ class LibreViewUploader(
         val treatmentsOn = settingsFlow.first().treatments
         mutex.withLock {
             val nowS = nowMs / 1000
+            val alone = aloneSince(nowS)
+            val from = alone - LvOwn.TOLD_S
             store.update {
                 it.copy(
                     handedBack = false,
                     pausedForLibreApp = false,
-                    glucoseFrom = nowS,
+                    // what the sensor hadn't told the Libre app yet, too
+                    glucoseFrom = from,
+                    aloneFrom = maxOf(it.aloneFrom, alone),
                     entriesFrom = it.entriesFrom.takeIf { f -> f > 0 } ?: if (treatmentsOn) nowS else 0,
                     watch = null,
                     libreAppStopped = 0,
@@ -610,8 +675,8 @@ class LibreViewUploader(
                     signInOn(LvIdentity.Libre3, credentials.email, credentials.password, st.deviceOf(LvIdentity.Libre3), takeOver = true)
             ) {
                 is LvAuth.SignedIn -> {
-                    keep(credentials.email, answer.session)
-                    store.update { it.copy(handOver = false, otherDevice = false) }
+                    keep(credentials.email, answer.session, tookOver = true)
+                    store.update { it.copy(handOver = false, otherDevice = false, glucoseFrom = from) }
                     log("libreview: handed over from the Libre app: Sukrara uploads the glucose")
                 }
 
@@ -704,11 +769,12 @@ class LibreViewUploader(
      * Keeps a new token of [email]'s account: the same account as the last one (by LibreView's AccountId; by the email
      * only when one side doesn't know it) keeps what LibreView has; another one starts from nothing (and the other
      * identity's token, of the earlier account, goes). State first, then the token, both or neither: a token never sits
-     * under another account's ledger.
+     * under another account's ledger. [tookOver]: from another device, by the person's choice or the hand-over.
      */
     private suspend fun keep(
         email: String,
         session: LvSession,
+        tookOver: Boolean = false,
     ) = withContext(NonCancellable) {
         val e = email.trim()
         val nowS = clock.now().epochSecond
@@ -716,12 +782,27 @@ class LibreViewUploader(
         val id = session.accountId.orEmpty()
         var same = true
         store.update {
-            same = if (id.isNotEmpty() && it.accountId.isNotEmpty()) it.accountId == id else it.email.equals(e, ignoreCase = true)
+            same =
+                when {
+                    // the first account: what waits since the switch-on is its own
+                    it.email.isEmpty() && it.accountId.isEmpty() -> true
+
+                    id.isNotEmpty() && it.accountId.isNotEmpty() -> it.accountId == id
+
+                    else -> it.email.equals(e, ignoreCase = true)
+                }
             // another account starts from nothing but this install's devices and the sign-in being watched
             val base = if (same) it else LvState(deviceId = it.deviceId, linkDeviceId = it.linkDeviceId, watch = it.watch)
             base.withOther(session.identity, false).copy(
                 email = e,
                 accountId = id,
+                // another device was the one that uploads until now
+                aloneFrom =
+                    if (session.identity == LvIdentity.Libre3 && (tookOver || base.otherDevice)) {
+                        maxOf(base.aloneFrom, aloneSince(nowS))
+                    } else {
+                        base.aloneFrom
+                    },
                 libre3Since =
                     if (session.identity ==
                         LvIdentity.Libre3
@@ -810,6 +891,7 @@ class LibreViewUploader(
         val s = settingsFlow.first()
         val r = role.first()
         if (!s.on || r?.owner != true) return
+        noteScan()
         val mode = LvMode.of(r, officialApp.first(), store.data.first().handedBack)
         if (mode.beside) {
             // the official app uploads the glucose (LibreLinkUp is the source): only entries go, under the identity it
@@ -822,11 +904,12 @@ class LibreViewUploader(
             // The Libre app sent the glucose until now, so glucose goes up from here (the sensor's backfill would count
             // twice; *Send earlier glucose* is the person's choice); entries keep the identity they went up under.
             dropToken(LvIdentity.Libre3)
-            val nowS = clock.now().epochSecond
+            val alone = aloneSince(clock.now().epochSecond)
             store.update {
                 it.copy(
                     pausedForLibreApp = false,
-                    glucoseFrom = if (it.glucoseFrom > 0) maxOf(it.glucoseFrom, nowS) else 0,
+                    glucoseFrom = if (it.glucoseFrom > 0) maxOf(it.glucoseFrom, alone - LvOwn.TOLD_S) else 0,
+                    aloneFrom = maxOf(it.aloneFrom, alone),
                     watch = null,
                     libreAppStopped = 0,
                 )
@@ -855,6 +938,16 @@ class LibreViewUploader(
             if (!LvIdentity.mayUse(id, mode.beside, mode.official)) continue
             if (!uploadOn(id, send, s, glucose = id == LvIdentity.Libre3 && !mode.beside && s.glucose)) return
         }
+    }
+
+    /**
+     * This phone's first scan of the sensor in use, before anything of it goes up (call holding [mutex]). [heard]: the sensor
+     * this phone reads itself, noted also if its scan isn't known.
+     */
+    private suspend fun noteScan(heard: String? = null) {
+        val s = sensor.first()?.takeIf { it.scanned != null || it.serial == heard }
+        val nowS = clock.now().epochSecond
+        store.update { LibreViewQueue.noted(it, s?.serial, s.scannedS, nowS) }
     }
 
     /** The entries LibreView lacks that live under [id] ([LibreViewQueue.home], new ones under [send]). */
@@ -894,7 +987,8 @@ class LibreViewUploader(
         if (id != send && entriesFor(state, s, nowS, id, send).isEmpty()) return true
         val (session, fresh) = session(state, nowMs, id) ?: return false
         // a new token of another account started from nothing
-        if (fresh) state = store.data.first()
+        if (glucose) noteScan()
+        if (fresh || glucose) state = store.data.first()
 
         val entries = entriesFor(state, s, nowS, id, send)
         val batch = if (glucose) glucoseBatch(state, nowS) else null
@@ -1115,8 +1209,17 @@ class LibreViewUploader(
         state: LvState,
         nowS: Long,
     ): LvSensor? {
+        if (state.glucoseFrom <= 0) return null
         val (serial, cur, hist) =
             synchronized(history) { Triple(bufferSerial, current, history.values.toList()) }
+        // the rest of the sensor before this one goes first; while LibreView doesn't register it, this one goes
+        val before = unsent.data.first().before
+        val known = state.sensors.firstOrNull { it.serial == before?.serial }
+        if (before != null && before.serial != serial && nowS * 1000 >= (known?.registerAfterMs ?: 0L)) {
+            LibreViewQueue
+                .sensor(before.serial, before.start, null, before.history, known, LvOwn.of(state, before.serial), nowS, before.wearMin)
+                ?.let { return it }
+        }
         if (serial == null) return null
         val current = sensor.first()?.takeIf { it.serial == serial }
         return LibreViewQueue.sensor(
@@ -1125,7 +1228,7 @@ class LibreViewUploader(
             cur,
             hist,
             state.sensors.firstOrNull { it.serial == serial },
-            state.glucoseFrom,
+            LvOwn.of(state, serial, current.scannedS),
             nowS,
             // the length the sensor reports (a Libre 3's 14 days, a 3 Plus's 15), never one size for all
             current?.wearMin ?: 0,

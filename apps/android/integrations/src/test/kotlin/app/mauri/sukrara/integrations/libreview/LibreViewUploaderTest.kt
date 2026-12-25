@@ -626,9 +626,10 @@ class LibreViewUploaderTest {
                 }" in sent,
             )
             assertEquals(LvMark.Uploaded, uploader.entryMarks.first()!!.mark(treatments.get("pen")!!.treatment, clock.now()))
-            // glucose goes up from the takeover: the Libre app sent what came before (its backfill would count twice)
+            // glucose goes up from the takeover: the Libre app sent what came before (its backfill would count twice), but for
+            // the last quarter of an hour, which the sensor hadn't told it yet
             assertTrue(store.data.first().glucoseFrom > glucoseFrom)
-            assertEquals(start.epochSecond + 6 * 86400, store.data.first().glucoseFrom)
+            assertEquals(start.epochSecond + 6 * 86400 - LvOwn.TOLD_S, store.data.first().glucoseFrom)
         }
 
     @Test
@@ -912,7 +913,7 @@ class LibreViewUploaderTest {
             // the sensor's whole life from Juggluco: 9 days before the switch-on, then 30 minutes after it
             val life = 9 * 24 * 60
             val t0 = from - life * 60L
-            uploader.buffer(minutes(serial, 60, life + 30, t0 + 60 * 60, emptySet()))
+            uploader.hear(minutes(serial, 60, life + 30, t0 + 60 * 60, emptySet()))
             clock.advance(Duration.ofMinutes(31))
             assertEquals(Instant.ofEpochSecond(t0 + 60 * 60 + 7), uploader.page.first().earlierFrom)
             uploader.cycle()
@@ -1063,6 +1064,74 @@ class LibreViewUploaderTest {
             assertTrue("\"recordNumber\":${h or 2875L}," in body)
             assertEquals("sent: nothing kept", LvUnsent(), unsent.data.first())
         }
+
+    /** Two sensors one after the other, the first one's last values not sent yet. */
+    private suspend fun changeOfSensors() {
+        clock.advance(Duration.ofMinutes(20))
+        val t = clock.now().epochSecond
+        sensor.value = CurrentSensor("3MH000ABCD", now - Duration.ofDays(13), now + Duration.ofDays(1), wearMin = 20_160)
+        uploader.hear(LvReadings("3MH000ABCD", null, listOf(LvGlucose(18_730, 118, t - 900), LvGlucose(18_735, 120, t - 600))))
+        clock.advance(Duration.ofHours(2))
+        sensor.value =
+            CurrentSensor("3MH000EFGH", clock.now() - Duration.ofMinutes(80), clock.now() + Duration.ofDays(14), wearMin = 20_160)
+        uploader.hear(LvReadings("3MH000EFGH", null, listOf(LvGlucose(60, 99, clock.now().epochSecond - 1000))))
+    }
+
+    /** Each glucose record in the uploads: whose sensor and minute. */
+    private fun glucoseRecords() =
+        uploads().flatMap { body ->
+            val glucose =
+                body
+                    .substringAfter(
+                        "\"scheduledContinuousGlucoseEntries\"",
+                    ).substringBefore("\"unscheduledContinuousGlucoseEntries\"")
+            Regex("\"recordNumber\":(-?\\d+)").findAll(glucose).map { it.groupValues[1].toLong() }.toList()
+        }
+
+    @Test
+    fun `a sensor's last values go up after the next one began far from the internet, each once, after a restart too`() =
+        runBlocking {
+            signedInAndOn()
+            measurements = MockResponse().setResponseCode(503)
+            changeOfSensors()
+            uploader.cycle()
+
+            // the process dies: a new uploader has only the stores
+            uploader = newUploader()
+            uploader.load()
+            measurements = null
+            requests.clear()
+            clock.advance(Duration.ofMinutes(20))
+            repeat(3) { uploader.cycle() }
+            val old = LibreViewPayload.histor("3MH000ABCD")
+            val new = LibreViewPayload.histor("3MH000EFGH")
+            assertEquals(listOf(old or 18_730L, old or 18_735L, new or 60L), glucoseRecords())
+            assertEquals("nothing is kept of what LibreView has", LvUnsent(), unsent.data.first())
+        }
+
+    @Test
+    fun `a sensor before this one that LibreView doesn't register holds up nobody, and goes up once it does`() =
+        runBlocking {
+            signedInAndOn()
+            registrationAnswers += """{"status":7,"reason":"no"}"""
+            changeOfSensors()
+            repeat(3) { uploader.cycle() }
+            val old = LibreViewPayload.histor("3MH000ABCD")
+            val new = LibreViewPayload.histor("3MH000EFGH")
+            assertEquals(listOf(new or 60L), glucoseRecords())
+            clock.advance(Duration.ofMinutes(20))
+            uploader.hear(LvReadings("3MH000EFGH", null, listOf(LvGlucose(80, 99, clock.now().epochSecond - 1000))))
+            repeat(3) { uploader.cycle() }
+            assertEquals(listOf(new or 60L, old or 18_730L, old or 18_735L, new or 80L), glucoseRecords())
+            // LibreView's sensor in use is the last one registered: the one that is worn
+            assertEquals(listOf("ABCD", "EFGH", "ABCD", "EFGH"), registered().map { it.takeLast(4) })
+        }
+
+    /** The serials registered, in order. */
+    private fun registered() =
+        requests
+            .filter { it.path == "/api/nisperson" }
+            .map { Regex("3?MH000[A-Z]{4}").find(it.body.clone().readUtf8())?.value.orEmpty() }
 
     // MARK: beside the official app (docs/45, issue #213)
 
@@ -1475,7 +1544,7 @@ class LibreViewUploaderTest {
                 val st = store.data.first()
                 assertFalse(st.handOver)
                 assertFalse(st.otherDevice)
-                assertEquals(clock.now().epochSecond, st.glucoseFrom)
+                assertEquals("what the sensor hadn't told the Libre app yet too", clock.now().epochSecond - LvOwn.TOLD_S, st.glucoseFrom)
                 assertTrue(st.libre3Since > 0)
                 assertTrue(uploader.holdsLibreAppUpload.first())
             } finally {
