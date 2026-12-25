@@ -62,6 +62,10 @@ data class Ends(override val q: Int) : Question
 @Serializable @SerialName("rang")
 data class RangSo(val q: Int, val id: String, val heard: Heard, val why: String? = null) : ToLogic
 
+/** The PC sounds again: nothing in its settings keeps a ring silent any more. */
+@Serializable @SerialName("audible")
+data object Audible : ToLogic
+
 @Serializable
 enum class Heard {
     @SerialName("sukrara") SUKRARA,

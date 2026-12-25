@@ -85,7 +85,8 @@ class LogicProcess(
     fun heard(
         ring: Ring,
         how: Heard = Heard.SUKRARA,
-    ) = send(RangSo(ring.q!!, ring.id, how, why = if (how == Heard.NOBODY) "no_device" else null))
+        why: String = "error",
+    ) = send(RangSo(ring.q!!, ring.id, how, why = if (how == Heard.NOBODY) why else null))
 
     /** The next message that is [which], [s] s at most; those before it are gone. */
     fun await(

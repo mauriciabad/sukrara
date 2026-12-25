@@ -73,7 +73,9 @@ every source the Mac reads, and be woken by it.
       Its file held open by another program, as a virus scanner does (c1f134a41, 2026-12-25): the panel and Home said *Sukrara no puede guardar en este PC*
       after five seconds and stopped by themselves; a site forgotten meanwhile and Sukrara quit with *Salir* seconds later was gone at the next start.
       Ended from outside in that very second it was still there, as nothing could be written: the next start shows it.
-      Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
+      A high for 22 min on a muted PC (2026-12-25, 20:39–21:01): one notification in the list, but 27 banners in its first 13 minutes. Cured: one, and one
+      ring once the PC sounds again (`RingsTest`, `LogicRingsTests`; still to be seen on the PC).
+      Left: another output, the start of a sound over Bluetooth and after ten frozen minutes.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)

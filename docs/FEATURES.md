@@ -953,6 +953,10 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **By day and at night each rings by its own rules**, *like an alarm* included.
 - **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
+- **A silent PC says an alert once**: muted, without speakers, or with Sukrara's notifications or their sound off, each new try would be one
+  more banner, so there is none; the alert stays in the panel and on the taskbar, and its own repeats come as set. Once the PC sounds again (looked at
+  every 10 s) what still holds rings, once, also hours later; an alert of someone followed only while it is news (15 minutes). A sound that failed for
+  another reason is tried again every minute.
 - **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
   ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
   alarm's sound, once, or until it is answered where *No data* rings like an alarm, and *Open Sukrara*. Taken away on *Quit*, before the
@@ -976,7 +980,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
-range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
+range. *Up on a silent PC* → the same, or the PC's sound on again. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
 itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
 back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
 alert is there again, as it was.
