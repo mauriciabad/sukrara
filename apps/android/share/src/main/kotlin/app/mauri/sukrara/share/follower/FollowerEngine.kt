@@ -114,6 +114,10 @@ sealed interface FollowState {
         val pairing: PairingCheck? = null,
         /** What the wearer's phone last said about its source (#265); null = nothing yet. */
         val source: WearerSource? = null,
+        /** The wearer's identity key (hex): the same person's in every follow of theirs; null = a nearby join not confirmed yet. */
+        val identity: String? = null,
+        /** How this phone told them it is called. */
+        val me: Profile? = null,
     ) : FollowState
 }
 
@@ -233,6 +237,11 @@ class FollowerEngine(
     private val _sensor = MutableStateFlow<SensorState>(SensorState.None)
     override val sensor: StateFlow<SensorState> = _sensor.asStateFlow()
 
+    private val _sensorLife = MutableStateFlow<SensorLife?>(null)
+
+    /** The dates of the wearer's sensor, as their phone last said them; null = none known. */
+    val sensorLife: StateFlow<SensorLife?> = _sensorLife.asStateFlow()
+
     private val _status = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = _status.asStateFlow()
 
@@ -348,6 +357,7 @@ class FollowerEngine(
         persistedAt = now()
         latestSettings.value = r.settings
         _sensor.value = sensorState(r)
+        _sensorLife.value = r.sensor
         render()
     }
 
@@ -612,6 +622,22 @@ class FollowerEngine(
             JoinResult.Joined
         }
 
+    /** This phone is called [me] from now on: the wearer is told (PROTOCOL-v2 "Profiles"). False = nobody is followed, or it couldn't be saved. */
+    suspend fun changeMe(me: Profile): Boolean =
+        locked {
+            loadLocked()
+            val r = record ?: return@locked false
+            val identity = r.stream.identity
+            if (r.me == me) return@locked true
+            commit(r.copy(me = me), force = true)
+            // a request that waits is sent again with it at the next connection
+            if (identity != null && r.stream.status == FollowStatus.Active) {
+                send(events.gift(r.stream.follower, identity, Rumor.ProfileUpdate(me), now(), now() + Wire.TTL_REQUEST))
+            }
+            render()
+            true
+        }
+
     private suspend fun canJoin() = locked { canJoinLocked() }
 
     private suspend fun canJoinLocked(): Boolean {
@@ -654,6 +680,7 @@ class FollowerEngine(
                 follower = null
                 setSettings(null)
                 _sensor.value = SensorState.None
+                _sensorLife.value = null
                 _status.value = SourceStatus.NotStarted
                 _state.value = FollowState.NotFollowing
                 setLink(null)
@@ -711,7 +738,10 @@ class FollowerEngine(
 
     // ------------------------------------------------------------------------------------------------ the source
 
-    /** Collected by the hub while the monitoring service runs: connected exactly that long. */
+    /**
+     * Collected by the hub while the monitoring service runs: connected exactly that long. The last to collect has the connection: one
+     * that goes as another came already leaves it alone.
+     */
     override val readings: Flow<List<Reading>> =
         channelFlow {
             locked { connect(this) }
@@ -722,7 +752,7 @@ class FollowerEngine(
                     locked {
                         // what changed since the last save (last heard, alerts seen) survives the stop
                         record?.let { commit(it, force = true) }
-                        disconnect()
+                        if (sink === this@channelFlow) disconnect()
                     }
                 }
             }
@@ -744,6 +774,7 @@ class FollowerEngine(
 
     private suspend fun connect(out: ProducerScope<List<Reading>>) {
         loadLocked()
+        if (sink != null && sink !== out) disconnect()
         sink = out
         val r = record
         if (r == null) {
@@ -1111,6 +1142,7 @@ class FollowerEngine(
             before.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0) !=
                 f.state.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0)
         _sensor.value = sensorState(next)
+        _sensorLife.value = next.sensor
         commit(
             next,
             force =
@@ -1413,6 +1445,8 @@ class FollowerEngine(
                         ?.takeIf { r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested }
                         ?.let { PairingCheck(it.code, it.confirmed) },
                 source = r.status?.let(::wearerSource),
+                identity = r.stream.identity?.hex,
+                me = r.me,
             )
         val update =
             when (r.stream.update) {
