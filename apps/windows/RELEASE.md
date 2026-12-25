@@ -36,7 +36,8 @@ every source the Mac reads, and be woken by it.
         elsewhere (said so), a carer's account with two people, one of them chosen, signed out
   - [x] Medtrum EasyView's pump. In its windows, 2026-12-25, beside Dexcom's glucose: a wrong password, several people, not shown until it is said whose it
         is, somebody else's (never shown), the same person's, away, signed out
-  - [ ] Following a phone nearby, over Bluetooth
+  - [ ] Following a phone nearby, over Bluetooth. 2026-12-26, with the owner's own phone, followed by its invite: connected by itself, and the panel says
+        *Las lecturas llegan por Bluetooth desde su móvil, cerca*. Left: *Pair nearby* in its windows, away and back, and readings with the internet off
   - [x] Juggluco on the home network. In its windows, 2026-12-25: found, its secret asked for and never sent to another phone, another person's phone, gone
         and back, forgotten. The address stayed the old one's after a change: cured
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. CareLink among them: which authority
@@ -178,14 +179,14 @@ every source the Mac reads, and be woken by it.
       Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
       English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other.
       Text at 200 % and *Negro en alto contraste* on that PC (the owner's OK), and back: Home, Treatments, Report, Alerts and one of them, Add treatment, the panel.
-      Cured: cut words in the menu and in settings rows, the unit beside a dose, and dark digits on the black taskbar and graph. Left: Narrator itself, a light
-      contrast theme, a second screen.
+      Cured: cut words in the menu and in settings rows, the unit beside a dose, and dark digits on the black taskbar and graph. Left: Narrator itself, a second
+      screen. 2026-12-26: *Desierto*, a light contrast theme, on Home, the panel and Alerts: all of it legible.
 - [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
       dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
       pump's own dose logged nothing more.
       With a real mouse's moves: the glucose's words, its click, a second one, one elsewhere and Esc; dragged off the taskbar and back; the overview's
-      Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. A film in full screen: it goes, and comes back. Left: a second screen, a
-      taskbar that hides, Explorer ended, another scale, Narrator, contrast, the source's part over the real logic.
+      Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. A film in full screen: it goes, and comes back. 2026-12-26: a taskbar that hides: the glucose goes with it and
+      comes back in its place (it stood on the weather for a moment: cured). Left: a second screen, Explorer ended, another scale, Narrator, contrast, the source's part over the real logic.
 
 ## 5. It is out, and everything says so
 
