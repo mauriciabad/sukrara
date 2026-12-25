@@ -1920,7 +1920,7 @@
     <string name="st_car_look_half_spoken">Todo en la mitad inferior, el resto de la portada se queda como está</string>
     <string name="st_car_look_corner_spoken">Solo tu glucosa y su flecha, casi toda la portada se queda como está</string>
     <string name="st_car_size">Tamaño en la portada</string>
-    <string name="st_car_size_any">Vale para cualquier coche</string>
+    <string name="st_car_size_any">Vale para pantallas anchas</string>
     <string name="st_car_size_any_what">Más pequeña, para no perder nada si la portada se recorta</string>
     <string name="st_car_size_whole">Portada entera</string>
     <string name="st_car_size_whole_what">Más grande, solo si tu coche muestra las portadas enteras y con su color</string>
@@ -1928,6 +1928,7 @@
     <string name="st_car_size_whole_cut">Si se cortan los lados, %1$s\u00A0se\u00A0lee\u00A0%2$s</string>
     <!-- the question before Whole cover -->
     <string name="st_car_size_whole_ask">El diseño antiguo de Android Auto corta los lados de la portada, y %1$s se leería %2$s. Usa Portada entera solo si tu coche muestra las portadas enteras y con su color, no grises detrás del título.</string>
+    <string name="st_car_tall">En una pantalla vertical, la tarjeta del diseño antiguo de Android Auto tiene muy poca altura y tu glucosa no se ve.</string>
     <string name="st_car_needs_whole">Necesita Portada entera</string>
     <!-- a look that waits for the size: "Lower half needs Whole cover. Until then your car shows Mini graph." -->
     <string name="st_car_waits">%1$s necesita Portada entera. Mientras tanto, tu coche muestra %2$s.</string>

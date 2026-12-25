@@ -53,8 +53,7 @@ Or follow someone else's.
 Your glucose, its arrow and a mini graph, on the cover of the song or podcast that plays. If you follow someone, theirs. The title, play,
 pause and next stay the music's.
 
-{/* Its pictures come from docs/58-android-auto.md, "The website's pictures": here <Gallery shots={[['carCard', 246]]} />, after
-    the steps <Gallery pages={['setCar']} />. */}
+<Gallery shots={[['carCard', 246]]} />
 
 <Steps>
 
@@ -62,13 +61,16 @@ pause and next stay the music's.
 2. Tap **Continue** and allow the access on Android's page. Without it, Android doesn't let Sukrara see what plays; for the music, Sukrara
    reads no notification. If Android refuses, because you installed Sukrara from a file, close its message, go back and tap **Notification
    access**: in the App info that opens, tap ⋮ › **Allow restricted settings**. Go back, and Android's page opens again.
-3. Choose its **Look**. Keep **Fits any car**, unless your car shows covers whole and bright: where a car cuts the sides off, 163 would read
+3. Choose its **Look**. Keep **Fits wide screens**, unless your car shows covers whole and bright: where a car cuts the sides off, 163 would read
    63 with **Whole cover**, so Sukrara asks before it uses that. Two of the five looks need it.
 4. In the car, play music or a podcast.
 
 </Steps>
 
+<Gallery pages={['setCar']} />
+
 - It's off until you turn it on: everyone in the car sees that screen.
+- On a tall screen, the card of Android Auto's older design, still the usual one, has too little height to show your glucose.
 - Your glucose and its arrow have the colour of their range, every cover says the time of its reading, and an old one is struck through.
 - Swipe to another card, and your glucose stays one swipe away. Just after you swipe back it may show a reading from a few minutes
   before for a moment, with its time.
@@ -102,7 +104,7 @@ Pages that change how your glucose looks show it at the top, with an example or 
   the same phone, with notification access for Sukrara.
 - To read Dexcom Share: the account of the Dexcom app on the phone with the sensor, and internet on both.
 - To show an Omnipod 5: the Omnipod 5 app on the same phone, with notification access for Sukrara.
-- To show your glucose in the car: Sukrara 0.28 or newer, an up-to-date Android Auto, and notification access for Sukrara.
+- To show your glucose in the car: Sukrara 0.28 or newer, an up-to-date Android Auto on a wide screen, and notification access for Sukrara.
 - Lock screen widget and status bar text: root with LSPosed.
 
 ## Versions

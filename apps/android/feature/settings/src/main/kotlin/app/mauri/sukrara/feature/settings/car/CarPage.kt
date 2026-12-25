@@ -275,6 +275,8 @@ fun CarContent(
             }
         }
         WaitingLook(choices, cover, usable = off == null) { chooseSize(CoverSize.WHOLE) }
+        // of neither size (docs/58), and it counts before the switch is on: never greyed
+        FooterText(stringResource(R.string.st_car_tall))
         GreyedBelow(off) {
             SettingsGroup(title = stringResource(R.string.st_car_look)) { Looks(scene, choices, actions.setLook) }
             SettingsGroup {
@@ -419,8 +421,8 @@ private fun nowText(
 }
 
 /**
- * The cover as a car shows it: cut and dimmed on the older side card (*Fits any car*), or whole. As tall in both, so choosing
- * below never moves the page; one line under it says which of Android Auto's designs that is.
+ * The cover as a car shows it: cut and dimmed on the older side card (*Fits wide screens*), or whole. As tall in both, so
+ * choosing below never moves the page; one line under it says which of Android Auto's designs that is.
  */
 @Composable
 private fun CoverPreview(
@@ -510,7 +512,7 @@ private fun looksPerRow(): Int {
     }
 }
 
-/** *Fits any car* or *Whole cover*, with the look chosen drawn in it. *Whole cover* always says what it does where the cover is cut. */
+/** *Fits wide screens* or *Whole cover*, with the look chosen drawn in it. *Whole cover* always says what a cut does to it. */
 @Composable
 private fun SizeRow(
     size: CoverSize,
@@ -630,7 +632,7 @@ private fun AskAccess(
 
 /**
  * The question before *Whole cover*: on Android Auto's older design, still the usual one, the cover loses its sides and the
- * glucose its first digit, and what is left looks like a value. *Cancel* leaves *Fits any car*.
+ * glucose its first digit, and what is left looks like a value. *Cancel* leaves *Fits wide screens*.
  */
 @Composable
 private fun AskWhole(

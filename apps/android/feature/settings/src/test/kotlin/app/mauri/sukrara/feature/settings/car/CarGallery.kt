@@ -46,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Settings › Android Auto whole, in every state, for a person to look at. Nothing is committed (build/outputs/roborazzi/car). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h2900dp-xhdpi", shadows = [RoundMask::class])
+@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h3100dp-xhdpi", shadows = [RoundMask::class])
 class CarGallery {
     @get:Rule val compose = createComposeRule()
 
@@ -85,7 +85,7 @@ class CarGallery {
     @Test fun englishDark() = all("en-dark", true, pages = setOf("on-pump", "whole", "no-access"))
 
     @Test
-    @Config(qualifiers = "es-rES-w411dp-h2900dp-xhdpi")
+    @Config(qualifiers = "es-rES-w411dp-h3100dp-xhdpi")
     fun spanish() = all("es-dark", true)
 
     @Test
@@ -165,7 +165,7 @@ class CarGallery {
         dialog("whole-en-mmol", CarScenes.ON.copy(config = GraphConfig(unit = GlucoseUnit.MMOL)), R.string.st_car_size_whole)
 
     @Test
-    @Config(qualifiers = "es-rES-w411dp-h2900dp-xhdpi")
+    @Config(qualifiers = "es-rES-w411dp-h3100dp-xhdpi")
     fun metricsSpanish() = dialog("metrics-es", CarScenes.ON, R.string.st_shown)
 
     private companion object {

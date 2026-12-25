@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The goldens of Settings › Android Auto (#366): a pen user's, a pump user's with the whole cover, and a look that waits. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h2900dp-xhdpi")
+@Config(sdk = [36], qualifiers = "en-rGB-w411dp-h3100dp-xhdpi")
 class CarPageGoldenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -61,7 +61,7 @@ class CarPageGoldenTest {
     @Test fun whole() = shot("whole", dark = true)
 
     @Test
-    @Config(qualifiers = "es-rES-w411dp-h2900dp-xhdpi")
+    @Config(qualifiers = "es-rES-w411dp-h3100dp-xhdpi")
     fun waits() = shot("waits")
 }
 

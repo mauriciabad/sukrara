@@ -39,8 +39,9 @@ Each has a rule here and a check in [Before it ships](#before-it-ships).
 something changes the row and the texts it names.
 
 How it is known: **code** = the file that does it, held by a test · **seen** = on the emulator (Android 16, Android Auto 18.2.664664, the test
-head unit "wide", a test player, made-up glucose) on 24 December 2026 · **reported** = by others · **not proven** = nobody has looked. **→ 7** =
-check 7 of [Before it ships](#before-it-ships) answers it in the coming emulator round, **→ car** = only [QA Q40](QA.md#q40-android-auto-in-a-real-car).
+head unit, "wide" where nothing else is said, a test player, made-up glucose) on 24 and 25 December 2026 · **reported** = by others · **not proven**,
+**not tested** = nobody has looked. **→ 7** = check 7 of [Before it ships](#before-it-ships) would answer it, **→ car** = only
+[QA Q40](QA.md#q40-android-auto-in-a-real-car).
 
 Where it is said: **W** the website's Android page (en, es) · **T** its Features tile · **P** the privacy policy · **R** README · **F**
 FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto itself. "–" = nowhere, on purpose or because nobody needs it.
@@ -63,9 +64,10 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 
 | Fact | How it is known | Said in |
 |---|---|---|
-| Android Auto's card on the car's centre screen | seen at 1280 × 720, by day. Small, portrait and very wide screens, the night: **not proven → 8** | W R F C |
+| Android Auto's card on a wide centre screen, large (1280 × 720) or small (800 × 480): number, arrow and time whole, nothing over them. On the small one the title lies over the graph's lower part | seen, 25 December: small with 172 and 45, by day; large by day and by night, when only the map changes. Very wide screens: **not tested → 8** | W R F C |
+| **On a tall screen (720 × 1280) no number can be seen.** The older design's card is a low, wide strip there: it shows only the middle of the cover (the time, half cut, a piece of the graph and of the rings) with the title over it | seen, 25 December, with 172 and with 45, in *Fits wide screens*; *Whole cover* and the other looks there: **not tested** · the new design there: **not proven** | W T R F C S |
 | **Behind the wheel**, and wherever the car draws by itself: the song's own cover (a dark picture without one), never the glucose | code `CarFacts.way`, `CarDecisionsTest` · seen twice, by the size of what the head unit is sent · a real car: **not proven → car** | W R F P C |
-| Android Auto's older design cuts the cover's sides, greys it and writes over its lower part; *Fits any car* stays whole there | seen | W F S |
+| Android Auto's older design cuts the cover's sides, greys it and writes over its lower part; *Fits wide screens* stays whole there, but on a tall screen | seen | W F S |
 | Its new design shows covers whole and bright | reported. Which of the two pictures it takes: **not proven** | W F S |
 | No full player: a tap on the card opens Sukrara on the phone | seen | F |
 | **Any real car** | **not proven → car.** "Nobody has tried it in a real car yet" stays until somebody has | W T R F C |
@@ -89,10 +91,10 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 
 | Fact | How it is known | Said in |
 |---|---|---|
-| Five looks: *Mini graph* (recommended), *Big number*, *Graph*, *Lower half*, *Corner*. The last two need *Whole cover* | code `CoverLook`, `wholeOnly`, the goldens `cover-looks` · on the car's screen only *Mini graph* was seen; the others **→ 8** | W R F S |
-| *Fits any car* is the default. *Whole cover* is larger, asks first, and says why: with the sides cut, 163 reads 63 | code `CarPage.chooseSize`, `CarPageTest` · 124 read 24 in the lab | W F S |
+| Five looks: *Mini graph* (recommended), *Big number*, *Graph*, *Lower half*, *Corner*. The last two need *Whole cover* | code `CoverLook`, `wholeOnly`, the goldens `cover-looks` · on the car's screen only *Mini graph* was seen; the others **not tested → 8** | W R F S |
+| *Fits wide screens* is the default. *Whole cover* is larger, asks first, and says why: with the sides cut, 163 reads 63 | code `CarPage.chooseSize`, `CarPageTest` · 124 read 24 in the lab | W F S |
 | Nothing else turns *Whole cover* on: no look, no search, no settings file | code `CarSettings.FROM_FILE` | F |
-| The number and its arrow have the range's colour, in both sizes; so do the play button and the progress line. On the side card the reds, the orange and the magenta are lighter | code `CoverFace`, `GlucoseCover.accent` · seen in range (green). A low, a high and very high: **→ 8** | W R F |
+| The number and its arrow have the range's colour, in both sizes; so do the play button and the progress line. On the side card the reds, the orange and the magenta are lighter | code `CoverFace`, `GlucoseCover.accent` · seen in range (green, and yellow-green at 172) and very low (45, red, whole). A high and very high: **not tested → 8** | W R F |
 | The time of the reading is on every cover; axis labels only with *Whole cover* | code `GlucoseCover`, `CarChoices.cover` · the time seen | W F S |
 | *Metrics shown*: as in the app, none, one or two. *Lower half* has room for one, *Corner* for none | code `CoverLook.metrics` · two seen | F S |
 | Left out, because it can't be read or acted on while driving: treatments, lines, the range in words, the sensor's time, the insulin rate | code `GlucoseCover.style` | F |
@@ -101,7 +103,7 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 
 | Fact | How it is known | Said in |
 |---|---|---|
-| The title, the artist, play, pause, next and previous are the music's, on the card and on the wheel | code `SessionWatch.send` · seen, 100 of 100 presses. During a new song 5 of 5; after another app has started only one press: **→ 4, 10** | W R F C |
+| The title, the artist, play, pause, next and previous are the music's, on the card and on the wheel | code `SessionWatch.send` · seen, 100 of 100 presses, and 3 of 3 after each way a card ended. During a new song 5 of 5; after another app has started only one press: **→ 4, 10** | W R F C |
 | Forward, back and the position too | code · **not proven**: nobody pressed them | F |
 | Browsing, searching, the queue and voice stay in the music app, in the car's app list | code `Play.FORWARDED` · voice **not proven → 10** | W R F S |
 | Only some of the music app's own buttons pass: from apps on Android's media3. Spotify's like doesn't | code `MusicButtons` · Spotify itself **not proven → 10** | W F |
@@ -113,22 +115,24 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 |---|---|---|
 | Swiped to another card, that one stays in front, and the glucose is one swipe away. Music that starts brings it back | seen for a minute or two · another app's player or a call may bring the glucose to the front sooner: **→ 13** | W F |
 | Back at the card, a reading from up to 5 minutes before may stand there for a moment, with its time | seen: gone before the card stood still on a quiet phone, 2 of 2; on a very busy one after about 4 s and after 8 s, once each | W F |
-| Once the reading that the car still holds is struck everywhere, at 5 minutes (a 5-minute source: its own step), the card is replaced, and that number is gone 15 to 20 s later | code `valueOldAt`, `CarController.timeHeld`, `CarControllerTest` with a stand-in car · the replacing was seen with a shorter time, 2 of 2 · **with this time not proven → 13** | F |
+| Once the reading that the car still holds is struck everywhere, at 5 minutes (a 5-minute source: its own step), the card is replaced, and that number is gone 15 to 20 s later | code `valueOldAt`, `CarController.timeHeld`, `CarControllerTest` · seen, 25 December, once on a quiet phone and once on a very busy one: nothing moved for 5 minutes; our card ended 5:14 and 5:16 after that reading, a card of our own came 5:24 and 5:25 after it, a new one each time, never the old one taken over. Swiped back on the quiet one: the current value from the first picture on. On the busy one that swipe was **not measured** · a second absence, the music paused meanwhile, other screens in front than *For you*: **not tested → 13** | F |
 | Another person's or source's number goes 10 s after the change, also when the song's own cover is up at that moment | code, `CarControllerTest` | F |
-| At that moment Android Auto goes from its page *For you* to the music's own card, by itself | seen, 2 of 2 · that nothing moves a second time: **→ 13** | F |
-| A call has the screen; afterwards the card is there again, after a long one perhaps a swipe away | code · **not proven → 13** | F |
+| At that moment Android Auto goes from its page *For you* to the music's own card, by itself, once | seen, 4 of 4; with the 5 minutes nothing moved a second time, 2 of 2 | F |
+| A call has the screen; afterwards the card is there again, after a long one perhaps a swipe away | code · **not tested → 13** | F |
 | Another music app that starts takes over the card | seen once. The first one again, the second one closed: **→ 10** | F |
 | If that app is another glucose app with a silent player, the card has two values: Sukrara's on the cover, theirs as the title | seen, 7:01 PM. Whether such an app counts as music is open ([Open points](#open-points)) | – |
-| The switch off: the song's own cover and then the music's own card, within a few seconds | code `CardLife.close`: the card ends 2 s after the car has opened that cover, 10 s at the latest · seen once with 2 s flat, on a busy phone: the cover opened at 1.6 s, the glucose still there at 6.6 s, gone at 15.6 s · **→ 5** | F |
-| Off and on again before the card has ended, it goes on, with its buttons; after that the next one waits 10 s | code `CardLife` · the first seen three times (every press obeyed), the second **→ 13** | F |
+| The switch off: the music's own card, within 3 s | code `CardLife.close`: the card ends 2 s after the car has opened the song's own cover, 10 s at the latest · seen, 25 December, once each: on a quiet phone no glucose from 0.6 s on, the music's own card at 0.8 s; on a very busy one the glucose stood until 2.8 s | F |
+| Off and on again before the card has ended, it goes on, with its buttons; after that the next one waits 10 s | code `CardLife` · seen, 25 December, once each, a new reading in between: on after 0.4 s and after 1.7 s, the same card with the new number about a second later; on after 5 s, a new card 7.7 s later. The old number was never seen, every press obeyed | F |
+| The cable out: the music pauses, our session is gone within 10 s, and the headphones' *play* starts the music. In again: the glucose is in front | seen, 25 December, once | F |
 
 ### Old readings
 
 | Fact | How it is known | Said in |
 |---|---|---|
-| Struck through and grey once it is old, *no readings since* from 20 minutes, as everywhere | code `nextCardChangeAt`, the freshness steps' tests · on the car's screen seen at 5 minutes, once, and with each new song until 11; 20 minutes: **→ 7** | W F |
+| Struck through and grey once it is old, *no readings since* from 20 minutes, as everywhere | code `nextCardChangeAt`, the freshness steps' tests · on the car's screen seen at 5 minutes, once, and with each new song until 11; 20 minutes: **not tested → 7** | W F |
 | A new cover that can't be drawn within 30 s closes the card | code `PictureAge`, `CarControllerTest` | F |
-| If Sukrara stops, or its access is taken away, the music's own card is back | Access: seen once, the music's card at 2.6 s and the wheel not tried · Sukrara stopped: Android's source, **→ 5** | F |
+| If the access is taken away, or Sukrara is ended, the music's own card is back | seen, 25 December, once each, every press obeyed. Access: the glucose still there at 2.5 s, the song's own cover at 4.5 s, an empty card at 8.6 s, the music's own at 15.5 s. Process ended: no glucose at 1.6 s, the music's own card at 4.6 s, ours again with the current value at 8.6 s, by itself. A crash, *Force stop* and monitoring stopped: **not tested → 5** | F |
+| **The access given back during the same drive: our card stays away.** The switch off and on brings it back, or a restart of Sukrara | seen, 25 December, 2 of 2, for up to 130 s ([Open points](#open-points)) | F |
 
 ### Alerts
 
@@ -138,17 +142,18 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 | No button, key or tap in the car answers an alert; the phone does | code `OpenedByPersonActivity`, [SPEC §4](../contracts/alerts/SPEC.md), `OpenedByPersonTest`, `CarModuleTest` · on 25 December, 1:22 AM, a tap did stop a *Very low* ([the cure](#a-tap-on-the-card-and-an-alert)): **→ 9, 11 with it** | W F |
 | From 0.27.0 on an alert sounds in the car from the **phone's own speaker**, some seconds later where Android Auto silenced it (#372) | code `RingProof` · read in Android's logs with a real Android Auto on an emulator; nobody heard it · **whether it is heard in a car: not proven → car. No text promises the car's speakers** | W R, the change file of 0.27.0 |
 | Do Not Disturb has to allow alarms. Where only reminders get through, an alert at most vibrates | code `PhoneSound`, `DndRingTest` · read in the same logs, 7:05 to 7:33 PM | W, the change file of 0.27.0 |
-| The music stops for an alarm and comes back, and the glucose with it | with the music's own card in those logs; with ours on it **→ 9, 11** | – |
+| The music stops for an alarm and comes back, and the glucose with it | seen, 25 December, once: the alarm sounded to its end, 4.5 s; the music went on by itself within 4 s, the same card in front all the time, with 45 in red 1 s after the sound | – |
+| *Play / pause* on the wheel as the alarm sounds, then *next* on the card: the music obeys both, the alarm sounds on | seen, 25 December, once | – |
 
 ### *Sukrara's card*
 
 | Fact | How it is known | Said in |
 |---|---|---|
 | A card of its own when no music app is open. **Off by default** | code `car.ownCard` | W R F C S |
-| One swipe away: it never says that it plays, so it doesn't come to the front, and stays once it was swiped to | code `Play.OWN` · seen with the lab's session, not with this one: **→ 6** | W F |
-| Its cost: after an alert, the headphones' *play* may start nothing until the music app is opened | Android's source · **→ 12**, which also decides the default | W F S |
+| One swipe away: it never says that it plays, so it doesn't come to the front, and stays once it was swiped to | code `Play.OWN` · seen with the lab's session; this one **not tested → 6** | W F |
+| Its cost: after an alert, the headphones' *play* may start nothing until the music app is opened | Android's source · without this card the music did start, seen 25 December, once with the music app running and once with it closed; with it, and after a restart of the phone: **not tested → 12**, which also decides the default | W F S |
 | It waits until music has played from an app that headphones can start | code `SessionWatch.wakes` · **→ 6** | F S |
-| *Play* on it starts the last music app | code · **not proven → 6** | F, as not proven |
+| *Play* on it starts the last music app | code · **not tested → 6** | F, as not proven |
 
 ### Widgets, battery, privacy
 
@@ -171,32 +176,33 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
   so, which Google doesn't count as sharing ([its rule](https://support.google.com/googleplay/android-developer/answer/10787469) [P], our reading).
   How Google sees a media session that isn't declared: **not proven**.
 
-### What the coming emulator round must answer
+### What the emulator has answered, and what it hasn't
 
-| Question | Check | If the answer is no |
-|---|---|---|
-| After 6 minutes at *For you*, also on a busy phone: never `Replaced items` with ours, no struck number, one move of the screen at most, none by the new card? And do the car's own screen, the app list or the music app's page keep covers from being opened? | 13, before everything else | Without the replacing (`CarFacts.replaces`): then an old number can stand there for the moment of the swipe. W "Just after you swipe back…", F *Swiped to another card* and *States and exits*, QA Q40 |
-| Does a value that gets old say so on the car's screen, at 5 and at 20 minutes? | 7 | No release before it does |
-| Does anything else bring our card to the front: another app's player that starts or ends, a car that connects while the music is paused? | 13 | "stays in front", "once" and *Starts driving* in F and here say what was seen |
-| Two real music apps and a podcast app, one after the other and back: does the card follow, does every press reach the right one, which of their buttons are missing, which covers are dark? | 10, 4 | W and F "Some of the music app's own buttons…", "whatever plays" |
-| Our own alarm with the glucose on the card: does it ring on through next, pause and a tap, does the music come back with the glucose, and does the headphones' *play* find the music app? | 9, 11, 12 | No release before the first two are cured; the last decides *Sukrara's card* |
-| Small, portrait and very wide screens, the night, the colours of a low and a high: is *Fits any car* whole and readable in each? | 8 | The shape (`CoverShape`), W step 3 and S "nothing is lost where the cover is cut" |
-| Switch, access, cable, Sukrara ended: is the music's own card back, does it obey, is no glucose left? | 5 | No release before it is so |
-| *Sukrara's card*: one swipe away, does it stay, what does *play* on it start? | 6 | It is off by default. If it harms the music's keys, its switch goes, with its sentences in W, R, F and C |
+After the round of 25 December. *Open* = not tested.
+
+| Question | Check | Answered | Open, and what depends on it |
+|---|---|---|---|
+| More than 5 minutes at *For you*: never an old card taken over, no struck number, one move of the screen? | 13 | Yes, on a quiet and on a very busy phone | The swipe back on the busy one; a second absence; whether the car's own screen, the app list or the music app's page keep covers from being opened. F *Swiped to another card*, QA Q40 |
+| Does a value that gets old say so on the car's screen? | 7 | At 5 minutes, yes | At 20 minutes |
+| Does anything else bring our card to the front: another app's player that starts or ends, a car that connects while the music is paused? | 13 | – | All of it. "Stays in front", "once" and *Starts driving* in F and here |
+| Two real music apps and a podcast app, one after the other and back: does the card follow, does every press reach the right one, which of their buttons are missing, which covers are dark? | 10, 4 | – | All of it. W and F "Some of the music app's own buttons…", "whatever plays" |
+| Our own alarm with the glucose on the card: does it ring on, does the music come back with the glucose, does the headphones' *play* find the music app? | 9, 11, 12 | Yes through *play / pause* and *next*; yes; yes. **A tap stopped it** ([the cure](#a-tap-on-the-card-and-an-alert)) | The tap with its cure; the headphones with *Sukrara's card* on |
+| Is *Fits wide screens* whole and readable on every screen, by night, in each colour? | 8 | Wide and small: yes. Night: yes. Very low: yes. **Tall: no** | Very wide screens, a high's colours, the other looks. The shape (`CoverShape`), W step 3 and S "nothing is lost where the cover is cut" |
+| Switch, access, cable, Sukrara ended: is the music's own card back, does it obey, is no glucose left? | 5 | Yes, all four | A crash, *Force stop*, monitoring stopped |
+| *Sukrara's card*: one swipe away, does it stay, what does *play* on it start? | 6 | – | All of it. It is off by default. If it harms the music's keys, its switch goes, with its sentences in W, R, F and C |
 
 ### The website's pictures
 
-They come from the emulator round (`web.py`), with made-up glucose and the test player's drawn covers. WebP by `tools/img/webp.py`, 300 KB each at
-most. **Only the card is cut out:** the map beside it is Google's. Then the names below go into `website/src/lib/screens.ts` (the page into
-`settings-screens.ts` and the gallery's *Everything else*), and the comments in `android.mdx` and `es/android.mdx` turn into the two lines they name.
+Made-up glucose, and the test player's drawn cover. **Only the card is cut out:** the map beside it is Google's. To draw them again: `web.py` of the
+emulator round, and `CarGallery` in a test run of `:feature:settings`. Then WebP by `tools/img/webp.py`, 300 KB each at most.
 
-| Name | File in `website/src/assets/` | Size | From | Alt text |
+| Name | File in `website/src/assets/` | Size | From | Where |
 |---|---|---|---|---|
-| `carCard` | `car/{en,es}/card-{light,dark}.webp`: day, night | 410 × 700, the head unit's own at 1280 × 720 (x 860, y 10), shown 246 wide; sharper: 1920 × 1080 at 240 dpi, 615 × 1050 | `web-card-{en,es}-{day,night}.png` | Android Auto's music card: … mg/dL with its arrow, the time and a mini graph on the song's cover; below, the song's title, pause, previous and next. · La tarjeta de música de Android Auto: … mg/dL con su flecha, la hora y una minigráfica en la portada de la canción; debajo, el título, pausa, anterior y siguiente. *(… = the picture's value)* |
-| `setCar` | `settings/{en,es}/android-auto.webp`: English light, Spanish dark | 822 wide, whole, the empty foot cut | the gallery's `car-on-en-light.png`, `car-on-es-dark.png` (`CarGallery`), no emulator needed | Page name *Android Auto*. Glucose in the car on, with its access, the cover as the car draws it, its size, the five looks and Sukrara's card, off. · Glucosa en el coche activada, con su acceso, la portada como la dibuja el coche, su tamaño, los cinco aspectos y la Tarjeta de Sukrara, desactivada. |
+| `carCard` | `car/{en,es}/card-{light,dark}.webp`: day, night | 410 × 700, the head unit's own at 1280 × 720 (x 860, y 10), cut along the card's round corners, shown 246 wide; sharper: 1920 × 1080 at 240 dpi, 615 × 1050 | the round of 25 December | `/android/#android-auto`, the Features tile |
+| `setCar` | `settings/{en,es}/android-auto.webp`: English light, Spanish dark | 822 wide, whole, the empty foot cut | the gallery's `car-on-en-light.png`, `car-on-es-dark.png` | `/android/#android-auto`, the gallery's *Everything else* |
 
-The five looks need no picture of their own: `setCar` shows them. The Features tile takes `shot="carCard"`; a tile with a picture is a button, so
-its link *How to set it up* goes then.
+Names and alt texts are in `website/src/lib/screens.ts` and `settings-screens.ts`; the values in `carCard`'s are the picture's. The five looks need no
+picture of their own: `setCar` shows them.
 
 ## What the bench showed
 
@@ -484,9 +490,10 @@ Android Auto*, and still opens.
 | Access | **Notification access** · To show the song and use its buttons. For the music, Sukrara reads no notification | **Acceso a las notificaciones** · Para mostrar la canción y usar sus botones. Para la música, Sukrara no lee ninguna notificación | | Under the switch. Given: *Allowed* · *Permitido*. From a file: the way past Android's refusal, below. While MiniMed Mobile or Omnipod 5 is read, one line more: *Your glucose from MiniMed Mobile needs it too* · *Tu glucosa de MiniMed Mobile también lo necesita* |
 | Now | **In the car now** · *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play music to see your glucose*; only *Connected* while the switch or the access is what's missing, and for the seconds until a next card may begin | **Ahora en el coche** · *Android Auto no está conectado*, *En la portada de Spotify*, *Tarjeta de Sukrara*, *Conectado. Pon música para ver tu glucosa*; *Conectado* | | |
 | Preview | The cover with this page's choices, *Example* and *Yours* | | example | |
-| Size | **Size on the cover** | **Tamaño en la portada** | fits any car | |
-| · any | *Fits any car* · Smaller, so nothing is lost where the cover is cut | *Vale para cualquier coche* · Más pequeña, para no perder nada si la portada se recorta | | |
+| Size | **Size on the cover** | **Tamaño en la portada** | fits wide screens | |
+| · any | *Fits wide screens* · Smaller, so nothing is lost where the cover is cut | *Vale para pantallas anchas* · Más pequeña, para no perder nada si la portada se recorta | | |
 | · whole | *Whole cover* · Larger, only if your car shows covers whole and bright. Where the sides are cut, 163 reads 63 | *Portada entera* · Más grande, solo si tu coche muestra las portadas enteras y con su color. Si se cortan los lados, 163 se lee 63 | | Asks first, below |
+| Under the sizes, never greyed | On a tall screen, the card of Android Auto's older design has too little height to show your glucose. | En una pantalla vertical, la tarjeta del diseño antiguo de Android Auto tiene muy poca altura y tu glucosa no se ve. | | |
 | **Look** · **Aspecto** | *Mini graph* (Recommended), *Big number*, *Graph*, *Lower half*, *Corner* | *Minigráfica* (Recomendado), *Número grande*, *Gráfica*, *Mitad inferior*, *Esquina* | mini graph | *Lower half*, *Corner*: *Needs Whole cover* · *Necesita Portada entera* |
 | Labels | **Axis labels** · Your range and how long ago | **Etiquetas de los ejes** · Tu rango y hace cuánto | off | Other looks: *Only on Mini graph* · *Solo en Minigráfica*. Then *Needs Whole cover*. *Graph*, whole: *Graph always has them* · *Gráfica siempre las tiene* |
 | Metrics | **Metrics shown** (`st_shown`): Same as the app, None, Only 1, Up to 2 | Its existing words | same as the app, two at most | Corner: *No room in the corner* · *No cabe en la esquina* |
@@ -510,27 +517,29 @@ Android Auto*, and still opens.
   at 3 % of the width, so its first digit is gone: 124 read 24 on the bench [B]. It looks current and has its colour. Which
   design a phone has can't be read, so the person says it, knowing that: "Android Auto's older design cuts the sides of the
   cover, and 163 would read 63. Use Whole cover only if your car shows covers whole and bright, not grey behind the title."
-  (16.3 and 6.3 in mmol/L) · *Use Whole cover* / *Cancel*, which keeps *Fits any car*. Its row says the same before and
+  (16.3 and 6.3 in mmol/L) · *Use Whole cover* / *Cancel*, which keeps *Fits wide screens*. Its row says the same before and
   after. **No other way leads there:** the row and the notice's *Use Whole cover* go through that one question (`CarPage`'s
   `chooseSize`), a look that needs it is greyed and never turns it on, a result of the search only opens the page, and a
   settings file can't bring it (`CarSettings.FROM_FILE`): this phone keeps its size and the import counts one setting that
   couldn't be used. Considered: leaving *Whole cover* and what needs it out until the new design has reached most people;
-  its number in the middle, safe in every car but no larger.
+  its number in the middle, safe on every wide screen but no larger.
+- **Named for what is true** (25 December): the size was called *Fits any car* until a tall screen showed no number at all. *Whole cover* has its
+  number at the top too [E: not tried there], so the sentence about it stands under both sizes and belongs to neither. "Tall" is said in Spanish as *vertical*.
 - **From a file**, Android refuses the access once and only then App info offers *Allow restricted settings*
   ([docs/51](51-minimed-source.md), measured), so App info can't come first. The dialog and the row say that it will be
   refused, and name the button of this phone's dialog (*Close*; *OK* on Android 13 and 14, `RefusalTexts`). Back from there without the access nobody can tell Sukrara
   whether Android refused it or the person only looked (docs/51), and App info has the item only after a refusal. So the row says what is true either
   way: "Off. Tap to open App info: if Android refused it, ⋮ › Allow restricted settings is there. When you come back, Android's page opens again".
   Whoever had the access and turned it off there reads *Off*, and the tap opens Android's page.
-- **A look that needs the whole cover** (*Lower half*, *Corner*): on any car's cover the drawing would have to move it to the
-  top, against its name. So with *Fits any car* it can't be chosen. Chosen before, it stays ticked and stored, the car shows
+- **A look that needs the whole cover** (*Lower half*, *Corner*): on the older design's card the drawing would have to move it to
+  the top, against its name. So with *Fits wide screens* it can't be chosen. Chosen before, it stays ticked and stored, the car shows
   *Mini graph* (`CarChoices.cover`), and a notice under the size says so: "Lower half needs Whole cover. Until then your car
   shows Mini graph." · *Use Whole cover*, which asks. The size stands above the looks, since it decides which have room.
 - **Reused, never asked again:** which metrics and their order, ranges, unit, the arrow, *Time shown* (for *Graph*), the
   pump.
 - **Not asked, on purpose:** the car or its screen (it can't be detected, and people don't know it), how dark the cover gets,
   day or night, when to redraw.
-- **Preview:** `ExampleCard.cover(…)` on a drawn example cover, the same call as the car's. *Fits any car* is shown as the
+- **Preview:** `ExampleCard.cover(…)` on a drawn example cover, the same call as the car's. *Fits wide screens* is shown as the
   older side card shows it: cut, under its measured veil, bars for the title and the buttons over it. *Whole cover* square. One
   line under it says whose picture it is: Android Auto's older design, or its new one.
 - **Home's tip** (`BannerKind.AndroidAuto`, last): *Glucose in your car* · *La glucosa en tu coche*; "On your music's cover,
@@ -566,11 +575,12 @@ For docs/FEATURES.md, with the engine and the page:
 | The access turned off | The switch's line and the access row, *Off*. With MiniMed Mobile the glucose stops too, which the row says before and after | The row |
 | Off and on, and the last card has just ended | *In the car now*: *Connected* | By itself, within 10 s |
 | A look that waits for *Whole cover* | A notice under the size; the preview | *Use Whole cover*, which asks; another look |
-| The question before *Whole cover* | A dialog | *Cancel*: *Fits any car* stays; *Use Whole cover*, and *Fits any car* again |
+| The question before *Whole cover* | A dialog | *Cancel*: *Fits wide screens* stays; *Use Whole cover*, and *Fits wide screens* again |
 | On, no car | The page and its preview | Connect; the switch |
 | On the music's cover | The car's card | Swipe to another card; the music app; the switch |
 | *Sukrara's card* | The car, one swipe away | Its switch; music that starts |
 | *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: it shows after music from an app that headphones can start" | Such music; its switch. An app without a media button receiver that others may name doesn't end it |
+| On a tall screen: the card, and no number on it | The sentence under the sizes | None in Sukrara; the phone, and the switch |
 | Value late, old, gone; sensor warming up, ended | On the cover, with the time | A new reading; the phone |
 | A music app that never shows the glucose (it casts, or has no title) | Its own card | None of ours; nothing is lost |
 | The card swiped away | The car's other cards | Swipe back; music that starts, unless ours was replaced meanwhile; the switch |
@@ -646,7 +656,7 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
   music app that says no title for a while keeps its card as long as it plays;
   *play* without music goes nowhere in a call, or when Android won't say who has the keys; the music app's own buttons are passed on only
   from apps on media3, which say what a button's picture means (Spotify's aren't).
-- **Two pictures:** the address gets `CoverShape.CROPPED` for *Fits any car* and `WHOLE` for *Whole cover*; the bitmap the
+- **Two pictures:** the address gets `CoverShape.CROPPED` for *Fits wide screens* and `WHOLE` for *Whole cover*; the bitmap the
   song's cover, or `WHOLE` after a passed check. `TALL`, by address, replaces `CROPPED` once the bench has shown that the
   card takes it. One constant each (`PictureWay`, the shape), no setting.
 - **Lighter colours in `CROPPED` and `TALL`:** under the veil the app's own very low has a contrast of 1.4 [E], so the reds, the
@@ -701,11 +711,12 @@ On the emulator, in this order. **1 decides the rest.**
    obeyed. After an app change only one press was tried. Off and on needs doing again, once within the goodbye and once after it: check 13.)*
 5. Switch off, quiet and with 16 loops; take the access away; kill Sukrara while music plays; pull the cable. Is the music's card back, do its keys
    work, is there no glucose anywhere, and after how long? In the log: the session ends 2 s after the song's own cover is *opened*, 10 s at most.
-   *Next* on our card in the first second after the switch: the music obeys.
+   *Next* on our card in the first second after the switch: the music obeys. *(25 December: passed for these four.)*
 6. No music at connecting; *play* on *Sukrara's card*; Android Auto's *Start music automatically* when ours was the last
    card.
 7. Readings stopped: 5 and 20 minutes later the card says so. *(24 December: struck at 5 minutes, and with each song until 11. Not 20.)*
-8. `CROPPED`, `TALL` and `WHOLE` on small, wide and tall screens; look B in each, by day and at night, in a low's and a high's colour.
+8. `CROPPED`, `TALL` and `WHOLE` on small, wide and tall screens; look B in each, by day and at night, in a low's and a high's colour. *(25 December:
+   `CROPPED` passed on wide and small screens and by night, and failed on a tall one.)*
 9. A very low rings while the music plays: next, pause, a tap on the card, with Sukrara open on the phone, behind another app, closed, and its
    process ended (`am kill`). It rings on, *Recent activity* has no *answered*, and the followers are told after 5 minutes. Then one touch in
    Sukrara: it stops. Again, a tap on the alert's notification on the phone: it stops at once. Out of the car for a minute: the icon stops
@@ -714,13 +725,13 @@ On the emulator, in this order. **1 decides the rest.**
     card. As a glucose app it brings a second value, [Open points](#open-points).)*
 11. *Play / pause* pressed once, right after Sukrara's own alarm sound: the music reacts, the alarm neither stops nor counts as
     answered. Android 16 may give the next media key to the app whose player was heard last, which is Sukrara then. Our card
-    passes it to the music it remembers.
+    passes it to the music it remembers. *(25 December: passed, once.)*
 12. **The headphones' *play* after an alarm.** Music paused, an own alarm, the car disconnected, then *play* on a headset
     (`adb shell input keyevent KEYCODE_MEDIA_PLAY`): the music app starts. The same without music and with *Sukrara's card* on; then both after a
     restart of the phone. `adb shell settings get secure media_button_receiver` and `dumpsys media_session` ("Last MediaButtonReceiver") before
-    and after each. What passes decides the default of *Sukrara's card*.
+    and after each. What passes decides the default of *Sukrara's card*. *(25 December: the music starts, with *Sukrara's card* off.)*
 13. **Swiped away** ([the rule](#a-card-that-was-swiped-away)). Swipe from ours to *For you*, readings a minute apart:
-    - 6 minutes there: *card holds an old number* 311 s after the reading that ours showed; then in `adb logcat -s Gh.ComposeMediaSwitcher` *Item
+    - *(25 December: passed, quiet and with 16 loops; the swipe back only quiet.)* 6 minutes there: *card holds an old number* 311 s after the reading that ours showed; then in `adb logcat -s Gh.ComposeMediaSwitcher` *Item
       removed after timeout*, **`Added new items`** with `app.mauri.sukrara`, never `Replaced items`; one *nowPlaying session changed*, to the music's
       own card; **none after ours says "playing" again**, 3 s after it was added. Swiped back: the current number, *pause* on the button.
     - To *For you* again for 6 minutes: replaced again, and nothing moves.
@@ -783,7 +794,13 @@ taken back [B]).
 
 ## Open points
 
-- **[U] The replacing with its time of 5 minutes** (check 13), also on a slow phone and after a call, and who gets the wheel's keys as the old
+- **Tall screens** [B]: in the older design the card is a low strip that shows the middle of the cover, with the title over its left part, so no
+  number is seen there. Android Auto doesn't tell an app the screen's shape, so Sukrara can't choose another drawing by itself. **For later:** a third
+  size that the person chooses, *Fits tall screens*, with only the number and its arrow in the part of the strip that the title leaves free. First
+  measure that part with the lab's grid, with a long title too.
+- **The access given back during the same drive** [B, 2 of 2]: our card doesn't come back until the switch goes off and on, or Sukrara starts again.
+  To cure in `:car`.
+- **[U] After a card was replaced** (check 13): the swipe back on a slow phone, a second absence, a call, and who gets the wheel's keys as the old
   session ends and in the 10 s without one.
 - **[U] What else brings our card to the front** after a replacement, or leaves it behind when a car connects with the music paused (check 13).
   What stands there is current either way.
