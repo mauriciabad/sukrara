@@ -309,6 +309,56 @@ class CarControllerTest {
             assertEquals(emptyList<String>(), run.car.new())
         }
 
+    @Test fun `songs that are skipped while their covers are late send no dark picture`() =
+        car { run ->
+            driving(run)
+            repeat(8) { i ->
+                run.watch.listener!!.song(two.copy(title = "Skipped $i", coverComes = true))
+                passes(1_000)
+            }
+            assertEquals("the card has the song before", emptyList<String>(), run.car.new())
+            run.watch.listener!!.song(two.copy(title = "Skipped 7", cover = cover))
+            runCurrent()
+            assertEquals(listOf("Skipped 7 +g"), run.car.new())
+        }
+
+    @Test fun `a title that has its cover's address only a moment later waits too`() =
+        car { run ->
+            driving(run)
+            run.painter.takes = 1_000
+            run.watch.listener!!.song(two)
+            passes(200)
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            passes(2_000)
+            assertEquals(emptyList<String>(), run.car.new())
+        }
+
+    @Test fun `a reading doesn't make the wait for a cover longer`() =
+        car { run ->
+            driving(run)
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            passes(CarController.COVER_WAIT_MS - 1_000)
+            run.controller.scene(scene.copy(glucose = glucose(130, start + 3)))
+            passes(999)
+            assertEquals(emptyList<String>(), run.car.new())
+            passes(1)
+            assertEquals(listOf("Two +g"), run.car.new())
+            assertEquals(130, run.number)
+        }
+
+    @Test fun `another person's number goes at once, also while a cover is waited for`() =
+        car { run ->
+            driving(run)
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            passes(500)
+            run.controller.scene(scene.copy(glucose = glucose(99, start, SourceSpec.TheirSukrara)))
+            assertEquals("the song before, its own cover", listOf("One"), run.car.new())
+            assertNull(run.number)
+            passes(CarController.COVER_WAIT_MS)
+            assertEquals(listOf("Two +g"), run.car.new())
+            assertEquals(99, run.number)
+        }
+
     @Test fun `an app that never gives the cover itself is waited for once`() =
         car { run ->
             driving(run)
@@ -739,9 +789,40 @@ class CarControllerTest {
 
             run.car.inFront = true
             reads(run, 124)
+            passes(5_000)
             run.car.new()
             passes(30 * 60_000)
             assertEquals("late, struck, no readings", List(3) { "One +g" }, run.car.new())
+        }
+
+    @Test fun `a new card out of sight says paused from its first song on, however late its cover`() =
+        car { run ->
+            driving(run)
+            run.swipedAway()
+            minutes(run, 5)
+            passes(due - 300_000 + CardLife.GOODBYE_MS)
+            assertEquals("end", run.car.new().last())
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            passes(CardLife.REST_MS)
+            assertEquals(listOf("open", "paused"), run.car.new())
+            passes(CarController.COVER_WAIT_MS)
+            assertEquals("the car lists it only now", listOf("Two +g"), run.car.new())
+            passes(CarController.PAUSED_MS - 1)
+            assertEquals(emptyList<String>(), run.car.new())
+            passes(1 + CarController.FRONT_MS)
+            assertEquals("and nothing moves", listOf("playing"), run.car.new())
+        }
+
+    @Test fun `another app that starts while the card says goodbye has it in front`() =
+        car { run ->
+            driving(run)
+            run.controller.scene(scene.copy(choices = CarChoices(on = true, ownCard = false)))
+            run.watch.listener!!.music(null)
+            passes(1_000)
+            run.car.new()
+            run.watch.listener!!.music(b)
+            passes(CarController.FRONT_MS)
+            assertEquals("the same card goes on", listOf("open", "playing", "Podcast +g", "list"), run.car.new())
         }
 
     @Test fun `a driver who comes back just as the card would go keeps it`() =
@@ -866,7 +947,7 @@ class CarControllerTest {
                 runCurrent()
                 assertEquals(listOf("open", "playing", "One +g"), run.car.new())
                 passes(20_000)
-                assertEquals("the goodbye is taken back", emptyList<String>(), run.car.new())
+                assertEquals("the goodbye is taken back, and it is in front", TO_FRONT, run.car.new())
             }
             assertEquals("one card all the time", 1, run.car.cards)
         }
@@ -1029,6 +1110,9 @@ class CarControllerTest {
 
         /** What a card says as it goes, before `end`: paused, and the song's own cover. */
         val GOODBYE = listOf("paused", "One")
+
+        /** What follows a start of the music while our card was there. */
+        val TO_FRONT = listOf("list", "playing", "playing")
 
         /** From the song's own cover on a card with an old number to the new card that says the truth. */
         const val REPLACED_MS = CardLife.GOODBYE_MS + CardLife.REST_MS + CarController.PAUSED_MS

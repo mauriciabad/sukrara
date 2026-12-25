@@ -26,6 +26,7 @@ internal class StandInCar(
     /** What the session was told, one line each: `playing`, `One +g` (with glucose), `One` (its own cover), `list`, `end`. */
     private val told = mutableListOf<String>()
     val songs = mutableListOf<Song>()
+    val plays = mutableListOf<Play>()
     var keys: PendingIntent? = null
         private set
     var remote: MusicRemote? = null
@@ -64,6 +65,7 @@ internal class StandInCar(
     }
 
     override fun post(play: Play) {
+        plays += play
         told += if (play.active) "playing" else "paused"
     }
 
