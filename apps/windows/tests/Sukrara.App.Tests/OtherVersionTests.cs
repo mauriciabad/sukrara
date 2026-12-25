@@ -170,5 +170,11 @@ public sealed class OtherVersionTests : IDisposable
         // it didn't: nothing changes
         Assert.False(OtherVersion.StartsNoMore(new LoginItem(new Startup(LoginItem.Status.Off)), settings));
         Assert.False(Asks());
+        // Windows starts it since after Sukrara asked: both would start
+        var windows = new Startup(LoginItem.Status.Off);
+        login = new LoginItem(windows);
+        windows.Register();
+        Assert.True(OtherVersion.StartsNoMore(login, settings));
+        Assert.Equal((LoginItem.Status.Off, true), (windows.Status, Asks()));
     }
 }

@@ -95,6 +95,8 @@ sealed class OtherVersion(Distribution version, string localAppData)
     /// the person come back to it. Whether it did until now.</summary>
     public static bool StartsNoMore(LoginItem? login, SettingsStoring settings)
     {
+        // it may have changed in Windows' own list since Sukrara last asked
+        login?.Refresh();
         if (login is not { IsOn: true }) return false;
         login.Set(false);
         SetupFlow.AskAgain(settings, SetupFlow.Step.OpenAtLogin);
