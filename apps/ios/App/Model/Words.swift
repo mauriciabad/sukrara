@@ -254,7 +254,12 @@ nonisolated enum Words {
     // MARK: What didn't work
 
     static func title(_ problem: Problem) -> String {
-        switch problem.doing {
+        switch problem.why {
+        case .updateHere: return String(localized: "Update Sukrara")
+        case .updateThere: return String(localized: "They need to update Sukrara")
+        default: break
+        }
+        return switch problem.doing {
         case .log: String(localized: "Not Saved")
         case .undo: String(localized: "Not Undone")
         case .mute: String(localized: "Not Muted")
@@ -299,12 +304,15 @@ nonisolated enum Words {
         case (.signIn, .maintenance): String(localized: "LibreView is down for maintenance. Try again later.")
         case (.signIn, .noAnswer): String(localized: "LibreView didn't answer as expected. Try again later.")
         case (.signIn, .refused): String(localized: "The email or the password isn't right.")
-        case (.invite, .following), (.follow, .following):
+        case (.follow, .following):
             String(localized: "You already follow someone, or asked to. Stop that first.")
         case (.invite, .used), (.follow, .used): String(localized: "Another device used it. Ask for a new one.")
         case (.invite, .expired), (.follow, .expired): String(localized: "It's too old. Ask for a new one.")
-        case (.invite, .version), (.follow, .version):
-            String(localized: "It comes from another version of Sukrara. Update both apps.")
+        case (.invite, .notFound), (.follow, .notFound): String(localized: "It wasn't found. Ask for a new one.")
+        case (_, .updateHere):
+            String(localized: "This invite needs a newer Sukrara. Open it again once this one is updated.")
+        case (_, .updateThere):
+            String(localized: "Their Sukrara is older than this one. Open the invite again once they update it.")
         case (.invite, .notAnInvite), (.follow, .notAnInvite):
             String(localized: "It isn't an invite to follow someone in Sukrara.")
         default: String(localized: "Something went wrong. Try again.")

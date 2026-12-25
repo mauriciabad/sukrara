@@ -7,7 +7,8 @@
 
     /// A page behind home, opened at the start for its picture: `-scene ordinary -page log`.
     enum DebugPage: String, CaseIterable {
-        case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil, source, sensor, sensorEnd, whose, readings, graph, metrics, liveActivity, widgets
+        case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil, source, sensor, sensorEnd,
+            whose, readings, graph, metrics, liveActivity, widgets
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, levels
 
@@ -20,7 +21,8 @@
             switch self {
             case .followSomeone: [.followSomeone(.theirs)]
             case .otherPhone: [.followSomeone(.yours)]
-            case .follow: [.follow(InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana"), .theirs)]
+            case .follow:
+                [.follow(InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana", of: "ana"), .theirs)]
             case .silentLow: [.silentLow]
             case .permissions, .permissionsWithSensor: [.permissions]
             case .permissionsOff: [.permissionsOff]

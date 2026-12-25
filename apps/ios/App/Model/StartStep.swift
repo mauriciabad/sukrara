@@ -64,11 +64,26 @@ nonisolated enum StartStep: Hashable, Sendable {
     /// The steps so far with an opened invite on top; nil = it was answered or isn't wanted. *Back* leads to where the
     /// person was.
     static func path(_ steps: [StartStep], with invite: OpenedInvite?) -> [StartStep] {
+        switch invite {
+        // an answered one's page stays until the next step comes
+        case nil: Array(steps.prefix { $0 != .openedInvite })
+        case .lookingUp, .failed: withoutInvite(steps) + [.openedInvite]
+        case .found(let invite): withoutInvite(steps) + [.follow(invite, .theirs)]
+        }
+    }
+
+    /// Where the person was before the invite on top. A newer one takes its place.
+    fileprivate static func withoutInvite(_ steps: [StartStep]) -> [StartStep] {
         let before = steps.prefix { $0 != .openedInvite }
-        return switch invite {
-        case nil: Array(before)
-        case .lookingUp, .failed: before + [.openedInvite]
-        case .found(let invite): before + [.follow(invite, .theirs)]
+        if case .follow? = before.last { return before.dropLast() }
+        return Array(before)
+    }
+
+    /// It is asked once a source is chosen: whoever was here when an invite came goes on here.
+    fileprivate var isAfterSource: Bool {
+        switch self {
+        case .silentLow, .permissions, .permissionsOff, .sensor, .levels: true
+        case .whereFrom, .followSomeone, .scanCode, .follow, .openedInvite, .account: false
         }
     }
 
@@ -103,5 +118,60 @@ nonisolated enum StartStep: Hashable, Sendable {
             return phone.bluetooth == .notAsked ? [.permissions] : [.sensor(.scan(atOnce: false))]
         }
         return phone.setUp || phone.canAlert(readsSensor: false) ? nil : [.permissionsOff]
+    }
+}
+
+/// The way through the first start: the steps its `NavigationStack` shows, and what the facts do to them.
+nonisolated struct StartWay: Equatable, Sendable {
+    /// What the way goes by.
+    struct Facts: Equatable, Sendable {
+        /// The logic and iOS have told what is so.
+        var isKnown = false
+        var invite: OpenedInvite?
+        /// `AppModel.asked`.
+        var asked: String?
+        var source = SourceFacts()
+        var phone = PhoneFacts()
+    }
+
+    /// The person changes it too, with a row or *Back*.
+    var path: [StartStep] = []
+    private var before = Facts()
+
+    init(path: [StartStep] = []) { self.path = path }
+
+    /// The facts are these now. true = nothing is left to ask.
+    mutating func take(_ now: Facts) -> Bool {
+        defer { before = now }
+        var isOver = false
+        if now.isKnown, !before.isKnown {
+            // whoever was quicker than iOS goes on from there
+            if StartStep.withoutInvite(path).isEmpty || now.asked != nil {
+                if let steps = StartStep.resumed(now.source, now.phone) { path = steps } else { isOver = true }
+            }
+            // over: home shows the invite
+            path = isOver ? [] : StartStep.path(path, with: now.invite)
+        } else if now.invite != before.invite {
+            path = StartStep.path(path, with: now.invite)
+        }
+        // asked, also when the answer came after *Back*: the request is out, and the way on is after it
+        if before.isKnown, now.asked != nil, now.asked != before.asked {
+            let steps = StartStep.withoutInvite(path)
+            if now.source.isLinked {
+                // no way back to another source: home has *Cancel Request*. What was answered before isn't asked again
+                if let next = StartStep.resumed(now.source, now.phone) { path = next } else { isOver = true }
+            } else if steps.last?.isAfterSource == true {
+                path = steps
+            } else {
+                chosen(now.source, now.phone)
+            }
+        }
+        // home comes by itself where the first start was over before
+        return isOver && !now.phone.setUp
+    }
+
+    /// The source is chosen, and what is asked next lies on top.
+    mutating func chosen(_ source: SourceFacts, _ phone: PhoneFacts) {
+        if let next = StartStep.afterSource(source, phone) { path.append(next) }
     }
 }

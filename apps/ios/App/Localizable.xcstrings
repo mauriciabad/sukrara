@@ -44,6 +44,16 @@
         }
       }
     },
+    "%@ goes on, with its alerts, until %@'s glucose comes. From then on this iPhone shows theirs only, and alerts about theirs." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sigue, con sus alertas, hasta que llegue la glucosa de %2$@. Desde entonces este iPhone solo muestra la suya, y avisa de la suya."
+          }
+        }
+      }
+    },
     "%@ invited you to see their glucose. Nothing is shared until they allow this phone." : {
       "localizations" : {
         "es" : {
@@ -1094,6 +1104,16 @@
         }
       }
     },
+    "Follow %@ Instead" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir a %@ en su lugar"
+          }
+        }
+      }
+    },
     "Follow %@?" : {
       "localizations" : {
         "es" : {
@@ -1230,6 +1250,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glucosa"
+          }
+        }
+      }
+    },
+    "Glucose and alerts stop here until %@ allows this phone. To follow %@ again you need a new invite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa y las alertas dejan de llegar aquí hasta que %1$@ dé acceso a este móvil. Para volver a seguir a %2$@ necesitas otra invitación."
           }
         }
       }
@@ -1504,16 +1534,6 @@
         }
       }
     },
-    "It comes from another version of Sukrara. Update both apps." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viene de otra versión de Sukrara. Actualiza las dos apps."
-          }
-        }
-      }
-    },
     "It comes from the pump" : {
       "localizations" : {
         "es" : {
@@ -1590,6 +1610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La quitaste deslizándola. Vuelve sola después de las %@, cuando abras Sukrara."
+          }
+        }
+      }
+    },
+    "It wasn't found. Ask for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado. Pide una nueva."
           }
         }
       }
@@ -2250,6 +2280,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nota"
+          }
+        }
+      }
+    },
+    "Nothing is shared until they allow this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se comparte nada hasta que dé acceso a este móvil."
           }
         }
       }
@@ -3414,12 +3454,52 @@
         }
       }
     },
+    "Their Sukrara is older than this one. Open the invite again once they update it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su Sukrara es más antiguo que este. Abre la invitación de nuevo cuando lo actualice."
+          }
+        }
+      }
+    },
+    "They need to update Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene que actualizar Sukrara"
+          }
+        }
+      }
+    },
     "This Invite Can't Be Used" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta invitación no sirve"
+          }
+        }
+      }
+    },
+    "This invite is from the same person. Nothing changes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación es de la misma persona. No cambia nada."
+          }
+        }
+      }
+    },
+    "This invite needs a newer Sukrara. Open it again once this one is updated." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación necesita un Sukrara más nuevo. Ábrela de nuevo cuando lo hayas actualizado."
           }
         }
       }
@@ -3954,6 +4034,26 @@
         }
       }
     },
+    "You already asked to follow %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya has pedido seguir a %@"
+          }
+        }
+      }
+    },
+    "You already follow %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya sigues a %@"
+          }
+        }
+      }
+    },
     "You already follow someone, or asked to. Stop that first." : {
       "localizations" : {
         "es" : {
@@ -3964,12 +4064,42 @@
         }
       }
     },
+    "You already follow your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya sigues tu otro móvil"
+          }
+        }
+      }
+    },
+    "You asked to follow %@. That request is cancelled if you follow %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has pedido seguir a %1$@. Esa solicitud se cancela si sigues a %2$@."
+          }
+        }
+      }
+    },
     "You decide what this iPhone sees and adds, in Settings › Sharing on your other phone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tú decides qué ve y qué añade este iPhone, en Ajustes › Compartir de tu otro móvil."
+          }
+        }
+      }
+    },
+    "You follow %@ now, and this iPhone follows one person at a time. If you follow %@, that ends: no glucose and no alerts here until they allow this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora sigues a %1$@, y este iPhone sigue a una sola persona. Si sigues a %2$@, eso termina: aquí no hay glucosa ni alertas hasta que dé acceso a este móvil."
           }
         }
       }

@@ -41,13 +41,8 @@ struct ChangeSourceFlow: View {
         .onChange(of: path) { old, new in
             if old.contains(.openedInvite), !new.contains(.openedInvite) { model.leaveOpenedInvite() }
         }
-        // asked: the request waits on home, or beside the source in use. Their yes may have come as fast
-        .onChange(of: model.link.state) {
-            switch model.link.state {
-            case .requested, .following: dismiss()
-            case .none, .declined, .revoked, .inviteUsed, .inviteExpired, .broken: break
-            }
-        }
+        // asked: the request waits on home, or beside the source in use
+        .onChange(of: model.asked) { if model.asked != nil { dismiss() } }
     }
 
     @ViewBuilder private var first: some View {

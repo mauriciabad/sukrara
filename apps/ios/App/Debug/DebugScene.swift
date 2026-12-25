@@ -192,7 +192,7 @@
                 source = SourceFacts()
                 sensor = nil
                 if scene == .invited {
-                    link.opened = InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana")
+                    link.opened = InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana", of: "ana")
                 }
             }
         }
@@ -202,7 +202,7 @@
             sensor = nil
             source = SourceFacts(person: whose, kind: .sukrara)
             link = LinkFacts(
-                state: state, name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true, heard: now)
+                state: state, of: "ana", name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true, heard: now)
             alerts.mirroring = true
         }
 

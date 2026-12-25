@@ -347,8 +347,12 @@ final class SourceDesk: Desk, Accounts {
             tellAll()
             return .success(())
         }
-        // one service reads one person at a time: its other one can't go on meanwhile
-        let replaces = choice.current == nil || (choice.current?.kind == read.kind && read.kind != .nightscout)
+        // one service reads one person at a time: its other one can't go on meanwhile. Nor can a sensor that was chosen and
+        // never scanned, while someone is asked
+        let isUnused = choice.current?.kind == .sensor && choice.pairing != .paired && ownNewest == nil
+        let replaces =
+            choice.current == nil || (choice.current?.kind == read.kind && read.kind != .nightscout)
+            || (isUnused && read.kind == .sukrara)
         guard
             change({
                 if replaces {
@@ -603,10 +607,13 @@ final class SourceDesk: Desk, Accounts {
     /// Only reads the invite: nobody hears of it.
     func lookUp(invite text: String) async -> Result<InviteFacts, Refusal> {
         guard isOpen else { return .failure(.notStored) }
+        // said at once, not after the relays' time is over. Made-up ones are on this computer
+        guard isOnline || places.isMadeUp else { return .failure(.offline) }
         do {
-            let invite = try await follower.lookUp(link: Self.link(in: text))
+            let invite = try await follower.read(link: Self.link(in: text))
             let facts = InviteFacts(
-                link: text, by: Profile.shownName(invite.profile?.name) ?? String(localized: "Someone"))
+                link: text, by: Profile.shownName(invite.profile?.name) ?? String(localized: "Someone"),
+                of: invite.identity)
             invites[text] = invite
             return .success(facts)
         } catch {
@@ -652,8 +659,17 @@ final class SourceDesk: Desk, Accounts {
             if case .failure(let why) = await lookUp(invite: invite.link) { return .failure(why) }
         }
         guard let found = invites[invite.link] else { return .failure(.notAnInvite) }
+        // one person at a time: the page said that whoever is followed or was asked is left for this one
+        let isInstead = isAskedOrFollowed && follow.identity != found.identity
+        if isInstead, !(await makeRoom()) { return .failure(.notStored) }
         await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: nil)
-        do { try await follower.join(invite: found) } catch { return .failure(Self.refusal(error)) }
+        do { try await follower.join(invite: found) } catch {
+            // left already: nobody is followed then, and another source goes on
+            if isInstead, choice.current == nil { _ = await none() }
+            if isInstead, choice.next?.kind == .sukrara, change({ $0.next = nil }) { await drop() }
+            tellAll()
+            return .failure(Self.refusal(error))
+        }
         (openedLink, openedInvite) = (nil, nil)
         invites = [:]
         _ = change { $0.follows = found.identity }
@@ -685,6 +701,29 @@ final class SourceDesk: Desk, Accounts {
         return .success(())
     }
 
+    private var isAskedOrFollowed: Bool {
+        if case .requested = follow.link { return true }
+        return follow.link.isFollowing
+    }
+
+    /// Leaves whoever is followed or was asked, for the next one to take their place at once: until then the source is told
+    /// to nobody. false = nothing changed.
+    private func makeRoom() async -> Bool {
+        let had = follow.link.isFollowing
+        let isSource = choice.current?.kind == .sukrara
+        guard
+            change({
+                $0.isLeaving = true
+                if isSource { $0.current = nil }
+            })
+        else { return false }
+        // before it ends: that they are no longer followed is no news to alert about
+        tellLink()
+        if isSource { await current?.stop() }
+        await leave(keepHistory: had)
+        return true
+    }
+
     /// Tells the wearer; what came from them stays in the list of what is kept, or goes.
     private func leave(keepHistory: Bool) async {
         await follower.unfollow(keepHistory: keepHistory)
@@ -704,9 +743,11 @@ final class SourceDesk: Desk, Accounts {
     nonisolated private static func refusal(_ error: FollowerJoinError) -> Refusal {
         switch error {
         case .invalidLink, .fingerprintMismatch: .notAnInvite
-        case .notFound, .expired: .expired
+        case .notFound: .notFound
+        case .expired: .expired
         case .offline: .offline
-        case .updateToJoin, .inviterUpdates: .version
+        case .updateToJoin: .updateHere
+        case .inviterUpdates: .updateThere
         case .alreadyFollowing: .following
         case .cancelled: .cancelled
         case .keychain, .keyFailed: .notStored

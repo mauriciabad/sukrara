@@ -135,7 +135,7 @@
         func lookUp(invite: String) async -> Result<InviteFacts, Refusal> {
             await wait()
             return invite.contains("join#")
-                ? .success(InviteFacts(link: invite, by: "Ana")) : .failure(.notAnInvite)
+                ? .success(InviteFacts(link: invite, by: "Ana", of: "ana")) : .failure(.notAnInvite)
         }
 
         func open(invite: String) async -> Answer {

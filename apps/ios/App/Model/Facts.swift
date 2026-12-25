@@ -135,6 +135,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     enum Path: Equatable, Sendable { case internet, nearby, offline }
 
     var state = State.none
+    /// Whom `state` is about, as `InviteFacts.of`; nil = nobody.
+    var of: String?
     var name: String?
     /// The name they see for this phone.
     var me: String?
@@ -151,6 +153,31 @@ nonisolated struct LinkFacts: Equatable, Sendable {
 nonisolated struct InviteFacts: Hashable, Sendable {
     var link: String
     var by: String
+    /// Their sharing identity: the same person's next invite has the same.
+    var of: String?
+}
+
+/// What an invite asks of this iPhone, which follows one person at a time.
+nonisolated enum InviteQuestion: Equatable, Sendable {
+    case follow
+    /// Theirs is the glucose followed now: there is nothing to ask.
+    case following
+    /// They were asked already.
+    case asked
+    /// Someone else is followed or was asked, which ends with *Follow*.
+    case instead(of: Followed, isAsked: Bool)
+
+    static func of(_ invite: InviteFacts, _ link: LinkFacts, _ source: SourceFacts) -> InviteQuestion {
+        let isAsked: Bool
+        switch link.state {
+        case .requested: isAsked = true
+        case .following: isAsked = false
+        case .none, .declined, .revoked, .inviteUsed, .inviteExpired, .broken: return .follow
+        }
+        if let of = link.of, of == invite.of { return isAsked ? .asked : .following }
+        let whose = source.isLinked ? source.person : source.nextPerson
+        return .instead(of: Followed(whose: whose ?? .theirs, name: link.name), isAsked: isAsked)
+    }
 }
 
 /// Where the glucose can come from (`contracts/sources`): the choices of the first start.
