@@ -81,9 +81,9 @@
                 case .sharing: HomeView(route: .sharing)
                 case .follower: NavigationStack { FollowerView(id: "f1") }
                 case .sharedName: NavigationStack { SharedNamePage() }
-                case .invite: invite { _ in .invite }
-                case .inviteCode: invite { $0.invites.first.map(InviteSheet.Start.again) }
-                case .request: invite { $0.requests.last.map(InviteSheet.Start.request) }
+                case .invite: beginning { _ in .invite }
+                case .inviteCode: beginning { $0.invites.first.map(InviteSheet.Start.again) }
+                case .request: beginning { $0.requests.last.map(InviteSheet.Start.request) }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }
@@ -93,7 +93,7 @@
         }
 
         /// The sheet stays when what it began with is answered.
-        private func invite(_ start: @escaping (SharingFacts) -> InviteSheet.Start?) -> some View {
+        private func beginning(_ start: @escaping (SharingFacts) -> InviteSheet.Start?) -> some View {
             HomeView(route: .sharing)
                 .sheet(item: $invite) { InviteSheet(start: $0) }
                 .onAppear { invite = model.sharing.flatMap(start) }

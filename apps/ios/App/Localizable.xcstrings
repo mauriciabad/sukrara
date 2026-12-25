@@ -4169,7 +4169,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los carbohidratos, la insulina y las notas que añada aparecen en tu registro."
+            "value" : "Los hidratos, la insulina y las notas que añada aparecen en tu registro."
           }
         }
       }
@@ -4179,7 +4179,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los carbohidratos, la insulina y las notas que añada aparecen en tu registro. Puedes cambiarlo después."
+            "value" : "Los hidratos, la insulina y las notas que añada aparecen en tu registro. Puedes cambiarlo después."
           }
         }
       }
