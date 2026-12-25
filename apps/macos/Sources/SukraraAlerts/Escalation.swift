@@ -6,9 +6,10 @@ import Foundation
 /// The wearer's wait for an answer to a very low (SPEC §4 "No answer to a very low", #39): what goes to the followers
 /// from the wearer's run without this phone's actions (§2), with its very low escalated (`esc`) once nobody answered it
 /// on the wearer's phone for `escalation.min` minutes, and `answered` when it was answered after that. The same rule
-/// as Android's `AlertMachine`; the Mac never is the wearer, so here it drives the shared timelines' wearer
-/// (`contracts/alerts/scenarios`), and the Mac's follower side shows what it sends (`AlertMirror`).
-public struct EscalationWatch: Equatable, Sendable {
+/// as Android's `AlertMachine`; the iPhone runs it for whoever follows its own glucose (`FollowersAlerts`), the Mac never is the
+/// wearer: there it drives the shared timelines' wearer (`contracts/alerts/scenarios`), and the Mac's follower side shows what
+/// it sends (`AlertMirror`).
+public struct EscalationWatch: Codable, Equatable, Sendable {
     /// What the followers get.
     public enum Event: Equatable, Sendable {
         /// A firing; `esc` = minutes without an answer (escalated), nil = not escalated.

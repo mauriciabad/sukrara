@@ -1,0 +1,34 @@
+#!/bin/sh
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# for-xcode.sh: the app's build phase before its Swift is compiled. Android's Kotlin as a static framework for what is being built (an
+# iPhone or the simulator, Debug or Release), beside the app's other products; nothing of it is in the repository.
+# Without a JDK a Debug build goes on without sharing (its row in Settings is greyed) and says so; a Release build fails.
+[ "$ACTION" = clean ] && exit 0
+to="$BUILT_PRODUCTS_DIR/SukraraKotlin.framework"
+java="$JAVA_HOME"
+for home in /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home "$JAVA_HOME_21_arm64" \
+    "/Applications/Android Studio.app/Contents/jbr/Contents/Home"; do
+    [ -x "$java/bin/java" ] || java="$home"
+done
+if [ ! -x "$java/bin/java" ]; then
+    rm -rf "$to"
+    say="Sukrara without sharing: Android's Kotlin needs a JDK 21 (brew install openjdk@21; docs/DEVELOPMENT.md)"
+    [ "$CONFIGURATION" = Release ] && { echo "error: $say"; exit 1; }
+    echo "warning: $say"
+    exit 0
+fi
+case "$PLATFORM_NAME" in
+iphoneos) target=IosArm64 folder=iosArm64 ;;
+iphonesimulator) target=IosSimulatorArm64 folder=iosSimulatorArm64 ;;
+*) echo "error: no Kotlin for $PLATFORM_NAME"; exit 1 ;;
+esac
+kind=$([ "$CONFIGURATION" = Release ] && echo release || echo debug)
+Kind=$([ "$CONFIGURATION" = Release ] && echo Release || echo Debug)
+cd "$PROJECT_DIR/Kotlin" || exit 1
+# Xcode's own settings (SDKROOT, the deployment target …) are for its compiler, not for this one
+env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 JAVA_HOME="$java" DEVELOPER_DIR="$DEVELOPER_DIR" ${CI:+CI="$CI"} \
+    ./build.sh -q --console=plain ":sharing:link${Kind}Framework$target" || { echo "error: Android's Kotlin didn't build"; exit 1; }
+mkdir -p "$BUILT_PRODUCTS_DIR"
+exec rsync -a --delete "sharing/build/bin/$folder/${kind}Framework/SukraraKotlin.framework" "$BUILT_PRODUCTS_DIR/"

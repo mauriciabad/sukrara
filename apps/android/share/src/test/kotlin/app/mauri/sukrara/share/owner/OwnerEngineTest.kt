@@ -265,6 +265,12 @@ class OwnerEngineTest {
             runCurrent()
             assertEquals(OwnerShareState.IdentityUnreadable(transient = false), e.state.value)
             assertEquals(false, e.createIdentity(backgroundScope, null))
+            // the person begins anew: only over what can't be read
+            assertEquals(true, e.giveUp())
+            assertEquals(OwnerShareState.NoIdentity, e.state.value)
+            assertEquals(false, e.giveUp())
+            assertEquals(true, e.createIdentity(backgroundScope, null))
+            assertEquals(false, e.giveUp())
             e.stop()
         }
 

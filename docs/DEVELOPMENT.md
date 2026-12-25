@@ -286,7 +286,7 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
 - **Android's Kotlin on the iPhone** (sharing your own glucose; not in the app yet): `apps/ios/Kotlin` compiles the very files of
   `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives Swift one small entry
   (`WearerSharing`). `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions; the first run fetches
-  Kotlin/Native into `~/.konan` (1.7 GB). `apps/ios/Sharing/test.sh` builds the framework and tries it with the app's Swift
+  Kotlin/Native into `~/.konan` (1.7 GB). `apps/ios/Tests/sharing.sh` builds the framework and tries it with the app's Swift
   (`App/Sharing`) over `tools/relay`, against the Mac's follower. **When it doesn't compile after a change in Android**
   (workflow *Kotlin for Apple*): a name of the JDK that is new there gets its place in `Kotlin/jdk`, with the JDK's answer in
   `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere; what only Android has stays out

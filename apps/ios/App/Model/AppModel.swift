@@ -69,8 +69,8 @@ final class AppModel {
     private(set) var sensorEnd = SensorEndSettings()
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
-    /// The links of the invites made since the app started, to show one again.
-    private(set) var inviteLinks: [SentInvite.ID: URL] = [:]
+    /// The links of the invites that wait, to show one again.
+    var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
     var opensSharing = false
     /// Who asks is told outside the app too, but not while a page that shows it is in front (`isShown`).
@@ -351,10 +351,7 @@ final class AppModel {
     func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<SentInvite, Problem.Error> {
         if let name, let problem = await set(name: name) { return .failure(Problem.Error(problem: problem)) }
         return await logic.sharing.invite(label: label, canAdd: canAdd)
-            .map { made in
-                inviteLinks[made.invite.id] = made.url
-                return made.invite
-            }
+            .map(\.invite)
             .mapError { Problem.Error(problem: Problem(doing: .inviteSomeone, why: $0)) }
     }
     func allow(_ request: FollowRequest, canAdd: Bool, code: String?) async -> Problem? {

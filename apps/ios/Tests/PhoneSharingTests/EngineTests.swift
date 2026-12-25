@@ -7,7 +7,7 @@ import SukraraShare
 import SukraraTesting
 import Testing
 
-@testable import PhoneSharing
+@testable import PhoneModel
 
 // Android's owner engine, compiled for Apple and called through the app's Swift, shares over tools/relay with the Mac's
 // follower: made-up people, keys made here, nothing leaves this Mac.
@@ -51,7 +51,7 @@ struct OverARelayTests {
         // the last day came with it, then a reading a minute
         try await until("the first 20") { await berta.values(since: glucose.start) == glucose.values(20) }
         for n in 21...24 {
-            phone.sharing.readings(glucose.one(n), from: "libre3", of: "mine")
+            phone.sharing.readings(glucose.one(n), from: "libre3", of: "mine", whole: false)
             try await until("reading \(n)") { await berta.values(since: glucose.start) == glucose.values(n) }
         }
 
@@ -108,7 +108,7 @@ struct OverARelayTests {
         _ = await phone.sharing.set(on: false)
         try await until("off") { phone.facts.reach == .off }
         #expect(await phone.sharing.invite(label: "", canAdd: false).failure == .offline)
-        phone.sharing.readings(glucose.one(27), from: "libre3", of: "mine")
+        phone.sharing.readings(glucose.one(27), from: "libre3", of: "mine", whole: false)
         try await Task.sleep(for: .seconds(1))
         #expect(await berta.values(since: glucose.start) == glucose.values(26))
         _ = await phone.sharing.set(on: true)
@@ -119,7 +119,7 @@ struct OverARelayTests {
         // removed: it is told, and what comes after is not for it
         #expect(await phone.sharing.remove(phone.facts.followers[0].id).isDone)
         #expect(phone.facts.followers.isEmpty)
-        phone.sharing.readings(glucose.one(28), from: "libre3", of: "mine")
+        phone.sharing.readings(glucose.one(28), from: "libre3", of: "mine", whole: false)
         try await until("revoked") { berta.now?.link == .revoked }
         try await Task.sleep(for: .seconds(1))
         #expect(await !berta.values(since: glucose.start).contains(glucose.values(28).last!))
@@ -159,7 +159,7 @@ struct OverARelayTests {
         phone.sharing.history("mine", from: "sensor")
         let late = treatment("cccccccc-1111-4111-8111-111111111111", 8)
         phone.sharing.stored(SharedEntry(treatment: late), in: "before")
-        phone.sharing.readings(before.one(6), from: "libre3", of: "before")
+        phone.sharing.readings(before.one(6), from: "libre3", of: "before", whole: false)
         phone.sharing.alert(json: before.alert(), of: "before")
         phone.sharing.readings(mine.first(5), from: "libre3", of: "mine", whole: true)
         try await until("sharing again") { phone.facts.state == .sharing && phone.facts.followers.count == 1 }
@@ -229,7 +229,7 @@ extension OverARelayTests {
         _ = await phone.sharing.allow(phone.facts.requests[0].id, canAdd: false, code: nil)
         try await until("the day") { await berta.values(since: now.addingTimeInterval(-86_400)).count == 1431 }
         let shared = footprint()
-        for n in 1432...1440 { phone.sharing.readings([day(n)], from: "libre3", of: "mine") }
+        for n in 1432...1440 { phone.sharing.readings([day(n)], from: "libre3", of: "mine", whole: false) }
         try await until("nine more") { await berta.values(since: now.addingTimeInterval(-86_400)).count == 1440 }
         let all = [empty, started, shared, footprint()].map { String(format: "%.1f", $0) }
         print("NUMBER memory, MB, with the follower in the same process: empty, started, a day, nine more: \(all)")

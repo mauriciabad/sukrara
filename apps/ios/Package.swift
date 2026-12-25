@@ -12,6 +12,10 @@ let mainActorByDefault: [SwiftSetting] = [
     .enableUpcomingFeature("InferIsolatedConformances"),
 ]
 
+// `SUKRARA_KOTLIN=1 swift test --filter PhoneSharing` (Tests/sharing.sh builds it first): the hub with Android's engine in it, over a
+// relay of its own, against the Mac's follower. Without it nobody needs Kotlin here.
+let kotlin = Context.environment["SUKRARA_KOTLIN"] != nil
+
 let package = Package(
     name: "SukraraPhone",
     platforms: [.macOS(.v15), .iOS(.v26)],
@@ -22,13 +26,13 @@ let package = Package(
             dependencies: [
                 .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
                 .product(name: "SukraraGraph", package: "macos"), .product(name: "SukraraShare", package: "macos"),
-            ],
+            ] + (kotlin ? ["SukraraKotlin"] : []),
             path: "App",
             // the app puts the parts together with what only iOS has
             exclude: ["Live/Live.swift"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/SensorNotices.swift",
-                "Outside/SharingNotices.swift",
+                "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/AtMost.swift", "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
@@ -47,6 +51,18 @@ let package = Package(
         .testTarget(
             name: "SukraraSensorTests", dependencies: [.product(name: "SukraraSensor", package: "Sensor")],
             path: "Sensor/Tests/SukraraSensorTests", swiftSettings: mainActorByDefault),
-    ],
+    ]
+        + (kotlin
+            ? [
+                // a link to what Kotlin/ builds
+                .binaryTarget(name: "SukraraKotlin", path: "Kotlin/SukraraKotlin.xcframework"),
+                .testTarget(
+                    name: "PhoneSharingTests",
+                    dependencies: [
+                        "PhoneModel", .product(name: "SukraraShare", package: "macos"),
+                        .product(name: "SukraraTesting", package: "macos"),
+                    ],
+                    path: "Tests/PhoneSharingTests", swiftSettings: mainActorByDefault),
+            ] : []),
     swiftLanguageModes: [.v6]
 )

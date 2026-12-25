@@ -41,6 +41,10 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var updateHere = false
     /// Stopped following by themselves, the last one last: they get nothing any more.
     var left: [LeftFollower] = []
+    /// The links of `invites` that this iPhone still has, to show one again.
+    var links: [SentInvite.ID: URL] = [:]
+    /// When a relay last took a reading, since the app started: it left this iPhone. Nothing says that a follower has it.
+    var taken: Date?
 
     /// Entries, readings and alerts go out now, or as soon as there is internet.
     var shares: Bool {
@@ -116,6 +120,7 @@ protocol Sharing: AnyObject {
     func set(on: Bool) async -> Answer
     /// Ends it for everyone: each follower hears it and is removed, each request is denied. Whoever still has an unused invite
     /// can ask until it ends, and gets nothing without your answer. Afterwards the state is `sharing` with nobody in it.
+    /// In `unreadable(passes: false)` it gives up what can't be read; the state is `never`, and the next invite begins anew.
     func stop() async -> Answer
     /// `elsewhere`: the other phone doesn't share any more, so this one goes on.
     func goOn() async -> Answer

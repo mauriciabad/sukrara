@@ -62,6 +62,9 @@ interface Secrets {
 
     /** false: not kept. */
     fun write(name: String, text: String): Boolean
+
+    /** What can't be read is given up. false: it is still there. */
+    fun remove(name: String): Boolean
 }
 
 /** [text] null: never written, unless it can't be read now ([locked]) or at all ([damaged]). */

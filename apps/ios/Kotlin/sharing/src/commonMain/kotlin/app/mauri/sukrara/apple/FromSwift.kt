@@ -90,7 +90,7 @@ internal class SwiftSecrets(private val swift: Secrets) : SecureStore {
         check(swift.write(name, bytes.decodeToString())) { "not kept" }
     }
 
-    override suspend fun delete(name: String) = error("the identity is replaced, never deleted")
+    override suspend fun delete(name: String) = check(swift.remove(name)) { "still there" }
 }
 
 internal class SwiftHandled(private val swift: Handled) : SeenWraps {

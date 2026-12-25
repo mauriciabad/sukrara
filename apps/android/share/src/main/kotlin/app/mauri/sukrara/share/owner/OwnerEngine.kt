@@ -675,6 +675,22 @@ class OwnerEngine(
     }
 
     /**
+     * What was kept of the identity is damaged and the person begins anew without a recovery code: its followers hear nothing
+     * more and are invited again. Never while the state is in use or may still be read.
+     */
+    suspend fun giveUp(): Boolean =
+        locked {
+            val kept = store.load()
+            if (owner != null || kept !is OwnerIdentityStore.Load.Unreadable || kept.transient) return@locked false
+            store.giveUp()
+            _state.value = OwnerShareState.NoIdentity
+            true
+        }
+
+    /** The log, the settings and the source's state again: the first one who may read them is there since. */
+    suspend fun sendShared() = locked { republishShared() }
+
+    /**
      * Restore from a recovery code. The UI gates it (setup's `RestoreGate`: this phone's sensor runs). Replaces an unreadable
      * identity only on success, and a working one only with [replaceExisting] (Backup › Replace this identity confirms
      * first; its followers are told once the restore is sure to work, see [replaceWith]); the identity this phone

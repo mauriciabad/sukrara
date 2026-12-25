@@ -12,22 +12,6 @@
     // What Android's engine asks of iOS (Ports.kt): NostrSDK, the sockets, the keychain, a file and the log. All of it is
     // called from the engine's own threads.
 
-    /// The log of one history, as the hub keeps it. Sharing never writes it by itself: it hands over what a follower added.
-    nonisolated protocol SharedLog: AnyObject, Sendable {
-        /// Changed since then, deleted ones too. Of that history alone, and none of one that isn't this iPhone's own.
-        func changed(in history: String, since: Date) async -> [SharedEntry]
-        func find(_ id: String, in history: String) async -> SharedEntry?
-        /// true once it is on the disk; false if what is there is newer, or the disk refused.
-        func store(_ entry: SharedEntry, in history: String) async -> Bool
-    }
-
-    /// An entry and the followers who wrote it first and last (nil = you): the log keeps both.
-    nonisolated struct SharedEntry: Equatable, Sendable {
-        var treatment: Treatment
-        var creator: String?
-        var author: String?
-    }
-
     nonisolated final class SharingCrypto: NSObject, SukraraKotlin.Crypto {
         private let sdk = NostrSDKCrypto()
 
@@ -181,6 +165,8 @@
         func write(name: String, text: String) -> Bool {
             (try? store.write(Data(text.utf8), account: name)) != nil
         }
+
+        func remove(name: String) -> Bool { (try? store.delete(account: name)) != nil }
     }
 
     /// The messages handled already, in a file. Older ones than any relay keeps are forgotten.

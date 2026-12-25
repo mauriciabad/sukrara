@@ -16,6 +16,8 @@ class SharingNow internal constructor(
     val invites: List<InviteNow>,
     val updateHere: Boolean,
     val left: List<LeftNow>,
+    /** When a relay last took a reading, since the app started. */
+    val taken: Long,
 )
 
 /** A follower who stopped following by themselves. */

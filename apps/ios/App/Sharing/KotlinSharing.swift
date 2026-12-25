@@ -4,12 +4,13 @@
 #if canImport(SukraraKotlin)
     import Foundation
     import SukraraCore
+    import SukraraGraph
     import SukraraKotlin
     import SukraraShare
     import Synchronization
 
     /// `Sharing`, by Android's own engine. The hub hands it what goes out (`history` first, always); the screens ask it the rest.
-    final class KotlinSharing: Sharing {
+    final class KotlinSharing: SharingEngine {
         private let engine: WearerSharing
         private let tell: (SharingFacts) -> Void
         /// The newest state that wasn't told yet.
@@ -19,7 +20,8 @@
             let facts = Mutex<SharingFacts?>(nil)
         }
 
-        /// `testRelays`: a test's own relay instead of the real ones; the app has none to give. `failed`: for the app's log.
+        /// `testRelays`: relays of this computer instead of the real ones, for a test or made-up glucose; any other is left out, and
+        /// then nothing goes anywhere. `failed`: for the app's log.
         init(
             log: any SharedLog, secrets: any SecretStoring, handled: URL, testRelays: [String]? = nil,
             failed: @escaping @Sendable (String) -> Void,
@@ -31,7 +33,7 @@
             engine = WearerSharing(
                 crypto: SharingCrypto(), sockets: SharingSockets(), secrets: SharingSecrets(secrets),
                 handled: SharingHandled(file: handled), log: SharingLog(log), network: SharingNetwork(),
-                testRelays: testRelays, failed: { @Sendable what in failed(what) },
+                testRelays: testRelays?.filter(Self.isHere), failed: { @Sendable what in failed(what) },
                 tell: { @Sendable now in
                     let facts = Self.facts(now)
                     news.facts.withLock { $0 = facts }
@@ -40,6 +42,10 @@
             Task { [weak self] in
                 for await _ in told { self?.tellNews() }
             }
+        }
+
+        private nonisolated static func isHere(_ relay: String) -> Bool {
+            ["127.0.0.1", "localhost", "::1"].contains(URL(string: relay)?.host() ?? "")
         }
 
         /// Also before an answer goes back, so that the state is there when it does.
@@ -54,12 +60,14 @@
 
         // MARK: What the hub hands over
 
-        /// Whose glucose comes from here on, and from which source (contracts/sources); nil = nobody's, or someone else's. Before
-        /// anything of the new one: nothing of the last one goes out after it (#402).
+        func goesOn(isOn: Bool, name: String?) {
+            engine.turn(on: isOn)
+            if let name { engine.name(name: name) { @Sendable _ in } }
+        }
+
         func history(_ id: String?, from kind: String) { engine.history(id: id, kind: kind) }
 
-        /// New or corrected ones; `whole`: they are all there is of the last 25 hours.
-        func readings(_ new: [SukraraCore.Reading], from source: String, of history: String, whole: Bool = false) {
+        func readings(_ new: [SukraraCore.Reading], from source: String, of history: String, whole: Bool) {
             engine.readings(
                 of: history,
                 new: new.map {
@@ -69,27 +77,33 @@
                 }, whole: whole)
         }
 
-        /// One that was stored just now: new, changed or deleted.
         func stored(_ entry: SharedEntry, in history: String) {
             engine.entry(of: history, entry: SharingLog.entry(entry))
         }
 
-        /// How it stands with the source, in the words of contracts/sources/status.json.
-        func source(says state: String, until: Date? = nil, of history: String) {
+        func source(says state: String, until: Date?, of history: String) {
             engine.source(of: history, says: state, until: Int64(until?.timeIntervalSince1970 ?? 0))
         }
 
-        func sensor(start: Date, end: Date, warmUpEnd: Date, of history: String) {
+        func sensor(_ life: SensorInfo?, of history: String) {
+            // one whose end isn't known has no life to send
+            guard let life, life.end.isFinite else { return engine.sensor(of: history, start: 0, end: 0, warmupEnd: 0) }
             engine.sensor(
-                of: history, start: Int64(start.timeIntervalSince1970), end: Int64(end.timeIntervalSince1970),
-                warmupEnd: Int64(warmUpEnd.timeIntervalSince1970))
+                of: history, start: Int64(life.start), end: Int64(life.endedAt ?? life.end),
+                warmupEnd: Int64(life.warmupEnd))
         }
 
-        /// An alert that rang or ended here, as it travels (PROTOCOL-v2 "Alerts").
         func alert(json: String, of history: String) { engine.alert(of: history, json: json) }
 
-        /// iOS woke the app, or it was unlocked for the first time.
+        func settings(graph: String, alerts: String) { engine.settings(graph: graph, alerts: alerts) }
+
         func look() { engine.look() }
+
+        func sent(within seconds: Double) async -> Bool {
+            await withCheckedContinuation { done in
+                engine.sent(atMost: Int64(seconds * 1000)) { @Sendable in done.resume(returning: $0.boolValue) }
+            }
+        }
 
         /// Only a test ends it.
         func close() async { await withCheckedContinuation { done in engine.close { @Sendable in done.resume() } } }
@@ -201,6 +215,7 @@
             }
             f.invites = n.invites.map(invite)
             f.updateHere = n.updateHere
+            f.taken = n.taken > 0 ? date(n.taken) : nil
             f.left = n.left.map { LeftFollower(id: $0.key, name: $0.name, at: date($0.at)) }
             return f
         }

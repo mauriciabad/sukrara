@@ -87,9 +87,17 @@ extension Words {
     /// Under the switch: whether it goes out now. Never that somebody has seen it.
     static func goesOut(_ facts: SharingFacts) -> String {
         if !facts.isOn { return String(localized: "Off · nobody gets anything") }
-        return facts.reach == .connected
-            ? String(localized: "Connected · each reading goes out as it comes")
-            : String(localized: "Waiting for a connection")
+        if facts.followers.isEmpty { return String(localized: "Nothing goes out until you allow somebody") }
+        let isConnected = facts.reach == .connected
+        guard let taken = facts.taken else {
+            return isConnected
+                ? String(localized: "Connected · each reading goes out as it comes")
+                : String(localized: "Waiting for a connection")
+        }
+        let at = Clock.time(taken)
+        return isConnected
+            ? String(localized: "Connected · last reading sent at \(at)")
+            : String(localized: "Waiting for a connection · last reading sent at \(at)")
     }
 
     /// What this iPhone does with Sukrara closed, which isn't the same for every source; or what a pause does.
@@ -134,7 +142,7 @@ extension Words {
     static var stoppingAll: String {
         String(
             localized:
-                "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Invites that nobody used stop working. To share again you send new invites."
+                "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Whoever has an invite that nobody used can still ask to follow you until it ends, and gets nothing unless you allow them."
         )
     }
 }

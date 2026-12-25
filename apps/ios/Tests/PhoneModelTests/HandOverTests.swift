@@ -1,0 +1,254 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+import SukraraShare
+import SukraraTesting
+import Testing
+
+@testable import PhoneModel
+
+/// What the hub hands over to whoever sends it to the followers: one's own alone, in the right order, whatever happens between.
+struct HandOverTests {
+    /// The hub with an engine that writes down; `engine` is the one of the app's last start.
+    private final class Sharer {
+        private(set) var world: LiveWorld!
+        private(set) var engine: HandSharing!
+        let secrets = InMemorySecretStore()
+
+        init() {
+            world = LiveWorld(shares: { [unowned self] _ in
+                (
+                    { log, telling in
+                        let made = HandSharing(log, telling)
+                        self.engine = made
+                        return made
+                    }, secrets
+                )
+            })
+        }
+
+        /// Somebody follows.
+        func isFollowed() {
+            engine.facts = SharingFacts(
+                state: .sharing, reach: .connected,
+                followers: [Follower(id: "a", name: "Berta", since: .now, canAdd: false)])
+        }
+    }
+
+    private let mine = SourceFacts(person: .yours, kind: .libreLinkUp)
+    private let theirs = SourceFacts(person: .theirs, kind: .libreLinkUp)
+
+    @Test func onesOwnGoesOutWithEverythingOfIt() async {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(100, minutesAgo: 1)
+        await it.world.tell(.why(WhyFacts(state: .sensorQuiet)))
+        _ = await it.world.logic.log([it.world.entry(.rapid, 4)])
+        #expect(it.engine.lines.first == "goes on on -")
+        #expect(
+            it.engine.lines.filter { !$0.hasPrefix("look") }.dropFirst() == [
+                "history nobody ", "history nobody ", "history me sensor", "all me []", "source me live",
+                "sensor me none",
+                "new me [100]", "source me noReadings", "entry me 4.0",
+            ])
+    }
+
+    /// #402: the glucose of the person who is followed next, or was before, never goes out.
+    @Test func nothingOfSomebodyElseIsHandedOver() async {
+        let it = Sharer()
+        await it.world.start(mine, "my account")
+        await it.world.reading(100)
+        it.engine.clearLines()
+        // the same service, another person: the choice comes first, then whose it is
+        await it.world.tell(.source(theirs))
+        await it.world.tell(.history("their account"))
+        await it.world.reading(202)
+        await it.world.tell(.sensor(nil))
+        await it.world.tell(.why(WhyFacts(state: .offline)))
+        await it.world.tell(.treatments(LogFacts(entries: [it.world.entry(.rapid, 9)])))
+        _ = await it.world.logic.log([it.world.entry(.carbs, 30)])
+        #expect(Set(it.engine.lines) == ["history nobody "])
+        #expect(await it.engine.log.changed(in: "their account", since: .distantPast).isEmpty)
+        #expect(await it.engine.log.changed(in: "my account", since: .distantPast).isEmpty)
+        let entry = SharedEntry(treatment: it.world.entry(.carbs, 10), creator: "x", author: "x")
+        #expect(await !it.engine.log.store(entry, in: "their account"))
+
+        // one's own again: the choice alone hands over nothing, and then nothing of theirs
+        it.engine.clearLines()
+        await it.world.tell(.source(mine))
+        await it.world.reading(203)
+        #expect(it.engine.lines.isEmpty)
+        await it.world.tell(.history("my account"))
+        #expect(
+            it.engine.lines.contains("history my account libreLinkUp")
+                && it.engine.lines.contains("all my account [100]"))
+        #expect(!it.engine.lines.contains { $0.contains("20") })
+    }
+
+    /// iOS ends the app between the choice and whose glucose it is: what is open then is still the other person's.
+    @Test func endedBetweenTheChoiceAndTheHistory() async {
+        let it = Sharer()
+        await it.world.start(theirs, "their account")
+        await it.world.reading(201)
+        await it.world.tell(.source(mine))
+        it.world.endAndMakeAgain()
+        await it.world.start(nil, "my account")
+        #expect(!it.engine.lines.contains { $0.contains("their account") || $0.contains("201") })
+        #expect(it.engine.lines.contains("history my account libreLinkUp"))
+    }
+
+    /// The same account, and only whose it is was said anew.
+    @Test func whoseItIsIsSaidAnew() async {
+        let it = Sharer()
+        await it.world.start(theirs, "account")
+        await it.world.reading(150)
+        #expect(!it.engine.lines.contains { $0.contains("account") })
+        await it.world.tell([.source(mine), .history("account")])
+        #expect(it.engine.lines.contains("all account [150]"))
+        it.engine.clearLines()
+        await it.world.tell(.source(theirs))
+        await it.world.reading(151)
+        #expect(Set(it.engine.lines) == ["history nobody "])
+        await it.world.tell(.history("account"))
+        await it.world.reading(152)
+        #expect(Set(it.engine.lines) == ["history nobody "])
+    }
+
+    /// Another Sukrara's, also when it is called one's own: it goes out from there.
+    @Test func whatAnotherSukraraReadsIsNotSentAgain() async {
+        let it = Sharer()
+        await it.world.start(SourceFacts(person: .yours, kind: .sukrara), "a key")
+        await it.world.reading(120)
+        #expect(!it.engine.lines.contains { $0.contains("a key") })
+    }
+
+    @Test func aPauseHoldsFromTheFirstWordOfTheNextStart() async {
+        let it = Sharer()
+        await it.world.start()
+        #expect(await it.world.logic.sharing.set(on: false).isSuccess)
+        #expect(await it.world.logic.sharing.set(name: "Ana").isSuccess)
+        it.world.endAndMakeAgain()
+        #expect(it.engine.lines == ["goes on off Ana"])
+    }
+
+    @Test func aWaitingInviteKeepsItsLink() async throws {
+        let it = Sharer()
+        await it.world.start()
+        let made = try await it.world.logic.sharing.invite(label: "Berta", canAdd: false).get()
+        #expect(it.world.seen.sharing.links == [made.invite.id: made.url])
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        it.engine.facts = SharingFacts(state: .sharing, invites: [made.invite])
+        #expect(it.world.seen.sharing.links == [made.invite.id: made.url])
+        // used: whoever finds it in the keychain has nothing
+        it.engine.facts = SharingFacts(state: .sharing)
+        #expect(it.world.seen.sharing.links.isEmpty)
+        it.world.endAndMakeAgain()
+        await it.world.start()
+        it.engine.facts = SharingFacts(state: .sharing, invites: [made.invite])
+        #expect(it.world.seen.sharing.links.isEmpty)
+    }
+
+    // MARK: asleep
+
+    /// The alarm first, then the relays; the time that iOS gave goes back once a relay has it.
+    @Test func theAlarmComesFirstAndTheTimeGoesBack() async {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(100)
+        #expect(it.world.held.taken == 0)  // nobody follows: nothing to wait for
+        it.isFollowed()
+        var order: [String] = []
+        it.world.notifier.heard = { firing, _ in
+            order.append("rings, handed over: \(it.engine.lines.contains("new me [60]"))")
+        }
+        await it.world.reading(60)
+        #expect(order == ["rings, handed over: false"])
+        #expect(it.engine.lines.contains("new me [60]") && it.engine.alerts.map(\.kind) == ["low"])
+        await it.world.logic.wake(atMost: 0)
+        #expect(it.world.held.taken > 0 && it.world.held.open == 0)
+    }
+
+    /// No internet for hours: the battery isn't spent on waiting, and the relays are tried again.
+    @Test func withoutInternetTheWaitGetsShort() async {
+        let it = Sharer()
+        await it.world.start()
+        it.isFollowed()
+        it.engine.isSent = false
+        for value in 100...105 {
+            await it.world.reading(value)
+            await it.world.logic.wake(atMost: 0)
+        }
+        #expect(it.world.held.open == 0)
+        #expect(it.engine.asked == 9)  // twice for each of the first three, then once
+    }
+
+    // MARK: the followers' alerts
+
+    /// SPEC §2: this phone's Mute is its own; whoever follows hears what the rules decide.
+    @Test func aMuteHereQuietsNobodyElse() async {
+        let it = Sharer()
+        await it.world.start()
+        _ = await it.world.logic.mute(.low, minutes: 60)
+        await it.world.reading(62)
+        #expect(it.world.notifier.rang.isEmpty)
+        #expect(it.engine.alerts.map(\.kind) == ["low"] && it.engine.alerts.first?.fires == true)
+        #expect(it.engine.alerts.first?.sgv == 62)
+        it.world.clock.advance(by: 300)
+        await it.world.reading(110)
+        #expect(it.engine.alerts.count == 2 && it.engine.alerts.last?.fires == false)
+        #expect(it.engine.alerts.last?.id == it.engine.alerts.first?.id)
+    }
+
+    /// SPEC §4: nobody answers a very low here, then somebody does; an app ended meanwhile goes on counting.
+    @Test func nobodyAnswersAVeryLow() async {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(48)
+        #expect(it.engine.alerts.map(\.kind) == ["very_low"] && it.engine.alerts.first?.esc == nil)
+        // iOS ended it and starts it for the next reading: nobody has opened it
+        it.world.endAndMakeAgain()
+        await it.world.start(opens: false)
+        for _ in 1...6 {
+            it.world.clock.advance(by: 60)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+        }
+        let told = it.engine.alerts.filter { $0.esc != nil }
+        #expect(told.count == 1 && told.first?.esc ?? 0 >= 5)
+        _ = await it.world.logic.log([it.world.entry(.carbs, 15)])
+        #expect(it.engine.alerts.last?.answered == true)
+    }
+
+    /// What follows of the settings is what the schema mirrors, and the followers' devices read it back as it is.
+    @Test func theSettingsAreReadBackAsTheyAre() async throws {
+        let it = Sharer()
+        await it.world.start()
+        var look = LookFacts()
+        look.config.bands.low = 75
+        look.config.bands.high = 190
+        look.config.hours = 6
+        look.config.metricsShown = 1
+        look.config.side = false
+        look.config.lastOn = false
+        look.config.gridHours = 0
+        look.config.ringMarks = false
+        #expect(await it.world.logic.set(look: look).isSuccess)
+        var alerts = AlertSettings()
+        alerts[.low].threshold = 80
+        #expect(await it.world.logic.set(alerts: alerts).isSuccess)
+        let sent = try #require(it.engine.settings)
+        let theirs = try #require(
+            WearerSettings(json: #"{"graph":\#(sent.graph),"alerts":\#(sent.alerts)}"#, wearer: nil))
+        #expect(GraphConfig.theirs(theirs) == look.config)
+        #expect(theirs.number("alerts.kind.value", kind: "low") ?? 80 == 80)
+    }
+}
+
+extension Result where Success == Void {
+    fileprivate var isSuccess: Bool { if case .success = self { true } else { false } }
+}

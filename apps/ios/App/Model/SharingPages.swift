@@ -5,7 +5,7 @@ import Foundation
 
 // What the pages of sharing show in which state: only a choice, everything is Android's engine's.
 
-/// None: a version that can't share.
+/// None: a version that can't share. It tells no `Fact.sharing`, and Settings keeps the row greyed.
 final class NoSharing: Sharing {
     private let no = Answer.failure(.noLogic)
 
@@ -18,11 +18,6 @@ final class NoSharing: Sharing {
     func set(on: Bool) async -> Answer { no }
     func stop() async -> Answer { no }
     func goOn() async -> Answer { no }
-}
-
-extension Logic {
-    /// Until its logic has it. It tells no `Fact.sharing` then, and Settings keeps the row greyed.
-    var sharing: any Sharing { NoSharing() }
 }
 
 /// Why nobody can be let in or changed now.
@@ -121,6 +116,8 @@ nonisolated enum SharingSign: Equatable, Sendable {
     case asks([FollowRequest])
     case broken
     case elsewhere
+    /// The switch is off, by the person's own hand, and somebody follows: easy to forget.
+    case off
 
     static func of(_ facts: SharingFacts?) -> SharingSign? {
         guard let facts else { return nil }
@@ -128,6 +125,7 @@ nonisolated enum SharingSign: Equatable, Sendable {
         case .unreadable(passes: false): .broken
         case .elsewhere(reaches: false): .elsewhere
         case .sharing where !facts.requests.isEmpty: .asks(facts.requests)
+        case .sharing where !facts.isOn && !facts.followers.isEmpty: .off
         case .starting, .notYours, .never, .unreadable, .sharing, .elsewhere: nil
         }
     }

@@ -27,7 +27,7 @@ jobs:
       # the runner's own Java 21: none is fetched
       - run: JAVA_HOME=$JAVA_HOME_21_X64 apps/ios/Kotlin/build.sh --no-daemon --console=plain --continue :sharing:compileKotlinIosArm64
 
-  # Linked and tried: the engine with the app's Swift around it, over a relay of its own, against the Mac's follower.
+  # Linked and tried: the engine in the iPhone's hub, over a relay of its own, against the Mac's follower.
   try:
     needs: compile
     runs-on: macos-26
@@ -35,5 +35,5 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ls -d /Applications/Xcode*.app; xcodebuild -version; sysctl -n machdep.cpu.brand_string
-      - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Kotlin/build.sh --no-daemon --console=plain :jdk:macosArm64Test :sharing:assembleSukraraKotlinReleaseXCFramework
-      - run: swift test --package-path apps/ios/Sharing
+      - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Kotlin/build.sh --no-daemon --console=plain :jdk:macosArm64Test
+      - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Tests/sharing.sh

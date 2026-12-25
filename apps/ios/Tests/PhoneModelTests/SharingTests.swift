@@ -135,10 +135,13 @@ struct SharingTests {
 
     @Test func homeSaysOnlyWhatNeedsThePerson() {
         #expect(SharingSign.of(nil) == nil)
-        for scene in [SharingScene.nobody, .followers, .off, .offline, .starting] {
+        for scene in [SharingScene.nobody, .followers, .offline, .starting] {
             #expect(SharingSign.of(facts(scene)) == nil)
         }
         #expect(SharingSign.of(facts(.asked)) == .asks(facts(.asked).requests))
+        // the switch is easy to forget while somebody counts on it
+        #expect(SharingSign.of(facts(.off)) == .off)
+        #expect(SharingSign.of(SharingFacts(state: .sharing, isOn: false)) == nil)
         #expect(SharingSign.of(facts(.broken)) == .broken)
         #expect(SharingSign.of(facts(.elsewhere)) == .elsewhere)
         // somebody can't be answered now, so nobody is said to wait

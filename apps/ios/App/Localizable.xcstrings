@@ -1084,6 +1084,16 @@
         }
       }
     },
+    "Connected · last reading sent at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado · última lectura enviada a las %@"
+          }
+        }
+      }
+    },
     "Connecting to the sensor" : {
       "localizations" : {
         "es" : {
@@ -2924,6 +2934,16 @@
         }
       }
     },
+    "Nothing goes out until you allow somebody" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sale nada hasta que des acceso a alguien"
+          }
+        }
+      }
+    },
     "Nothing is shared until they allow this phone." : {
       "localizations" : {
         "es" : {
@@ -3744,6 +3764,16 @@
         }
       }
     },
+    "Sharing is off: your followers get nothing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir está desactivado: a tus seguidores no les llega nada"
+          }
+        }
+      }
+    },
     "Sharing" : {
       "localizations" : {
         "es" : {
@@ -4364,12 +4394,12 @@
         }
       }
     },
-    "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Invites that nobody used stop working. To share again you send new invites." : {
+    "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Whoever has an invite that nobody used can still ask to follow you until it ends, and gets nothing unless you allow them." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No les llega más glucosa ni alertas, y su Sukrara dice que has dejado de compartir. Las invitaciones sin usar dejan de funcionar. Para volver a compartir, envías invitaciones nuevas."
+            "value" : "No les llega más glucosa ni alertas, y su Sukrara dice que has dejado de compartir. Quien tenga una invitación sin usar todavía puede pedir seguirte hasta que caduque, y no recibe nada si no le das acceso."
           }
         }
       }
@@ -4930,6 +4960,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esperando conexión"
+          }
+        }
+      }
+    },
+    "Waiting for a connection · last reading sent at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando conexión · última lectura enviada a las %@"
           }
         }
       }

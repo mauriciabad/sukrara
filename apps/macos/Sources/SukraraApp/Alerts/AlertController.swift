@@ -48,6 +48,17 @@ final class AlertController {
     var failedSteps: Set<String> = []
     /// `ui` changed (an alert came up or ended, a mute started or ran out): the widgets redraw the card's badge.
     @ObservationIgnored var onUIChange: (() -> Void)?
+    /// What the rules heard and what the person answered, once these have rung: for the same rules run beside these for whoever
+    /// follows this device, without its Mute and Remind Less (SPEC §2). An iPhone's; nobody follows a Mac.
+    @ObservationIgnored var beside: ((Beside) -> Void)?
+    enum Beside {
+        case heard(AlertInput)
+        /// An answer to the alerts of that side, nil = of all.
+        case answered(AlertSide?)
+        case slept(TimeInterval)
+        /// Another source or person: nothing said before is about them.
+        case reset
+    }
     /// Whether this Mac can add treatments now (following with *Can add treatments*): the notifications then offer *Treatment*
     /// (elsewhere Add Treatment couldn't open; the click already opens the panel).
     @ObservationIgnored var canLog: () -> Bool = { false }
@@ -774,6 +785,7 @@ final class AlertController {
         fence = clock.now
         run(effects)
         planAhead()
+        beside?(.reset)
     }
 
     /// The timer fired, the Mac woke, or the clock or the time zone changed.
@@ -804,6 +816,14 @@ final class AlertController {
         evaluateHigh()
         evaluateSensorEnded()
         planAhead()
+        if let beside {
+            switch input {
+            case .mute(let side, _), .remindLess(let side), .unmute(let side), .remindAsUsual(let side):
+                beside(.answered(side))
+            case .muteAll, .unmuteAll: beside(.answered(nil))
+            default: beside(.heard(input))
+            }
+        }
         return effects
     }
 
@@ -920,6 +940,7 @@ final class AlertController {
         wokeAt = Int64(clock.now.timeIntervalSince1970)
         sensorEnd?.sourceStart = wokeAt
         engine.slept(slept - asleep, until: clock.now)
+        beside?(.slept(slept - asleep))
     }
 
     /// The wearer's alerts here, after everything that this Mac hears or does (`AlertMirror.look`): those that are over by the glucose
@@ -1079,6 +1100,7 @@ final class AlertController {
         dismissed.insert(g)
         scheduleWake()
         save()
+        beside?(.answered(side))
     }
 
     /// Posts the wearer's firing with sound, as the kind it is now: this Mac held it back.

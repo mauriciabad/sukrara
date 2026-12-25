@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.security.SecureRandom
@@ -83,6 +84,9 @@ class WearerSharing(
     /** Whose glucose goes out now: this iPhone's own history; null = nobody's. Written by what is in [todo] only. */
     private val history = MutableStateFlow<String?>(null)
 
+    /** How much had gone out before the newest reading was handed over. */
+    private var mark = 0L
+
     /** The first [history] was said. */
     private val told = MutableStateFlow(false)
     private val isOn = MutableStateFlow(true)
@@ -91,23 +95,28 @@ class WearerSharing(
     private val names = MutableStateFlow<String?>(null)
     private val telling = Mutex()
 
+    /** The way to the relays: nothing of the glucose while nobody may read it, and what they took. */
     private val pool =
-        RelayPool(
-            Wire.DEFAULT_RELAYS,
-            authKey = { engine.identityKey() },
-            nostr,
-            { url, onEvent ->
-                val s = sockets.open(url, SocketEvents(onEvent))
-                object : RelaySocket {
-                    override fun send(text: String) = s.send(text)
+        Outgoing(
+            RelayPool(
+                Wire.DEFAULT_RELAYS,
+                authKey = { engine.identityKey() },
+                nostr,
+                { url, onEvent ->
+                    val s = sockets.open(url, SocketEvents(onEvent))
+                    object : RelaySocket {
+                        override fun send(text: String) = s.send(text)
 
-                    override fun cancel() = s.cancel()
-                }
-            },
-            Dispatchers.Default,
-            { Instant.now().epochSecond },
-            access = testRelays?.let(RelayAccess::Local) ?: RelayAccess.Public,
-        )
+                        override fun cancel() = s.cancel()
+                    }
+                },
+                Dispatchers.Default,
+                { Instant.now().epochSecond },
+                access = testRelays?.let(RelayAccess::Local) ?: RelayAccess.Public,
+            ),
+            isRead = { engine.followerCount() > 0 },
+            identity = { engine.identityKey()?.public?.hex },
+        ) { Instant.now().epochSecond }
 
     private val engine: OwnerEngine =
         OwnerEngine(
@@ -131,9 +140,12 @@ class WearerSharing(
             val place = e.getStackTrace().filter { "app.mauri.sukrara" in it }.take(3).joinToString(" < ") { it.substringAfter("app.mauri.sukrara").trim() }
             failed("$what: ${e::class.simpleName} $place")
         }
+        pool.listen(scope)
         scope.launch { for (what in todo) what() }
         scope.launch {
-            combine(engine.state, history, told, isOn, names) { _, _, _, _, _ -> }.collect { tellNow() }
+            combine(engine.state, history, told, isOn, names) { _, _, _, _, _ -> }
+                .combine(pool.taken) { _, _ -> }
+                .collect { tellNow() }
         }
     }
 
@@ -159,12 +171,22 @@ class WearerSharing(
             if (mine != null) engine.start(scope)
         }
 
-    /** What the iPhone kept couldn't be read, or iOS woke the app: look again, and connect at once. */
+    /**
+     * What the iPhone kept couldn't be read, or iOS woke the app: look again. A relay that isn't connected is tried at once,
+     * one that seems to be is asked: iOS may have closed its socket meanwhile.
+     */
     fun look() =
         next {
             if (history.value != null) engine.start(scope)
-            engine.reconnectNow()
+            pool.check(INBOX)
         }
+
+    /**
+     * Whether all that was handed over is with a relay now, told once it is or [atMost] ms later: until then the app asks iOS for
+     * its time. What isn't there by then goes when the app runs again.
+     */
+    fun sent(atMost: Long, answer: (Boolean) -> Unit) =
+        next({ answer(false) }) { scope.launch { answer(withTimeoutOrNull(atMost) { pool.settled(mark) } != null) } }
 
     /** New or corrected readings of [of]; [whole]: they replace all said before (the last 25 hours, after a start). */
     fun readings(of: String, new: List<Reading>, whole: Boolean) =
@@ -174,6 +196,7 @@ class WearerSharing(
                 val from = Instant.now().minusSeconds(KEPT)
                 val all = if (whole) added else hub.state.value.recent.associateBy { it.t }.plus(added.associateBy { it.t }).values
                 val recent = all.filter { it.t >= from }.sortedBy { it.t }
+                mark = pool.published
                 hub.state.value = hub.state.value.copy(recent = recent, latest = recent.lastOrNull())
             }
         }
@@ -232,8 +255,10 @@ class WearerSharing(
     /** [code]: as typed from their phone, or null. */
     fun allow(follower: String, canAdd: Boolean, code: String?, answer: (Outcome) -> Unit) =
         ask(answer) {
+            // until the first one there was nobody who could read the log, the settings and the state: they stayed here
+            val isFirst = engine.followerCount() == 0
             when (if (history.value == null) ApproveResult.Paused else engine.approve(follower, code, canAdd)) {
-                ApproveResult.Allowed -> Outcome.Done
+                ApproveResult.Allowed -> Outcome.Done.also { if (isFirst) engine.sendShared() }
                 ApproveResult.Gone -> Outcome.Gone
                 ApproveResult.Paused -> Outcome.NotNow
                 ApproveResult.NeedsCode -> Outcome.OtherCode
@@ -246,9 +271,12 @@ class WearerSharing(
 
     fun canAdd(follower: String, canAdd: Boolean, answer: (Outcome) -> Unit) = ask(answer) { change { engine.setWriter(follower, canAdd) != null } }
 
-    /** Everyone hears that it ended: requests are denied, followers removed. */
+    /** Everyone hears that it ended: requests are denied, followers removed. What can't be read any more is given up instead. */
     fun stop(answer: (Outcome) -> Unit) =
         ask(answer) {
+            if (history.value != null && engine.state.value == OwnerShareState.IdentityUnreadable(transient = false)) {
+                return@ask if (engine.giveUp()) Outcome.Done else Outcome.NotNow
+            }
             val s = engine.state.value as? OwnerShareState.Sharing
             if (s == null || history.value == null) {
                 Outcome.NotNow
@@ -300,7 +328,7 @@ class WearerSharing(
         }
     }
 
-    private fun profile(name: String) = Profile(name.trim().take(Profile.MAX_NAME), Avatar.random(random))
+    private fun profile(name: String) = Profile(name.trim().take(Profile.MAX_NAME), (engine.state.value as? OwnerShareState.Sharing)?.profile?.avatar ?: Avatar.random(random))
 
     private fun now(s: OwnerShareState, history: String?, told: Boolean, on: Boolean, name: String?): SharingNow {
         val of = s as? OwnerShareState.Sharing
@@ -333,6 +361,7 @@ class WearerSharing(
             of?.invites.orEmpty().filter { it.claimedBy == null && !it.done && it.expiry > Instant.now().epochSecond }.map(::invite),
             of?.updateNeeded == true,
             of?.followers.orEmpty().filter { it.left }.map { LeftNow(it.key, it.name, it.revoked ?: 0) }.sortedBy { it.at },
+            pool.taken.value,
         )
     }
 
@@ -341,6 +370,9 @@ class WearerSharing(
     private companion object {
         /** What the engine sends again after a start, and an hour. */
         const val KEPT = 26 * 3600L
+
+        /** The engine's subscription to what is sent to this identity. */
+        const val INBOX = "inbox"
 
         /** [state] so that [WearerStatus] says [st] of it: the words stay Android's alone. */
         fun saying(state: GlucoseState, st: String, at: Instant, until: Instant?): GlucoseState {

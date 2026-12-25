@@ -2602,6 +2602,9 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
       Lock Screen's round and rectangular widget, by day and with Always On.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card, its actions and its graph.
+- [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
+      and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one
+      and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 
 ## Q29 Website

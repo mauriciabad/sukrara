@@ -5980,30 +5980,41 @@ too. *Another version* → home says which side has to update; the notification'
 
 ## Sharing your glucose (iPhone)
 
-Settings › Sharing (`apps/ios/App/Sharing`), for whoever has their own glucose on this iPhone. **The pages only, against a
-made-up engine**: in every build but a debug scene the row stands greyed, *Not in this version yet*, until the engine tells its
-first state (`Fact.sharing`). What it does is [Share with followers](#share-with-followers-wearer), Android's own.
+Settings › Sharing (`apps/ios/App/Sharing`), for whoever has their own glucose on this iPhone. What it does is [Share with
+followers](#share-with-followers-wearer), by Android's own engine: its Kotlin files compiled for the iPhone (`apps/ios/Kotlin`,
+`KotlinSharing`), handed over by the hub (`LiveShare`). Not yet tried on a real iPhone.
+
+- **What goes out**: the readings of the last day and each new one, the log of 30 days, the sensor's life, how it stands with the
+  source, the levels and the graph that followers may mirror, and the alerts as the rules decide them, whatever is muted on this
+  iPhone (`FollowersAlerts`), with the word that nobody answers a very low. **Only of glucose that is the person's own and that this
+  iPhone reads** (#402): bound to the history, not to the chosen source, so a change of source, or Sukrara ended in the middle
+  of it, never sends another person's. Nothing of it, not even encrypted, before the first *Allow* and after the last follower
+  is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one.
+- **What followers add** is in the log before it is confirmed to them, with who wrote it.
+- **Asleep**: a reading of its own sensor wakes Sukrara; its alarms come first, then the relays, and iPhone's time is given back
+  once one has it, or after some 9 seconds (`LiveShare.seeOff`); what isn't there by then goes with the next reading.
 
 - **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
   it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
   sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
   digits their phone shows too, *Can Add Treatments*, *Allow* or *Don't Allow*. A question that came by itself takes no touch for
   0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
-- **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, until Sukrara is started again;
-  then the page says that a link already sent still works.
+- **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, also after Sukrara is started again
+  (the link is in the keychain until the invite is used or ends).
 - **Somebody asks**: a quiet line on home under what rings, the row in Settings, *Waiting for You* in Sharing, and one ordinary
   notification (`SharingNotices`; not over the page that shows it). It has no *Allow*: on an iPhone that is a touch and hold, the
   button and Face ID, no shorter than opening the page with the code. A tap opens that page.
-- **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now, followers with what they may do, invites,
+- **On home**, quietly: somebody asks; nobody gets anything any more; another phone shares; sharing is off while somebody follows.
+- **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now and when a relay last took a reading, followers with what they may do, invites,
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
   follower's page says how to check it together (the time of the last reading).
 - **Not here**: recovery code and restore, another identity, pairing nearby, upload interval, their pictures, past followers.
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
-again, close it; it ends by itself after a day; only *Stop Sharing with Everyone* takes it back. *Asks* → *Allow*, *Don't Allow*,
+again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
 or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch; inviting and
-*Allow* are greyed with *Turn On Sharing*. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
+*Allow* are greyed with *Turn On Sharing*; an end chosen meanwhile is told once it is on. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
 page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →
 turn it off there, *Share from This iPhone*. *This iPhone has no glucose of yours* → followers stay, *Source*. *Locked after a
 restart* → by itself. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another

@@ -41,6 +41,8 @@ struct SharingSignRow: View {
             Label("Nobody gets your glucose now", systemImage: "person.2.slash")
         case .elsewhere:
             Label("Another phone shares as you", systemImage: "person.2.slash")
+        case .off:
+            Label("Sharing is off: your followers get nothing", systemImage: "person.2.slash")
         }
     }
 }

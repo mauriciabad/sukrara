@@ -8,16 +8,29 @@ import SukraraTesting
 import Synchronization
 import Testing
 
-@testable import PhoneSharing
+@testable import PhoneModel
 
 /// tools/relay on a free port of this Mac.
 final class LocalRelay {
     let url: String
-    private let process = Process()
+    private let port = Int.random(in: 20000...60000)
+    private var process = Process()
 
     init() async throws {
-        let port = Int.random(in: 20000...60000)
         url = "ws://127.0.0.1:\(port)"
+        try await begin()
+    }
+
+    /// Every socket ends, and what it kept is gone.
+    func hang(for time: Duration) async throws {
+        process.terminate()
+        process.waitUntilExit()
+        try await Task.sleep(for: time)
+        process = Process()
+        try await begin()
+    }
+
+    private func begin() async throws {
         let repo = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../..").standardized
         process.executableURL = URL(filePath: "/usr/bin/python3")
         process.arguments = [repo.appending(path: "tools/relay/relay.py").path, "--port", "\(port)", "--quiet"]
@@ -35,6 +48,40 @@ final class LocalRelay {
 }
 
 /// The iPhone of the person with the sensor. `open` = the app starts (again), on what it kept.
+/// All that goes over the relay, as anybody on it sees it.
+final class Spy {
+    private(set) var events: [(kind: Int, by: String)] = []
+    private var task: Task<Void, Never>?
+
+    init(_ relay: LocalRelay) async throws {
+        let socket = RelayWebSocketFactory().connect(to: URL(string: relay.url)!)
+        try await socket.send(#"["REQ","spy",{"kinds":[21078,21079,30078]}]"#)
+        task = Task { [weak self] in
+            while let text = try? await socket.receive() {
+                guard let m = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [Any], m.count == 3,
+                    let e = m[2] as? [String: Any], let kind = e["kind"] as? Int, let by = e["pubkey"] as? String
+                else { continue }
+                self?.events.append((kind, by))
+            }
+        }
+    }
+
+    deinit { task?.cancel() }
+
+    /// Readings, alerts and whatever else this iPhone signs of the glucose: all but the list of followers and the backup, which
+    /// the identity signs. The first one it publishes is one of these two.
+    var glucose: Int {
+        let identity = events.first { $0.kind == 30078 }?.by
+        return events.filter { $0.by != identity }.count
+    }
+}
+
+nonisolated final class Mutexed: Sendable {
+    private let all = Mutex<[String]>([])
+    var lines: [String] { all.withLock { $0 } }
+    func add(_ line: String) { all.withLock { $0.append(line) } }
+}
+
 final class Phone {
     let log = MadeUpLog()
     let secrets = LockableStore()

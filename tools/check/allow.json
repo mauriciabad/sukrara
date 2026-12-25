@@ -71,6 +71,7 @@
   "cleartext_ok": [
     {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "loopbackServer(\"http://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: LibreLinkUp's and Dexcom Share's calls go to tools/'s made-up servers on this computer; loopbackServer refuses any other host"},
     {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "LoopbackRelay(url: URL(string: \"ws://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: the made-up relay (tools/relay/wearer.py) on this computer, behind the same loopbackServer guard"},
+    {"path": "apps/ios/App/Live/Live.swift", "contains": "URL(string: \"ws://127.0.0.1:", "reason": "debug builds on a simulator only (#if DEBUG, targetEnvironment(simulator)), started with -relay: followers over tools/relay on this computer, instead of the real relays that a simulator never reaches"},
     {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
     {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "contains": "http://127.0.0.1:9", "reason": "debug builds only (#if DEBUG): where a made-up sensor's LibreView goes without a made-up server: nowhere (loopback, the discard port)"},
     {

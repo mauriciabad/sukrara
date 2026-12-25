@@ -21,5 +21,10 @@ while IFS= read -r bin; do
     found=1
   fi
 done < <(find "$app" -type f -perm -u+x)
+# Android's sharing engine is in it (apps/ios/Kotlin), else nobody could follow this iPhone
+nm "$app/Sukrara" 2>/dev/null | grep -q 'WearerSharing' || strings -a "$app/Sukrara" | grep -q 'WearerSharing' || {
+  echo "no Kotlin in $app: sharing is missing" >&2
+  found=1
+}
 [ "$found" = 0 ] && echo "iPhone Release build: $(du -sh "$app" | cut -f1), no debug code in it"
 exit "$found"

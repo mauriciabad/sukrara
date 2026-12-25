@@ -112,14 +112,15 @@
             let invite = SentInvite(
                 id: "i\(count)", label: label, sent: now, ends: now.addingTimeInterval(86_400), canAdd: canAdd)
             (facts.state, facts.reach) = (.sharing, .connected)
+            // as long as a real one, so that its code is as fine
+            let url = URL(string: "https://sukrara.mauri.app/join#example-\(String(repeating: "x", count: 150))")!
             facts.invites.append(invite)
+            facts.links[invite.id] = url
             tell(.sharing(facts))
             Task {
                 try? await Task.sleep(for: .seconds(asksAfter))
                 ask(with: invite)
             }
-            // as long as a real one, so that its code is as fine
-            let url = URL(string: "https://sukrara.mauri.app/join#example-\(String(repeating: "x", count: 150))")!
             return .success(SentInvite.Link(invite: invite, url: url))
         }
 
