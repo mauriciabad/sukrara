@@ -11,6 +11,9 @@ struct OpenedInviteTests {
     private let link = "https://sukrara.mauri.app/join#0123456789abcdefghijklmnopqrstuv"
     private var ana: InviteFacts { InviteFacts(link: link, by: "Ana") }
 
+    /// A link as iOS hands it over: an `NSURL`, and with one of those `path()` of a link without "//" is empty.
+    private func opened(_ text: String) throws -> URL { try #require(NSURL(string: text)) as URL }
+
     @Test func onlyAnInviteIsTaken() throws {
         for (text, isInvite) in [
             (link, true), ("sukrara:join#0123456789abcdefghijklmnopqrstuv", true),
@@ -19,7 +22,8 @@ struct OpenedInviteTests {
             ("https://sukrara.mauri.app/features", false), ("https://example.org/join#x", false),
             ("http://sukrara.mauri.app/join#x", false), ("sukrara://open", false),
         ] {
-            #expect(try #require(URL(string: text)).isInvite == isInvite, "\(text)")
+            #expect(try opened(text).isInvite == isInvite, "\(text)")
+            #expect(try #require(URL(string: text)).isInvite == isInvite, "\(text), written here")
         }
     }
 
@@ -44,10 +48,10 @@ struct OpenedInviteTests {
     @Test func itIsLookedUpAndFoundOrSaidToBeNone() async throws {
         let model = DebugScene.ordinary.model()
         #expect(model.openedInvite == nil)
-        model.open(try #require(URL(string: "https://sukrara.mauri.app/features")))
+        try model.open(opened("https://sukrara.mauri.app/features"))
         #expect(model.openedInvite == nil)
 
-        let url = try #require(URL(string: link))
+        let url = try opened(link)
         model.open(url)
         #expect(model.openedInvite == .lookingUp)
         #expect(await until(model) { $0.openedInvite == .found(ana) })
@@ -56,7 +60,7 @@ struct OpenedInviteTests {
         await model.forgetInvite()
         #expect(model.openedInvite == nil)
 
-        model.open(try #require(URL(string: "https://sukrara.mauri.app/join")))
+        try model.open(opened("https://sukrara.mauri.app/join"))
         #expect(await until(model) { $0.openedInvite == .failed(Problem(doing: .invite, why: .notAnInvite)) })
         model.leaveOpenedInvite()
         #expect(await until(model) { $0.openedInvite == nil })
@@ -65,7 +69,7 @@ struct OpenedInviteTests {
     /// Left while it was looked up: it doesn't come after all.
     @Test func leftMeanwhileItNeverComes() async throws {
         let model = DebugScene.ordinary.model()
-        model.open(try #require(URL(string: link)))
+        try model.open(opened(link))
         await model.forgetInvite()
         #expect(model.openedInvite == nil)
         try await Task.sleep(for: .seconds(1))

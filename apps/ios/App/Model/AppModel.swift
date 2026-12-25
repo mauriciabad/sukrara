@@ -357,9 +357,11 @@ nonisolated extension URL {
     /// `https://sukrara.mauri.app/join#…`, or the app's own `sukrara:join#…` that the web page has. Whether an invite is in
     /// it is known when it is looked up.
     var isInvite: Bool {
-        switch scheme {
-        case SukraraIDs.urlScheme: path() == "join"
-        case "https": "applinks:\(host() ?? "")" == SukraraIDs.associatedDomain && path() == "/join"
+        // not `path()`: iOS hands over an `NSURL`, whose path is empty in a link without "//"
+        let parts = URLComponents(url: self, resolvingAgainstBaseURL: false)
+        return switch parts?.scheme {
+        case SukraraIDs.urlScheme: parts?.path == "join"
+        case "https": "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
         default: false
         }
     }
