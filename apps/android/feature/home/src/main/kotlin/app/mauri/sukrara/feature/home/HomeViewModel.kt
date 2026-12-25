@@ -584,6 +584,11 @@ class HomeViewModel(
             viewModelScope.launch { deps.bannerMemory.update { it.dismissKey(key, deps.clock.now()) } }
             return
         }
+        if (kind == BannerKind.EarlierGlucoseWaits) {
+            val key = deps.environment.value.waitsKey ?: return
+            viewModelScope.launch { deps.bannerMemory.update { it.dismissKey(key, deps.clock.now()) } }
+            return
+        }
         // every app the tip names: another one turning up on a watch shows it again
         if (kind == BannerKind.GarminOff) {
             val keys =

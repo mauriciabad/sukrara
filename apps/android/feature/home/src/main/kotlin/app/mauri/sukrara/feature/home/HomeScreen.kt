@@ -1695,6 +1695,23 @@ private fun banner(
             )
         }
 
+        // Review opens the LibreView page, where it stays offered: the tip has done its work
+        BannerKind.EarlierGlucoseWaits -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_history,
+                stringResource(R.string.banner_lv_waits_title),
+                stringResource(R.string.banner_lv_waits_text),
+                stringResource(R.string.banner_data_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.OpenClinicUpload)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
         BannerKind.RestartSystemUi -> {
             val updated = state.systemUiUpdated
             Banner(

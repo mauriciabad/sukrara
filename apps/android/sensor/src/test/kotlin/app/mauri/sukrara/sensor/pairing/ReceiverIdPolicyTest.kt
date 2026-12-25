@@ -84,6 +84,14 @@ class ReceiverIdPolicyTest {
         assertEquals(listOf(account), tag.receiverIds())
     }
 
+    /** What the sensor told before this moment another phone had: the LibreView upload counts on it. */
+    @Test
+    fun aScansTimeIsKeptWithThePairing() {
+        listOf(FakeTag(neverStarted, paired), FakeTag(running, paired)).forEach {
+            assertEquals(nowMs, (tap(it, account) as Libre3Nfc.Result.Paired).pairing.pairedAt)
+        }
+    }
+
     /** Sukrara's own ID can never take over a sensor (Sukrara never starts one with it): without the account ID, send nothing. */
     @Test
     fun aTakeoverWithoutAnAccountIdSendsNothing() {

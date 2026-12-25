@@ -14,6 +14,7 @@ extension AlertFacts {
         let ui = alerts.ui
         rules = alerts.settings
         mirroring = alerts.mirroring
+        settingsFromThem = alerts.settings.source == .wearer
         active = ui.active.values.compactMap { up in
             // one that still waits to ring (*Wait before alerting*) is nothing yet
             guard up.firedAt != nil || up.quiet != nil else { return nil }
@@ -70,6 +71,33 @@ nonisolated extension WhyFacts {
             return WearerQuiet.source(status, heardAt: 0).alert.map { .wearer(from: $0) }
         default: return nil
         }
+    }
+}
+
+extension AlertSettings {
+    /// These rules, changed on a page that showed the followed person's (`shown`), as this iPhone's `own`: from the page comes
+    /// what each device sets for itself, and one's own levels, repeats and hours stay.
+    func keeping(_ own: AlertSettings, shown: AlertSettings) -> AlertSettings {
+        guard let levels = WearerSettings(own) else { return own }
+        var mine = mirroring(levels)
+        mine.night = own.night
+        let kinds = AlertKind.allCases
+        // a night nobody set here isn't set by a change of something else
+        guard night.isSet,
+            kinds.contains(where: { Self.ownPart($0, of: night[$0], over: shown.night[$0]) != shown.night[$0] })
+        else { return mine }
+        mine.night = own.nightOrDay
+        for kind in kinds { mine.night[kind] = Self.ownPart(kind, of: night[kind], over: mine.night[kind]) }
+        mine.night.set = true
+        return mine
+    }
+
+    /// `rule` with what each device sets for itself of `kind` as in `new`: how it rings, and all of no readings.
+    private static func ownPart(_ kind: AlertKind, of new: AlertRule, over rule: AlertRule) -> AlertRule {
+        guard mirroredKinds.contains(kind) else { return new }
+        var rule = rule
+        rule.alarm = new.alarm
+        return rule
     }
 }
 

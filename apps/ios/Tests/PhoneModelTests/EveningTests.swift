@@ -586,6 +586,54 @@ private final class Evening {
         #expect(!night()[.low].alarm && night()[.veryLow].alarm)
     }
 
+    /// A night that was set here keeps its own levels, also when they are the standard: a change to it while the followed person's
+    /// levels apply takes none from one's own day.
+    @Test func aChangeInTheirNightKeepsTheLevelsOfOnesOwn() async {
+        var hers = AlertSettings()
+        hers.turnNight(on: true)
+        hers.night.from = 21 * 60
+        hers.night[.low].threshold = 60
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+        let world = await Evening([
+            .source(SourceFacts(person: .theirs, kind: .sukrara)), .history("Ana"),
+            .link(LinkFacts(state: .following)), .wearer(snapshot),
+        ])
+        func own() -> NightSettings { LiveFiles(paths: world.paths).loadAlertSettings().night }
+        // a night of one's own, and all in it is the standard
+        await world.set {
+            $0[.low].alarm = true
+        } before: {
+            $0.night = $1.night
+        }
+        await world.set { $0.night[.low].alarm = false }
+        #expect(own().set == true && own()[.low].threshold == 70)
+        // by one's own settings the day gets another level
+        await world.set {
+            $0.source = .own
+        } before: {
+            $0 = $1
+        }
+        await world.set { $0[.low].threshold = 65 }
+        await world.set {
+            $0.source = .wearer
+        } before: {
+            $0 = $1
+        }
+        #expect(world.seen.alerts.rules.night[.low].threshold == 60)
+        await world.set { $0.night[.low].alarm = true }
+        #expect(own()[.low] == AlertRule(on: true, threshold: 70, repeatMin: 5, alarm: true))
+        // and with one's own again, that is the night
+        await world.set {
+            $0.source = .own
+        } before: {
+            $0 = $1
+        }
+        await world.set { $0.turnNight(on: true) }
+        #expect(world.seen.alerts.rules.night[.low].threshold == 70 && world.seen.alerts.rules[.low].threshold == 65)
+    }
+
     // MARK: what the pages say
 
     @Test func aPageSaysWhatRingsAtNightAndHow() {

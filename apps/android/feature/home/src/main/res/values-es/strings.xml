@@ -159,6 +159,8 @@
     <string name="banner_garmin_on">Enviando a tu reloj. Se cambia en Ajustes › Compartir con apps › Garmin.</string>
     <string name="banner_lv_behind_title">LibreView no recibe tu glucosa</string>
     <string name="banner_lv_behind_text">Nada desde %1$s.</string>
+    <string name="banner_lv_waits_title">Glucosa anterior sin enviar a LibreView</string>
+    <string name="banner_lv_waits_text">Puede que ya la enviara otra app u otro móvil. Tú decides.</string>
     <string name="banner_clinic_title">Comparte tus datos con tu clínica</string>
     <string name="banner_clinic_text">Sube tus lecturas y tratamientos a LibreView o Tidepool para que tu equipo médico los vea.</string>
     <string name="banner_clinic_libreview">LibreView</string>
