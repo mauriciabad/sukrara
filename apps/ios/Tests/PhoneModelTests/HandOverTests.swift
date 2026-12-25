@@ -488,6 +488,25 @@ struct HandOverTests {
         #expect(it.engine.alerts.filter { $0.esc != nil }.count == (goesOn ? 1 : 0))
     }
 
+    /// Sukrara was gone for hours, twice, with nothing new between: the source is asked first, for the followers as here.
+    @Test func noDataWaitsForTheSourceAfterEveryStart() async {
+        let it = Sharer()
+        await it.world.start(mine)
+        await it.world.reading(110)
+        for _ in 1...2 {
+            it.world.endAndMakeAgain()
+            it.world.clock.advance(by: 3 * 3600)
+            await it.world.start(nil, opens: false)
+            it.world.logic.alerts.tick()
+            it.world.followersWake.ring()
+            #expect(it.engine.alerts.isEmpty && it.world.notifier.rang.isEmpty)
+        }
+        it.world.clock.advance(by: 121)
+        it.world.logic.alerts.tick()
+        #expect(it.engine.alerts.map(\.kind) == ["no_data"])
+        #expect(it.world.notifier.rang.count == 1)
+    }
+
     /// SPEC §4 and #372: a call that ends, an alarm that is stopped or an unlock brings Sukrara to the front, and that is nobody.
     @Test func onlyAPersonAnswersAVeryLow() async {
         let it = Sharer()

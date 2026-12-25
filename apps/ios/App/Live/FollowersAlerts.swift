@@ -43,6 +43,8 @@ final class FollowersAlerts {
         self.engine = engine
         watch = mine?.watch ?? EscalationWatch()
         guard mine != nil else { return }
+        // no data counts from what the phone's rules hear next, as there: the source is asked first
+        _ = self.engine.takeSource()
         // what is up is up on their phones too. What is over meanwhile goes there, and the wait for an answer with it: these rules
         // have forgotten it, so nothing after this would take it away (#406)
         tell(effects, answer: answered)
