@@ -71,6 +71,8 @@ final class NightscoutLive: LiveSource {
     }
 
     func look() { site.look() }
+    /// The person asks, or gave another token: at once.
+    func ask() { site.ask() }
     func log(_ entries: [Treatment]) async -> Answer? { await site.log(entries) }
 }
 

@@ -761,7 +761,9 @@ final class SourceDesk: Desk, Accounts {
         } catch { return .failure(.notStored) }
         guard change({ $0.site = site.root }) else { return .failure(.notStored) }
         // the same site with another token, already read: it is asked with that one now
-        for running in [current, next] where running?.read.of == site.root { running?.source.look() }
+        for running in [current, next] where running?.read.of == site.root {
+            (running?.source as? NightscoutLive)?.ask()
+        }
         tellAccounts()
         return .success(answer?.readings.isEmpty == false ? .ready : .noGlucose)
     }
@@ -780,8 +782,9 @@ final class SourceDesk: Desk, Accounts {
             case .nightscout, .sensor, .careLink: break
             }
         }
-        if kind == .nightscout || kind == .sensor {
-            for running in [current, next] where running?.read.kind == kind { running?.source.look() }
+        for running in [current, next] where running?.read.kind == kind {
+            if kind == .sensor { running?.source.look() }
+            (running?.source as? NightscoutLive)?.ask()
         }
     }
 

@@ -91,7 +91,11 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
 
     func look() {
         again()
-        guard clock.now.timeIntervalSince(asked) >= Self.pause else { return }
+        if clock.now.timeIntervalSince(asked) >= Self.pause { ask() }
+    }
+
+    /// The person asks, or gave another token: at once.
+    func ask() {
         asked = clock.now
         Task { [calls] in await calls.ask() }
     }
