@@ -536,6 +536,9 @@ class Logic(
         }
     }
 
+    /** After a sign-in, which may read somebody at once: their history is the one here. */
+    suspend fun settled() = asked {}
+
     /** The last reading here: the next source of the same person never replaces what is up to it (`HistoryFence`). */
     private suspend fun lastRead(): Long? = readings.latest().first()?.t?.epochSecond
 
@@ -717,7 +720,11 @@ class Logic(
             if (source.data.first().spec?.kind == SourceKind.LibreLinkUp && (here.id != index.now || here.people != was?.people)) {
                 // it had read somebody already: what was here before is here again, and what began with them goes
                 asked {
-                    people.update { it.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now)) }
+                    people.update { i ->
+                        // what is about to go is nobody's from here on: the same person signed in again begins anew
+                        val gone = if (was?.people.isNullOrEmpty()) i.with(i.current.copy(people = emptySet())) else i
+                        gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
+                    }
                     source.update { it.copy(libreLinkUpPatient = patient) }
                 }
                 if (was?.people.isNullOrEmpty()) scope.launch { deleteKept(here.id) }

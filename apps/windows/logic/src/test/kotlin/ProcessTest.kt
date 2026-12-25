@@ -181,6 +181,13 @@ class ProcessTest {
     private fun LogicProcess.values() =
         got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[1].jsonPrimitive.int }.toSet()
 
+    /** The rows come a moment after the value. */
+    private fun LogicProcess.awaitValues(all: Set<Int>) {
+        val end = System.nanoTime() + 15_000_000_000
+        while (values() != all && System.nanoTime() < end) Thread.sleep(50)
+        assertEquals(all, values())
+    }
+
     private fun LogicProcess.shows(mgdl: Int) = await("a reading of $mgdl", 40) { it is Glucose && it.reading?.mgdl == mgdl }
 
     /**
@@ -207,7 +214,7 @@ class ProcessTest {
                 // Bea, whom nobody said anything of: apart
                 assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, history = p.history) })
                 p.shows(FakeLibreLinkUp.BEAS)
-                assertEquals(setOf(FakeLibreLinkUp.BEAS), p.values())
+                p.awaitValues(setOf(FakeLibreLinkUp.BEAS))
                 val kept = p.sources().kept.single()
                 assertEquals("libreLinkUp" to "Ana", kept.kind to kept.name?.substringBefore(' '))
                 anas = kept.id
@@ -216,7 +223,7 @@ class ProcessTest {
             // it was killed; Bea is still who is read
             theirs(server).use { p ->
                 p.ready()
-                assertEquals(setOf(FakeLibreLinkUp.BEAS), p.values())
+                p.awaitValues(setOf(FakeLibreLinkUp.BEAS))
                 assertEquals(anas, p.sources().kept.single().id)
                 p.send(Patient(800, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history))
                 Thread.sleep(30)

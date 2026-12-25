@@ -173,8 +173,7 @@ class ProcessTimelinesTest {
             elapsed: Long,
         ): List<AlertEffect> {
             if (input is AlertInput.Slept) child.ask { Sleeps(it) }
-            val did = before + effects(time(t, elapsed).filterNot { it is Did } + child.ask { q -> question(q, input) })
-            before = emptyList()
+            val did = effects(time(t, elapsed).filterNot { it is Did } + zoned() + child.ask { q -> question(q, input) })
             return if (dies) did + again().filterNot { it is AlertEffect.Show } else did
         }
 
@@ -199,11 +198,17 @@ class ProcessTimelinesTest {
                 else -> error("not in the interface: $i")
             }
 
-        /** What the logic did as it heard of the zone: the driver asks with its own tick after it. */
-        private var before = emptyList<AlertEffect>()
+        /** Told with the tick that follows, at its time. */
+        private var zone: ZoneOffset? = null
 
         override fun zone(zone: ZoneOffset) {
-            before = effects(child.ask { Zone(it, if (zone == ZoneOffset.UTC) "UTC" else "GMT$zone") }).filterNot { it is AlertEffect.Schedule }
+            this.zone = zone
+        }
+
+        private fun zoned(): List<ToWindow> {
+            val z = zone ?: return emptyList()
+            zone = null
+            return child.ask { Zone(it, if (z == ZoneOffset.UTC) "UTC" else "GMT$z") }.filterNot { it is Did }
         }
 
         private fun again() = effects(child.ask { Again(it) }, anew = true)

@@ -127,7 +127,13 @@ class FollowingTest {
                 p.ready()
                 p.link("following")
                 assertEquals(chosen("sukrara", "theirs"), p.last<Sources>().chosen)
-                p.await("her glucose", 60) { it is Glucose && it.reading?.mgdl == HERS }
+                // hers until then are older than the last one here, which stays: the next is the newest
+                val end = System.nanoTime() + 150_000_000_000
+                while (p.last<Glucose>().reading?.mgdl != HERS && System.nanoTime() < end) {
+                    ana.reads(HERS)
+                    Thread.sleep(3_000)
+                }
+                assertEquals(HERS, p.last<Glucose>().reading?.mgdl)
                 Thread.sleep(3_000)
                 assertEquals(setOf(OWN, HERS), p.values())
                 assertEquals(emptyList<KeptHistory>(), p.last<Sources>().kept)

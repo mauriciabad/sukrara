@@ -89,9 +89,9 @@ class Answers(
 
             is SetSettings -> logic.given.put(m.settings)
 
-            is SignIn -> return libreLinkUp(m.kind) { connect(m.account.orEmpty(), m.password.orEmpty()).problem() }
+            is SignIn -> return libreLinkUp(m.kind) { connect(m.account.orEmpty(), m.password.orEmpty()).problem().also { logic.settled() } }
 
-            is Retry -> return if (m.kind == SourceKind.Sukrara.id) logic.follower.engine.reconnectNow().let { null } else libreLinkUp(m.kind) { recheck().problem() }
+            is Retry -> return if (m.kind == SourceKind.Sukrara.id) logic.follower.engine.reconnectNow().let { null } else libreLinkUp(m.kind) { recheck().problem().also { logic.settled() } }
 
             is Patient -> {
                 val id = m.id ?: return libreLinkUp(m.kind) { keepPerson().let { null } }

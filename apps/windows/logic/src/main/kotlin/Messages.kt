@@ -235,7 +235,7 @@ data class Network(override val q: Int, val online: Boolean, val again: Boolean)
 
 /**
  * `--test`: it is [t] now. Nothing is looked at for it: that is `clock`'s, so that what comes at the same moment comes first.
- * [elapsed] (s, not in logic.json): the clock that never jumps, when this one was put forward; else what [t] went on by.
+ * [elapsed] (s): the clock that never jumps, the time asleep in it; null = what [t] went on by.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable @SerialName("time")
