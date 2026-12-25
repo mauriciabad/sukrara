@@ -12,6 +12,7 @@ import Testing
 extension TimeInTheWindowTests {
     /// The day's sheet closes and the night's opens; closed, neither comes back.
     @Test func detailsBesideTheLineOpensTheNight() async throws {
+        _ = TestApp.shared
         let model = SettingsModel(
             store: scratchStore(), follow: FollowModel(status: .notFollowing, actions: nil), version: "0")
         model.settingsFrom = .custom

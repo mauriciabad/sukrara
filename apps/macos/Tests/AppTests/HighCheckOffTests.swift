@@ -13,12 +13,22 @@ import Testing
     private let services: AppServices
     private let settings: SettingsModel
 
+    /// The app's defaults, never in a file (`LeftoverSuitesTests`).
+    private nonisolated final class InMemoryDefaults: UserDefaults {
+        nonisolated(unsafe) private var values: [String: Any] = [:]
+        private let lock = NSLock()
+
+        override func object(forKey key: String) -> Any? { lock.withLock { values[key] } }
+        override func data(forKey key: String) -> Data? { object(forKey: key) as? Data }
+        override func set(_ value: Any?, forKey key: String) { lock.withLock { values[key] = value } }
+    }
+
     init() throws {
-        let suite = "app.mauri.sukrara.tests.\(UUID().uuidString)"
-        let root = FileManager.default.temporaryDirectory.appending(path: suite)
-        let data = DataScope(paths: SukraraPaths(home: root), keychainService: suite, defaultsSuite: suite)
-        services = AppServices(plan: LaunchPlan(mode: .normal, services: .none, data: data))
-        services.defaults.removePersistentDomain(forName: suite)
+        let name = "app.mauri.sukrara.tests.\(UUID().uuidString)"
+        let root = FileManager.default.temporaryDirectory.appending(path: name)
+        let data = DataScope(paths: SukraraPaths(home: root), keychainService: name, defaultsSuite: name)
+        services = AppServices(
+            plan: LaunchPlan(mode: .normal, services: .none, data: data), defaults: InMemoryDefaults())
         settings = SettingsModel(
             store: DefaultsSettingsStore(defaults: services.defaults),
             follow: FollowModel(status: .notFollowing, actions: nil), version: "0")

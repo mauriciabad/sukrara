@@ -103,7 +103,10 @@ static class MirroredAlertSettings
                 // a night made here stays one when only its levels made it differ from the standard (#405)
                 Night = own.Night with
                 {
-                    On = d.Night.On, From = d.Night.From, To = d.Night.To, Set = own.Night.IsSet,
+                    On = d.Night.On,
+                    From = d.Night.From,
+                    To = d.Night.To,
+                    Set = own.Night.IsSet,
                 },
             };
             foreach (var kind in AlertSettings.MirroredKinds)
