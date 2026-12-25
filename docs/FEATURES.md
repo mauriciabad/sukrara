@@ -6738,7 +6738,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   shows *Telling your followers…* (why: *So their Sukrara says you stopped sharing instead of warning that no data
   arrives.*; a bar that fills and *1 of 3 told* as relays take each notice) with *Cancel*. Once a relay took every
   notice, or after 15 s (at once with *Over the internet* off), the identity is replaced and the old one publishes
-  nothing more; a notice no relay took yet goes out again with the new identity's events until one does. *Cancel* (or
+  nothing more, nor what waited of it for a relay; a notice no relay took yet goes out again with the new identity's events
+  until one does. *Cancel* (or
   the app closing before the replace) keeps the identity and sends each follower told the key again, so they keep
   following: the page says *Cancelled. Nothing changed: your followers keep getting your glucose.* On each follower
   (Android and Mac) the notice is the usual *removed*: *Ana stopped sharing with you* (Android's notification and
@@ -6762,7 +6763,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   (not in the backup, not on the wire).
 - **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new. What waited for a
   relay for them (a key, after an *Allow* without internet) is forgotten, and with the last follower all that waited of the glucose and
-  the log too (`OwnerEngine.withdraw`).
+  the log too (`OwnerEngine.withdraw`), also by a connection that is only being made (`RelayPool.forget`). With internet they have it
+  within a second of *Allow*, and nothing takes that back.
 - **A follower stops following** (PROTOCOL-v2 "Leave"): its `leave` reaches the inbox like any request (relays or
   Bluetooth, handled once; the relays keep it a year, so a phone that was off for days still gets it). An approved
   follower is marked left at the time it left (not when this phone heard), out of the writers and Nearby devices, and the

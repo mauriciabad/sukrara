@@ -36,9 +36,11 @@ import app.mauri.sukrara.share.OwnerFixtures.crypto
 import app.mauri.sukrara.share.owner.usecase.CreateIdentity
 import app.mauri.sukrara.share.owner.usecase.RemoveFollower
 import app.mauri.sukrara.share.owner.usecase.RestoreIdentity
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -438,6 +440,40 @@ class OwnerEngineTest {
             runCurrent()
             assertEquals(0, alerts())
             assertEquals(listOf<Rumor>(Rumor.Revoked), relay.waiting.mapNotNull { OwnerFixtures.open(dad, it) })
+            e.stop()
+        }
+
+    /** PROTOCOL-v2 "Replace the identity", 4: without internet, and replaced: of the old identity only that it ended goes out later. */
+    @Test fun aReplacedIdentitySendsNothingMoreButThatItEnded() =
+        runTest {
+            val e = engine()
+            assertTrue(e.createIdentity(backgroundScope, null))
+            runCurrent()
+            val gone = e.allow(this, "Gone")
+            val wrong = e.allow(this, "Wrong")
+            e.remove(gone.public.hex)
+            runCurrent()
+            e.publishAlert(
+                AlertPayload("a1", "low", fire = true, at = NOW, t = NOW - 30, sgv = 65, rate = -1.0, threshold = 70.0, n = 1, tr = 0),
+            )
+            val old =
+                relay.waiting
+                    .filter { it.kind != Wire.KIND_WRAP }
+                    .map { it.pubkey }
+                    .toSet()
+            assertTrue(old.isNotEmpty())
+            val replaced = async { e.createIdentity(backgroundScope, null, replaceExisting = true) }
+            advanceTimeBy(15_001)
+            assertTrue(replaced.await())
+            runCurrent()
+
+            // the same notice twice: the new identity takes it along
+            fun waitsFor(key: KeyPair) = relay.waiting.distinctBy { it.id }.mapNotNull { OwnerFixtures.open(key, it) }
+            assertEquals(listOf<Rumor>(Rumor.Revoked), waitsFor(wrong))
+            assertEquals(listOf<Rumor>(Rumor.Revoked), waitsFor(gone))
+            assertTrue(relay.waiting.none { it.pubkey in old })
+            // the new one's own goes out
+            assertTrue(relay.waiting.any { it.kind != Wire.KIND_WRAP })
             e.stop()
         }
 
