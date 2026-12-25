@@ -91,7 +91,7 @@ final class AlertController {
     @ObservationIgnored private(set) var anew: Date?
     /// The newest reading judged, with the source's own time: the engine's moves back with this Mac's clock (#353, #355).
     @ObservationIgnored private var heard: GlucoseSample?
-    /// `heard` as it was when Sukrara ended, for the source that goes on (`knew`).
+    /// `heard` as it was when Sukrara ended, for the source that goes on, or what was kept of the one that starts (`knew`).
     @ObservationIgnored private var heardBefore: GlucoseSample?
     /// How long the Mac had slept in all at the last input (nil = not known).
     @ObservationIgnored private var asleep: TimeInterval?
@@ -352,6 +352,8 @@ final class AlertController {
         var last = before?.last
         if last == nil, !delivered, let kept {
             last = GlucoseSample(kept)
+            // told again it is no news (`knew`)
+            heardBefore = last
             // one of before this device's clock was set back is as old as the source
             last?.at = min(kept.t, clock.now)
         }

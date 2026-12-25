@@ -724,6 +724,101 @@ struct LiveLogicTests {
         #expect(world.notifier.rang == ["no_data"])
     }
 
+    /// An account, a site or a person chosen again, `minutes` after the last reading, which this iPhone has kept.
+    private func chosenAgain(
+        _ kind: PhoneModel.SourceKind, _ person: Whose, after minutes: Double, last mgdl: Int = 120
+    )
+        async -> (LiveWorld, kept: Reading)
+    {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: person, kind: kind), "them")
+        let kept = Reading(t: world.clock.now, mgdl: mgdl)
+        await world.tell([.readings([kept]), .answered(world.clock.now)])
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history(nil)])
+        world.notifier.clearLines()
+        await world.pass(minutes: minutes)
+        await world.tell([.source(SourceFacts(person: person, kind: kind)), .history("them")])
+        #expect(world.notifier.rang.isEmpty)
+        return (world, kept)
+    }
+
+    /// *Only old readings come, and no data alerts at once* (`other.txt`, #354): also when they are the very ones this iPhone kept.
+    @Test(arguments: [.libreLinkUp, .dexcomShare, .nightscout] as [PhoneModel.SourceKind], [Whose.yours, .theirs])
+    func chosenAgainWithNothingNewer(_ kind: PhoneModel.SourceKind, _ person: Whose) async {
+        let (world, kept) = await chosenAgain(kind, person, after: 60)
+        // what it had stored itself is told before it was asked: no answer yet
+        await world.tell(.readings([kept]))
+        await world.pass(minutes: 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.tell([.readings([kept]), .answered(world.clock.now)])
+        #expect(world.notifier.rang == ["no_data"])
+        // the same said again and again, a minute later each time, rings nothing more
+        for _ in 1...3 {
+            await world.pass(minutes: 1)
+            await world.tell([.readings([kept]), .answered(world.clock.now)])
+        }
+        #expect(world.notifier.rang == ["no_data"])
+        await world.pass(minutes: Double(AlertSettings()[.noData].repeatMin))
+        #expect(world.notifier.rang == ["no_data", "no_data"])
+    }
+
+    /// Without an answer it counts from the choice, also when what it says is an answer of before the choice.
+    @Test func chosenAgainWithoutAnAnswer() async {
+        let (world, kept) = await chosenAgain(.nightscout, .yours, after: 60)
+        await world.tell([.readings([kept]), .answered(world.clock.now.addingTimeInterval(-600))])
+        await world.pass(minutes: AlertSettings()[.noData].threshold - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// Something newer, or a last reading that isn't old: as ever, and a low of before doesn't ring anew for it.
+    @Test func chosenAgainWithReadingsThatCount() async {
+        for (isNewer, mgdl) in [(true, 120), (false, 120), (false, 50)] {
+            let (world, kept) = await chosenAgain(.libreLinkUp, .yours, after: isNewer ? 60 : 10, last: mgdl)
+            let new = isNewer ? Reading(t: world.clock.now, mgdl: mgdl) : kept
+            await world.tell([.readings([kept, new]), .answered(world.clock.now)])
+            await world.pass(minutes: isNewer ? 19 : 9)
+            #expect(world.notifier.rang.isEmpty)
+            await world.pass(minutes: 2)
+            #expect(world.notifier.rang == ["no_data"])
+        }
+    }
+
+    /// The account's sensor has ended, and it says so: nothing is missing.
+    @Test func chosenAgainWithAnEndedSensor() async {
+        let (world, kept) = await chosenAgain(.libreLinkUp, .yours, after: 60)
+        let now = world.clock.now.timeIntervalSince1970
+        let ended = SensorInfo(start: now - 14 * 86_400, end: now - 3000, warmupEnd: now - 13 * 86_400)
+        await world.tell([.sensor(ended), .readings([kept]), .answered(world.clock.now)])
+        #expect(!world.notifier.rang.contains("no_data"))
+    }
+
+    /// iOS ended Sukrara before the account answered.
+    @Test func chosenAgainAndEnded() async {
+        let (world, kept) = await chosenAgain(.dexcomShare, .theirs, after: 60)
+        await world.pass(minutes: 2)
+        world.endAndMakeAgain()
+        await world.start(SourceFacts(person: .theirs, kind: .dexcomShare), "them")
+        #expect(world.notifier.rang.isEmpty)
+        await world.tell([.readings([kept]), .answered(world.clock.now)])
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// This iPhone's own sensor tells old readings again when it fills a gap: that is no answer, and the scan's 20 minutes go on.
+    @Test func whatTheSensorTellsAgainIsNoFirstReading() async {
+        let world = await silent(for: 75)
+        let kept = Reading(t: world.clock.now.addingTimeInterval(-75 * 60), mgdl: 120)
+        await scannedAgain(world)
+        await world.pass(minutes: 1)
+        await world.tell([.answered(world.clock.now), .readings([kept])])
+        world.notifier.clearLines()
+        await world.pass(minutes: 18)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
     /// Another person's glucose: nothing of the one before is shown, counted or muted, and it is all there on coming back.
     /// Older than what is told: with their trends, as if they had been told, and of nobody else.
     @Test func farDaysAreReadFromTheStoreWhenAskedFor() async throws {

@@ -59,6 +59,9 @@ final class LiveLogic: Logic {
     private var readsSince: Date?
     /// What the source said of its sensor waits for what came with it.
     private var isSensorDue = false
+    /// An account, a site or another Sukrara that started then and hasn't said anything that counts; whether it told readings since,
+    /// its own stored ones too.
+    private var unheard: (since: Date, hasTold: Bool)?
     /// What the rules know of it.
     private var toldSensor: SensorWindow?
 
@@ -311,6 +314,7 @@ final class LiveLogic: Logic {
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
         early = []
+        unheard = nil
         isBehind = false
         (state.history, state.isOwn) = (id, own)
         try? await kept.save(state)
@@ -367,6 +371,8 @@ final class LiveLogic: Logic {
         // §1: a No data that rings stays)
         if let sensor, sensor.isOver(at: now), !isDisproved(sensor) { tellSensor() }
         let goesOn = alerts.sourceStarted(id, kept: readings.newest)
+        // a sensor tells known readings again when it fills a gap: those are no answer
+        unheard = goesOn || kind == .sensor ? nil : (now, false)
         applyPerson()
         applyLog()
         applySettings()
@@ -394,12 +400,15 @@ final class LiveLogic: Logic {
         guard let history else { return }
         if state.source.isLinked, wearer == nil { return early += new }
         await lookAtClock()
+        if !new.isEmpty { unheard?.hasTold = true }
         let before = readings.newest
         let changed = readings.add(new.map(\.asKept), now: clock.now)
         guard !changed.isEmpty else { return }
         if let newest = readings.newest, newest.t != before?.t || newest.mgdl != before?.mgdl {
             alerts.sourceAnswered()
             alerts.reading(newest, stale: readings.graph.last?.stale)
+            unheard = nil
+            readsAgain?()
             applySensorEnd()
         }
         tellReadings()
@@ -410,6 +419,16 @@ final class LiveLogic: Logic {
             isBehind = false
         } catch { isBehind = true }
         await keepEarlier()
+    }
+
+    /// It has answered, and all that it knows this iPhone had kept (an account, a site or a person chosen again): only old readings
+    /// come, so no data counts from the last of them and not from the choice (SPEC §1, #354). Nothing else rings about it.
+    private func hearNothingNewer() {
+        guard let unheard, unheard.hasTold, let answered, answered >= unheard.since, let newest = readings.newest else {
+            return
+        }
+        self.unheard = nil
+        alerts.reading(newest, stale: readings.graph.last?.stale, answered: false)
     }
 
     /// This iPhone's clock was set back: the readings stamped before are left out, so that the next one is the newest.
@@ -481,6 +500,7 @@ final class LiveLogic: Logic {
         line.add { [weak self] in
             guard let self, isSensorDue else { return }
             applySensor()
+            hearNothingNewer()
             tellAlerts()
             tellOutside()
         }
@@ -847,6 +867,15 @@ final class LiveLogic: Logic {
 
     // MARK: iOS wakes the app
 
+    /// Sukrara is on the screen, or something new came: that it was closed is over (`ClosedNotice`).
+    var readsAgain: (() -> Void)?
+
+    /// Somebody's glucose is read here and may ring: closed, that ends, and they have to know. Not without a source or a sensor, after the
+    /// sensor's end, or with the alerts turned off.
+    var isCountedOn: Bool {
+        history != nil && !state.source.lacksSensor && why.state != .sensorEnded && alerts.settings.on
+    }
+
     private var isInFront = false
     /// In front, and nobody has touched it since it came there.
     private var isUntouched = false
@@ -860,6 +889,7 @@ final class LiveLogic: Logic {
     func cameToFront() {
         isInFront = true
         isUntouched = true
+        readsAgain?()
         share?.isInFront = true
         listen()
         desk.look()
@@ -879,8 +909,9 @@ final class LiveLogic: Logic {
     func opened() { tellFollowersRules(.answered(nil)) }
 
     /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
-    /// on the disk and told outside.
-    func wake(atMost seconds: Double = 20) async {
+    /// on the disk and told outside. Whether a new reading came.
+    @discardableResult
+    func wake(atMost seconds: Double = 20) async -> Bool {
         wakes += 1
         listen()
         defer {
@@ -888,11 +919,13 @@ final class LiveLogic: Logic {
             listen()
         }
         await settled()
+        let before = readings.newest?.t
         share?.look()
         await desk.refresh(within: seconds)
         await settled()
         timeMoved()
         await share?.settled()
+        return readings.newest?.t != before
     }
 
     /// The app went to the background: iOS may stop it at any moment now.
