@@ -97,7 +97,7 @@ class StatesTest {
         assumeTrue("contracts/windows/logic.json isn't here yet", file != null)
         val example =
             Json.parseToJsonElement(file!!.readText()).jsonObject.getValue("logic").jsonArray.map { it.jsonObject }
-                .single { it.getValue("m").jsonPrimitive.content == "pump" }
+                .single { it.getValue("m").jsonPrimitive.content == "pump" && "unheard" !in it }
         val at = 1798135100L
         val state =
             PumpState(

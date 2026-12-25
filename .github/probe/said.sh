@@ -9,6 +9,8 @@ logic=apps/windows/logic
 {
   cat $logic/compile.log $logic/test.log 2>/dev/null | grep -E '^e: |went wrong|Unresolved|Execution failed' | sort -u
   PYTHONUTF8=1 "$py" .github/probe/summary.py $logic/build/test-results 1500 2>/dev/null | grep -A6 -E '^FAILED'
+  cat apps/android/check.log apps/android/lint.log 2>/dev/null | grep -E '^e: |went wrong|FAILED|Execution failed|^ +[+-]|error:|Error:' | sort -u | head -60
+  [ -f apps/android/check.log ] && PYTHONUTF8=1 "$py" .github/probe/summary.py apps/android 1500 2>/dev/null | grep -A6 -E '^FAILED'
 } | sed "s|file://${GITHUB_WORKSPACE:-}/||g" | head -c 24000 > said.txt
 [ -s said.txt ] || tail -c 3000 $logic/compile.log > said.txt 2>/dev/null
 split -C 3900 -d said.txt said-part.

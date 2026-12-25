@@ -60,15 +60,21 @@ class States(
         }
     private val untold: Changes<String?> = (logic.follower.leaves?.outbox?.map { o -> o.leaves.lastOrNull { !it.told }?.wearer } ?: flowOf(null))
 
+    /** Their accounts' own words of themselves. */
+    private val setUps: Changes<Pair<SourceSetUp, SourceSetUp>> = combine(logic.miniMed.setUp, logic.easyView.setUp, ::Pair)
+
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
-            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, logic.miniMed.setUp, ::sourcesOf),
+            // first: another person's glucose and readings never go out beside a pump that has just left
+            logic.pump,
+            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, setUps) { spec, llu, saved, histories, (miniMed, easyView) ->
+                sourcesOf(spec, llu, saved, histories, miniMed, easyView)
+            },
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, logic.miniMed.someoneElse, ::glucoseOf),
             combine(logic.hub.state, logic.miniMed.clockBehind, minutes) { s, behind, _ -> whyOf(s, logic.moment.clock.now(), behind) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.hub.state, logic.sensorDates, ::sensorOf),
-            logic.pumpHub.state.map(::pumpOf),
             logic.logbook.state,
             combine(logic.hub.state, logic.source.data, logic.accountPump, logic.miniMed.health, ::wayOf),
             logic.follower.engine.wearerSettings.map(::sharedOf),
@@ -90,8 +96,8 @@ class States(
             sent[i] = now
         }
 
-    /** What changed goes out now; [sources]: only that one. */
-    suspend fun now(sources: Boolean = false) = (if (sources) listOf(0) else all.indices).forEach { send(it) }
+    /** What changed goes out now; [sources]: only that one, and the pump before it. */
+    suspend fun now(sources: Boolean = false) = (if (sources) listOf(0, 1) else all.indices).forEach { send(it) }
 
     /** Not by itself while whose glucose it is changes: who changes it says when. */
     fun follow(scope: CoroutineScope) =
@@ -107,7 +113,7 @@ class States(
             answered: Long?,
             pumpArrows: Boolean,
             /** The account that is read follows them. */
-            follows: Boolean,
+            follows: Boolean = false,
         ): ToWindow =
             Glucose(
                 reading = s.latest?.let { Value(it.t.epochSecond, it.mgdl, WindowPresenter.flagOf(it.mgdl), it.rate, it.trend?.band, it.trend?.from?.name?.id()) },
@@ -269,6 +275,7 @@ class States(
             saved: LluAccount.Saved,
             histories: HistoryIndex,
             miniMed: SourceSetUp,
+            easyView: SourceSetUp,
         ): ToWindow {
             // one that an account still stands for isn't kept beside it: it comes back when that is chosen
             val stand =
@@ -296,6 +303,7 @@ class States(
                         miniMed,
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
+                pumps = listOf(easyView),
                 kept =
                     histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }
                         .map { KeptHistory(it.id, it.kind.orEmpty(), it.name, it.at) },

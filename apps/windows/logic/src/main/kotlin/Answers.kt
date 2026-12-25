@@ -12,15 +12,21 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluConnectResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.util.TimeZone
 
-/** The window's questions, one after the other. One that asks a network answers when it has: nothing else waits for it. */
+/**
+ * The window's questions, one after the other; what the person does about an alert goes past all that wait ([behind]). One that asks a
+ * network answers when it has: nothing else waits for it.
+ */
 class Answers(
     private val logic: Logic,
     private val send: (ToWindow) -> Unit,
@@ -35,8 +41,27 @@ class Answers(
 
     private val signingIn = HashMap<String, SigningIn>()
 
+    /** What may wait for a source, or for the end of a change of person, each in the order it came: the log's own, and the rest. */
+    private val logs = Mutex()
+    private val rest = Mutex()
+
+    /** Whom [m] waits for; null = nobody: it is about the alerts, or what they go by, and nothing that was asked before holds it up. */
+    private fun behind(m: Question): Mutex? =
+        when (m) {
+            is Mute, is Unmute, is RemindLess, is RemindAsUsual, is MuteAll, is UnmuteAll, is Seen, is Opened -> null
+            is SetSettings, is Network, is Sleeps, is Awake, is ClockChanged, is Zone -> null
+            is LogTreatment -> logs
+            else -> rest
+        }
+
+    suspend fun answer(m: Question) {
+        val order = behind(m) ?: return answerNow(m)
+        // it stands in its line before the next question is read
+        logic.scope.launch(start = CoroutineStart.UNDISPATCHED) { order.withLock { answerNow(m) } }
+    }
+
     /** One that fails is answered so: a password that can't be read, a full disk… never end the process, or nobody could sign in again. */
-    suspend fun answer(m: Question) =
+    private suspend fun answerNow(m: Question) =
         try {
             take(m)
         } catch (e: CancellationException) {
@@ -46,13 +71,26 @@ class Answers(
             send(Failed(m.q, "error"))
         }
 
+    /** Whose account [m] signs in to; null = it doesn't, or there is no such account. */
+    private fun signsIn(m: Question): String? =
+        when {
+            MiniMed.isOf(m) -> SourceKind.MiniMed.id.takeIf { m is SignIn || m is SignInPage }
+            m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m)) -> m.kind
+            else -> null
+        }
+
     private suspend fun take(m: Question) {
-        val signsIn = ((m as? SignIn)?.kind ?: (m as? SignInPage)?.kind).orEmpty()
-        if (signsIn == SourceKind.LibreLinkUp.id || signsIn == SourceKind.MiniMed.id) {
+        val signsIn = signsIn(m)
+        if (signsIn != null) {
             // a second try takes the place of the first, whose account before is still the one to go back to
             val was = signingIn.remove(signsIn)?.takeIf { it.job.isActive }
             was?.job?.cancelAndJoin()
-            val before = was?.before ?: if (MiniMed.isOf(m)) logic.miniMed.asIs() else logic.libreLinkUpAsIs()
+            val before =
+                was?.before ?: when (signsIn) {
+                    SourceKind.MiniMed.id -> logic.miniMed.asIs()
+                    EasyViewAccount.KIND -> logic.easyView.asIs()
+                    else -> logic.libreLinkUpAsIs()
+                }
             was?.before?.invoke()
             signingIn[signsIn] = SigningIn(logic.scope.launch { answered(m) }, before)
             return
@@ -61,11 +99,12 @@ class Answers(
             signingIn.remove(m.kind)?.let {
                 it.job.cancelAndJoin()
                 it.before()
+                tell()
             }
             return send(Ok(m.q))
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
-        if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
+        if (m is Choose || m is Patient || m is SignOut || m is Retry || m is PumpIs) signingIn.values.removeAll { !it.job.isActive }
         if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || m is SignOut && MiniMed.isOf(m)) logic.scope.launch { answered(m) } else answered(m)
     }
 
@@ -95,7 +134,10 @@ class Answers(
             return null
         }
         if (MiniMed.isOf(m)) return logic.miniMed.answer(m, says)
+        if (EasyViewAccount.isOf(m)) return logic.easyView.answer(m)
         when (m) {
+            is PumpIs -> return logic.overThis(null) { logic.pumpWhose.answer(m.asked, m.same) }
+
             is Seen -> logic.seen(m.slot, m.id)
 
             is Opened -> logic.alerts.acknowledge()

@@ -50,6 +50,7 @@ fun main(args: Array<String>) {
                 relays = servers.relays,
                 lluServer = servers.libreLinkUp,
                 careLinkServer = servers.careLink,
+                easyViewServer = servers.easyView,
                 // the next start sets it aside and tells the window
                 restart = { why ->
                     System.err.println(why)

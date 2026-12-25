@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 /** Whom source [kind] reads, by its own [id] of them (a patient, an account, a site, the followed phone's key). */
 data class Whom(val kind: SourceKind, val id: String, val name: String? = null) {
@@ -48,7 +49,31 @@ data class HistoryIndex(
     val all: List<History> = emptyList(),
     val said: SaidOf? = null,
     val follow: AskedFollow? = null,
+    /**
+     * Each person's own id in the source's record (`SourceRecord.shown`: whom what was said of a pump is about), by [Whom.key], as they came
+     * to be shown. Another person never has it, and who comes back has it again.
+     */
+    val shown: Map<String, String> = emptyMap(),
+    /** The id of who was shown last. */
+    val person: String = "",
 ) {
+    /**
+     * With [whom] as who shows from now on. [same]: what was said of them and of who was here before; [record]: the id the record has. They
+     * are one person, with one id, only when somebody said so and the record still has it: a follow that started or left names its own
+     * wearer, whatever was said.
+     */
+    fun shows(
+        whom: Whom,
+        same: Boolean?,
+        record: String,
+    ): HistoryIndex {
+        // one person until now, and somebody said that they aren't: whose of them what was said is about nobody knows, so the id is nobody's
+        val apart = same == false && person.isNotEmpty() && shown[whom.key] == person
+        val left = if (apart) shown.filterValues { it != person } else shown
+        val id = person.takeIf { same == true && it.isNotEmpty() && record == it } ?: left[whom.key] ?: UUID.randomUUID().toString()
+        return copy(shown = left + (whom.key to id), person = id)
+    }
+
     /** Whose history is here, or what is read, is changing: what was said of it for a follow that waits holds no more. */
     fun changed() = copy(follow = follow?.takeIf { !it.done || it.mixed }?.copy(same = null))
 
@@ -89,7 +114,7 @@ class Histories(
 
     suspend fun now() = data.first()
 
-    /** Whoever changes the index reads it first: one at a time, or it could go back to the history before. */
+    /** One change at a time: each reads the index and writes what came of it, so two at once would undo each other's. */
     private val turn = Mutex()
 
     /** Before the databases open. */
@@ -118,13 +143,13 @@ class Histories(
     suspend fun next(
         kind: SourceKind,
         whom: Whom?,
-    ): Settle = turn.withLock { settle(now(), kind, whom) }
+    ): Settle = turn.withLock { settled(kind, whom) }
 
-    private suspend fun settle(
-        i: HistoryIndex,
+    private suspend fun settled(
         kind: SourceKind,
         whom: Whom?,
     ): Settle {
+        val i = now()
         val here = i.current
         val said = i.said?.takeIf { it.kind == null || it.kind == kind.id }
         said?.back?.let { id ->
@@ -174,13 +199,16 @@ class Histories(
         }
 
     /** Takes [id], which isn't the one here, away for good; its databases are closed. */
-    suspend fun delete(id: String): Boolean =
-        turn.withLock {
-            val i = now()
-            if (id == i.now || i.all.none { it.id == id }) return@withLock false
-            // first its files: one that can't go stays in the list
-            if (!storage.delete(id)) return@withLock false
-            save(i.copy(all = i.others.filter { it.id != id } + i.current))
-            true
-        }
+    suspend fun delete(id: String): Boolean = turn.withLock { deleted(id) }
+
+    private suspend fun deleted(id: String): Boolean {
+        val i = now()
+        if (id == i.now || i.all.none { it.id == id }) return false
+        // first its files: one that can't go stays in the list
+        if (!storage.delete(id)) return false
+        val all = i.others.filter { it.id != id } + i.current
+        // nor is anything known any more of who was in it alone
+        save(i.copy(all = all, shown = i.shown.filterKeys { k -> all.any { k in it.people } }))
+        return true
+    }
 }

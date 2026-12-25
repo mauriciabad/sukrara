@@ -4,6 +4,8 @@
 package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.FollowerSettingsBridge
+import app.mauri.sukrara.PumpSigns
+import app.mauri.sukrara.PumpUnheard
 import app.mauri.sukrara.SourceRecord
 import app.mauri.sukrara.SourceStore
 import app.mauri.sukrara.alerts.AlertEvent
@@ -16,6 +18,7 @@ import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.LinkUpdate
@@ -31,7 +34,11 @@ import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
+import app.mauri.sukrara.feature.treatments.SetCare
+import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
@@ -111,6 +118,8 @@ class Setup(
     val lluServer: Pair<String, String>? = null,
     /** The same for CareLink, instead of Medtronic's. */
     val careLinkServer: Pair<String, String>? = null,
+    /** The same for EasyView, instead of Medtrum's. */
+    val easyViewServer: Pair<String, String>? = null,
     val restart: (String) -> Unit,
 )
 
@@ -143,9 +152,11 @@ class Logic(
         }
 
     val source =
-        SourceStore(
-            data.typedStore("source", SourceRecord.serializer(), SourceRecord(), SourceRecord()),
-            data.typedStore("source-backup", SourceRecord.serializer(), SourceRecord(), SourceRecord()),
+        OneWriter(
+            SourceStore(
+                data.typedStore("source", SourceRecord.serializer(), SourceRecord(), SourceRecord()),
+                data.typedStore("source-backup", SourceRecord.serializer(), SourceRecord(), SourceRecord()),
+            ),
         )
     val spec: Flow<SourceSpec?> = source.data.map { it.spec }.distinctUntilChanged()
 
@@ -191,7 +202,23 @@ class Logic(
         )
     }
     val pumpHub: PumpHubImpl by lazy {
-        PumpHubImpl(scope, dispatchers, clock, combine(spec, source.data) { s, r -> s?.let { r.pumpGlucose(it, null) } }, log = { log("pump", it) })
+        PumpHubImpl(scope, dispatchers, clock, pumpWhose.glucose, log = { log("pump", it) })
+    }
+
+    /** Whose pump EasyView's account reads, and what the pump hub may show of it. */
+    val pumpWhose: PumpWhose by lazy { PumpWhose(source, here, ::isRead, ::nameOf, { easyView.view }, flow { emitAll(easyView.reads) }) { pumpHub } }
+    val easyView: EasyViewAccount by lazy {
+        EasyViewAccount(
+            data,
+            start.easyViewServer,
+            network,
+            clock,
+            dispatchers.io,
+            moment::elapsedMs,
+            pumpHub,
+            given.flow(GraphSettings.Pump.System).map { it.isEmpty() || it == PumpSystem.Medtrum.id }.distinctUntilChanged(),
+            flow { emitAll(pumpWhose.others) },
+        ) { log("easyview", it) }
     }
 
     val follower: FollowerModule by lazy {
@@ -334,8 +361,27 @@ class Logic(
         )
     }
 
-    /** The pump an account of its own reads (*Is this Ana's pump?*, contracts/sources/flow.json); null = none. EasyView's, once it is here. */
-    val accountPump: Flow<JsonObject?> = flowOf(null)
+    /** The pump an account of its own reads (*Is this Ana's pump?*, contracts/sources/flow.json); null = none. It is answered with `pumpIs`. */
+    val accountPump: Flow<JsonObject?> by lazy { pumpWhose.says(flow { emitAll(hub.state) }.map { it.name }.distinctUntilChanged()) }
+
+    /**
+     * The pump on the card, and whether one is used, or may be, that nothing is heard of ([Pump.unheard], Android's rule: [PumpUnheard]):
+     * both of one moment, for a pump that leaves the card takes the reason not to say *Take insulin* with it.
+     */
+    val pump: Flow<ToWindow> by lazy {
+        val month = flow { emitAll(data.treatments.since(clock.now() - Duration.ofSeconds(SetCare.RECENT_S))) }.keptReading("treatments") { emptyList() }
+        val said = combine(given.flow(GraphSettings.Pump.System), MySetsSetting.flow(given), ::Pair)
+        combine(said, easyView.view.map { it.signedIn }.distinctUntilChanged(), spec, pumpHub.state, month) { (chosen, mine), account, s, read, log ->
+            val signs =
+                PumpSigns(
+                    miniMed = s?.kind == SourceKind.MiniMed,
+                    medtrum = account,
+                    heard = read.status != null || read.withheld.isNotEmpty(),
+                    sets = mine.sets.isNotEmpty() || PumpCard.siteEntries(log).any { !it.deleted },
+                )
+            pumpOf(read, PumpUnheard.of(PumpSystem.inUse(chosen, s?.kind, read.source?.id), signs.takeIf { it.counts(chosen, s) }, s, read, log))
+        }
+    }
 
     /** The dates of the sensor that is read, as its source says them; null = none known. */
     val sensorDates: Flow<SensorDates?> by lazy {
@@ -420,7 +466,7 @@ class Logic(
     /** The number the window knows the readings by ([Readings.history]); null before the first, -1 = it has none of those here. */
     var sentHistory: () -> Int? = { null }
 
-    /** Sends the window every state that changed, `sources` first and `link` last; [sources] = only that one. */
+    /** Sends the window every state that changed, `sources` first and `link` last; [sources] = only that one, and before it a pump that shows no more. */
     var tells: suspend (sources: Boolean) -> Unit = {}
 
     /** While whose glucose it is changes, no state goes out by itself: what is half done would show one person's as another's. */
@@ -545,6 +591,7 @@ class Logic(
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
         miniMed.load()
+        easyView.open()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -568,6 +615,7 @@ class Logic(
         following.start()
         scope.keep("leaves") { follower.leaves?.resume() }
         miniMed.start()
+        easyView.start(scope)
         // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
         scope.keep("source name") { libreLinkUp.personName.collect { hub.setName(SourceKind.LibreLinkUp, it) } }
         // a follow that ended (she stopped sharing) arms no "no data" for a stream that won't come
@@ -673,9 +721,18 @@ class Logic(
         // the keys of who is followed can't be read now
         if (whom?.id?.isEmpty() == true) return
         val named = whom?.copy(name = nameOf(whom) ?: whom.name)
+        val same = people.now().said?.takeIf { it.kind == null || it.kind == spec.kind.id }?.same
         when (val next = people.next(spec.kind, named)) {
             Settle.Stay -> Unit
             is Settle.Open -> open(next.to)
+        }
+        if (whom != null) {
+            // what was said of a pump beside them counts again, and nothing that was said beside anybody else
+            val record = source.data.first().shown
+            people.update { it.shows(whom, same, record) }
+            val id = people.now().person
+            // somebody else may have been chosen meanwhile
+            source.update { if (it.shown == id || !isRead(whom, it)) it else it.copy(shown = id) }
         }
         if (whom?.kind == SourceKind.Sukrara && people.now().follow?.done == false) {
             val mixed = data.holdsReceived()
@@ -688,6 +745,12 @@ class Logic(
             hub.setName(SourceKind.LibreLinkUp, nameOf(whom))
         }
     }
+
+    /** [w], whose history is here, is still who [r] says is read. */
+    private fun isRead(
+        w: Whom,
+        r: SourceRecord,
+    ): Boolean = r.spec?.kind == w.kind && (w.kind == SourceKind.Sukrara || whomOf(w.kind, r)?.key == w.key)
 
     private suspend fun nameOf(w: Whom): String? =
         when (w.kind) {
