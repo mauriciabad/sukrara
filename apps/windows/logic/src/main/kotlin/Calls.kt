@@ -12,16 +12,17 @@ import okhttp3.Request
 import java.io.IOException
 
 /**
- * The calls of a source while it reads ([whileReading]). **None goes out while it isn't the one chosen**, and those under way end with it:
- * another person's history never waits for a server that doesn't answer.
+ * The calls of a source while it reads ([whileReading]). They end with it: another person's history never waits for a server that doesn't
+ * answer. [gated]: **none goes out while it isn't the one chosen**.
  */
 class Calls(
     from: OkHttpClient,
     private val now: () -> Long,
+    private val gated: Boolean = true,
     /** Asks for glucose: a list as its answer is the source's word, also an empty one ([answeredAt]). */
     private val glucose: (Request) -> Boolean,
 ) {
-    @Volatile private var open = false
+    @Volatile private var open = !gated
     private val under = Dispatcher()
     private val answered = MutableStateFlow<Long?>(null)
 
@@ -44,10 +45,13 @@ class Calls(
         try {
             awaitCancellation()
         } finally {
-            open = false
-            under.cancelAll()
+            open = !gated
+            stop()
         }
     }
+
+    /** Ends those under way. */
+    fun stop() = under.cancelAll()
 
     private companion object {
         const val LOOK = 64L

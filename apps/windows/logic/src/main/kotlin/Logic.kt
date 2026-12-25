@@ -12,7 +12,6 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.Retention
-import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
@@ -32,10 +31,7 @@ import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
@@ -108,6 +104,8 @@ class Setup(
     val lluServer: Pair<String, String>? = null,
     /** Tests: where every Nightscout site is asked, on this machine. */
     val nightscoutServer: String? = null,
+    /** Tests: a Dexcom Share of this machine instead of Dexcom's. */
+    val dexcomServer: String? = null,
     val restart: (String) -> Unit,
 )
 
@@ -287,25 +285,10 @@ class Logic(
     /** Nightscout: its site, and what the window asks of it. */
     val sites: Sites by lazy { Sites(this, start.nightscoutServer) }
     val nightscout: NightscoutSource get() = sites.source
-    private val dexcomConfig =
-        object : DexcomShareConfig {
-            override val account = source.data.map { it.dexcomShareAccount }.distinctUntilChanged()
 
-            override suspend fun set(account: String, samePerson: Boolean) = source.update { it.copy(dexcomShareAccount = account) }
-        }
-    val dexcom: DexcomShareSource by lazy {
-        DexcomShareSource(
-            dexcomConfig,
-            DexcomShareAccount(data.secureStore, DexcomShare(data.http), clock) { log("dexcom", it) },
-            data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), DexcomShareState()),
-            network,
-            clock,
-            dispatchers.io,
-            combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.DexcomShare, s) },
-            { log("dexcom", it) },
-            wakes,
-        )
-    }
+    /** Dexcom Share: its account, and what the window asks of it. */
+    val dexcomAccount: DexcomAccount by lazy { DexcomAccount(this, start.dexcomServer) }
+    val dexcom: DexcomShareSource get() = dexcomAccount.source
 
     /** The pump an account of its own reads (*Is this Ana's pump?*, contracts/sources/flow.json); null = none. EasyView's, once it is here. */
     val accountPump: Flow<JsonObject?> = flowOf(null)
@@ -338,7 +321,7 @@ class Logic(
     }
 
     /** The lines of the sources that make their own ([States.sourcesOf]). */
-    val setUps: Flow<List<SourceSetUp>> by lazy { sites.setUp.map { listOf(it) } }
+    val setUps: Flow<List<SourceSetUp>> by lazy { combine(sites.setUp, dexcomAccount.setUp) { site, dexcom -> listOf(site, dexcom) } }
 
     /** The treatments: the followed person's log, or this PC's own. */
     val logbook: Logbook by lazy { Logbook(this) }
@@ -391,6 +374,7 @@ class Logic(
             when (s?.kind) {
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
                 SourceKind.Nightscout -> sites.answeredAt
+                SourceKind.DexcomShare -> dexcomAccount.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -498,6 +482,7 @@ class Logic(
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
         sites.load()
+        dexcomAccount.load()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -711,7 +696,11 @@ class Logic(
                     heard.value = true
                 }
             }
-            if (kind == SourceKind.Nightscout) launch(start = CoroutineStart.UNDISPATCHED) { sites.calls.whileReading() }
+            when (kind) {
+                SourceKind.Nightscout -> sites.calls
+                SourceKind.DexcomShare -> dexcomAccount.calls
+                else -> null
+            }?.let { launch(start = CoroutineStart.UNDISPATCHED) { it.whileReading() } }
             (s as? PumpSourcing)?.let { p -> keep("source pump") { p.pumps.collectLatest { it?.let { pump -> pumpHub.attach(pump) } } } }
             hub.attach(
                 object : ReadingSource by s {
@@ -724,9 +713,9 @@ class Logic(
         when (s.kind) {
             SourceKind.Sukrara -> follower.engine
             SourceKind.LibreLinkUp -> libreLinkUp
-            // without a site there is nothing to wait for
+            // without a site or an account there is nothing to wait for
             SourceKind.Nightscout -> nightscout.takeIf { here.value != null }
-            SourceKind.DexcomShare -> dexcom
+            SourceKind.DexcomShare -> dexcom.takeIf { here.value != null }
             else -> null
         }
 
@@ -793,29 +782,41 @@ class Logic(
         val secret = secretAsIs(LluAccount.NAME)
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
-        val index = people.now()
+        val histories = historiesAsIs(SourceKind.LibreLinkUp)
         return {
             secret()
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }
+            val before: suspend () -> Unit = { source.update { it.copy(libreLinkUpPatient = patient) } }
+            if (!histories(before)) before()
+            libreLinkUp.kick()
+        }
+    }
+
+    /**
+     * The histories as they are now. What it gives puts them back, with the account that `before` puts back, after a sign-in of [kind] that
+     * had read somebody already; false = it hadn't, and nothing was done.
+     */
+    suspend fun historiesAsIs(kind: SourceKind): suspend (before: suspend () -> Unit) -> Boolean {
+        val index = people.now()
+        return { before ->
             val here = people.now().current
             val was = index.all.firstOrNull { it.id == here.id }
-            if (source.data.first().spec?.kind == SourceKind.LibreLinkUp && (here.id != index.now || here.people != was?.people)) {
-                // it had read somebody already: what was here before is here again, and what began with them goes
+            val read = source.data.first().spec?.kind == kind && (here.id != index.now || here.people != was?.people)
+            if (read) {
+                // what was here before is here again, and what began with them goes
                 asked {
                     people.update { i ->
                         // what is about to go is nobody's from here on: the same person signed in again begins anew
                         val gone = if (was?.people.isNullOrEmpty()) i.with(i.current.copy(people = emptySet())) else i
                         gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
                     }
-                    source.update { it.copy(libreLinkUpPatient = patient) }
+                    before()
                 }
                 if (was?.people.isNullOrEmpty()) scope.keep("a history nobody read") { deleteKept(here.id) }
-            } else {
-                source.update { it.copy(libreLinkUpPatient = patient) }
             }
-            libreLinkUp.kick()
+            read
         }
     }
 
@@ -826,6 +827,6 @@ class Logic(
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */
-        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.Nightscout)
+        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.Nightscout, SourceKind.DexcomShare)
     }
 }

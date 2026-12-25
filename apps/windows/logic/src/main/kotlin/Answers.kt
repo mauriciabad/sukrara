@@ -47,11 +47,11 @@ class Answers(
         }
 
     private suspend fun take(m: Question) {
-        if (m is SignIn && m.kind == SourceKind.LibreLinkUp.id) {
+        if (m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || DexcomAccount.isOf(m))) {
             // a second try takes the place of the first, whose account before is still the one to go back to
             val was = signingIn.remove(m.kind)?.takeIf { it.job.isActive }
             was?.job?.cancelAndJoin()
-            val before = was?.before ?: logic.libreLinkUpAsIs()
+            val before = was?.before ?: if (DexcomAccount.isOf(m)) logic.dexcomAccount.asIs() else logic.libreLinkUpAsIs()
             was?.before?.invoke()
             signingIn[m.kind] = SigningIn(logic.scope.launch { answered(m) }, before)
             return
@@ -94,6 +94,7 @@ class Answers(
             return null
         }
         if (Sites.isOf(m)) return logic.sites.act(m) { !answersAnother(m) }
+        if (DexcomAccount.isOf(m)) return logic.dexcomAccount.act(m)
         when (m) {
             is Seen -> logic.seen(m.slot, m.id)
 

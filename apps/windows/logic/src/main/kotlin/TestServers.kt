@@ -13,7 +13,8 @@ import java.net.URI
 
 /**
  * The test build's servers: made-up ones on this PC, named by its arguments (`--relay ws://127.0.0.1:7447`, `--llu http://127.0.0.1:8080`,
- * `--nightscout http://127.0.0.1:8773`: tools/nightscout-fake, where every site is asked, whatever https address was typed).
+ * `--nightscout http://127.0.0.1:8773`: tools/nightscout-fake, where every site is asked, whatever https address was typed;
+ * `--dexcom http://127.0.0.1:8772`: tools/dexcom-share-fake).
  * **It reaches nothing else**: an address of another machine is refused, a service without an address has none (never the real one), and
  * whatever asks for another host all the same is sent to a port of this PC where nothing answers. The release build has none of this.
  */
@@ -27,6 +28,9 @@ class TestServers(args: Array<String>) {
 
     /** Where every Nightscout site is asked. */
     val nightscout: String = given["--nightscout"]?.let { here(it, "http") } ?: NOWHERE
+
+    /** Dexcom Share, of every region. */
+    val dexcom: String = given["--dexcom"]?.let { here(it, "http") } ?: NOWHERE
 
     fun onlyThisPc() = ProxySelector.setDefault(OnlyThisPc)
 
@@ -48,7 +52,7 @@ class TestServers(args: Array<String>) {
     }
 
     companion object {
-        val NAMES = setOf("--relay", "--llu", "--nightscout")
+        val NAMES = setOf("--relay", "--llu", "--nightscout", "--dexcom")
 
         /** Discard: nothing listens there. */
         private const val NOWHERE = "http://127.0.0.1:9"

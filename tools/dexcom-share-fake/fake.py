@@ -28,7 +28,9 @@ the sign-ins counted):
   lag        seconds after a reading Share has it (default 30)
   stopped    1 = nothing new is uploaded from now on; 0 = it comes again, with what was missed
   twice      1 = every reading twice, under a second apart (a phone and a watch upload)
+  delay      seconds each answer takes (default 0)
   value      a fixed mg/dL instead of the curve (39 = LOW, 401 = HIGH, 5 = a sensor's error code); `curve` = back
+  other      the same for the accounts named `other…`
 Python 3.9+ standard library.
 """
 from __future__ import annotations
@@ -45,7 +47,8 @@ SERVICES = "/ShareWebServices/Services/"
 APPLICATIONS = {"us": "d89443d2-327c-4a6f-89e5-496bbb0317db", "ous": "d89443d2-327c-4a6f-89e5-496bbb0317db",
                 "jp": "d8665ade-9673-4e27-9ff6-92db4ce13d13"}
 STATE = {"login": "ok", "region": "ous", "lockafter": 5, "lockmin": 10, "wrap": 0, "read": "ok", "share": "on",
-         "lag": 30, "stopped": 0, "twice": 0, "value": "curve"}
+         "lag": 30, "stopped": 0, "twice": 0, "delay": 0, "value": "curve",
+         "other": "curve"}
 KEEP = {"stoppedAt": None, "refused": 0, "lockedUntil": 0.0, "signIns": 0, "reads": 0}
 SESSIONS: dict[str, str] = {}  # session -> account name
 ODD: dict[str, str] = {}  # the ones that answer 401 now (`read=odd`)
@@ -66,8 +69,9 @@ def readings(name: str, minutes: int, count: int) -> list[dict]:
     t, out = int(seen) - int(seen) % 300, []
     while t > now - minutes * 60 and len(out) < count:
         v, rate = curve(t, name.startswith("other"))
-        if STATE["value"] != "curve":
-            v, rate = int(STATE["value"]), 0
+        fixed = STATE["other" if name.startswith("other") else "value"]
+        if fixed != "curve":
+            v, rate = int(fixed), 0
         arrow = next((n for limit, n in TRENDS if rate <= limit), "DoubleUp")
         for ms in ((640, 120) if int(STATE["twice"]) else (120,)):
             d = f"Date({t}{ms:03d})"
@@ -175,6 +179,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             body = {}
         call = path[len(SERVICES):] if path.startswith(SERVICES) else ""
+        time.sleep(float(STATE["delay"]))
         if call == "General/AuthenticatePublisherAccount":
             return self.sign_in(body, False)
         if call == "General/LoginPublisherAccountById":

@@ -51,6 +51,7 @@ fun main(args: Array<String>) {
                 relays = servers.relays,
                 lluServer = servers.libreLinkUp,
                 nightscoutServer = servers.nightscout,
+                dexcomServer = servers.dexcom,
                 // the next start sets it aside and tells the window
                 restart = { why ->
                     System.err.println(why)

@@ -87,6 +87,25 @@ class HistoriesTest {
             assertEquals(emptySet<String>(), histories.now().all.first { it.id == "1" }.people)
         }
 
+    /** What was said of who a site is of: before it is read, as it moves, and once it turns out to be somebody else's. */
+    @Test fun toldOfASite() =
+        world {
+            val moved = Whom(SourceKind.Nightscout, "https://b.example")
+            reads(ana)
+            histories.update { it.told(site, same = true, reads = false) }
+            assertEquals(site.id, histories.now().readThrough(SourceKind.Nightscout))
+            assertEquals("1", reads(site))
+            histories.update { it.told(moved, same = true, reads = true) }
+            assertEquals("1", reads(moved))
+            histories.update { it.told(site, same = false, reads = true) }
+            assertEquals("2", reads(site))
+            assertEquals(null, histories.now().readThrough(SourceKind.LibreLinkUp))
+            // nobody asked: each goes where they were
+            histories.update { it.told(moved, same = null, reads = true) }
+            assertEquals("1", reads(moved))
+            assertEquals(moved.id, histories.now().readThrough(SourceKind.Nightscout, site.id))
+        }
+
     @Test fun deleted() =
         world {
             reads(ana)

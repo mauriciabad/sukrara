@@ -188,33 +188,21 @@ class Sites(
         m: Site,
     ) {
         fun SourceRecord.next() = copy(nightscoutUrl = root, nightscoutTreatments = m.treatments)
-        val key = Whom(SourceKind.Nightscout, root).key
+        val whom = Whom(SourceKind.Nightscout, root)
         if (root == before) return logic.source.update { it.next() }
         if (!reads()) {
-            // whoever's history is here stays; what was said of it and of the site counts whenever that is chosen
-            if (m.same != null) logic.people.update { if (m.same) it.joined(key) else it.parted(key) }
+            logic.people.update { it.told(whom, m.same, reads = false) }
             return logic.source.update { it.next() }
         }
         logic.asked {
             val here = logic.people.now().current
             // the same history goes on at another address: said now, or before
-            if (before.isNotEmpty() && (m.same == true || m.same == null && key in here.people)) source.moves(before, root, pump = m.same == true)
-            logic.people.update { i ->
-                val next = i.changed().let { if (m.same == false) it.parted(key) else it }
-                // nobody asked now: what was said as Nightscout was chosen still waits for its site
-                if (m.same == null) next else next.copy(said = SaidOf(SourceKind.Nightscout.id, m.same))
-            }
+            if (before.isNotEmpty() && (m.same == true || m.same == null && whom.key in here.people)) source.moves(before, root, pump = m.same == true)
+            logic.people.update { it.told(whom, m.same, reads = true) }
             // what was said of a pump was said beside the site before
             logic.source.update { r -> r.next().let { if (m.same == true) it else it.anotherShown() } }
         }
     }
-
-    /** The history that is here is theirs too, and nobody else's. */
-    private fun HistoryIndex.joined(key: String) =
-        copy(all = all.map { it.copy(people = if (it.id == now) it.people + key else it.people - key) })
-
-    /** The history that is here isn't theirs, whatever was said before. */
-    private fun HistoryIndex.parted(key: String) = with(current.copy(people = current.people - key))
 
     /** *Try again*: asked once for the answer, and the source goes on at once. */
     private suspend fun again(): String? {
@@ -291,7 +279,8 @@ class Sites(
             i: HistoryIndex,
             st: NsSourceState,
         ): SourceSetUp {
-            val root = v.root.ifEmpty { return SourceSetUp(kind = KIND, held = heldOf(i, "", st.site), treatments = r.nightscoutTreatments) }
+            val held = i.readThrough(SourceKind.Nightscout, v.root, st.site)
+            val root = v.root.ifEmpty { return SourceSetUp(kind = KIND, held = held, treatments = r.nightscoutTreatments) }
             val chosen = r.spec?.kind == SourceKind.Nightscout
             return SourceSetUp(
                 kind = KIND,
@@ -299,25 +288,13 @@ class Sites(
                 state = if (saved == NightscoutAccount.Saved.Readable) v.health.name.replaceFirstChar(Char::lowercase) else "signedOut",
                 last = v.newest?.epochSecond,
                 reads = root,
-                held = heldOf(i, root, st.site),
+                held = held,
                 trouble = "lost".takeIf { saved == NightscoutAccount.Saved.Unreadable },
                 token = saved != NightscoutAccount.Saved.None,
                 treatments = r.nightscoutTreatments,
                 readOnly = chosen && st.readOnly,
                 fill = v.fill.takeIf { chosen && it != FillStatus.None }?.let { Fill(it.name.lowercase(), v.pulling?.epochSecond) },
             )
-        }
-
-        /** The site whose readings are here: the one that is read, else the one of this history that was read [last]. */
-        private fun heldOf(
-            i: HistoryIndex,
-            root: String,
-            last: String,
-        ): String? {
-            // before the first start there is no history yet
-            val here = i.all.firstOrNull { it.id == i.now }?.people.orEmpty()
-            val sites = here.filter { it.startsWith("$KIND:") }.map { it.removePrefix("$KIND:") }
-            return listOf(root, last).firstOrNull { it in sites } ?: sites.lastOrNull()
         }
     }
 }
