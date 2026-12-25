@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -163,9 +164,11 @@ class FakeAlarm : AlertAlarm {
 }
 
 /** One phone's alert runtime over in-memory stores that outlive it (a "process death" = a new [runtime()]). */
-class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L))) {
+class AlertRig(
+    val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L)),
+    val record: StateStore<AlertRecord> = InMemoryStateStore(AlertRecord()),
+) {
     val settingsRepo = InMemorySettingsRepository()
-    val record = InMemoryStateStore(AlertRecord())
 
     /** The pump in use when *Alert sources* is answered. */
     var pump = "miniMed"

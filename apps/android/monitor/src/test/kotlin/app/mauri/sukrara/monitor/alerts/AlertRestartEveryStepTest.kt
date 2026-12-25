@@ -15,24 +15,56 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.ScenarioDevice
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.data.json.SukraraJson
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingTrend
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendFrom
 import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.TreeMap
 
 /**
  * Every shared timeline through the real [AlertRuntime] twice: as it is, and with the process ending after every single input
- * (a new runtime over what was saved). What rings must be the same, and so must what stands on the phone, except in [KNOWN].
+ * (a new runtime over what was saved, read back from its file). What rings must be the same, and so must what stands on the
+ * phone, except for what [KNOWN] says of a timeline, moment by moment.
  */
 class AlertRestartEveryStepTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    /**
+     * `alert_state.json` as a phone has it: every change writes the whole record, as the app writes it, and a process reads it
+     * once, when it starts. In between it goes by what it holds in memory, as DataStore does.
+     */
+    private class SavedRecord(private val file: File) : StateStore<AlertRecord> {
+        private val held = MutableStateFlow(AlertRecord())
+        override val data: Flow<AlertRecord> = held
+
+        override suspend fun update(transform: (AlertRecord) -> AlertRecord) {
+            held.update(transform)
+            file.writeText(SukraraJson.encodeToString(AlertRecord.serializer(), held.value))
+        }
+
+        fun processStarts() {
+            val before = held.value
+            held.value = if (file.exists()) SukraraJson.decodeFromString(AlertRecord.serializer(), file.readText()) else AlertRecord()
+            assertEquals("what the file brings back", before, held.value)
+        }
+    }
+
     /** The shade: what [FakePresenter] keeps, with all of what each notification says. */
     private class Shade(private val base: FakePresenter, private val now: () -> Long) : AlertPresenter by base {
         val says = mutableMapOf<AlertGroup, String>()
@@ -61,9 +93,11 @@ class AlertRestartEveryStepTest {
         fun up(group: AlertGroup) = if (base.isShowing(group)) says[group] ?: "?" else "-"
     }
 
-    private class Device(settings: AlertSettings, t0: Long, private val dies: Boolean, private val feeds: Boolean) : ScenarioDevice {
+    private class Device(settings: AlertSettings, t0: Long, file: File, private val dies: Boolean, private val feeds: Boolean) :
+        ScenarioDevice {
         private val clock = FakeClock(Instant.ofEpochSecond(t0))
-        private val rig = AlertRig(clock)
+        private val saved = SavedRecord(file)
+        private val rig = AlertRig(clock, saved)
         val shade = Shade(rig.presenter) { rig.elapsed ?: t0 }
         private var runtime = rig.runtime(presenter = shade)
         private var started = clock.now()
@@ -94,6 +128,7 @@ class AlertRestartEveryStepTest {
         /** The process dies and starts again over what it saved; gives what the driver must know of it: never its silent shows. */
         private suspend fun dieAndStart(): List<AlertEffect> {
             if (!dies) return emptyList()
+            saved.processStarts()
             runtime = rig.runtime(presenter = shade)
             val back = runtime.start().filterNot { (it is AlertEffect.Fire && it.silent) || it is AlertEffect.Show }
             feed()
@@ -133,6 +168,7 @@ class AlertRestartEveryStepTest {
         override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> =
             runBlocking {
                 at(t, elapsed)
+                saved.processStarts()
                 runtime = rig.runtime(presenter = shade)
                 val back = runtime.start()
                 feed()
@@ -175,17 +211,34 @@ class AlertRestartEveryStepTest {
             }
     }
 
-    /** The first moment where the two phones show something else, or null. */
-    private fun differs(
+    /** Every moment from which the two phones show something else than before it: `<min>:<s> <group>: <whole> | <dying>`. */
+    private fun differences(
         whole: Device,
         dying: Device,
-    ): String? {
-        val t0 = whole.seen.keys.firstOrNull() ?: return null
-        return (whole.seen.keys + dying.seen.keys).sorted().firstNotNullOfOrNull { t ->
-            val a = whole.seen.floorEntry(t)?.value
-            val b = dying.seen.floorEntry(t)?.value
-            if (a == null || b == null || a == b) null else "minute ${(t - t0) / 60}: $a, but $b when it ends after every input"
+    ): List<String> {
+        val t0 = whole.seen.keys.firstOrNull() ?: return emptyList()
+        val last = mutableMapOf<String, String>()
+        return (whole.seen.keys + dying.seen.keys).toSortedSet().flatMap { t ->
+            val a = whole.seen.floorEntry(t)?.value.orEmpty()
+            val b = dying.seen.floorEntry(t)?.value.orEmpty()
+            (a.keys intersect b.keys).mapNotNull { group ->
+                val now = apart(a.getValue(group), b.getValue(group))
+                val was = last.put(group, now) ?: SAME
+                if (now == was) null else "%d:%02d %s: %s".format((t - t0) / 60, (t - t0) % 60, group, now)
+            }
         }
+    }
+
+    /** What two notifications say differently: which alert it is, or the words that differ of the same one. */
+    private fun apart(
+        a: String,
+        b: String,
+    ): String {
+        if (a == b) return SAME
+        val (x, y) = a.split(' ') to b.split(' ')
+        if (x.first() != y.first() || x.size != y.size) return "${x.first()} | ${y.first()}"
+        val (l, r) = x.zip(y).filter { it.first != it.second }.unzip()
+        return "${l.joinToString(" ")} | ${r.joinToString(" ")}"
     }
 
     private fun compare(feeds: Boolean) {
@@ -199,14 +252,16 @@ class AlertRestartEveryStepTest {
             }
             lateinit var whole: Device
             lateinit var dying: Device
-            AlertScenarios.run(sc) { s, t -> Device(s, t, dies = false, feeds).also { whole = it } }
-            AlertScenarios.run(sc) { s, t -> Device(s, t, dies = true, feeds).also { dying = it } }
+            AlertScenarios.run(sc) { s, t -> Device(s, t, folder.newFile(), dies = false, feeds).also { whole = it } }
+            AlertScenarios.run(sc) { s, t -> Device(s, t, folder.newFile(), dies = true, feeds).also { dying = it } }
             if (whole.shade.rings !=
                 dying.shade.rings
             ) {
                 wrong += "${sc.file}: ${sc.title}: rang ${whole.shade.rings}, but ${dying.shade.rings}"
             }
-            if (KNOWN.none { sc.title.startsWith(it) }) differs(whole, dying)?.let { wrong += "${sc.file}: ${sc.title}: $it" }
+            val differs = differences(whole, dying)
+            val known = KNOWN.filterKeys { sc.title.startsWith(it) }.values.flatten()
+            if (differs != known) wrong += "${sc.file}: ${sc.title}: on the phone $differs, but known is $known"
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
@@ -216,21 +271,8 @@ class AlertRestartEveryStepTest {
     @Test fun startAndTheHub() = compare(feeds = true)
 
     private companion object {
-        /**
-         * Timelines whose notification differs without a ring lost or added: a very low cleared up to a minute early during a rise
-         * (the restart judges the same reading again), the value from before a correction until the next reading (also shown as old
-         * from a clock put right until then), and an imported one's (this driver's own way of giving it).
-         */
-        val KNOWN =
-            listOf(
-                "Mute all ending during a rise",
-                "The escalation from low to very low is never held",
-                "Alert me anyway during a rise",
-                "Alert me anyway while the clock is set back",
-                "Readings that arrive out of order",
-                "The newest reading corrected back into range",
-                "Import history never puts off No data",
-                "Nor on a follower's device: it gets the imported readings",
-            )
+        const val SAME = "the same"
+
+        val KNOWN = mapOf<String, List<String>>()
     }
 }
