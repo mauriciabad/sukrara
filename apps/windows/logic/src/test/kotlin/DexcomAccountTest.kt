@@ -208,6 +208,7 @@ class DexcomAccountTest {
                 p.shows(118)
                 // its session is over, and Dexcom takes its password no more: tried once, and then left alone
                 val tried = dexcom.signIns
+                dexcom.does("login=ok") // the lock of before is over
                 dexcom.does("login=refused&read=expired")
                 assertNull(p.ask { Retry(it, KIND) })
                 p.sees("that it is refused") { it.state == "signedOut" }
