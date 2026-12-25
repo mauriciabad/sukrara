@@ -332,6 +332,43 @@ comes after LibreView's downtime.
 - **What it would cost.** One more Abbott sign-in to keep alive; a format Abbott can change without notice; and about
   400 requests a day.
 
+### One sensor, two phones
+
+*December 2026.* One sensor can go from phone to phone and back, and to Abbott's app. LibreView keeps one row per device and record number ([docs/04](04-libreview.md)), and every Android install is a device of its own.
+
+**What Android did.** At each connection it asks the sensor for the last 24 hours and sent all it hadn't sent itself: up to a
+day twice after the sensor had been on another phone or in Abbott's app (seen in a test against a made-up LibreView, never in
+a real account). After a scan, and without one too: two apps of one account both keep working keys ([docs/44](44-external-sources.md)
+"The way back"), so the old phone can go on by itself once the new one is gone.
+
+| Added | Where |
+|---|---|
+| By itself goes what the sensor told after this phone's first scan of it, and after the last moment another device can have sent it: since then only this phone was on the sensor, or it is LibreView's uploading device | `LvOwn`, `LvSensorState.scannedS`, `LvState.aloneFrom`, `LibreViewUploader.aloneSince`; the scan's time: `Pairing.pairedAt`, `CurrentSensor.scanned` |
+| The first scan is noted when the sensor is first heard, also one an earlier version didn't keep the time of (then LibreView's word alone decides): a later scan of the same phone never passes for the first | `LibreViewUploader.noteScan`, `LibreViewQueue.noted` |
+| The last 16 minutes before a scan, which the sensor hadn't told anybody, go up, after the hand-over from the Libre app too | `LvOwn.TOLD_S` |
+| *Send* sends all from the moment it showed, never what is offered by the time of a second tap | `LibreViewUploader.sendEarlier` |
+| What waits stays on the disk (of the sensor before this one for 30 days, and back with it if it is worn again) and is offered, with the warning that was there | `LvUnsent`, *Send earlier glucose*, `LibreViewQueue.earlier` |
+
+| Who could lose something | What happens |
+|---|---|
+| A phone away or off for up to 24 hours | the sensor's kept values go up: no new scan, and LibreView names no other device |
+| A phone away or off for longer | what is older than the sensor's last 24 hours is missing, as before: Android asks the sensor for no more, so Sukrara's own graph lacks it too |
+| Updated in the middle of a sensor | nothing: what went up is remembered; a sensor scanned before the update goes by LibreView's word alone |
+| The same phone scans its sensor again (out of reach, forgotten and set up again) | the same: its first scan counts |
+| The account signed out and in again | nothing is lost: what was read meanwhile waits |
+| Another device signed in to LibreView and never read the sensor | at *Take over* all goes up that this phone read since its last silence of 5 minutes; what is older is offered on the same page |
+| Installed again | a new device, from its switch-on; what the install before had left to send is offered |
+| A new phone | from its switch-on. The old one had at most one upload interval left to send |
+| The sensor began on a phone that sends nothing to LibreView | what it told before the scan here is offered: nobody can tell the two apart |
+
+| Discarded | Why |
+|---|---|
+| Only since the last scan | a scan to mend a lost connection would leave a hole of hours, though nobody else had the sensor |
+| Only LibreView's word | an uploader LibreView keeps apart (another app identity) doesn't show as another device |
+| All that a phone read live, always | the phone that uploads fetches the same hours from the sensor's memory when it is back: twice, without a word |
+| Taking back what is already there twice | Sukrara can't see it: the upload API only takes, LibreLinkUp shows 12 hours without the device, and the website's export wants a person at it ([docs/04](04-libreview.md)). Deleting its own values blindly would leave a hole wherever the other device hadn't sent them |
+| One device id for all phones of a person, made of the account | the owner's to decide: it would make this rule unnecessary between Sukrara phones, but each phone in use would have to take over once |
+
 ### In Sukrara: LibreView's maintenance (both apps)
 
 *2026-11-18, the owner: "would be nice to detect 'Down for maintenance' edge case, and act accordingly … no readings
