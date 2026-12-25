@@ -16,6 +16,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     private var center: PhoneCenter?
     private weak var alerts: AlertController?
     private var sounds: SoundLibrary?
+    private var settings: () -> AlertSettings = { AlertSettings() }
     /// Answers that came before the rules were there.
     private var early: [(AlertController) -> Void] = []
     /// The person logged a set change from the unexplained-high question, or turned that question off.
@@ -30,7 +31,9 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         let center = PhoneCenter(system: rings, clock: clock, store: BookFile(paths: paths))
         center.hold = { ThisApp.time.take("alerts") }
         self.center = center
-        sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: paths) }
+        self.settings = settings
+        // the app's own folder, also for a debug build's files elsewhere: iOS looks for a sound nowhere else
+        sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: .user) }
         sounds?.sync(settings())
         // an alert that rings like an alarm goes through a Focus: the person chose it with those words
         let notifier = Notifier(
@@ -63,26 +66,35 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         alerts?.tick()
     }
 
-    /// An alarm of nothing, by the way a real one goes: it says *Test*, and without permission a notification says it.
-    func tryAlarm(in seconds: TimeInterval) async {
+    /// An alert of nothing, by the way a real one goes and with the sound chosen for it: it says *Test*. Without permission
+    /// for alarms a notification says it, and so without a sound, for an alarm always has one.
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, in seconds: TimeInterval) async {
+        let settings = settings()
         let title = AlertText.preferred().testTitle(
-            Notifier.testFiring(.veryLow, threshold: AlertRule.defaults(.veryLow).threshold, at: .now))
-        let sound = sounds?.install("\(AlertSettings().soundPack(for: .veryLow))_\(AlertKind.veryLow.rawValue)_1")
-        let alarm = AlarmToSet(id: Self.tryID, at: .now.addingTimeInterval(seconds), title: title, sound: sound)
-        rings.endAlarm(Self.tryID)
-        if rings.alarmsAllowed, (try? await rings.setAlarm(alarm)) != nil { return }
+            Notifier.testFiring(kind, threshold: settings[kind].threshold, at: .now))
+        var numbers = SystemRandomNumberGenerator()
+        let pick = SoundLibrary.pick(kind, settings, using: &numbers)
+        let file: String? = if case .pack(let name) = pick { sounds?.install(name) } else { nil }
+        stopTryingAlert()
+        if isAlarm, pick != .none, rings.alarmsAllowed {
+            let alarm = AlarmToSet(id: Self.tryID, at: .now.addingTimeInterval(seconds), title: title, sound: file)
+            if (try? await rings.setAlarm(alarm)) != nil { return }
+        }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = L10n.t("This is how this alert looks and sounds. Nothing was muted or logged.")
-        content.sound = sound.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
-        content.interruptionLevel = rings.timeSensitiveAllowed ? .timeSensitive : .active
+        if pick != .none {
+            content.sound = file.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
+        }
+        content.userInfo = file.map { [Notifier.soundKey: $0] } ?? [:]
+        content.interruptionLevel = isAlarm && rings.timeSensitiveAllowed ? .timeSensitive : .active
         _ = await rings.add(
             UNNotificationRequest(
                 identifier: Self.tryNote, content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)))
     }
 
-    func stopTryingAlarm() {
+    func stopTryingAlert() {
         rings.endAlarm(Self.tryID)
         rings.removeWaiting([Self.tryNote])
     }

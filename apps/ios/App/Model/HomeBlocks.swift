@@ -100,6 +100,9 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     ) -> [HomeBlock] {
         if why.state == .noLogic { return [.noLogic] }
         if source.lacksSensor { return [.noSensor] }
+        // at night an alert repeats by the night's rule
+        var alerts = alerts
+        alerts.rules = alerts.rules.at(now, in: .current)
         var blocks: [HomeBlock] = []
         let muteAll = alerts.muteAll.flatMap { $0.isOver(at: now) ? nil : $0 }
         if let muteAll { blocks.append(.muted(muteAll)) }

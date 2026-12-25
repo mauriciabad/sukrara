@@ -68,12 +68,51 @@ private struct AlertsList: View {
             AlertRows(title: "Levels", kinds: [.extremelyHigh, .veryHigh, .high, .low, .veryLow], rules: draft.rules)
             AlertRows(title: "Trend", kinds: [.risingFast, .fallingFast], rules: draft.rules)
             AlertRows(title: "Connection", kinds: [.noData], rules: draft.rules)
+            Section("Night") {
+                NavigationLink(value: AlertsPage.night) {
+                    LabeledContent {
+                        Text(verbatim: Words.night(draft.rules.night, until: model.alerts.nightUntil))
+                    } label: {
+                        Label {
+                            Text("Night Alerts")
+                        } icon: {
+                            IconTile(mark: .symbol("moon.fill"), colour: .tileNavy)
+                        }
+                    }
+                }
+            }
+            AutomaticMuteRows(title: "Automatic Mute", rules: draft.rules)
+            Section("Sounds") {
+                NavigationLink(value: AlertsPage.sound(nil)) {
+                    LabeledContent("Sound Pack") { Text(verbatim: Words.sound(draft.rules.sounds.pack)) }
+                }
+                Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
+            }
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: AlertKind.self) { AlertView(kind: $0, draft: draft) }
+        .navigationDestination(for: AlertsPage.self) { page in
+            switch page {
+            case .night: NightAlertsView(draft: draft)
+            case .atNight(let kind): AlertView(kind: kind, isNight: true, draft: draft)
+            case .byDay(let kind): AlertView(kind: kind, draft: draft)
+            case .mute(let mute): AutomaticMuteView(mute: mute, draft: draft)
+            case .sound(let kind): SoundView(kind: kind, draft: draft)
+            }
+        }
         .problemAlert($draft.problem)
     }
+}
+
+/// The pages behind Settings › Alerts, beside each alert's own.
+enum AlertsPage: Hashable {
+    case night
+    case atNight(AlertKind)
+    case byDay(AlertKind)
+    case mute(AutomaticMute)
+    /// nil = the pack of every alert without a sound of its own.
+    case sound(AlertKind?)
 }
 
 /// The alerts of one sort, each with its level, or *Off*.
@@ -116,7 +155,7 @@ struct AlertLevelLabel: View {
 }
 
 extension AlertKind {
-    fileprivate var tile: Color {
+    var tile: Color {
         switch self {
         case .extremelyHigh: .tileMagenta
         case .veryHigh, .risingFast: .tileRust
@@ -177,7 +216,8 @@ struct ReliabilityView: View {
                 }
             }
             if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
-            TryAlarmSection()
+            TryAlertSection(
+                kind: .veryLow, isAlarm: true, isSilent: model.alerts.rules.soundPack(for: .veryLow) == "none")
             Section {
                 Button("Open Settings") {
                     // notifications have a page of their own; everything else is one page up
@@ -190,40 +230,6 @@ struct ReliabilityView: View {
         }
         .navigationTitle("Alert Reliability")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// An alarm of nothing, to hear it as it would come at night. Until it rings it can be taken back.
-private struct TryAlarmSection: View {
-    @Environment(AppModel.self) private var model
-    @State private var due: Date?
-
-    var body: some View {
-        Section {
-            if let due {
-                LabeledContent("Rings In") { Text(timerInterval: Date.now...max(due, .now)).monospacedDigit() }
-                Button("Cancel") {
-                    self.due = nil
-                    model.stopTryingAlarm()
-                }
-            } else {
-                Button("Try an Alarm in 10 Seconds") {
-                    due = .now.addingTimeInterval(10)
-                    Task { await model.tryAlarm() }
-                }
-            }
-        } footer: {
-            if model.phone.alarms == .allowed {
-                Text("Turn on silent mode, lock your iPhone and wait: it rings until you stop it.")
-            } else {
-                Text("Without alarms allowed it comes as a notification, which silent mode keeps quiet.")
-            }
-        }
-        .task(id: due) {
-            guard let due else { return }
-            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
-            if !Task.isCancelled { self.due = nil }
-        }
     }
 }
 

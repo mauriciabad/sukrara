@@ -1,0 +1,114 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraAlerts
+import SukraraCore
+import SwiftUI
+
+/// Settings › Alerts › Night Alerts, read in the evening: from when to when, what rings then and how, and what keeps quiet
+/// by itself. With them off the night is as the day, and the page says so.
+struct NightAlertsView: View {
+    @Bindable var draft: AlertsDraft
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let night = draft.rules.night
+        let theirs = Greyed.unless(
+            !model.alerts.mirroring,
+            model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
+        let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
+        List {
+            Section {
+                Toggle(isOn: $draft.rules.night.on) {
+                    Text("Night Alerts")
+                    if let until = model.alerts.nightUntil { Text("On now · until \(Clock.time(until))") }
+                }
+                .greyed(allOff ?? theirs)
+                DatePicker("Starts", selection: $draft.rules.night.from.timeOfDay, displayedComponents: .hourAndMinute)
+                    .greyed(allOff ?? theirs ?? .bySwitch(night.on))
+                DatePicker("Ends", selection: $draft.rules.night.to.timeOfDay, displayedComponents: .hourAndMinute)
+                    .greyed(allOff ?? theirs ?? .bySwitch(night.on))
+            } footer: {
+                if let why = allOff ?? theirs {
+                    Text(why.reason)
+                } else if night.on, night.isNever {
+                    Text("They end when they start, so they never apply. Change one of the two.").foregroundStyle(.low)
+                } else {
+                    Text("Levels, repeats and alarms of their own for the hours you sleep.")
+                }
+            }
+            Section {
+                ForEach(AlertKind.asListed, id: \.self) { kind in
+                    NavigationLink(value: night.on ? AlertsPage.atNight(kind) : .byDay(kind)) {
+                        NightRowLabel(
+                            kind: kind, rules: draft.rules, unit: model.look.unit, alarmsAllowed: alarmsAllowed)
+                    }
+                    .greyed(allOff)
+                }
+            } header: {
+                Text("What Rings at Night")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if !night.on { Text("The same as by day, while Night Alerts are off.") }
+                    Text(
+                        "An alarm rings in silent mode and Focus too, until you stop it. A notification sounds once, and silent mode or a Focus like Sleep keeps it quiet."
+                    )
+                }
+            }
+            AutomaticMuteRows(title: "What Stays Quiet", rules: draft.rules, footer: "The same by day and at night.")
+        }
+        .navigationTitle("Night Alerts")
+        .navigationBarTitleDisplayMode(.inline)
+        .problemAlert($draft.problem)
+    }
+
+    private var alarmsAllowed: Bool { model.phone.alarms != .denied }
+}
+
+/// "Low · Below 70 mg/dL · every 5 min", and at the right how it comes: *Alarm*, *Notification*, *Off*.
+private struct NightRowLabel: View {
+    let kind: AlertKind
+    let rules: AlertSettings
+    let unit: GlucoseUnit
+    let alarmsAllowed: Bool
+
+    var body: some View {
+        let rule = rules.night.on ? rules.night[kind] : rules[kind]
+        let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed)
+        LabeledContent {
+            Text(verbatim: Words.reach(reach))
+        } label: {
+            Label {
+                Text(verbatim: Words.alert(kind))
+                if reach != .off {
+                    Text(
+                        verbatim:
+                            "\(Words.level(kind, rule.threshold, unit)) · \(Words.repeats(short: rule.repeatMin))")
+                }
+            } icon: {
+                IconTile(mark: kind.mark, colour: kind.tile)
+            }
+        }
+    }
+}
+
+extension AlertKind {
+    /// As Settings › Alerts lists them: the levels from the top down, the trend, the readings.
+    static let asListed: [AlertKind] = [
+        .extremelyHigh, .veryHigh, .high, .low, .veryLow, .risingFast, .fallingFast, .noData,
+    ]
+}
+
+extension Binding<Int> {
+    /// Minutes after midnight, as iOS's time picker wants them.
+    var timeOfDay: Binding<Date> {
+        Binding<Date> {
+            // a day without a change of the clock, where every minute exists
+            let day = DateComponents(year: 2026, month: 1, day: 15, hour: wrappedValue / 60, minute: wrappedValue % 60)
+            return Calendar.current.date(from: day) ?? .now
+        } set: { time in
+            let at = Calendar.current.dateComponents([.hour, .minute], from: time)
+            wrappedValue = (at.hour ?? 0) * 60 + (at.minute ?? 0)
+        }
+    }
+}

@@ -304,8 +304,8 @@ final class AppModel {
         await readPhone()
     }
 
-    func tryAlarm() async { await device.tryAlarm() }
-    func stopTryingAlarm() { device.stopTryingAlarm() }
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool) async { await device.tryAlert(kind, isAlarm: isAlarm) }
+    func stopTryingAlert() { device.stopTryingAlert() }
 
     func finishSetUp() async {
         device.finishSetUp()
