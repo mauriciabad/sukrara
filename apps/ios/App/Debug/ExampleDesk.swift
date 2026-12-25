@@ -46,7 +46,9 @@
             let now = Date.now
             // a restart of the example doesn't move it
             let kept = UserDefaults.standard
-            if kept.double(forKey: "example.end") < now.timeIntervalSince1970 - 3600 || kept.string(forKey: "ends") == "anew" {
+            if kept.double(forKey: "example.end") < now.timeIntervalSince1970 - 3600
+                || kept.string(forKey: "ends") == "anew"
+            {
                 let minutes = kept.double(forKey: "endsIn")
                 kept.set(now.timeIntervalSince1970 + (minutes > 0 ? minutes * 60 : 9 * 86_400), forKey: "example.end")
             }
@@ -107,6 +109,7 @@
             return .success(())
         }
         func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.noLogic) }
+        func open(invite: String) async -> Answer { .failure(.noLogic) }
         func forgetInvite() async {}
         func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.noLogic) }
         func stopFollowing() async -> Answer { .failure(.noLogic) }

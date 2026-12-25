@@ -17,6 +17,9 @@ nonisolated struct AccountCalls<Snapshot: Sendable>: Sendable {
     var write: @Sendable (Treatment) async -> Bool
     /// What a snapshot says of that person; nil = it speaks of someone else, or of nobody yet.
     var heard: @Sendable (Snapshot, Date) -> Heard?
+    /// Older days are being read and stored now, a page at a time, the newest first: no snapshot has them. nil = this
+    /// service gives none.
+    var isFilling: (@Sendable (Snapshot) -> Bool)?
 }
 
 /// An account or a site as a `LiveSource`: the shared code signs in, asks, waits and keeps; this tells what changed.
@@ -27,11 +30,15 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     private var tell: ((SourceNews) -> Void)?
     private var last: Snapshot?
     private var heard: Heard?
+    private var isFilling = false
+    private var older: Task<Void, Never>?
     private var tasks: [Task<Void, Never>] = []
     private var asked = Date.distantPast
 
     /// iOS wakes the app for more than one reason at once: they ask one time.
     static var pause: TimeInterval { 45 }
+    /// How far back what is stored is told.
+    static var span: TimeInterval { 90 * 86_400 }
 
     init(_ kind: SourceKind, clock: any TimeSource = SystemClock(), calls: AccountCalls<Snapshot>) {
         self.kind = kind
@@ -45,8 +52,10 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
         tasks = [
             Task { [weak self, calls, clock] in
                 await calls.begin()
-                // what earlier runs stored, before anything of today
-                let from = since ?? clock.now.addingTimeInterval(-90 * 86_400)
+                // what earlier runs stored, before anything of today. Older days may have come after newer ones, and iOS may
+                // have ended the app before they were told: the hub's newest says nothing of them
+                let all = clock.now.addingTimeInterval(-Self.span)
+                let from = calls.isFilling == nil ? since ?? all : all
                 let kept = await calls.readings(from)
                 var isFirst = true
                 for await snapshot in await calls.snapshots() {
@@ -76,6 +85,29 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             // right after whose they are
             if case .history = item, !kept.isEmpty { tell?(.readings(kept)) }
         }
+        let wasFilling = isFilling
+        isFilling = calls.isFilling?(snapshot) ?? false
+        guard isFilling, !wasFilling else { return }
+        older?.cancel()
+        older = Task { [weak self] in await self?.tellOlder(of: new.history) }
+    }
+
+    /// Tells what is stored of the older days while they come: a site with years behind it takes many minutes for all.
+    private func tellOlder(of history: String) async {
+        var oldest = Date.distantFuture
+        while !Task.isCancelled {
+            let isLast = !isFilling
+            let start = clock.now.addingTimeInterval(-Self.span)
+            let kept = await calls.readings(start)
+            guard !Task.isCancelled, heard?.history == history else { return }
+            if let first = kept.first?.t, first < oldest {
+                oldest = first
+                tell?(.readings(kept))
+            }
+            // nothing older is told
+            if isLast || oldest < start.addingTimeInterval(86_400) { break }
+            try? await Task.sleep(for: .seconds(3))
+        }
     }
 
     private func again() {
@@ -86,6 +118,7 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
         tell = nil
         tasks.forEach { $0.cancel() }
         tasks = []
+        older?.cancel()
         await calls.end()
     }
 
@@ -123,7 +156,8 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
 
 extension AccountSource where Snapshot == LibreLinkUpSnapshot {
     /// `patient`: whom the account shares with this iPhone.
-    static func libreLinkUp(_ source: any LibreLinkUpSourcing, patient: String, clock: any TimeSource) -> AccountSource {
+    static func libreLinkUp(_ source: any LibreLinkUpSourcing, patient: String, clock: any TimeSource) -> AccountSource
+    {
         AccountSource(
             .libreLinkUp, clock: clock,
             calls: AccountCalls(
@@ -137,7 +171,8 @@ extension AccountSource where Snapshot == LibreLinkUpSnapshot {
 
 extension AccountSource where Snapshot == DexcomShareSnapshot {
     /// `account`: `<region>:<account id>`.
-    static func dexcomShare(_ source: any DexcomShareSourcing, account: String, clock: any TimeSource) -> AccountSource {
+    static func dexcomShare(_ source: any DexcomShareSourcing, account: String, clock: any TimeSource) -> AccountSource
+    {
         AccountSource(
             .dexcomShare, clock: clock,
             calls: AccountCalls(

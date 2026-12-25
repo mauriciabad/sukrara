@@ -14,13 +14,10 @@ import WidgetKit
 ///   otherwise; in between the widget ages by itself (`WidgetTimeline`).
 /// - iOS lets a Live Activity start only with Sukrara on the screen and ends it after 8 hours. So each time Sukrara comes
 ///   to the front an old one is replaced, and shortly before the 8 hours it is ended here, with what to do in the place of
-///   the number. The alerts don't depend on it.
+///   the number (`ActivityLife`, also for one that was swiped away). The alerts don't depend on it.
 final class OutsideTheApp: Outside {
     static let shared = OutsideTheApp()
 
-    /// Its age at which opening Sukrara replaces it, and at which it is ended before iOS does.
-    static let old: TimeInterval = 3600
-    static let ends: TimeInterval = 7 * 3600 + 45 * 60
     static let reloadsEvery: TimeInterval = 20 * 60
     /// How long iOS may take with one of them before the next thing is asked.
     static let patience: TimeInterval = 3
@@ -37,9 +34,17 @@ final class OutsideTheApp: Outside {
     private var place: URL?
     private var line: Task<Void, Never>?
     private var newest = 0
-    private let started = UserDefaults.standard
-    private static let startedKey = "activity.started"
-    private static let sweptKey = "activity.swept"
+    private static let lifeKey = "activity.life"
+    private var life: ActivityLife {
+        get {
+            UserDefaults.standard.data(forKey: Self.lifeKey)
+                .flatMap { try? JSONDecoder().decode(ActivityLife.self, from: $0) } ?? ActivityLife()
+        }
+        set {
+            if newValue != life { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: Self.lifeKey) }
+        }
+    }
+    private static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
 
     func show(_ facts: OutsideFacts) {
         last = facts
@@ -53,6 +58,26 @@ final class OutsideTheApp: Outside {
         guard let last else { return }
         WidgetCenter.shared.reloadAllTimelines()
         updateActivity(last, mayStart: true)
+    }
+
+    /// The Live Activity was swiped away: until when it stays away. nil = it wasn't.
+    func activityStaysAway() async -> Date? {
+        await line?.value
+        life.look(
+            dismissed: Self.dismissed, isAllowed: ActivityAuthorizationInfo().areActivitiesEnabled, build: Self.build,
+            at: .now)
+        return life.staysAway(at: .now)
+    }
+
+    /// The person wants it back now.
+    func bringActivityBack() async {
+        life.broughtBack()
+        if let last { updateActivity(last, mayStart: true) }
+        await line?.value
+    }
+
+    private static var dismissed: [String] {
+        Activity<GlucoseActivity>.activities.filter { $0.activityState == .dismissed }.map(\.id)
     }
 
     /// All that was asked of iOS is done.
@@ -125,22 +150,18 @@ final class OutsideTheApp: Outside {
     ) async {
         let all = Activity<GlucoseActivity>.activities
         var running = all.filter { $0.activityState == .active || $0.activityState == .stale }
-        if running.isEmpty, all.contains(where: { $0.activityState == .dismissed }) {
-            // swiped away: not brought back for as long as it would have lived
-            if started.object(forKey: Self.sweptKey) == nil { started.set(Date.now, forKey: Self.sweptKey) }
-        }
+        let isAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+        life.look(dismissed: Self.dismissed, isAllowed: isAllowed, build: Self.build, at: .now)
         guard let state else {
+            life.ended()
             for a in all { await Self.end(a) }
             return
         }
-        let age = Date.now.timeIntervalSince(started.object(forKey: Self.startedKey) as? Date ?? .distantPast)
+        let age = life.age(at: .now)
         let content = ActivityContent(state: state, staleDate: stale)
-        if inFront, running.isEmpty || age > Self.old, maySweepAgain,
-            ActivityAuthorizationInfo().areActivitiesEnabled
-        {
+        if inFront, running.isEmpty || age > ActivityLife.old, life.staysAway(at: .now) == nil, isAllowed {
             if let new = try? Activity.request(attributes: GlucoseActivity(), content: content) {
-                started.set(Date.now, forKey: Self.startedKey)
-                started.removeObject(forKey: Self.sweptKey)
+                life.started(new.id, at: .now, build: Self.build)
                 for a in all where a.id != new.id { await Self.end(a) }
                 return
             }
@@ -151,7 +172,8 @@ final class OutsideTheApp: Outside {
         guard let first = running.first else { return }
         // ActivityKit's own, which any thread may ask
         nonisolated(unsafe) let a = first
-        if age > Self.ends {
+        if age > ActivityLife.ends {
+            life.ended()
             let over = GlucoseActivity.ContentState(card: nil, at: state.at, alertsGoOn: alertsGoOn)
             _ = await atMost(Self.patience) {
                 await a.end(ActivityContent(state: over, staleDate: nil), dismissalPolicy: .default)
@@ -164,10 +186,5 @@ final class OutsideTheApp: Outside {
     private static func end(_ activity: Activity<GlucoseActivity>) async {
         nonisolated(unsafe) let activity = activity
         _ = await atMost(patience) { await activity.end(nil, dismissalPolicy: .immediate) }
-    }
-
-    private var maySweepAgain: Bool {
-        guard let swept = started.object(forKey: Self.sweptKey) as? Date else { return true }
-        return Date.now.timeIntervalSince(swept) > 8 * 3600
     }
 }

@@ -5883,6 +5883,7 @@ the bottom. *Starting…* until what is kept was read.
   - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *Scan Again*, *Scan New Sensor*, *Go
     to Source*, *Open Settings*. *Nothing to do until 7:22 AM* in the warm-up; *No sensor on this iPhone* once it was forgotten,
     under the card and the treatments it left.
+  - *Alerts are off*, turned off for good in Settings: *Turn On Alerts*. Without a sensor or a source that is said instead.
   - *Alerts may not ring*: notifications or alarms are off (*Open Settings*), or iOS never asked, as after a restored backup
     (*Continue*). Sounds or banners turned off, a Focus and Low Power Mode are said only in Alert Reliability.
 - **The bell** mutes everything on this iPhone: 30 min to 8 h, *Until you turn it off*, or *Custom* (5 min to 24 h); filled and
@@ -5890,8 +5891,8 @@ the bottom. *Starting…* until what is kept was read.
 
 **States and exits**: *An alert up* → a treatment, *Repeat Less*, *Mute*, or by itself back in range. *Repeating less* → *Repeat
 as Usual*, or back in range. *Muted* → *Unmute* / *Change Time*, or its end. *Quiet after a treatment* → *Alert Me Anyway*,
-*Undo*, or its end. *No readings*, *Alerts may not ring* → their button, or by themselves once it is over. **Alerts turned off in
-Settings** → home doesn't say it and the bell looks as always; seen and changed only in Settings › Alerts.
+*Undo*, or its end. *No readings*, *Alerts may not ring* → their button, or by themselves once it is over. *Alerts are off* →
+*Turn On Alerts*, or Settings › Alerts.
 
 ## Treatments (iPhone)
 
@@ -5931,16 +5932,16 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   new one gives glucose, or until it has been silent for 15 min itself; *Next* names the one that waits. Another person of the
   same LibreLinkUp account replaces the first at once; a new sensor takes over with its first reading. From following to an
   account it asks *Stop following Ana?*.
-- **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an account
-  that doesn't say whose it is gives only the service.
+- **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an
+  account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
-  Glucose*). The last 24 h fill by themselves (LibreLinkUp's last 12). A Nightscout site's older days are fetched and kept, but
-  reach neither the card nor its metrics (read in the code, not tried).
+  Glucose*). The last 24 h fill by themselves (LibreLinkUp's last 12). A Nightscout site's older days come after its newest
+  reading and reach the card's metrics too.
 
 **States and exits**: *In use* → *Change Source*, *Sign Out* / *Disconnect* (asked first; the readings stay). *Next, waiting* →
 *Don't Change*, or *Cancel Request* for an invite. *In trouble* → its button here, *Go to Source* on home. *Kept of someone no
-longer read* (*Also Kept on This iPhone*) → shown again when that person is read, or *Delete* (asked first, for good). **The
-readings of this iPhone's own sensor** aren't in that list: with another source in use nothing shows or deletes them.
+longer read* (*Also Kept on This iPhone*) → shown again when that person is read, or *Delete* (asked first, for good). So are
+the readings of this iPhone's own sensor, once another source is read.
 
 ## Following (iPhone)
 
@@ -5948,7 +5949,8 @@ Someone else's Sukrara, or your own on another phone (`FollowLive`), over the in
 relay; scanning a code or its picture hasn't been seen.
 
 - **To the invite**: *Scan Their QR Code* (iOS asks for the camera there), iOS's *Paste* for its link or a message with it, or
-  *Choose a Picture of the Code*. **Not here**: a tap on the invite's link doesn't open Sukrara, and no pairing nearby.
+  *Choose a Picture of the Code*. **Not working yet**: a tap on the invite's link opens Sukrara, which then should lead to
+  *Follow Ana?* from wherever it is; on the simulator it stayed on its first page. **Not here**: pairing nearby.
 - ***Follow Ana?***: nothing is sent before *Follow*. Your own name may stay empty; they then see *iPhone*. **While following**
   home's title is their name with *Last heard*. Their picture (a letter) opens **Following**: last heard, your name, whether you
   can add treatments.
@@ -5958,10 +5960,10 @@ relay; scanning a code or its picture hasn't been seen.
 
 **States and exits**: *Asked, no answer yet* → *Cancel Request* on home, or in Source beside another source; it shows the code
 they may ask for. *Declined*, *stopped sharing*, *invite used or too old*, *broken here* → home says which; *Start Again*.
-*Following* → *Stop Following* (asked first; again only with a new invite): their readings stay under *Also Kept on This iPhone*,
-this iPhone's own settings hold again. *Your name* → **no page changes it after *Follow***. *Your own other phone* → **its levels
-always apply**: *Settings From* isn't shown and the levels are grey. *Another version* → home says which side has to update; the
-notification's *Update* only opens Sukrara.
+*Following* → *Stop Following* (asked first; again only with a new invite): their readings stay under *Also Kept on This
+iPhone*, this iPhone's own settings hold again. *Your name* → **no page changes it after *Follow***. *Your own other phone* →
+the same, *Settings From* too. *Another version* → home says which side has to update; the notification's *Update* only opens
+Sukrara.
 
 ## Reading a Libre 3 (iPhone)
 
@@ -6033,17 +6035,16 @@ from the other phone; else *It is new, and an alert can still fail. Keep your ot
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Import and Export, Advanced, Guides, Help and Feedback; so is an alert's *Sound*. *Insulin Pump* says *No
-  pump chosen* also while the card shows a Nightscout site's or a followed person's pump.
+  with Apps, Backup, Import and Export, Advanced, Guides, Help and Feedback; so is an alert's *Sound*. A Nightscout site's or a
+  followed person's pump shows on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
 
 **States and exits**: *A page open* → iOS's back button or swipe. *A range, the graph or the metrics changed* → the same row;
 there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
 *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
-grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. **No
-Readings is greyed with them, though it is this iPhone's own**: no way to change it meanwhile. *Someone else's glucose from an
-account* → ***Settings From* shows but does nothing**: the pick springs back.
+grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. *No
+Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings.
 
 ## Alerts outside the app (iPhone)
 
@@ -6063,9 +6064,10 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed** →
   only what rings like an alarm rings. **In a Focus** alarms and Time Sensitive notifications come through, the rest waits.
   **After a restart of the iPhone** Sukrara reads nothing before the first unlock and ends itself.
-- **Alert Reliability** (Settings): the permissions, iOS's switches for sounds, banners, Time Sensitive notifications and, without
-  a sensor, Background App Refresh or Low Power Mode, each with what it means; *Try an Alarm in 10 Seconds*, which says *Test*.
-  Its row in Settings goes by the permissions alone: *Everything alerts need is on* also with sounds or banners turned off.
+- **Alert Reliability** (Settings): the permissions, iOS's switches for sounds, banners, Time Sensitive notifications and,
+  without a sensor, Background App Refresh or Low Power Mode, each with what it means; *Try an Alarm in 10 Seconds*, which says
+  *Test*. Its row in Settings says the worst of it: *Alerts may not ring*, *Alerts sound, but don't show*, *Alerts come only
+  while Sukrara is open* (an account, a site or another Sukrara), else *Everything alerts need is on*.
 - **Seen on the simulator**: the alarm over the Lock Screen with the app asleep and ended, *Stop*, *Open*, *Mute*, *Repeat Less*,
   No Readings with the app ended, the test alarm, a reading that ends the alarm. **Not seen**: *Treatment* on a notification.
   **Not on an iPhone yet**: sound in silent mode or a Focus, iOS starting the app for the sensor, what is planned after an update
@@ -6091,9 +6093,10 @@ looking**, only an old value on the Live Activity or a widget.
   Dynamic Island, an old or ended Live Activity, light, StandBy, CarPlay, any widget.
 
 **States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
-Activity opens it). *Swiped away* → opening Sukrara starts it again after 8 h; **no way to have it back sooner**. *Ended after
-its hours* → open Sukrara. *Turned off in iOS* → Settings › Live Activity says *Off* and opens iOS's Settings; home doesn't say
-it. *A widget placed* → iOS's *Remove Widget*. *No readings to show* → the Live Activity ends, a widget says *Open Sukrara*.
+Activity opens it). *Swiped away* → Settings › Live Activity says until when it stays away, with *Show It Again*; after 8 h
+opening Sukrara starts it again. *Ended after its hours* → open Sukrara. *Turned off in iOS* → Settings › Live Activity says
+*Off* and opens iOS's Settings; home doesn't say it. *A widget placed* → iOS's *Remove Widget*. *No readings to show* → the Live
+Activity ends, a widget says *Open Sukrara*.
 
 ## Sensor reminders and countdowns
 

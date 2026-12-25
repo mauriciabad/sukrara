@@ -27,6 +27,7 @@ struct StartView: View {
                         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $path)
                         case .scanCode(let whose): ScanCodePage(whose: whose, path: $path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
+                        case .openedInvite: OpenedInvitePage()
                         case .account(let kind, let whose): AccountPage(kind: kind, whose: whose, chosen: goOn)
                         case .silentLow: SilentLowPage { path.append(.permissions) }
                         case .permissions: PermissionsPage(refused: { path.append(.permissionsOff) }, goOn: settled)
@@ -52,21 +53,22 @@ struct StartView: View {
             guard isKnown, !hasBegun, !isFixed else { return }
             hasBegun = true
             // whoever was quicker than iOS goes on from there
-            if path.isEmpty { begin() }
+            if path.isEmpty || path == [.openedInvite] { begin() }
         }
-        .onChange(of: model.link.opened) { if let invite { path = [.follow(invite, .theirs)] } }
+        .onChange(of: model.openedInvite, initial: true) {
+            if !isFixed { path = StartStep.path(path, with: model.openedInvite) }
+        }
+        .onChange(of: path) { old, new in
+            if old.contains(.openedInvite), !new.contains(.openedInvite) { model.leaveOpenedInvite() }
+        }
         // asked, also when the answer came after *Back*: the request is out, and the way on is after it
         .onChange(of: model.link.state) { if case .requested = model.link.state { goOn() } }
     }
 
-    /// Its link was opened, which starts at *Follow Ana?*
-    private var invite: InviteFacts? { model.link.state == .none ? model.link.opened : nil }
-
+    /// A link may have started the app: its invite lies on top.
     private func begin() {
-        if let invite {
-            path = [.follow(invite, .theirs)]
-        } else if let steps = StartStep.resumed(model.source, model.phone) {
-            path = steps
+        if let steps = StartStep.resumed(model.source, model.phone) {
+            path = StartStep.path(steps, with: model.openedInvite)
         } else {
             Task { await model.finishSetUp() }
         }

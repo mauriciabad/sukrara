@@ -51,6 +51,8 @@ nonisolated enum StartStep: Hashable, Sendable {
     case followSomeone(Whose)
     case scanCode(Whose)
     case follow(InviteFacts, Whose)
+    /// The invite of a link that was opened, while it is looked up.
+    case openedInvite
     /// The account or site whose glucose it is.
     case account(SourceKind, Whose)
     case silentLow
@@ -58,6 +60,17 @@ nonisolated enum StartStep: Hashable, Sendable {
     case permissionsOff
     case sensor(SensorStep)
     case levels
+
+    /// The steps so far with an opened invite on top; nil = it was answered or isn't wanted. *Back* leads to where the
+    /// person was.
+    static func path(_ steps: [StartStep], with invite: OpenedInvite?) -> [StartStep] {
+        let before = steps.prefix { $0 != .openedInvite }
+        return switch invite {
+        case nil: Array(before)
+        case .lookingUp, .failed: before + [.openedInvite]
+        case .found(let invite): before + [.follow(invite, .theirs)]
+        }
+    }
 
     /// What comes once the source is chosen; nil = home.
     static func afterSource(_ source: SourceFacts, _ phone: PhoneFacts) -> StartStep? {

@@ -79,6 +79,8 @@ final class SourceDesk: Desk, Accounts {
     private var follow = FollowerSnapshot.empty
     private var followIsKnown = false
     private var kept: [KeptPerson] = []
+    /// The newest reading of this iPhone's own sensors, which the hub keeps; nil = it has none.
+    private var ownNewest: Date?
     private var feeds: [Task<Void, Never>] = []
     /// The changes of the source, one after the other.
     private var changes: Task<Void, Never>?
@@ -87,6 +89,8 @@ final class SourceDesk: Desk, Accounts {
     /// The invites looked up in this run, by their link.
     private var invites: [String: Invite] = [:]
     private var openedInvite: InviteFacts?
+    /// The last link that was opened, while it is wanted: looked up now, or found.
+    private var openedLink: UUID?
     private var told: (source: SourceFacts?, accounts: AccountFacts?, link: LinkFacts?) = (nil, nil, nil)
 
     init(places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = SystemClock()) {
@@ -555,6 +559,7 @@ final class SourceDesk: Desk, Accounts {
         for running in [current, next] {
             if let running, running.read.kind == .sensor { hear(.history(nil), from: running) }
         }
+        listKept()
         return .success(())
     }
 
@@ -566,6 +571,8 @@ final class SourceDesk: Desk, Accounts {
         try? save()
         tellSource()
         guard pairing == .paired else { return }
+        // read again: no longer among what is only kept
+        listKept()
         for running in [current, next] {
             if let running, running.read.kind == .sensor { hear(.history(Self.ownSensor), from: running) }
         }
@@ -612,19 +619,29 @@ final class SourceDesk: Desk, Accounts {
         text.split(whereSeparator: \.isWhitespace).map(String.init).first { InviteLink.parse($0) != nil } ?? text
     }
 
-    /// A link that was opened: looked up, and kept until it is answered.
+    /// A link that was opened, maybe the one that started the app: looked up, and kept until it is answered. A newer link
+    /// takes its place.
     func open(invite text: String) async -> Answer {
-        switch await lookUp(invite: text) {
+        await opening?.value
+        await forgetInvite()
+        let mine = UUID()
+        openedLink = mine
+        let found = await lookUp(invite: text)
+        guard openedLink == mine else { return .failure(.cancelled) }
+        switch found {
         case .success(let invite):
             openedInvite = invite
             tellLink()
             return .success(())
-        case .failure(let why): return .failure(why)
+        case .failure(let why):
+            openedLink = nil
+            return .failure(why)
         }
     }
 
     func forgetInvite() async {
-        openedInvite = nil
+        if openedLink != nil, openedInvite == nil { await follower.cancelJoin() }
+        (openedLink, openedInvite) = (nil, nil)
         tellLink()
     }
 
@@ -637,7 +654,7 @@ final class SourceDesk: Desk, Accounts {
         guard let found = invites[invite.link] else { return .failure(.notAnInvite) }
         await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: nil)
         do { try await follower.join(invite: found) } catch { return .failure(Self.refusal(error)) }
-        openedInvite = nil
+        (openedLink, openedInvite) = (nil, nil)
         invites = [:]
         _ = change { $0.follows = found.identity }
         let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: found.identity))
@@ -873,7 +890,8 @@ final class SourceDesk: Desk, Accounts {
 
     // MARK: What is kept of people no longer read
 
-    private func listKept() {
+    /// `asks`: the hub is asked again what it has of this iPhone's own sensors.
+    private func listKept(asks: Bool = true) {
         let used = Set([choice.current, choice.next].compactMap { $0.flatMap(history) })
         kept = KeptHistory.notShown(with: used, in: places.paths.kept).compactMap { info in
             let kind: SourceKind? =
@@ -890,7 +908,17 @@ final class SourceDesk: Desk, Accounts {
                     since: Date(timeIntervalSince1970: TimeInterval(info.keptAt)))
             }
         }
+        if let ownNewest, !used.contains(Self.ownSensor) {
+            kept.insert(KeptPerson(id: Self.ownSensor, kind: .sensor, name: nil, since: ownNewest), at: 0)
+        }
         tellAccounts()
+        guard asks else { return }
+        Task {
+            let newest = await newest(Self.ownSensor)
+            guard newest != ownNewest else { return }
+            ownNewest = newest
+            listKept(asks: false)
+        }
     }
 
     func delete(_ kept: KeptPerson) async {
@@ -901,7 +929,9 @@ final class SourceDesk: Desk, Accounts {
         await libreLinkUp.deleted(kept.id)
         await dexcomShare.deleted(kept.id)
         tell?(.forgotten(kept.id))
-        listKept()
+        if kept.id == Self.ownSensor { ownNewest = nil }
+        // the hub is only now told: what it said would be from before
+        listKept(asks: false)
     }
 
     // MARK: Telling

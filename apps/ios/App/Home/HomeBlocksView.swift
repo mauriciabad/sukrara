@@ -38,6 +38,7 @@ private struct BlockView: View {
             TreatedBlock(kind: kind, entry: entry, until: until, undo: undo, now: now)
         case .sideMuted(let kind, let until): SideMutedBlock(kind: kind, until: until, now: now)
         case .muted(let mute): MutedBlock(mute: mute, now: now)
+        case .alertsOff: AlertsOffBlock()
         case .noReadings(let state, let canMute):
             NoReadingsBlock(state: state, canMute: canMute, scan: scan, openSource: openSource)
         case .warmUp(let until): WarmUpBlock(until: until)
@@ -422,6 +423,30 @@ private struct WarmUpBlock: View {
 }
 
 /// After *Forget This Sensor*: what that means, and the two ways on.
+/// The switch of Settings › Alerts, said for as long as it is off.
+private struct AlertsOffBlock: View {
+    @Environment(AppModel.self) private var model
+    @State private var problem: Problem?
+
+    var body: some View {
+        Block(title: Text("Alerts are off"), line: Text("Nothing rings, not even for a very low.")) {
+            Image(systemName: "bell.slash.fill").foregroundStyle(.caution)
+        } buttons: {
+            Button {
+                Task {
+                    var rules = model.alerts.rules
+                    rules.on = true
+                    problem = await model.set(alerts: rules)
+                }
+            } label: {
+                WideLabel("Turn On Alerts", colour: .accentColor)
+            }
+            .blockButton(.accentColor)
+        }
+        .problemAlert($problem)
+    }
+}
+
 private struct NoSensorBlock: View {
     let scan: () -> Void
     let openSource: () -> Void

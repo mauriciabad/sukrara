@@ -35,7 +35,9 @@ final class LiveWorld {
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.
-    func start(_ source: SourceFacts? = SourceFacts(person: .yours, kind: .sensor, pairing: .paired), _ history: String? = "me")
+    func start(
+        _ source: SourceFacts? = SourceFacts(person: .yours, kind: .sensor, pairing: .paired), _ history: String? = "me"
+    )
         async
     {
         let seen = seen
@@ -89,7 +91,8 @@ final class LiveWorld {
     /// As a full disk does.
     func refuseWrites(in folder: URL, _ refuses: Bool) throws {
         let fm = FileManager.default
-        let all = [folder] + (fm.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])
+        let all =
+            [folder] + (fm.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])
         for url in refuses ? all.reversed() : all {
             let isFolder = url.hasDirectoryPath
             try fm.setAttributes(
@@ -152,6 +155,7 @@ final class HandDesk: Desk {
         return .success(())
     }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.offline) }
+    func open(invite: String) async -> Answer { .failure(.offline) }
     func forgetInvite() async {}
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.offline) }
     func stopFollowing() async -> Answer { .success(()) }

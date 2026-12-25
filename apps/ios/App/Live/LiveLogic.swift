@@ -352,8 +352,11 @@ final class LiveLogic: Logic {
     private func newest(of id: String) async -> Date? {
         let now = clock.now
         if let history, history.id == id { return readings.since.map { min($0, now) } }
-        let stored = try? await files.open(id, clock).readings.load(since: now.addingTimeInterval(-Readings.span))
-        return (stored?.last?.t).map { min($0, now) }
+        let store = await files.open(id, clock).readings
+        var last = try? await store.load(since: now.addingTimeInterval(-Readings.span)).last
+        // from long ago: rarely, for it reads all of them
+        if last == nil { last = try? await store.load(since: .distantPast).last }
+        return (last?.t).map { min($0, now) }
     }
 
     // MARK: what the rules know
@@ -582,6 +585,11 @@ final class LiveLogic: Logic {
 
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { await told(desk.choose(person, kind)) }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { await told(desk.lookUp(invite: invite)) }
+    func open(invite: String) async -> Answer {
+        // it may have started the app: the desk begins once what was kept is read
+        await settled()
+        return await told(desk.open(invite: invite))
+    }
     func forgetInvite() async {
         await desk.forgetInvite()
         await settled()

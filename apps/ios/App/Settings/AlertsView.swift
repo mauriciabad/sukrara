@@ -55,10 +55,11 @@ private struct AlertsList: View {
             Section {
                 Toggle("Alerts", isOn: $draft.rules.on)
             }
-            if model.isFollowing {
+            // only another Sukrara sends its settings: somebody's account has none
+            if model.source.isLinked {
                 Section {
                     Picker("Settings From", selection: $draft.rules.source) {
-                        Text(verbatim: Words.person(model.followed)).tag(AlertSource.wearer)
+                        Text(verbatim: Words.sentence(model.followed)).tag(AlertSource.wearer)
                         Text("This iPhone").tag(AlertSource.own)
                     }
                 } footer: {

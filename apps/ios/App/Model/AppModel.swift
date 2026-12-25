@@ -81,6 +81,12 @@ final class AppModel {
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
     var answersAlert: TreatmentKind?
 
+    /// A link was opened, and what it leads to isn't known yet or couldn't be used.
+    private var opening: OpenedInvite?
+    @ObservationIgnored private var lookUp: Task<Void, Never>?
+    /// The pages of another source are open: they go on with an opened invite themselves.
+    @ObservationIgnored var isChangingSource = false
+
     @ObservationIgnored private let logic: any Logic
     @ObservationIgnored private let device: any Phone
     @ObservationIgnored private let clock: () -> Date
@@ -260,7 +266,29 @@ final class AppModel {
     func lookUp(invite: String) async -> Result<InviteFacts, Problem.Error> {
         await logic.lookUp(invite: invite).mapError { Problem.Error(problem: Problem(doing: .invite, why: $0)) }
     }
-    func forgetInvite() async { await logic.forgetInvite() }
+    /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page is
+    /// known: a link may have started the app.
+    var openedInvite: OpenedInvite? { isReady ? opening ?? link.opened.map(OpenedInvite.found) : nil }
+    /// A link of Sukrara's was opened, maybe the one that started the app.
+    func open(_ url: URL) {
+        guard url.isInvite else { return }
+        lookUp?.cancel()
+        opening = .lookingUp
+        lookUp = Task {
+            let answer = await logic.open(invite: url.absoluteString)
+            guard !Task.isCancelled else { return }
+            opening = problem(.invite, answer).map(OpenedInvite.failed)
+        }
+    }
+    func forgetInvite() async {
+        lookUp?.cancel()
+        opening = nil
+        await logic.forgetInvite()
+    }
+    /// The page that looks it up was left.
+    func leaveOpenedInvite() {
+        if opening != nil { Task { await forgetInvite() } }
+    }
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Problem? {
         problem(.follow, await logic.join(invite, whose: whose, as: name))
     }
@@ -315,6 +343,25 @@ final class AppModel {
 
     private func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
         if case .failure(let why) = answer { Problem(doing: doing, why: why) } else { nil }
+    }
+}
+
+/// What a link that was opened leads to.
+nonisolated enum OpenedInvite: Equatable, Sendable {
+    case lookingUp
+    case found(InviteFacts)
+    case failed(Problem)
+}
+
+nonisolated extension URL {
+    /// `https://sukrara.mauri.app/join#…`, or the app's own `sukrara:join#…` that the web page has. Whether an invite is in
+    /// it is known when it is looked up.
+    var isInvite: Bool {
+        switch scheme {
+        case SukraraIDs.urlScheme: path() == "join"
+        case "https": "applinks:\(host() ?? "")" == SukraraIDs.associatedDomain && path() == "/join"
+        default: false
+        }
     }
 }
 

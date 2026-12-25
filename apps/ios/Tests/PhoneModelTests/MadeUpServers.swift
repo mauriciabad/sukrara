@@ -99,6 +99,7 @@ final class Told {
     var pump: PumpState?
     var alerts: [AlertPayload] = []
     var wearer: FollowerSnapshot?
+    var forgotten: [String] = []
 
     func take(_ news: SourceNews) {
         switch news {
@@ -119,7 +120,8 @@ final class Told {
         case .wearer(let it): wearer = it
         case .wearerAlert(let it): alerts.append(it)
         case .stored(let done): done()
-        case .answered, .forgotten, .pumpAlarms: break
+        case .forgotten(let id): forgotten.append(id)
+        case .answered, .pumpAlarms: break
         }
     }
 

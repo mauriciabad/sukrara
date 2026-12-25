@@ -86,6 +86,28 @@ struct StartTests {
         #expect(StartStep.afterSource(sensor, follower) == .permissions)
     }
 
+    /// *Everything alerts need is on* only when it is so.
+    @Test func whatBecomesOfAnAlertIsSaidAsItIs() {
+        let sensor = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
+        let all = PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed, setUp: true)
+        func reach(_ source: SourceFacts, _ change: (inout PhoneFacts) -> Void = { _ in }) -> PhoneFacts.Reach {
+            var phone = all
+            change(&phone)
+            return phone.reach(source)
+        }
+        #expect(reach(sensor) == .all)
+        #expect(reach(sensor) { $0.isKnown = false } == .unknown)
+        #expect(reach(sensor) { $0.sounds = false } == .mayNotRing)
+        #expect(reach(sensor) { $0.throughFocus = false } == .mayNotRing)
+        #expect(reach(sensor) { $0.alarms = .denied } == .mayNotRing)
+        #expect(reach(sensor) { $0.bluetooth = .denied } == .mayNotRing)
+        #expect(reach(sensor) { $0.banners = false } == .mayNotShow)
+        // iOS decides when an account may be asked
+        let account = SourceFacts(person: .theirs, kind: .libreLinkUp)
+        #expect(reach(account) { $0.bluetooth = .notAsked } == .whileOpen)
+        #expect(reach(account) { $0.sounds = false } == .mayNotRing)
+    }
+
     @Test func onlyASensorNeedsBluetooth() {
         var phone = answered
         phone.bluetooth = .denied
