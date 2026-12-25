@@ -62,7 +62,7 @@
         {
             FollowRequest(
                 id: "r\(id)", name: name, label: label, asked: now.addingTimeInterval(-120 * Double(id)),
-                invited: now.addingTimeInterval(-3600), canAdd: false, code: "4821", needsCode: needsCode)
+                canAdd: false, code: "4821", needsCode: needsCode, invite: "used\(id)")
         }
 
         static func invite(_ id: Int, _ label: String, hoursAgo: Double, _ now: Date) -> SentInvite {
@@ -129,8 +129,8 @@
             facts.invites.remove(at: at)
             facts.requests.append(
                 FollowRequest(
-                    id: "r\(count)", name: "Lola", label: invite.label, asked: .now, invited: invite.sent,
-                    canAdd: invite.canAdd, code: "4821", needsCode: false))
+                    id: "r\(count)", name: "Lola", label: invite.label, asked: .now, canAdd: invite.canAdd,
+                    code: "4821", needsCode: false, invite: invite.id))
             tell(.sharing(facts))
         }
 

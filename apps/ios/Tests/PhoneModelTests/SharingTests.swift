@@ -184,9 +184,9 @@ struct SharingTests {
         #expect(step(facts) == .form)
         #expect(step(facts, invite: invite) == .waits(invite))
         var mine = SharingScene.request(3, "Lola", for: "Mom", now)
-        mine.invited = invite.sent
-        // somebody else's request doesn't take the code away
-        facts.requests = [SharingScene.request(1, "Pau", for: "my brother", now)]
+        mine.invite = invite.id
+        // somebody else's request doesn't take the code away, also when that invite was called the same
+        facts.requests = [SharingScene.request(1, "Pau", for: "Mom", now)]
         #expect(step(facts, invite: invite) == .waits(invite))
         (facts.requests, facts.invites) = (facts.requests + [mine], [])
         #expect(step(facts, invite: invite) == .asks(mine))

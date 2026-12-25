@@ -79,15 +79,14 @@ nonisolated struct FollowRequest: Equatable, Identifiable, Sendable {
     /// What you called the invite they used; empty = nothing.
     var label: String
     var asked: Date
-    var invited: Date?
     /// As you chose on the invite: where the switch starts.
     var canAdd: Bool
     /// Four digits; their phone shows the same.
     var code: String
     /// Other phones tried this invite too: the link got around. `allow` then needs the code, typed from their phone.
     var needsCode: Bool
-    /// The invite they used, so that its page can go on by itself; nil = not known.
-    var invite: SentInvite.ID?
+    /// The invite they used: its page goes on by itself.
+    var invite: SentInvite.ID
 }
 
 nonisolated struct SentInvite: Equatable, Identifiable, Sendable {

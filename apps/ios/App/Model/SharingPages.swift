@@ -69,12 +69,7 @@ nonisolated extension SharingFacts {
     var lockForNew: SharingLock? { lock ?? (isOn ? nil : .off) }
 
     /// The one who used `invite`.
-    func request(of invite: SentInvite) -> FollowRequest? {
-        requests.first { request in
-            request.label == invite.label
-                && (request.invited.map { abs($0.timeIntervalSince(invite.sent)) < 1 } ?? (request.asked >= invite.sent))
-        }
-    }
+    func request(of invite: SentInvite) -> FollowRequest? { requests.first { $0.invite == invite.id } }
 }
 
 /// Where an invite is, from making it to the answer: its page goes on by itself.

@@ -210,8 +210,7 @@
             f.requests = n.requests.map {
                 FollowRequest(
                     id: $0.key, name: $0.name, label: $0.label, asked: date($0.asked),
-                    invited: $0.invited > 0 ? date($0.invited) : nil, canAdd: $0.canAdd, code: $0.code,
-                    needsCode: $0.needsCode, invite: $0.invite)
+                    canAdd: $0.canAdd, code: $0.code, needsCode: $0.needsCode, invite: $0.invite)
             }
             f.invites = n.invites.map(invite)
             f.updateHere = n.updateHere
