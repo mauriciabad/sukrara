@@ -464,6 +464,50 @@ public sealed class UpdaterEngineTests : IDisposable
         Assert.Equal(2, site.Asked.Count);
     });
 
+    /// <summary>Only for a version marked so, or one after it: Windows says it once, though it was skipped, and the panel has it
+    /// again.</summary>
+    [Fact]
+    public Task AnUpdateThatMattersIsSaidByWindowsOnce() => MainThread.Run(async () =>
+    {
+        await using var site = new FakeSite();
+        var package = UpdateMaker.Package();
+        site.Offer(package, maker.Sign(package), "0.3.0");
+        var plain = Encoding.UTF8.GetString(site.Feed);
+        var run = Started(site, new UpdateMemory(Skipped: "0.3.0"));
+        async Task Checks(int times)
+        {
+            await MainThread.Until(() => run.Waits == times);
+            clock.Advance(FeedUpdater.Interval);
+            run.Wakes.Release();
+            await MainThread.Until(() => run.Waits == times + 1);
+        }
+        await Checks(1);
+        Assert.Equal((null, 0), (run.Shown.Reminder, run.Center.Added.Count));
+        // the mark stands on the one before, which this PC never had
+        var item = plain[plain.IndexOf("<item>", StringComparison.Ordinal)..(plain.IndexOf("</item>", StringComparison.Ordinal) + 7)];
+        var marked = item.Replace("0.3.0", "0.2.0", StringComparison.Ordinal).Replace("</item>", "<sparkle:criticalUpdate/></item>", StringComparison.Ordinal);
+        site.Feed = Encoding.UTF8.GetBytes(plain.Replace(item, item + marked, StringComparison.Ordinal));
+        await Checks(2);
+        Assert.Equal(new Updates.Available("0.3.0", Ready: false), run.Shown.Reminder);
+        var said = Assert.Single(run.Center.Added);
+        Assert.Equal((UpdateNotice.MattersId, "This version of Sukrara may not alert you", InterruptionLevel.Active),
+            (said.Id, said.Content.Title, said.Content.Level));
+        await Checks(3);
+        Assert.Single(run.Center.Added);
+    });
+
+    /// <summary>Also when the new version came with the installer from the website.</summary>
+    [Fact]
+    public Task WhatAnOlderVersionSaidOfItselfGoesWithTheNewOne() => MainThread.Run(async () =>
+    {
+        var run = Started(new Uri("http://127.0.0.1:1/"), new FakePlace(root), new UpdateMemory(AutomaticChecks: false, Told: "0.1.0"));
+        await MainThread.Until(() => run.Waits == 1);
+        Assert.Empty(run.Center.Removed);
+        run.Wakes.Release();
+        await MainThread.Until(() => run.Waits == 2);
+        Assert.Equal([UpdateNotice.MattersId], run.Center.Removed);
+    });
+
     [Fact]
     public Task ACheckByItselfThatFailsIsQuietAndTriedAgainInAnHour() => MainThread.Run(async () =>
     {

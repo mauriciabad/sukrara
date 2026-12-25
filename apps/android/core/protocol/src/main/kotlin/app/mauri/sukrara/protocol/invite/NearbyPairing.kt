@@ -19,7 +19,7 @@ object NearbyPairing {
     const val NONCE_BYTES = 32
 
     /** `c` = lowercase hex SHA-256 of `"cgm2:pair-c:" + nonce`. */
-    fun commit(nonce: String): String = Hex.encode(Hex.sha256("cgm2:pair-c:$nonce".toByteArray()))
+    fun commit(nonce: String): String = Hex.encode(Hex.sha256("cgm2:pair-c:$nonce".encodeToByteArray()))
 
     /** A 32-byte nonce or a commitment: 64 lowercase hex. */
     fun isHex64(s: String?): Boolean = s != null && Hex.isKey(s)
@@ -35,7 +35,7 @@ object NearbyPairing {
         followerNonce: String,
         wearerNonce: String,
     ): String {
-        val h = Hex.sha256("cgm2:pair-code:${identity.hex}:${follower.hex}:$token:$followerNonce:$wearerNonce".toByteArray())
+        val h = Hex.sha256("cgm2:pair-code:${identity.hex}:${follower.hex}:$token:$followerNonce:$wearerNonce".encodeToByteArray())
         return BigInteger(1, h).mod(BigInteger.valueOf(1_000_000)).toString().padStart(6, '0')
     }
 

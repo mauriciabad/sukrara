@@ -209,6 +209,16 @@ private struct ImportPage: View {
         List {
             // first of all, and not under a list of alerts that a half sheet cuts
             QuieterRows(what: model.quieter(with: found.settings), unit: found.settings.look.unit)
+            if model.reachesFollowers(found.settings) {
+                Section {
+                    Label {
+                        Text(verbatim: Words.followersToo.title)
+                        Text(verbatim: Words.followersToo.text)
+                    } icon: {
+                        Image(systemName: "person.2")
+                    }
+                }
+            }
             Section {
                 LabeledContent("Settings for This iPhone", value: found.count.formatted())
                 if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: found.unused.formatted()) }

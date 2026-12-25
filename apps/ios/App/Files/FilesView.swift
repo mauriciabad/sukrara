@@ -100,6 +100,8 @@ struct FilesView: View {
             quieter.asked.map { Words.file($0) }.map { "\($0.title) \($0.text)" },
             names.isEmpty
                 ? nil : String(localized: "Quieter then: \(Set(names).sorted().formatted(.list(type: .and)))."),
+            desk.old.map(model.reachesFollowers) == true
+                ? "\(Words.followersToo.title). \(Words.followersToo.text)" : nil,
         ]
         .compactMap(\.self).joined(separator: "\n\n")
     }

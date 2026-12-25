@@ -24,7 +24,7 @@ import androidx.room.RoomDatabase
         PumpAlarmEntity::class,
         PumpBolusEntity::class,
     ],
-    version = 4,
+    version = PumpDatabase.VERSION,
     exportSchema = true,
 )
 abstract class PumpDatabase : RoomDatabase() {
@@ -32,5 +32,6 @@ abstract class PumpDatabase : RoomDatabase() {
 
     companion object {
         const val FILE = "pump.db"
+        const val VERSION = 4
     }
 }

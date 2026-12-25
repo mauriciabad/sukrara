@@ -7,6 +7,7 @@ import app.mauri.sukrara.share.transport.RelayAccess
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.InputStream
@@ -95,8 +96,9 @@ class LogicHere(
         }
     }
 
-    /** As a process that ends: what is on the disk is there for the next one. */
+    /** As a process that ends ([main]'s end): what Windows refused a moment ago is written, and what is on the disk is there for the next one. */
     override fun close() {
+        runBlocking { withTimeoutOrNull(1_500) { logic.data.saveWhatWaits() } }
         logic.scope.cancel()
         Thread.sleep(300)
         logic.data.database.close()

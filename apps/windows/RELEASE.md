@@ -45,6 +45,8 @@ every source the Mac reads, and be woken by it.
       gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
       alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
       runs. The release script refuses a real package until then. The website's version has none of this.
+      The owner, 2026-12-25: "i want widgets for the release". Their Store account is ready since that evening, and the name *Sukrara* was free. So the
+      Store's version is part of this release: published there too, and seen on a real Widgets board. *W, Owner.*
 
 ## 2. Its alerts can be trusted
 
@@ -55,6 +57,9 @@ every source the Mac reads, and be woken by it.
       logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
       to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
       Windows' own notice.
+      Read again on 2026-12-25 (`next`'s 7ccc44afe): yes for the alerts, with a list before the first release: what a removed and reinstalled Sukrara starts
+      with, what the setup says of a PC that sleeps, a history that survives *Go back*, somebody else in front of the PC, an update that matters, how a
+      release is taken back, and what the website left out. All of it is written (branch `windows-before-release`), for *L* to look at.
 - [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, the logic killed, the app killed, and what *Start with
       Windows* runs, run by hand. *W*, the sounds when the house allows it. From the review, to see here: Java killed three times while readings come (it rings);
       the seconds from a ring to its sound, with laptop speakers, over Bluetooth and after ten frozen minutes; Sukrara muted in the volume mixer or
@@ -73,7 +78,9 @@ every source the Mac reads, and be woken by it.
       Its file held open by another program, as a virus scanner does (c1f134a41, 2026-12-25): the panel and Home said *Sukrara no puede guardar en este PC*
       after five seconds and stopped by themselves; a site forgotten meanwhile and Sukrara quit with *Salir* seconds later was gone at the next start.
       Ended from outside in that very second it was still there, as nothing could be written: the next start shows it.
-      Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
+      A high for 22 min on a muted PC (2026-12-25, 20:39–21:01): one notification in the list, but 27 banners in its first 13 minutes. Cured: one, and one
+      ring once the PC sounds again (`RingsTest`, `LogicRingsTests`; still to be seen on the PC).
+      Left: another output, the start of a sound over Bluetooth and after ten frozen minutes.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
@@ -106,7 +113,8 @@ every source the Mac reads, and be woken by it.
       Setup of 152 MB built on that PC): installed and open in 4 s, the logic monitoring beside it (416 MB on the disk; 230 + 90 MB of memory), the first page
       asks what it should. A link that is no invite opens the follow step and says so, with Sukrara open and closed. The logic ended → back in 1.2 s.
       A crash → back in 1.4 s, a second one → 10 s; ended as the Task Manager does, it stays closed. Uninstalled: only the person's data is left. The warning
-      on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*. Left: a
+      on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*.
+      One thing was left after that uninstall: what a click on a notification starts. The uninstaller takes it away since; to be seen once more. Left: a
       good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
 - [x] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. The owner
       keeps a copy of it outside that Mac (their word to the iOS session, 2026-12-25). `windows-release.py key --key-file …` on that Mac, 2026-12-25 (the iOS
@@ -167,6 +175,9 @@ every source the Mac reads, and be woken by it.
       On `next` since 229e9e33b (2026-12-25; every check green in run 51782807820 but one impatient test, cured and seen green seven times in
       51789753223), `unreleased` in apps.json until the owner's word: the release commit's own run on GitHub
       builds the files, the owner's Mac fetches, signs and publishes them (docs/66 › A release).
+- [x] **The release's own job on GitHub**, tried for real: run 51841024616 (2026-12-25, 6 minutes) took a commit made like a release's, version 0.0.2, from
+      `next`'s 7ccc44afe: Microsoft's Java fetched and checked, the logic built for a release and started once, the installers and updates of x64 and arm64 built
+      and checked, 575 MB in all. Nothing was signed or published, and the branch is gone. *W.*
 - [ ] **The release session's look** at what was tested. *R.*
       Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
       update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a

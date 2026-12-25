@@ -2619,6 +2619,19 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] An alert that begins while yesterday shows: the graph is back at now.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
+- [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 2½ min *What to Do*; the
+  other's Bluetooth off → the first reading by itself, and the page goes. The iPhone doesn't lock itself meanwhile. Locked by hand
+  before it is found: the Lock Screen says to open Sukrara; opened, it is found. The Sensor Log then says what the locked iPhone
+  did: *asking the sensor without a name for it*, then *found it* or *it is ours*, and a value within three or four minutes. *its
+  certificate names the scanned sensor: yes* there tells whose a sensor is before any key. *CBErrorDomain 1* there: iOS refused a pause.
+- [ ] A sensor forgotten here and scanned again an hour later, its other phone still holding it: nothing rings in the second of the
+  scan, and No Readings 20 min after it, also with Sukrara asleep.
+- [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
+  too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
+  the yes a silent note says that nothing here warns of a low; it goes with the next scan. Bluetooth off and on instead: the sensor is
+  tried again within two minutes, not at the end of the hour.
+- [ ] The same with Bluetooth off on this iPhone while the other phone scans: after an hour home and the next No Readings ask whether
+  another phone reads it now. Closed for hours and opened again, home asks that only after 2½ min.
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.
@@ -2626,7 +2639,14 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       half typed: what is new, *Add*, the graph days back, *Undo*. The same file again: nothing new. A low on its way meanwhile rings on time.
 - [ ] A file opened while a low rings: the alert stays in sight, *A file is waiting* under it; *Show* and *Don't Import*.
 - [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
+- [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
+      alerts by them; what was imported before never shows on their phone.
 - [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
+- [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
+      and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one
+      and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the
+      first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
+      too; off again: it goes there at once.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 
 ## Q29 Website
@@ -2845,6 +2865,8 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 **Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
 
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
+- [ ] A high with the PC muted for 20 minutes → one banner, and one more only at its own repeat. The sound on again with the high still up → it rings
+      once within some seconds; back in range by then → nothing. The same without speakers, and with Sukrara's notifications off.
 - [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
 - [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
       restart of Windows, and on Windows 10.
@@ -2853,3 +2875,7 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
       range; awake again after the Mute's end: nothing rings and no low is on screen. The same with the low still on: it rings within a
       minute or so of the first reading. With alerts turned off here before the Mute ends: nothing rings; turned on again, it does.
 - [ ] Sign out with Sukrara open, sign in: no word of a crash.
+- [ ] A feed with `<sparkle:criticalUpdate/>` on a newer version: one notification, *This version of Sukrara may not alert you*, once; a click opens the
+      panel with the update's row; gone two minutes after the new version runs.
+- [ ] Installed, a notification shown, uninstalled → `HKCU\Software\Classes\AppUserModelId` has no `app.mauri.sukrara`, and nothing starts with Windows.
+      Installed again over the data that stayed → the setup asks for *Start with Windows* again.

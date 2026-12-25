@@ -10,7 +10,7 @@ internal object Hex {
     private val HEX64 = Regex("[0-9a-f]{64}")
     private val HEX = Regex("([0-9a-f]{2})*")
 
-    fun encode(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+    fun encode(bytes: ByteArray): String = bytes.toHexString()
 
     /** Lowercase hex → bytes; null for odd length or any other character. */
     fun decode(hex: String): ByteArray? =

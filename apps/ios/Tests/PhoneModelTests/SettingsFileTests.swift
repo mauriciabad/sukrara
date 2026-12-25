@@ -13,11 +13,15 @@ import Testing
 /// A settings file makes no alert quieter unsaid, and takes nothing back that was chosen while it waited.
 @Suite(.serialized)
 struct SettingsFileTests {
-    private let world = LiveWorld()
+    private let engines = HandEngines()
+    private let world: LiveWorld
     private let folder = URL.temporaryDirectory.appending(
         path: "settings-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    init() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+    init() throws {
+        world = LiveWorld(shares: engines.shares)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
 
     /// Both alerts that keep a person safe ring like an alarm.
     private static let loud: AlertSettings = {
@@ -245,6 +249,45 @@ struct SettingsFileTests {
             #"{"v":\#(Wire.version),"type":"alert","id":"a","k":"very_low","state":"fire","at":\#(now),"t":\#(now),"sgv":50,"th":55}"#
         await world.tell([.wearerAlert(try AlertPayload.decode(low))])
         #expect(world.notifier.rang == (allOff ? [] : ["very_low"]))
+    }
+
+    /// The phone of a follower who chose your settings alerts by the file's from the yes on, and by the old ones after *Put
+    /// Back*: both say so before. Nothing is said for what only this iPhone does.
+    @Test func yourFollowersGetThemToo() async throws {
+        let model = try await app()
+        func sent() throws -> AlertSettings {
+            let text = try #require(engines.engine.settings?.alerts)
+            return try JSONDecoder().decode(AlertSettings.self, from: Data(text.utf8))
+        }
+        let found = try await opened(try file { $0.alerts[.low].threshold = 60 }, model)
+        #expect(!model.reachesFollowers(found.settings), "nobody follows")
+        engines.isFollowed()
+        #expect(model.reachesFollowers(found.settings))
+        await model.shownFile?.takeSettings()
+        #expect(try sent()[.low].threshold == 60)
+        let desk = try #require(model.fileDesk)
+        #expect(model.reachesFollowers(try #require(desk.old)))
+        try await desk.putBack().get()
+        #expect(try sent()[.low].threshold == 70)
+
+        let onlyHere = try file {
+            $0.look.unit = .mmol
+            $0.alerts[.low].alarm = true
+            $0.alerts.sounds.pack = "none"
+            $0.alerts[.noData].on = false
+        }
+        #expect(!model.reachesFollowers(try await opened(onlyHere, model).settings))
+        let changes: [(inout AlertSettings) -> Void] = [
+            { $0.on = false }, { $0[.veryLow].on = false }, { $0[.high].repeatMin = 60 }, { $0.night.on = true },
+            { $0.muteAfterCarbs.min = 60 },
+        ]
+        for change in changes {
+            let found = try await opened(try file { change(&$0.alerts) }, model)
+            #expect(model.reachesFollowers(found.settings))
+        }
+        // somebody else's glucose is read here now: nothing goes out
+        engines.isFollowed(.notYours)
+        #expect(!model.reachesFollowers(found.settings))
     }
 
     /// What an iPhone has no page for could never be seen there, nor turned back: no file changes it.

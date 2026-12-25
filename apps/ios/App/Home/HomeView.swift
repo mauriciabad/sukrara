@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The pages home pushes.
 enum HomeRoute: Hashable {
-    case log, settings, following, source
+    case log, settings, following, source, sharing
     case sensor(SensorStep)
 }
 
@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var path: NavigationPath
     @State private var job: TreatmentJob?
     @State private var isInvited = false
+    @State private var problem: Problem?
     @Namespace private var plus
 
     /// The form to open once home is there.
@@ -46,6 +47,7 @@ struct HomeView: View {
                 case .settings: SettingsView()
                 case .following: FollowingView()
                 case .source: SourceView()
+                case .sharing: SharingView()
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -58,12 +60,22 @@ struct HomeView: View {
             }
         }
         .modifier(ShakeToUndo())
+        .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
             model.answersAlert = nil
             job = .add(focus: kind == .carbs ? .carbs : .rapid)
         }
+        // chosen on a notification; a form that is open is finished first
+        .asksToForgetSensor(
+            Binding {
+                model.asksToForgetSensor && job == nil && !isInvited
+            } set: {
+                model.asksToForgetSensor = $0
+            }, $problem
+        )
+        .problemAlert($problem)
         // its link was opened; a form that is open is finished first
         .onChange(of: model.openedInvite, initial: true) {
             if model.openedInvite != nil, !model.isChangingSource { isInvited = true }
@@ -135,8 +147,13 @@ private struct GlucosePage: View {
                 .listRowSeparator(.hidden)
             }
             .listSectionMargins(.horizontal, 0)
-            HomeBlocks(blocks: blocks, now: now, scan: scan) { path.append(HomeRoute.source) }
+            HomeBlocks(blocks: blocks, now: now, scan: scan) {
+                path.append(HomeRoute.sensor(.noAnswer))
+            } openSource: {
+                path.append(HomeRoute.source)
+            }
             WaitingFile()
+            SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
@@ -178,7 +195,7 @@ private struct GlucosePage: View {
     private func spoken(_ block: HomeBlock) -> String? {
         switch block {
         case .alert(let kind, _, _, _): Words.alert(kind)
-        case .noReadings(let state, _): Words.noReadings(state, model.followed, model.source.kind)
+        case .noReadings(let state, _, _): Words.noReadings(state, model.followed, model.source.kind)
         case .cantRing: String(localized: "Alerts may not ring")
         case .alertsOff: String(localized: "Alerts are off")
         case .treated, .sideMuted, .muted, .warmUp, .noSensor, .noLogic: nil

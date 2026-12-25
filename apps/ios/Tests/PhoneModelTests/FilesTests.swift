@@ -308,6 +308,35 @@ struct FilesTests {
         #expect(model.fileDesk?.imports.count == 1)
     }
 
+    enum Tap: CaseIterable { case treatment, forget, sharing, invite }
+
+    /// Outside the app something else is tapped while a file is looked at: its page or question comes, which no sheet may
+    /// cover, and the file waits.
+    @Test(arguments: Tap.allCases) func whatIsTappedOutsideComesFirst(_ tap: Tap) async throws {
+        let model = await pages()
+        await world.reading(110)
+        model.open(file: try libreView(from: 60, to: 20))
+        try await read(model.shownFile)
+        #expect(model.shownFile != nil)
+        switch tap {
+        case .treatment: model.answersAlert = .carbs
+        case .forget: model.asksToForgetSensor = true
+        case .sharing: model.opensSharing = true
+        case .invite: model.open(try #require(URL(string: "https://sukrara.mauri.app/join#abc")))
+        }
+        #expect(model.shownFile == nil && model.fileDesk?.isAside == true)
+        // answered: that alone doesn't bring it back, nor send it away
+        model.answersAlert = nil
+        (model.asksToForgetSensor, model.opensSharing) = (false, false)
+        await model.forgetInvite()
+        #expect(model.shownFile == nil)
+        model.fileDesk?.show()
+        guard case .asks = model.shownFile?.stage else {
+            Issue.record("\(String(describing: model.shownFile?.stage))")
+            return
+        }
+    }
+
     /// The app was ended while an alert rang, and a file starts it again: the alert shows first.
     @Test func aFileStartsTheAppWhileAnAlertRings() async throws {
         _ = try await start()
@@ -491,6 +520,54 @@ struct FilesTests {
         await world.logic.importsShown()
         #expect(world.seen.values.count == 22)
         #expect(world.seen.log.entries.count == 1)
+    }
+
+    /// The same account, and now it is said to be somebody else's: what was imported isn't theirs.
+    @Test func goneOnceItIsSomeoneElses() async throws {
+        await world.start(SourceFacts(person: .yours, kind: .libreLinkUp), "account")
+        let desk = try #require(world.logic.fileDesk)
+        await world.reading(100)
+        try await desk.add(
+            try await desk.read(try libreView(from: 120, to: 20, rows: [dose(minutesAgo: 30, "6")])) { _ in }
+        )
+        .get()
+        #expect(world.seen.values.count == 22)
+        await world.tell([.source(SourceFacts(person: .theirs, kind: .libreLinkUp)), .history("account")])
+        #expect(world.seen.values == [100] && world.seen.log.entries.isEmpty)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .libreLinkUp)), .history("account")])
+        await world.logic.importsShown()
+        #expect(world.seen.values.count == 22 && world.seen.log.entries.count == 1)
+    }
+
+    /// Nothing of a file goes to a follower, neither readings nor treatments: not when it is added, not when an entry of it
+    /// is changed, not when the app starts again. The format can't say that they are from a file (contracts/alerts/SPEC.md).
+    @Test func followersGetNothingOfIt() async throws {
+        let engines = HandEngines()
+        let world = LiveWorld(shares: engines.shares)
+        await world.start()
+        engines.isFollowed()
+        await world.reading(100, minutesAgo: 5)
+        let desk = try #require(world.logic.fileDesk)
+        engines.engine.clearLines()
+        let file = try libreView(from: 180, to: 20, rows: [dose(minutesAgo: 90, "4.5")])
+        try await desk.add(try await desk.read(file) { _ in }).get()
+        var entry = try #require(world.seen.log.entries.first)
+        (entry.a, entry.u) = (5, entry.u + 5_000)
+        try await world.logic.log([entry]).get()
+        #expect(world.seen.log.entries.map(\.a) == [5])
+        await world.reading(110)
+        func sent() -> [String] {
+            engines.engine.lines.filter { line in ["new", "all", "entry", "gone"].contains { line.hasPrefix($0) } }
+        }
+        #expect(sent() == ["new me [110]"])
+        #expect(await engines.engine.log.changed(in: "me", since: .distantPast).isEmpty)
+        #expect(await engines.engine.log.find(entry.id, in: "me") == nil)
+        world.endAndMakeAgain()
+        await world.start()
+        await world.logic.importsShown()
+        #expect(world.seen.values.count == 35 && world.seen.log.entries.count == 1)
+        #expect(sent() == ["all me [100, 110]"])
+        #expect(await engines.engine.log.changed(in: "me", since: .distantPast).isEmpty)
     }
 
     @Test func whatIsNoGlucoseFile() async throws {

@@ -37,6 +37,17 @@ extension AlertsDraft.Asked {
     }
 }
 
+extension AlertSettings {
+    /// What of them a follower's phone alerts by when it goes by the followed person's settings: no sound, for one.
+    var asFollowed: AlertSettings {
+        let sent = WearerSettings(json: #"{"alerts":\#(String(decoding: encoded(), as: UTF8.self))}"#, wearer: nil)
+        var theirs = AlertSettings().inUse(from: .wearer, wearer: sent)
+        // with all of them off nothing goes out that could ring there
+        theirs.on = on
+        return theirs
+    }
+}
+
 /// One thing that gets quieter: only the parts of it that do.
 nonisolated struct QuieterWay: Equatable, Sendable {
     enum What: Hashable, Sendable {

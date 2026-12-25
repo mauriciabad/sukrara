@@ -144,7 +144,7 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             // all or none: the ones already kept go back to what they were
             for entry in done {
                 var back = before[entry.id] ?? entry
-                back.del = before[entry.id] == nil
+                back.del = before[entry.id]?.del ?? true
                 back.u = entry.u + 1
                 _ = await calls.write(back)
             }

@@ -23,6 +23,24 @@ nonisolated struct KeptLog: Codable, Sendable {
     var readsSince: Date?
     /// The readings a clock set back leaves out; nil = never set back.
     var earlier: EarlierClock?
+    /// Who else wrote an entry of `own`, by its id: followers who may add; nil = nobody ever did.
+    var writers: [String: Writers]?
+
+    /// The followers who wrote it first and last; nil = this iPhone's person.
+    struct Writers: Codable, Equatable, Sendable {
+        var creator: String?
+        var author: String?
+        /// The version of the entry that is the author's: a later one was written by somebody else (on a Nightscout site).
+        var u: Int64?
+    }
+
+    /// Written here or by a follower, into `own` or into the source's log.
+    mutating func wrote(_ entries: [SharedEntry]) {
+        for one in entries where one.creator != nil || one.author != nil || writers?[one.treatment.id] != nil {
+            let now = Writers(creator: one.creator, author: one.author, u: one.treatment.u)
+            writers = (writers ?? [:]).merging([one.treatment.id: now]) { $1 }
+        }
+    }
 }
 
 /// What was read when the app ended.
@@ -33,6 +51,11 @@ nonisolated struct KeptSource: Codable, Equatable, Sendable {
     var history: String?
     /// The one a forgotten sensor left, while no other glucose is read.
     var past: String?
+    /// `history` is the glucose of this iPhone's own person, read here and not from another Sukrara: only then may it go out to
+    /// followers. Kept with `history`, never worked out from `source`: that one changes first (#402).
+    var isOwn: Bool?
+    /// What was chosen for followers.
+    var sharing: KeptSharing?
 }
 
 /// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first
@@ -49,6 +72,10 @@ nonisolated struct LiveFiles: Sendable {
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }
+    /// The followers' messages that were handled.
+    var sharingHandled: URL { file("sharing-handled.json") }
+    /// The rules' state for the followers (`FollowersAlerts`).
+    var followersAlerts: URL { file("followers-alerts.json") }
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 

@@ -64,6 +64,7 @@ private struct Life: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .background { FirstTouch { logic.touched() } }
             .onChange(of: phase, initial: true) {
                 switch phase {
                 case .active:
@@ -116,10 +117,28 @@ private struct Life: ViewModifier {
             .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
             #if targetEnvironment(simulator)
                 .onChange(of: phase, initial: true) { if phase == .active { ExampleOutside.atLaunch() } }
+                .task(id: stage.run) { await ExampleOutside.notify(stage.model) }
             #endif
         }
     }
 #endif
+
+/// A sensor that this iPhone never met is found only with Sukrara on the screen, so the iPhone doesn't lock itself until
+/// then: ten minutes at most.
+private struct StaysLit: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        let isLooking = model.why.needsOpenApp && phase == .active
+        content.task(id: isLooking) {
+            UIApplication.shared.isIdleTimerDisabled = isLooking
+            guard isLooking else { return }
+            try? await Task.sleep(for: .seconds(600))
+            if !Task.isCancelled { UIApplication.shared.isIdleTimerDisabled = false }
+        }
+    }
+}
 
 /// The first start until it is over, and again when there is no source; else home.
 struct RootView: View {
@@ -133,8 +152,8 @@ struct RootView: View {
             case .home: HomeView()
             }
         }
-        // an invite, also the one that started the app
-        // a CSV or a settings file too
+        .modifier(StaysLit())
+        // an invite, also the one that started the app; the Live Activity and the widgets too; a CSV or a settings file
         .onOpenURL { if $0.isFileURL { model.open(file: $0) } else { model.open($0) } }
         .takesFiles()
         // Settings may have changed what iOS allows while the app was away

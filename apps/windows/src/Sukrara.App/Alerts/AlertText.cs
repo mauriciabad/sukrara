@@ -251,6 +251,11 @@ sealed record AlertText(AppLanguage Language)
         "No glucose readings or alerts until you open it.", "Sin lecturas de glucosa ni alertas hasta que lo abras.");
     public string OpenSukrara => Say("Open Sukrara", "Abrir Sukrara");
 
+    // an update that matters (`UpdateNotice.Matters`, Windows only)
+    public string UpdateMattersTitle => Say("This version of Sukrara may not alert you", "Puede que esta versión de Sukrara no te avise");
+    public string UpdateMattersBody(string version) => Say(
+        $"Sukrara {version} cures it. Update it now.", $"Sukrara {version} lo corrige. Actualízala ahora.");
+
     // an update that doesn't watch (`UpdateNotice`, Windows only)
     public string UpdateNoticeTitle =>
         Say("Sukrara isn't monitoring your glucose", "Sukrara no está monitorizando tu glucosa");

@@ -21,6 +21,8 @@ sealed class LogicRings
 {
     /// <summary>A ring nobody was heard for by then (s) wasn't heard yet: the logic waits 3 s for the answer.</summary>
     internal const double AnswerWithin = 2.5;
+    /// <summary>How often it looks whether a PC that kept a ring silent sounds again (s).</summary>
+    internal const double Look = 10;
 
     static readonly Log log = new("alerts");
 
@@ -48,6 +50,11 @@ sealed class LogicRings
     /// <summary>The rings told as heard by nobody. They may sound yet: speakers over Bluetooth, or a PC that just woke, take
     /// longer than the logic waits.</summary>
     readonly Dictionary<string, FromLogic.Ring> missed = [];
+    /// <summary>The slots whose ring this PC kept silent as it is set. The logic doesn't try them again, for each try would be one
+    /// more banner, until it hears that the PC sounds.</summary>
+    readonly HashSet<string> silenced = [];
+    /// <summary>It looks whether the PC sounds again.</summary>
+    bool looking;
     /// <summary>The rules as the ring being shown wants them: how it rings is decided already.</summary>
     AlertSettings? ringing;
 
@@ -116,6 +123,7 @@ sealed class LogicRings
         seen.Remove(slot);
         told.Remove(slot);
         missed.Remove(slot);
+        silenced.Remove(slot);
         // over before Windows was heard in its place: nobody has to hear of it any more
         if (asked.GetValueOrDefault(slot).Again) asked.Remove(slot);
         if (AlertGroup.FromRawValue(slot) is { } group) Notifier.Clear(group);
@@ -143,6 +151,7 @@ sealed class LogicRings
         asked.Clear();
         told.Clear();
         missed.Clear();
+        silenced.Clear();
     }
 
     /// <summary>The logic runs, and <paramref name="active"/> are the alerts whose condition holds: one that ended while it was
@@ -245,6 +254,7 @@ sealed class LogicRings
         told.Remove(slot);
         missed.Remove(slot);
         if (asked.ContainsKey(slot)) Answer(slot, HeardBy.Windows, null);
+        silenced.Remove(slot);
     }
 
     /// <summary>The notification <paramref name="id"/> sounds.</summary>
@@ -285,6 +295,22 @@ sealed class LogicRings
         else if (by == HeardBy.Nobody) missed[slot] = r;
         if (why is { } reason) log.Error($"nobody heard {r.Kind}: {reason.RawValue}");
         send(new ToLogic.Rang(r.Q!.Value, r.Id, by, why));
+        if (why is null or Unheard.Error) silenced.Remove(slot);
+        else if (silenced.Add(slot) && !looking) MainActor.Start(UntilItSounds);
+    }
+
+    /// <summary>Whoever turns the sound on again hears then what still holds, also hours later.</summary>
+    async Task UntilItSounds()
+    {
+        looking = true;
+        while (silenced.Count > 0)
+        {
+            await sleep(Look, CancellationToken.None);
+            if (silenced.Count == 0 || WhyNobody != Unheard.Error) continue;
+            silenced.Clear();
+            send(new ToLogic.Audible());
+        }
+        looking = false;
     }
 
     Unheard WhyNobody

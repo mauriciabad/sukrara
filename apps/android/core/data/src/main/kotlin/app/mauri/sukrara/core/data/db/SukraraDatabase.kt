@@ -25,7 +25,7 @@ import androidx.room.RoomDatabase
         OutboxEntity::class,
         PenLedgerEntity::class,
     ],
-    version = 3,
+    version = SukraraDatabase.VERSION,
     exportSchema = true,
 )
 abstract class SukraraDatabase : RoomDatabase() {
@@ -43,5 +43,6 @@ abstract class SukraraDatabase : RoomDatabase() {
 
     companion object {
         const val FILE = "sukrara.db"
+        const val VERSION = 3
     }
 }

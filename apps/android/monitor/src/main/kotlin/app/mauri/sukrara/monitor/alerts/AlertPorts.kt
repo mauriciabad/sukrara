@@ -71,6 +71,12 @@ interface AlertPresenter {
     suspend fun beforeRing() = Unit
 
     /**
+     * Whether a ring that nobody heard in [slot] (an alert's group, a pump alarm's kind, *Sensor ended*) is tried again by itself. False
+     * where it is known that nothing would come out and a try costs the person something: it stays due until this says otherwise.
+     */
+    fun triesAgain(slot: String): Boolean = true
+
+    /**
      * Waits until the rings of one moment have sounded, those of [due] in any order, and sounds what Android didn't play:
      * how each came out ([RingProof]). Only then does a ring count as rung.
      */

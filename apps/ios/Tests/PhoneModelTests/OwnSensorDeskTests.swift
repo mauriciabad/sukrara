@@ -29,12 +29,12 @@ import Testing
         sensor.during = { [life] in
             sensor.isPaired = true
             sensor.tell?(.sensor(life))
-            sensor.tell?(.why(WhyFacts(state: .connecting)))
+            sensor.tell?(.why(WhyFacts(state: .connecting(FirstLink()), isFirst: true)))
         }
         #expect(await desk.scanSensor() == .success(.paired))
         #expect(told.source.pairing == .paired && told.history == "sensor-own")
         #expect(told.sensor == life)
-        #expect(told.why.state == .connecting)
+        #expect(told.why.state == .connecting(FirstLink()) && told.why.isFirst)
         await desk.end()
     }
 
@@ -79,6 +79,21 @@ import Testing
         #expect(await desk.forgetSensor().isDone)
         #expect(!sensor.isPaired)
         #expect(told.source.pairing == .none && told.source.kind == .sensor && told.history == nil)
+        await desk.end()
+    }
+
+    /// *Forget This Sensor* on a notification, and iOS started the app for just that: what was chosen is read before.
+    @Test func forgottenAsTheAppStarts() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        sensor.during = { sensor.isPaired = true }
+        var (desk, told) = await chosen(servers, sensor)
+        _ = await desk.scanSensor()
+        await desk.end()
+        (desk, told) = (servers.desk(sensor: sensor), Told())
+        desk.begin(told)
+        #expect(await desk.forgetSensor().isDone)
+        #expect(!sensor.isPaired && told.source.kind == .sensor && told.source.pairing == .none)
+        #expect(await told.until { $0.history == nil })
         await desk.end()
     }
 

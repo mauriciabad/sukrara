@@ -134,7 +134,7 @@ final class SourceDesk: Desk, Accounts {
             for account in [
                 MacSettings.libreLinkUpSecretAccount, MacSettings.dexcomShareSecretAccount,
                 MacSettings.nightscoutSecretAccount,
-            ] {
+            ] + LiveShare.accounts {
                 try? places.secrets.delete(account: account)
             }
             await sensor?.forget()
@@ -345,6 +345,8 @@ final class SourceDesk: Desk, Accounts {
             // the same glucose, and only whose it is was said anew
             guard change({ $0.current = read }) else { return .failure(.notStored) }
             tellAll()
+            // said once more: whether it goes out to followers is bound to it
+            if let current { hear(.history(history(read)), from: current) }
             return .success(())
         }
         // one service reads one person at a time: its other one can't go on meanwhile. Nor can a sensor that was chosen and
@@ -557,6 +559,9 @@ final class SourceDesk: Desk, Accounts {
     }
 
     func forgetSensor() async -> Answer {
+        // iOS may have started the app for just this
+        await opening?.value
+        guard isOpen else { return .failure(.notStored) }
         guard let sensor else { return .failure(.noLogic) }
         guard change({ $0.pairing = .none }) else { return .failure(.notStored) }
         await sensor.forget()

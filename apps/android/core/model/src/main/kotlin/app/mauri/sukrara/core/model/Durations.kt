@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import java.lang.Math
+
 /**
  * The words of the duration formats (Android: the `duration_*` strings, en + es). Each is a format string taking whole
  * numbers: [minutes] "%1$dm", [hours] "%1$dh", [hoursMinutes] "%1$dh %2$dm", [days] "%1$dd" (the card's compact

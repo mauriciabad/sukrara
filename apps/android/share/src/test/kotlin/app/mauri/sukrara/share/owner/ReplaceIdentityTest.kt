@@ -171,6 +171,8 @@ class ReplaceIdentityTest {
                 val kept = (store.load() as OwnerIdentityStore.Load.Loaded).state
                 assertEquals(name, oldIdentity.public.hex, kept.identity(crypto).public.hex)
                 assertNull(name, kept.replacing)
+                // and nobody hears later that it ended, from a notice that no relay had taken
+                assertTrue(name, relay.waiting.none { it.id in notices.values.map { n -> n.id } })
                 // each follower told gets the key again, newer than its notice: it follows again
                 r.getValue("keyAgain").jsonArray.map { it.jsonPrimitive.content }.forEach { f ->
                     val noticeAt = crypto.unwrap(keys.getValue(f).secret, notices.getValue(f))!!.createdAt

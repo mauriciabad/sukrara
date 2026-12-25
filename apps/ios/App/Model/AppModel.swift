@@ -10,7 +10,7 @@ import SukraraGraph
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
-        signOut
+        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -67,6 +67,17 @@ final class AppModel {
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
+    /// Who follows you; nil = this version can't share.
+    private(set) var sharing: SharingFacts?
+    /// The links of the invites that wait, to show one again.
+    var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
+    /// The notification about someone who asks was tapped: home goes to it once it is known.
+    var opensSharing = false { didSet { if opensSharing { fileDesk?.stepAside() } } }
+    /// Who asks is told outside the app too, but not the one that a page in front shows (`shown`).
+    @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ shown: Set<FollowRequest.ID>) -> Void)?
+    /// A link opened Sukrara, so a person tapped: it answers a very low for the followers.
+    @ObservationIgnored var tellsOpened: (() -> Void)?
+    @ObservationIgnored var asksInFront = AsksInFront()
     private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
@@ -80,6 +91,8 @@ final class AppModel {
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
     var answersAlert: TreatmentKind? { didSet { if answersAlert != nil { fileDesk?.stepAside() } } }
+    /// *Forget This Sensor* was chosen on one: home asks, as wherever else it is chosen.
+    var asksToForgetSensor = false { didSet { if asksToForgetSensor { fileDesk?.stepAside() } } }
 
     /// A link was opened, and what it leads to isn't known yet or couldn't be used.
     private var opening: OpenedInvite?
@@ -109,7 +122,8 @@ final class AppModel {
     var now: Date { clock() }
     /// The history and the settings as files.
     var fileDesk: FileDesk? { logic.fileDesk }
-    /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that.
+    /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
+    /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
     func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
     /// Why no history can be imported now; nil = it can. Told anew when the source changes.
     var importRefusal: ImportRefusal? {
@@ -152,6 +166,9 @@ final class AppModel {
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .sharing(let it):
+            sharing = it
+            tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))
         case .ready: isReady = true
         }
         turnPage()
@@ -317,6 +334,15 @@ final class AppModel {
                 ? QuieterWay.all(own.alerts, to: new.alerts)
                     .compactMap { $0.without(asked?.what) }.filter { !ways.contains($0) } : [])
     }
+    /// `new` changes what the phones of your followers alert by: of those who chose your settings.
+    func reachesFollowers(_ new: OwnSettings) -> Bool {
+        guard let desk = fileDesk, let sharing, !sharing.followers.isEmpty else { return false }
+        return switch sharing.state {
+        // the switch is off: they get them with everything else, at *On*
+        case .sharing, .elsewhere: desk.settings.alerts.asFollowed != new.alerts.asFollowed
+        case .starting, .notYours, .never, .unreadable: false
+        }
+    }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
@@ -334,9 +360,12 @@ final class AppModel {
     /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page is
     /// known: a link may have started the app.
     var openedInvite: OpenedInvite? { isReady ? opening ?? link.opened.map(OpenedInvite.found) : nil }
-    /// A link of Sukrara's was opened, maybe the one that started the app.
+    /// A link of Sukrara's was opened, maybe the one that started the app. The Live Activity's and the widgets' says no more than that
+    /// somebody tapped them.
     func open(_ url: URL) {
+        tellsOpened?()
         guard url.isInvite else { return }
+        fileDesk?.stepAside()
         // tapped twice: its page is there, and what was typed on it stays
         if case .found(let shown)? = openedInvite, shown.link.inviteCode == url.absoluteString.inviteCode { return }
         lookUp?.cancel()
@@ -398,6 +427,34 @@ final class AppModel {
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
 
+    // MARK: Your own glucose, for others
+
+    /// `name`: how they see you, when it was never said.
+    func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<SentInvite, Problem.Error> {
+        if let name, let problem = await set(name: name) { return .failure(Problem.Error(problem: problem)) }
+        return await logic.sharing.invite(label: label, canAdd: canAdd)
+            .map(\.invite)
+            .mapError { Problem.Error(problem: Problem(doing: .inviteSomeone, why: $0)) }
+    }
+    func allow(_ request: FollowRequest, canAdd: Bool, code: String?) async -> Problem? {
+        problem(.allow, await logic.sharing.allow(request.id, canAdd: canAdd, code: code))
+    }
+    func deny(_ request: FollowRequest) async -> Problem? {
+        problem(.dontAllow, await logic.sharing.deny(request.id))
+    }
+    func remove(_ follower: Follower) async -> Problem? {
+        problem(.stopSharing, await logic.sharing.remove(follower.id))
+    }
+    func set(canAdd: Bool, for follower: Follower) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(canAdd: canAdd, for: follower.id))
+    }
+    func set(name: String) async -> Problem? { problem(.sharing, await logic.sharing.set(name: name)) }
+    func set(sharing isOn: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(on: isOn)) }
+    func stopSharing() async -> Problem? { problem(.stopSharing, await logic.sharing.stop()) }
+    func shareFromHere() async -> Problem? { problem(.sharing, await logic.sharing.goOn()) }
+    func sawWhoLeft() async { if sharing?.left.isEmpty == false { await logic.sharing.sawWhoLeft() } }
+    func forgetLost() async { await logic.sharing.forgetLost() }
+
     // MARK: The phone
 
     /// iOS never tells when a permission changes: asked at the start and each time the app comes to the front.
@@ -448,7 +505,7 @@ nonisolated extension URL {
         // not `path()`: iOS hands over an `NSURL`, whose path is empty in a link without "//"
         let parts = URLComponents(url: self, resolvingAgainstBaseURL: false)
         return switch parts?.scheme {
-        // the other places the Mac's widget opens (`SukraraIDs.Links`)
+        // the other places the Mac's widget opens (`SukraraIDs.Link`)
         case SukraraIDs.urlScheme: !["open", "treatment"].contains(parts?.host)
         case "https": "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
         default: false

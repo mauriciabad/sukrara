@@ -24,6 +24,7 @@ nonisolated enum Fact: Sendable {
     case accounts(AccountFacts)
     case look(LookFacts)
     case sensorEnd(SensorEndSettings)
+    case sharing(SharingFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
 }
@@ -42,6 +43,8 @@ nonisolated enum Refusal: Error, Equatable, Sendable {
     case noNfc, noAnswer, timedOut, libre2, notASensor, sensorEnded, otherAccount
     /// LibreView: new terms to accept in its app, too many tries, down for maintenance.
     case terms, tooManyTries, maintenance
+    /// Allowing somebody whose invite got around: the code isn't the one on their phone.
+    case otherCode
     /// This build can't do it yet.
     case noLogic
 }
@@ -99,6 +102,8 @@ protocol Logic: AnyObject {
 
     /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
     var accounts: any Accounts { get }
+    /// Your own glucose, for those who follow you.
+    var sharing: any Sharing { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
 }

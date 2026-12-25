@@ -229,7 +229,7 @@ final class PhoneCenter: NotificationPosting {
         }
         endAlarm()
         let alarm = AlarmToSet(
-            id: UUID(), at: clock.now.addingTimeInterval(lead), title: content.title,
+            id: UUID(), at: clock.now.addingTimeInterval(lead), title: Self.alarmTitle(content),
             sound: content.userInfo[Notifier.soundKey] as? String)
         let rung = Book.Rung(id: alarm.id, place: place, kind: kind, at: alarm.at)
         do { try await set(alarm) } catch {
@@ -347,13 +347,14 @@ final class PhoneCenter: NotificationPosting {
             var alarm = kind != nil && system.alarmsAllowed && far
             let look = Self.look(note.content)
             let had = book.planned[note.id]
-            // the alarm shows no value: a new one in the notification doesn't touch it
-            let sounds = [note.content.title, note.content.userInfo[Notifier.soundKey] as? String ?? ""]
+            // the alarm shows no value and no reason: a new one in the notification doesn't touch it
+            let sounds = [Self.alarmTitle(note.content), note.content.userInfo[Notifier.soundKey] as? String ?? ""]
             if alarm, had?.alarm != true || had?.sounds != sounds || alarms[Self.alarmID(note.id)] == nil {
                 func toSet(_ lead: TimeInterval) -> AlarmToSet {
                     AlarmToSet(
                         id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(lead)),
-                        title: note.content.title, sound: note.content.userInfo[Notifier.soundKey] as? String)
+                        title: Self.alarmTitle(note.content), sound: note.content.userInfo[Notifier.soundKey] as? String
+                    )
                 }
                 if had?.alarm == true || alarms[Self.alarmID(note.id)] != nil {
                     system.endAlarm(Self.alarmID(note.id))
@@ -422,6 +423,10 @@ final class PhoneCenter: NotificationPosting {
         return UUID(
             uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])
         )
+    }
+
+    private static func alarmTitle(_ c: UNNotificationContent) -> String {
+        c.userInfo[Notifier.alarmTitleKey] as? String ?? c.title
     }
 
     private static func look(_ c: UNNotificationContent) -> String {

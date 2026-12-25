@@ -126,6 +126,8 @@ class AndroidNearbyServer(
 
     override fun forget(follower: String) = post { core?.let { run(it.forget(follower)) } }
 
+    override fun forgetEvents(which: (SignedEvent) -> Boolean) = post { core?.forgetEvents(which) }
+
     /** Opens or closes the server for what holds now, and says why in [status]. */
     private fun evaluate() {
         val h = host ?: return

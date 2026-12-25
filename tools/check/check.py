@@ -1650,7 +1650,7 @@ def check_paths(ch, rep):
             to = os.path.normpath(os.path.join(os.path.dirname(p), ch.blob(p).strip())).replace(os.sep, "/")
             if to not in present:
                 rep.add("FAIL", "paths", "%s links to %s, which isn't there (renamed? moved?): the iPhone app doesn't build. Link it anew." % (p, to))
-            elif not match(to, shared):
+            elif not to.startswith(IOS) and not match(to, shared):  # its own file, for a package of tests: nothing to say
                 rep.add("FAIL", "paths", "%s links to %s: add it to 'shared' in tools/check/parity.json and, when the app is built\n"
                         "from it, to the iPhone's 'build' in contracts/apps/apps.json, so that a change to it is known to change the iPhone too." % (p, to))
     for v in allow.get("vendored", []):
