@@ -1815,6 +1815,23 @@ private fun banner(
             )
         }
 
+        // *Set up* opens Settings › Android Auto: the tip has done its work
+        BannerKind.AndroidAuto -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_directions_car,
+                stringResource(R.string.banner_car_title),
+                stringResource(R.string.banner_car_text),
+                stringResource(R.string.banner_car_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.OpenAndroidAuto)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
         BannerKind.NotBackedUp -> {
             Banner(
                 kind.name,

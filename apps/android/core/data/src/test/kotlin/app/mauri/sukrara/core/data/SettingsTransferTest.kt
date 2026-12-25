@@ -6,11 +6,14 @@ package app.mauri.sukrara.core.data
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.settings.DataStoreSettingsRepository
 import app.mauri.sukrara.core.data.settings.ImportResult
 import app.mauri.sukrara.core.data.settings.PreferenceStores
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SettingsTransfer
+import app.mauri.sukrara.core.model.CarChoices
+import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.CoroutineScope
@@ -146,6 +149,22 @@ class SettingsTransferTest {
             assertEquals("unchecked", b.repo.flow(heard).first())
         }
 
+    /** On Android Auto's older design it cuts the glucose's first digit off, so its page asks first, and a file can't (docs/58). */
+    @Test
+    fun `a file never turns on the car's Whole cover, nor off the one chosen here`() =
+        runTest {
+            fun file(size: String) =
+                """{"kind":"sukrara-settings","v":1,"settings":{"car":{"carSize":"$size","carLook":"half"}}}"""
+            val s = setup(backgroundScope)
+            assertEquals(ImportResult.Done(1, unused = 1), s.transfer.import(file("whole")))
+            assertEquals(CarChoices(look = "half", size = CoverSize.ANY), CarSettings.choices(s.repo).first())
+            s.repo.set(CarSettings.Size, CoverSize.WHOLE.key)
+            s.transfer.import(file("whole"))
+            assertEquals(CoverSize.WHOLE, CarSettings.choices(s.repo).first().size)
+            assertEquals(ImportResult.Done(2), s.transfer.import(file("any")))
+            assertEquals(CoverSize.ANY, CarSettings.choices(s.repo).first().size)
+        }
+
     @Test(expected = IllegalArgumentException::class)
     fun `a number or a switch can't be declared as a text`() {
         SchemaSettings.text("graph.side", default = "")
@@ -229,6 +248,8 @@ class SettingsTransferTest {
             """
             alerts bool: separateAlerts
             alerts text: alerts
+            car bool: carAxisLabels carOn carOwnCard
+            car text: carLook carMetrics carSize
             graph bool: battery columnCrown iob lastTreatment pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
                 reservoir ringMarks sensorTime setTime side
             graph number: bandExtremelyHigh bandHigh bandLow bandTight bandVeryHigh bandVeryLow colourDays colourExtra
