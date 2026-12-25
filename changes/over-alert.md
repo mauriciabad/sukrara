@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [android]
 kind: fix
 ---
 - **An alert that is over no longer rings when *Mute all* ends, if you follow someone with *Their settings*.** When this device had no
