@@ -225,6 +225,22 @@ public class NearbyRadioTests
         await radio.Stop();
     });
 
+    /// <summary>For no time: only this connection ends, and the same phone may come again (docs/67 <c>leave</c>).</summary>
+    [Fact]
+    public Task LeftForNoTimeItIsConnectedAgain() => MainThread.Run(async () =>
+    {
+        var (radio, phone) = await Connected(bea);
+        radio.Leave(bea.Id, 0);
+        await Settled();
+        Assert.True(phone.Left);
+        await Passes(NearbyRadio.Again);
+        bluetooth.Found!(bea);
+        await Settled();
+        Assert.Equal(2, bluetooth.Asked.Count);
+        Assert.Equal(bea, bluetooth.Asked[^1].Phone);
+        await radio.Stop();
+    });
+
     /// <summary>One that never connects, one without the share link and one that fails leave the way to another; a connection
     /// that comes too late is let go.</summary>
     [Fact]

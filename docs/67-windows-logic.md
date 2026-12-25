@@ -150,9 +150,9 @@ nobody. None of these has a `q`.
 
 | | |
 |---|---|
-| logic → `radio` | `on`: look for phones, or stop. Off until it is said, and again whenever the logic starts |
+| logic → `radio` | `on`: look for phones, or stop. Off until it is said, and again whenever the logic starts; it may come before `ready`. A `retry` of `sukrara` says off, then on, also with a phone connected |
 | logic → `send` | `phone`, `frame` (base64): one frame, written after those before it |
-| logic → `leave` | `phone`, `for` (s): another person's; avoided for so long |
+| logic → `leave` | `phone`, `for` (s): avoided for so long. Another person's; up to 57 s, its connections keep failing; 0 = only this connection ends: 5 min of silence, a `wrote` that failed, or another search needs the radio |
 | window → `nearby` | `state`: `searching`, `off`, `refused` (Windows doesn't let Sukrara), `missing` (this PC has none); `open` with `phone` and `mtu`: connected and listening; `closed` with `phone` |
 | window → `frame` | `phone`, `frame` |
 | window → `wrote` | `phone`, `ok`: the oldest `send` not answered yet. After `closed` none is answered |
@@ -182,7 +182,7 @@ Every one has `q` and is answered.
 | `invite` | `link` → `ok` with `by`, `avatar`, `scope`, `expires`, `version`. **It only reads**: nobody hears of it. A new one ends the one before (`cancelled`). `failed` + `why`: `notAnInvite`, `notFound`, `expired`, `used`, `mismatch` (not the link's own), `offline`, `following` (someone already), `updateThis` / `updateWearer` (another version: who updates) |
 | `join` | `name`, `avatar`, `same` ([the histories](#the-sources)), `history`: asks whoever sent the last `invite` answered `ok`. `ok` = asked, and the `link` that says `requested` came before it; nothing else changed ([below](#the-source-while-a-follow-waits)). `failed` + `why`: the same words, `noInvite` (none looked up in this run), `key` (it couldn't be stored), `whose` |
 | `searchNearby` | `on`: the page that shows `offers` is on screen, and nobody is followed. Off until it is said, and again whenever the logic starts |
-| `joinNearby` | `id` of an offer, `name`, `avatar`, `same`, `history`; answered like `join`. `link.pairing.code` comes once their phone answered |
+| `joinNearby` | `id` of an offer, `name`, `avatar`, `same`, `history`; answered like `join`; an `id` that is no offer any more: `failed`, `noInvite`. `link.pairing.code` comes once their phone answered |
 | `sameCode` | `code`: the one the person saw, `same`. Another code by now isn't confirmed (`failed`, `changed`). Not the same: the join ends as if it had never been, and nothing is shared |
 | `cancelJoin` | Takes back an `invite`, a `join` or a `joinNearby`, also while the wearer hasn't answered, and forgets one that ended without a yes (declined, used, expired). `ok` = nobody is followed, and nothing of it goes on. Their *Allow* that crosses it is told as a leave, and the source in use stays |
 | `leave` / `profile` | `keep` (the history) / `name`, `avatar` |

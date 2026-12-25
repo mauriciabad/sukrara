@@ -28,6 +28,7 @@ The steps, in order:
   focus <name>   puts the keyboard in it
   set <name>=<text>  writes into that field, without the keyboard
   ask <url>      asks a made-up server of this PC (its `/_fake?…` changes what it answers) and prints the answer's first line
+  tell <port> <line>  says it to a made-up phone of this PC and prints its answer
   keys <keys>    types on the keyboard (SendKeys' names: {ENTER}, {TAB}, {ESC}, ^v); only while a window of the app is in front
   open           starts Sukrara a second time
   wait <s>       waits
@@ -144,6 +145,13 @@ try {
             'ask' {
                 if (([Uri]$with).Host -ne '127.0.0.1') { throw 'only a server of this PC is asked' }
                 "$with -> " + ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 $with).Content -split "`n")[0]
+            }
+            'tell' {
+                # the made-up phone (apps/windows/logic MadeUpPhone.kt) behind a port of this PC: "tell 7501 allow"
+                $port, $line = $with -split ' ', 2
+                $c = [Net.Sockets.TcpClient]::new('127.0.0.1', [int]$port); $io = $c.GetStream()
+                $b = [Text.Encoding]::UTF8.GetBytes("$line`n"); $io.Write($b, 0, $b.Length)
+                "the phone, ${line}: " + [IO.StreamReader]::new($io).ReadLine(); $c.Dispose()
             }
             'keys' {
                 # never into another program
