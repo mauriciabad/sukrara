@@ -31,6 +31,9 @@ final class LiveLogic: Logic {
     /// Whose glucose is open: its files, and what of it is in memory.
     private var history: (id: String, files: OpenHistory<KeptLog>)?
     private var readings = Readings()
+    /// What a forgotten sensor left: home goes on showing it until glucose comes from somewhere. Only shown there: the
+    /// rules, the widgets and the Live Activity know of nobody's glucose then.
+    private var past: (readings: [GraphReading], log: KeptLog)?
     private var sensor: SensorInfo?
     private var why = WhyFacts()
     private var pump = PumpState.none
@@ -124,7 +127,7 @@ final class LiveLogic: Logic {
         tell(.look(look))
         tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
-        if let id = state.history { await open(id) }
+        if let id = state.history { await open(id) } else { await openPast() }
         tellHistory()
         tell(.pump(pump))
         tell(.link(link))
@@ -187,7 +190,10 @@ final class LiveLogic: Logic {
             tell(.link(link))
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
-        case .forgotten(let id): if id != history?.id { files.forget(id) }
+        case .forgotten(let id):
+            guard id != history?.id else { break }
+            files.forget(id)
+            if id == state.past { await dropPast() }
         case .wearer(let now):
             wearer = now
             applySettings()
@@ -211,6 +217,7 @@ final class LiveLogic: Logic {
             applySettings()
         }
         tell(.source(now))
+        if past != nil, now.kind != .sensor { await dropPast() }
         tellGlucose()
         ready()
     }
@@ -229,6 +236,7 @@ final class LiveLogic: Logic {
             alerts.resetMonitoring()
             toldSensor = nil
         }
+        state.past = id == nil && state.source.lacksSensor ? state.history ?? state.past : nil
         history = nil
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
@@ -236,9 +244,29 @@ final class LiveLogic: Logic {
         isBehind = false
         state.history = id
         try? await kept.save(state)
-        if let id { await open(id) }
+        past = nil
+        if let id { await open(id) } else { await openPast() }
         tellHistory()
         tell(.pump(pump))
+    }
+
+    /// Reads what the forgotten sensor left, to be shown.
+    private func openPast() async {
+        guard let id = state.past, state.source.lacksSensor else { return }
+        let files = await files.open(id, clock)
+        let now = clock.now
+        let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        var shown = Readings()
+        shown.stampedHere = true
+        shown.trend = look.config.usedTrend
+        shown.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
+        past = (shown.graph, files.log)
+    }
+
+    private func dropPast() async {
+        (past, state.past) = (nil, nil)
+        try? await kept.save(state)
+        tellHistory()
     }
 
     /// Opens `id`'s files, and arms *No data*: it counts from now, or goes on counting after a restart.
@@ -300,7 +328,7 @@ final class LiveLogic: Logic {
             alerts.reading(newest, stale: readings.graph.last?.stale)
             applySensorEnd()
         }
-        tell(.readings(readings.graph))
+        tellReadings()
         do {
             try await history.files.readings.correct(changed)
             isBehind = false
@@ -311,7 +339,7 @@ final class LiveLogic: Logic {
     /// This iPhone's clock was set back: the readings stamped before are left out, so that the next one is the newest.
     private func lookAtClock() async {
         guard readings.look(now: clock.now, monotonic: clock.monotonic) else { return }
-        tell(.readings(readings.graph))
+        tellReadings()
         await keepEarlier()
     }
 
@@ -446,8 +474,9 @@ final class LiveLogic: Logic {
 
     // MARK: the log
 
-    private var log: LogFacts {
-        guard let kept = history?.files.log else { return LogFacts() }
+    private var log: LogFacts { (history?.files.log).map(Self.facts) ?? LogFacts() }
+
+    private static func facts(of kept: KeptLog) -> LogFacts {
         let given = Set(kept.given.map(\.id))
         return LogFacts(
             entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
@@ -542,7 +571,7 @@ final class LiveLogic: Logic {
         guard readings.trend != look.config.usedTrend else { return }
         readings.trend = look.config.usedTrend
         readings.workAll()
-        tell(.readings(readings.graph))
+        tellReadings()
     }
 
     // MARK: whose glucose, and from where
@@ -621,9 +650,11 @@ final class LiveLogic: Logic {
         tellGlucose()
         tell(.why(why))
         tell(.sensor(sensor))
-        tell(.readings(readings.graph))
+        tellReadings()
         tellLog()
     }
+
+    private func tellReadings() { tell(.readings(past?.readings ?? readings.graph)) }
 
     private func tellGlucose() { tell(.glucose(glucose)) }
 
@@ -636,7 +667,7 @@ final class LiveLogic: Logic {
 
     private func tellLog() {
         applyLog()
-        tell(.treatments(log))
+        tell(.treatments((past?.log).map(Self.facts) ?? log))
     }
 
     private func tellAlerts() {
