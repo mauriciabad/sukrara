@@ -170,6 +170,12 @@ por un error. Nada los envía. Windows cifra tus claves y tus inicios de sesión
 pueda leerlos. La notificación de una alerta, con la glucosa, se queda en la lista de notificaciones de Windows hasta que la
 quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
 
+**La versión de Microsoft Store** hace lo mismo con dos diferencias. No lee esa lista ni descarga nada: una vez al día, y cuando eliges
+*Buscar actualizaciones…*, pregunta a la Microsoft Store de tu PC si hay una actualización, y Microsoft responde según su propia declaración
+de privacidad. Y lo guarda todo en su propia carpeta, `%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, que Windows elimina
+cuando la desinstalas, sin preguntar. Si has usado la otra versión en ese PC, puede copiar sus lecturas, sus ajustes y sus inicios de sesión,
+cuando dices que sí.
+
 ## Sukrara para iPhone
 
 En desarrollo: nadie puede descargarla todavía y, antes de que se pueda, esta sección dirá todo lo que hace. Hay una petición
