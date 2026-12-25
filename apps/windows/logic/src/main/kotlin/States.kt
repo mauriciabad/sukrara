@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.data.settings.MirroredGraph
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorState
@@ -23,6 +24,7 @@ import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
 import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
+import app.mauri.sukrara.share.ble.NearbyStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -63,7 +65,10 @@ class States(
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             logic.hub.state.map { sensorOf(it.sensor) },
             logic.follower.engine.wearerSettings.map(::sharedOf),
-            combine(logic.following.state, logic.hub.state, logic.me.data, logic.people.data, untold, ::linkOf),
+            logic.pairing.offers.map(::Offers),
+            combine(
+                combine(logic.following.state, logic.follower.engine.nearbyStatus, ::Pair), logic.hub.state, logic.me.data, logic.people.data, untold,
+            ) { (link, nearby), s, me, all, who -> linkOf(link, s, me, all, who, nearby is NearbyStatus.Connected) },
         ).map { it.distinctUntilChanged() }
 
     /** What was sent last of each. */
@@ -238,6 +243,8 @@ class States(
             me: Me,
             histories: HistoryIndex,
             untold: String?,
+            /** Over Bluetooth, and it proved that it is theirs. */
+            nearby: Boolean,
         ): ToWindow {
             val following = f as? FollowState.Following
             return Link(
@@ -271,11 +278,8 @@ class States(
                 keysUnreadable = f is FollowState.Unreadable,
                 me = following?.me?.let { Me(it.name, it.avatar?.json) } ?: me.takeIf { it.name.isNotEmpty() },
                 path =
-                    if (following?.status == FollowStatus.Active) {
-                        if (following.relays.values.any { it.connected }) "internet" else "offline"
-                    } else {
-                        null
-                    },
+                    following?.takeIf { it.status == FollowStatus.Active }
+                        ?.let { link -> LinkPath.of(nearby, link.relays.values.count { it.connected })?.name?.id() },
                 held = histories.current.people.any { it.startsWith("${SourceKind.Sukrara.id}:") },
                 avatar = following?.wearer?.avatar?.json,
                 status = following?.source?.let { TheirSource(it.src, it.st, it.at.epochSecond, it.sensor, it.until?.epochSecond, it.every) },

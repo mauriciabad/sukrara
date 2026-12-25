@@ -20,6 +20,8 @@ class LogicProcess(
     /** Windows' folder for temporary files, for it. */
     temporary: File? = null,
     kit: File = KIT,
+    /** The window's Bluetooth; null = nobody hears what is asked of it. */
+    private val radio: MadeUpRadio? = null,
 ) : AutoCloseable {
     class Got(
         val at: Long,
@@ -44,12 +46,14 @@ class LogicProcess(
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start()
         began = System.nanoTime()
+        radio?.say = ::send
         thread(isDaemon = true) {
             runCatching {
                 process.inputStream.bufferedReader().forEachLine { line ->
                     val g = Got(System.nanoTime(), messageOf(line))
                     got += g
                     queue += g
+                    radio?.hear(g.m)
                     (g.m as? Ring)?.takeIf { it.q != null }?.let { ring -> hears(ring)?.let { heard(ring, it) } }
                 }
             }.onFailure { println("reading ended: $it") }
@@ -143,6 +147,7 @@ class LogicProcess(
 
     override fun close() {
         process.destroyForcibly().waitFor()
+        radio?.close()
     }
 
     companion object {

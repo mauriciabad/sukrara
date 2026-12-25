@@ -16,9 +16,11 @@ import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.protocol.event.Profile
+import app.mauri.sukrara.protocol.invite.InviteLink
 import app.mauri.sukrara.share.OwnerFixtures
 import app.mauri.sukrara.share.owner.OwnerEngine
 import app.mauri.sukrara.share.owner.OwnerIdentityStore
+import app.mauri.sukrara.share.owner.OwnerNearby
 import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.PendingRequest
 import app.mauri.sukrara.share.owner.SeenWraps
@@ -61,10 +63,11 @@ class LocalRelay : AutoCloseable {
     }
 }
 
-/** A made-up wearer's phone: Android's own sharing over [relay], with a reading a minute of [mgdl]. */
+/** A made-up wearer's phone: Android's own sharing over [relay] (null = without internet) and [nearby], with a reading a minute of [mgdl]. */
 class Wearer(
     name: String,
-    relay: LocalRelay,
+    relay: LocalRelay?,
+    private val nearby: PhoneNearby? = null,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val hub =
@@ -81,21 +84,24 @@ class Wearer(
 
             override fun setLink(link: LinkState?) = Unit
         }
+    private val store = OwnerIdentityStore(InMemorySecureStore())
     private val engine: OwnerEngine
 
     init {
         lateinit var self: OwnerEngine
-        val access = RelayAccess.Local(listOf(relay.url))
+        val urls = listOfNotNull(relay?.url)
+        val access = if (relay == null) RelayAccess.Off else RelayAccess.Local(urls)
         engine =
             OwnerEngine(
                 OwnerFixtures.context(name.hashCode()),
-                OwnerIdentityStore(InMemorySecureStore()),
-                RelayPool(listOf(relay.url), { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
+                store,
+                RelayPool(urls, { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
                 hub,
                 SeenWraps.None,
                 InMemoryTreatmentsRepository(),
                 SystemClock,
                 Dispatchers.Default,
+                nearby = nearby ?: OwnerNearby.None,
             )
         self = engine
         runBlocking { check(engine.createIdentity(scope, Profile(name, null))) }
@@ -115,6 +121,18 @@ class Wearer(
     }
 
     fun invite(): String = runBlocking { checkNotNull(engine.createInvite("a PC")) }
+
+    /** *Pair nearby* opens on her phone. */
+    fun pairs() = runBlocking { check(engine.openNearbyPairing()) }
+
+    /** Somebody else follows her already, who was near: from then on her phone is there to be found, also without *Pair nearby*. */
+    fun isFollowed() {
+        val other = OwnerFixtures.crypto.generate()
+        val token = checkNotNull(InviteLink.parse(invite())).token
+        val state = runBlocking { (store.load() as OwnerIdentityStore.Load.Loaded).state }
+        checkNotNull(nearby).hears(OwnerFixtures.request(other, state, token, "Marta", now()))
+        allow()
+    }
 
     private fun sharing() = engine.state.value as? OwnerShareState.Sharing
 
