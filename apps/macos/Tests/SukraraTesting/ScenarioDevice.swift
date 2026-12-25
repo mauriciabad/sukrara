@@ -44,6 +44,8 @@ public enum ScenarioInput {
     /// Her pump's set (SPEC §9).
     case pumpSet(PumpSetNow)
     case swiped(ScenarioSwipe)
+    /// The app's process ends, without a word: until `restart` it hears nothing.
+    case closed
     /// The app ends and starts again: it knows what it saved, and hears the rest anew.
     case restart
 
@@ -95,6 +97,15 @@ public enum ScenarioSaw: Equatable, Sendable {
     func settle(now: Date, monotonic: TimeInterval) async throws -> [ScenarioSaw]
     /// When it asked to be woken (nil = it didn't).
     func nextCheck(after now: Date) -> Date?
+    /// Its app has no process (`closed`): what its person notices all the same. An iPhone rings what iOS was given before.
+    func settleClosed(now: Date, monotonic: TimeInterval) -> [ScenarioSaw]
+    /// When there is more of that (nil = never).
+    func nextClosed(after now: Date) -> Date?
+}
+
+extension ScenarioDevice {
+    public func settleClosed(now: Date, monotonic: TimeInterval) -> [ScenarioSaw] { [] }
+    public func nextClosed(after now: Date) -> Date? { nil }
 }
 
 /// SPEC §1 "On the wrist", for one phone: the alerts up on it (by group), the ones swiped away until their next ring,
@@ -165,6 +176,8 @@ final class WristShade {
     private var sensorEnded = SensorEndedNotice()
     private var sensorEnd: SensorEndNow?
     private var hearsEnd = false
+    /// Its process has ended: nothing here sees the clock go on.
+    private var closed = false
     private var disproved = false
 
     public init(_ role: ScenarioRole, _ settings: AlertSettings, at now: Date) {
@@ -202,7 +215,8 @@ final class WristShade {
     }
 
     private func did(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
-        let back = engine.observeClock(now, monotonic: monotonic)
+        if case .closed = input { closed = true }
+        let back = closed ? 0 : engine.observeClock(now, monotonic: monotonic)
         if back > 0 {
             mirror.shiftBack(back)
             highCheck.shiftBack(back)
@@ -276,11 +290,14 @@ final class WristShade {
             case .setCheck: highCheck.seen()
             }
             return []
-        case .restart: return try restart(now)
+        case .closed: return []
+        case .restart:
+            closed = false
+            return try restart(now, monotonic)
         }
     }
 
-    private func restart(_ now: Date) throws -> [ScenarioSaw] {
+    private func restart(_ now: Date, _ monotonic: TimeInterval) throws -> [ScenarioSaw] {
         func saved<T: Codable>(_ value: T) throws -> T {
             try JSONDecoder().decode(T.self, from: try JSONEncoder().encode(value))
         }
@@ -298,6 +315,8 @@ final class WristShade {
                 AlertEngine.Snapshot.decode(engine.snapshot.encoded()), context: engine.context, at: now)
             engine = restarted
             out += effects.compactMap { saw($0, now: now) }
+            // an app that starts gives its rules what it has, and they look
+            out += engine.handle(.tick, at: now, monotonic: monotonic).compactMap { saw($0, now: now) }
             highCheck = HighCheck(try saved(highCheck.state))
             out += checks(highCheck.resume())
         }

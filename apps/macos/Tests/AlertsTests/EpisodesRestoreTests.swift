@@ -110,8 +110,39 @@ import Testing
         var settings = AlertSettings()
         settings.on = false
         #expect(clears(off.handle(.settings(settings), at: minute(3))))
-        var (late, resumed) = lowReopened(after: 20)
-        #expect(seen(resumed).isEmpty && seen(late.handle(.tick, at: minute(20))).isEmpty)
+        // too old as Sukrara opens: its notification goes then, as nothing after it would take it away (#406)
+        var (late, over) = lowReopened(after: 20)
+        #expect(clears(over) && seen(late.handle(.tick, at: minute(20))).isEmpty)
+    }
+
+    /// The readings of minutes 60 to 120 come only as Sukrara is back at 600: by then nothing has come for eight hours again, and
+    /// a second failure must ring, also without repeats.
+    @Test(arguments: [0, 60]) func aNoDataRingsAgainWhenReadingsHadComeAndStoppedMeanwhile(_ repeatMin: Int) {
+        var s = AlertSettings()
+        s[.noData].repeatMin = repeatMin
+        var before = AlertEngine(context: AlertContext(settings: s))
+        _ = before.handle(.reading(GlucoseSample(at: minute(0), mgdl: 110, rate: 0)), at: minute(0))
+        #expect(fired(before.handle(.tick, at: minute(20))).map(\.kind) == [.noData])
+        var (e, effects) = AlertEngine.restore(before.snapshot, context: AlertContext(settings: s), at: minute(600))
+        #expect(effects.contains { if case .clear = $0 { true } else { false } } && e.showing(.noData) == nil)
+        effects = []
+        for m in stride(from: 60, through: 120, by: 5) {
+            effects += e.handle(.reading(GlucoseSample(at: minute(m), mgdl: 111, rate: 0)), at: minute(600))
+        }
+        #expect(fired(effects).map(\.kind) == [.noData])
+        effects = e.handle(.reading(GlucoseSample(at: minute(601), mgdl: 112, rate: 0)), at: minute(601))
+        #expect(fired(effects).isEmpty && e.showing(.noData) == nil)
+    }
+
+    /// A clock put right by some seconds while Sukrara was closed is no other day: the low goes on, without a second ring.
+    @Test func aClockPutRightByAFewSecondsRingsNothingAgain() {
+        var before = AlertEngine(context: AlertContext())
+        _ = before.handle(.reading(GlucoseSample(at: minute(1), mgdl: 62, rate: 0)), at: minute(1))
+        let t = minute(1).addingTimeInterval(-20)
+        var (e, effects) = AlertEngine.restore(before.snapshot, context: AlertContext(), at: t)
+        #expect(e.showing(.level)?.kind == .low && !effects.contains { if case .clear = $0 { true } else { false } })
+        effects = e.handle(.reading(GlucoseSample(at: t, mgdl: 61, rate: 0)), at: t)
+        #expect(seen(effects).isEmpty)
     }
 
     @Test func episodesThatEndedWhileDownAreDropped() {
@@ -119,7 +150,11 @@ import Testing
         _ = highs(&ended, 1)
         let (late, effects) = AlertEngine.restore(ended.snapshot, context: ended.context, at: minute(60))
         #expect(late.uiState(at: minute(60)).active.isEmpty)
-        #expect(effects.count == 1)
+        guard case .clear(let f)? = effects.first, effects.count == 2 else {
+            Issue.record("\(effects)")
+            return
+        }
+        #expect(f.kind == .high)
     }
 
     @Test func corruptOrForeignSnapshotStartsFresh() {
@@ -138,7 +173,8 @@ import Testing
         // a snapshot from a clock far ahead: the high Mute ends years from now
         snap.snoozes.mute(.high, until: minute(10_000_000))
         let (restored, _) = AlertEngine.restore(snap, context: AlertContext(), at: minute(40))
-        #expect(restored.snoozes[.low] == nil)  // over by then
+        // over by then: its end is kept, for what it held back, and quiets nothing
+        #expect(restored.snoozes[.low]?.until == minute(30) && restored.snoozes.muteEnd(.low, at: minute(40)) == nil)
         #expect(try #require(restored.snoozes[.high]?.until) <= minute(40 + 720))
         #expect(try #require(restored.muteAllUntil) <= minute(40 + 1440))
         let (forever, _) = AlertEngine.restore(
