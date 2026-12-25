@@ -774,7 +774,9 @@ were watching.
   `MenubarPicture`: the same value, colours, pill, arrow, sparkline and bell).
 - **On the taskbar** it is a small window of ours over it, left of the notification area (and of the widgets' button when that
   stands there), as tall as the bar, lit under the mouse as the bar's own buttons. It never covers an app's button: with
-  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. It follows a
+  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. Windows 11 has the
+  apps in the middle: when many of them leave too little beside the clock, it stands before Start, after the widgets' button, if
+  more of it fits there, and stays there while it does, so it doesn't jump as apps open and close. It follows a
   taskbar at the top or a side (the arrow under the number) and one that hides by itself.
 - **Floating** it is a small card in three sizes (`taskbar.floatingSize`), always whole on a screen; on a screen that is gone
   it comes back above the clock. Dragging it off the taskbar makes it float; letting go of it over the taskbar puts it back.
@@ -973,6 +975,9 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
   once, the notification stays away, and *Mute*, *Repeat less*, *Unmute*, *Mute all* or its × hold as soon as it monitors, a *Mute* for
   the time from the click.
+- **A window that takes no work any more** (`MainThreadWatch`, Windows only; reported by others after a PC's standby): Sukrara would look alive and alert
+  nobody. A look from outside every 15 s; after two minutes without an answer it ends as a crash does, and is open again within seconds. What rang then is
+  there again without a sound and repeats as set. A PC that slept is no hang: looks are counted, not time.
 - **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
   hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted, also after the PC
   was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once it rang,

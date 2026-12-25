@@ -68,6 +68,7 @@ FEED = "website/public/appcast-windows.xml"
 ACCOUNT = "sukrara-windows"  # the key's name in the Mac's keychain
 MIN_WINDOWS = "10.0.17763"  # Sukrara.csproj's TargetPlatformMinVersion
 MAIN_EXE = "Sukrara.exe"
+ICON = "assets/brand/sukrara/windows/Sukrara.ico"
 PROGRAMS = (MAIN_EXE, "Sukrara.Restart.exe")
 # what vpk calls a processor, .NET, and a program's own header
 ARCHS = {"x64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
@@ -199,8 +200,18 @@ def file_version(data):
     return "%d.%d.%d" % (high >> 16, high & 0xFFFF, low >> 16)
 
 
-def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAMS):
-    """What is wrong in a build's files ({path in it: bytes}). `logic_arch`: the processor of what is in logic/."""
+def icon_picture(root):
+    """Sukrara's icon at its largest, as it stands in every program that has it (assets/brand/…/Sukrara.ico, tools/brand/windows_icon.py)."""
+    with open(os.path.join(root, ICON), "rb") as f:
+        data = f.read()
+    count = struct.unpack_from("<H", data, 4)[0]
+    size, at = max(struct.unpack_from("<II", data, 6 + 16 * i + 8) for i in range(count))
+    return data[at:at + size]
+
+
+def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAMS, icon=b""):
+    """What is wrong in a build's files ({path in it: bytes}). `logic_arch`: the processor of what is in logic/. `icon`: what
+    `icon_picture` says."""
     out = []
     if programs == PROGRAMS:  # the website's version: nothing of the package's
         out += ["%s is the package's" % n for n in sorted(files) if "Widget" in n]
@@ -209,6 +220,8 @@ def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAM
             out.append("%s is missing" % name)
         elif file_version(files[name]) != version:
             out.append("%s is version %s, not %s" % (name, file_version(files[name]), version))
+        if icon not in files.get(name, icon):
+            out.append("%s has Windows' general icon, not Sukrara's" % name)
     if NOTICES not in files:
         out.append("%s is missing: others' licences" % NOTICES)
     for name, data in sorted(files.items()):
@@ -625,7 +638,7 @@ def build(root, out, dry_run, logic=()):
     env = dict(os.environ, DOTNET_ROOT=os.path.dirname(os.path.realpath(net)), DOTNET_NOLOGO="1",
                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_ROLL_FORWARD="Major")
     run([net, "tool", "restore"], windows, env)
-    commit = git(root, "rev-parse", "HEAD")[1]
+    commit, icon = git(root, "rev-parse", "HEAD")[1], icon_picture(root)
     halves = logics(logic, os.path.join(out, "work", "logic"), commit, page_version(root), dry_run)
     files = []
     for arch, (platform, _) in ARCHS.items():
@@ -640,16 +653,18 @@ def build(root, out, dry_run, logic=()):
         if half:
             shutil.copytree(half[0], os.path.join(publish, LOGIC))
         built = folder_files(publish)
-        stop("the %s build" % arch, file_problems(built, arch, version, debug, half and half[1].get("processor")))
+        stop("the %s build" % arch, file_problems(built, arch, version, debug, half and half[1].get("processor"), icon=icon))
         packed = os.path.join(work, "packed")
         # Sukrara has no code of Velopack's in Main, which vpk looks for: Velopack runs a version with a hook's argument, and
         # LaunchPlan.FromInstaller and InstallHooks answer it, tested. No desktop icon: the Start menu is enough.
         run([net, "vpk", "--yes", "--skip-updates", "pack", "--skipVeloAppCheck", "--packId", pid, "--packVersion", version,
              "--packDir", publish, "--outputDir", packed, "--runtime", "win-" + arch, "--channel", "win-" + arch,
-             "--mainExe", MAIN_EXE, "--packTitle", "Sukrara", "--packAuthors", "Maurici Abad", "--aumid",
+             "--icon", os.path.join(root, ICON), "--mainExe", MAIN_EXE, "--packTitle", "Sukrara", "--packAuthors", "Maurici Abad", "--aumid",
              constant(read(root, IDS_SOURCE), "AppID"), "--shortcuts", "StartMenuRoot", "--noPortable", "--delta", "None"],
             windows, env)
         package = one(packed, "-full.nupkg")
+        with open(one(packed, "-Setup.exe"), "rb") as f:
+            stop("the %s installer" % arch, [] if icon in f.read() else ["it has Windows' general icon, not Sukrara's"])
         stop("the %s package" % arch, package_problems(package, built, pid, version, arch))
         for kind, source in (("nupkg", package), ("Setup.exe", one(packed, "-Setup.exe"))):
             name = "Sukrara-%s-%s%s" % (version, arch, ".nupkg" if kind == "nupkg" else "-Setup.exe")
@@ -768,7 +783,8 @@ def package(root, out, dry_run, logic=()):
         if half:
             shutil.copytree(half[0], os.path.join(layout, LOGIC))
         built = folder_files(layout)
-        bad = file_problems(built, arch, version, debug_types(root), half and half[1].get("processor"), STORE_PROGRAMS)
+        bad = file_problems(built, arch, version, debug_types(root), half and half[1].get("processor"), STORE_PROGRAMS,
+                            icon_picture(root))
         named = manifest_problems(built["AppxManifest.xml"].decode("utf-8-sig"), version, arch)
         for p in named if dry_run else ():
             print("a release would be refused: %s" % p, flush=True)

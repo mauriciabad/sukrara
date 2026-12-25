@@ -56,7 +56,8 @@ every source the Mac reads, and be woken by it.
 - [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.* Read on 2026-12-25 (app 27411d8df,
       logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
       to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
-      Windows' own notice.
+      Windows' own notice. The second is cured since 2026-12-25: a window that takes no work for two minutes is ended and opened again (`MainThreadWatch`),
+      after a report that WinUI's queue can stop for good after a standby on that PC's very Windows. Tested without a real hang.
       Read again on 2026-12-25 (`next`'s 7ccc44afe): yes for the alerts, with a list before the first release: what a removed and reinstalled Sukrara starts
       with, what the setup says of a PC that sleeps, a history that survives *Go back*, somebody else in front of the PC, an update that matters, how a
       release is taken back, and what the website left out. All of it is written (branch `windows-before-release`), for *L* to look at.
@@ -114,7 +115,9 @@ every source the Mac reads, and be woken by it.
       asks what it should. A link that is no invite opens the follow step and says so, with Sukrara open and closed. The logic ended → back in 1.2 s.
       A crash → back in 1.4 s, a second one → 10 s; ended as the Task Manager does, it stays closed. Uninstalled: only the person's data is left. The warning
       on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*.
-      One thing was left after that uninstall: what a click on a notification starts. The uninstaller takes it away since; to be seen once more. Left: a
+      One thing was left after that uninstall: what a click on a notification starts. Cured, and seen on that PC (53bed2dab, 2026-12-25, 22:10): open 5 s after
+      installing; removed in 6 s, and Windows has no folder, start entry, link, uninstall entry, notification id or click of Sukrara's; the data stayed, and
+      the setup's step for *Start with Windows*, done before, is open again. Left: a
       good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
 - [x] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. The owner
       keeps a copy of it outside that Mac (their word to the iOS session, 2026-12-25). `windows-release.py key --key-file …` on that Mac, 2026-12-25 (the iOS

@@ -2797,6 +2797,10 @@ English, light and dark.
 
 **The window and the panel**
 
+- [ ] Sukrara's own icon (the cube) in the Start menu, on the taskbar and in Alt+Tab with each window open, in the Task Manager, in *Installed apps* and
+      on the downloaded installer; 100 and 200 %, light and dark.
+- [ ] Many apps on the taskbar: open and close some with the glucose there → it stands beside the clock or before Start, never over a button, and doesn't
+      jump back and forth; with the apps at the left; with the widgets' button and its weather on and off.
 - [ ] Icon and glucose: open, close by Esc, a second click (also a slow one) and a click elsewhere, also right after signing in.
 - [ ] Every page once, wide and narrow; a settings page keeps its place and what is typed while a reading comes in (a minute).
 - [ ] The overview: wheel, Ctrl+wheel, drag, double-click, *Now*; touch and touchpad; with *Animation effects* off.
@@ -2867,6 +2871,7 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
 - [ ] A high with the PC muted for 20 minutes → one banner, and one more only at its own repeat. The sound on again with the high still up → it rings
       once within some seconds; back in range by then → nothing. The same without speakers, and with Sukrara's notifications off.
+- [ ] The icon's menu and *Choose picture…* left open for three minutes: Sukrara goes on (nothing on its error output, no restart).
 - [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
 - [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
       restart of Windows, and on Windows 10.

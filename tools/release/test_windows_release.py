@@ -56,6 +56,11 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.problems(a_build()), [])
         # a .NET library for no processor in particular
         self.assertEqual(self.problems(a_build(**{"Lib.dll": program(0x14C)})), [])
+        # with the icon it should have, where anybody sees one
+        a_build_of = a_build(**{"Sukrara.exe": program(more=b"icon"), "Sukrara.Restart.exe": program()})
+        self.assertEqual(wr.file_problems(a_build_of, "x64", "0.2.0", set(), icon=b"icon"),
+                         ["Sukrara.Restart.exe has Windows' general icon, not Sukrara's"])
+        self.assertTrue(wr.icon_picture(wr.ROOT).startswith(b"\x89PNG"))
         # and what isn't a program
         self.assertEqual(self.problems(a_build(**{"A.winmd": program(0x14C), "es-ES/A.dll.mui": program(0x14C)})), [])
 
