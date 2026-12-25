@@ -18,74 +18,50 @@ enum class Face {
  * The two pictures of a song's data (docs/58 "Two screens, two pictures").
  *
  * [address] is opened by Android Auto for its card on the centre screen, where Sukrara can replace and remove it. [bitmap] goes to
- * screens that the car draws itself, as the one behind the wheel: nobody can take it back there. A missing bitmap could make
- * Android Auto send the car the address's picture instead, so there always is one.
+ * screens that the car draws itself, as the one behind the wheel: nobody can take it back there, so a glucose on it has a title of its
+ * own ([WheelNumber]). A missing bitmap could make Android Auto send the car the address's picture instead, so there always is one.
  */
 data class Faces(
     val address: Face,
     val bitmap: Face,
 )
 
-/** What Android Auto does with the two pictures. A fact of Android Auto, found on the bench; not a setting. */
+/** What Android Auto does with the two pictures. A fact of Android Auto, found on the bench and in a car; not a setting. */
 enum class PictureWay {
-    /** The card takes the address, the car's own screens the bitmap: seen on the bench, with Android Auto's test head unit. */
+    /** The card takes the address, the car's own screens the bitmap: seen on the bench and in a real car. */
     Apart,
 
-    /** The car's own screens get the card's picture too: then no number at all in a car that wasn't checked. */
+    /** The car's own screens get the card's picture too: then no number at all, in any car. */
     Together,
 }
 
-/** What the person saw behind the wheel in the parked check, for the car connected now. */
-enum class WheelCheck {
-    /** Not checked, or the car can't be told apart from another. */
-    Unchecked,
-
-    /** Each letter replaced the one before, and the last one went away with the phone. */
-    Works,
-
-    /** A letter stayed. */
-    Stays,
-
-    /** This car shows no cover there. */
-    NoCover,
-}
-
 /**
- * What is known of Android Auto and of the car connected now. The defaults are what the bench has shown, and the strict ones of
- * what it hasn't. A release build has no other way to them than this file; a debug build's `CAR` command tries the rest on the bench.
+ * What is known of Android Auto. A release build has no other way to it than this file; a debug build's `CAR` command tries the rest on
+ * the bench.
  */
 data class CarFacts(
     val way: PictureWay = PictureWay.Apart,
-    val wheel: WheelCheck = WheelCheck.Unchecked,
     /** Another form of the address's picture than the settings make of it; null = theirs. */
     val shape: CoverShape? = null,
     /** A card that holds an old number out of sight is replaced (docs/58 "A card that was swiped away"). Only the bench turns it off. */
     val replaces: Boolean = true,
 ) {
-    val faces: Faces get() = CarFaces.of(way, wheel)
-
     /** A glucose value may stand somewhere in this car. */
-    val shows: Boolean get() = faces.address == Face.Glucose || faces.bitmap == Face.Glucose
+    val shows: Boolean get() = CarFaces.of(way, wheel = false).address == Face.Glucose
 }
 
 /** Where a glucose value may go. Pure: the one place that decides it. */
 object CarFaces {
+    /** [wheel] = there is a number for the car's own screens, with a title that they never had ([WheelRule]). */
     fun of(
         way: PictureWay,
-        check: WheelCheck,
+        wheel: Boolean,
     ): Faces =
         when (way) {
-            PictureWay.Apart -> {
-                Faces(Face.Glucose, if (check == WheelCheck.Works) Face.Glucose else Face.Plain)
-            }
+            PictureWay.Apart -> Faces(Face.Glucose, if (wheel) Face.Glucose else Face.Plain)
 
-            // one picture for both: no number at all in a car that wasn't checked
-            PictureWay.Together -> {
-                when (check) {
-                    WheelCheck.Works, WheelCheck.NoCover -> Faces(Face.Glucose, Face.Glucose)
-                    WheelCheck.Unchecked, WheelCheck.Stays -> Faces(Face.Plain, Face.Plain)
-                }
-            }
+            // the card's picture gets old under one title, and the car would keep it
+            PictureWay.Together -> Faces(Face.Plain, Face.Plain)
         }
 }
 

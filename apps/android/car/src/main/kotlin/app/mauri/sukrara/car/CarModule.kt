@@ -51,6 +51,8 @@ import kotlinx.serialization.Serializable
 data class CarRecord(
     /** A car was connected at least once: home's tip is for whoever has one. */
     val seen: Boolean = false,
+    /** The last number that went out for behind the wheel; null = none ever did. */
+    val wheel: WheelMark? = null,
 )
 
 /** What the car draws from, as `AppGraph` has it: the same flows as the widgets'. */
@@ -182,6 +184,7 @@ class CarModule(
         withContext(thread) {
             coroutineScope {
                 val music = SessionWatch(context, access, handler, last, log)
+                val wheel = StoredWheel(record).apply { load() }
                 val controller =
                     CarController(
                         scope = this,
@@ -190,6 +193,7 @@ class CarModule(
                         remote = music,
                         painter = GlucosePainter(context, clock, dispatchers.default.limitedParallelism(1)),
                         shelf = shelf,
+                        wheel = wheel,
                         access = access::granted,
                         own = ::ownSong,
                         nowS = { clock.now().epochSecond },

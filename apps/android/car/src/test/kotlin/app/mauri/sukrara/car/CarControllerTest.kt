@@ -13,12 +13,11 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.graph.nextCardChangeAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -62,52 +61,13 @@ class CarControllerTest {
         return GlucoseState.Initial.copy(spec = spec, latest = r, recent = listOf(r), service = ServiceState.Running)
     }
 
-    private class Watch : MusicWatch {
-        var now: Music? = null
-        var allowed = true
-        var broken = false
-        var way: KeyWay? = KeyWay(null)
-        var listener: MusicWatch.Listener? = null
-
-        override fun wakes() = way
-
-        override fun start(listener: MusicWatch.Listener): Boolean {
-            if (broken) error("a phone that fails")
-            if (!allowed) return false
-            this.listener = listener
-            listener.music(now)
-            return true
-        }
-
-        override fun stop() {
-            listener = null
-        }
-    }
-
-    /** Draws in [takes] ms; [broken] = it can't; [hangs] = never comes back. */
-    private class Painter : CoverPainter {
-        var takes = 0L
-        var broken = false
-        var hangs = false
-        val asked = mutableListOf<CoverRequest>()
-
-        override suspend fun paint(request: CoverRequest): Covers? {
-            asked += request
-            if (hangs) awaitCancellation()
-            delay(takes)
-            if (broken) return null
-            val picture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
-            if (request.hasGlucose) GLUCOSE[picture] = request.glucose.latest?.mgdl
-            return Covers(picture, request.song?.cover ?: DARK, accent = 1.takeIf { request.hasGlucose })
-        }
-    }
-
     private class Run(
         private val test: TestScope,
         start: Long,
     ) {
         val shelf = MemoryShelf("test")
         val car = StandInCar(test.backgroundScope, shelf)
+        val wheel = StoredWheel(InMemoryStateStore(CarRecord()))
         val watch = Watch()
         val painter = Painter()
         val log = mutableListOf<String>()
@@ -134,6 +94,7 @@ class CarControllerTest {
             remote = remote,
             painter = painter,
             shelf = shelf,
+            wheel = wheel,
             access = { access },
             own = { Song("Sukrara", "Glucose", null, 0, null) },
             nowS = nowS,
@@ -155,7 +116,7 @@ class CarControllerTest {
         }
 
         /** The number on our card in the car now; null = none, or no card. */
-        val number: Int? get() = GLUCOSE[car.picture]
+        val number: Int? get() = Painter.GLUCOSE[car.picture]
 
         /** The driver puts another card in front: the car opens no cover of ours any more. */
         fun swipedAway() {
@@ -163,11 +124,7 @@ class CarControllerTest {
         }
 
         /** Ours is in front again: the car opens the newest. @return the number that stands until that is drawn; null = none. */
-        fun swipedBack(): Int? = GLUCOSE[car.swipedBack()]
-    }
-
-    private class NoRemote : MusicRemote {
-        override fun send(command: CarCommand) = Unit
+        fun swipedBack(): Int? = Painter.GLUCOSE[car.swipedBack()]
     }
 
     /** Whatever happens in it, no new card takes over an ended one's picture. */
@@ -638,12 +595,12 @@ class CarControllerTest {
             assertEquals("no picture comes after it", emptyList<String>(), run.car.new())
         }
 
-    @Test fun `the parked check's letters need no glucose to be allowed, and are none`() =
+    @Test fun `the bench's letters need no glucose to be allowed, and are none`() =
         car { run ->
             run.watch.now = a
             run.controller.scene(scene.copy(facts = CarFacts(PictureWay.Together)))
             runCurrent()
-            assertEquals("an unchecked car", emptyList<String>(), run.car.new())
+            assertEquals("one picture for both screens", emptyList<String>(), run.car.new())
             run.controller.scene(scene.copy(facts = CarFacts(PictureWay.Together), letter = 'A'))
             runCurrent()
             assertEquals(listOf("open", "playing", "One"), run.car.new())
@@ -1105,9 +1062,6 @@ class CarControllerTest {
         }
 
     private companion object {
-        /** The pictures that have glucose on them, and which. */
-        val GLUCOSE = mutableMapOf<Bitmap?, Int?>()
-
         /** What a card says as it goes, before `end`: paused, and the song's own cover. */
         val GOODBYE = listOf("paused", "One")
 

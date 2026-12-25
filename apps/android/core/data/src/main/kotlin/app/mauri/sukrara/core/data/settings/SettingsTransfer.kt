@@ -139,6 +139,7 @@ class SettingsTransfer(
 
             "bool" -> {
                 val b = (value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return false
+                checks["${e.store}:${e.key}"]?.let { check -> check("$b") ?: return false }
                 prefs[booleanPreferencesKey(e.key)] = b
             }
 

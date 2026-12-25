@@ -5,6 +5,7 @@ package app.mauri.sukrara.car
 
 import android.app.PendingIntent
 import android.graphics.Bitmap
+import android.media.MediaMetadata
 import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -18,6 +19,8 @@ import kotlinx.coroutines.launch
 internal class StandInCar(
     private val scope: CoroutineScope,
     private val shelf: MemoryShelf,
+    /** Another session of ours, the same car. */
+    val wheel: StandInWheel = StandInWheel(),
 ) : CardSession {
     private class Listed(
         var picture: Bitmap? = null,
@@ -75,6 +78,9 @@ internal class StandInCar(
     ) {
         songs += song
         told += song.title + if (pictures.accent != null) " +g" else ""
+        AndroidCardSession.metadataOf(song, pictures).run {
+            wheel.gets(getString(MediaMetadata.METADATA_KEY_TITLE)!!, getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)!!)
+        }
         if (!listed) list()
         val address = pictures.address
         newest = address
@@ -127,5 +133,46 @@ internal class StandInCar(
     companion object {
         /** The longest that the bench saw was 6.7 s. */
         const val KEEPS_MS = 7_000L
+    }
+}
+
+/**
+ * The screen behind the wheel, as a real one was (docs/58 "In a real car"), and no better: it keeps the first picture that it gets with a
+ * title, for good and in every drive, and brings it back with that title. An end of a title that is only a space, a full stop or an
+ * invisible character makes it no other one. Worse than what was seen: of a long title it looks only at the first [LOOKS_AT] bytes.
+ */
+internal class StandInWheel {
+    private val kept = HashMap<String, Bitmap>()
+
+    /** The title that stands there now, null = none yet. */
+    var title: String? = null
+        private set
+
+    /** Every title that it got. */
+    val titles = mutableListOf<String>()
+
+    val picture: Bitmap? get() = title?.let { kept[key(it)] }
+
+    fun gets(
+        title: String,
+        picture: Bitmap,
+    ) {
+        kept.putIfAbsent(key(title), picture)
+        if (title != this.title) titles += title
+        this.title = title
+    }
+
+    private fun key(title: String) =
+        String(
+            title
+                .replace("\u200B", "")
+                .trimEnd(' ', '.')
+                .toByteArray()
+                .let { it.copyOf(minOf(it.size, LOOKS_AT)) },
+            Charsets.ISO_8859_1,
+        )
+
+    private companion object {
+        const val LOOKS_AT = 63
     }
 }

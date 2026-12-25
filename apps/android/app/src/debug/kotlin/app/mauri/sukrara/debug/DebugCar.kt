@@ -8,7 +8,6 @@ import android.content.Intent
 import android.util.Log
 import app.mauri.sukrara.car.CarFacts
 import app.mauri.sukrara.car.PictureWay
-import app.mauri.sukrara.car.WheelCheck
 import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.graph
 import app.mauri.sukrara.graph.CoverShape
@@ -23,7 +22,6 @@ import kotlinx.coroutines.launch
 object DebugCar {
     private const val PREFS = "debug_car"
     private const val WAY = "way"
-    private const val WHEEL = "wheel"
     private const val SHAPE = "shape"
     private const val REPLACE = "replace"
 
@@ -36,11 +34,11 @@ object DebugCar {
     private fun state(context: Context) = now ?: MutableStateFlow(read(context)).also { now = it }
 
     /**
-     * `CAR [--ez on true|false] [--es way apart|together] [--es wheel unchecked|works|stays|nocover]
-     * [--es shape any|cropped|tall|whole] [--ez replace true|false] [--es letter A|off]`: `on` = the *Glucose in the car* switch;
-     * `way` = whether the card's picture and the car's own go apart; `wheel` = the parked check's answer; `shape` = the form of the
-     * card's picture (`any` = by *Size on the cover*); `replace` = whether a card that holds an old number out of sight is replaced (what a
-     * release does); `letter` = the parked check's letter on both pictures. Logs what counts now and what the car shows.
+     * `CAR [--ez on true|false] [--ez wheel true|false] [--es way apart|together]
+     * [--es shape any|cropped|tall|whole] [--ez replace true|false] [--es letter A|off]`: `on` = the *Glucose in the car* switch; `wheel` =
+     * *Glucose behind the wheel*; `way` = whether the card's picture and the car's own go apart; `shape` = the form of the card's picture
+     * (`any` = by *Size on the cover*); `replace` = whether a card that holds an old number out of sight is replaced (what a release does);
+     * `letter` = a letter on both pictures. Logs what counts now and what the car shows.
      */
     fun set(
         context: Context,
@@ -51,7 +49,6 @@ object DebugCar {
         val next =
             CarFacts(
                 way = named(PictureWay.entries, intent.getStringExtra("way")) ?: was.way,
-                wheel = named(WheelCheck.entries, intent.getStringExtra("wheel")) ?: was.wheel,
                 shape = intent.getStringExtra("shape").let { if (it == null) was.shape else named(CoverShape.entries, it) },
                 replaces = intent.getBooleanExtra("replace", was.replaces),
             )
@@ -59,7 +56,6 @@ object DebugCar {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(WAY, next.way.name)
-            .putString(WHEEL, next.wheel.name)
             .putString(SHAPE, next.shape?.name)
             .putBoolean(REPLACE, next.replaces)
             .commit()
@@ -68,10 +64,11 @@ object DebugCar {
         graph.scope.launch {
             graph.ready.await()
             if (intent.hasExtra("on")) graph.data.settings.set(CarSettings.On, intent.getBooleanExtra("on", true))
+            if (intent.hasExtra("wheel")) graph.data.settings.set(CarSettings.Wheel, intent.getBooleanExtra("wheel", true))
             intent.getStringExtra("letter")?.let { l -> graph.car.port.showLetter(l.singleOrNull()) }
             graph.car.port.refresh()
             kotlinx.coroutines.delay(1_000)
-            Log.i("SukraraDebug", "CAR: $next, faces ${next.faces}; ${graph.car.port.state.value}")
+            Log.i("SukraraDebug", "CAR: $next; ${graph.car.port.state.value}")
         }
     }
 
@@ -80,7 +77,6 @@ object DebugCar {
         val d = CarFacts()
         return CarFacts(
             named(PictureWay.entries, p.getString(WAY, null)) ?: d.way,
-            named(WheelCheck.entries, p.getString(WHEEL, null)) ?: d.wheel,
             named(CoverShape.entries, p.getString(SHAPE, null)),
             p.getBoolean(REPLACE, d.replaces),
         )

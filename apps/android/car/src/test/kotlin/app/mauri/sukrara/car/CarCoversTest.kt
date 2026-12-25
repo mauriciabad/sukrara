@@ -64,6 +64,7 @@ class CarCoversTest {
             cover = CarChoices().cover(config),
             song = null,
             faces = Faces(Face.Glucose, Face.Plain),
+            wheel = null,
             step = null,
             oldAt = 1_301,
             written = "",

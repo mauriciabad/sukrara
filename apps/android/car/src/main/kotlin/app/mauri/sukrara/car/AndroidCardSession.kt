@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.view.KeyEvent
 import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.graph.WheelTitle
 
 /**
  * [CardSession] with the framework's own `MediaSession`: every state goes out exactly as it is posted, and there is no service, no
@@ -161,7 +162,7 @@ internal class AndroidCardSession(
             MediaMetadata
                 .Builder()
                 .apply {
-                    putString(MediaMetadata.METADATA_KEY_TITLE, song.title)
+                    putString(MediaMetadata.METADATA_KEY_TITLE, pictures.stamp?.let { WheelTitle.of(song.title, it) } ?: song.title)
                     song.artist?.let { putString(MediaMetadata.METADATA_KEY_ARTIST, it) }
                     song.album?.let { putString(MediaMetadata.METADATA_KEY_ALBUM, it) }
                     if (song.durationMs > 0) putLong(MediaMetadata.METADATA_KEY_DURATION, song.durationMs)

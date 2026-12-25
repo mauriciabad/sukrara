@@ -96,7 +96,8 @@ class SettingsTransferTest {
                             when (e.type) {
                                 "number" -> this[doublePreferencesKey(e.key)] = otherThanDefault(e.id)
 
-                                "bool" -> this[booleanPreferencesKey(e.key)] = true
+                                // the one switch that a file never turns on
+                                "bool" -> this[booleanPreferencesKey(e.key)] = e.id != "car.wheel"
 
                                 // a text that looks like a number, or that is JSON, is still that text
                                 "enum" -> this[stringPreferencesKey(e.key)] = "3"
@@ -163,6 +164,21 @@ class SettingsTransferTest {
             assertEquals(CoverSize.WHOLE, CarSettings.choices(s.repo).first().size)
             assertEquals(ImportResult.Done(2), s.transfer.import(file("any")))
             assertEquals(CoverSize.ANY, CarSettings.choices(s.repo).first().size)
+        }
+
+    /** A car may keep an old number there, which only the person can look at (docs/58). */
+    @Test
+    fun `a file never turns on the glucose behind the wheel, and can turn it off`() =
+        runTest {
+            fun file(on: Boolean) = """{"kind":"sukrara-settings","v":1,"settings":{"car":{"carWheel":$on,"carOn":true}}}"""
+            val s = setup(backgroundScope)
+            assertEquals(ImportResult.Done(1, unused = 1), s.transfer.import(file(true)))
+            assertEquals(CarChoices(on = true), CarSettings.choices(s.repo).first())
+            s.repo.set(CarSettings.Wheel, true)
+            s.transfer.import(file(true))
+            assertEquals(true, CarSettings.choices(s.repo).first().wheel)
+            assertEquals(ImportResult.Done(2), s.transfer.import(file(false)))
+            assertEquals(false, CarSettings.choices(s.repo).first().wheel)
         }
 
     @Test(expected = IllegalArgumentException::class)
@@ -248,7 +264,7 @@ class SettingsTransferTest {
             """
             alerts bool: separateAlerts
             alerts text: alerts
-            car bool: carAxisLabels carOn carOwnCard
+            car bool: carAxisLabels carOn carOwnCard carWheel
             car text: carLook carMetrics carSize
             graph bool: battery columnCrown iob lastTreatment pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
                 reservoir ringMarks sensorTime setTime side

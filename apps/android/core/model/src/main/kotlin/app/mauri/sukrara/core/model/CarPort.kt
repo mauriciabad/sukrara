@@ -26,7 +26,7 @@ interface CarPort {
     /** Sukrara's App info: *⋮ › Allow restricted settings*, offered only after [openAccess] was refused once (docs/51). */
     fun openAppInfo()
 
-    /** The parked check: puts [letter] on the cover behind the wheel, null = the song's own cover again. Never a number. */
+    /** The bench: puts [letter] on both covers, under a title of its own; null = the glucose or the song's own cover again. Never a number. */
     fun showLetter(letter: Char?)
 }
 

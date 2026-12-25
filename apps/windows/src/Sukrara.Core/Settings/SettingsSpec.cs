@@ -430,6 +430,7 @@ public static class SettingsSpec
         new("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", "", null, []),
         new("car.metrics", "enum", null, false, null, "car:carMetrics", "", "", null, []),
         new("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", "", null, []),
+        new("car.wheel", "bool", null, false, null, "car:carWheel", "", "", null, []),
         new("apps.garmin", "bool", null, false, null, "integrations:garmin", "", "", null, []),
         new("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", "", null, []),
         new("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", "", null, []),

@@ -6,7 +6,11 @@ package app.mauri.sukrara.graph
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CoverSize
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.util.Locale
+import java.util.TimeZone
 
 /** The person's choices for the car as the cover is drawn (#366): what doesn't fit waits, and never shows half. */
 class CarCoverTest {
@@ -58,4 +62,37 @@ class CarCoverTest {
     }
 
     @Test fun `the default look is one of the renderer's`() = assertEquals(CoverLook.MINI.key, CarChoices.LOOK)
+
+    /** Every minute of a year in each clock and language: a car that keeps one picture for each title gets no title twice (docs/58). */
+    @Test fun `no two minutes have the same title behind the wheel`() {
+        val zone = TimeZone.getDefault()
+        val locale = Locale.getDefault()
+        try {
+            // without a summer time: its second hour is WheelRule's to keep
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            for ((language, hour24) in listOf(Locale.UK to true, Locale.US to false, Locale.forLanguageTag("es-ES") to true)) {
+                Locale.setDefault(language)
+                ClockText.hour24Source = { hour24 }
+                val from = Instant.parse("2026-02-27T00:00:00Z").epochSecond
+                val days = listOf(0L, 1, 28, 365, 366)
+                val stamps = days.flatMap { d -> (0L until 1_440).map { WheelTitle.stamp(from + d * 86_400 + it * 60) } }
+                assertEquals("$language", stamps.size, stamps.toSet().size)
+            }
+        } finally {
+            ClockText.hour24Source = null
+            TimeZone.setDefault(zone)
+            Locale.setDefault(locale)
+        }
+    }
+
+    @Test fun `a title behind the wheel keeps its time and date whole, and cuts a long name at a letter`() {
+        val stamp = "16:45 · 25 Dec 2026"
+        assertEquals("Van Gogh · 16:45 · 25 Dec 2026", WheelTitle.of("Van Gogh", stamp))
+        for (name in listOf("The Dark Side of the Moon (2011 Remastered Version)", "夜に駆ける".repeat(5), "🎵".repeat(20), "a".repeat(400))) {
+            val title = WheelTitle.of(name, stamp)
+            assertTrue(title, title.endsWith("… · $stamp") && title.toByteArray().size <= WheelTitle.MOST_BYTES)
+            assertTrue(title, name.startsWith(title.substringBefore("…")) && !title.contains('\uFFFD'))
+            assertEquals("no half letter", title, String(title.toByteArray()))
+        }
+    }
 }

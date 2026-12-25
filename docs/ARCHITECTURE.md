@@ -182,8 +182,9 @@ phone is connected to Android Auto (`CarState.connected`): should `:car` go, `An
   the alerts ring in this process.
 - **Decisions, pure:** `CarCard.of` (which card), `PlayPosts` (what it says after the music, in order), `MusicChoice` (which session is the
   music: the one Android gives the media keys to), `CarFaces` (where a value may go, with `CarFacts`: what the bench has shown of Android Auto,
-  and the strictest of what only a car can show), `PictureAge`, `valueOldAt` (when a cover's number is struck everywhere); and
-  `:core:graph`'s `CarChoices.cover` (the settings' look, form, metrics: the settings page's preview draws the same).
+  and the strictest of what only a car can show), `WheelRule` (which number may go behind the wheel, where a car keeps one picture for each
+  title), `PictureAge`, `valueOldAt` (when a cover's number is struck everywhere); and `:core:graph`'s `CarChoices.cover` (the settings' look,
+  form, metrics) with `CarCover.wheel` and `WheelTitle`: the settings page's preview draws the same.
 - `CarController` is when: it posts every state at once, lets a new title wait at most 300 ms for its picture, draws again at the picture's own next
   step, and closes the card when a picture that is due hasn't come after 30 s. It replaces the card when the car still holds a number
   that is struck everywhere else, or another person's; the new one says "paused" for its first 3 s, so that Android Auto leaves it behind (docs/58 "A

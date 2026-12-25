@@ -19,8 +19,9 @@ data class Music(
 )
 
 /**
- * What identifies a song for the car, copied word for word: a glucose value never goes in here. Two songs with the same words and
- * another [Bitmap] object are different here; [SessionWatch] doesn't pass one on that looks the same.
+ * What identifies a song for the car, copied word for word: a glucose value never goes in here. Only on its way out does a title get the
+ * time and date of a number behind the wheel ([CarPictures.stamp]). Two songs with the same words and another [Bitmap] object are
+ * different here; [SessionWatch] doesn't pass one on that looks the same.
  */
 data class Song(
     val title: String,

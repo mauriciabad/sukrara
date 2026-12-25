@@ -230,6 +230,9 @@ object ExampleCard {
         quiet: TreatmentQuiet,
     ): Bitmap = GlucoseCover.image(art, model(Card(pump), words, quiet), config, options, shape, width, surface)
 
+    /** When [cover]'s reading is of (epoch s): what the song's title says behind the wheel ([WheelTitle]). */
+    val coverTime: Long by lazy { readings.maxOf { it.t } }
+
     /** What the car gives its play button beside [cover] ([GlucoseCover.accent]). */
     fun coverAccent(
         pump: Boolean,

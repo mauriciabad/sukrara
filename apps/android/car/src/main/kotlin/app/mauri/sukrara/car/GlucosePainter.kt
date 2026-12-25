@@ -13,10 +13,10 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.graph.CarCover
 import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
-import app.mauri.sukrara.graph.CoverShape
 import app.mauri.sukrara.graph.GlucoseCover
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.PumpCard
@@ -24,6 +24,7 @@ import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.graph.wheel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -69,26 +70,24 @@ internal class GlucosePainter(
         if (!r.hasGlucose) return Covers(own, own, accent = null)
         val model = model(r)
 
-        fun glucose(shape: CoverShape) = image(r, model, shape)
-        val address = if (r.faces.address == Face.Glucose) glucose(r.cover.shape) else own
-        val bitmap =
-            when {
-                r.faces.bitmap == Face.Plain -> own
-
-                // the car's own screens show it whole
-                r.cover.shape == CoverShape.WHOLE && r.faces.address == Face.Glucose -> address
-
-                else -> glucose(CoverShape.WHOLE)
-            }
-        val accent = if (r.faces.address == Face.Glucose) GlucoseCover.accent(model, r.config) else null
-        return Covers(address, bitmap, accent)
+        val address = if (r.faces.address == Face.Glucose) image(r, model, r.cover) else own
+        val accent = GlucoseCover.accent(model, r.config)
+        // only a current number goes to a screen where nobody can strike it through
+        val wheel = r.wheel?.takeIf { accent != null }
+        return Covers(
+            address,
+            if (wheel != null) image(r, model, r.cover.wheel(), WHEEL_PX) else own,
+            accent.takeIf { r.faces.address == Face.Glucose },
+            wheel,
+        )
     }
 
     private fun image(
         r: CoverRequest,
         model: CardModel,
-        shape: CoverShape,
-    ): Bitmap = GlucoseCover.image(r.song?.cover, model, r.config, r.cover.options, shape, surface = CardSurface.MUSIC_COVER)
+        cover: CarCover,
+        width: Int = GlucoseCover.WIDTH,
+    ): Bitmap = GlucoseCover.image(r.song?.cover, model, r.config, cover.options, cover.shape, width, CardSurface.MUSIC_COVER)
 
     private fun model(r: CoverRequest): CardModel {
         val now = clock.now()
@@ -103,7 +102,7 @@ internal class GlucosePainter(
         )
     }
 
-    /** The parked check's picture: one large letter, nothing that could be taken for glucose. */
+    /** The bench's picture: one large letter, nothing that could be taken for glucose. */
     private fun letter(l: Char): Bitmap {
         val px = GlucoseCover.WIDTH
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
@@ -124,5 +123,8 @@ internal class GlucosePainter(
     private companion object {
         /** The letter's size, of the cover's height. */
         const val LETTER = 0.6f
+
+        /** The picture's width for the car's own screens, px: a real one took this size, and shows it some 2 cm wide. */
+        const val WHEEL_PX = 512
     }
 }

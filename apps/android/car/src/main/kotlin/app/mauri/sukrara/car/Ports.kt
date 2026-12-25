@@ -164,6 +164,11 @@ data class CarPictures(
     val address: Uri,
     val bitmap: Bitmap,
     val accent: Int?,
+    /**
+     * What the song's title gets when [bitmap] is anything but the song's own cover, and only then: a car may keep the first picture that
+     * it gets with a title ([WheelNumber]). null = the song's own title.
+     */
+    val stamp: String? = null,
 )
 
 /** A [CoverRequest], drawn: the picture for the address and the one for the bitmap ([Faces]). Nobody draws on them again. */
@@ -171,6 +176,8 @@ class Covers(
     val address: Bitmap,
     val bitmap: Bitmap,
     val accent: Int?,
+    /** The number on [bitmap]; null = there is none, also where one was asked for and the card has words in its place. */
+    val wheel: WheelNumber? = null,
 )
 
 /** Draws, off the car thread, one at a time. */
@@ -194,13 +201,15 @@ data class CoverRequest(
     /** Null = Sukrara's own card. */
     val song: Song?,
     val faces: Faces,
+    /** The number for the car's own screens, as [faces] has it for the bitmap; null = none. */
+    val wheel: WheelNumber?,
     /** When the picture changes next by its age alone, s: the same all through one step of it. */
     val step: Long?,
     /** When its number is struck through everywhere, s (`valueOldAt`); null = it shows none that will be. */
     val oldAt: Long?,
     /** How times and words are written. */
     val written: String,
-    /** The parked check: this letter on both pictures instead of anything else. */
+    /** The bench: this letter on both pictures instead of anything else. */
     val letter: Char? = null,
 ) {
     /** A glucose value may stand on one of the pictures. */

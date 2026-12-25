@@ -15,10 +15,8 @@ class CarDecisionsTest {
     private val playing = Play(PlaybackState.STATE_PLAYING, 1_000, 1f, 5_000, Play.FORWARDED)
     private val paused = playing.copy(state = PlaybackState.STATE_PAUSED, speed = 0f)
     private val music = Music("A", "com.music.a", Song("Song", "Artist", null, 200_000, null), playing)
-    private val glucose = Faces(Face.Glucose, Face.Plain)
-    private val nowhere = Faces(Face.Plain, Face.Plain)
     private val all =
-        CarInputs(on = true, connected = true, monitoring = true, access = true, ownCard = true, music = music, faces = glucose)
+        CarInputs(on = true, connected = true, monitoring = true, access = true, ownCard = true, music = music, shows = true)
 
     @Test fun `music that can be seen gets the card, without it Sukrara's own`() {
         assertEquals(CarCard.OnMusic(music), CarCard.of(all))
@@ -38,10 +36,10 @@ class CarDecisionsTest {
         }
     }
 
-    @Test fun `no card where no glucose may stand, but for the parked check's letter`() {
-        assertEquals(CarCard.None, CarCard.of(all.copy(faces = nowhere)))
-        assertEquals(CarCard.None, CarCard.of(all.copy(faces = nowhere, music = null)))
-        assertEquals(CarCard.OnMusic(music), CarCard.of(all.copy(faces = nowhere, checking = true)))
+    @Test fun `no card where no glucose may stand, but for the bench's letter`() {
+        assertEquals(CarCard.None, CarCard.of(all.copy(shows = false)))
+        assertEquals(CarCard.None, CarCard.of(all.copy(shows = false, music = null)))
+        assertEquals(CarCard.OnMusic(music), CarCard.of(all.copy(shows = false, checking = true)))
     }
 
     @Test fun `every state is passed on as it is, from another playing app paused first`() {
@@ -110,28 +108,21 @@ class CarDecisionsTest {
         shown: Any?,
     ) = MusicChoice.of(all, keys, shown)
 
-    @Test fun `a value goes only where it can be taken back`() {
-        fun faces(
-            way: PictureWay,
-            check: WheelCheck,
-        ) = CarFaces.of(way, check).let { it.address to it.bitmap }
-        val g = Face.Glucose
-        val p = Face.Plain
-        assertEquals(g to p, faces(PictureWay.Apart, WheelCheck.Unchecked))
-        assertEquals(g to g, faces(PictureWay.Apart, WheelCheck.Works))
-        assertEquals(g to p, faces(PictureWay.Apart, WheelCheck.Stays))
-        assertEquals(g to p, faces(PictureWay.Apart, WheelCheck.NoCover))
-        assertEquals(p to p, faces(PictureWay.Together, WheelCheck.Unchecked))
-        assertEquals(g to g, faces(PictureWay.Together, WheelCheck.Works))
-        assertEquals(p to p, faces(PictureWay.Together, WheelCheck.Stays))
-        assertEquals(g to g, faces(PictureWay.Together, WheelCheck.NoCover))
+    @Test fun `a value goes only where it can be taken back, or has a title of its own`() {
+        val card = Faces(Face.Glucose, Face.Plain)
+        val both = Faces(Face.Glucose, Face.Glucose)
+        val nowhere = Faces(Face.Plain, Face.Plain)
+        assertEquals(card, CarFaces.of(PictureWay.Apart, wheel = false))
+        assertEquals(both, CarFaces.of(PictureWay.Apart, wheel = true))
+        assertEquals(nowhere, CarFaces.of(PictureWay.Together, wheel = false))
+        assertEquals("the card's picture would get old there", nowhere, CarFaces.of(PictureWay.Together, wheel = true))
     }
 
-    /** The bench has shown that the card and the car's own screens take different pictures; those get no number in any car. */
-    @Test fun `a release shows the glucose on the card, and never on a screen that the car draws`() {
-        assertEquals(CarFacts(PictureWay.Apart, WheelCheck.Unchecked, null, replaces = true), CarFacts())
-        assertEquals(glucose, CarFacts().faces)
+    /** The bench and a car have shown that the card and the car's own screens take different pictures. */
+    @Test fun `a release takes the two pictures for apart, and shows the glucose`() {
+        assertEquals(CarFacts(PictureWay.Apart, null, replaces = true), CarFacts())
         assertTrue(CarFacts().shows)
+        assertFalse(CarFacts(PictureWay.Together).shows)
     }
 
     @Test fun `a picture is too old half a minute after its own next step`() {

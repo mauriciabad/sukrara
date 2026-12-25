@@ -16,6 +16,8 @@ data class CarChoices(
     val metrics: Int? = null,
     /** *Sukrara's card*, for when no music app is open. Off: it can cost the headphones' *play* button its music app (docs/58). */
     val ownCard: Boolean = false,
+    /** *Glucose behind the wheel*: also on the cover that the car draws itself. Off: what stays there without the phone isn't known (docs/58). */
+    val wheel: Boolean = false,
 ) {
     companion object {
         const val LOOK = "mini"

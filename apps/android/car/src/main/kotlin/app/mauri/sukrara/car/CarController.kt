@@ -44,7 +44,7 @@ data class CarScene(
     val config: GraphConfig = GraphConfig(),
     val stored: List<Reading> = emptyList(),
     val older: List<GlucosePoint> = emptyList(),
-    /** The parked check's letter; null = none. */
+    /** The bench's letter; null = none. */
     val letter: Char? = null,
 )
 
@@ -67,7 +67,8 @@ data class OnCard(
  * An old value never looks current: a picture is drawn again at its own next step, and a picture that is due and hasn't come after
  * [PictureAge.GRACE_S] closes the card, whatever the reason ([tooLate]). Whose glucose it is changes: the picture goes before the
  * next one is drawn. A card that isn't in front keeps the last picture that the car opened of it: once the number on that one is struck
- * everywhere else, or is another person's, the card is replaced ([stepBack], docs/58 "A card that was swiped away").
+ * everywhere else, or is another person's, the card is replaced ([stepBack], docs/58 "A card that was swiped away"). On a screen that the
+ * car draws itself the song's own title takes a number away, and that goes out with every picture that has none ([WheelNumber]).
  */
 @Suppress("TooManyFunctions")
 internal class CarController(
@@ -77,6 +78,7 @@ internal class CarController(
     private val remote: MusicRemote,
     private val painter: CoverPainter,
     private val shelf: CoverShelf,
+    private val wheel: WheelMemory,
     private val access: () -> Boolean,
     /** *Sukrara's card*'s own words, in the phone's language now. */
     private val own: () -> Song,
@@ -235,7 +237,7 @@ internal class CarController(
                 access = watching,
                 ownCard = way != null,
                 music = music,
-                faces = s.facts.faces,
+                shows = s.facts.shows,
                 checking = s.letter != null,
             )
         when (val c = CarCard.of(inputs)) {
@@ -272,7 +274,7 @@ internal class CarController(
         if (shown?.let { it.hasGlucose && next.glucose.isOfAnother(it.glucose) } == true) plain()
         wanted = next.takeIf { !waits }
         painting?.cancel()
-        if (!waits) painting = scope.launch { painted(next, painter.paint(next)) }
+        if (!waits) painting = scope.launch { painted(next, painter.paint(next)?.let { written(it, m?.song) }) }
         if (deadline == null) {
             deadline =
                 scope.launch {
@@ -400,12 +402,20 @@ internal class CarController(
         posted = said
     }
 
+    /** Behind the wheel a number goes out only once its title is written down: also a Sukrara that ends right after it knows then. */
+    private suspend fun written(
+        covers: Covers,
+        song: Song?,
+    ): Covers = if (covers.wheel == null || wheel.keep(covers.wheel.mark)) covers else covers.withoutWheel(song)
+
+    private fun Covers.withoutWheel(song: Song?) = Covers(address, song?.cover ?: DARK, accent)
+
     private fun painted(
         r: CoverRequest,
-        covers: Covers?,
+        drawn: Covers?,
     ) = guarded {
         if (r != wanted) return@guarded
-        if (covers == null) {
+        if (drawn == null) {
             // the next look asks again; the deadline goes on
             wanted = null
             if (up) plain()
@@ -419,7 +429,10 @@ internal class CarController(
         val m = music.takeIf { r.song != null }
         late = false
         stand(m)
-        val pictures = CarPictures(shelf.put(covers.address, r), covers.bitmap, covers.accent)
+        // a slow drawing: the number may be old by now
+        val covers = if (drawn.wheel != null && nowS() >= drawn.wheel.mark.until) drawn.withoutWheel(r.song) else drawn
+        val stamp = covers.wheel?.stamp ?: r.letter?.toString()
+        val pictures = CarPictures(shelf.put(covers.address, r), covers.bitmap, covers.accent, stamp)
         val song = wordsOf(m)
         life.post(song, pictures)
         listed()
@@ -543,6 +556,9 @@ internal class CarController(
         val now = nowS()
         val cover = s.choices.cover(s.config).let { c -> s.facts.shape?.let { c.copy(shape = it) } ?: c }
         val pump = PumpCard.nextChangeAt(PumpCard.forCard(s.pump, now, s.treatments, s.config.pumpParams()), now)
+        // only over music: its own card, with the song's own title, takes a number away also when Sukrara ends without a word
+        val overMusic = s.choices.wheel && s.facts.shows && m != null && s.letter == null
+        val number = if (overMusic) WheelRule.of(s.glucose, now, wheel.last) else null
         return CoverRequest(
             glucose = s.glucose.drawn(),
             treatments = s.treatments,
@@ -552,8 +568,9 @@ internal class CarController(
             older = s.older,
             cover = cover,
             song = m?.song,
-            faces = s.facts.faces,
-            step = listOfNotNull(s.glucose.nextCardChangeAt(now), pump).minOrNull().takeIf { s.letter == null },
+            faces = CarFaces.of(s.facts.way, wheel = number != null),
+            wheel = number,
+            step = listOfNotNull(s.glucose.nextCardChangeAt(now), pump, number?.mark?.until).minOrNull().takeIf { s.letter == null },
             oldAt = s.glucose.valueOldAt(now).takeIf { s.letter == null },
             written = ClockText.signature() + Locale.getDefault(),
             letter = s.letter,
@@ -669,7 +686,7 @@ internal class CarController(
     }
 }
 
-/** There is something to show in this car: a glucose value, or the check's letter. */
+/** There is something to show in this car: a glucose value, or the bench's letter. */
 internal val CarScene.mayStand: Boolean get() = facts.shows || letter != null
 
 /** The monitoring service runs. */

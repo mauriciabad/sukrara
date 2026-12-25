@@ -4,14 +4,17 @@
 package app.mauri.sukrara.car
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.graph.CoverLook
 import app.mauri.sukrara.graph.CoverShape
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
@@ -23,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,8 +54,9 @@ class GlucosePainterTest {
     ): CoverRequest {
         val r = Reading(clock.instant, 124, null, SourceId.Libre3)
         val config = GraphConfig()
+        val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = r, recent = listOf(r))
         return CoverRequest(
-            glucose = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = r, recent = listOf(r)),
+            glucose = state,
             treatments = emptyList(),
             pump = PumpState.None,
             config = config,
@@ -60,6 +65,7 @@ class GlucosePainterTest {
             cover = CarChoices(size = size).cover(config),
             song = song,
             faces = faces,
+            wheel = WheelRule.of(state, clock.instant.epochSecond, null).takeIf { faces.bitmap == Face.Glucose },
             step = null,
             oldAt = null,
             written = "",
@@ -82,13 +88,37 @@ class GlucosePainterTest {
             assertSame("without a cover a dark picture", DARK, p.paint(request(Faces(Face.Glucose, Face.Plain), song = null))!!.bitmap)
         }
 
-    @Test fun `after a passed check both have the glucose, the car's own screens whole`() =
+    /** Android Auto's card may show the bitmap for a moment too: there *Whole cover*'s number would lose its first digit (docs/58). */
+    @Test fun `with a number behind the wheel the car's own screens have it in the card's size, whatever the look`() =
         draws { p ->
-            val any = p.paint(request(Faces(Face.Glucose, Face.Glucose)))!!
+            val both = request(Faces(Face.Glucose, Face.Glucose))
+            val any = p.paint(both)!!
+            assertNotNull(any.wheel)
             assertFalse(any.address.sameAs(any.bitmap))
-            assertFalse(any.bitmap.sameAs(cover))
+            assertEquals("a square", any.bitmap.width, any.bitmap.height)
+            val sides = any.bitmap.width * 2 / 10
+            for (x in listOf(sides, any.bitmap.width - 1 - sides)) {
+                val column = (0 until any.bitmap.height).map { any.bitmap.getPixel(x, it) }.toSet()
+                assertEquals("nothing but the darkened cover at $x", true, column.all { Color.blue(it) >= Color.green(it) })
+            }
+            val graph = p.paint(both.copy(cover = CarChoices(look = CoverLook.GRAPH.key).cover(both.config)))!!
+            assertTrue("the same in every look", any.bitmap.sameAs(graph.bitmap))
             val whole = p.paint(request(Faces(Face.Glucose, Face.Glucose), CoverSize.WHOLE))!!
-            assertSame("one drawing for both", whole.address, whole.bitmap)
+            assertFalse(any.bitmap.sameAs(whole.bitmap))
+        }
+
+    @Test fun `a number that got old while it waited, or a new sensor's warm-up, is no number behind the wheel`() =
+        draws { p ->
+            val r = request(Faces(Face.Glucose, Face.Glucose))
+            clock.advance(Duration.ofMinutes(1))
+            assertNotNull(p.paint(r)!!.wheel)
+            val warming = p.paint(r.copy(glucose = r.glucose.copy(sensor = SensorState.WarmingUp(readyAt = null))))!!
+            assertSame("words in the number's place", cover, warming.bitmap)
+            assertNull(warming.wheel)
+            clock.advance(Duration.ofMinutes(5))
+            val old = p.paint(r)!!
+            assertSame(cover, old.bitmap)
+            assertNull(old.wheel)
         }
 
     @Test fun `an old value gives the car no colour`() =

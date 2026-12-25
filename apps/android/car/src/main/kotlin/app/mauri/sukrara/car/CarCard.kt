@@ -18,9 +18,9 @@ data class CarInputs(
     /** *Sukrara's card*, for when there is no music, is on, and it costs the headphones' *play* nothing ([MusicWatch.wakes]). */
     val ownCard: Boolean,
     val music: Music?,
-    /** Where a glucose value may go in this car ([CarFaces]). */
-    val faces: Faces,
-    /** The parked check shows a letter now, which needs no permission of [faces]: it is no value. */
+    /** A glucose value may stand in this car ([CarFacts.shows]). */
+    val shows: Boolean,
+    /** The bench shows a letter now, which needs no permission of [shows]: it is no value. */
     val checking: Boolean = false,
 )
 
@@ -43,7 +43,7 @@ sealed interface CarCard {
                 !i.on || !i.connected || !i.monitoring -> None
 
                 // a card without glucose is worth nothing, and would only stand between the driver and the music
-                !i.checking && i.faces.address == Face.Plain && i.faces.bitmap == Face.Plain -> None
+                !i.checking && !i.shows -> None
 
                 i.access && i.music != null -> OnMusic(i.music)
 

@@ -37,6 +37,7 @@ class CarSettingsTest {
         assertEquals(default("car.axisLabels"), "${CarSettings.AxisLabels.default}")
         assertEquals(default("car.metrics"), CarSettings.Metrics.default)
         assertEquals(default("car.ownCard"), "${CarSettings.OwnCard.default}")
+        assertEquals(default("car.wheel"), "${CarSettings.Wheel.default}")
     }
 
     @Test fun `off until the person turns it on, every value of the schema is read, an unknown one is the default`() =
@@ -60,7 +61,8 @@ class CarSettingsTest {
             settings.set(CarSettings.On, true)
             settings.set(CarSettings.AxisLabels, true)
             settings.set(CarSettings.OwnCard, true)
-            assertEquals(CarChoices(true, "corner", CoverSize.WHOLE, true, 2, true), CarSettings.choices(settings).first())
+            settings.set(CarSettings.Wheel, true)
+            assertEquals(CarChoices(true, "corner", CoverSize.WHOLE, true, 2, true, true), CarSettings.choices(settings).first())
             assertEquals(CoverSize.ANY, CoverSize.of("huge"))
         }
 }

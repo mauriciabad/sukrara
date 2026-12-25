@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
+import app.mauri.sukrara.graph.WheelTitle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -41,7 +42,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -334,6 +337,38 @@ class CarModuleTest {
             assertEquals(listOf("pause", "next", "next"), pressed)
         }
 
+    /** The real session, picture and record; what a car makes of it is [WheelTest]'s. */
+    @Test fun `with a number behind the wheel the title has its time and date, written down before it goes out`() =
+        runTest {
+            fun title() = told.words!!.getString(MediaMetadata.METADATA_KEY_TITLE)
+
+            fun bitmap() = told.words!!.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            allowed = true
+            choices.value = CarChoices(on = true)
+            plays("com.music")
+            module()
+            screen(AndroidCarLink.PROJECTION)
+            assertEquals("off until it is turned on", "Song", title())
+            assertSame(DARK, bitmap())
+            assertNull(record.data.first().wheel)
+            choices.value = CarChoices(on = true, wheel = true)
+            settle()
+            val t = clock.instant.epochSecond
+            assertEquals("Song · " + WheelTitle.stamp(t), title())
+            assertNotSame(DARK, bitmap())
+            assertEquals(
+                t to 124,
+                record.data
+                    .first()
+                    .wheel
+                    ?.let { it.t to it.mgdl },
+            )
+            choices.value = CarChoices(on = false, wheel = true)
+            settle()
+            assertEquals("the goodbye", "Song", title())
+            assertSame(DARK, bitmap())
+        }
+
     @Test fun `switched on after an Android Auto that ended without a word, no card stays`() =
         runTest {
             allowed = true
@@ -350,7 +385,7 @@ class CarModuleTest {
             assertFalse("no session is left", "active" in told.told && "released" !in told.told)
         }
 
-    @Test fun `in a car that wasn't checked nothing is listened to and no session is made`() =
+    @Test fun `where no glucose may stand nothing is listened to and no session is made`() =
         runTest {
             allowed = true
             facts.value = CarFacts(PictureWay.Together)
@@ -365,7 +400,7 @@ class CarModuleTest {
             assertEquals("nor is the access asked for", before, looked)
             port.showLetter('A')
             settle()
-            assertTrue("the parked check's letter needs no glucose", "active" in told.told)
+            assertTrue("the bench's letter needs no glucose", "active" in told.told)
             assertNull(port.state.value.onMusicOf)
         }
 

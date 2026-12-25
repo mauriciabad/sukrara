@@ -26,21 +26,27 @@ object CarSettings {
 
     val OwnCard = SchemaSettings.bool("car.ownCard", default = false)
 
+    val Wheel = SchemaSettings.bool("car.wheel", default = false)
+
     /**
-     * What a settings file may bring ([SettingsTransfer]): never *Whole cover*, which on Android Auto's older design cuts the
-     * glucose's first digit off (docs/58). The page asks before it turns that on, and a file can't ask: this phone keeps its size.
+     * What a settings file may bring ([SettingsTransfer]): neither *Whole cover*, which on Android Auto's older design cuts the glucose's
+     * first digit off, nor *Glucose behind the wheel*, where a car may keep an old number (docs/58). The page asks before it turns either
+     * on, and a file can't ask: this phone keeps what it has.
      */
     internal val FROM_FILE: Map<String, (String) -> String?> =
-        mapOf("${Size.store}:${Size.key}" to { size -> size.takeIf { it != CoverSize.WHOLE.key } })
+        mapOf(
+            "${Size.store}:${Size.key}" to { size -> size.takeIf { it != CoverSize.WHOLE.key } },
+            "${Wheel.store}:${Wheel.key}" to { on -> on.takeIf { it != "true" } },
+        )
 
     fun choices(settings: SettingsRepository): Flow<CarChoices> =
         combine(
-            combine(settings.flow(On), settings.flow(OwnCard), ::Pair),
+            combine(settings.flow(On), settings.flow(OwnCard), settings.flow(Wheel), ::Triple),
             settings.flow(Look),
             settings.flow(Size),
             settings.flow(AxisLabels),
             settings.flow(Metrics),
-        ) { (on, ownCard), look, size, labels, metrics ->
-            CarChoices(on, look, CoverSize.of(size), labels, metrics.toIntOrNull(), ownCard)
+        ) { (on, ownCard, wheel), look, size, labels, metrics ->
+            CarChoices(on, look, CoverSize.of(size), labels, metrics.toIntOrNull(), ownCard, wheel)
         }.distinctUntilChanged()
 }
