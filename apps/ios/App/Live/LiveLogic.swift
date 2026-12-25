@@ -144,7 +144,14 @@ final class LiveLogic: Logic {
             pump = now
             tell(.pump(pump))
         case .link(let now):
+            let ended = link.state == .following && ![.following, .none].contains(now.state)
             link = now
+            if ended {
+                let who = Words.sentence(Followed(whose: glucose.whose, name: glucose.name))
+                alerts.monitoringStopped(String(localized: "\(who) stopped sharing with this phone"))
+            } else if now.state == .following {
+                alerts.monitoringStopped(nil)
+            }
             tell(.link(link))
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
@@ -159,10 +166,14 @@ final class LiveLogic: Logic {
     }
 
     private func take(_ now: SourceFacts) async {
+        let before = state.source
         state.source = now
         try? await kept.save(state)
-        applyPerson()
-        applySettings()
+        // another source: its history comes next, and until then the rules are about the one before
+        if before.kind == now.kind || history == nil {
+            applyPerson()
+            applySettings()
+        }
         tell(.source(now))
         tellGlucose()
         if !isReady {
