@@ -51,7 +51,7 @@ struct SettingsRow: Identifiable, Equatable {
             [
                 SettingsRow(
                     page: .alerts, title: "Alerts",
-                    line: facts.alertsAreOn ? "On · levels, repeats" : "Off · levels, repeats",
+                    line: facts.alertsAreOn ? "On · levels, night, sounds" : "Off · levels, night, sounds",
                     mark: .symbol("bell.fill"), colour: .tileRed),
                 SettingsRow(
                     page: .reliability, title: "Alert Reliability",

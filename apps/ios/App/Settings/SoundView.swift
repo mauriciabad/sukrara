@@ -33,7 +33,7 @@ struct SoundView: View {
             if let kind, allOff == nil {
                 TryAlertSection(
                     kind: kind, isAlarm: [reach(kind, atNight: false), reach(kind, atNight: true)].contains(.alarm),
-                    isSilent: rules.soundPack(for: kind) == "none")
+                    rules: rules)
             }
         }
         .navigationTitle(kind == nil ? "Sound Pack" : "Sound")
@@ -69,7 +69,10 @@ struct SoundView: View {
         return HStack(spacing: 14) {
             if SoundChoice.isOurs(sound) {
                 let isPlaying = player.playing == id
-                Button(isPlaying ? "Stop" : "Play \(name)", systemImage: isPlaying ? "stop.circle" : "play.circle") {
+                Button(
+                    isPlaying ? "Stop" : "Play \(Words.sound(sound))",
+                    systemImage: isPlaying ? "stop.circle" : "play.circle"
+                ) {
                     if isPlaying { player.stop() } else { play(sound, as: id) }
                 }
                 .contentTransition(.symbolEffect(.replace))

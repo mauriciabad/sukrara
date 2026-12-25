@@ -53,7 +53,10 @@ struct AlertView: View {
                     }
                 }
                 .greyed(nightOff ?? theirs ?? off)
-                NavigationLink(value: AlertsPage.sound(kind)) {
+                // also from the first start, whose pages know no `AlertsPage`
+                NavigationLink {
+                    SoundView(kind: kind, draft: draft)
+                } label: {
                     LabeledContent("Sound") {
                         Text(verbatim: Words.sound(draft.rules.soundPack(for: kind)))
                     }

@@ -9,12 +9,13 @@ struct TryAlertSection: View {
     let kind: AlertKind
     /// It rings like an alarm, where iOS lets it.
     let isAlarm: Bool
-    /// *No Sound* is chosen.
-    let isSilent: Bool
+    /// As the page has them, kept or not yet.
+    let rules: AlertSettings
     @Environment(AppModel.self) private var model
     @State private var due: Date?
 
     var body: some View {
+        let isSilent = rules.soundPack(for: kind) == "none"
         Section {
             if let due {
                 LabeledContent(isAlarm && !isSilent ? "Rings In" : "Comes In") {
@@ -27,7 +28,7 @@ struct TryAlertSection: View {
             } else {
                 Button(isAlarm ? "Try an Alarm in 10 Seconds" : "Try It in 10 Seconds") {
                     due = .now.addingTimeInterval(10)
-                    Task { await model.tryAlert(kind, isAlarm: isAlarm) }
+                    Task { await model.tryAlert(kind, isAlarm: isAlarm, by: rules) }
                 }
             }
         } footer: {

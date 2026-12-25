@@ -814,6 +814,16 @@
         }
       }
     },
+    "Change Night Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar alertas de noche"
+          }
+        }
+      }
+    },
     "Change Time" : {
       "localizations" : {
         "es" : {
@@ -2634,6 +2644,16 @@
         }
       }
     },
+    "Off · levels, night, sounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivadas · niveles, noche, sonidos"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -2720,6 +2740,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En el móvil que tiene tu glucosa, abre Ajustes › Compartir en Sukrara y crea una invitación."
+          }
+        }
+      }
+    },
+    "On · levels, night, sounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activadas · niveles, noche, sonidos"
           }
         }
       }
@@ -6403,26 +6433,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un sitio personal, unos 2 min tarde"
-          }
-        }
-      }
-    },
-    "On · levels, repeats" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activadas · niveles, repeticiones"
-          }
-        }
-      }
-    },
-    "Off · levels, repeats" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivadas · niveles, repeticiones"
           }
         }
       }

@@ -16,7 +16,6 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     private var center: PhoneCenter?
     private weak var alerts: AlertController?
     private var sounds: SoundLibrary?
-    private var settings: () -> AlertSettings = { AlertSettings() }
     /// Answers that came before the rules were there.
     private var early: [(AlertController) -> Void] = []
     /// The person logged a set change from the unexplained-high question, or turned that question off.
@@ -31,7 +30,6 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         let center = PhoneCenter(system: rings, clock: clock, store: BookFile(paths: paths))
         center.hold = { ThisApp.time.take("alerts") }
         self.center = center
-        self.settings = settings
         // the app's own folder, also for a debug build's files elsewhere: iOS looks for a sound nowhere else
         sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: .user) }
         sounds?.sync(settings())
@@ -68,12 +66,11 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
 
     /// An alert of nothing, by the way a real one goes and with the sound chosen for it: it says *Test*. Without permission
     /// for alarms a notification says it, and so without a sound, for an alarm always has one.
-    func tryAlert(_ kind: AlertKind, isAlarm: Bool, in seconds: TimeInterval) async {
-        let settings = settings()
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings, in seconds: TimeInterval) async {
         let title = AlertText.preferred().testTitle(
-            Notifier.testFiring(kind, threshold: settings[kind].threshold, at: .now))
+            Notifier.testFiring(kind, threshold: rules[kind].threshold, at: .now))
         var numbers = SystemRandomNumberGenerator()
-        let pick = SoundLibrary.pick(kind, settings, using: &numbers)
+        let pick = SoundLibrary.pick(kind, rules, using: &numbers)
         let file: String? = if case .pack(let name) = pick { sounds?.install(name) } else { nil }
         stopTryingAlert()
         if isAlarm, pick != .none, rings.alarmsAllowed {

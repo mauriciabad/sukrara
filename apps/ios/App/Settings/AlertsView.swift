@@ -92,15 +92,7 @@ private struct AlertsList: View {
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: AlertKind.self) { AlertView(kind: $0, draft: draft) }
-        .navigationDestination(for: AlertsPage.self) { page in
-            switch page {
-            case .night: NightAlertsView(draft: draft)
-            case .atNight(let kind): AlertView(kind: kind, isNight: true, draft: draft)
-            case .byDay(let kind): AlertView(kind: kind, draft: draft)
-            case .mute(let mute): AutomaticMuteView(mute: mute, draft: draft)
-            case .sound(let kind): SoundView(kind: kind, draft: draft)
-            }
-        }
+        .alertsPages(draft)
         .problemAlert($draft.problem)
     }
 }
@@ -113,6 +105,21 @@ enum AlertsPage: Hashable {
     case mute(AutomaticMute)
     /// nil = the pack of every alert without a sound of its own.
     case sound(AlertKind?)
+}
+
+extension View {
+    /// Where the rows of Settings › Alerts and of the night's page lead.
+    func alertsPages(_ draft: AlertsDraft) -> some View {
+        navigationDestination(for: AlertsPage.self) { page in
+            switch page {
+            case .night: NightAlertsView(draft: draft)
+            case .atNight(let kind): AlertView(kind: kind, isNight: true, draft: draft)
+            case .byDay(let kind): AlertView(kind: kind, draft: draft)
+            case .mute(let mute): AutomaticMuteView(mute: mute, draft: draft)
+            case .sound(let kind): SoundView(kind: kind, draft: draft)
+            }
+        }
+    }
 }
 
 /// The alerts of one sort, each with its level, or *Off*.
@@ -216,8 +223,7 @@ struct ReliabilityView: View {
                 }
             }
             if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
-            TryAlertSection(
-                kind: .veryLow, isAlarm: true, isSilent: model.alerts.rules.soundPack(for: .veryLow) == "none")
+            TryAlertSection(kind: .veryLow, isAlarm: true, rules: model.alerts.rules)
             Section {
                 Button("Open Settings") {
                     // notifications have a page of their own; everything else is one page up

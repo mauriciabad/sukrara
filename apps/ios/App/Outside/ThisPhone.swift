@@ -59,8 +59,8 @@ final class ThisPhone: NSObject, Phone {
         if bluetooth { await askForBluetooth() }
     }
 
-    func tryAlert(_ kind: AlertKind, isAlarm: Bool) async {
-        await PhoneAlerts.shared.tryAlert(kind, isAlarm: isAlarm, in: 10)
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {
+        await PhoneAlerts.shared.tryAlert(kind, isAlarm: isAlarm, by: rules, in: 10)
     }
     func stopTryingAlert() { PhoneAlerts.shared.stopTryingAlert() }
 

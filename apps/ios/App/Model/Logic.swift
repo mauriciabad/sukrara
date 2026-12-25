@@ -91,14 +91,14 @@ protocol Phone: AnyObject {
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
-    /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with its sound, and like an alarm
-    /// or as a notification.
-    func tryAlert(_ kind: AlertKind, isAlarm: Bool) async
+    /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have for it,
+    /// and like an alarm or as a notification.
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async
     /// Takes it back, ringing or not yet.
     func stopTryingAlert()
 }
 
 extension Phone {
-    func tryAlert(_ kind: AlertKind, isAlarm: Bool) async {}
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {}
     func stopTryingAlert() {}
 }
