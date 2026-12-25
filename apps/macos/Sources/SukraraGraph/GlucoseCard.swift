@@ -71,7 +71,10 @@ public enum GlucoseCard {
         let wordsAlone =
             low && w * 0.32 < Self.besideChart * d
             && !face(latest, now: now, sensor: sl, format: { "\($0)" }).shown
-        if wordsAlone { graph = nil }
+        if wordsAlone, graph != nil {
+            rec.add("chart.gone")
+            graph = nil
+        }
         let sideBySide = low && graph != nil
         // A chart card with no chart (no reading for 3 h, none yet): the value's face takes the chart's place; a card tall
         // enough for a chart keeps the slots in the header's row and puts the face where the chart was (GlucoseCard.kt).

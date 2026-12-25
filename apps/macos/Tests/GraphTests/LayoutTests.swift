@@ -463,6 +463,8 @@ enum DefaultAlertRules {
         let st = r.layouts.first?.style
         let chart = r.layouts.lazy.compactMap { l in l.first("chart")?.box.map { (l, $0) } }.first
         let slots = r.layouts.first { $0.first("slots") != nil }
+        // a low, narrow card whose chart gave way to words (rules.json `lowCard`) is a card without one
+        let graph = r.layouts.contains { $0.first("chart.gone") != nil } ? nil : st?.graph
         func wh(_ w: CGFloat, _ h: CGFloat, _ d: CGFloat) -> String {
             "\(Int((w / d).rounded()))x\(Int((h / d).rounded()))"
         }
@@ -475,9 +477,9 @@ enum DefaultAlertRules {
             // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
             "arrows": (st?.arrows ?? .turning).rawValue,
             "value": st.map { "\($0.value)" } ?? "glyph",
-            "graph": "\(st?.graph != nil)",
-            "labels": b(st?.graph?.axisLabels), "side": b(st?.graph?.side),
-            "hours": st?.graph.map { "\(Int($0.window / 3600))" } ?? "-",
+            "graph": "\(graph != nil)",
+            "labels": b(graph?.axisLabels), "side": b(graph?.side),
+            "hours": graph.map { "\(Int($0.window / 3600))" } ?? "-",
             "sensorTime": b(st?.sensorTime), "badge": b(st?.badge),
             // what the pills sit on (a surface that paints the card itself) and whether its title says the range;
             // Android writes the ground as Integer.toHexString(argb)

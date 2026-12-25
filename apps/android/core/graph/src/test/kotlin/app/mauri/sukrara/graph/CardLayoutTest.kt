@@ -640,6 +640,8 @@ class CardLayoutTest {
         val chart = r.layouts.firstNotNullOfOrNull { l -> l.first("chart")?.box }
         val slots = r.layouts.firstOrNull { it.first("slots") != null }
         val slotsBox = slots?.first("slots.box")?.box
+        // a low, narrow card whose chart gave way to words (rules.json `lowCard`) is a card without one
+        val graph = st.graph?.takeIf { r.layouts.none { l -> l.first("chart.gone") != null } }
         return mapOf(
             "scene" to r.scene,
             "settings" to r.settings,
@@ -648,10 +650,10 @@ class CardLayoutTest {
             "face" to "${st.value || (st.graph != null && chart == null && r.layouts.any { it.part == CardPart.ALL })}",
             "value" to "${st.value}",
             // a chart without treatments (the song's cover) has its own answers for what the treatments decide
-            "graph" to (if (st.graph?.treatments == false) "bare" else "${st.graph != null}"),
-            "labels" to "${st.graph?.axisLabels ?: "-"}",
-            "side" to "${st.graph?.side ?: "-"}",
-            "hours" to "${st.graph?.windowS?.div(3600) ?: "-"}",
+            "graph" to (if (graph?.treatments == false) "bare" else "${graph != null}"),
+            "labels" to "${graph?.axisLabels ?: "-"}",
+            "side" to "${graph?.side ?: "-"}",
+            "hours" to "${graph?.windowS?.div(3600) ?: "-"}",
             "sensorTime" to "${st.sensorTime}",
             "badge" to "${st.badge}",
             // what the pills sit on (a colourised notification's range colour) and whether the title says the range

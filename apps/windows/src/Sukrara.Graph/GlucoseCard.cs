@@ -76,7 +76,11 @@ public static partial class GlucoseCard
         // Words instead of a value have no room there on a narrow one: they take all of it. No ring either: its number
         // would be the only one, the largest of all, and read as the glucose.
         var wordsAlone = low && w * 0.32 < BesideChart * d && !Face(latest, now, sensor: sl).Shown;
-        if (wordsAlone) graph = null;
+        if (wordsAlone && graph != null)
+        {
+            rec.Add("chart.gone");
+            graph = null;
+        }
         var sideBySide = low && graph != null;
         // A chart card with no chart (no reading for 3 h, none yet): the value's face takes the chart's place; a card
         // tall enough for a chart keeps the slots in the header's row and puts the face where the chart was

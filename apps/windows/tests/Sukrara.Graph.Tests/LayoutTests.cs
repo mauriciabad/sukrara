@@ -335,6 +335,8 @@ public abstract partial class LayoutRules
         var st = r.Layouts.FirstOrDefault()?.Style;
         var chart = r.Chart;
         var slots = r.Layouts.FirstOrDefault(l => l.First("slots") != null);
+        // a low, narrow card whose chart gave way to words (rules.json `lowCard`) is a card without one
+        var graph = r.Layouts.Any(l => l.First("chart.gone") != null) ? null : st?.Graph;
         return new Dictionary<string, string>
         {
             ["scene"] = r.Scene,
@@ -345,10 +347,10 @@ public abstract partial class LayoutRules
             // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
             ["arrows"] = (st?.Arrows ?? ArrowStyle.Turning).RawValue,
             ["value"] = st is null ? "glyph" : B(st.Value),
-            ["graph"] = B(st?.Graph != null),
-            ["labels"] = B(st?.Graph?.AxisLabels),
-            ["side"] = B(st?.Graph?.Side),
-            ["hours"] = st?.Graph is { } g ? $"{(int)(g.Window / 3600)}" : "-",
+            ["graph"] = B(graph != null),
+            ["labels"] = B(graph?.AxisLabels),
+            ["side"] = B(graph?.Side),
+            ["hours"] = graph is { } g ? $"{(int)(g.Window / 3600)}" : "-",
             ["sensorTime"] = B(st?.SensorTime),
             ["badge"] = B(st?.Badge),
             // what the pills sit on (a surface that paints the card itself) and whether its title says the range;

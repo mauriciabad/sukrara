@@ -72,6 +72,7 @@ object GlucoseCard {
         // would be the only one, the largest of all, and read as the glucose
         val wordsAlone =
             low && w * 0.32f < BESIDE_CHART_DP * d && !face(latest, nowS, sl, surface, st.unit).shown
+        if (wordsAlone && fr.showGraph) rec.add("chart.gone")
         val graph =
             st.graph?.takeIf { fr.showGraph && !wordsAlone }?.let { g -> view?.spanS?.let { g.copy(windowS = it) } ?: g }
         val bands = st.bands.sane()
