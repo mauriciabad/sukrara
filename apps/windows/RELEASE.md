@@ -13,10 +13,25 @@ every source the Mac reads, and be woken by it.
 
 *Who*: **W** the Windows session · **L** the logic's (iOS session, Kotlin) · **R** the release session · **Owner** only they can.
 
+## For the owner's yes: not before the first release
+
+Asked on 2026-12-26, not answered yet; until then every point below stays open. The website says each of them (`/windows/` › *Not tried yet*, *What it can't do*).
+
+1. **The Microsoft Store's version with the widgets** comes after the website's: the owner uploads it, and Microsoft's look can take days. The owner said on
+   2026-12-25 that the widgets belong to the first release, so this changes their word.
+2. **Real accounts** of LibreLinkUp, Dexcom Share, Nightscout, CareLink and EasyView, and Juggluco with a real phone. All were walked here with made-up servers.
+3. **An invite's QR code** with a real camera. The link and nearby do the same.
+4. **Windows 10 and ARM**: GitHub's machine builds both installers, and nobody has either PC.
+5. **Narrator by ear and a second screen.** Every button has its name in words.
+6. **A real very low heard on the PC.** Made-up ones rang until answered; nobody makes a real one for it.
+7. **The rest by hand**: another sound output, an update that doesn't open, Explorer ended, *Pair nearby* with a real phone and the internet off. Each has its tests.
+
+Not in this list, so still before the release: the restart, last night beside the phone, the release session's look, and the download tried as anyone would.
+
 ## 1. It does what the Mac does
 
 - [x] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 2026-12-25, 100 %: the check `twins` fails for a new one
-      that isn't listed.
+      that isn't listed. 99 % since 2026-12-26: `Moment.swift` came with the iPhone, which alone uses it; for the Mac and Windows it is planned (#407).
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
@@ -186,7 +201,7 @@ every source the Mac reads, and be woken by it.
       pump's own dose logged nothing more.
       With a real mouse's moves: the glucose's words, its click, a second one, one elsewhere and Esc; dragged off the taskbar and back; the overview's
       Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. A film in full screen: it goes, and comes back. 2026-12-26: a taskbar that hides: the glucose goes with it and
-      comes back in its place (it stood on the weather for a moment: cured). Left: a second screen, Explorer ended, another scale, Narrator, contrast, the source's part over the real logic.
+      comes back in its place (it stood on the weather for a moment: cured). Left: a second screen, Explorer ended, another scale, Narrator, the source's part over the real logic.
 
 ## 5. It is out, and everything says so
 
@@ -194,7 +209,8 @@ every source the Mac reads, and be woken by it.
       released. No page says *Coming to Windows*. *W.*
       2026-12-25: `/windows/` read against the app in both languages: following by link, QR code or Bluetooth, every source, no phone needed, a Dexcom
       without an Android phone. Left: read once more as published, with the last pictures.
-- [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
+- [x] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.* 2026-12-26: the README names Windows wherever it does what the Mac does
+      (6b274f9f3); the rest was written with each change, as the checks ask. `release.py` makes 0.1.0 of `changes/windows-first.md`, which was read against the app.
 - [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
       2026-12-25: all of them, up to 013858203: `git diff origin/next windows-app -- apps/android apps/macos contracts/alerts` is empty.
