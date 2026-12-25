@@ -45,6 +45,15 @@ class FollowingTest {
         ana.request()
     }
 
+    /** Whether No data rings if nothing comes, as Windows is told, and whether a stop of Sukrara may cost an alert. */
+    private fun LogicProcess.noDataCounts(counts: Boolean) {
+        val end = System.nanoTime() + 30_000_000_000
+
+        fun now() = (last<Plan>().noData != null) to last<Glucose>().awaits
+        while (now() != (counts to counts) && System.nanoTime() < end) Thread.sleep(100)
+        assertEquals(counts to counts, now())
+    }
+
     private fun LogicProcess.link(state: String) = await("link $state", 60) { it is Link && it.state == state }
 
     private fun chosen(kind: String, person: String = "yours") = Chosen(person, kind)
@@ -191,8 +200,11 @@ class FollowingTest {
                 ana.allow()
                 p.link("following")
                 p.shows(HERS)
+                p.noDataCounts(true)
                 ana.remove()
                 p.link("revoked")
+                // nothing comes any more, and nobody is woken for it
+                p.noDataCounts(false)
                 p.joins(ana)
                 val asked = p.got.size
                 ana.reads(HERS + 1)
@@ -201,6 +213,20 @@ class FollowingTest {
                 while (p.last<Link>().state != "following" && System.nanoTime() < end) Thread.sleep(100)
                 assertEquals("${p.got.drop(asked).map { it.m }.filterIsInstance<Link>()}", "following", p.last<Link>().state)
                 p.shows(HERS + 1)
+                p.noDataCounts(true)
+            }
+        }
+
+    /** Signed out, nothing may ring, also not what Windows keeps for when Sukrara is gone; signed in again it counts anew. */
+    @Test fun signedOutNothingRings() =
+        with { llu, relay, _ ->
+            process(llu, relay).use { p ->
+                p.own()
+                p.noDataCounts(true)
+                assertNull(p.ask { SignOut(it, "libreLinkUp") })
+                p.noDataCounts(false)
+                assertNull(p.ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
+                p.noDataCounts(true)
             }
         }
 

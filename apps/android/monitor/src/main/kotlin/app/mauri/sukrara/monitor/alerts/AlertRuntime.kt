@@ -385,7 +385,10 @@ class AlertRuntime(
             holding = answer
             try {
                 ensureStarted()
-                withContext(NonCancellable) { block() }
+                withContext(NonCancellable) {
+                    sleepSeen(now())
+                    block()
+                }
             } finally {
                 holding = false
             }
@@ -672,7 +675,6 @@ class AlertRuntime(
         val r = state.role?.let { if (asked != null && it == AlertSide.Wearer) AlertSide.Other else it } ?: return
         val now = now()
         clockSeen(now)
-        sleepSeen(now)
         val hubStarted = state.monitoringStartedAt
         val started = hubStarted?.epochSecond
         // the change a reset was made for hasn't come yet
@@ -1045,7 +1047,6 @@ class AlertRuntime(
     internal suspend fun process(input: AlertInput): List<AlertEffect> =
         decided(answer = isAnswer(input)) {
             clockSeen(now())
-            sleepSeen(now())
             when (input) {
                 is AlertInput.Mute -> sideAnswered(input.kind)
                 is AlertInput.RemindLess -> sideAnswered(input.kind)
@@ -1222,11 +1223,13 @@ class AlertRuntime(
 
     /**
      * A computer slept since the last input: its source is only asked again now, and no data waits for it; nor does a sensor past its
-     * end have ended because no reading came meanwhile. Before the input itself: a timer that was due meanwhile can come first.
+     * end have ended because no reading came meanwhile. Before the input itself, whichever comes first: the source's answer, a setting
+     * or a timer that was due meanwhile.
      */
     private suspend fun sleepSeen(now: Long) {
         val slept = asked?.slept() ?: return
         if (slept <= Asking.CLOSED_S) return
+        clockSeen(now)
         wokeAt = now
         sensorEnd = sensorEnd?.copy(sourceStart = now)
         run(AlertInput.Slept(slept), now)

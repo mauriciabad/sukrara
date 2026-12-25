@@ -112,7 +112,8 @@ class States(
                 stale = s.latest?.toPoint()?.staleS?.toDouble(),
                 start = s.monitoringStartedAt?.epochSecond,
                 answered = answered,
-                awaits = s.spec != null && s.lastOfSource == null,
+                // with readings or none yet: as long as no data counts, a stop of Sukrara may cost an alert
+                awaits = s.spec != null && s.monitoringStartedAt != null,
                 // a followed phone's log is its owner's; any other source leaves the log to this PC
                 ownLog = s.spec?.stream != true,
                 someoneElse = s.spec?.person == Person.Theirs,
