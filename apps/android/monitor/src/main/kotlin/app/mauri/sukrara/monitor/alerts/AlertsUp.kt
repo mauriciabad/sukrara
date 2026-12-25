@@ -5,7 +5,6 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
-import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.AlertQuietSide
 
 /** The alerts up on this phone now ([AlertRuntime.up]), the newest ring first, with what their words need. */
@@ -30,10 +29,4 @@ data class AlertsUp(
         val sure: Boolean,
         val alarm: Boolean,
     )
-
-    /** Each as its notification says it ([AlertNotifier.alarmUp]); one whose words fail is told by its plain name. */
-    fun told(
-        notifier: AlertNotifier,
-        now: Long,
-    ): AlarmsNow = AlarmsNow(alerts.map { notifier.alarmUp(it, now) } + listOfNotNull(sensorEnded?.let(notifier::alarmUp)), quiet, calm)
 }

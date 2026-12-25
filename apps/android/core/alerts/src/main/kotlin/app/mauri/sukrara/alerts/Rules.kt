@@ -64,8 +64,20 @@ data class SensorWindow(
     val endEpoch: Long,
     val warmupEndEpoch: Long,
     val disproved: Boolean = false,
+    /**
+     * What stands behind the end (SPEC §1 "A source that must be asked"). null: whoever reads the sensor says so, nothing more is
+     * expected of it. Else the source has to be asked, and last answered then (epoch s, 0 = not yet): only that it still knows no
+     * other sensor keeps no data quiet, so its silence never passes for "no sensor".
+     */
+    val saidAt: Long? = null,
 ) {
     fun ended(now: Long): Boolean = !disproved && now >= endEpoch
+
+    /** Its end has passed, and that is the source's to confirm. */
+    fun mustAsk(now: Long): Boolean = saidAt != null && ended(now)
+
+    /** When the source last said that it has ended (null: not since its end). */
+    val saidEnded: Long? get() = saidAt?.takeIf { it > 0 && it >= endEpoch }
 
     /** The end somebody gave (null = none). */
     val knownEnd: Long? get() = endEpoch.takeIf { it > 1 && it != Rules.NEVER }
@@ -77,7 +89,7 @@ data class SensorWindow(
     fun warming(latestT: Long?, now: Long): Boolean = SensorTiming.warming(startEpoch, warmupEndEpoch, latestT, now)
 
     /** No reading is expected at [now]. */
-    fun silent(latestT: Long?, now: Long): Boolean = ended(now) || warming(latestT, now)
+    fun silent(latestT: Long?, now: Long): Boolean = (ended(now) && saidAt == null) || warming(latestT, now)
 
     /**
      * This window once its sensor runs, at [now]: a warm-up that was only [said] is over with the message, so quiet is left

@@ -185,6 +185,21 @@ class HubReadings(
         }
 
     /**
+     * [change] puts another history in this one's place. What is kept beside this one goes first, or the next start would add it to
+     * the other; a disk that refuses that stops the change, and so does a history that still refuses what waits for it: those readings
+     * are nobody else's. No reading is stored meanwhile.
+     */
+    internal suspend fun another(change: suspend () -> Unit) =
+        mutex.withLock {
+            if (refused.value && !orRefused(emptyList()) { takenAgain() }) throw IOException("the history takes no readings now")
+            recent.deleteAll()
+            change()
+            late.value = emptyList()
+            if (refused.value) health.saved(HISTORY)
+            refused.value = false
+        }
+
+    /**
      * The history is readable: the readings taken before the unlock go into it, then it is the hub's source. Also
      * at every start of an unlocked phone (a process that died before the unlock left some). A failing merge keeps
      * them for the next start and still opens the history.

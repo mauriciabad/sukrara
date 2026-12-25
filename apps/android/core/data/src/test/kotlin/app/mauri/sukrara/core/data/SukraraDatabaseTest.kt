@@ -284,6 +284,20 @@ class SukraraDatabaseTest {
         }
 
     @Test
+    fun `what a followed Sukrara sent goes, and nothing that came another way`() =
+        runTest {
+            fun entry(id: String, via: String?) = record(0, 4.0).let { r -> r.copy(treatment = r.treatment.copy(id = id), via = via) }
+            val others = listOf(null) + TreatmentRecord.run { listOf(FROM_NIGHTSCOUT, FROM_CARELINK, FROM_WATCH, FROM_LINK) }
+            others.forEach { treatments.upsertIfNewer(entry("by $it", it)) }
+            assertFalse(db.treatments().anyReceived())
+            assertEquals(0, db.treatments().deleteReceived())
+            treatments.upsertIfNewer(entry("hers", via = "a wearer's key"))
+            assertTrue(db.treatments().anyReceived())
+            assertEquals(1, db.treatments().deleteReceived())
+            assertEquals(others.map { "by $it" }.toSet(), treatments.recent(Instant.EPOCH, 0).map { it.treatment.id }.toSet())
+        }
+
+    @Test
     fun `seen wraps dedupe, rejects and outbox`() =
         runTest {
             assertFalse(db.seenWraps().contains("w1"))
