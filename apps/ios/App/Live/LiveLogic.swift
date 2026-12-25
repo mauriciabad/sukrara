@@ -306,16 +306,17 @@ final class LiveLogic: Logic {
         // (one past its end before that: No data would show for a moment. Not once another sensor has disproved that end, SPEC
         // §1: a No data that rings stays)
         if let sensor, sensor.isOver(at: now), !isDisproved(sensor) { tellSensor() }
-        alerts.sourceStarted(id)
+        let goesOn = alerts.sourceStarted(id, kept: readings.newest)
         applyPerson()
         applyLog()
         applySettings()
         applySensor()
         if let newest = readings.newest {
             // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
-            // source's, is from before the app was opened: no data counts from it, nothing rings about it
+            // source's, is from before the app was opened: no data counts from it, nothing rings about it. Of a source that hasn't
+            // delivered since it started, no data counts from that start: a sensor scanned again gets its 20 minutes
             let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
-            alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
+            if goesOn || isNow { alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow) }
         }
     }
 

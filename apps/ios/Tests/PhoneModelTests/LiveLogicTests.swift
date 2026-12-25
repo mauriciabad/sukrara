@@ -324,6 +324,93 @@ struct LiveLogicTests {
         #expect(world.notifier.rang == ["no_data"])
     }
 
+    // MARK: scanned again
+
+    /// The sensor was let go, its readings are kept, and it is scanned again: No Readings counts from the scan, not from the last
+    /// reading of before (SPEC §1 "The source's start"). It rang in the second of the scan, and then not for an hour.
+    private func forgottenAndScanned(after minutes: Double, last mgdl: Int = 120) async -> LiveWorld {
+        let world = LiveWorld()
+        world.logic.alerts.plansAhead = true
+        await world.start()
+        await world.reading(mgdl)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history(nil)])
+        #expect(world.notifier.ahead.isEmpty)
+        world.notifier.clearLines()
+        await world.pass(minutes: minutes)
+        #expect(world.notifier.rang.isEmpty)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me")])
+        return world
+    }
+
+    @Test(arguments: [16, 60, 3 * 24 * 60] as [Double]) func scannedAgainNoReadingsCountsFromTheScan(
+        after minutes: Double
+    ) async {
+        let world = await forgottenAndScanned(after: minutes)
+        let scan = world.clock.now
+        let nd = AlertSettings()[.noData]
+        #expect(world.notifier.rang.isEmpty && world.seen.values == [120])
+        // and so it waits in iOS, which rings it also with Sukrara asleep
+        #expect(world.notifier.ahead.first?.at == scan.addingTimeInterval(nd.threshold * 60))
+        await world.pass(minutes: nd.threshold - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+        await world.pass(minutes: Double(nd.repeatMin))
+        #expect(world.notifier.rang == ["no_data", "no_data"])
+    }
+
+    /// From the first reading on they count from the readings.
+    @Test func afterTheFirstReadingNoReadingsCountsFromIt() async {
+        let world = await forgottenAndScanned(after: 60)
+        let nd = AlertSettings()[.noData]
+        await world.pass(minutes: 10)
+        await world.reading(120)
+        #expect(world.notifier.ahead.first?.at == world.clock.now.addingTimeInterval(nd.threshold * 60))
+        await world.pass(minutes: nd.threshold - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// iOS ends Sukrara while the sensor is still being looked for, and starts it again: it goes on counting from the scan.
+    @Test(arguments: [1, 3]) func endedBeforeTheFirstReadingItCountsFromTheScan(times: Int) async {
+        let world = await forgottenAndScanned(after: 60)
+        let scan = world.clock.now
+        let nd = AlertSettings()[.noData]
+        for _ in 1...times {
+            await world.pass(minutes: 4)
+            world.endAndMakeAgain()
+            world.logic.alerts.plansAhead = true
+            await world.start()
+            #expect(world.notifier.rang.isEmpty)
+            #expect(world.notifier.ahead.first?.at == scan.addingTimeInterval(nd.threshold * 60))
+        }
+        await world.pass(minutes: nd.threshold - 4 * Double(times) - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// A low of a moment ago still rings when the sensor is scanned again: it is of now.
+    @Test func scannedAgainInALow() async {
+        let world = await forgottenAndScanned(after: 5, last: 50)
+        #expect(world.notifier.rang == ["very_low"])
+    }
+
+    /// Another source in its place: from its start, too.
+    @Test func anotherSourceAfterTheSensorCountsFromItsStart() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history(nil)])
+        await world.pass(minutes: 60)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .libreLinkUp)), .history("me")])
+        await world.pass(minutes: AlertSettings()[.noData].threshold - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
     /// Another person's glucose: nothing of the one before is shown, counted or muted, and it is all there on coming back.
     /// Older than what is told: with their trends, as if they had been told, and of nobody else.
     @Test func farDaysAreReadFromTheStoreWhenAskedFor() async throws {

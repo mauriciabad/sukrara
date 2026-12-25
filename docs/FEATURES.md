@@ -6325,7 +6325,9 @@ made-up sensor on the simulator**.
     told. **One refusal is a glitch.** Three refused full pairings, or minutes that don't fit, make it another person's by all signs: it
     is left alone for an hour, then asked again, for ours may have had a bad quarter of an hour, or a start by a clock that was wrong.
     **Only another name writes a sensor off for good**; nothing else may, for with the iPhone locked nobody would notice. A try that
-    breaks says nothing: after three it rests 10 min, and Sukrara asks anew whenever it runs, should iOS forget that wish. A key that
+    breaks says nothing: after three it rests 10 min, and Sukrara asks anew whenever it runs, should iOS forget that wish. iOS is told
+    each rest in whole seconds: [any other it refuses](https://github.com/LoopKit/G7SensorKit/pull/103), and should it refuse those
+    too, the sensor's next call is the pause, so no rest is without an end and no try without a pause. A key that
     got no answer is kept with the sensor it was made with, so another person's never costs ours its key; **all of ours that may be
     right are kept** and take turns with the full pairing until it says yes to one, for a Libre 3 Plus may pair fully only once. A key
     goes once the sensor itself refused it three times. 15 s at most for the handshake, one sensor after the other; nothing is shown of one before it is ours,
@@ -6338,7 +6340,8 @@ made-up sensor on the simulator**.
   - *Connected to the sensor*: it let Sukrara in and only the value is missing; *The sensor gives no reading yet* after 3 min.
   - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
   - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
-    min as ever. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
+    min as ever, **counted from the scan**, also when the iPhone still has readings of before (SPEC §1 "The source's start"), and when
+    iOS ended Sukrara in between; a low of the last 15 min rings at the scan. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.
@@ -6346,13 +6349,16 @@ made-up sensor on the simulator**.
   phone scans it** → it turns this iPhone away, most often once or twice, and is silent from then on: linked there, it calls nobody.
   So one refusal is enough for *Another phone or app **may** have the sensor*, once readings are missing for 3 min, for out of reach
   just after a glitch looks the same: it says what to do in either case; six in a row make it certain (*reads the sensor*). From then on Sukrara asks
-  it once an hour, for six goodbyes may be a bad quarter of an hour too, and opened later it tries again, every 10 min at most. **No Readings says it too** (*No data · another phone may have the sensor*), the one that is up
+  it once an hour, for six goodbyes may be a bad quarter of an hour too; opened later it tries again, every 10 min at most, and
+  Bluetooth turned off and on ends the hour at once. **No Readings says it too** (*No data · another phone may have the sensor*), the one that is up
   and those iOS was given for the hours to come, from the first refusal on: nothing wakes Sukrara afterwards. One that just rang
   changes its words 10 s later, so that its sound isn't cut; an alarm says only *No data*, so it is never set anew for a reason.
   Its buttons: *Mute* first, *Forget This Sensor* last, which opens Sukrara and asks as everywhere: it ends every alert. When it
   rings is as ever (SPEC §1). A yes, or a new scan, takes all of that back. **A sensor taken over without a refusal says nothing**, as
   one out of reach: *No readings from the sensor*, *it reconnects by itself*; from an hour after the last reading on, home and No
-  Readings ask whether another phone reads it now, with *Forget This Sensor*. **The end** is the
+  Readings ask whether another phone reads it now, with *Forget This Sensor*. Home only once Sukrara has listened for 2½ min: after
+  hours closed or without Bluetooth the sensor is most often about to answer. The notification says to **open Sukrara near the
+  sensor** otherwise: swiped away, or after a restart, only that helps. **The end** is the
   sensor's own word, or its silence 12 h past its life. **Sensor Log** (scan pages, Settings › Sensor) has each step and error to
   share, without values, account or keys.
 

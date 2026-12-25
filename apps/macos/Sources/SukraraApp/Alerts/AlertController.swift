@@ -325,19 +325,30 @@ final class AlertController {
     /// relaunches too (`AlertEngine.sourceStart(after:)`); `resetMonitoring` forgets it. `who`: the source and whose
     /// readings (nil = not known yet: the account can't be read); what was kept of another one before a relaunch (its
     /// mutes, its last reading) is never this one's.
-    func sourceStarted(_ who: String? = nil) {
+    ///
+    /// `kept`: the newest reading that the app has of this person. Of one that starts only now, or hasn't delivered since it
+    /// did, *No data* names it and counts from the start (SPEC §1). False: such a one, so `kept` is no reading of it.
+    @discardableResult
+    func sourceStarted(_ who: String? = nil, kept: Reading? = nil) -> Bool {
         if let who, let source, source != who { resetMonitoring() }
         source = who ?? source
         // a new source (a join, Juggluco reached): its backfill counts, so no fence (#128)
         fence = nil
-        guard engine.context.sourceStart == nil else { return }
+        guard engine.context.sourceStart == nil else { return true }
         if before == nil { anew = clock.now }
         let since = engine.sourceStart(after: before, at: clock.now)
-        let last = before?.last
+        let delivered = before?.delivered ?? false
+        var last = before?.last
+        if last == nil, !delivered, let kept {
+            last = GlucoseSample(kept)
+            // one of before this device's clock was set back is as old as the source
+            last?.at = min(kept.t, clock.now)
+        }
         // the source is asked before no data rings; the time from this run's start on is the source's to answer
         let closed = before == nil ? nil : closed
         before = nil
         handle(.source(since: since, last: last, closed: closed))
+        return delivered
     }
 
     /// The source in use has answered with a reading or a sensor: what it says of its sensor is now's.
