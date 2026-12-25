@@ -1416,7 +1416,7 @@ class AppGraph(
         resetMonitoring()
     }
 
-    override val setup by lazy {
+    override val setup: SetupModule by lazy {
         SetupModule(
             context = app,
             setupStore = data.typedStore("setup", SetupRecord.serializer(), SetupRecord(), whenCorrupt = SetupRecord()),
