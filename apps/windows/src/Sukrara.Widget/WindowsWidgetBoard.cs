@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Globalization;
 using Microsoft.Windows.Widgets.Providers;
 using Sukrara.App;
 using Sukrara.Core;
@@ -39,7 +40,13 @@ sealed class WidgetProvider(WidgetsOnBoard widgets) : IWidgetProvider
     public void OnWidgetContextChanged(WidgetContextChangedArgs changed) =>
         Take("OnWidgetContextChanged", () => Placed(changed.WidgetContext));
 
-    public void Activate(WidgetContext widget) => Take("Activate", () => Placed(widget, active: true));
+    public void Activate(WidgetContext widget) => Take("Activate", () =>
+    {
+        // this program lives for days, and .NET keeps what it read: a time in the zone the PC travelled from is a wrong age
+        CultureInfo.CurrentCulture.ClearCachedData();
+        TimeZoneInfo.ClearCachedData();
+        Placed(widget, active: true);
+    });
 
     public void Deactivate(string id) => Take("Deactivate", () => widgets.Deactivated(id));
 

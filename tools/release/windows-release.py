@@ -9,6 +9,9 @@
     python tools/release/windows-release.py build --dry-run        the first step from any tree, to try it: nothing in
                                                                    it can be released
 
+    python tools/release/windows-release.py package --dry-run      on Windows: the Microsoft Store's version, a .msix a
+                                                                   processor, unsigned. Only to look at yet (STORE_WAITS)
+
 `build` refuses a tree that isn't its release commit (what tools/release/build-info.sh asks of the other apps), builds
 Sukrara for x64 and arm64 as a release, looks at every file for what must not be in one (debug symbols, made-up data,
 another processor's or version's programs), packs each with Velopack's vpk (pinned in apps/windows/.config, the same
@@ -39,6 +42,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import urllib.parse
 import zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -192,10 +196,12 @@ def file_version(data):
     return "%d.%d.%d" % (high >> 16, high & 0xFFFF, low >> 16)
 
 
-def file_problems(files, arch, version, debug, logic_arch=None):
+def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAMS):
     """What is wrong in a build's files ({path in it: bytes}). `logic_arch`: the processor of what is in logic/."""
     out = []
-    for name in PROGRAMS:
+    if programs == PROGRAMS:  # the website's version: nothing of the package's
+        out += ["%s is the package's" % n for n in sorted(files) if "Widget" in n]
+    for name in programs:
         if name not in files:
             out.append("%s is missing" % name)
         elif file_version(files[name]) != version:
@@ -529,6 +535,105 @@ def write(path, text):
         f.write(text)
 
 
+# MARK: the Microsoft Store's package
+
+MANIFEST = WINDOWS + "package/Package.appxmanifest"
+STORE_PROGRAMS = PROGRAMS + ("Sukrara.Widget.exe",)
+# The person's own app has these from the registry, which a package writes only for itself (docs/66 › The package). Until each is
+# written for a package too, none may reach anyone: it would alert nobody and look as if it did.
+STORE_WAITS = (
+    "alerts: a package's notifications go through its manifest (toastNotificationActivation), and the app registers them itself",
+    "Start with Windows: a package has a startup task, and the switch writes the registry's Run key",
+    "what an update by the Store does to a Sukrara that watches: nobody knows, and there is no notice before it",
+)
+
+
+def manifest_problems(manifest, version, arch):
+    """What is wrong in what the package says of itself (its AppxManifest.xml, as text)."""
+    out = []
+    identity = re.search(r"<Identity ([^>]*)>", manifest)
+    says = dict(re.findall(r'(\w+)="([^"]*)"', identity.group(1))) if identity else {}
+    if "NotInTheStoreYet" in says.get("Name", "NotInTheStoreYet") + says.get("Publisher", "NotInTheStoreYet"):
+        out.append("it has no name of the Store's yet: the owner's account gives it (%s)" % MANIFEST)
+    # the Store keeps the fourth number for itself
+    for name, want in (("Version", version + ".0"), ("ProcessorArchitecture", arch)):
+        if says.get(name) != want:
+            out.append("it says %s = %s, not %s" % (name, says.get(name), want))
+    return out
+
+
+def tool(assets, package, name):
+    """A program of a build package, as NuGet has it here."""
+    where = next((v["path"] for k, v in assets["libraries"].items() if k.lower().startswith(package + "/")), None)
+    for home in assets["packageFolders"] if where else ():
+        for folder, _, names in os.walk(os.path.join(home, where, "bin")):
+            if name in names and os.path.basename(folder) == "x64":
+                return os.path.join(folder, name)
+    raise Refused("no %s in %s: the build brings it" % (name, package))
+
+
+def package(root, out, dry_run, logic=()):
+    """The Store's version, once a processor: built with its manifest and the widgets' program, then packed again with the
+    logic and the others' licences. Installs, registers and signs nothing; the Store signs what the owner uploads."""
+    if os.name != "nt":
+        raise Refused("the package is made on Windows only")
+    app, version = windows_app(root), read(root, WINDOWS + "VERSION").strip()
+    problems = release_problems(root, app) + ["waits for %s" % w for w in STORE_WAITS]
+    for p in problems:
+        print("%s: %s" % ("a release would be refused" if dry_run else "refusing", p), flush=True)
+    if problems and not dry_run:
+        raise Refused("the Store's version can't be released yet")
+    out = os.path.abspath(out or os.path.join(root, WINDOWS, "artifacts", "store", version))
+    if os.path.isdir(out) and os.listdir(out):
+        raise Refused("%s isn't empty (delete it)" % out)
+    windows, net = os.path.join(root, WINDOWS), dotnet()
+    env = dict(os.environ, DOTNET_ROOT=os.path.dirname(os.path.realpath(net)), DOTNET_NOLOGO="1",
+               DOTNET_CLI_TELEMETRY_OPTOUT="1")
+    halves = logics(logic, os.path.join(out, "work", "logic"), git(root, "rev-parse", "HEAD")[1], page_version(root), dry_run)
+    for arch, (platform, _) in ARCHS.items():
+        work = os.path.join(out, "work", arch)
+        made, layout = os.path.join(work, "build"), os.path.join(work, "app")
+        says = [] if dry_run else ["-p:SukraraBuild=release"]
+        run([net, "build", "src/Sukrara/Sukrara.csproj", "-c", "Release", "-v", "q", "-p:Platform=" + platform,
+             "-p:ArtifactsPath=" + made, "-p:SukraraPackaged=true"] + says, windows, env)
+        packed = [os.path.join(d, n) for d, _, ns in os.walk(os.path.join(made, "package")) for n in ns if n.endswith(".msix")]
+        if len(packed) != 1:
+            raise Refused("the build left %d packages" % len(packed))
+        unpack(packed[0], layout)
+        write_notices(made, layout, "win-" + arch)
+        half = halves.get(arch)
+        if half:
+            shutil.copytree(half[0], os.path.join(layout, LOGIC))
+        built = folder_files(layout)
+        bad = file_problems(built, arch, version, debug_types(root), half and half[1].get("processor"), STORE_PROGRAMS)
+        named = manifest_problems(built["AppxManifest.xml"].decode("utf-8-sig"), version, arch)
+        for p in named if dry_run else ():
+            print("a release would be refused: %s" % p, flush=True)
+        stop("the %s package" % arch, bad + ([] if dry_run else named))
+        with open(os.path.join(made, "obj", "Sukrara", "project.assets.json"), encoding="utf-8") as f:
+            makeappx = tool(json.load(f), "microsoft.windows.sdk.buildtools", "makeappx.exe")
+        # it reads the manifest as Windows does, and refuses one that Windows wouldn't take
+        done = os.path.join(out, "Sukrara-%s-%s.msix" % (version, arch))
+        p = subprocess.run([makeappx, "pack", "/o", "/d", layout, "/p", done], capture_output=True, text=True, errors="replace")
+        if p.returncode != 0:
+            raise Refused("makeappx: %s" % " ".join(l for l in p.stdout.splitlines() if "rror" in l))
+        print("%s: %d files, %.0f MB, unsigned" % (done, len(built), os.path.getsize(done) / 1e6), flush=True)
+    shutil.rmtree(os.path.join(out, "work"))
+
+
+def unpack(path, folder):
+    """A package's files as they are installed, without what packing adds."""
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            to = urllib.parse.unquote(name)
+            if to in ("AppxBlockMap.xml", "AppxSignature.p7x", "[Content_Types].xml") or to.endswith("/"):
+                continue
+            where = os.path.join(folder, *to.split("/"))
+            os.makedirs(os.path.dirname(where), exist_ok=True)
+            with open(where, "wb") as f:
+                f.write(z.read(name))
+
+
 # MARK: sign
 
 def signed(key, data, signature):
@@ -694,6 +799,10 @@ def main(argv):
     b.add_argument("--logic", action="append", default=[], metavar="ZIP",
                    help="the other half of the app (docs/67), built on GitHub from the same commit; once a processor")
     b.add_argument("--dry-run", action="store_true", help="from any tree, to try it; nothing in it can be released")
+    m = steps.add_parser("package", help="on Windows: the Microsoft Store's version, unsigned")
+    m.add_argument("--out", help="an empty folder (default: apps/windows/artifacts/store/<version>)")
+    m.add_argument("--logic", action="append", default=[], metavar="ZIP", help="as for `build`")
+    m.add_argument("--dry-run", action="store_true", help="from any tree, to look at it; nothing in it can be released")
     s = steps.add_parser("sign", help="on the Mac with the key: sign and write the feed")
     s.add_argument("folder", help="what `build` left")
     s.add_argument("--key-file", help="Sparkle's private key file, outside the repository (default: the keychain)")
@@ -702,6 +811,8 @@ def main(argv):
     try:
         if a.step == "build":
             build(ROOT, a.out, a.dry_run, a.logic)
+        elif a.step == "package":
+            package(ROOT, a.out, a.dry_run, a.logic)
         else:
             sign(ROOT, a.folder, a.key_file, a.feed)
     except (Refused, ValueError) as e:

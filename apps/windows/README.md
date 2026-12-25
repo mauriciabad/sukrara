@@ -22,6 +22,8 @@ timeline. What is still missing: [`PARITY.md`](PARITY.md).
 | `src/Sukrara.App` | the app without its windows: launch gate, model, tray icon, alerts' delivery, what every page and setting says and does | `SukraraApp` |
 | `src/Sukrara` | `Sukrara.exe`: the windows (WinUI 3) | `SukraraApp`, `Sukrara` |
 | `src/Sukrara.Restart` | `Sukrara.Restart.exe`: opens the app again after a crash | `SukraraRestart` |
+| `src/Sukrara.Widget` | `Sukrara.Widget.exe`: Windows' Widgets board, in the Store's package only; what it shows is in `Sukrara.App/Widget` | `SukraraWidget` |
+| `package` | the Microsoft Store's version: manifest, texts, build ([docs/66](../../docs/66-windows-distribution.md#the-package-and-the-widgets-board)) | `SukraraAppStore` |
 | `tests/Sukrara.Testing` | the contracts locator, fixtures and fakes | `SukraraTesting` |
 | `tests/Sukrara.LogicStandIn` | a program that stands in for the logic: it plays a script, or runs the C# alert rules over the timelines | |
 

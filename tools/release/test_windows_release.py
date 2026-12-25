@@ -60,6 +60,22 @@ class Checks(unittest.TestCase):
                          ["Sukrara.exe is version 0.1.0, not 0.2.0"])
         self.assertEqual(self.problems(a_build(**{"Sukrara.Restart.exe": None})), ["Sukrara.Restart.exe is missing"])
 
+    def test_the_websites_version_has_no_widgets(self):
+        extra = {"Sukrara.Widget.exe": program()}
+        self.assertEqual(self.problems(a_build(**extra)), ["Sukrara.Widget.exe is the package's"])
+        store = lambda files: wr.file_problems(files, "x64", "0.2.0", {"FixtureModel"}, programs=wr.STORE_PROGRAMS)
+        self.assertEqual(store(a_build(**extra)), [])
+        self.assertEqual(store(a_build()), ["Sukrara.Widget.exe is missing"])
+
+    def test_a_package_says_what_it_is(self):
+        manifest = wr.read(wr.ROOT, wr.MANIFEST)
+        # the repository's own has no name of the Store's, and gets its version from the build
+        self.assertEqual(len(wr.manifest_problems(manifest, "0.2.0", "x64")), 3)
+        said = '<Identity Name="12345MauriciAbad.Sukrara" Publisher="CN=A" Version="0.2.0.0" ProcessorArchitecture="arm64" />'
+        self.assertEqual(wr.manifest_problems(said, "0.2.0", "arm64"), [])
+        self.assertEqual(wr.manifest_problems(said, "0.2.0", "x64"), ["it says ProcessorArchitecture = arm64, not x64"])
+        self.assertEqual(len(wr.manifest_problems("", "0.2.0", "x64")), 3)
+
     def test_the_debug_types_come_from_the_sources(self):
         types = wr.debug_types(wr.ROOT)
         self.assertTrue({"FixtureModel", "SyntheticPump"} <= types, types)

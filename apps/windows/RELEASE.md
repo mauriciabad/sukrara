@@ -15,8 +15,8 @@ every source the Mac reads, and be woken by it.
 
 ## 1. It does what the Mac does
 
-- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 328 have one, 59 wait: 40 are the sources' and
-      the follower's (the logic's Kotlin has them, or gets them), 12 are development builds and pictures for tests, 7 the widgets.
+- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 293 have one (20 of them not whole), 51 wait: 39 are the sources' and
+      the follower's (the logic's Kotlin has them, or gets them), 12 are development builds and pictures for tests.
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
@@ -29,8 +29,9 @@ every source the Mac reads, and be woken by it.
   - [ ] Following a phone nearby, over Bluetooth
   - [ ] Juggluco on the home network
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. *Owner.*
-- [ ] **Widgets**: Windows' Widgets board takes them only from a signed package, which the Microsoft Store gives for free. *Owner opens the
-      [Store account](../../docs/66-windows-distribution.md#for-the-owner), W writes them.*
+- [ ] **Widgets**: written and tested over a made-up board; Windows' own takes them only from a signed package, which the Microsoft Store gives
+      for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner); W then writes [what else a package
+      needs](../../docs/66-windows-distribution.md#the-package-and-the-widgets-board), its alerts first, and tries it.*
 
 ## 2. Its alerts can be trusted
 

@@ -180,7 +180,8 @@ General, and in the right-click menu.
 - **First run:** the Mac's steps in the Mac's order (Welcome, the phone question, Source, Follow or connect, Alerts,
   Notifications, start with Windows, Done), plus *Where do you want to see your glucose?* after Alerts. *Skip* and *Finish setup*
   in the panel as on the Mac.
-- **Widgets board (later):** the counterpart of the Mac's three widgets. It needs Windows 11 and an
+- **Widgets board:** the Mac's three widgets, written and waiting for a package to be seen in
+  ([docs/66](66-windows-distribution.md#the-package-and-the-widgets-board)). It needs Windows 11 and an
   [app installed as a package](https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widget-providers), and the
   frame is Windows', with our overview as a picture in it. Less urgent than on the Mac: the board has to be opened to be seen.
 
@@ -212,7 +213,7 @@ General, and in the right-click menu.
 | Read glucose aloud, ⌃⇧⌘G | Ctrl+Alt+Shift+G; with Narrator on, Narrator says it |
 | Open at login | *Start with Windows*; turned off in Windows' own list, the row says so and opens it |
 | Comes back by itself after a crash | The same helper: [Windows' own restart](https://learn.microsoft.com/en-us/windows/win32/recovery/registering-for-application-restart) asks the person first |
-| Desktop and Notification Center widgets | Widgets board, later |
+| Desktop and Notification Center widgets | [Widgets board](FEATURES.md#widgets-board-windows), in the Store's version |
 | VoiceOver, Increase Contrast, Reduce Motion | Narrator, contrast themes, *Animation effects* off |
 | Haptics on the trackpad | None planned: the motion alone says it |
 | Dock icon while a window is open | The taskbar button, with *Add treatment*, *Treatments*, *Report* and *Settings* on its right-click |

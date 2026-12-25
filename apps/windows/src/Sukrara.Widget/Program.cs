@@ -57,7 +57,7 @@ static class Program
         {
             // Windows starts this program a moment before it says which widget is new
             do Thread.Sleep(TimeSpan.FromMinutes(1));
-            while (!widgets.Empty);
+            while (!widgets.Empty && !running.IsCompleted);
         }
         stop.Cancel();
         running.Wait();

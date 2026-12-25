@@ -14,7 +14,7 @@
     <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <!-- the package brings the Windows App SDK and says where its classes are: nothing to start here -->
+    <!-- the build writes into the program where the Windows App SDK's classes are (beside it): nothing to start for them -->
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
