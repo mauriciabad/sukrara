@@ -444,11 +444,11 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   Mute / Remind less, Mute all; format `v` 1) is stored apart from the settings (SPEC §3 JSON under the schema key
   `alerts`); an unreadable or other-version snapshot starts fresh (alerts on, nothing muted), Mutes longer than the
   longest choice are cut to it; a clock set back never stalls the repeats.
-- **Sukrara back after a while** (#406, Android + Mac + iPhone; a crash, an update, a phone restarted; SPEC §1 "After a start of the app",
+- **Sukrara back after a while** (#406, Android + Mac + iPhone + Windows; a crash, an update, a phone restarted; SPEC §1 "After a start of the app",
   scenarios `absence.txt`). A level or fast change that was up is up again without sound as long as it would have stayed with Sukrara
   running, also with repeats off: while the last glucose is at most 15 min old. *No data* is, when Sukrara was gone for less than its
   repeat (5 min with repeats off); gone for longer it rings once more if there is still nothing, as readings may have come and stopped
-  again meanwhile (a Mac and an iPhone ask their source first and ring two minutes later). One that is over by then goes, here and at
+  again meanwhile (a Mac, a PC and an iPhone ask their source first and ring two minutes later). One that is over by then goes, here and at
   the followers with *Their settings*; before, it stayed on screen with its old number, also with the glucose back in range. A
   follower's *no response* waits anew for a very low that goes on. A *Mute all*, or one side's *Mute*, that ended meanwhile has ended:
   what it held back rings once, with the first glucose of at most 15 min that says it lasts (Android goes by the last one from before if
