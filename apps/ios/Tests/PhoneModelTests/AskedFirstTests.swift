@@ -315,6 +315,88 @@ struct AskedFirstTests {
         #expect(!draft.rules[kind].alarm && draft.rules.night[kind].alarm)
     }
 
+    // MARK: what a page took when it opened
+
+    /// This iPhone, with its own settings as they come, asked to follow Ana and has no answer yet.
+    private func asking() async -> (LiveWorld, AppModel) {
+        let world = LiveWorld()
+        let model = AppModel(logic: world.logic, phone: UnconnectedPhone())
+        await world.logic.settled()
+        world.logic.cameToFront()
+        await world.tell([
+            .source(SourceFacts(person: .theirs, kind: .sukrara)), .history(nil),
+            .link(LinkFacts(state: .requested(code: "4821"))),
+        ])
+        return (world, model)
+    }
+
+    /// She said yes, and her settings are here.
+    private func allowed(_ hers: AlertSettings) -> [SourceNews] {
+        [.history("Ana"), .link(LinkFacts(state: .following)), sent(hers)]
+    }
+
+    private func sent(_ hers: AlertSettings, _ time: Int = 1) -> SourceNews {
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: time, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+        return .wearer(snapshot)
+    }
+
+    /// *Should a low ring in silent mode too?* is answered with the followed person's night on: it rings at night as was chosen.
+    /// Also when the page opened before their settings came, and when it is come back to and answered again.
+    @Test(arguments: [false, true]) func theFirstStartSetsNoNight(opensBefore: Bool) async {
+        let (world, model) = await asking()
+        var hers = AlertSettings()
+        hers.turnNight(on: true)
+        func open() -> AlertsDraft {
+            var rules = model.alerts.rules
+            for kind in Quieter.kinds { rules[kind].alarm = true }
+            return AlertsDraft(model, from: rules)
+        }
+        let before = open()
+        await world.tell(allowed(hers))
+        let page = opensBefore ? before : open()
+        // Continue, Back, Continue
+        for _ in 0..<2 {
+            #expect(await model.set(alerts: page.answered(low: true)) == nil)
+            await world.logic.settled()
+            let night = model.alerts.rules.night
+            #expect(night.applies && night[.low].alarm && night[.noData].alarm && night[.veryLow].alarm)
+            #expect(model.alerts.nightGoesByDay)
+        }
+        #expect(LiveFiles(paths: SukraraPaths(home: world.home)).loadAlertSettings().night.set != true)
+        // an answer that is another one now
+        #expect(await model.set(alerts: page.answered(low: false)) == nil)
+        await world.logic.settled()
+        #expect(!model.alerts.rules[.low].alarm && !model.alerts.rules.night[.low].alarm)
+    }
+
+    /// The followed person's night changes while a question stands open here, or begins to be one: *yes* is about what was
+    /// asked, and sets no night on this iPhone.
+    @Test(arguments: [false, true]) func theirNightChangesUnderAQuestion(isOnBefore: Bool) async throws {
+        let (world, model) = await asking()
+        var hers = AlertSettings()
+        if isOnBefore { hers.turnNight(on: true) }
+        await world.tell(allowed(hers))
+        let draft = AlertsDraft(model)
+        func isKept() async -> Bool {
+            for _ in 0..<200 where draft.rules != model.alerts.rules { try? await Task.sleep(for: .milliseconds(5)) }
+            return draft.rules == model.alerts.rules
+        }
+        draft.rules[.low].alarm = true
+        #expect(await isKept())
+        draft.rules[.veryLow].alarm = false
+        let question = try #require(draft.asked)
+        hers.turnNight(on: true)
+        hers.night[.low].threshold = 65
+        await world.tell([sent(hers, 2)])
+        draft.goOn(question)
+        #expect(await isKept())
+        let rules = model.alerts.rules
+        #expect(!rules[.veryLow].alarm && !rules.night[.veryLow].alarm)
+        #expect(rules.night.applies && rules.night[.low].alarm && model.alerts.nightGoesByDay)
+    }
+
     // MARK: the page
 
     private func draft(_ rules: AlertSettings = loud) async -> (AppModel, AlertsDraft) {
@@ -386,6 +468,46 @@ struct AskedFirstTests {
         var wanted = Self.loud
         wanted.sounds.kinds["no_data"] = "none"
         #expect(await kept(model, wanted))
+    }
+
+    /// The wheel of the night's hours: what it passes on the way is nothing that was chosen. The question is about the time it was
+    /// closed at, beside the one before it was opened, and *Cancel* goes back there.
+    @Test func aWheelIsOneChange() async {
+        var rules = Self.atNight
+        rules.night[.noData].alarm = false
+        rules.night[.low].alarm = true
+        let (model, draft) = await draft(rules)
+        func turn(_ hour: Int) {
+            var new = draft.rules
+            new.night.from = hour * 60
+            draft.turn(to: new, by: .nightStart)
+            #expect(draft.rules.night.from == hour * 60, "it shows where the wheel is")
+        }
+        turn(23)
+        turn(21)
+        #expect(draft.asked == nil)
+        draft.closeWheel()
+        #expect(draft.asked?.by == .nightStart)
+        #expect(
+            draft.asked?.what.losses == [
+                Loss(kind: .noData, when: .hours(from: 21 * 60, to: 22 * 60), to: .notification)
+            ])
+        draft.cancel()
+        #expect(draft.rules == rules)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(model.alerts.rules == rules)
+        // nothing gets quieter: kept, once it is closed
+        turn(21)
+        turn(23)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(model.alerts.rules == rules)
+        draft.closeWheel()
+        rules.night.from = 23 * 60
+        #expect(draft.asked == nil)
+        #expect(await kept(model, rules))
+        // closed as it was opened
+        draft.closeWheel()
+        #expect(draft.asked == nil && draft.rules == rules)
     }
 
     /// The first start keeps nothing before *Continue*, and asks all the same.

@@ -88,8 +88,7 @@ private struct SilentLow: View {
 
     private func next() {
         guard let rings else { return }
-        var rules = draft.rules
-        rules[.low].alarm = rings
+        let rules = draft.answered(low: rings)
         work.run {
             await model.set(alerts: rules)
         } then: {

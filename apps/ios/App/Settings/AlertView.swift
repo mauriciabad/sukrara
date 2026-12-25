@@ -18,7 +18,7 @@ struct AlertView: View {
         // the switch and the level are the wearer's while their settings apply; how it sounds is this iPhone's, and so is
         // all of *No Readings*
         let theirs = Greyed.unless(
-            !model.alerts.mirroring || !AlertSettings.mirroredKinds.contains(kind),
+            !model.alerts.settingsFromThem || !AlertSettings.mirroredKinds.contains(kind),
             model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
         let nightOff = allOff ?? Greyed.unless(!isNight || draft.rules.night.on, "Needs Night Alerts on")

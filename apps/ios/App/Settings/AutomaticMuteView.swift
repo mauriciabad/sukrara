@@ -41,7 +41,7 @@ struct AutomaticMuteView: View {
     var body: some View {
         let rule = $draft.rules[dynamicMember: mute.rule]
         let theirs = Greyed.unless(
-            !model.alerts.mirroring,
+            !model.alerts.settingsFromThem,
             model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
         let why = Greyed.unless(draft.rules.on, "Needs Alerts on") ?? theirs
         Form {
