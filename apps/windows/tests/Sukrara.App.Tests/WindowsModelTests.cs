@@ -39,6 +39,31 @@ public class AppLinkTests
             TaskbarList.Entries.Select(e => AppLink.Of(e.Link)));
     }
 
+    /// <summary>Set once, not at every start: where Windows holds the files of these lists each try leaves a piece of one. A
+    /// try that failed is made again, and so is one for another place or version.</summary>
+    [Fact]
+    public void TheTaskbarsEntriesAreToldOnce()
+    {
+        var told = Path.Combine(Directory.CreateTempSubdirectory("sukrara-entries-").FullName, "taskbar-entries.txt");
+        try
+        {
+            var (tries, works) = (0, false);
+            bool Set()
+            {
+                tries++;
+                return works;
+            }
+            Assert.False(TaskbarList.SetOnce(@"C:\a\Sukrara.exe", told, Set));
+            works = true;
+            Assert.True(TaskbarList.SetOnce(@"C:\a\Sukrara.exe", told, Set));
+            Assert.True(TaskbarList.SetOnce(@"C:\a\Sukrara.exe", told, Set));
+            Assert.Equal(2, tries);
+            Assert.True(TaskbarList.SetOnce(@"C:\b\Sukrara.exe", told, Set));
+            Assert.Equal(3, tries);
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(told)!, recursive: true); }
+    }
+
     [Fact]
     public void EverythingElseOfOursIsAnInvite()
     {

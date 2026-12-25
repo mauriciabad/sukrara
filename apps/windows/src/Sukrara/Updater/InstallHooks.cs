@@ -17,7 +17,10 @@ static class InstallHooks
     public static int Run(IReadOnlyList<string> args)
     {
         if (args[0] == "--veloapp-uninstall")
-            Removed(new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices);
+            Removed(
+                new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices,
+                () => TaskbarList.Remove(TaskbarList.Told(SukraraPaths.User(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)))));
         return 0;
     }
 
@@ -26,7 +29,8 @@ static class InstallHooks
     /// <param name="links">No longer opens <c>sukrara:</c> links with this copy.</param>
     /// <param name="notices">Takes away what Sukrara left with Windows' notifications: its last word (<c>LastWord</c>), an
     /// update's notice, and what is in the list.</param>
-    internal static void Removed(LoginService login, BackLink link, Action links, Action notices)
+    /// <param name="taskbar">Takes the entries of the taskbar button away.</param>
+    internal static void Removed(LoginService login, BackLink link, Action links, Action notices, Action taskbar)
     {
         // another copy's start with Windows is another copy's
         Attempt("Sukrara still starts with Windows", () =>
@@ -36,6 +40,7 @@ static class InstallHooks
         Attempt("the button to go back stays", link.Remove);
         Attempt("sukrara: links still ask for Sukrara", links);
         Attempt("a notice of Sukrara's stays", notices);
+        Attempt("the taskbar button's entries stay", taskbar);
     }
 
     static void NoNotices()

@@ -111,7 +111,7 @@ public sealed partial class DesktopApp : Application
         app.DidFinishLaunching();
         windows.Welcome();
         foreach (var link in links.Launched()) windows.Coordinator.Open(link);
-        if (model.Plan.Services.Allows(Service.Links)) SetTaskbarList(queue, tries: 5);
+        if (model.Plan.Services.Allows(Service.Links)) SetTaskbarList(queue, tries: 3);
 #if DEBUG
         if (Environment.GetEnvironmentVariable("SUKRARA_OPEN") is { Length: > 0 } open) windows.Try(open);
 #endif
@@ -127,7 +127,7 @@ public sealed partial class DesktopApp : Application
     /// <summary>The taskbar button's own entries; once more a little later while Windows doesn't take them.</summary>
     void SetTaskbarList(DispatcherQueue queue, int tries)
     {
-        if (TaskbarList.Set(Environment.ProcessPath!) || tries == 1) return;
+        if (TaskbarList.SetOnce(Environment.ProcessPath!, TaskbarList.Told(app.Model.Plan.Data.Paths)) || tries == 1) return;
         var again = queue.CreateTimer();
         (again.Interval, again.IsRepeating) = (TimeSpan.FromSeconds(20), false);
         again.Tick += (_, _) => SetTaskbarList(queue, tries - 1);

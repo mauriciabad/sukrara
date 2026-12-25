@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Runtime.InteropServices;
+using System.Text;
 using Sukrara.Core;
 
 namespace Sukrara.App;
@@ -22,6 +23,33 @@ static class TaskbarList
         (L10n.T("Settings"), SukraraIDs.Link.Settings),
     ];
 
+    /// <summary>Whether Windows has them, told once for each version, language and place: on some PCs something holds the files of
+    /// these lists, for every program, and each try leaves a piece of one behind.</summary>
+    /// <param name="told">The file that remembers it.</param>
+    public static bool SetOnce(string program, string told) => SetOnce(program, told, () => Set(program));
+
+    internal static bool SetOnce(string program, string told, Func<bool> set)
+    {
+        var what = Encoding.UTF8.GetBytes(string.Join(
+            "\n", [$"{typeof(TaskbarList).Assembly.GetName().Version}", program, .. Entries.Select(e => e.Title)]));
+        if (StoreFiles.ReadIfPossible(told) is { } was && was.AsSpan().SequenceEqual(what)) return true;
+        if (!set()) return false;
+        StoreFiles.Attempt("the taskbar button's list will be set again", () => StoreFiles.Write(what, told));
+        return true;
+    }
+
+    /// <summary>Takes them away, for good: Sukrara is being removed.</summary>
+    public static void Remove(string told, string app = SukraraIDs.AppID)
+    {
+        StoreFiles.Remove(told);
+        var list = (ICustomDestinationList)new DestinationList();
+        try { list.DeleteList(app); }
+        finally { Marshal.FinalReleaseComObject(list); }
+    }
+
+    /// <summary>What remembers it, in the person's folder.</summary>
+    public static string Told(SukraraPaths paths) => Path.Combine(paths.Data, "taskbar-entries.txt");
+
     /// <summary>Tells Windows. Without the list everything is still in the window and the icon's menu, so an error is only
     /// logged.</summary>
     /// <param name="program">What an entry starts.</param>
@@ -29,9 +57,10 @@ static class TaskbarList
     /// <returns>False = it isn't there: Windows holds its file for a moment right after an install.</returns>
     public static bool Set(string program, string app = SukraraIDs.AppID)
     {
+        ICustomDestinationList? list = null;
         try
         {
-            var list = (ICustomDestinationList)new DestinationList();
+            list = (ICustomDestinationList)new DestinationList();
             list.SetAppID(app);
             var kinds = typeof(IObjectArray).GUID;
             list.BeginList(out _, kinds, out _);
@@ -47,6 +76,8 @@ static class TaskbarList
             log.Error("the taskbar button's list wasn't set", e);
             return false;
         }
+        // one that failed keeps the file for itself until it is let go, and no later try would get it
+        finally { if (list != null) Marshal.FinalReleaseComObject(list); }
     }
 
     static IShellLinkW Entry(string program, string title, string link)
@@ -90,6 +121,8 @@ static class TaskbarList
         void AppendKnownCategory(int category);
         void AddUserTasks(IObjectArray tasks);
         void CommitList();
+        void GetRemovedDestinations(in Guid kind, [MarshalAs(UnmanagedType.IUnknown)] out object removed);
+        void DeleteList([MarshalAs(UnmanagedType.LPWStr)] string id);
     }
 
     [ComImport, Guid("92CA9DCD-5622-4bba-A805-5E9F541BD8C9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

@@ -22,7 +22,8 @@ every source the Mac reads, and be woken by it.
       `website/src/lib/windows.ts`:
   - [ ] LibreLinkUp: walked whole on 2026-12-25 over 0272c5ab6; left is the Source page's map and name, which come with the state `flow`
   - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
-        their alerts mirrored here, a mute there, their phone gone silent, and `flow`
+        only `flow`: their alert rang here and ended with
+        their phone's, a mute here stayed here, their phone gone silent rang *No data* after 20 min
   - [ ] Nightscout
   - [ ] Dexcom Share
   - [ ] MiniMed CareLink, with its pump
@@ -58,6 +59,9 @@ every source the Mac reads, and be woken by it.
 - [ ] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
       file or exported settings; uninstalling leaves the history only if the person wants it kept. *W, L for the logic's half.*
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
+      Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
+      file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
+      (the website says where). Left: with the logic in it, *Start with Windows*, an invite link, the warning on a downloaded file.
 - [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
 - [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
