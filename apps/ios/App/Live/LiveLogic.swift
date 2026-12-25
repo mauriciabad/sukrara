@@ -257,8 +257,13 @@ final class LiveLogic: Logic {
         await keepLog { $0.readsSince = begun }
         // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
         // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
-        // (one past its end before that: No data would show for a moment)
-        if sensor?.isOver(at: now) == true { tellSensor() }
+        // (one past its end before that: No data would show for a moment. Not once a reading came more than a day past it: that
+        // end is disproved, SPEC §1, and a No data that rings stays)
+        if let sensor, sensor.isOver(at: now),
+            readings.newest.map({ $0.t.timeIntervalSince1970 <= sensor.end + 86_400 }) ?? true
+        {
+            tellSensor()
+        }
         alerts.sourceStarted(id)
         applyPerson()
         applyLog()
@@ -388,6 +393,8 @@ final class LiveLogic: Logic {
     /// *Sensor ended* is for who doesn't read the sensor (SPEC §10): never on the iPhone that does.
     private func applySensorEnd() {
         guard history != nil, state.source.kind != .sensor else { return }
+        // their night isn't known yet: one that is held until the morning would ring at every start
+        if state.source.isLinked, wearer == nil, own.source == .wearer { return }
         var known = sensor
         if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
         let said: Int64? =
