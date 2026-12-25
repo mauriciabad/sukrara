@@ -97,12 +97,8 @@ final class WindowCoordinator {
         leave.left = { [weak setup] picked, origin in if origin == .setup { setup?.leftLink(picked) } }
         adapter?.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
         connectSources()
-        adapter?.willJoin = { [weak settings] in
-            guard let settings else { return false }
-            if settings.asksBeside { return true }
-            if settings.source.running?.kind != .sukrara { settings.source.choose(.sukrara) }
-            return false
-        }
+        adapter?.willJoin = { [weak settings] in settings?.beginFollow() ?? false }
+        follow.sourceReads = { [weak settings] in settings?.asksBeside ?? true }
         model.onFollowAllowed = { [weak settings] in settings?.followAllowed() }
     }
 

@@ -44,9 +44,14 @@ enum AskedFollow {
         }
     }
 
-    /// That the source in use goes on, whatever the answer.
-    static func note(_ answer: LinkRules.Answer) -> String {
-        answer.open
+    /// That the source in use goes on, whatever the answer; never where it has nothing left to read (`reads`).
+    static func note(_ answer: LinkRules.Answer, reads: Bool) -> String {
+        guard reads else {
+            return answer.open
+                ? L10n.t("Nothing is read here until they allow you: no glucose and no alerts.")
+                : L10n.t("Nothing is read here now: no glucose and no alerts.")
+        }
+        return answer.open
             ? L10n.t("Nothing changes until they allow you: your source goes on, with its alerts.")
             : L10n.t("Nothing changed: your source goes on, with its alerts.")
     }
@@ -73,7 +78,7 @@ struct AskedFollowRows: View {
                     Button(L10n.t("Not Now")) { Task { await follow.cancelRequest() } }
                 }
             }
-            Text(AskedFollow.note(answer))
+            Text(AskedFollow.note(answer, reads: follow.sourceReads()))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -93,7 +98,7 @@ struct AskedFollowNote: View {
                     AskedFollow.text(answer, name: follow.askedName), systemImage: answer.open ? "clock" : "info.circle"
                 )
                 .fixedSize(horizontal: false, vertical: true)
-                Text(AskedFollow.note(answer))
+                Text(AskedFollow.note(answer, reads: follow.sourceReads()))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {

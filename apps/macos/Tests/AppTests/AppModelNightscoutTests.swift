@@ -406,6 +406,25 @@ import Testing
         #expect(!setup.asksToFollow)
     }
 
+    /// #392: *Follow* chose another Sukrara at once, whatever read here. It waits beside a source that reads; with none, the link
+    /// is the source. While it waits, nothing says that the source goes on where it has nothing left to read.
+    @Test func followingWaitsBesideASourceThatReads() {
+        let follow = FollowModel(status: .notFollowing, actions: nil)
+        let settings = SettingsModel(store: scratchStore(), follow: follow, version: "t")
+        settings.source.choose(SourceSpec(kind: .nightscout))
+        settings.store.set("https://site.example.org", for: MacSettings.nightscoutURL)
+        #expect(settings.beginFollow())
+        #expect(settings.source.stored == SourceSpec(kind: .nightscout))
+        for answer in [LinkRules.Answer.none, .compare, .declined, .expired] {
+            let reads = AskedFollow.note(answer, reads: true)
+            let nothing = AskedFollow.note(answer, reads: false)
+            #expect(reads.contains("your source goes on") && !nothing.contains("source"))
+        }
+        settings.store.set("", for: MacSettings.nightscoutURL)
+        #expect(!settings.beginFollow())
+        #expect(settings.source.stored == .sukrara)
+    }
+
     /// The request as Settings › Source and the panel show it: whose turn it is, and why it ended.
     @Test func aRequestBesideASourceSaysWhoseTurnItIs() {
         let follow = FollowModel(status: .waiting(wearer: "Ana", pairing: nil), actions: nil)

@@ -103,6 +103,8 @@ public enum FollowerJoinError: Error, Equatable, Sendable {
     case cancelled
     /// The follower key couldn't be stored in the Keychain.
     case keychain
+    /// The Keychain refuses to say whom this Mac follows, or asked to follow: nothing is asked over it (`checkJoin`).
+    case keychainLocked
     /// This Mac's follower key couldn't be made.
     case keyFailed
 }

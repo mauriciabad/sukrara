@@ -252,6 +252,38 @@ actor LinkLeftovers: FollowerService {
         #expect(!askedEnded)
     }
 
+    /// #392: a Mac that starts while the Keychain is still locked can't say whom it asked to follow: the request was left, and a
+    /// live follow taken for one that ended. Nothing is asked or left before it is read.
+    @MainActor @Test func nothingIsLeftWhileTheKeyCantBeRead() async throws {
+        var locked = FollowerSnapshot.empty
+        locked.link = .broken(.keyUnreadable)
+        locked.keychainUnreadable = true
+        let follower = LinkLeftovers(locked)
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, follower: follower)
+        model.sourceKind = .libreLinkUp
+        var asked = 0
+        model.onFollowBehind = { _ in asked += 1 }
+        model.apply(locked)
+        #expect(model.linkState == .none, "another source is picked as if nobody were followed")
+        var waiting = ana()
+        waiting.beside = true
+        waiting.link = .requested(code: "0420", wearer: "Ana", pairing: nil)
+        model.apply(waiting)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(asked == 0)
+        #expect(await follower.left.isEmpty)
+        // read, and it is a live follow after all: asked now
+        model.apply(locked)
+        model.apply(ana())
+        #expect(asked == 1)
+        #expect(await follower.left.isEmpty)
+        // the link itself: no follow that ended
+        model.sourceKind = .sukrara
+        model.apply(locked)
+        #expect(model.linkState == .active)
+    }
+
     /// Appendix G finding 12: *Also saved on this Mac* lists what isn't in use (another source's site and secret, a kept
     /// history), never the source in use, and each removal does only its own part.
     @MainActor @Test func alsoSavedListsWhatIsNotInUseAndRemovesIt() async throws {

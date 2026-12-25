@@ -2131,6 +2131,54 @@
         }
       }
     },
+    "This Mac can't read yet from the Keychain whom it follows. Sukrara keeps trying: try again in a moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac can't read yet from the Keychain whom it follows. Sukrara keeps trying: try again in a moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac aún no puede leer del Llavero a quién sigue. Sukrara sigue intentándolo: prueba de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Nothing is read here until they allow you: no glucose and no alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is read here until they allow you: no glucose and no alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que te den acceso aquí no se lee nada: ni glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "Nothing is read here now: no glucose and no alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is read here now: no glucose and no alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora aquí no se lee nada: ni glucosa ni alertas."
+          }
+        }
+      }
+    },
     "Can't read the key to follow them from the Keychain" : {
       "localizations" : {
         "en" : {

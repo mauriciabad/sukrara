@@ -10,6 +10,8 @@ import SukraraShare
 public enum FollowFailure: Error, Equatable, Sendable {
     // an invite another device already used isn't known before the request: it arrives as the link's `inviteUsed`
     case invalidLink, notFound, expired, offline, fingerprintMismatch, alreadyFollowing, keychain, noQRCode
+    /// The Keychain refuses to say whom this Mac follows (or asked to): nothing is asked over it.
+    case keychainLocked
     /// A nearby join the person ended because the two devices showed different pairing codes.
     case codesDiffered
     /// The invite is of a newer version (docs/48 "When versions differ"): this Mac updates (*Update…*).
@@ -48,6 +50,10 @@ public enum FollowFailure: Error, Equatable, Sendable {
                 "This Mac already follows someone. Stop following in Settings › Following first, then open the link again."
             )
         case .keychain: L10n.t("Sukrara couldn't save the follow key in the Keychain. Try again.")
+        case .keychainLocked:
+            L10n.t(
+                "This Mac can't read yet from the Keychain whom it follows. Sukrara keeps trying: try again in a moment."
+            )
         case .noQRCode: L10n.t("No Sukrara invite QR code found in that image.")
         case .codesDiffered:
             L10n.t("The codes didn't match, so nothing was shared. Try again next to their phone.")
@@ -174,6 +180,8 @@ public final class FollowModel {
     public var untoldLeave: String?
     /// The follow was asked for beside the source in use, which goes on until they allow it (#392).
     public var beside = false
+    /// Whether that source still has something to read (signed out, its address forgotten: nothing comes and nothing rings).
+    @ObservationIgnored var sourceReads: () -> Bool = { true }
     /// The request beside the source in use, while it waits or until its end was closed; nil = none to show.
     var asked: LinkRules.Answer? {
         let answer = status.answer

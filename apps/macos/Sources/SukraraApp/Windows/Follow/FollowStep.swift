@@ -89,7 +89,7 @@ struct FollowStep: View {
         } else if case .waiting(let wearer, nil) = follow.status {
             WaitingForWearer(follow: follow, wearer: wearer ?? L10n.t("this person"))
             if let asked = follow.asked {
-                Text(AskedFollow.note(asked))
+                Text(AskedFollow.note(asked, reads: follow.sourceReads()))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

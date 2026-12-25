@@ -133,6 +133,9 @@ public struct FollowerSession: Sendable {
         return true
     }
 
+    /// No answer yet, or none in time: one can still come.
+    var waits: Bool { state.status == .new || state.status == .requested || state.status == .inviteExpired }
+
     /// The link is this Mac's source now: the request waits beside nothing any more.
     public mutating func taken() { state.beside = nil }
 
@@ -150,7 +153,7 @@ public struct FollowerSession: Sendable {
     // MARK: - outgoing
 
     /// The access request (gift wrap to the identity, 7 d). Status → `requested`. Sending it again is allowed (a
-    /// retry while still waiting).
+    /// retry while still waiting, or after the invite's end: a wearer who allowed it in time answers with the key).
     public mutating func requestAccess(now: Int) throws(CryptoError) -> SignedEvent {
         let wrap = try messages.toOwner(
             FollowerMessages.requestBody(token: state.token, profile: state.me, nonce: state.pair?.nonce),
@@ -180,10 +183,13 @@ public struct FollowerSession: Sendable {
     }
 
     /// A history request for the hours from `since` (PROTOCOL-v2 "Missing history"; the caller throttles).
-    /// The `leave` *Stop following* sends while the wearer knows this key (approved, or its request waits), sealed by
-    /// the follower key before it goes (PROTOCOL-v2 "Leave"); nil for a follow that ended (the wearer knows already).
+    /// The `leave` *Stop following* sends while the wearer may know this key (approved, its request waits, or it ended here
+    /// unanswered: they may have allowed it in time and this Mac never heard), sealed by the follower key before it goes
+    /// (PROTOCOL-v2 "Leave"); nil for a follow that they ended (they know already).
     public func leave(now: Int) throws(CryptoError) -> SignedEvent? {
-        guard state.status == .requested || state.status == .active else { return nil }
+        guard state.status == .requested || state.status == .active || state.status == .inviteExpired else {
+            return nil
+        }
         return try messages.toOwner(
             FollowerMessages.leaveBody(), identity: state.identity, ttl: Wire.ttlLeave, now: now)
     }
@@ -203,7 +209,9 @@ public struct FollowerSession: Sendable {
 
     /// The REQ filters by subscription id. `newestStored` = newest reading already stored (sizes the backfill).
     public func filters(now: Int, newestStored: Int?) -> [String: RelayFilter] {
-        var out = ["inbox": RelayFilter(kinds: [Wire.kindWrap], p: [followerPublic], since: now - 3 * 86_400)]
+        // an answer counts whenever it is heard: from when this was asked, however long ago (a wrap's time is up to 2 days back)
+        let asked = state.status == .active ? now : min(now, state.requestedAt ?? now)
+        var out = ["inbox": RelayFilter(kinds: [Wire.kindWrap], p: [followerPublic], since: asked - 3 * 86_400)]
         guard let sid = state.sid, state.status == .active else { return out }
         out["roster"] = RelayFilter(kinds: [Wire.kindData], authors: [state.identity], d: [Wire.rosterD(sid: sid)])
         guard !state.devices.isEmpty else { return out }

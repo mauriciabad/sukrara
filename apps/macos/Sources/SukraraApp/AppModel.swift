@@ -1181,6 +1181,10 @@ public final class AppModel {
     /// One follower snapshot: the link, readings, sensor and treatments, and whether the wearer's alerts are mirrored.
     func apply(_ snapshot: FollowerSnapshot) {
         let wasMonitoring = monitoring
+        // a request sets the history of the follow before it aside, and an allowed one brings its own back
+        if snapshot.identity != lastSnapshot?.identity || snapshot.link.isFollowing != lastSnapshot?.link.isFollowing {
+            keptRevision += 1
+        }
         lastSnapshot = snapshot
         takeAllowed(snapshot)
         followPumpPerson()
@@ -1333,8 +1337,10 @@ public final class AppModel {
     /// no one to keep following: it is left at once, its history kept apart (it continues nothing: the source in use may
     /// read someone else), the settings untouched.
     private func leaveBehindIfNeeded(_ snapshot: FollowerSnapshot) {
-        // asked for beside the source in use: it waits, or says why it ended, until the person closes it
-        guard !followsSource, !snapshot.beside, !behindHandled, let kind = sourceKind else { return }
+        // asked for beside the source in use: it waits, or says why it ended, until the person closes it. One that the Keychain
+        // refuses to read may be that: nothing is asked or left before it is read (the runtime keeps trying)
+        guard !followsSource, !snapshot.beside, !snapshot.keychainUnreadable, !behindHandled, let kind = sourceKind
+        else { return }
         switch LinkRules.behind(linked: linkState) {
         case nil: return
         case .keepFollowing:
@@ -1351,11 +1357,13 @@ public final class AppModel {
     /// The link's state as picking a source asks it (`LinkRules.pickAsks`): a follow that runs or waits, one that ended,
     /// or none.
     var linkState: LinkRules.State {
-        // a request beside the source in use is no link yet: another source is picked as if nobody were followed
-        if !followsSource, lastSnapshot?.beside == true { return .none }
+        // a request beside the source in use is no link yet: another source is picked as if nobody were followed (one that can't be
+        // read now may be that)
+        if !followsSource, lastSnapshot?.beside == true || lastSnapshot?.keychainUnreadable == true { return .none }
         return switch link {
         case .notFollowing: .none
-        case .joining, .requested, .following: .active
+        // its key can't be read for a moment: it is no follow that ended
+        case .joining, .requested, .following, .broken(.keyUnreadable): .active
         case .declined, .inviteUsed, .inviteExpired, .revoked, .broken: .ended
         }
     }

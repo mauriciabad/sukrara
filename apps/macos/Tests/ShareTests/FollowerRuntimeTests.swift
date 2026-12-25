@@ -124,6 +124,157 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         }
     }
 
+    /// The wearer's history as it is kept on this Mac: their readings.
+    func kept(_ h: RuntimeHarness) async -> [Int] {
+        await KeptHistory.readings(KeptHistory.id(.sukrara, v.pub("I")), in: h.paths.kept).map(\.mgdl)
+    }
+
+    func received(_ h: RuntimeHarness) async throws -> [Int] {
+        try await h.stores.readings.load(since: .distantPast).map(\.mgdl)
+    }
+
+    func reading(_ mgdl: Int) -> Reading { Reading(t: Date(timeIntervalSince1970: Double(v.now - 600)), mgdl: mgdl) }
+
+    /// #392: somebody followed before and left with *Keep it* is asked again: their history was moved into the request, and went
+    /// for good when they declined or the person cancelled. It stays as it is until they allow this Mac, and comes back then.
+    @Test func aRequestLeavesTheKeptHistoryAloneUntilItIsAllowed() async throws {
+        let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+        for beside in [true, false] {
+            for end in ["cancelled", "declined", "allowed"] {
+                let hub = FakeRelayHub(stored: [v.event("invite")])
+                let h = RuntimeHarness(now: v.now, hub: hub)
+                let id = KeptHistory.id(.sukrara, v.pub("I"))
+                try await ReadingsFileStore(directory: KeptHistory.folder(id, in: h.paths.kept)).merge([reading(111)])
+                KeptHistory.write(KeptHistory.Info(id: id, name: "Alex"), in: h.paths.kept)
+                await h.runtime.start()
+                try await h.runtime.join(invite: try await h.runtime.lookUp(link: link), beside: beside)
+                #expect(await kept(h) == [111], "asked, beside \(beside)")
+                #expect(try await received(h).isEmpty)
+                let (_, follower) = try followerKey(h)
+                switch end {
+                case "cancelled":
+                    if beside { #expect(await h.runtime.cancelRequest()) } else { await h.runtime.unfollow() }
+                case "declined":
+                    await hub.inject(try notice("declined", to: follower))
+                    #expect(await eventually { await h.runtime.currentLink == .declined })
+                    if beside { #expect(await h.runtime.cancelRequest()) } else { await h.runtime.unfollow() }
+                default:
+                    await hub.inject(try keyDelivery(to: follower))
+                    #expect(await eventually { (try? await self.received(h)) == [111] })
+                    #expect(await eventually { await self.kept(h).isEmpty })
+                }
+                if end != "allowed" {
+                    #expect(await kept(h) == [111], "\(end), beside \(beside)")
+                    #expect(KeptHistory.info(id, in: h.paths.kept)?.name == "Alex")
+                }
+                await h.runtime.stop()
+            }
+        }
+    }
+
+    /// #392: the wearer stopped sharing and invites again: the months received went with the new request. They are set aside
+    /// under the wearer's name, also when somebody else is asked, and are theirs again once allowed.
+    @Test func whatAnEndedFollowReceivedIsSetAsideByTheNextRequest() async throws {
+        let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+        let hub = FakeRelayHub(stored: [v.event("invite")])
+        let h = RuntimeHarness(now: v.now, hub: hub)
+        await h.runtime.start()
+        try await h.runtime.lookUpAndFollow(link: link)
+        await hub.inject(try keyDelivery(to: try followerKey(h).pub))
+        #expect(await eventually { await h.runtime.isFollowing })
+        try await h.stores.readings.merge([reading(111)])
+        await hub.inject(try notice("revoked", to: try followerKey(h).pub))
+        #expect(await eventually { await h.runtime.currentLink == .revoked })
+
+        // another person's invite: nothing of the one before in it, and nothing lost
+        let other = Invite(
+            identity: v.pub("D"), token: "u", expiry: v.now + 3600, relays: Wire.defaultRelays, profile: nil)
+        try await h.runtime.join(invite: other)
+        #expect(try await received(h).isEmpty)
+        #expect(await kept(h) == [111])
+        await h.runtime.unfollow()
+        #expect(await kept(h) == [111])
+
+        // the same person's
+        try await h.runtime.lookUpAndFollow(link: link)
+        #expect(await kept(h) == [111])
+        await hub.inject(try keyDelivery(to: try followerKey(h).pub))
+        #expect(await eventually { (try? await self.received(h)) == [111] })
+        await h.runtime.stop()
+    }
+
+    /// #392: allowed in time while this Mac was off for days: the relays are read before the request is called unanswered, from
+    /// when it was asked (they keep the key for 30 days), and the window never says that it expired.
+    @Test func anAnswerGivenInTimeCountsDaysLater() async throws {
+        let hub = FakeRelayHub(stored: [v.event("invite")])
+        let secrets = InMemorySecretStore()
+        let h = RuntimeHarness(now: v.now, hub: hub, secrets: secrets)
+        await h.runtime.start()
+        try await h.runtime.lookUpAndFollow(link: (v.derivations["invite"] as! [String: Any])["link"] as! String)
+        let (state, follower) = try followerKey(h)
+        #expect(await eventually { await h.runtime.currentLink != .notFollowing })
+        await h.runtime.stop()
+        let days = 86_400
+        let asked = try FollowerSession(state: state, crypto: crypto)
+        for later in [1, 4, 29] {
+            let since = try #require(asked.filters(now: v.now + later * days, newestStored: nil)["inbox"]?.since)
+            // an answer's time is up to 2 days before it was given
+            #expect(since <= v.now - 2 * days, "\(later) days later")
+        }
+        let rumor = (v.raw["plaintexts"] as! [String: Any])["key-1"] as! [String: Any]
+        await hub.inject(
+            try crypto.giftWrap(
+                kind: Wire.kindToFollower, content: (rumor["rumor"] as! [String: Any])["content"] as! String,
+                from: v.secret("I"), to: follower, expiration: v.now + 30 * days))
+
+        let later = RuntimeHarness(now: v.now + 4 * days, hub: hub, secrets: secrets, directory: h.directory)
+        let links = LinkLog()
+        let watching = Task { [runtime = later.runtime] in
+            for await snapshot in await runtime.snapshots() { links.add(snapshot.link) }
+        }
+        await later.runtime.start()
+        #expect(await eventually { await later.runtime.isFollowing })
+        #expect(!links.values.contains(.inviteExpired))
+        watching.cancel()
+        await later.runtime.stop()
+    }
+
+    /// #392: the relays dropped the answer: the request goes out again after the invite's end too (a wearer who allowed it answers
+    /// with the key), and closing it, or asking with a new link, tells the wearer, whose phone may list this Mac.
+    @Test func aRequestThatExpiredIsAskedAboutAgainAndClosingItTellsTheWearer() async throws {
+        for replaced in [false, true] {
+            let hub = FakeRelayHub(stored: [v.event("invite")])
+            let secrets = InMemorySecretStore()
+            let h = RuntimeHarness(now: v.now, hub: hub, secrets: secrets)
+            await h.runtime.start()
+            let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+            let invite = try await h.runtime.lookUp(link: link)
+            try await h.runtime.join(invite: invite, beside: true)
+            await h.runtime.stop()
+
+            let leaves = FakeRelayHub()
+            let later = RuntimeHarness(
+                now: v.now + 40 * 86_400, hub: hub, secrets: secrets, directory: h.directory,
+                leaveRelays: { _, _ in leaves.connect() })
+            let before = await hub.published().count
+            await later.runtime.start()
+            #expect(await eventually { await later.runtime.currentLink == .inviteExpired })
+            #expect(await hub.published().count == before + 1, "the request, once more")
+            let follower = try followerKey(later).state.follower
+            if replaced {
+                let again = Invite(
+                    identity: invite.identity, token: "u", expiry: v.now + 41 * 86_400, relays: invite.relays,
+                    profile: nil)
+                try await later.runtime.join(invite: again, beside: true)
+                #expect(try followerKey(later).state.follower != follower)
+            } else {
+                #expect(await later.runtime.cancelRequest())
+            }
+            #expect(await eventually { await !leaves.published().isEmpty }, "replaced \(replaced): nobody was told")
+            await later.runtime.stop()
+        }
+    }
+
     @Test func joinRequestThenFollowFillsTheStores() async throws {
         let hub = FakeRelayHub(stored: [v.event("invite")])
         let h = RuntimeHarness(now: v.now, hub: hub)
@@ -656,6 +807,23 @@ final class FlakySecretStore: SecretStoring, @unchecked Sendable {
         await runtime.stop()
     }
 
+    /// #392: a new request over a follower item that can't be read replaced whatever it was, a request that waits included.
+    @Test func nothingIsAskedOverAKeyThatCantBeRead() async throws {
+        let secrets = try secrets()
+        let h = RuntimeHarness(now: v.now, secrets: secrets)
+        let runtime = runtime(secrets, h) { _ in try await Task.sleep(for: .seconds(3600)) }
+        await runtime.start()
+        let invite = Invite(
+            identity: v.pub("D"), token: "u", expiry: v.now + 3600, relays: Wire.defaultRelays, profile: nil)
+        await #expect(throws: FollowerJoinError.keychainLocked) { try await runtime.join(invite: invite) }
+        secrets.recover()
+        // it is read once more, and there it is
+        await #expect(throws: FollowerJoinError.alreadyFollowing) { try await runtime.join(invite: invite) }
+        let requested = requested
+        #expect(await eventually { await runtime.currentLink == requested })
+        await runtime.stop()
+    }
+
     @Test func retriesOnItsOwnWithBackoff() async throws {
         let secrets = try secrets()
         let h = RuntimeHarness(now: v.now, secrets: secrets)
@@ -672,6 +840,16 @@ final class FlakySecretStore: SecretStoring, @unchecked Sendable {
         #expect(await eventually { await runtime.currentLink == requested })
         await runtime.stop()
     }
+}
+
+/// The links a runtime's snapshots said, in order.
+final class LinkLog: @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = NSLock()
+    private var log: [LinkState] = []
+
+    func add(_ link: LinkState) { lock.withLock { log.append(link) } }
+    var values: [LinkState] { lock.withLock { log } }
 }
 
 /// The delays a runtime asked to sleep, in order.

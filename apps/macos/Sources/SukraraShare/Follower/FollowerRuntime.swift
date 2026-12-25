@@ -50,12 +50,17 @@ public struct FollowerStores: Sendable {
             },
             restore: { identity in
                 let id = KeptHistory.id(.sukrara, identity)
-                let log = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
+                guard KeptHistory.info(id, in: paths.kept) != nil else { return }
+                let kept = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
                     .load()
                 // the kept ones go only once they are written here (a full disk refuses that)
                 do {
                     try await KeptHistory.restore(id, into: readings, in: paths.kept)
-                    if !log.entries.isEmpty { try await treatments.save(log) }
+                    if !kept.entries.isEmpty {
+                        var log = try await treatments.load()
+                        log.entries.merge(kept.entries) { $0.treatment.u >= $1.treatment.u ? $0 : $1 }
+                        try await treatments.save(log)
+                    }
                 } catch { return }
                 KeptHistory.delete(id, in: paths.kept)
             })
@@ -135,8 +140,12 @@ public actor FollowerRuntime: FollowerService {
     /// A reconnect is queued and hasn't started: more triggers (wake, network, clock) join it instead of adding one.
     private var reconnectQueued = false
     private var loading = false
+    /// How long the end of a wait for the wearer's answer waits for the relays.
+    static let inboxWait: Double = 30
     /// The Keychain refused to read the follower item: retrying (`load()`).
     private var keychainUnreadable = false
+    /// It was the person who refused (*Deny*): asking to follow someone is theirs to decide again.
+    private var keychainRefused = false
     private var keychainRetry: Task<Void, Never>?
     public static let keychainBackoff = Backoff(base: 5, cap: 300)
     private var snapshotSubscribers: [UUID: AsyncStream<FollowerSnapshot>.Continuation] = [:]
@@ -243,6 +252,7 @@ public actor FollowerRuntime: FollowerService {
             Self.log.error("follower state unreadable: \(String(describing: error), privacy: .public)")
             link = .broken(.keyUnreadable)
             keychainUnreadable = true
+            keychainRefused = KeychainError.isRefusal(error)
             if keychainRetry == nil { keychainRetry = Task { await self.retryKeychain() } }
             return await publishSnapshot()
         }
@@ -256,6 +266,8 @@ public actor FollowerRuntime: FollowerService {
             session = try FollowerSession(state: state, crypto: crypto)
             persisted = state
             persistedAt = clock.now
+            // allowed right before the app ended
+            if state.status == .active { await bringBack() }
             // the newest pump event kept: the source (and the rows the hub stored for it) is back before the relays
             if let held = state.pump { send(pump: pumpFeed.pump(held.payload)) }
         } catch {
@@ -335,8 +347,16 @@ public actor FollowerRuntime: FollowerService {
         return status == .declined || status == .inviteUsed || status == .revoked || status == .inviteExpired
     }
 
-    public func lookUp(link text: String) async throws(FollowerJoinError) -> Invite {
+    /// Nothing is asked or replaced while the Keychain refuses the follower item: it may be a follow, or a request that waits. It
+    /// is read once more here (the person is at the Mac, so the Keychain is probably unlocked by now).
+    private func checkJoin() async throws(FollowerJoinError) {
+        if keychainUnreadable { await load() }
+        if keychainUnreadable, !keychainRefused { throw .keychainLocked }
         guard canJoin else { throw .alreadyFollowing }
+    }
+
+    public func lookUp(link text: String) async throws(FollowerJoinError) -> Invite {
+        try await checkJoin()
         guard let parsed = InviteLink.parse(text) else { throw .invalidLink }
         link = .joining
         await publishSnapshot()
@@ -356,7 +376,7 @@ public actor FollowerRuntime: FollowerService {
     public func join(invite: Invite) async throws(FollowerJoinError) { try await join(invite: invite, beside: false) }
 
     public func join(invite: Invite, beside: Bool) async throws(FollowerJoinError) {
-        guard canJoin else { throw .alreadyFollowing }
+        try await checkJoin()
         try await begin(invite: invite, commit: nil, beside: beside)
     }
 
@@ -389,7 +409,7 @@ public actor FollowerRuntime: FollowerService {
         case .wearer?: throw .inviterUpdates
         case nil: break
         }
-        guard canJoin else { throw .alreadyFollowing }
+        try await checkJoin()
         try await begin(invite: offer.invite, commit: offer.commit, beside: beside)
     }
 
@@ -406,6 +426,7 @@ public actor FollowerRuntime: FollowerService {
         let before = current.state
         session = current
         persist(force: true)
+        if before.status != .active, current.state.status == .active { await bringBack() }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return true }
         if current.state.relays != relayURLs {
@@ -509,12 +530,18 @@ public actor FollowerRuntime: FollowerService {
             throw .keyFailed
         }
         generation += 1
-        await wipeStores()  // never mix a previous person's history in
+        // the request that ended here: they may have allowed it, and their phone would go on listing this Mac
+        let replaced = leaveOf(session)
+        if let replaced { await leaver.add(replaced) }
+        // never mix a previous person's history in, and never delete one: asking says nothing of what was received before
+        let before = await setAside()
+        await wipeStores()
         send(pump: pumpFeed.forget())
-        await stores.restore?(joined.state.identity)  // the same person again: what was kept at the leave
         do {
             try secrets.write(try joined.state.encoded(), account: account)
         } catch {
+            if let replaced { await leaver.drop(replaced.wrap.id) }
+            if let before { await stores.restore?(before) }
             link = .notFollowing
             await publishSnapshot()
             throw .keychain
@@ -524,7 +551,34 @@ public actor FollowerRuntime: FollowerService {
         persistedAt = clock.now
         nearbyOffer = nil
         Self.log.info("joined a wearer (nearby: \(commit != nil, privacy: .public))")
+        if replaced != nil { sendLeaves() }
         await serially(.reconnect)
+    }
+
+    /// What the follow that was here received goes under its wearer's name (`KeptHistory`): theirs again once they allow this Mac
+    /// (`bringBack`), or listed on Settings › Source. A follow never allowed received nothing, and an earlier history of that
+    /// person stays as it is. When the follower state is damaged nobody can say whose it was: kept without a name. Whose it was;
+    /// nil = nothing set aside.
+    @discardableResult private func setAside() async -> String? {
+        guard let keep = stores.keep else { return nil }
+        guard let state = session?.state else {
+            guard let held = try? await stores.readings.load(since: .distantPast), !held.isEmpty else { return nil }
+            let nobody = "unknown-\(now)"
+            await keep(nobody, nil)
+            return nobody
+        }
+        guard !state.epochs.isEmpty else { return nil }
+        await stores.restore?(state.identity)  // one that a full disk kept from coming back: `keep` replaces it
+        await keep(state.identity, state.wearer?.name)
+        return state.identity
+    }
+
+    /// The wearer allowed this Mac: what was kept of them at an earlier leave comes back. Never before: a request that is declined,
+    /// expires or is cancelled changes nothing of a history (#392). Saved as allowed first, so a cut in between is made good at
+    /// the next start.
+    private func bringBack() async {
+        guard let identity = session?.state.identity else { return }
+        await stores.restore?(identity)
     }
 
     // MARK: - history
@@ -571,7 +625,7 @@ public actor FollowerRuntime: FollowerService {
         await serially(.disconnect)
         // one person, one link: the history received may stay, moved aside as the wearer's (the wipe below then
         // finds nothing of it)
-        if keepHistory, let state = session?.state { await stores.keep?(state.identity, state.wearer?.name) }
+        if keepHistory { await setAside() }
         session = nil
         cancelling = false
         persisted = nil
@@ -635,7 +689,9 @@ public actor FollowerRuntime: FollowerService {
         }
         startNearby()
         await resubscribe()
-        if !expireIfUnanswered(), state.status == .new || state.status == .requested {
+        if session.waits {
+            // past the invite's end too: no request can be allowed by then, but a wearer who allowed this one in time answers it with
+            // the key, whatever the relays still keep of the first answer
             if var current = self.session, let request = try? current.requestAccess(now: now) {
                 self.session = current
                 persist(force: true)
@@ -655,11 +711,12 @@ public actor FollowerRuntime: FollowerService {
         return true
     }
 
-    /// Ends the wait at the invite's expiry while connected.
+    /// Ends the wait at the invite's expiry while connected. One that is over already ends once the relays were read, as the wearer
+    /// may have allowed this Mac in time while it was off; with no relay in reach, after `inboxWait` all the same.
     private func watchExpiry(_ expiry: Int?) {
         expiryTask?.cancel()
-        guard let expiry else { return }
-        let wait = TimeInterval(max(0, expiry - now) + 1)
+        guard let expiry, session?.state.status != .inviteExpired else { return }
+        let wait = expiry > now ? TimeInterval(expiry - now + 1) : Self.inboxWait
         expiryTask = Task { [weak self, sleep] in
             try? await sleep(wait)
             guard !Task.isCancelled, let self else { return }
@@ -727,6 +784,7 @@ public actor FollowerRuntime: FollowerService {
         case .event(let event, _, _): await receive(event)
         case .endOfStored(let subscription, _):
             if subscription == "chunks", historyTask == nil { scheduleHistoryCheck() }  // again after a reconnect
+            if subscription == "inbox", expireIfUnanswered() { await publishSnapshot() }
         case .ok(let answer, _, _):
             if answer.kept { await markSent(eventId: answer.eventId) }
         case .connection(let state, let relay):
@@ -778,6 +836,10 @@ public actor FollowerRuntime: FollowerService {
         let updateBefore = session.update
         let outcome = session.receive(event, now: now)
         self.session = session
+        if before.status != .active, session.state.status == .active {
+            persist(force: true)
+            await bringBack()
+        }
         for event in outcome.publish { await publish(event) }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return }  // unfollowed or joined someone else meanwhile

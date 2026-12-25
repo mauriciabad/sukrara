@@ -82,6 +82,14 @@ extension SettingsModel {
         return connected(running)
     }
 
+    /// A request to follow goes out: true = beside the source in use, which goes on until they allow this Mac; with nothing that
+    /// reads, the source is another Sukrara first (one person, one link).
+    func beginFollow() -> Bool {
+        if asksBeside { return true }
+        if source.running?.kind != .sukrara { source.choose(.sukrara) }
+        return false
+    }
+
     /// The follow asked for beside the source in use was allowed (`AppModel.takeAllowed`): it takes its place, with *Their
     /// settings* as any new link. The history of the source before stays under its own name (`KeptHistory`).
     func followAllowed() {
