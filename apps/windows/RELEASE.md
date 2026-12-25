@@ -15,8 +15,8 @@ every source the Mac reads, and be woken by it.
 
 ## 1. It does what the Mac does
 
-- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 293 have one (20 of them not whole), 51 wait: 39 are the sources' and
-      the follower's (the logic's Kotlin has them, or gets them), 12 are development builds and pictures for tests.
+- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* What waits are the sources and the follower, which the
+      logic's Kotlin has or gets (they are listed so once each works in the app), the stores behind them, and three notes of twins that aren't whole.
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
@@ -85,6 +85,10 @@ every source the Mac reads, and be woken by it.
 ## 4. Everyone can use it
 
 - [ ] Narrator, contrast themes, text at 200 %, only the keyboard, light and dark, English and Spanish, two screens, on every page. *W.*
+      2026-12-25, with made-up data: on 39 pages, the panel and the taskbar every button, field, list and picture has a name in words, in English and
+      Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
+      English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other. Left: Narrator itself, a contrast theme and
+      200 % (Windows' own settings, for the whole PC: ask first), a second screen.
 - [ ] `docs/QA.md` Q39 walked from start to end. *W.*
 
 ## 5. It is out, and everything says so
