@@ -276,7 +276,8 @@ class StatesTest {
                 p.ready()
                 assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
                 assertNull(p.ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
-                p.sees<Flow>("way") { it.links == mapOf("account" to "waiting") }
+                // signed in, and nobody of the account chosen: nothing is read, as on Android
+                p.sees<Flow>("way") { it.links == mapOf("account" to "broken") }
                 assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
                 p.shows(120)
                 val way = p.sees<Flow>("way that works") { it.links.isEmpty() && it.name != null }
