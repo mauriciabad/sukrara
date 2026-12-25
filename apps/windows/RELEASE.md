@@ -112,6 +112,9 @@ every source the Mac reads, and be woken by it.
 - [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
       dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
       pump's own dose logged nothing more.
+      With a real mouse's moves: the glucose's words, its click, a second one, one elsewhere and Esc; dragged off the taskbar and back; the overview's
+      Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. Left: a second screen, a film in
+      full screen, a taskbar that hides, Explorer ended, another scale, Narrator, contrast, the source's part over the real logic.
 
 ## 5. It is out, and everything says so
 

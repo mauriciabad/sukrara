@@ -32,6 +32,9 @@ The steps, in order:
   tell <port> <line>  says it to a made-up phone of this PC and prints its answer
   keys <keys>    types on the keyboard (SendKeys' names: {ENTER}, {TAB}, {ESC}, ^v); only while a window of the app is in front
   hold <key> <s> holds a key down (Enter, Tab, Space…), as a hand does: it repeats, and comes up once at the end
+  mouse <what> <name>  the mouse on that element: `over`, `click`, `double`, `wheel 3`, `ctrl-wheel -3`, `drag 200,0`; `mouse click` alone clicks beside
+                 every window of the app; #1 is the first window that `windows` lists (the glucose on the taskbar). Only where a window of the app is on top
+  windows        lists the app's windows: where they are, how big, their titles
   open           starts Sukrara a second time
   wait <s>       waits
 #>
@@ -74,6 +77,15 @@ public static class SukraraWindows {
         var o = new List<IntPtr>();
         EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) o.Add(h); return true; }, IntPtr.Zero);
         return o;
+    }
+    [DllImport("user32")] public static extern void mouse_event(uint how, int x, int y, int data, IntPtr more);
+    [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(System.Drawing.Point at);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint what);
+    public static bool OnTop(int x, int y, uint pid) { uint p; GetWindowThreadProcessId(GetAncestor(WindowFromPoint(new System.Drawing.Point(x, y)), 2), out p); return p == pid; }
+    public static string Where(IntPtr h) {
+        Box r; GetWindowRect(h, out r); var title = new StringBuilder(200); GetWindowTextW(h, title, 200);
+        return r.L + "," + r.T + "  " + (r.R - r.L) + " x " + (r.B - r.T) + "  " + title;
     }
     [DllImport("user32")] public static extern void keybd_event(byte key, byte scan, uint how, IntPtr more);
     public static bool InFront(uint pid) { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p == pid; }
@@ -174,6 +186,48 @@ try {
                 }
                 finally { [SukraraWindows]::keybd_event($code, 0, 2, [IntPtr]::Zero) }
                 Start-Sleep -Milliseconds 400
+            }
+            'windows' { foreach ($h in [SukraraWindows]::Of($app.Id)) { [SukraraWindows]::Where($h) } }
+            'mouse' {
+                $does, $on = $with -split ' ', 2
+                $by = $null
+                if ($does -in 'wheel', 'ctrl-wheel', 'drag') { $by, $on = $on -split ' ', 2 }
+                if ($on) {
+                    # #1: the first of the app's windows, as `windows` lists them
+                    $box = $(if ($on -match '^#(\d+)$') { @(Get-Windows)[[int]$Matches[1] - 1] } else { Find-Element $on }).Current.BoundingRectangle
+                    $x = [int]($box.X + $box.Width / 2); $y = [int]($box.Y + $box.Height / 2)
+                    if (![SukraraWindows]::OnTop($x, $y, $app.Id)) { throw "'$on' is under another program's window: the mouse isn't used" }
+                }
+                else { $x = 4; $y = 4 }
+                [void][SukraraWindows]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 250
+                $left = { [SukraraWindows]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [SukraraWindows]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
+                switch ($does) {
+                    'over' { [SukraraWindows]::mouse_event(1, 1, 1, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1500 }
+                    'click' { & $left }
+                    'double' { & $left; Start-Sleep -Milliseconds 80; & $left }
+                    'wheel' { [SukraraWindows]::mouse_event(0x800, 0, 0, 120 * [int]$by, [IntPtr]::Zero) }
+                    'ctrl-wheel' {
+                        [SukraraWindows]::keybd_event(17, 0, 0, [IntPtr]::Zero)
+                        try { [SukraraWindows]::mouse_event(0x800, 0, 0, 120 * [int]$by, [IntPtr]::Zero); Start-Sleep -Milliseconds 100 }
+                        finally { [SukraraWindows]::keybd_event(17, 0, 2, [IntPtr]::Zero) }
+                    }
+                    'drag' {
+                        $dx, $dy = $by -split ','
+                        [SukraraWindows]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+                        # moves of a mouse, not jumps of the pointer: a control that waits for a drag sees no other
+                        $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                        try {
+                            for ($i = 1; $i -le 20; $i++) {
+                                $to = ($x + [int]$dx * $i / 20), ($y + [int]$dy * $i / 20)
+                                [SukraraWindows]::mouse_event(0x8001, [int]($to[0] * 65535 / ($all.Width - 1)), [int]($to[1] * 65535 / ($all.Height - 1)), 0, [IntPtr]::Zero)
+                                Start-Sleep -Milliseconds 25
+                            }
+                        }
+                        finally { [SukraraWindows]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
+                    }
+                    default { throw "no such step of the mouse: $does" }
+                }
+                Start-Sleep -Milliseconds 700
             }
             'open' { Start-Process $Exe -Wait; Start-Sleep 2 }
             'wait' { Start-Sleep ([double]$with) }
