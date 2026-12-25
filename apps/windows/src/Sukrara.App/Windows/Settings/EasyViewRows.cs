@@ -56,7 +56,9 @@ sealed class EasyViewModel(SourceSettings all) : SourceSignIn(PumpSystem.Medtrum
 /// <summary>How the account goes, in words.</summary>
 static class EasyViewStatus
 {
-    public static SourceStatus Of(SourceAccount a, DateTimeOffset now)
+    /// <param name="pump">The account's pump, and what was said of it. Someone else's isn't read: it would only be thrown
+    /// away.</param>
+    public static SourceStatus Of(SourceAccount a, DateTimeOffset now, AccountPump? pump = null)
     {
         if (SourceStatuses.Trouble(a, "EasyView") is { } trouble) return trouble;
         // several share, and nobody said whose pump
@@ -75,6 +77,8 @@ static class EasyViewStatus
                 L10n.T("EasyView asked to wait: Sukrara tries again later"), SourceStatuses.Wait),
             SourceHealth.State.NotShared => new(
                 L10n.T("No one with a Medtrum pump shares with this account"), SourceStatuses.Someone, SourceFix.TryAgain),
+            _ when pump?.Said == false => new(
+                L10n.T("Not read: you said that it's someone else's pump"), SourceStatuses.Someone),
             _ when a.Last is null => new(
                 L10n.T("Their account has no pump data"), SourceStatuses.Unknown, SourceFix.TryAgain),
             _ => new(L10n.F($"Last pump data {SourceStatuses.Ago(a.Last, now)}"), SourceStatuses.Comes),
@@ -113,7 +117,7 @@ static class MedtrumPage
         }
         else yield return new SettingsSection(
         [
-            EasyViewStatus.Of(a, all.Now).Row(model, host),
+            EasyViewStatus.Of(a, all.Now, all.App.SourceNow.Account).Row(model, host),
             AccountRows.Account(a, model),
             new TextRow(L10n.T("Server"))
             {

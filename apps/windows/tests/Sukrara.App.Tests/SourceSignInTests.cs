@@ -259,6 +259,16 @@ public sealed class SourceSignInTests
         (SourceKind.MiniMed, (a, t) => CareLinkStatus.Of(a, t)),
     ];
 
+    /// <summary>A pump that was said to be someone else's isn't read: never "no pump data", which would send the person to look
+    /// for a fault.</summary>
+    [Theory, InlineData(false, "Not read"), InlineData(null, "no pump data"), InlineData(true, "no pump data")]
+    public void SomeoneElsesPumpIsSaidNotToBeRead(bool? said, string words)
+    {
+        var noon = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+        var account = new SourceAccount(PumpSystem.Medtrum) { Name = "x", State = SourceHealth.State.Live };
+        Assert.Contains(words, EasyViewStatus.Of(account, noon, new AccountPump("easyview:1", Shown: "p1", Said: said)).Text);
+    }
+
     /// <summary>Every state a source can be in has its words and what helps, never an error of this app; what waits by itself
     /// offers nothing to press.</summary>
     [Fact]

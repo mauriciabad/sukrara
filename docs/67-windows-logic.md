@@ -28,6 +28,8 @@ rules for a PC that sleeps, a night on a real PC, and the card. This page is onl
   their names in `contracts/`. A field nobody knows is ignored; a message nobody knows is answered `failed`.
 - **A question has `q`** (a number, the asker's own count) and gets exactly one answer with the same `q`: `ok` (with what was asked
   for) or `failed` with `why`, a word for the program (`not_stored`, `not_allowed`, `offline`, `refused`…), never a sentence.
+- **What the person does about an alert never waits behind another question**: `mute`…`unmuteAll`, `seen`, `opened`, `set`, `network`, `sleeps`,
+  `awake`, `clock` and `zone` go past the ones that wait for a service. `log`s keep their own order.
 - **A state is always whole**: `glucose`, `alerts`, `link`… replace what the window had of them. Only `readings` adds.
 - **A number from nowhere costs no more than a wrong time.** The window takes every time of the logic's for one between 1970 and the
   year 9000, and leaves out a treatment of any other: a date that can't be would end whatever shows it.
@@ -179,7 +181,7 @@ Every one has `q` and is answered.
 | `signOut`, `retry` | `kind`. `retry` of `sukrara` is *Reconnect now*: the internet and the phone nearby, from the start |
 | `patient` | `kind`, `id`, `same`, `history`: reads one of `people`, or the one that `waits`. `id` null: the one that waits is forgotten, whoever was read stays |
 | `site` | `kind`, `url` (Nightscout: its root; Juggluco: the phone's [address](#juggluco-on-this-network)), `token` (null = the one it has stays, empty = none from now on), `treatments` (both ways / read only), `same`, `history`. Answered once the site has answered: `refused`, `offline`, `unreachable`; a phone also `notHome`, `notJuggluco` |
-| `look` | `kind` (`lanJuggluco`): looks once for its phones on this PC's networks. `ok` once it has looked everywhere, within 30 s, with `found` in the `sources` before it, also empty; `failed`, `offline` without a network |
+| `look` | `kind` (`lanJuggluco`): looks once for its phones on this PC's networks. `ok` once it has looked everywhere, within 30 s, with `found` in the `sources` before it, also empty; `failed`, `offline` without a network `failed`, `unreachable`: it couldn't ask everywhere in time; `found` has what it found. |
 | `bringBack` | `kind`, `on`: *Bring back your history*, and *Stop* |
 | `deleteKept` | `id` of one of `kept`: deletes it for good |
 | `invite` | `link` → `ok` with `by`, `avatar`, `scope`, `expires`, `version`. **It only reads**: nobody hears of it. A new one ends the one before (`cancelled`). `failed` + `why`: `notAnInvite`, `notFound`, `expired`, `used`, `mismatch` (not the link's own), `offline`, `following` (someone already), `updateThis` / `updateWearer` (another version: who updates) |
@@ -260,7 +262,7 @@ version yet*: at first `libreLinkUp` and `sukrara`, then the others one by one. 
 |---|---|
 | `kind` | contracts/sources/sources.json's id. `signIn`, `signOut`, `retry`, `patient` take the pumps' too |
 | `account` | As the person sees it, never a password: the email, the username, the site's root. Null = not set up |
-| `state` | contracts/sources/health.json's, also while another source is chosen; null = not set up. `signedOut` = the service refused what is kept |
+| `state` | contracts/sources/health.json's, also while another source is chosen; null = not set up. `signedOut` = the service refused what is kept. A pump's account whose pump was said to be someone else's is `live`, with `last` null and `flow.account.said` false: it isn't read |
 | `trouble` | What is wrong with what this PC keeps of it: `unreadable` (it is tried again), `lost` (sign in again); null = nothing |
 | `until`, `ahead` | When a wait ends (maintenance, asked to wait); `ahead` {`start`, `end`}: LibreView's next maintenance. The window leaves its one quiet heads-up with Windows, an hour before, and says it anew in another time zone |
 | `last` | Its newest reading (a pump's: its newest word) |
@@ -310,7 +312,7 @@ two sensors, whose it is (docs/FEATURES.md "Juggluco on this network", `contract
 |---|---|
 | Which phone, and its API secret | `site` with `kind` `lanJuggluco`, for a found one and for a typed one: `url` is `192.168.1.23`, with `:port` when it isn't 17580; `token` is the secret, sent on hashed as Juggluco wants it. `ok` once it has answered as Juggluco and taken the secret; then `account` is the address, in the same form |
 | How it goes | `state`: `signedOut` = it refuses the secret, `stopped` = something else answers there now, `noNewReadings` with `last` null = it has no reading yet |
-| Whose it is (#323) | `waits`: another Juggluco, with none of the sensors read here; `id` and `name` are its address. Nothing of it is read. `patient` with that `id` and `same`: true = the history goes on with this phone, false = someone else's; either way it is the phone read from then on. `id` null = *Cancel*: it **stays in `waits` with `declined` true**, also after a start, so that *Answer…* still can and the question doesn't open by itself again |
+| Whose it is (#323) | `waits`: another Juggluco, with none of the sensors read here; `id` and `name` are its address. Nothing of it is read. `patient` with that `id` and `same`: true = the history goes on with this phone, false = someone else's; either way it is the phone read from then on. `id` null = *Cancel*: it **stays in `waits` with `declined` true**, also after a start, so that *Answer…* still can and the question doesn't open by itself again While somebody is read, another Juggluco only goes into `waits`: `account` stays the phone that is read, and its reading goes on until the answer, also after *Cancel* (the Mac moves to the new phone at once; here nobody goes without glucose for a question). One the person typed stays until they answer, choose a phone or sign out, also when hers reads again. One that names no sensor waits too, unless hers names none and it has the readings that are here. |
 | Which of two sensors (#374) | `people` has both by their names while Juggluco reads two, else it is empty; `reads` is the one whose readings count (null = no reading yet; the address, if that Juggluco doesn't name its sensors). `patient` with the other's name and `same` true = *Use the other now* |
 | Whose history is here | `held`: the person's key, as in `kept`: one of the logic's own, never the network's or the address |
 | The history | `fill` and `bringBack`: everything Juggluco has, from its web server, by itself once after connecting |
