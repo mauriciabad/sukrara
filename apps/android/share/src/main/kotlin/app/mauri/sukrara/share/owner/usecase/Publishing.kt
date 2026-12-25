@@ -107,6 +107,16 @@ class PublishReadings(private val ctx: OwnerContext) {
         for (w in due) if (readings.put(w.t, w) != w) dirty += Wire.hourOf(w.t)
     }
 
+    /** Sharing stopped: whoever's glucose is shared next, the hub's readings begin it anew. */
+    fun forget() {
+        readings.clear()
+        waiting = emptyList()
+        pumpRows = emptyMap()
+        pumpOn = false
+        dirty.clear()
+        newestLive = 0
+    }
+
     /** Every hour of the last 24 h again under the current epoch (start, approval, rotation, a follower's request). */
     fun republish(s: OwnerState, now: Long, since: Long = 0): List<SignedEvent> {
         val from = Wire.hourOf(maxOf(since, now - 24 * Wire.HOUR))

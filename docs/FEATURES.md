@@ -113,11 +113,22 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   panel, the card, Settings and the *Lows muted* note say what is done: the engine beside the mirror took a fall for over and said that
   alerts were back while the mirror held them. The note goes when the Mute is over, by its time too, and says the new end when the clock
   was set back. The checklist for an unexplained high goes by the glucose of now there too (#382). *States and exits*: those of a
-  Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* with an alert up, this Mac's own or
+  Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* (on Android also when the phone
+  ended it and starts it again, #399) with an alert up, this device's own or
   the followed person's: it is there without sound, with the last glucose known, and turns late and old when none comes (the followed
-  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old goes. *Mute* on theirs in
+  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old at that moment is gone, and there again, without sound, with the first glucose that
+  still has it (#395). One that
+  was over, muted or swiped away stays away. *Mute* on theirs in
   Notification Center with Sukrara closed: it opens, and the alert goes at once, before the phone followed has answered. The *Lows
   muted* note says the hour of where the Mac is, and one left there without its Mute goes when Sukrara opens.
+- **An alert of theirs that is over never rings here, and one that lasts is never lost** (#395, both apps, following with *Their settings*;
+  SPEC §4 "How long theirs lasts here", scenarios `missed.txt`). The word that it is over can be missed: no connection, a Mac asleep, Sukrara
+  closed. A low that ended at 11:20 PM then rang at 7:30 AM, when *Mute all* ended, with a glucose in range, and also with alerts turned
+  off here. Now the glucose says it too: with the first reading back in range their alert goes, by itself. When *Mute all* ends, and
+  with *Unmute* and *Remind as usual*, it rings only if it lasts, as what it is now (a low that became very low unheard rings as *Very low*);
+  with no glucose of the last 15 minutes it waits for one, and this device's own *No data* rings meanwhile if it is on and due. *States and exits*: *held back
+  here* (the Mute's line and its ways out, below; alerts off: the main switch) → it rings if it lasts, or goes in silence if it is
+  over; *held back, glucose unknown* (the card's old value, *No data*) → the first reading, their phone's next alert or its word that it is over.
 - **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
   §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
   logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs
@@ -972,6 +983,19 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   `SourceRecord.forAnotherPerson`): LibreLinkUp's pick (picked again by the rule for the new person: the account
   itself for yours, else the only one; several → the list) and the Nightscout site, which the Connect step only offers
   (*The site read before: check it's yours / theirs*, its saved token kept for it; nothing is read until *Connect*).
+  **Nothing of the person before leaves this phone as the next one's** (Android, #402): one write says the new source and that the
+  history of the one before still has to go (`SourceRecord.leaves`); until all of it is gone nobody outside gets anything
+  (`outgoingSource`, `AppGraph.outgoing`: the one gate). It is asked by sharing (relays and Bluetooth), the LibreView, Nightscout
+  and Tidepool uploads, a Nightscout source's *Treatments both ways*, Health Connect, the broadcasts, the Nightscout API, the xDrip+
+  server, *Export data* and Sukrara on a watch, which gets the new glucose and nothing older. An upload that had begun asks again
+  after it reads. What had waited for a connection, or was held to go up later, goes too. The new source is read, shown and rings
+  meanwhile; the other person's insulin mutes nothing and isn't on the card. The same for another person in the same LibreLinkUp or
+  CareLink account and for another site or Dexcom account of someone else. A year of minutes takes a few seconds (deleted in
+  parts, so it needs about 4 MB free, not the 36 MB it takes up). A delete that fails, also of the last hours kept for a restart, is
+  tried again after 5 seconds, then slower, every 2 minutes at most, and at the next start; what you read and logged since the change
+  stays, and a treatment of the other person that is still listed can't be changed. What you log for someone else is never
+  signed as yours (`ChangeOfPersonTest`, `OnlyYourDosesTest`). *States and exits*: *the earlier history is still on this phone* (home
+  says so after 20 seconds) → by itself once it is deleted, sooner with *Free up space*.
   Then: another Sukrara not joined yet → *Follow someone*; a change of whose glucose, or a sensor, Juggluco or site
   with no reading of its own yet (another source's last reading proves nothing: Nightscout → Juggluco asks to connect
   Juggluco) → its connect step (*Connect Juggluco* says *Juggluco isn't installed on this phone.* until it is); else
@@ -2304,8 +2328,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   widgets, notification, Live Update, status bar, Mac menu bar, pump page, alerts and prompts, the high checklist, the
   watch and followers never get another person's; a pump that isn't shown is neither collected nor stored, and rows an
   earlier version stored never show. **States and exits**: *shown*; *not said* → the question, by itself when Source or the
-  pump's page opens (*Cancel*, Back: hidden still), or *Whose pump* on its page any time; *someone else's* → hidden, its
-  rows deleted, *Whose pump* changes it; *yours beside someone else's glucose* → hidden, back by itself with your own
+  pump's page opens (*Cancel*, Back: hidden still), or *Whose pump* on its page any time; *someone else's* → hidden,
+  *Whose pump* changes it (Android deletes its rows; on the Mac they stay under the pump's own id, and are there again once it is said to be
+  the person's shown); *yours beside someone else's glucose* → hidden, back by itself with your own
   glucose; *it brings its own glucose and the glucose comes from elsewhere* (a 780G beside a Libre 3) → hidden, *Choose
   source* › your pump's sensor; no glucose source → no pump. A change of whose glucose, of the Nightscout site or of the
   source takes the other's pump off at once. A follower whose wearer runs an older version that shares an EasyView pump
@@ -2849,8 +2874,10 @@ ends at the first answer that no longer says it (also one the hub took late: ans
 says so in the dialog and saves nothing; *Cancel* leaves the page as it was); EasyView refusing the saved password
 later signs out with *Sign in again* on the page, never retried by itself; EasyView not answering or no internet shows
 *Try again* (it also tries by itself); asked to wait says so and waits; nobody sharing a pump shows *Try again*;
-several people show *The account follows* (changeable any time, and asked whose it is again; another person's pump starts clean, the rows of the one before
-go, also after a restart, a sign-out and another account, and before their pump sends any data); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
+several people show *The account follows* (changeable any time, and asked whose it is again; another person's pump starts clean, also after a restart, a
+sign-out and another account, and before their pump sends any data: on Android the rows of the one before go once theirs is read; on the
+Mac each person's stay under their own pump's id, never shown with another's, and are there again when that person is read again, where a
+pause or stop left open ends at their own next answer (#323); Android's page says nothing of the one before's pump as theirs); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
 the account; a pause or stop ends at the first answer that no longer says it, also one open when she signed out. A Nightscout pump comes while Nightscout is the source and the site
 has a pump's data from the last 3 days (an SMB or temp basal deleted or edited there goes from its data at the next
 read); it leaves when another source is picked, the site changes (another site is
@@ -3559,7 +3586,7 @@ them; when a home action can open nothing at all (those pages, the treatment win
 can't open that screen* instead of the tap doing nothing (`OpenScreenTest`). So does every button that opens a page of Android or another app, also one Android refuses (Android 17 keeps Health Connect's permissions page for itself: *Open Health Connect* opens Health Connect): `Context.openPage`, the only way to such a page (`OpenPageTest`). The Nearby devices permission and the LibreView sign-in keep *No readings from the sensor*: the alert checklist
 and Settings › Sensor ask for them.
 
-**One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (0b) *Your phone's storage is full* / *Sukrara can't save on this phone* (below) → Free up space; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,
+**One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (0a) *The earlier history is still on this phone* (#402: after a change of whose glucose it couldn't be deleted for 20 seconds, so nothing is shared or uploaded; it goes by itself) → *Free up space*; (0b) *Your phone's storage is full* / *Sukrara can't save on this phone* (below) → Free up space; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,
 the same items and order as setup's permission step) → Fix; (2) *Some saved data was damaged*
 (`DataModule.corruption`) → Review; (3) *Finish setup* (next step) → Continue; (4) *Not backed up*; (5) *Add the glucose
 widget*; (6) *Share with your clinic*. 0–2 are *safety* banners: error-container colours with a filled action at the start (clear of the floating button), drawn right under the card so they're on screen without scrolling, and *Add treatment* turns icon-only while one shows or the page is scrolled; tips use the neutral container. 0–2 can't be dismissed; Finish setup's close = later (back after 24 h until

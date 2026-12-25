@@ -119,9 +119,12 @@ interface ReadingDao {
         to: Long,
     ): List<HourSlots>
 
-    /** A person change: the previous person's readings go. */
-    @Query("DELETE FROM readings")
-    suspend fun deleteAll(): Int
+    /** A person change: [most] of the previous person's readings go, of those before [before]; returns how many went. */
+    @Query("DELETE FROM readings WHERE rowid IN (SELECT rowid FROM readings WHERE t < :before LIMIT :most)")
+    suspend fun deletePart(
+        before: Long,
+        most: Int,
+    ): Int
 }
 
 @Dao
@@ -152,6 +155,10 @@ interface RejectDao {
 
 /** Neither imported history nor the log of a link this phone left ([TreatmentRecord.imported], [TreatmentRecord.fromLink]). */
 private const val NOT_BROUGHT = "imported_from IS NULL AND (via IS NULL OR via != '${TreatmentRecord.FROM_LINK}')"
+
+/** Logged on this phone or on its watch: nobody else's entry, whatever its time says. */
+private const val LOGGED_HERE =
+    "creator IS NULL AND imported_from IS NULL AND (via IS NULL OR via = '${TreatmentRecord.FROM_WATCH}')"
 
 @Dao
 interface TreatmentDao {
@@ -199,6 +206,10 @@ interface TreatmentDao {
 
     @Query("DELETE FROM treatments")
     suspend fun deleteAll()
+
+    /** [deleteAll] but for what was logged on this phone, or on its watch, since [since]. */
+    @Query("DELETE FROM treatments WHERE NOT ($LOGGED_HERE AND modified_at >= :since)")
+    suspend fun deleteAllBut(since: Long)
 
     /** Every entry with `at` in [from, to], tombstones included (the import path compares with all of them). */
     @Query("SELECT * FROM treatments WHERE at >= :from AND at <= :to")

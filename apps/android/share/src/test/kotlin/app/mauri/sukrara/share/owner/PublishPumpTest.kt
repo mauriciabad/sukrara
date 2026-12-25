@@ -54,6 +54,19 @@ class PublishPumpTest {
         assertTrue(PumpCodec.decode(decrypt(p.onPump(s, PumpPayload(), now + 5).single().content)).none)
     }
 
+    /** #402: another person's glucose showed in between: the pump of before is ended or said anew, never repeated. */
+    @Test fun aPumpFromBeforeSharingStoppedIsOnlyEndedOrReplaced() {
+        for (next in listOf(PumpPayload(), pump, pump.copy(usual = 0.5))) {
+            val p = PublishPump(ctx)
+            p.onPump(s, pump, now)
+            p.forget()
+            assertTrue(p.republish(s, now + 1).isEmpty())
+            val said = PumpCodec.decode(decrypt(p.onPump(s, next, now + 5).single().content))
+            assertEquals(next.none to next.usual, said.none to said.usual)
+            assertEquals(1, p.republish(s, now + 6).size)
+        }
+    }
+
     @Test fun chunksCarryTheHoursPumpRowsEvenWithoutReadings() {
         val r = PublishReadings(ctx)
         val earlier = Wire.hourOf(now) - Wire.HOUR

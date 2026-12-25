@@ -353,6 +353,23 @@ class RelayPoolTest {
             p.close()
         }
 
+    /** #402: what a phone without internet still had to send of the glucose goes nowhere once it shows another person's. */
+    @Test fun whatIsForgottenIsNotSentByALaterConnection() =
+        runTest {
+            val p = pool()
+            val device = crypto.generate()
+            val dose = crypto.sign(device, UnsignedEvent(Wire.KIND_ALERT, "dose", emptyList(), 1_000))
+            val roster = crypto.sign(identity, UnsignedEvent(Wire.KIND_ALERT, "roster", emptyList(), 1_000))
+            p.publish(dose)
+            p.publish(roster)
+            p.forget { it.pubkey == device.public.hex }
+            p.start()
+            runCurrent()
+            assertFalse(sockets[0].sent.any { it.contains(dose.id) })
+            assertTrue(sockets[0].sent.any { it.contains(roster.id) })
+            p.close()
+        }
+
     @Test fun anOversizedMessageDropsTheSocketAndNothingReachesInbound() =
         runTest {
             val p = pool()

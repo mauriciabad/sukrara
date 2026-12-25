@@ -211,6 +211,10 @@ class RelayPool(
         }
     }
 
+    override fun forget(which: (SignedEvent) -> Boolean) {
+        scope.launch { outbox.values.removeAll { (event, _) -> which(event) } }
+    }
+
     override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult {
         val id = "q-" + UUID.randomUUID().toString().take(8)
         val events = linkedMapOf<String, SignedEvent>()
