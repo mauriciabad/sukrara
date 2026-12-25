@@ -14,7 +14,7 @@ final class SensorTagReader: NSObject {
     private static let tries = 8
     private let log: (String) -> Void
     private var session: NFCTagReaderSession?
-    private var done: CheckedContinuation<Result<ScanResult, End>, Never>?
+    private var sheet: ScanSheet<End>?
     private var work: ((@escaping TagCommand) async throws -> ScanResult)?
     private var broken = 0
 
@@ -34,7 +34,7 @@ final class SensorTagReader: NSObject {
                 do { return .success(try await work(SimulatedSensor.command)) } catch { return .failure(.other) }
             }
         #endif
-        guard done == nil else { return .failure(.other) }
+        guard sheet == nil else { return .failure(.other) }
         guard let session = NFCTagReaderSession(pollingOption: .iso15693, delegate: self, queue: .main) else {
             log("scan: iOS gives no NFC session")
             return .failure(.notAllowed)
@@ -43,21 +43,19 @@ final class SensorTagReader: NSObject {
         self.session = session
         broken = 0
         session.alertMessage = String(localized: "Hold the top of the iPhone to the sensor.")
-        return await withCheckedContinuation {
-            done = $0
+        let result = await withCheckedContinuation { done in
+            sheet = ScanSheet { done.resume(returning: $0) }
             session.begin()
         }
-    }
-
-    private func finish(_ result: Result<ScanResult, End>) {
-        let done = done
-        self.done = nil
-        session = nil
-        work = nil
-        done?.resume(returning: result)
+        sheet = nil
+        self.session = nil
+        self.work = nil
+        return result
     }
 
     private func read(_ tag: NFCTag, in session: NFCTagReaderSession) async {
+        guard let sheet else { return }
+        sheet.touched()
         guard case .iso15693(let sensor) = tag else { return again("not a sensor's kind of tag") }
         do {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in
@@ -83,7 +81,7 @@ final class SensorTagReader: NSObject {
                 session.invalidate()
             default: session.invalidate(errorMessage: String(localized: "Sukrara can't read this one."))
             }
-            finish(.success(result))
+            sheet.answered(result)
         } catch {
             again((error as NSError).name)
         }
@@ -91,12 +89,12 @@ final class SensorTagReader: NSObject {
 
     /// The phone moved: the sheet stays open and the next touch starts over. Nothing on the sensor is lost by that.
     private func again(_ why: String) {
-        guard let session, done != nil else { return }
         broken += 1
         log("scan: broke off, \(why)")
+        guard let session, let sheet, sheet.broke() else { return }
         guard broken < Self.tries else {
             session.invalidate(errorMessage: String(localized: "The sensor didn't answer."))
-            return finish(.failure(.other))
+            return sheet.gaveUp(.other)
         }
         session.alertMessage = String(localized: "Hold still a little longer.")
         session.restartPolling()
@@ -140,14 +138,14 @@ extension SensorTagReader: @preconcurrency NFCTagReaderSessionDelegate {
 
     func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: any Error) {
         // ours, after a result
-        guard session === self.session, done != nil else { return }
+        guard session === self.session, let sheet, !sheet.isOver else { return }
         log("scan: ended by iOS, \((error as NSError).name)")
         switch (error as? NFCReaderError)?.code {
-        case .readerSessionInvalidationErrorUserCanceled: finish(.failure(.closed))
-        case .readerSessionInvalidationErrorSessionTimeout: finish(.failure(.timedOut))
-        case .readerErrorSecurityViolation: finish(.failure(.notAllowed))
-        case .readerErrorRadioDisabled, .readerErrorUnsupportedFeature: finish(.failure(.noRadio))
-        default: finish(.failure(.other))
+        case .readerSessionInvalidationErrorUserCanceled: sheet.closed(.closed)
+        case .readerSessionInvalidationErrorSessionTimeout: sheet.closed(.timedOut)
+        case .readerErrorSecurityViolation: sheet.closed(.notAllowed)
+        case .readerErrorRadioDisabled, .readerErrorUnsupportedFeature: sheet.closed(.noRadio)
+        default: sheet.closed(.other)
         }
     }
 }

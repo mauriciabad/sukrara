@@ -290,7 +290,7 @@ nonisolated enum Words {
         case (.scan, .otherAccount):
             String(
                 localized:
-                    "It was started with another LibreView account, or by the newest Libre app, which Sukrara can't take over yet. Nothing changed on it. Scan again to sign in with the other account."
+                    "It was started with another LibreView account, or by the app Libre by Abbott 1.4 or newer, which Sukrara can't take over yet. Nothing changed: what reads it now goes on. If it was another account, scan again and sign in with that one."
             )
         case (.signIn, .terms):
             String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")

@@ -141,8 +141,16 @@ final class Libre3Source: SensorSource {
         }
         let scan = Libre3Scan(account: account, log: Self.log.add)
         var isTaken = false
+        // the takeover was sent and nothing came back: it may have happened
+        var isUnsure = false
         let result = await tags.scan { [reader] command in
-            let result = try await scan.run(command)
+            let result = try await scan.run { code, parameters in
+                let changes = Libre3Scan.changesTheSensor(code)
+                if changes { isUnsure = true }
+                let answer = try await command(code, parameters)
+                if changes { isUnsure = false }
+                return answer
+            }
             // saved while the phone is still at the sensor: this PIN is said once
             if case .paired(let pairing, _) = result {
                 isTaken = true
@@ -152,6 +160,7 @@ final class Libre3Source: SensorSource {
         }
         // the sheet was closed, or its time was over, as the sensor answered: it is this iPhone's all the same
         if isTaken { return .success(.paired) }
+        if isUnsure { return .failure(.noAnswer) }
         switch result {
         case .success(.paired): return .success(.paired)
         case .success(.needsAccount(let isNew)): return .success(isNew ? .newNeedsAccount : .libreAppHasIt)
@@ -169,8 +178,15 @@ final class Libre3Source: SensorSource {
         }
     }
 
+    private static var libreView: LibreViewSignIn {
+        #if DEBUG && targetEnvironment(simulator)
+            if SimulatedSensor.isThere { return LibreViewSignIn(http: SimulatedSensor.libreView, log: log.add) }
+        #endif
+        return LibreViewSignIn(log: log.add)
+    }
+
     func signInToLibreView(email: String, password: String) async -> Answer {
-        switch await LibreViewSignIn(log: Self.log.add).signIn(email: email, password: password) {
+        switch await Self.libreView.signIn(email: email, password: password) {
         case .success(let account):
             do {
                 try reader.keep(account: account)

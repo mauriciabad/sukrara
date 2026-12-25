@@ -30,7 +30,7 @@ nonisolated enum Refusal: Error, Equatable, Sendable {
     /// Someone is followed already, or was asked.
     case following
     /// The scan: no NFC here, held too short, nothing held to it, another kind of sensor or no sensor, one that has ended,
-    /// one that another account or the newest Libre app started.
+    /// one that another account or *Libre by Abbott* 1.4 or newer started: both answer the same.
     case noNfc, noAnswer, timedOut, libre2, notASensor, sensorEnded, otherAccount
     /// LibreView: new terms to accept in its app, too many tries, down for maintenance.
     case terms, tooManyTries, maintenance

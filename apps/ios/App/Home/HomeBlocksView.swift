@@ -345,8 +345,10 @@ private struct NoReadingsBlock: View {
                             .blockButton(.accentColor)
                     }
                     if canScan {
-                        Button(action: scan) { WideLabel("Scan New Sensor", colour: .accentColor) }
-                            .blockButton(.accentColor)
+                        Button(action: scan) {
+                            WideLabel(state == .sensorTaken ? "Scan Again" : "Scan New Sensor", colour: .accentColor)
+                        }
+                        .blockButton(.accentColor)
                     }
                     if state == .bluetoothRefused {
                         Button {
@@ -374,8 +376,10 @@ private struct NoReadingsBlock: View {
         switch state {
         case .account(let trouble): Text(verbatim: Words.line(trouble, model.source.kind))
         case .theirSource(let status): Text(verbatim: StatusWords().why(status.st) ?? "")
-        case .otherVersion(true): Text("The person you follow has a newer Sukrara. Readings come again once this one is updated.")
-        case .otherVersion(false): Text("Their Sukrara is older than this one. Readings come again once they update it.")
+        case .otherVersion(true):
+            Text("The person you follow has a newer Sukrara. Readings come again once this one is updated.")
+        case .otherVersion(false):
+            Text("Their Sukrara is older than this one. Readings come again once they update it.")
         default: Text(phrase)
         }
     }

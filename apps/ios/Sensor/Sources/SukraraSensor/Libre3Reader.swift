@@ -183,7 +183,8 @@ public final class Libre3Reader {
         self.tell = tell
         isStarted = true
         if isBlind { load() }
-        if fromNothing { progress = SensorProgress() }
+        // without a sensor there is nothing to ask for, and one that comes back still knows what was told
+        if fromNothing, pairing != nil { progress = SensorProgress(sensor: pairing?.mark) }
         tell(.facts(facts))
         connect()
     }
@@ -354,8 +355,10 @@ public final class Libre3Reader {
         disconnect()
         let isSame = pairing?.serial == new.serial
         var new = new
-        // iOS's id stays the sensor's, and so do its values
-        if isSame { new.peripheral = pairing?.peripheral } else { save(SensorProgress()) }
+        // iOS's id stays the sensor's
+        if isSame { new.peripheral = pairing?.peripheral }
+        // and what was told of it, also when it was forgotten in between
+        if progress.sensor != new.mark { save(SensorProgress(sensor: new.mark)) }
         if new.start == 0, isSame { new.start = pairing?.start ?? 0 }
         pairing = new
         isBlind = false
@@ -366,14 +369,13 @@ public final class Libre3Reader {
         return isKept
     }
 
-    /// The sensor goes on, for whoever scans it next; this iPhone keeps nothing of it.
+    /// The sensor goes on, for whoever scans it next. This iPhone keeps no key of it, only how far its values are told,
+    /// for the case that it is scanned here again.
     public func forget() {
         log.add("the sensor is forgotten")
         disconnect()
         pairing = nil
         do { try secrets.remove(Self.pairingName) } catch { log.add("couldn't be removed, \(error.short)") }
-        try? FileManager.default.removeItem(at: progressFile)
-        progress = SensorProgress()
         tell(.facts(nil))
         set(.none)
     }

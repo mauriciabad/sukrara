@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import CryptoKit
 import Foundation
 import SukraraCore
 
@@ -26,6 +27,9 @@ public struct SensorPairing: Codable, Equatable, Sendable {
 
     var warmupEnd: TimeInterval { start + TimeInterval(warmup * 60) }
     var end: TimeInterval { start + TimeInterval(wear * 60) }
+
+    /// The same for the same sensor, and says nothing of which one.
+    var mark: String { SHA256.hash(data: Data(serial.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
 
     /// All a log may say of which sensor it is.
     var shortSerial: String { "…" + serial.suffix(3) }
