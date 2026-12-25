@@ -192,15 +192,19 @@ public sealed class LogicModelTests
     });
 
     /// <summary>Every number of every message it can say, each once far out of all sense: what the windows read of the model
-    /// never fails, nor does the look every minute.</summary>
-    [Fact]
-    public Task NoNumberItSaysHarmsAnything()
+    /// never fails, nor does the look every minute. At moments of its own after the messages' (h): what of a pump's day or week
+    /// counts depends on it, and on the real clock a fault showed on some days only.</summary>
+    [Theory, InlineData(-1), InlineData(0.1), InlineData(26), InlineData(24 * 8)]
+    public Task NoNumberItSaysHarmsAnything(double hoursLater)
     {
         double[] odd = [-1, 0, int.MinValue, int.MaxValue, long.MinValue, 9e18, 253402300800, 1e300];
         var lines = new List<string>();
+        DateTimeOffset? moment = null;
         foreach (var message in Contracts.Object("windows/logic.json").Array("logic").Select(j => j.Element))
         {
             var name = message.GetProperty("m").GetString();
+            if (name == "pump" && message.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.Object)
+                moment = DateTimeOffset.FromUnixTimeSeconds(status.GetProperty("t").GetInt64());
             // a run's own, and the pipe's questions
             if (name is "hello" or "beat" or "ready" or "ok" or "failed" or "damaged") continue;
             var raw = message.GetRawText();
@@ -215,6 +219,7 @@ public sealed class LogicModelTests
                 }
         }
         Assert.InRange(lines.Count, 500, 20_000);
+        Assert.NotNull(moment);
         var getters = typeof(LogicModel).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.CanRead && p.GetIndexParameters().Length == 0).ToList();
         var failed = new List<string>();
@@ -232,6 +237,7 @@ public sealed class LogicModelTests
                 foreach (var p in getters) Try(p.Name, () => p.GetValue(rig.Model));
                 Try("the minute", rig.Model.SystemTimeChanged);
             };
+            rig.Clock.SetForward((moment.Value.AddHours(hoursLater) - rig.Clock.Now).TotalSeconds);
             rig.Model.Opened();
             await rig.Said();
             Assert.True(failed.Count == 0, $"{failed.Count}\n{string.Join("\n", failed.DistinctBy(f => f[..60]).Take(30))}");
