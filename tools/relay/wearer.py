@@ -12,7 +12,8 @@ Prints its invite. It allows whoever asks at once (`--ask`: only when told to) a
 each minute, a treatment and its roster. Change it while it runs, `curl 'http://127.0.0.1:7448/_fake?key=value&…'`
 (`/_fake` alone shows the invite and who asked):
   answer     allow | deny | used | revoke (whoever asked or follows)
-  stopped    1 = nothing new from now on; 0 = it goes on
+  stopped    1 = nothing new from now on; 120 = nothing for 120 minutes already; 0 = it goes on, and what was missed is
+             sent at once, as a phone that is back online does
   value      a fixed mg/dL instead of the curve; `curve` = back
   alert      very_low | low | high | … : fires now; `clear` = it is over
   carbs      grams, logged by them now
@@ -148,7 +149,7 @@ class Wearer:
                 for h in hours]
 
     def live(self) -> dict:
-        r = self.reading(int(time.time()))
+        r = self.reading(self.stopped_at or int(time.time()))
         return E.live(self.D, self.G.pub, t=r.t, sgv=r.sgv, r=r.rate, sensor=self.sensor)
 
     async def log(self, kind: str, amount: float, t: int):
@@ -184,8 +185,10 @@ class Wearer:
             if key == "answer":
                 await self.answer(value)
             elif key == "stopped":
-                self.stopped = value == "1"
-                self.stopped_at = int(time.time()) if self.stopped else None
+                self.stopped = value != "0"
+                self.stopped_at = int(time.time()) - (int(value) - 1) * 60 if self.stopped else None
+                if not self.stopped and "allowed" in self.followers.values():
+                    await self.send(*self.history(), self.live())
             elif key == "value":
                 self.value = None if value == "curve" else int(value)
                 await self.send(self.live())

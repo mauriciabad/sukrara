@@ -37,6 +37,9 @@ private struct LiveRoot: View {
 
     var body: some View {
         RootView()
+            #if DEBUG
+                .modifier(ExampleMark(isShown: live.isMadeUp))
+            #endif
             .environment(live.model)
             .onChange(of: phase, initial: true) {
                 switch phase {
@@ -75,7 +78,7 @@ private struct LiveRoot: View {
                     RootView()
                 }
             }
-            .modifier(ExampleMark())
+            .modifier(ExampleMark(isShown: true))
             .environment(stage.model)
             .environment(stage)
             .id(stage.run)

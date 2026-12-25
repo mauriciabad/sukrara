@@ -10,16 +10,26 @@ final class Live {
 
     let logic: LiveLogic
     let model: AppModel
+    /// The glucose comes from the made-up servers of a debug build: the screens say *Example data*.
+    let isMadeUp: Bool
 
     private init() {
         let places = SourcePlaces.atLaunch
         let files = LiveFiles(paths: places.paths)
+        isMadeUp = places.isMadeUp
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
         if files.isLocked { exit(0) }
-        logic = Self.ringing(desk: SourceDesk(places: places, sensor: Libre3Source()), files: files, outside: OutsideTheApp.shared)
-        model = AppModel(logic: logic, phone: ThisPhone())
-        Self.connect(logic, model)
+        let desk = SourceDesk(places: places, sensor: Libre3Source())
+        if places.isMadeUp {
+            // made-up glucose never leaves the app: no widget, no Live Activity, no alert
+            logic = LiveLogic(desk: desk, files: files, notifier: SilentNotifier(), outside: nil)
+            model = AppModel(logic: logic, phone: ThisPhone())
+        } else {
+            logic = Self.ringing(desk: desk, files: files, outside: OutsideTheApp.shared)
+            model = AppModel(logic: logic, phone: ThisPhone())
+            Self.connect(logic, model)
+        }
         BackgroundLook.start { [logic] in await logic.wake() }
     }
 
