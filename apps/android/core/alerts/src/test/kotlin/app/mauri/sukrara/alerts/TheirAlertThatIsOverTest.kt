@@ -101,6 +101,15 @@ class TheirAlertThatIsOverTest {
         assertEquals(listOf("a"), phone.reads(110, 12).gone())
     }
 
+    /** This phone's clock is set back an hour with her low up: the glucose that comes after ends it all the same. */
+    @Test fun theGlucoseCountsAfterThisPhonesClockWentBack() {
+        val phone = phone()
+        phone.hears(theirs(AlertKind.LOW, t0), 0)
+        phone.handle(AlertInput.Tick, t0 + 60 - 3600, t0 + 60)
+        val now = t0 + 120 - 3600
+        assertEquals(listOf("a"), phone.handle(AlertInput.Reading(AlertReading(now, 110)), now, t0 + 120).gone())
+    }
+
     /** Her clock is 8 hours ahead, so her alert is dated after every reading here: it goes with the glucose all the same. */
     @Test fun anAlertFromTheFutureEndsToo() {
         val phone = phone()

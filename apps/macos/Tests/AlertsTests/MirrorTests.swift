@@ -151,6 +151,15 @@ extension AlertMirror {
         #expect(next.gone == [.level])
     }
 
+    /// This device's clock is set back an hour with her low up: the glucose that comes after ends it all the same.
+    @Test func theGlucoseCountsAfterThisDevicesClockWentBack() {
+        var m = AlertMirror()
+        _ = m.fire(.low, id: "a", at: at(60))
+        m.shiftBack(3600)
+        let after = m.look(GlucoseSample(at: at(2), mgdl: 110), AlertSettings(), at: at(2))
+        #expect(after.gone == [.level])
+    }
+
     /// A fast change without a held trend can't be told: its alert stays, and the end of a Mute waits.
     @Test func aFastChangeEndsWithATrendThatSaysSo() {
         var m = AlertMirror()
