@@ -37,7 +37,7 @@ final class UnconnectedLogic: Logic {
 /// The phone of a build without logic: it asks nothing, because nothing could ring.
 final class UnconnectedPhone: Phone {
     let isSetUp = true
-    func facts() async -> PhoneFacts { PhoneFacts(setUp: true) }
+    func facts() async -> PhoneFacts { PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed, setUp: true) }
     func askToAlert(bluetooth: Bool) async {}
     func finishSetUp() {}
 }

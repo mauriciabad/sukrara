@@ -142,6 +142,15 @@ struct ReliabilityView: View {
             } footer: {
                 Text("Sukrara sees it by itself when you come back.")
             }
+            if model.phone.isUnasked {
+                Section {
+                    Button("Let Alerts Reach You") {
+                        Task { await model.askToAlert(bluetooth: model.source.readsSensor) }
+                    }
+                } footer: {
+                    Text("iPhone still has to ask you whether they may.")
+                }
+            }
             if model.phone.notifications == .allowed {
                 Section("In your iPhone's Settings") {
                     ReliabilityRow(

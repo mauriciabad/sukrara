@@ -36,20 +36,28 @@ private final class MadeUpIOS: SystemRings {
 
     /// The time goes to now: what was due happens.
     func pass() {
-        for (id, w) in toCome.sorted(by: { $0.value.at < $1.value.at }) where w.at <= clock.now {
-            toCome[id] = nil
-            show(w.request)
-        }
         for (id, a) in alarmsToCome where a.at <= clock.now {
             alarmsToCome[id] = nil
             ringing[id] = a
             sounded.append("alarm \(a.title)")
         }
+        for (id, w) in toCome.sorted(by: { $0.value.at < $1.value.at }) where w.at <= clock.now {
+            toCome[id] = nil
+            show(w.request)
+        }
+    }
+
+    /// The App Store updated Sukrara: iOS drops its alarms and keeps its notifications.
+    func update() {
+        alarmsToCome = [:]
+        ringing = [:]
     }
 
     private func show(_ r: UNNotificationRequest) {
         delivered[r.identifier] = r.content
-        if r.content.sound != nil { sounded.append("notification \(r.content.title)") }
+        // in the same second as its alarm: one ring
+        let isOne = PhoneCenter.isBesideAlarm(r.content) && ringing.values.contains { $0.title == r.content.title }
+        if r.content.sound != nil, !isOne { sounded.append("notification \(r.content.title)") }
     }
 
     private func work() {
@@ -308,6 +316,20 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.sounded == ["alarm No data"])
         p.sleep(3600)
         #expect(p.ios.sounded.count == 2)
+    }
+
+    /// An update at night, seen on the simulator: every planned alarm is gone, and Sukrara doesn't run before it is opened.
+    @Test func noDataRingsAfterAnUpdateToo() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        p.sleep(600)
+        p.ios.update()
+        p.sleep(11 * 60)
+        #expect(p.ios.sounded == ["notification No data"])
+        await p.launch()
+        p.sleep(30)
+        #expect(p.ios.sounded.count == 1)
+        #expect(p.shown == ["No data"])
     }
 
     @Test func eachReadingMovesNoDataOn() async {

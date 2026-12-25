@@ -198,6 +198,8 @@ nonisolated struct LookFacts: Codable, Equatable, Sendable {
 nonisolated struct PhoneFacts: Equatable, Sendable {
     enum Permission: Equatable, Sendable { case notAsked, allowed, denied }
 
+    /// iOS has said what follows; until then nothing is claimed of it.
+    var isKnown = true
     var notifications = Permission.notAsked
     var alarms = Permission.notAsked
     var bluetooth = Permission.notAsked
@@ -217,6 +219,10 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     func canAlert(readsSensor: Bool) -> Bool {
         notifications != .denied && alarms != .denied && (!readsSensor || bluetooth != .denied)
     }
+
+    /// iOS never asked about something the alerts need, though the first start is over: a new iPhone has the old one's
+    /// backup, which holds what was set up here and not what iOS allowed there.
+    var isUnasked: Bool { isKnown && setUp && (notifications == .notAsked || alarms == .notAsked) }
 
     /// Everything the alerts need was allowed.
     func hasEverything(readsSensor: Bool) -> Bool {

@@ -139,7 +139,7 @@ struct HomeBlockTests {
     }
 
     @Test func offInIOSIsSaidUntilItIsOn() {
-        #expect(blocks(.notificationsOff) == [.cantRing(notifications: true, alarms: false)])
+        #expect(blocks(.notificationsOff) == [.cantRing(notifications: true, alarms: false, asks: false)])
         #expect(blocks(.notificationsOff, change: { $0.alerts.rules.on = false }).isEmpty)
     }
 

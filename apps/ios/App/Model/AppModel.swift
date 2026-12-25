@@ -65,7 +65,7 @@ final class AppModel {
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
-    private(set) var phone = PhoneFacts()
+    private(set) var phone = PhoneFacts(isKnown: false)
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
     /// What *Undo* under the log's title takes back; it leaves by itself.
