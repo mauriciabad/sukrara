@@ -64,7 +64,8 @@ class FollowingTest {
                 assertEquals("noInvite", p.ask { Join(it, "A PC", history = p.history) })
                 // a low while it waits rings
                 llu.mgdl = 60
-                p.await("the ring", 90) { it is Ring && it.kind == "low" && it.sound }
+                // LibreLinkUp is asked again up to 105 s after an answer: once a reading, never sooner than 45 s (LluPoll.timedS)
+                p.await("the ring") { it is Ring && it.kind == "low" && it.sound }
                 assertEquals(chosen("libreLinkUp"), p.last<Sources>().chosen)
                 assertEquals(history, p.history)
                 assertTrue(p.got.none { (it.m as? Glucose)?.reading?.mgdl == HERS })
