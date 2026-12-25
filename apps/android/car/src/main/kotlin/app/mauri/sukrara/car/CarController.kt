@@ -611,8 +611,8 @@ internal class CarController(
         /** How long a new song's title waits for its picture, ms. */
         const val SONG_WAIT_MS = 300L
 
-        /** How long a song that has only its cover's address waits for the cover, ms: Spotify's came after 270 ms (a real car, #403). */
-        const val COVER_WAIT_MS = 1_500L
+        /** How long a song that has only its cover's address waits for the cover, ms: Spotify's came after 0.3 and 1.5 s (a real car, #403). */
+        const val COVER_WAIT_MS = 4_000L
 
         /** A cover that the car would open is open by then, also on a very busy phone (2.7 s at most on the bench), ms. */
         const val OPENED_WITHIN_MS = 10_000L
