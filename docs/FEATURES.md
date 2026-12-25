@@ -712,6 +712,221 @@ TalkBack reads each row's title and summary.
 
 **States and exits**: *No value, with its reason* (panel) → the reason's button (*Follow Someone…*, *Following Settings…*, *Juggluco Settings…*), or it leaves by itself with the first reading; a reason without a button (waiting for a reading) says what Sukrara is waiting for. *Alert banners or sounds are off* (panel) → *Open Notification Settings*, or *Hide Warning* (back with Settings › Alerts › *Show Warning*, or by itself when something else goes down; Quiet alerts on purpose); *Notifications are off* → *Open Notification Settings* only. *A feature macOS blocks* (panel row under the notifications warning; Blocked features) → *Open Bluetooth Settings* / *Not Now*, or *Open Login Items* / *Turn Off*; it goes by itself once allowed. *Add Treatment… dimmed* (this Mac can't log) → the reason is on the row and its tooltip and in Settings › Source; it becomes available as soon as the wearer approves / allows treatments (nothing to undo here). *Glucose Report* → change the period (1 to 90 days; while it is counted the last numbers stay, faded), *Export CSV…* (Cancel in the save panel writes nothing), close (⌘W); *Too little data* → a shorter period or more readings (it leaves by itself). *Mute all from the panel* → *Unmute*, *Change Time*, or *Custom…* → Mute / Cancel (Escape). *A side quiet* → *Unmute* / *Alert Me Anyway*, *Remind as Usual*, *Change Time*, also from the card's pill and Settings › Alerts › Active now. *Send Test Alert* → the notification closes like any other; nothing to undo (it changed nothing). *Panel open* (Sukrara in front) → Escape, a second click or the right-click menu close it and return to the app you were in; a click outside closes it and leaves you where you clicked; a row's window keeps Sukrara in front until you close or leave that window. *Quiet alerts* → the rows under the card (Alerts › States and exits). *A pen treatment's doses shown* (Treatments window) → the disclosure triangle again (or ← / VoiceOver *collapse*) hides them; closing the window resets it. *Already logged by the pen?* (Add Treatment) → *Cancel* returns to the form with the insulin still typed (clear it or close the window), *Log Anyway* saves it, or asks again when another dose was logged meanwhile (*Another dose was just logged*, the same two ways out). *Edit Treatment* (the row's pencil on hover, *Edit…* in its context menu, VoiceOver: the row's *Edit…* action) → *Save* (the bar's *Undo* / ⌘Z takes it back for 10 s), *Cancel* / Escape (nothing changed); a change nothing took → *Not sent* + *Retry*. *An edit or delete just made* (the pencil / trash on hover, the context menu, VoiceOver's actions, a swipe) → *Undo* / ⌘Z, or the bar goes after 10 s. *Not sent* (Treatments window) → *Retry*; *On the phone* → goes by itself after 3 s (nothing to do). About › *Sukrara for Android*, *Website*, *Privacy Policy*, *Source Code* → the page in the browser; the About window stays as it was (⌘W or its close button closes it).
 
+## Glucose on the taskbar, or floating (Windows)
+
+Sukrara for Windows (docs/65) reads and alerts through Android's own code, in a process beside it ([docs/67](67-windows-logic.md)). A
+build without that process says *This version can't read glucose yet*, in the icon's tooltip and the panel, and never looks as if it
+were watching.
+
+- **Three places to see the glucose** (`taskbar.glucose`, `GlucosePlace`): **On the taskbar** (from the start), **Floating**
+  over the other windows, or **Only the icon**. Windows puts every new icon behind the ^ and lets no app take it out, so
+  without the first two there would be no glucose on screen. The two are the Mac's menu bar item (`MenubarTitle`,
+  `MenubarPicture`: the same value, colours, pill, arrow, sparkline and bell).
+- **On the taskbar** it is a small window of ours over it, left of the notification area (and of the widgets' button when that
+  stands there), as tall as the bar, lit under the mouse as the bar's own buttons. It never covers an app's button: with
+  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. It follows a
+  taskbar at the top or a side (the arrow under the number) and one that hides by itself.
+- **Floating** it is a small card in three sizes (`taskbar.floatingSize`), always whole on a screen; on a screen that is gone
+  it comes back above the clock. Dragging it off the taskbar makes it float; letting go of it over the taskbar puts it back.
+- **Full screen** (a film, a game, a presentation) hides both; a maximized window doesn't.
+- **The icon** (`TrayPicture`, drawn at 16, 20, 24 or 32 pixels): the number in the taskbar's own ink, in its range's colour out
+  of range, one to three small triangles above it (rising) or below (falling), a filled square only when very low, very high
+  or extremely high; struck when old, the sensor's sign crossed out without readings, a flag once the sensor has ended, a
+  small × while muted. Its tooltip is the overview's whole sentence.
+- **The panel** opens at what was clicked, whole on that screen ([below](#sukraras-window-panel-and-settings-windows)).
+- **It never freezes on an old number**: Windows is asked each time whether the icon is there and it is put back when it isn't
+  (Explorer started again, another scale), and a picture Windows didn't take is sent again after 3 s.
+- **The mouse resting on the glucose** shows the icon's kind of words above it, never over the number: its range and when it was read,
+  or why there is none.
+- A click never takes the keyboard from the app in front; Narrator reads the glucose's sentence. One Sukrara runs at a time: starting
+  it again opens the window ([when it doesn't answer](#sukraras-window-panel-and-settings-windows)).
+
+**States and exits**: *On the taskbar* → drag it off or right-click › *Float*, or *Only the icon*. *Floating* → drag it onto the
+taskbar or right-click › *Put back on the taskbar*; *Size* there. *Only the icon* → the icon's right-click › *Where you see your
+glucose*. *Hidden* (*Hide for 1 h*, *Hide until tomorrow*: 6:00 the next morning) → by itself, or the icon's right-click ›
+*Show glucose again*. *Hidden in full screen or with the taskbar* → by itself. *Panel open* → Esc, a second click, a click
+elsewhere. *Quit Sukrara* → the icon's right-click; starting Sukrara again brings it all back.
+
+## Sukrara's window, panel and settings (Windows)
+
+docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: one window with pages.
+
+- **The panel** (a click on the icon or the glucose): THE overview, scrolled and zoomed as the Mac's; what needs attention
+  (`Attention`: why there is no value and what to do, the notices in the Mac's order, each side's alerts with their ways out);
+  *Add treatment*, for a pump user *Log set change* with the days the set has left, *Mute all*, *Treatments*, *Report*, *Pump*, and whose glucose it is and how it
+  arrives. It closes with Esc, a second click or a click elsewhere, and never while one of its menus is open.
+- **The window** (Start › Sukrara, or *Open window* in the panel): **Home** (the overview as large as the window lets it, the same
+  attention block as the panel, today's treatments), **Treatments**, **Report** (with *Export CSV…*), **Insulin pump**, and below
+  **Guides** and **Settings**. Closing it leaves Sukrara running beside the clock; it says so the first time.
+- **Settings** is a start page with a row per page, the page's path on top and a search. The Mac's pages in the Mac's order, plus
+  **Taskbar** (where the glucose is seen and how it looks there). It always opens on its start page, so the Mac's `settings.pane` isn't
+  used. *Source*, and what of *Insulin pump* needs one, is greyed while the app has no logic: *Not in this version yet*
+  ([The source of the glucose](#the-source-of-the-glucose-windows)).
+- **A dose is what is on screen**: a field hears every key at once, *Save* reads what the fields hold at that moment, a redraw never
+  writes over typing, and what the form writes itself (a step of the arrows, a logged amount) leaves the cursor at the end. One
+  press logs once, a held Enter and a quick second press too, and the key that saved presses nothing behind the window. **One question
+  names every dose, of the pens and of the pump, that the typed insulin could be**, by the Mac's rules (#389): *Cancel*, Enter and Esc save
+  nothing and everything stays typed; *Log anyway* looks once more and asks again when a dose came that it hadn't named. When they are more
+  than the window has room for, they scroll and the answers stay in sight. *Add treatment* and *Edit* wait until the log has the entry
+  and don't close meanwhile; what couldn't be stored stays typed, with the reason. No answer in about 10 s: *not confirmed*; saving it
+  again never logs it twice, also with another amount.
+- **A number nobody changed changes nothing**: a level passed through with Tab or Enter keeps what is stored, whatever mmol/L rounds it
+  to on screen. *Confirm levels* waits while one is wrong and goes to it.
+- **Drawing never ends the app**: a picture that can't be drawn leaves its place empty (never the one before, an old glucose) and is
+  logged; the alerts go on.
+- **Setup** (`SetupFlow`): Welcome, *Do you have Sukrara on your phone?*, *Do you use an insulin pump?*, Source, Follow or connect, Alerts,
+  *Where do you want to see your glucose?*, Notifications, Start with Windows, Done ([below](#following-someone-and-the-first-run-windows)).
+  It goes on where it was left. It says that a PC that sleeps or is off alerts nobody.
+- **A Sukrara that doesn't answer**: started again (Start, or *Open Sukrara* on a notice), the new one waits 5 s for the running one, then
+  offers to end it and open anew; one that is quitting is waited for. Never two at once, never ended without a yes.
+- **A right click on Sukrara's taskbar button**, or on Sukrara in the Start menu: *Add treatment*, *Treatments*, *Glucose report*,
+  *Settings*. **`sukrara:` links** open Sukrara too, started or not (`SukraraLinks`, installed app only): an invite goes to the follow step,
+  which asks before it follows anyone. Uninstalling takes that away.
+- **Uninstalled**, Sukrara asks *Delete your data too?* (`InstallHooks`): *Yes* deletes the readings, treatments, settings and passwords of this
+  PC; *No*, closing the box, or no answer in 45 s keep them for the next time. An uninstall by a script (`--silent`) keeps them without asking.
+- **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
+- **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
+  *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
+  the copy before the last change, and the panel says so.
+
+**States and exits**: *Panel open* → Esc, a second click, a click elsewhere. *Window open* → its ×, and Start › Sukrara brings it back.
+*A settings page* → its path, Alt+←, or another page. *Add treatment* → *Save*, *Cancel*, Esc (what is open in it first), its ×; an entry →
+*Edit*, *Delete*, then *Undo* or Ctrl+Z. *Muted* → *Unmute* in the panel, on Home, in the overview's pill or the icon's right-click.
+*Setup left halfway* → *Finish setup* in the panel. *Sukrara running with nothing on screen* → the icon behind the ^, or Start ›
+Sukrara; *Quit Sukrara* in the icon's right-click ends it.
+
+## Following someone, and the first run (Windows)
+
+The Mac's ([First-run setup](#first-run-setup-mac)), on *Settings › Source › Follow someone* and in the setup's follow step: the same page in both
+(`FollowStep`, `FollowModel`). The link itself is the logic's ([docs/67](67-windows-logic.md)): a version without one shows the page greyed, *This
+version can't read glucose yet*, and doesn't open the setup by itself.
+
+- **Ways in**: a link pasted, dropped, or opened in the browser (`sukrara:join#…`, Sukrara running or not: one that starts it waits until it
+  can be looked up); a picture with the QR code, chosen or dropped (PNG, JPEG, WebP, HEIC where Windows opens it); the phone held up to the
+  PC's camera; a phone nearby with *Pair nearby* open. A text that is no invite never leaves the PC, and the link leaves the field once used.
+- **Who invites comes first**: their name and picture, whether treatments can be added too, and, for someone who reads another source, what their yes
+  changes. The name (the PC's own until changed) and picture they will see are chosen there. Nothing reaches the wearer before *Follow*, which
+  Enter never presses; Esc is *Cancel*.
+- **A source in use goes on, with its alerts, until the wearer allows** ([docs/67](67-windows-logic.md#the-source-while-a-follow-waits); the Mac and Android stop it as
+  they ask). Only then the glucose, the alerts and *Settings from* are theirs, all at once. Declined, used, expired or cancelled: nothing has
+  changed. While it waits the page says both, whose answer and which source goes on, and *Settings › Source* has the way to it.
+- **Whose history this PC holds is asked before**, where another person's would delete it (*Is it the same person?*): closing the question asks nobody
+  anything, and *Someone else* deletes it only once they allow. The question is about one invite or one phone: when another one takes its place
+  it closes and sends nothing. With another source or history here by the answer, it is asked anew.
+- **The newest input counts**: a link, a text or a picture ends the lookup before it. A request that waits stays the only one: a link opened
+  meanwhile says so.
+- **Waiting**: their picture, the code their phone may ask for, *Cancel*, which takes the request back; one that couldn't be taken back says so.
+  Every end has its words above the field for a new link, and an invite of another version says who updates.
+- **A phone nearby** shows at the end of the page, so nothing moves while someone types. Then the six digits: *Same code* and *Different code* look
+  alike, and the answer is about the digits that were on screen. Without Bluetooth, or with it off or refused, its row says so.
+- **The camera** (`QRScanner`, `SystemCamera`) runs only while the scanner is on screen in a window that isn't minimized, and is shared with a call.
+  Two windows can show it: it goes off with the last one. The picture is read on the PC (ZXing.Net), never kept or sent. A chosen picture shows
+  *Reading the picture…* with *Cancel*, and is given up on after 8 s. Another QR code says so and the scan goes on. Refused by Windows, it
+  opens Windows' page and starts by itself afterwards. A trial run shows a made-up camera. An iPhone as the camera has no counterpart.
+- **Settings › Source › Sukrara on a phone** (`FollowingRows`): whom, the last reading, how the readings arrive and *Reconnect now*, their source
+  and sensor, *How you appear*, *Stop following…*, and who hasn't been told yet that this PC left.
+- **Leaving** (`LeaveLinkModel`): as on the Mac, only the questions whose answers differ, the safe ones preselected. *Stop following* alone also says that
+  this PC then alerts nobody. What nobody was asked about stays: readings that came while the dialog was open. If it can't leave, the dialog
+  stays and says so, their settings go on deciding, and nothing of this PC's own was changed.
+- **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
+  is followed, and another source takes its place once it has connected, never by a sign-in that was cancelled. A step whose answer isn't true any
+  more (going back and choosing another way) is open again. An invite that opens Sukrara for the first time shows after the
+  first page, which says what Sukrara isn't.
+- **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
+  *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
+
+**States and exits**: *Looking up*, *reading the picture* → *Cancel*. *Who invites* → *Follow* / *Cancel*. *Asking*, *waiting* → *Cancel*; their answer comes by itself.
+*Declined, used, expired, removed, broken* → a new link on the same page, or *Stop following…*; beside a source in use, *OK*. *Is it the same person?* → an
+answer, or *Cancel*: the invite is still there. *Code on screen* → *Same code* / *Different code*. *Phone
+nearby* → *Ask to follow* / *Not now*. *Scanner* → *Cancel* (Esc), another step, a link, or the invite read. *Camera refused* → *Open Windows' camera settings*;
+*none* → connect one, *Try again*. *Following* → *Stop following…* → its questions / *Cancel*. *Not told yet* → goes by itself once online.
+*Setup* → *Back*; *Skip* on every step but the two about the source; closing it → *Finish setup…*. *Tip about the ^* → *Taskbar settings…* / *Not now*, for good.
+
+## The source of the glucose (Windows)
+
+The Mac's Settings › Source, whole ([Source](#source-whose-glucose-and-where-it-comes-from-both-apps)), as pages: *Choose pump…* and *Choose source…* are pages too, so the path is the
+way back, and going back changes nothing. The sources themselves, their passwords and their histories are the logic's ([docs/67, The
+sources](67-windows-logic.md#the-sources)); this app shows what it says and asks for the rest (`AppModel.Source.cs`, `SourceSettings`).
+
+- **What can be chosen is what the logic can read.** Another source stands in the lists greyed, *Not in this version yet*; what only a phone reads,
+  *Only on an Android phone*. Nothing is hidden. The settings' search leads to the lists and to the source in use, never into a sign-in.
+- **A source that has to connect takes over only once it has** (LibreLinkUp, Dexcom Share, Nightscout, MiniMed, Juggluco): until then the one in use goes on, and the
+  page says so. **After *Cancel* on a sign-in nothing takes over**, whatever answer still comes, and the account is as it was before. The start of a
+  sensor set by hand goes only once another person's site or account is read. *Sukrara on a phone* opens *Follow someone*, and takes over once the wearer allows. A pump that brought the glucose goes with the
+  source it came with, at the same moment.
+- **Nothing changes person, and nothing is deleted, without the question that says so.** *Keep following?*, *Is it the same person?*, *Read Bea's
+  glucose?* and *Is this Ana's pump?* are the Mac's, word for word. They say that a history stays apart only if the logic keeps it apart; else they
+  say that it is deleted. Enter and Esc answer none of them. A question nobody answered (the window was closed) waits on the page, with *Answer…*. **An answer counts only for what
+  was so when it was asked** (`StillSo`): if somebody allowed this PC meanwhile, or another account, person or history is there, nothing is sent and what is so by then is asked,
+  *Keep following?* first; a *Cancel* that comes late cancels nobody else. A history that the logic knows of and nobody was asked about is asked about too.
+- **A password** is in its field, then in one message to the logic, and nowhere else: it goes when it is sent, when the page is left and when the window
+  closes. One click makes one try; a locked Dexcom account can't be tried before its time.
+- **MiniMed signs in on Medtronic's own page**, in a window of Sukrara's (WebView2) that shows whose page it is, reads nothing of it and keeps
+  nothing of it; its reason is in docs/67. Without WebView2 the page says so, with *Get WebView2*.
+- **How it goes** is said in the source's own words, with the one thing that helps; Narrator says it when it changes. While the logic doesn't run
+  nothing says that glucose comes.
+- **Setup** shows the same lists and the same *Connect* (`SourceChoices`, `PumpChoices`, `ConnectForm`).
+- **Juggluco on this network** (`JugglucoRows`; the rules are [the Mac's](#juggluco-on-this-network-mac), one apart: the Mac reads the first phone that answers, **here a
+  phone found is only shown, and read once it is chosen**). *Look for Juggluco* asks the network, never the page by itself; a phone that wants its API secret
+  puts the cursor there before anything is sent; or the address is typed. An address outside the home network, or a name, is refused before anybody is asked
+  (`HomeAddress`). *Another Juggluco answers* asks *Is it the same person?* once by itself, then only with *Answer…*; *Use the other now* changes between two sensors. The note that
+  readings travel unencrypted at home is always there. Windows asks nothing for it: Sukrara only asks out, it never listens
+  ([docs/67](67-windows-logic.md#juggluco-on-this-network)).
+- **Not there yet**: reading any source for real (built against a stand-in for the logic).
+
+**States and exits**: *No source* → *Choose source…*. *Picked, not connected* → sign in, or back: the one in use never stopped. *Signing in* → *Cancel* (as before it), or its
+answer. *Refused* → type again. *Locked* → the time it ends. *Several people* → pick one, *Change account*. *Another person found* → *Answer…* → yes, or
+*Cancel*: nothing changed. *Signed in, no glucose* (Dexcom) → *Try again*, *Use it anyway*, *Change account*, *Keep this account*. *Medtronic's page open* → sign in, close
+it, *Cancel*. *Signed out by the service* → *Sign in again*. *No phone found* → *Look again*, type its address. *A phone found* →
+choose it, or nothing. *It wants its secret*, *wrong address*, *no answer* → type again, *Try again*. *Another Juggluco* → *Answer…* → *Same person*, *Someone else*, *Cancel*. *Two sensors* → *Use
+the other now*, and back the same way. *Reading a phone* → another one, *Remove API secret*, *Forget this phone…*. *Connected* → *Change account…*, *Sign out…*, another source. *Pump not shown* → *Answer…* / *Change…*. *Pump taken
+off* → *Undo*. *Also saved* → *Sign out…*, *Forget…*, *Delete…*, each asked first. *Not done* → said at the top; nothing changed.
+
+## Alerts on this PC (Windows)
+
+How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Written and tested over every
+timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant; **not connected yet: this version alerts nobody**.
+
+- **A notification with Sukrara's own sound**, played by Sukrara: it repeats like an alarm where the kind says so, and stops with the
+  answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
+  *Mute* with a length to pick. If the sound can't be played, Windows' own rings instead. An alarm nobody has answered goes on where the
+  sound comes out now: other speakers, or the first ones there are. *Mute all* ends every sound at once.
+- **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm, then low, *No
+  data*, the rest.
+- **While it is up** it shows the newest value, changed without a sound. Dismissed, it stays away until its next ring, also after a
+  restart. Never two sounds for one alert. After a crash every alert that was up is there again without a sound, an alarm too.
+- **By day and at night each rings by its own rules**, *like an alarm* included.
+- **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
+  test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
+- **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
+  ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
+  alarm's sound, once, or until it is answered where *No data* rings like an alarm, and *Open Sukrara*. Taken away on *Quit*, before the
+  PC sleeps, and while *No data* is off or nothing is read. On from the start, with no switch of its own: the owner's decision
+  (2026-12-24), for a Sukrara that died is silent otherwise and looks as if all were well. Windows drops
+  such a notice of an app that has never shown one (tried on Windows 11 26300), so every start shows one that nobody sees.
+- **A PC that sleeps or is off alerts nobody**: said in the setup and in Settings › Alerts. On waking, what was due rings at once,
+  except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
+- **Night is where the PC is now**: a change of time zone counts at once. The muted notes and the maintenance's heads-up say their hours anew.
+- **LibreView's maintenance** has one quiet heads-up an hour before, by Windows itself; it goes when LibreLinkUp isn't read any more or says no more of it.
+- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`), once there is one: until then nothing of
+  this shows. While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
+  starting*, or *Sukrara stopped monitoring*, in the value's place on the taskbar, in the panel and on Home; never the last value. It is
+  started again by itself after 1 s, 10 s, 1 min and then every 5 min. An alert that rings goes on until it is answered; one that is
+  over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
+  once, the notification stays away, and *Mute*, *Repeat less*, *Unmute*, *Mute all* or its × hold as soon as it monitors, a *Mute* for
+  the time from the click.
+- **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
+  hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted, also after the PC
+  was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once it rang,
+  *Sukrara may have stopped* doesn't wait any more until Sukrara monitors again. Shown without a sound, that one stays, and rings after the mute.
+- **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
+
+**States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
+range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
+itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
+back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
+alert is there again, as it was.
+
 ## When Sukrara for Mac stops
 
 #321. Before, nothing started Sukrara again after a crash on the Mac: the number left the menu bar and its alerts
@@ -5242,6 +5457,39 @@ reading from the app brings the value back. *Open Sukrara* (no snapshot) → ope
 the app's first write replaces it. *A no-data reason* (no reading yet) → the click opens the panel with the reason's way out (*Follow Someone…*, *Following Settings…*, *Juggluco Settings…*); the first reading replaces it. *Muted* badge → counts down and leaves at the mute's end; the ways out are in the
 app (Alerts › States and exits). *Add treatment* (tap) → *Cancel* / Escape closes it with nothing saved. A widget is
 removed or resized from the desktop's *Edit Widgets* (system). No widget state blocks anything.
+
+## Widgets board (Windows)
+
+The Mac's three widgets on Windows 11's Widgets board (Windows key + W). **Nobody has seen them there yet**: Windows shows only the
+widgets of an installed package, which will be the Microsoft Store's version ([docs/66](66-windows-distribution.md#the-package-and-the-widgets-board)).
+The website's version has nothing of them, and the widgets' own settings are greyed there: *Sukrara has no widget on Windows yet*.
+Tests: `WidgetEntryViewTests`, `WidgetsOnBoardTests`, `WidgetFeedTests`, `WidgetPackageTests`, over a made-up board.
+
+- **Glucose only** (medium), **Graph only** and **Glucose and graph** (medium, large), named in English or Spanish by Windows'
+  language. Each is the card of its registered surface (`widget-value`, `widget-graph`, `widget-combined`), drawn by the one renderer
+  (`GlucoseCard.WidgetImage`) with the widgets' own settings, light and dark; the board takes the one of its theme. Under the picture:
+  *Last reading Fri 14:05*, always with the day.
+- **A number is on the board only while the board is open and Sukrara answers** (`WidgetsOnBoard`). The board keeps the last card it
+  was given and shows it first when it opens again, whatever happened in between. So:
+  - when it closes, each widget is given a card without a number: *Getting your glucose…* · *If it doesn't show, open Sukrara*. It
+    opens with that one, and the glucose comes as soon as Sukrara says it;
+  - while it is open, the card ages at the steps of every surface (`WidgetTimeline`): the time from 91 s, struck through from 5 min, no
+    number from 20 min, no chart from 3 h. It is looked at every 2 s, so a PC that slept with the board open shows no old number
+    longer than that;
+  - when Sukrara ends, in whatever way, the number goes at once: *Glucose: no data.* · *Open Sukrara*. (The Mac's go on ageing the
+    last one.) What Sukrara said before is never where the next look begins.
+- With no reading, the reason in the Mac's words, *this PC* in place of *this Mac*.
+- Narrator reads the card's sentence and chart summary as the picture's text, and the line under it.
+- **A click opens Sukrara's panel**, or Sukrara. (The Mac's opens quick *Add treatment* when there is a value.)
+- **No small size.** Windows also puts that one on the lock screen, and nobody has seen how long an old card stays there.
+- The widgets are a program of their own, `Sukrara.Widget.exe`, that Windows starts while the board has one of them: whatever goes
+  wrong in it can't touch the app that alerts. It gets the card from the running Sukrara over a pipe (`WidgetPipe`), only while the
+  board is open; nothing of it is written to the disk. Its log, `widget.log`, has no glucose.
+
+**States and exits**: *Getting your glucose…* → the glucose by itself, or a click opens Sukrara. *Showing a value* → ages by itself to
+struck through / *No reading since* / no chart; a new reading brings the value back. *Open Sukrara* → the click opens it, and the glucose
+comes by itself. *A reason* → the click opens the panel, which has its way out; the first reading replaces it. *Muted* badge → counts
+down and leaves at its end. A widget is resized or removed from its ⋯ menu (Windows').
 
 ## Garmin watch face (Sukrara Aura)
 

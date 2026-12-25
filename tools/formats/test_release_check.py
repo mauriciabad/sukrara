@@ -6,6 +6,7 @@ apps first. python3 tools/formats/test_release_check.py"""
 import json
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -16,7 +17,7 @@ GARMIN = ["aura", "garmin-app", "garmin-field", "face-sdk"]
 
 
 def registry(**changed):
-    f = json.loads((ROOT / release_check.FORMATS).read_text())
+    f = json.loads((ROOT / release_check.FORMATS).read_text(encoding="utf-8"))
     for x in f["formats"]:
         x["version"] = changed.get(x["format"].replace("-", "_"), x["version"])
     return f
@@ -32,7 +33,7 @@ def spoken(sharing=None, payload=None, garmin_payload=None):
     payload = payload or current("watch-payload")
     s = {a: {"sharing": sharing, "treatment": current("treatment"), "invite": current("invite"),
              "avatar": current("avatar"), "watch-payload": payload}
-         for a in ["android", "mac"]}
+         for a in ["android", "mac", "windows"]}
     for a in GARMIN:
         s[a] = {"watch-payload": garmin_payload or payload}
     return s
@@ -41,7 +42,7 @@ def spoken(sharing=None, payload=None, garmin_payload=None):
 class ReleaseCheckTest(unittest.TestCase):
     def test_the_registry_names_the_apps_and_the_watch_apps_first(self):
         f = registry()
-        apps = {a["id"] for a in json.loads((ROOT / release_check.APPS).read_text())["apps"]}
+        apps = {a["id"] for a in json.loads((ROOT / release_check.APPS).read_text(encoding="utf-8"))["apps"]}
         for x in f["formats"]:
             self.assertLessEqual(set(x["apps"]), apps, x["format"])
             self.assertLessEqual(set(x.get("first", [])), set(x["apps"]), x["format"])
@@ -54,9 +55,24 @@ class ReleaseCheckTest(unittest.TestCase):
     def test_a_sharing_change_takes_every_speaker(self):
         old = current("sharing")
         f = registry(sharing=old + 1)
-        self.assertEqual(1, len(release_check.check(f, spoken(), {"android": "0.18.0"})))
-        self.assertIn("mac speaks %d" % old, release_check.check(f, spoken(), {"android": "0.18.0"})[0])
-        self.assertEqual([], release_check.check(f, spoken(), {"android": "0.18.0", "mac": "0.18.0"}))
+        left = release_check.check(f, spoken(), {"android": "0.18.0"})
+        self.assertEqual(2, len(left))
+        for problem, app in zip(left, ("mac", "windows")):
+            self.assertIn("%s speaks %d" % (app, old), problem)
+        self.assertEqual([], release_check.check(f, spoken(), {"android": "0.18.0", "mac": "0.18.0", "windows": "0.2.0"}))
+        # a PC that follows a phone would lose its glucose
+        self.assertIn("windows speaks", release_check.check(f, spoken(), {"android": "0.18.0", "mac": "0.18.0"})[0])
+
+    def test_an_app_nobody_has_is_never_left_behind(self):
+        f = registry(sharing=current("sharing") + 1)
+        self.assertEqual([], release_check.check(f, dict(spoken(), windows={}), {"android": "0.18.0", "mac": "0.18.0"}))
+        apps = {a["id"]: a for a in json.loads((ROOT / release_check.APPS).read_text(encoding="utf-8"))["apps"]}
+        self.assertTrue(release_check.released(str(ROOT), apps["mac"]))
+        with tempfile.TemporaryDirectory() as home:
+            for text, was in ((None, False), ("# Changes\n\nEach release\n", False), ("# Changes\n\n## 0.1.0 — 2026-12-30\n", True)):
+                if text:
+                    (pathlib.Path(home) / "CHANGELOG.md").write_text(text, encoding="utf-8")
+                self.assertEqual(was, release_check.released(home, {"changelog": "CHANGELOG.md"}))
 
     def test_a_payload_change_releases_the_watch_apps_first_then_the_phone(self):
         new = current("watch-payload") + 1

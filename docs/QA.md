@@ -2441,13 +2441,13 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       instead: hidden beside Ana's, by itself on the card beside your own. `AAPS …` the same. (A removed and installed
       Omnipod 5 app asks again: `WhosePumpTest`, `Omnipod5SourceTest`.) A followed wearer's own pump
       stays the one shown while nothing is said. The Mac: an EasyView account signed in, any source: no pump, the pane says why.
-- [ ] A Medtrum patch pump through EasyView (I5; a throwaway local fake EasyView answering the follower login and
+- [ ] A Medtrum patch pump through EasyView (I5; `python3 tools/easyview-fake/fake.py`, which answers the follower login and
       `/mobile/ajax/monitor?flag=monitor_list` with contracts/sources/medtrum's synthetic `pump_status`, times moved to
-      now, never a real account; Android `MEDTRUM --es server http://127.0.0.1:<port>` + `adb reverse`; the Mac's
+      now, never a real account; Android `MEDTRUM --es server http://127.0.0.1:8768` + `adb reverse`; the Mac's
       pictures `EASYVIEW_PUMP=1 PUMP_CHART_OUT=<dir> swift test --filter EasyViewPumpRenders`). Its page: a wrong
       password says "EasyView refused the email or password" and saves nothing; the right one closes the dialog and asks
       whose pump it is; said to be yours, "Last pump data just now"; the card's shape shows the active insulin without a
-      rate line, the pod badge and insulin left (no *Automatic corrections* row on the pump page). The fake's code 69:
+      rate line, the pod badge and insulin left (no *Automatic corrections* row on the pump page). The fake's `code` 69:
       a pause slot; 96: the red octagon, "stopped" and *Insulin flow blocked*; 64: holding; back to 32: each closes. The
       fake stopped: "EasyView doesn't answer" with *Try again* (and by itself within 2 min once it's back). A second
       person with a pump: *The account follows* to pick, then whose it is. *Sign out* (confirmed): the pump leaves the card,
@@ -2737,3 +2737,97 @@ The Mac, against the same fake:
       Back to it an hour later with `read=down`: no sound at first, *Dexcom doesn't answer*, never *Nothing new*, and *No data* 20 min
       later (also after quitting and opening Sukrara); `read=ok` → the glucose.
 - [ ] *Is it the same person?*: Return and Escape both cancel, and no button but *Cancel* is the blue one.
+
+## Q39 Sukrara for Windows
+
+A debug build with made-up data ([PORTING.md](../apps/windows/PORTING.md) "Look at it"); pages with `tools/windows/ui.ps1`. In Spanish and
+English, light and dark.
+
+**Doses, typed on a real keyboard** (*Add treatment*, then the same in an entry's *Edit*); after each, what the Treatments page has:
+
+- [ ] Carbs 20, then rapid 4,5 at once → both. "45" and Enter in the same instant → 45. "45", Tab, Enter → 45.
+- [ ] 0,5 by the arrows, then 8 → 0,58, never 80,5; Backspace takes the last digit.
+- [ ] A paste with spaces and a unit (" 7,5 u") → 7,5. A comma in Spanish, a point in English.
+- [ ] A note with an accent by a dead key, and an emoji from Windows' panel.
+- [ ] Enter held for 2 s on 45 → one entry, and nothing else pressed. Enter on *Cancel* → nothing. An edit left with Esc → unchanged.
+- [ ] Rapid and long-acting insulin and carbs, near doses of two pens and a bolus of the pump → one question names every dose; Enter, Esc and
+      *Cancel* → nothing logged, all still typed; *Log anyway* → all of it, once. With ten doses near: they scroll, both buttons in sight.
+
+**The window and the panel**
+
+- [ ] Icon and glucose: open, close by Esc, a second click (also a slow one) and a click elsewhere, also right after signing in.
+- [ ] Every page once, wide and narrow; a settings page keeps its place and what is typed while a reading comes in (a minute).
+- [ ] The overview: wheel, Ctrl+wheel, drag, double-click, *Now*; touch and touchpad; with *Animation effects* off.
+- [ ] Drag the glucose off the taskbar, to a second screen, back; unplug that screen; a film in full screen; a taskbar that hides.
+- [ ] Explorer ended in Task Manager and started again; another scale: the number is back and goes on changing.
+- [ ] The mouse on the glucose: words above it, on the taskbar, floating at the top of the screen, light and dark.
+- [ ] Installed app: right-click its taskbar button → four entries, each opens its place, with Sukrara running and not. A `sukrara:join#…`
+      link from a browser → the follow step, in front of the browser.
+- [ ] Setup left halfway and opened again; a wrong alert level → *Confirm levels* doesn't go on.
+- [ ] Narrator over the panel, Add treatment and a settings page; a contrast theme; 100, 150 and 200 %.
+
+**Following someone** (`SUKRARA_LINK=none` for the made-up wearers; with a real phone, all of it once more)
+
+- [ ] A link pasted, dropped, opened from the browser with Sukrara closed and open; a link that is none. Enter twice, fast → nobody is followed.
+- [ ] A photo and a screenshot of the QR code, one from a dark theme, one without a code, a HEIC from an iPhone.
+- [ ] *Choose picture…* (Windows' own dialog: no script can press it). Make the picture first: on their phone *Share › Invite*, a screenshot sent to
+      this PC. Then *Settings › Source › Follow someone › Choose picture…*: the dialog opens over Sukrara, in *Pictures*, and lists only pictures.
+      Its *Cancel* and Esc → the page as it was. The screenshot → *Looking up the invite…*, then who invites. Any other picture → *No Sukrara invite QR
+      code found in that image*. The screenshot dragged from the Explorer onto the *Invite link* card does the same.
+- [ ] **A real camera** (never tried): its light goes off with *Cancel*, another page, the window minimized or closed, and the invite read; during a
+      video call; turned off in Windows' settings and on again; unplugged while it runs; two cameras.
+- [ ] **With LibreLinkUp working, follow someone and don't answer on their phone**: the glucose and a low's alert go on. Then *Deny*, and once more
+      with the invite expired and with *Cancel*: nothing changed. Then *Allow*: the glucose, the name and the alert settings are theirs at once.
+      The same with Sukrara closed and opened while it waits.
+- [ ] The same with a history here and *Someone else*: still there while it waits and after a *Deny*, gone after *Allow*.
+- [ ] A real phone: *Allow*, *Deny*, the invite used by another device, expired, removed. *Cancel* while it waits → the phone hears of it.
+- [ ] *Pair nearby*: the same six digits on both; *Different code* → nothing on the phone. Bluetooth off and refused.
+- [ ] *Stop following* online and with the internet off (*Not told yet*, gone once back); keep and delete the history; then another source.
+- [ ] First start of an installed Sukrara by an invite link → Welcome, then who invites. The setup closed at each step and opened again.
+- [ ] *Only the icon* with the icon behind the ^ → the tip in the panel; taken out → gone within a minute; *Not now* → never again.
+
+**The source** (made up: any password signs in; `refused`, `locked`, `offline`, `noOne`, `terms`… as the password is that answer; a Dexcom name that begins
+with `empty` has no glucose). Then all of it with a real account and the real logic, which nobody has done yet:
+
+- [ ] LibreLinkUp by keyboard alone: *Choose source…*, email, Enter, password, Enter, whose glucose. The old source goes on until then.
+- [ ] A wrong password (once); the internet off; *Change account…* and back; *Sign out*; two people, and from one to the other: what the question says
+      happens to the history is what happens.
+- [ ] A password typed, then another page, or the window closed → gone. *Copy report* and the logs have no password, email, token or name.
+- [ ] Nightscout: an address with `?token=` pasted and typed; http; a site that moved; *Treatments both ways* off and on.
+- [ ] Dexcom Share: another account → *Same person* / *Someone else* / *Cancel*; a locked account (never on purpose with a real one).
+- [ ] **MiniMed on Medtronic's real page** (never tried): the captcha, the code by email, the host in the bar, closing it, a second sign-in asks for
+      the password again; `%TEMP%\Sukrara-sign-in-*` is gone afterwards. Once on a Windows 10 without WebView2.
+- [ ] Medtrum: whose pump → yes, no, and another person's glucose afterwards → hidden and asked again.
+- [ ] Juggluco on this network (made up: three phones; .42 wants a secret, .77 is another person's, .99 doesn't answer): nothing is looked for before *Look for Juggluco*; a phone
+      found isn't read until it is clicked; `8.8.8.8` and a name are refused at once; .77 after .23 asks *Is it the same person?*, *Cancel* leaves *Answer…*; *Use the other now*.
+- [ ] Juggluco for real, once the logic reads it: a phone with its web server on, on a home Wi-Fi that Windows calls *public*. **Windows Firewall asks nothing**, the first time either. The
+      phone gets another address (its Wi-Fi off and on, or the router's list): Sukrara finds it again by itself. With a VPN on: *No answer*, never another network's phone.
+- [ ] *Cancel* on a sign-in, at once and just before it ends, with another source in use: that one goes on, and the account is as before. MiniMed: *Cancel* before Medtronic's page shows.
+- [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
+- [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
+
+**Widgets board**, once there is a package (docs/66 "The package, and the Widgets board"; its four questions first). Windows key + W:
+
+- [ ] The picker has the three, with names, pictures and texts in Windows' language; each at each size, light and dark, nothing cut, at text
+      size 150 % too.
+- [ ] The board closed with a number, opened again: first *Getting your glucose…*, then the glucose, in how long?
+- [ ] Sukrara quit, then once ended in Task Manager, with the board open → *Open Sukrara* at once, no number. A click opens it, and the
+      glucose is back.
+- [ ] The source silent for 6 and 21 minutes with the board open → struck through, then no number.
+- [ ] The PC asleep for an hour, with the board open and with it closed → no old number when it wakes.
+- [ ] `Sukrara.Widget.exe` ended in Task Manager: the alerts go on, and the board is right the next time it opens.
+- [ ] Narrator: the picture's sentence, its day and time, what a click does. By keyboard: Tab to a widget, Enter.
+- [ ] Settings › Graph and Metrics: *Widgets* can be chosen, and the widgets follow. In the website's version it is greyed, says why, and
+      Task Manager has no `Sukrara.Widget.exe`.
+
+**Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
+
+- [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
+- [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
+- [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
+      restart of Windows, and on Windows 10.
+- [ ] The PC asleep for an hour: on waking no old alert, *No data* only after the source was asked.
+- [ ] Following with *Their settings*, a low up there and here (#395): *Mute all* for 30 min, then the PC asleep. The emulator back in
+      range; awake again after the Mute's end: nothing rings and no low is on screen. The same with the low still on: it rings within a
+      minute or so of the first reading. With alerts turned off here before the Mute ends: nothing rings; turned on again, it does.
+- [ ] Sign out with Sukrara open, sign in: no word of a crash.

@@ -1,0 +1,9 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Our own sign for Juggluco on the network: a phone that has the glucose. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="0" y="0" width="64" height="64" fill="#37506B"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M23 8 H41 A5 5 0 0 1 46 13 V51 A5 5 0 0 1 41 56 H23 A5 5 0 0 1 18 51 V13 A5 5 0 0 1 23 8 Z M22 14 V46 H42 V14 Z"/>
+  <path fill="#FFFFFF" d="M32 18.5 C32 18.5 25 27 25 32.5 A7 7 0 0 0 39 32.5 C39 27 32 18.5 32 18.5 Z"/>
+</svg>

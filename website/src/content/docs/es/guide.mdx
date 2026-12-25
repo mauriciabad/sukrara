@@ -4,9 +4,10 @@ pagefind: true
 ---
 
 import CardGuide from '../../../components/CardGuide.astro';
+import OnWindows from '../../../components/OnWindows.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
 {guide.tip.es} Los ejemplos los dibuja la propia app, con lecturas inventadas.
-La misma página está en las apps: en Android, **Ajustes › Guías › Gráfica y métricas**; en el Mac, **Ayuda › Gráfica y métricas**.
+La misma página está en las apps: en Android, **Ajustes › Guías › Gráfica y métricas**; en el Mac, **Ayuda › Gráfica y métricas**. <OnWindows>En Windows, **Guías** en la ventana de Sukrara.</OnWindows>
 
 <CardGuide />

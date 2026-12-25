@@ -1,0 +1,15 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- THE card renderer (the Mac's SukraraGraph): every surface draws and words the card only through it. -->
+  <ItemGroup>
+    <PackageReference Include="HarfBuzzSharp" />
+    <PackageReference Include="SkiaSharp" />
+    <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
+    <EmbeddedResource Include="Fonts/*.ttf" LogicalName="fonts/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Sukrara.Graph.Tests" />
+    <InternalsVisibleTo Include="Sukrara.App.Tests" />
+    <InternalsVisibleTo Include="Sukrara.Snap" />
+  </ItemGroup>
+</Project>

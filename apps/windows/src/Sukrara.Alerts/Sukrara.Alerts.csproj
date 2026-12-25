@@ -1,0 +1,11 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The alert engine, pure: contracts/alerts scenarios in, alerts out (the Mac's SukraraAlerts). -->
+  <ItemGroup>
+    <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
+    <InternalsVisibleTo Include="Sukrara.Alerts.Tests" />
+    <InternalsVisibleTo Include="Sukrara.Testing" />
+  </ItemGroup>
+</Project>

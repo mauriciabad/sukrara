@@ -37,6 +37,12 @@ import sys
 #   the release scripts run on the release Mac). apps/macos/VERSION reaches only Bundle/bundle.sh's Info.plist, and
 #   the release command's gate bundles, notarizes and launch-smokes the app with the new version before anything is
 #   published, so the version commit doesn't run the Mac job again over an unchanged app.
+# - windows: its tests read contracts/, its texts and drawings are the Mac's (Sukrara.App.csproj). The list of
+#   twins (apps/windows/twins.json) is checked by the rules job.
+# - windows-logic: the other half of the Windows app (docs/67) is Android's own files, compiled again without Android
+#   (apps/windows/logic/build.gradle.kts), and the alert timelines run over it with the app's own driver.
+# - windows-release: a new version of the Windows app. No Mac can build it, so the release commit's run does, and
+#   release.py publishes the files of that very run. The job itself asks whether the commit is a release's.
 # - website: it publishes docs/ (the reports and developer docs), shows copies of Android goldens and the brand,
 #   reads the alert contracts (the sound test page), draws the watch face with tools/watchface (the playground), and
 #   checks every site URL the apps' code opens and the release key App Links name (tools/release/android-cert.sha256).
@@ -47,6 +53,13 @@ import sys
 # - garmin-upload: the Connect IQ upload against its stand-in (5 minutes of headless Chrome): the script, its test and
 #   lock, the modules they import (test_changes.py checks that none is missing), the registries and listings the test
 #   copies, and the workflow, which holds the job's own recipe (uv's version, bsdtar).
+ANDROID_IN_WINDOWS = ["apps/android/" + m for m in (
+    "core/", "share/", "monitor/", "integrations/", "sensor/", "feature/settings/", "feature/treatments/", "app/src/main/",
+    "gradle/")]
+# whom the walk of the sources asks (LogicSourceWalkTests), and the logic's own tests
+MADE_UP_SERVERS = ["tools/" + d + "/" for d in ("librelinkup-probe", "dexcom-share-fake", "nightscout-fake", "carelink-probe",
+                                                "easyview-fake", "juggluco-fake", "relay")]
+WINDOWS_TEXTS = ["apps/windows/" + f for f in ("CHANGELOG.md", "README.md", "PORTING.md", "PARITY.md", "RELEASE.md", "twins.json")]
 MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Package.swift", "Package.resolved", "Sources/SukraraCore/", "Sources/SukraraAlerts/", "Sources/SukraraGraph/",
     "Sources/SukraraShare/", "Sources/SukraraApp/Alerts/", "Sources/SukraraApp/CardAlertsMapping.swift",
@@ -67,13 +80,20 @@ GROUPS = {
                          "contracts/alerts/SPEC.md", "contracts/alerts/scenarios/", "tools/ci/iphone-restarts.sh"], []),
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
+    "windows": (["apps/windows/", "contracts/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings",
+                 "apps/macos/Sources/SukraraApp/Resources/", "tools/windows/test.sh"],
+                WINDOWS_TEXTS + ["apps/windows/logic/", "contracts/apps/apps.json"]),
+    "windows-logic": (["apps/windows/", "contracts/", ".github/actions/gradle/"] + ANDROID_IN_WINDOWS + MADE_UP_SERVERS,
+                      WINDOWS_TEXTS + ["apps/windows/package/", "contracts/apps/apps.json"]),
+    "windows-release": (["apps/windows/VERSION"], []),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",
                  "tools/watchface/", ".github/workflows/website.yml"],
                 ["apps/android/fastlane/", "apps/macos/AppStore/whats-new/", "apps/android/VERSION", "apps/macos/VERSION",
                  *IPHONE_NOT_BUILT,
                  "apps/android/CHANGELOG.md",
                  "apps/macos/CHANGELOG.md", "apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md",
-                 "apps/garmin/field/CHANGELOG.md", "apps/garmin/sdk/CHANGELOG.md"]),
+                 "apps/garmin/field/CHANGELOG.md", "apps/garmin/sdk/CHANGELOG.md", "apps/windows/CHANGELOG.md",
+                 "apps/windows/VERSION"]),
     "garmin": (["apps/garmin/", "contracts/", "assets/", "tools/watchface/", "tools/garmin/",
                 "tools/ci/garmin-sdk.sh", "tools/ci/garmin.lock", ".github/actions/garmin/"],
                ["apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md", "apps/garmin/field/CHANGELOG.md",
@@ -109,7 +129,8 @@ def plan(event, head, green, ancestors, diff, pr_base="", full=False, main_befor
     if full:
         return everything
     if event == "pull_request":
-        return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head))
+        # never a release's files: a fork's run would leave some that look like ours
+        return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head), **{"windows-release": False})
     if head in green:
         android = bool(main_before) and groups(diff(main_before))["android"]
         return dict({name: False for name in GROUPS}, android=android, rules=False, base=head, range="")

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The manifest's texts; the widgets' are WidgetWords.cs (WidgetPackageTests compares) -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Description" xml:space="preserve"><value>Glucosa, insulina y alertas para quien tiene diabetes y para quien le cuida.</value></data>
+  <data name="ValueName" xml:space="preserve"><value>Solo glucosa</value></data>
+  <data name="ValueDescription" xml:space="preserve"><value>Glucosa actual, tendencia y tiempo en rango.</value></data>
+  <data name="GraphName" xml:space="preserve"><value>Solo gráfica</value></data>
+  <data name="GraphDescription" xml:space="preserve"><value>La gráfica con el tiempo en rango al lado.</value></data>
+  <data name="CombinedName" xml:space="preserve"><value>Glucosa y gráfica</value></data>
+  <data name="CombinedDescription" xml:space="preserve"><value>Valor, anillos de tiempo en rango y la gráfica.</value></data>
+</root>

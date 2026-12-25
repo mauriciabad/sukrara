@@ -1,0 +1,31 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project>
+  <!-- The Microsoft Store's version (docs/66, "The package"): Sukrara.csproj takes this in with SukraraPackaged=true, which only
+       tools/release/windows-release.py package says. One .msix a processor, never signed here: the Store signs it. -->
+  <PropertyGroup>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxBundle>Never</AppxBundle>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <AppxPackageDir Condition="'$(AppxPackageDir)' == ''">$(ArtifactsPath)\package\</AppxPackageDir>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <VersionedManifest>$(ArtifactsPath)\obj\package\$(Platform)\Package.appxmanifest</VersionedManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Sukrara.Widget.exe beside Sukrara.exe, started by Windows for its Widgets board -->
+    <ProjectReference Include="../Sukrara.Widget/Sukrara.Widget.csproj" />
+    <AppxManifest Include="$(VersionedManifest)" />
+    <PRIResource Include="$(MSBuildThisFileDirectory)Strings\**\Resources.resw" LinkBase="Strings" />
+    <Content Include="$(MSBuildThisFileDirectory)..\..\..\assets\brand\sukrara\windows\**\*.png" LinkBase="Assets" />
+  </ItemGroup>
+  <Target Name="WriteTheVersionInTheManifest" BeforeTargets="_ValidateWindowsPackageType;PrepareForBuild">
+    <PropertyGroup>
+      <SukraraManifest>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)Package.appxmanifest'))</SukraraManifest>
+    </PropertyGroup>
+    <!-- the Store keeps the fourth number for itself -->
+    <WriteLinesToFile File="$(VersionedManifest)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="$([MSBuild]::Escape($(SukraraManifest.Replace('Version=&quot;0.0.0.0&quot;', 'Version=&quot;$(SukraraVersion).0&quot;'))))" />
+  </Target>
+</Project>

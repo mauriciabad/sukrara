@@ -217,8 +217,10 @@ that's its next version, released with a change file):
    compiled out, every `.iq` verified); `face-sdk`: `garmin-release.sh sdk` (the barrel). `./gradlew check` and `swift
    test` aren't run again: the release commit's green Checks run ran them (the Mac job ran on the newest green commit
    with the same Mac sources: `apps/macos/VERSION` reaches only the bundle, which this gate builds, notarizes and
-   smokes).
-4. `github`: the release commit's Checks run green, `main` fast-forwarded once, then per app a tag `<tag><version>` and
+   smokes). `windows`: nothing here, no Mac builds it: the release commit's own Checks run does
+   ([docs/66](66-windows-distribution.md#a-release)).
+4. `github`: the release commit's Checks run green (a release without `windows` neither waits for the Windows jobs nor minds a red one);
+   `windows`: that run's files fetched and signed; `main` fast-forwarded once, then per app a tag `<tag><version>` and
    a normal GitHub release named after the app (*Sukrara for Mac 0.17.2*) with only its files (their sha256 checked
    against the release's), notes from its CHANGELOG entry with the disclaimer and the files. Android's is GitHub's **Latest** (`--latest`: Obtainium
    and IzzyOnDroid take its APK); every other one `--latest=false`. `main`'s own run isn't awaited: it finds the
@@ -478,7 +480,7 @@ app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAG
 read of the stored history under `SukraraBench`; `--ei treatmentsPerDay N --ei days D` first stores made-up treatments;
 fill the readings with `SYNTHETIC --ei history 1095`: docs/ARCHITECTURE.md "A history with no time limit") (their
 extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Sukrara Aura"; docs/QA.md "Emulator", Q27), `MEDTRUM --es server
-http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads a local fake EasyView, synthetic
+http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads `tools/easyview-fake/fake.py`, synthetic
 answers, through `adb reverse`; contracts/sources/medtrum), `PUMP` (the synthetic pump, below), and `AAPS` (AAPS's broadcast, docs/54 I3: its own extras as AAPS puts them, times in
 ms as longs, amounts as doubles, percents and batteries as ints, docs/53 §3.2, handed to the receiver's read without
 the AAPS-installed check; it logs `AAPS hub: …`), and `OMNIPOD` (docs/54 I4: posts an Omnipod 5-like notification from
@@ -841,6 +843,28 @@ for the XAML designer or the debugger.
 | VS Code (Arm64) | `winget install --id Microsoft.VisualStudioCode -e` | ~0.4 GB |
 | Visual Studio 2026 Community + WinUI workload | `winget configure -f https://aka.ms/winui-config` | Microsoft: 20–50 GB typical ([requirements](https://learn.microsoft.com/en-us/visualstudio/releases/2026/vs-system-requirements)); WinUI alone roughly 10–20 GB |
 | Claude Code (native Arm64) | `winget install Anthropic.ClaudeCode` | ~0.2 GB |
+
+**The Windows app** (`apps/windows`, [ARCHITECTURE](ARCHITECTURE.md#windows-appswindows)) needs only Git, the .NET 10 SDK
+and Python 3 (for `tools/check/run.sh`); no Visual Studio. On a PC without admin rights: Microsoft's
+[install script](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script) puts the SDK in a folder
+(`dotnet-install.ps1 -Channel 10.0 -InstallDir $HOME\.dotnet`), and winget installs Python for one person
+(`winget install --id Python.Python.3.14 -e --scope user`; it has no `python3` command, which the scripts call: copy
+`python.exe` to `python3.exe` beside it). The clone is LF on Windows too (`.gitattributes`).
+
+```sh
+tools/windows/test.sh          # builds, and runs every test, the suites at once; one that hangs is named
+cd apps/windows
+SUKRARA_DEV=1 SUKRARA_FIXTURE=1 artifacts/bin/Sukrara/debug/Sukrara.exe   # the tray app with made-up readings, offline
+```
+
+**Over the real logic** (docs/67), its sources read from servers on this PC only: `SUKRARA_LOGIC` = the folder that has a test build's `logic` in it
+(GitHub's `logic-windows-x64`), and `SUKRARA_DEV=1` with a `SUKRARA_DEV_HOME` of its own, without `SUKRARA_FIXTURE` (`DevOnline`). Each source
+asks the made-up server that is named for it, or nobody: `SUKRARA_DEV_RELAY=ws://127.0.0.1:7447` (`tools/relay/relay.py`), and with http
+`SUKRARA_DEV_LIBRELINKUP` (`tools/librelinkup-probe/fake.py`), `_EASYVIEW` (`tools/easyview-fake`), `_CARELINK` (`tools/carelink-probe/fake.py`),
+`_NIGHTSCOUT`, `_DEXCOM` (`tools/dexcom-share-fake`) and `_JUGGLUCO=192.168.1.23=http://127.0.0.1:8769`, a phone of a made-up home network
+(`tools/juggluco-fake`). An address of another machine is not used, and a release build of the logic is refused.
+Its alerts are only written to the terminal (`DevAlerts`): no sound, no notification, no notice left with Windows. `SUKRARA_DEV_ALERTS=1` lets them
+out, to try Windows' own; end such a run with *Quit*, or its *Sukrara may have stopped* still comes.
 
 **Driving the VM from Claude Code** (what the docs/46 study used):
 

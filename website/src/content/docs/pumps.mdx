@@ -1,6 +1,6 @@
 ---
 title: Insulin pumps
-description: "Sukrara shows your insulin pump beside your glucose on Android, Mac and Garmin: MiniMed 780G, any pump AAPS, Loop or Trio runs, and Omnipod 5 from its app's notifications. It reads the pump, never controls it."
+description: "Sukrara shows your insulin pump beside your glucose on your phone, your computer and your Garmin watch: MiniMed 780G, any pump AAPS, Loop or Trio runs, and Omnipod 5 from its app's notifications. It reads the pump, never controls it."
 head:
   - tag: title
     content: "Insulin pumps Sukrara works with: MiniMed 780G, AAPS, Loop, Omnipod 5"
@@ -8,6 +8,7 @@ head:
 
 import PumpList from '../../components/PumpList.astro';
 import Gallery from '../../components/Gallery.astro';
+import OnWindows from '../../components/OnWindows.astro';
 
 Sukrara shows your insulin pump beside your glucose: its active insulin and what it's doing. It only reads the pump. It
 never controls it.
@@ -22,6 +23,7 @@ never controls it.
       pump: 'MiniMed 780G',
       through: 'CareLink, with your account or a care partner’s',
       on: 'Android, Mac',
+      windows: 'careLink',
       when: 'About every 5 minutes, sometimes later',
       note: 'With MiniMed Mobile on the same Android phone, your glucose and active insulin also come without internet.',
       tried: 'Tried with a real pump, on Android',
@@ -37,6 +39,7 @@ never controls it.
       pump: 'Any pump Loop, Trio, AAPS or OpenAPS runs',
       through: 'Your Nightscout site, when your glucose comes from it too',
       on: 'Android, Mac',
+      windows: 'nightscout',
       when: 'As often as your site gets it',
       note: 'This is the way for an Omnipod DASH or Eros.',
     },
@@ -44,13 +47,15 @@ never controls it.
       pump: 'Medtrum TouchCare Nano',
       through: 'An EasyView follower account',
       on: 'Android, Mac',
+      windows: 'easyView',
       when: 'Every 2 minutes',
       note: 'The account follows someone, so Sukrara asks whose pump it is before it shows it.',
     },
     {
       pump: 'Tandem t:slim X2 and Mobi',
       through: 'Tandem Source, or a Nightscout site that tconnectsync fills',
-      on: 'Android; Mac through Nightscout',
+      on: 'Android; through Nightscout, Mac',
+      windows: 'nightscout',
       when: 'History only, hours late',
       note: 'Without active insulin. Tandem’s terms don’t allow other apps, so Tandem could block your account.',
     },
@@ -65,10 +70,15 @@ never controls it.
       pump: 'Omnipod 5 history',
       through: 'A Nightscout site that Glooko fills',
       on: 'Android, Mac',
+      windows: 'nightscout',
       when: 'History only, 40 minutes late or more',
     },
   ]}
 />
+
+<OnWindows>
+  <p>A Windows PC that follows a phone shows the pump that phone shows.</p>
+</OnWindows>
 
 Another pump, or CamAPS FX? Not yet: [say which one you use](https://github.com/mauriciabad/sukrara/issues).
 
@@ -78,7 +88,7 @@ newest; a store can be behind.
 
 ## What you'll see
 
-- **Active insulin** beside your glucose, and its graph under the glucose graph: in the app, the widgets and the Mac.
+- **Active insulin** beside your glucose, and its graph under the glucose graph: in the app, the widgets, <OnWindows>Windows </OnWindows>and the Mac.
   The number also shows in the notification and on your [Garmin watch](/garmin/).
 - **What the pump is doing**: auto mode, a temporary target, insulin suspended or stopped.
 - **What's left**: the infusion set's days, the reservoir and the pump battery.

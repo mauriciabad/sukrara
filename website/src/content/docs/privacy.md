@@ -4,7 +4,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 ---
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
-GitHub version), Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
+GitHub version), Sukrara for Windows, Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
 the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-25; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
@@ -75,7 +75,7 @@ it.
 | **LibreLinkUp as the source** (setup or Settings › Source, phone or Mac) | The LibreLinkUp e-mail and password you sign in with (kept encrypted on the device, the Mac's Keychain, with the token LibreLinkUp gives, until you sign out; never in a backup or export); Sukrara reads the glucose, its trend and the sensor's number and start of the person the account follows. It sends nothing else: while LibreLinkUp is your source, the LibreView upload sends nothing at all. To say when LibreView's maintenance ends and warn before a planned one, Sukrara also reads Abbott's public status page (every 6 hours, every 10 minutes during maintenance, only while LibreLinkUp is your source): nothing of yours is sent, Abbott's status page provider sees your IP address. | Abbott (api.libreview.io and its regional hosts, api-&lt;region&gt;.libreview.io; the status page, status.freestyle.abbott) |
 | **Dexcom Share as the source** (setup or Settings › Source, phone or Mac) | The username, email or phone and the password of the Dexcom account you sign in with, and the country you choose, which only decides the server. They are kept encrypted on the device (the Android Keystore, the Mac's Keychain) with the account's and the session's ids, until you sign out (the name of an account Dexcom locked, until the lock is over); never in a backup or export. Sukrara sends them only to Dexcom, straight from your device, with its own name and version and Dexcom's own application id, which Share requires. It reads the glucose, its trend and its time, about every 5 minutes, and uploads nothing to Dexcom. Dexcom's terms don't allow other apps to sign in: it's your account, so you decide. | Dexcom (share2.dexcom.com in the United States, share.dexcom.jp in Japan, shareous1.dexcom.com elsewhere) |
 | **MiniMed CareLink** (Settings › Source, phone or Mac: *Add CareLink* beside MiniMed Mobile's notification, or CareLink alone) | You sign in on Medtronic's own page (Chrome's sign-in tab, or a web view cleared afterwards where Chrome can't; the Mac's sign-in sheet): Sukrara never sees your password. It keeps only what CareLink gives back, the tokens with the account's username, role and region (and, for a care partner account, the person picked), encrypted with the Android Keystore or in the Mac's Keychain, never in a backup or export; *Sign out of CareLink* revokes the session at CareLink and deletes them. Every 5 minutes, and once or twice more when MiniMed Mobile shows a change, it asks CareLink for that person's last 24 hours of glucose and trend, the sensor's time left, the manual boluses and meals given on the pump, and the pump's status (active insulin, automatic doses, modes, reservoir, batteries); a care partner account also lists the people it follows. Each request carries the username, the person picked and the app's version; Sukrara uploads nothing to CareLink. | Medtronic (CareLink: clcloud.minimed.eu, carelink.minimed.eu and the sign-in at carelink-login.minimed.eu; .com in the United States) |
-| **Medtrum EasyView** (your insulin pump, phone or Mac) | The e-mail and password of the EasyView follower account you sign in with, kept encrypted on the device (the Mac's Keychain) and never in a backup or export. On the phone Sukrara reads the names of the people the account follows, to ask you whose pump it is; when it's the person whose glucose you see, it reads that pump every 2 minutes, and until then it asks for nothing more. On the Mac it only signs in for now. It uploads nothing. | Medtrum (easyview.medtrum.eu, or easyview.medtrum.fr in France) |
+| **Medtrum EasyView** (your insulin pump, phone or Mac) | The e-mail and password of the EasyView follower account you sign in with, kept encrypted on the device (the Mac's Keychain) and never in a backup or export. Sukrara reads the names of the people the account follows, to ask you whose pump it is; when it's the person whose glucose you see, it reads that pump every 2 minutes, and until then it asks for nothing more. It uploads nothing. | Medtrum (easyview.medtrum.eu, or easyview.medtrum.fr in France) |
 | **Tandem Source** (Import history) | You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in. It downloads your pump's log once and uploads nothing. | Tandem (tandemdiabetes.com) |
 | **Nightscout as the source** (setup or Settings › Source, phone or Mac) | Your access token (exchanged for a short-lived sign-in) or your API secret (sent only as its SHA-1 hash), kept encrypted on the device; Sukrara reads glucose and treatments from the site and, with *Treatments both ways*, writes the insulin, carbs and notes you log here with a random device name. Only to an `https://` address. Nothing that came from the site is uploaded back to it. | Your own (or the person's) Nightscout site |
 | **Health Connect** (Share with apps › Health Connect) | Your glucose readings (write only; Sukrara reads nothing from Health Connect). They stay in Health Connect if you turn this off; delete them there. | Health Connect, on your phone |
@@ -123,7 +123,7 @@ A report or an idea travels in your own email, or in another app you pick. Sukra
 ## The people who follow you
 
 They receive what you share: readings, alerts, sensor start and end, treatments with notes, the settings they mirror,
-your name and picture. Their phone or Mac keeps the readings with no time limit. If you allow them to add entries,
+your name and picture. Their phone or computer keeps the readings with no time limit. If you allow them to add entries,
 they can send you treatments and notes. Removing someone stops what they get from then on; what they already received
 stays on their device.
 
@@ -141,6 +141,27 @@ from GitHub; the App Store version does neither (the App Store updates it). It k
 your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent.
+
+## Sukrara for Windows
+
+The Windows app follows a wearer: it connects to the same relays and to the wearer's phone over Bluetooth, and sends your
+follow request (with a name, by default the computer's name, and a picture), the encrypted messages that keep the follow
+working (requests for new keys and for missed readings) and, if allowed, the treatments you add, all end-to-end encrypted.
+Where it reads an online source instead, it connects to that service only when you choose it, and sends it what the table
+above says. MiniMed's sign-in page is Medtronic's own, in a window that forgets everything when it closes. *Juggluco on this
+network* looks for it on the home network's private addresses only when you press *Look for Juggluco*, and sends it a hash of
+its API secret if it has one (plain http, home network only). The camera reads an invite QR code only while the scanner is
+open: nothing is recorded or sent.
+
+It reads the list of updates from this website (`sukrara.mauri.app/appcast-windows.xml`) once a day, which you can turn off
+in Settings › General › Updates, and when you choose *Check for updates…*, and downloads an update from GitHub. Both see your
+IP address; nothing else is sent.
+
+Everything it keeps is on that PC, in your Windows account's folder `%LOCALAPPDATA%\Sukrara`: readings with no time limit,
+treatments, your settings, the diagnostic log and what stopped it the last times, if it ever crashed. Nothing sends them.
+Your keys and sign-ins are encrypted by Windows, so that only your Windows account on that PC can read them. An alert's
+notification, with the glucose in it, stays in Windows' own list of notifications until it's cleared. Uninstalling Sukrara
+asks whether to delete that folder too; if you keep it, it's there when you install it again.
 
 ## Sukrara for iPhone
 
@@ -173,9 +194,9 @@ off).
 
 ## How long things last, and how to delete them
 
-- **On your phone or Mac:** readings with no time limit, treatments until you delete them. Delete a treatment and it is
+- **On your phone or computer:** readings with no time limit, treatments until you delete them. Delete a treatment and it is
   also deleted for your followers and in LibreView, Tidepool and Nightscout. Uninstall to delete everything, keys
-  included. A follower's *Stop following* deletes what they received from you on that device.
+  included; on a PC, delete [Sukrara's folder](#sukrara-for-windows) too. A follower's *Stop following* deletes what they received from you on that device.
 - **On the relays:** every message carries an expiry, after which relays delete it: live readings and alerts after 1
   hour, readings history after 7 days, treatments, settings and the follower list after 30 days, the encrypted backup
   of your sharing after 90 days. Sukrara doesn't send separate deletion requests; relays run by others decide how
