@@ -111,8 +111,10 @@ every source the Mac reads, and be woken by it.
       (docs/66 › A release). Left: *R* reads it, a trial of the job with the logic in it, and the merge.
 - [ ] **The release session's look** at what was tested. *R.*
       Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
-      update. Its ten points: 1, 2, 4, 6 to 9 are cured with tests, and 10 is as *R* decided. Left: 5, the release job's first trial with the
-      logic in it; *Go back* pressed on a PC whose `current` is gone (7); a second copy of the update key (3, *Owner*).
+      update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a
+      real install here, by its link: with no `current`, an empty one, and a new version without its program, Sukrara was open again within 8 s each
+      time, whole. Before `windows-app` goes on `next`, *R* wants the logic's green run and the release's trial with the logic in it (5: size,
+      minutes, arm64). A second copy of the update key is the *Owner's* (3).
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
 - [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
 
