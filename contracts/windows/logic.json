@@ -116,10 +116,9 @@
     {"m": "leave", "phone": "4D3C2B1A0F0E", "for": 600}
   ],
   "answers": [
-    {"to": "stored", "ok": {"m": "ok", "q": 11, "list": [[1640995200, 104, 0.4, null], [1640995500, 106, null, null]]}},
+    {"to": "stored", "ok": {"m": "ok", "q": 11, "list": [[1640995200, 104, 0.4, null], [1640995500, 106, null, null]], "next": 1641081600}},
     {"to": "invite", "ok": {"m": "ok", "q": 12, "by": "Ana", "scope": "write", "expires": 1798221600, "version": 5, "avatar": {"a": 45, "c": 3, "n": 7, "s": "drop", "v": 1}}},
-    {"to": "signInPage", "ok": {"m": "ok", "q": 33, "url": "https://made-up.example.com/authorize?client=made-up", "redirect": "made-up-app:/callback"}},
-    {"to": "report", "ok": {"m": "ok", "q": 13, "text": "source: libreLinkUp, live\nalert rules: 1.8.0"}}
+    {"to": "signInPage", "ok": {"m": "ok", "q": 33, "url": "https://made-up.example.com/authorize?client=made-up", "redirect": "made-up-app:/callback"}}
   ],
   "window": [
     {"m": "start", "v": 1, "data": "C:\\made-up\\Sukrara\\logic", "language": "es", "zone": "Europe/Madrid", "settings": {"general.unit": "mgdl", "graph.band.low": 70, "graph.side": true, "alerts": {"v": 1, "on": true}}, "online": true},
@@ -152,8 +151,7 @@
     {"m": "seen", "q": 17, "slot": "level", "id": "5f1c2d3e4f5a6b7c"},
     {"m": "log", "q": 18, "entry": {"id": "2d9be2ad-6d3a-4bd1-a3f1-9df0c5b6a004", "k": "carbs", "a": 15, "t": 1798135260, "n": "juice", "u": 1798135260000, "del": false, "o": "mac"}, "history": 3},
     {"m": "pumpIs", "q": 19, "asked": {"id": "medtrum:1", "follows": "A.", "shown": "ana", "shownName": "Ana", "site": null, "said": null}, "same": true},
-    {"m": "stored", "q": 20, "since": 0},
-    {"m": "report", "q": 21},
+    {"m": "stored", "q": 20, "since": 0, "history": 3},
     {"m": "choose", "q": 22, "person": "yours", "kind": "nightscout", "same": false, "history": 3},
     {"m": "choose", "q": 39, "person": "theirs", "kind": "sukrara", "same": null, "history": null},
     {"m": "signIn", "q": 23, "kind": "libreLinkUp", "account": "made-up@example.com", "password": "made-up", "region": null, "redirectedTo": null},

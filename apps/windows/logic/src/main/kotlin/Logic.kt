@@ -78,7 +78,10 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.onEach
 import app.mauri.sukrara.core.model.SourceId
@@ -737,6 +740,21 @@ class Logic(
     /** After a sign-in, which may read somebody at once: their history is the one here. */
     suspend fun settled() = asked {}
 
+    /** What is stored [since] then, with the sensor's own rate and no trend, some [STORED] of them: years at once wouldn't fit in here. */
+    suspend fun stored(since: Long): StoredReadings {
+        val end = moment.clock.now() + Duration.ofMinutes(10)
+        var at = rawReadings.span().first?.let { maxOf(Instant.ofEpochSecond(since), Instant.ofEpochSecond(it.epochSecond)) } ?: end
+        val rows = ArrayList<JsonArray>()
+        while (at < end && rows.size < STORED) {
+            val to = minOf(end, at + Duration.ofDays(1))
+            rawReadings.range(at, to).mapTo(rows) { r ->
+                JsonArray(listOf(JsonPrimitive(r.t.epochSecond), JsonPrimitive(r.mgdl), JsonPrimitive(r.sensorRate), JsonNull))
+            }
+            at = to
+        }
+        return StoredReadings(rows, at.epochSecond.takeIf { at < end })
+    }
+
     /** The last reading here: the next source of the same person never replaces what is up to it (`HistoryFence`). */
     private suspend fun lastRead(): Long? = readings.latest().first()?.t?.epochSecond
 
@@ -1057,6 +1075,9 @@ class Logic(
 
         private const val ASKED_MS = 20_000L
         private const val SENT_MS = 5_000L
+
+        /** Readings in one answer: a month of the ones that come each minute. */
+        private const val STORED = 50_000
         private const val SHOWN_MS = 10_000L
         const val BUILD = "0.1.0"
 

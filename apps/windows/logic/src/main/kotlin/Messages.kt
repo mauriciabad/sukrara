@@ -202,12 +202,9 @@ class LogTreatment(
 @Serializable @SerialName("pumpIs")
 class PumpIs(override val q: Int, val asked: JsonObject, val same: Boolean) : Question
 
-/** Every reading [since] then: [StoredReadings]. */
+/** The stored readings [since] then, a piece of them: [StoredReadings]; [history] as in [Choose]. */
 @Serializable @SerialName("stored")
-data class Stored(override val q: Int, val since: Long) : Question
-
-@Serializable @SerialName("report")
-data class Report(override val q: Int) : Question
+data class Stored(override val q: Int, val since: Long, val history: Int? = null) : Question
 
 /** The radio, or a connection to [phone] when it is `open` or `closed`. */
 @Serializable @SerialName("nearby")
@@ -340,9 +337,9 @@ data class Ok(
     @Transient val result: JsonObject? = null,
 ) : ToWindow
 
-/** What an [Ok] brings, by its question. */
+/** What an [Ok] brings, by its question. Of the readings the oldest first; [StoredReadings.next]: since when to ask for the rest, null = that is all. */
 @Serializable
-data class StoredReadings(val list: List<JsonArray>)
+data class StoredReadings(val list: List<JsonArray>, val next: Long? = null)
 
 /** Who invites, to see or to add treatments too ([scope]: `read` | `write`), until when, and the sharing format they speak. */
 @Serializable
@@ -351,9 +348,6 @@ data class InviteSays(val by: String? = null, val scope: String, val expires: Lo
 /** The page to open, and the beginning of the address it ends at. */
 @Serializable
 data class PageToSignIn(val url: String, val redirect: String)
-
-@Serializable
-data class ReportText(val text: String)
 
 @Serializable @SerialName("failed")
 data class Failed(val q: Int, val why: String) : ToWindow

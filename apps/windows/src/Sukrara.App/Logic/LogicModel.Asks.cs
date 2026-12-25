@@ -206,11 +206,17 @@ sealed partial class LogicModel
     /// <exception cref="IOException">They couldn't be read: an export must not look as if there were none.</exception>
     public override async Task<ValueList<Reading>> StoredReadings(DateTimeOffset since)
     {
-        var answer = await guard.Ask(
-            new ToLogic.Stored(Math.Max(0, since.ToUnixTimeSeconds())), LongAnswerWithin);
-        var stored = answer is FromLogic.Ok ok ? await Task.Run(() => ok.Answer<LogicAnswer.Stored>()?.List
+        // all of one person: another one by now, and the next piece isn't given
+        var (all, history) = (new List<Reading>(), HistoryNow);
+        for (long? next = Math.Max(0, since.ToUnixTimeSeconds()); next is { } from;)
+        {
+            var piece = await guard.Ask(new ToLogic.Stored(from, history), LongAnswerWithin) is FromLogic.Ok ok
+                ? await Task.Run(() => ok.Answer<LogicAnswer.Stored>()) : null;
+            if (piece == null || piece.Next <= from) throw new IOException(L10n.T("Your stored readings can't be read now. Try again."));
             // as stored: the sensor's own rate, and no trend
-            .Select(r => new Reading(DateTimeOffset.FromUnixTimeSeconds(r.T), r.Mgdl, r.Rate)).ToValueList()) : null;
-        return stored ?? throw new IOException(L10n.T("Your stored readings can't be read now. Try again."));
+            all.AddRange(piece.List.Select(r => new Reading(DateTimeOffset.FromUnixTimeSeconds(r.T), r.Mgdl, r.Rate)));
+            next = piece.Next;
+        }
+        return all.ToValueList();
     }
 }

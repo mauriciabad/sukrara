@@ -135,8 +135,9 @@ static class LogicSlot
 /// <summary>What <see cref="FromLogic.Ok"/> brings for a question that asked for something.</summary>
 static class LogicAnswer
 {
-    /// <summary>To <see cref="ToLogic.Stored"/>: every stored reading, the sensor's own rate with it.</summary>
-    public sealed record Stored(ValueList<LogicRow> List);
+    /// <summary>To <see cref="ToLogic.Stored"/>: the oldest readings since then, the sensor's own rate with each.</summary>
+    /// <param name="Next">Since when to ask for the rest; null = that is all.</param>
+    public sealed record Stored(ValueList<LogicRow> List, long? Next);
 
     /// <summary>To <see cref="ToLogic.Invite"/>: who invites, to see or to add treatments too, until when, and the sharing
     /// format they speak.</summary>
@@ -148,7 +149,4 @@ static class LogicAnswer
 
     /// <summary>To <see cref="ToLogic.SignInPage"/>: the page to open, and the beginning of the address it ends at.</summary>
     public sealed record SignInPage(string Url, string Redirect);
-
-    /// <summary>To <see cref="ToLogic.Report"/>: the logic's part of <i>Copy report</i>, without values or names.</summary>
-    public sealed record Report(string Text);
 }

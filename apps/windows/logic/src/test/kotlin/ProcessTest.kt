@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -123,6 +124,40 @@ class ProcessTest {
                 assertEquals(Chosen("theirs", "libreLinkUp"), before.filterIsInstance<Sources>().single().chosen)
                 assertEquals("ana@example.com", before.filterIsInstance<Sources>().single().list.first().account)
                 println("SLOW: ready after ${p.ms(ready)} ms with a server that doesn't answer")
+            }
+        }
+
+    /** For the export: every reading once, in pieces that fit, and none of somebody else's. */
+    @Test fun everyStoredReading() =
+        FakeLibreLinkUp().use { server ->
+            fill(90)
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                p.await("a reading") { it is Glucose && it.reading != null }
+
+                fun piece(since: Long, history: Int?): StoredReadings? {
+                    val why = p.ask { Stored(it, since, history) }
+                    if (why != null) return null.also { assertEquals("changed", why) }
+                    return Wire.decodeFromJsonElement(StoredReadings.serializer(), p.got.mapNotNull { it.m as? Ok }.last { it.result != null }.result!!)
+                }
+                val all = ArrayList<Long>()
+                var pieces = 0
+                var next: Long? = 0
+                while (next != null) {
+                    val some = checkNotNull(piece(next, p.history)) { "changed" }
+                    all += some.list.map { it[0].jsonPrimitive.long }
+                    pieces++
+                    next = some.next
+                }
+                println("STORED: ${all.size} readings in $pieces pieces")
+                assertTrue("${all.size}", all.size in 129_000..131_500 && pieces in 2..4)
+                assertEquals("each once, the oldest first", all.distinct().sorted(), all)
+                server.two = true
+                val hers = p.history!!
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, same = false, history = hers) })
+                assertNull("somebody else's", piece(0, hers))
+                assertTrue(piece(0, p.history)!!.list.size < 1_000)
             }
         }
 

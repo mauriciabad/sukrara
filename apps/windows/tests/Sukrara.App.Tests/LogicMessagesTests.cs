@@ -146,10 +146,9 @@ public sealed class LogicMessagesTests
         Same<LogicAnswer.Stored>("stored");
         Same<LogicAnswer.Invite>("invite");
         Same<LogicAnswer.SignInPage>("signInPage");
-        Same<LogicAnswer.Report>("report");
         check.Same(
-            ["invite", "report", "signInPage", "stored"], all.Array("answers").Select(a => a.String("to")!).Order(), "answers");
-        check.Done(5);
+            ["invite", "signInPage", "stored"], all.Array("answers").Select(a => a.String("to")!).Order(), "answers");
+        check.Done(4);
     }
 
     // MARK: what isn't as it should be

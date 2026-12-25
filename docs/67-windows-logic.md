@@ -192,7 +192,7 @@ Every one has `q` and is answered.
 | `cancelJoin` | Takes back an `invite`, a `join` or a `joinNearby`, also while the wearer hasn't answered, and forgets one that ended without a yes (declined, used, expired). `ok` = nobody is followed, and nothing of it goes on. Their *Allow* that crosses it is told as a leave, and the source in use stays |
 | `leave` / `profile` | `keep` (the history) / `name`, `avatar` |
 | `pumpIs` | `asked`, `same`: the answer to *Is this Ana's pump?* |
-| `stored` | `since` → `ok` with `list`: every stored reading, for the export |
+| `stored` | `since`, `history` ([below](#whose-history-an-answer-is-about)) → `ok` with `list`: the stored readings from then on, the oldest first and the sensor's own rate with each, for the export; and `next`: since when to ask for the rest, null = that is all. **In pieces**: years of them in one line would fill the logic's memory, and the alerts live there |
 | `set` | `settings` {schema id: value}: changed ones. No answer needed: it can't fail |
 | `opened` | **A person** opened the panel or the window (a click, a key), never when Windows or Sukrara brings it to the front. It only ends the tries of a ring nobody heard, so it doesn't ring for what they are looking at. It answers no alert and quiets nothing: the next repeat rings as set |
 | `sleeps` | Answered when saved, 1 s at most. **It holds nothing back**: a sleep that Windows calls off, or an `awake` that never comes, must not silence anything. What is quiet after waking the rules know by themselves (SPEC §1) |
@@ -200,7 +200,6 @@ Every one has `q` and is answered.
 | `clock` | Nothing: the clock was set, look again |
 | `zone` | `id`, an IANA name (Windows' own are translated by the window): night is where the PC is now |
 | `network` | `online`, `again` (another network, or back) |
-| `report` | → `ok` with `text`: the logic's part of *Copy report*, without values or names |
 
 ### Answered before the logic is `ready`
 
@@ -219,7 +218,7 @@ anything else is asked. Everything else asked meanwhile fails at once, as it doe
 ### Whose history an answer is about
 
 What a person says of a history can cross a change of it in the pipe: Ana allows this PC while *Same person* is on its way, about the history before
-hers. A dose typed for one person's log can cross it too. So `choose`, `patient`, `site`, `join`, `joinNearby` and `log` say which one they mean:
+hers. A dose typed for one person's log can cross it too. So `choose`, `patient`, `site`, `join`, `joinNearby`, `log` and `stored` say which one they mean:
 
 - `history` = the number of the last `readings` the window had taken when the person **answered**, not when the line left. Before it takes the number, the
   window looks whether what it asked about is still so (`StillSo`). An empty `readings` has a number like any other. The window forgets the number when the logic
@@ -402,7 +401,7 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 - **The same, renamed or widened**: `state` → `glucose`, `why`, `alerts`…; `plan`; `ring`, `clear`, `muted`, `rang` (now by `id`, with
   how it was heard); `mute`… by `side`, not by `kind`; `awake` with how long; `set`; `invite`, `join`, `leave`, `signIn`.
 - **New**: `start` over the pipe (the probe: arguments); `q`; `ran` in `beat`; `sleeps`, `clock`, `zone`; `seen` with the ring's `id`;
-  `why`; `readings` for chart and report; `log` and deliveries; `sources`; `flow`; `pumpIs`; `stored`; `report`; `damaged`; `opened`, which reads nothing again: every state is there already.
+  `why`; `readings` for chart and report; `log` and deliveries; `sources`; `flow`; `pumpIs`; `stored`; `damaged`; `opened`, which reads nothing again: every state is there already.
 - **Not in version 1**: `draw` / `frame` (condition 3: they come as version 2 if the card moves), `ping`, `gc` (tests only).
 
 ## Open

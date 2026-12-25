@@ -92,10 +92,8 @@ abstract partial record ToLogic
     public sealed record Log(Treatment Entry, int? History) : Ask;
     /// <summary>The answer to <i>Is this Ana's pump?</i>.</summary>
     public sealed record PumpIs(AccountPump Asked, bool Same) : Ask;
-    /// <summary>Every stored reading from then on: <see cref="LogicAnswer.Stored"/>.</summary>
-    public sealed record Stored(long Since) : Ask;
-    /// <summary><see cref="LogicAnswer.Report"/>.</summary>
-    public sealed record Report : Ask;
+    /// <summary>The stored readings from then on, a piece of them: <see cref="LogicAnswer.Stored"/>.</summary>
+    public sealed record Stored(long Since, int? History) : Ask;
 
     // MARK: the source
 

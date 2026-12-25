@@ -225,8 +225,10 @@ sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
         }
         switch (ask)
         {
-            case ToLogic.Stored:
-                pipe.Answer(ask.Q, new LogicAnswer.Stored([.. MadeUp.Readings(began, 90).SelectMany(r => r.List)]));
+            case ToLogic.Stored(var since, _):
+                // in pieces, as the real one's
+                var rest = MadeUp.Readings(began, 90).SelectMany(r => r.List).Where(r => r.T >= since).OrderBy(r => r.T).Take(50_001).ToList();
+                pipe.Answer(ask.Q, new LogicAnswer.Stored([.. rest.Take(50_000)], rest.Count > 50_000 ? rest[^1].T : null));
                 break;
             default: pipe.Say(new FromLogic.Ok(ask.Q)); break;
         }

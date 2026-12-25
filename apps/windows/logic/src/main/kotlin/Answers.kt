@@ -106,7 +106,7 @@ class Answers(
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry || m is PumpIs) signingIn.values.removeAll { !it.job.isActive }
-        val slow = m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || m is SignOut && MiniMed.isOf(m)
+        val slow = m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || m is Stored || m is SignOut && MiniMed.isOf(m)
         if (slow || OnThisNetwork.takesTime(m) || Sites.isOf(m)) logic.scope.launch { answered(m) } else answered(m)
     }
 
@@ -216,12 +216,24 @@ class Answers(
 
             is LogTreatment -> return logic.logbook.take(m.entry, m.history)
 
+            // never two persons' readings in one file: the history stays while a piece of it is read
+            is Stored -> {
+                return logic.overThis(m.history) {
+                    says(Wire.encodeToJsonElement(StoredReadings.serializer(), logic.stored(m.since)).jsonObject)
+                    null
+                }
+            }
+
             is Zone -> {
                 TimeZone.setDefault(TimeZone.getTimeZone(m.id))
                 lookAgain()
             }
 
-            else -> return "unknown"
+            // a source that doesn't do this, or what is answered before the others ([Main]). No `else`: a question that nobody answers
+            // doesn't compile
+            is Again, is BringBack, is CancelSignIn, is Ends, is Given, is LookFor, is Mute, is MuteAll, is Quit, is RemindAsUsual,
+            is RemindLess, is SignInPage, is Site, is Time, is Unmute, is UnmuteAll,
+            -> return "unknown"
         }
         return null
     }

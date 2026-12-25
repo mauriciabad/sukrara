@@ -69,7 +69,6 @@ class MessagesTest {
                     "stored" -> again(StoredReadings.serializer())
                     "invite" -> again(InviteSays.serializer())
                     "signInPage" -> again(PageToSignIn.serializer())
-                    "report" -> again(ReportText.serializer())
                     else -> error("no type for the answer to $to")
                 },
             )
