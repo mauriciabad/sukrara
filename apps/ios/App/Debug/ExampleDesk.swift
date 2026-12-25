@@ -66,6 +66,9 @@
         }
 
         func look() {}
+        func refresh(within seconds: Double) async {}
+        func rest() async {}
+        let accounts: any Accounts = NoAccounts()
 
         func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
             source = SourceFacts(person: person, kind: kind)

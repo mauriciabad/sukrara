@@ -26,7 +26,7 @@ final class LiveLogic: Logic {
     private var tell: (Fact) -> Void = { _ in }
     private var isReady = false
 
-    private var state = KeptSource()
+    private var state: KeptSource
     /// Whose glucose is open: its files, and what of it is in memory.
     private var history: (id: String, files: OpenHistory<KeptLog>)?
     private var readings = Readings()
@@ -57,11 +57,13 @@ final class LiveLogic: Logic {
         self.clock = clock
         self.outside = outside
         kept = files.source(clock)
+        state = files.loadSource()
         lookFile = files.look(clock)
         own = files.loadAlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
-            wearersOwn: true)
+            wearersOwn: state.source.person == .yours)
+        alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
         alerts.setPumpSet(nil)
     }
@@ -98,7 +100,6 @@ final class LiveLogic: Logic {
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
     private func resume() async {
         look = await lookFile.load() ?? LookFacts()
-        state = await kept.load() ?? KeptSource()
         tell(.look(look))
         tell(.source(state.source))
         if let id = state.history { await open(id) }
@@ -146,6 +147,7 @@ final class LiveLogic: Logic {
             link = now
             tell(.link(link))
             tellGlucose()
+        case .accounts(let now): tell(.accounts(now))
         case .wearer(let now):
             wearer = now
             applySettings()
@@ -159,8 +161,7 @@ final class LiveLogic: Logic {
     private func take(_ now: SourceFacts) async {
         state.source = now
         try? await kept.save(state)
-        alerts.setFollowsSomeoneElse(now.person == .theirs)
-        alerts.setWearersOwn(now.person != .theirs)
+        applyPerson()
         applySettings()
         tell(.source(now))
         tellGlucose()
@@ -199,8 +200,7 @@ final class LiveLogic: Logic {
         readings.delay = kind?.delay ?? 60
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         _ = readings.add(stored, now: now)
-        alerts.setFollowsSomeoneElse(state.source.person == .theirs)
-        alerts.setWearersOwn(state.source.person != .theirs)
+        applyPerson()
         applySettings()
         alerts.sourceStarted(id)
         applySensor()
@@ -233,6 +233,13 @@ final class LiveLogic: Logic {
     }
 
     // MARK: what the rules know
+
+    /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never.
+    private func applyPerson() {
+        let person = state.source.person
+        alerts.setFollowsSomeoneElse(person == .theirs)
+        alerts.setWearersOwn(person == .yours)
+    }
 
     private func applySettings() {
         let linked = state.source.isLinked
@@ -386,6 +393,8 @@ final class LiveLogic: Logic {
 
     // MARK: whose glucose, and from where
 
+    var accounts: any Accounts { desk.accounts }
+
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { await told(desk.choose(person, kind)) }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { await told(desk.lookUp(invite: invite)) }
     func forgetInvite() async {
@@ -415,19 +424,19 @@ final class LiveLogic: Logic {
         timeMoved()
     }
 
-    /// iOS woke the app in the background: looks, waits for an answer at most this long, and comes back with everything on
-    /// the disk and told outside.
+    /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
+    /// on the disk and told outside.
     func wake(atMost seconds: Double = 20) async {
         await settled()
-        let before = answered
-        let newest = readings.newest?.t
-        desk.look()
-        let end = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < end, answered == before, readings.newest?.t == newest, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(200))
-            await settled()
-        }
+        await desk.refresh(within: seconds)
+        await settled()
         timeMoved()
+    }
+
+    /// The app went to the background: iOS may stop it at any moment now.
+    func wentAway() async {
+        await desk.rest()
+        await settled()
     }
 
     /// All that came so far is handled and on the disk.

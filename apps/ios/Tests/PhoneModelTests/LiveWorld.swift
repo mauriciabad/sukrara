@@ -11,7 +11,7 @@ import SukraraTesting
 
 /// The hub with a desk, a clock and a notifier a test holds in its hand; its files are real ones, in a folder of its own.
 final class LiveWorld {
-    let clock = FakeClock(Date(timeIntervalSince1970: 1_800_000_000), steady: true)
+    let clock: FakeClock
     let notifier = Rings()
     let home = URL.temporaryDirectory.appending(path: "hub-" + UUID().uuidString, directoryHint: .isDirectory)
     private(set) var desk = HandDesk()
@@ -19,7 +19,10 @@ final class LiveWorld {
     private(set) var logic: LiveLogic
     private(set) var seen = Seen()
 
-    init() { logic = Self.make(desk, clock, notifier, wake, home) }
+    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+        clock = FakeClock(now, steady: true)
+        logic = Self.make(desk, clock, notifier, wake, home)
+    }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
@@ -98,7 +101,7 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look: break
+        case .pump, .look, .accounts: break
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
         case .link(let it): link = it
@@ -119,6 +122,9 @@ final class HandDesk: Desk {
         self.newest = newest
     }
     func look() { looked += 1 }
+    func refresh(within seconds: Double) async {}
+    func rest() async {}
+    let accounts: any Accounts = NoAccounts()
     func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {
         tell(.source(SourceFacts(person: person, kind: kind)))
         return .success(())
