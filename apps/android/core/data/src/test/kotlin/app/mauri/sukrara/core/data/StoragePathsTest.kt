@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +25,8 @@ import java.time.Duration
 
 /**
  * Where an installed phone has its files: the paths and the storage area written out here, never taken from the code. A store
- * that moves is a phone that starts empty after an update (nothing is migrated), so this fails first.
+ * that moves is a phone that starts empty after an update (nothing is migrated), so this fails first. One of each kind;
+ * `:app`'s StoredFilesTest has every one by name.
  */
 @RunWith(RobolectricTestRunner::class)
 class StoragePathsTest {
@@ -37,8 +39,11 @@ class StoragePathsTest {
     /** `/data/user_de/0/<app>`: device-protected, readable before it. */
     private val device = context.createDeviceProtectedStorageContext().dataDir
     private var unlocked = true
-    private val data =
+
+    /** Made in each test, once [unlocked] says what the phone is at the start: the module looks at it when it is made. */
+    private val data by lazy {
         DataModule(context, "test", DefaultDispatchers, clock, secretBox = SoftwareSecretBox(), userUnlocked = { unlocked })
+    }
 
     @After
     fun close() {
@@ -57,10 +62,11 @@ class StoragePathsTest {
         }
 
     @Test
-    fun `every store is written where an installed phone has it`() =
+    fun `each kind of store is written where an installed phone has it, from a start before the unlock`() =
         runBlocking {
             assertNotEquals(credential.canonicalPath, device.canonicalPath)
             unlocked = false
+            assertFalse("a start before the first unlock", data.unlocked.value)
             data.hubReadings().upsert(listOf(Reading(clock.now() - Duration.ofMinutes(1), 100, null, SourceId.Libre3)))
             val locked =
                 mapOf(
@@ -85,6 +91,7 @@ class StoragePathsTest {
             val all =
                 mapOf(
                     "files/recent-readings.json" to "device",
+                    "files/locked-readings.csv" to "nowhere",
                     "datastore/alerts.preferences_pb" to "device",
                     "files/secure/sensor.bin" to "device",
                     "files/state/alert_state.json" to "device",
