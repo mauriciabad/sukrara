@@ -187,7 +187,7 @@ try {
                 finally { [SukraraWindows]::keybd_event($code, 0, 2, [IntPtr]::Zero) }
                 Start-Sleep -Milliseconds 400
             }
-            'windows' { foreach ($h in [SukraraWindows]::Of($app.Id)) { [SukraraWindows]::Where($h) } }
+            'windows' { $all = [SukraraWindows]::Of($app.Id); if (!$all.Count) { 'no window' }; foreach ($h in $all) { [SukraraWindows]::Where($h) } }
             'mouse' {
                 $does, $on = $with -split ' ', 2
                 $by = $null
