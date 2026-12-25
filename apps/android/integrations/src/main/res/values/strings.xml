@@ -593,7 +593,7 @@
     <string name="in_lv_send_again_title">Send to LibreView again?</string>
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
-    <string name="in_minimed_listener">MiniMed Mobile and Omnipod 5</string>
+    <string name="in_minimed_listener">MiniMed Mobile, Omnipod 5 and music in the car</string>
     <string name="in_minimed_report_subject">Sukrara can\'t read MiniMed Mobile %1$s</string>
     <string name="in_minimed_read_notification">Read MiniMed Mobile\'s notification</string>
     <string name="in_minimed_read_on">Offline, about 1 min late. Off: CareLink alone</string>

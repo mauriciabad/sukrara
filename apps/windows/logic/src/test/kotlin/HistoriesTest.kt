@@ -3,9 +3,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.SourceRecord
+import app.mauri.sukrara.SourceStore
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemClock
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -109,6 +118,30 @@ class HistoriesTest {
         assertEquals(a.person, parted.next(ana).person)
         assertEquals(parted.person, parted.next(ana).next(site).person)
     }
+
+    /** Two changes at once, on a disk that takes its time: neither undoes the other, in the index and in the source's record. */
+    @Test fun oneChangeAtATime() =
+        runBlocking {
+            class Slow<T>(private val to: StateStore<T>) : StateStore<T> by to {
+                override suspend fun update(transform: (T) -> T) {
+                    delay(2)
+                    to.update(transform)
+                }
+            }
+            val index = Histories(Slow(InMemoryStateStore(HistoryIndex())), Slow(InMemoryStateStore(HistoryIndex())), DesktopStorage(folder.newFolder()) { error(it) }, SystemClock)
+            val record = OneWriter(SourceStore(Slow(InMemoryStateStore(SourceRecord())), Slow(InMemoryStateStore(SourceRecord()))))
+            // the record's first copy counts once it has an answer
+            record.update { it.with(SourceSpec.TheirSukrara) }
+            index.open()
+            (1..30).map { i ->
+                launch(Dispatchers.Default) {
+                    index.update { it.copy(shown = it.shown + ("$i" to "$i")) }
+                    record.update { it.copy(sensorLook = it.sensorLook + ("$i" to "$i")) }
+                }
+            }.joinAll()
+            assertEquals(30, index.now().shown.size)
+            assertEquals(30, record.data.first().sensorLook.size)
+        }
 
     @Test fun deleted() =
         world {

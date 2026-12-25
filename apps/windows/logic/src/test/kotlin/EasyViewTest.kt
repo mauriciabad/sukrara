@@ -14,6 +14,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -178,6 +182,78 @@ class EasyViewTest {
                 assertNull(p.question()!!.text("said"))
                 watch.cancel()
                 assertEquals(emptyList<Double>(), mixed)
+                assertEquals(emptyList<ToWindow>(), mixedInAWindow(p.said))
+            }
+        }
+
+    /** The messages after which a window has Bea's glucose, or a line of her chart, beside any insulin. */
+    private fun mixedInAWindow(said: List<ToWindow>): List<ToWindow> {
+        var glucose: Int? = null
+        var history = 0
+        var hers = false
+        var insulin = false
+        return said.filter { m ->
+            when (m) {
+                is Glucose -> {
+                    glucose = m.reading?.mgdl
+                }
+
+                is Readings -> {
+                    if (m.history != history) hers = false
+                    history = m.history
+                    hers = hers || m.list.any { it[1].jsonPrimitive.int == FakeLibreLinkUp.BEAS }
+                }
+
+                is Pump -> {
+                    insulin = m.status != null || m.iob.isNotEmpty()
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+            insulin && (hers || glucose == FakeLibreLinkUp.BEAS)
+        }
+    }
+
+    /** The whole way as a window has it, over the process as it ships. */
+    @Test fun throughThePipe() =
+        with { llu, ev ->
+            LogicProcess(dir, "--llu", llu.url, "--easyview", ev.url).use { p ->
+                fun insulin() = p.got.mapNotNull { it.m as? Pump }.last().status?.get("iob")?.jsonObject?.get("units")?.jsonPrimitive?.double
+
+                fun question() = p.got.mapNotNull { it.m as? Flow }.last().account
+
+                fun until(
+                    what: String,
+                    so: () -> Boolean,
+                ) {
+                    val end = System.nanoTime() + 60_000_000_000
+                    while (!so()) {
+                        check(System.nanoTime() < end) { "not $what: ${p.got.map { it.m }.filter { it is Sources || it is Flow || it is Pump }.takeLast(3)}" }
+                        Thread.sleep(50)
+                    }
+                }
+                p.ready()
+                assertNull(question())
+                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
+                assertNull(p.ask { SignIn(it, "libreLinkUp", "ana@example.com", "right") })
+                p.shows(ANAS)
+                assertNull(p.ask { SignIn(it, "medtrum", ME, FakeEasyView.PASSWORD, "eu") })
+                until("asked") { question()?.text("shown") != null }
+                assertNull(question()!!.text("said"))
+                assertNull(insulin())
+                assertNull(p.ask { PumpIs(it, question()!!, true) })
+                until("her insulin") { insulin() == LUCIAS }
+                until("said") { question()?.text("said") == "true" }
+                llu.two = true
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, history = p.history) })
+                p.shows(FakeLibreLinkUp.BEAS)
+                assertNull(insulin())
+                until("asked again") { question()?.let { it.text("shown") != null && it.text("said") == null } == true }
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
+                until("her insulin again") { insulin() == LUCIAS }
+                assertEquals(emptyList<ToWindow>(), mixedInAWindow(p.got.map { it.m }))
             }
         }
 

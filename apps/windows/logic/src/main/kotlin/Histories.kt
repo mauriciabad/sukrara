@@ -9,6 +9,8 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -116,6 +118,9 @@ class Histories(
 
     suspend fun now() = data.first()
 
+    /** One change at a time: each reads the index and writes what came of it, so two at once would undo each other's. */
+    private val turn = Mutex()
+
     /** Before the databases open. */
     suspend fun open() {
         var i = now()
@@ -132,7 +137,7 @@ class Histories(
         backup.update { i }
     }
 
-    suspend fun update(change: (HistoryIndex) -> HistoryIndex) = save(change(now()))
+    suspend fun update(change: (HistoryIndex) -> HistoryIndex) = turn.withLock { save(change(now())) }
 
     /**
      * What is to be done before source [kind] is read: [whom] it reads, null = nobody yet. The answer that waits ([HistoryIndex.said])
@@ -140,6 +145,11 @@ class Histories(
      * where they were before, else beside what is here.
      */
     suspend fun next(
+        kind: SourceKind,
+        whom: Whom?,
+    ): Settle = turn.withLock { settled(kind, whom) }
+
+    private suspend fun settled(
         kind: SourceKind,
         whom: Whom?,
     ): Settle {
@@ -186,13 +196,16 @@ class Histories(
     private fun History.readBy(w: Whom) = copy(people = people + w.key, kind = w.kind.id, name = w.name ?: name.takeIf { kind == w.kind.id }, at = clock.now().epochSecond)
 
     /** The history of [to] is the one here from now on: said on the disk first, then its files are the ones that open. */
-    suspend fun open(to: HistoryIndex) {
-        save(to)
-        storage.history = to.now
-    }
+    suspend fun open(to: HistoryIndex) =
+        turn.withLock {
+            save(to)
+            storage.history = to.now
+        }
 
     /** Takes [id], which isn't the one here, away for good; its databases are closed. */
-    suspend fun delete(id: String): Boolean {
+    suspend fun delete(id: String): Boolean = turn.withLock { deleted(id) }
+
+    private suspend fun deleted(id: String): Boolean {
         val i = now()
         if (id == i.now || i.all.none { it.id == id }) return false
         // first its files: one that can't go stays in the list

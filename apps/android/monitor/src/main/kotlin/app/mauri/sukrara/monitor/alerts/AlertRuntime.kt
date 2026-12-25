@@ -297,6 +297,10 @@ class AlertRuntime(
      */
     val up: StateFlow<AlertsUp> = nowUp
 
+    /** When an alert last began or rang, of whatever kind, heard here or only by the followers. Read without this runtime's turn. */
+    @Volatile
+    private var begunAt: Instant = Instant.MIN
+
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
@@ -601,6 +605,12 @@ class AlertRuntime(
             if (machine?.role == AlertRole.WEARER) process(AlertInput.Acknowledge(k))
         }
     }
+
+    /**
+     * Whether an alert has begun, or rung again, since [at], that second included. An opening of [at] that is known to be a person's only
+     * now is no answer then: they can't have meant that one (SPEC §4 "The car's screen is not the phone").
+     */
+    fun begunSince(at: Instant): Boolean = begunAt.epochSecond >= at.epochSecond
 
     /**
      * Shows [kind]'s notification again without sound: a *Mute…* reply that wasn't a length changes nothing, and the
@@ -1250,6 +1260,7 @@ class AlertRuntime(
         notes = AlertNotes.append(notes, AlertNotes.of(by, effects, now, muteAllSeen, muteAll, lastFired, told))
         muteAllSeen = muteAll
         effects.filterIsInstance<AlertEffect.Fire>().forEach { lastFired[it.firing.kind.group] = it.firing.kind }
+        if (effects.any(::begins)) begunAt = clock.now()
         // the followers first: whatever happens on this phone, they know
         effects.filterIsInstance<AlertEffect.Mirror>().forEach { e -> attempt(Step.Mirror) { events.publish(e.event) } }
         val scheduled = effects.filterIsInstance<AlertEffect.Schedule>()
@@ -1452,6 +1463,14 @@ class AlertRuntime(
         }
         return again
     }
+
+    /** Whether an alert begins or repeats with [effect], also one that is quiet here; not one shown again after a restart, nor escalated. */
+    private fun begins(effect: AlertEffect): Boolean =
+        when (effect) {
+            is AlertEffect.Fire -> !effect.silent
+            is AlertEffect.Mirror -> effect.event.state == AlertEvent.State.FIRE && effect.event.esc == null
+            else -> false
+        }
 
     /** The group whose alert [effect] rings, shows, answers or ends. */
     private fun groupOf(effect: AlertEffect): AlertGroup? =
@@ -1780,6 +1799,7 @@ class AlertRuntime(
      * reading over Bluetooth holds nothing, and asleep even the time limits of what hangs stand still.
      */
     private suspend fun turn() {
+        begunAt = clock.now()
         ringing = now() + RING_AGAIN_S
         presenter.awake()
         attempt(Step.Alarm) { setAlarm(alarmAt) }

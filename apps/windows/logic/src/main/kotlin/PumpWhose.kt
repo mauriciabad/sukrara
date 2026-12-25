@@ -4,7 +4,6 @@
 package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.SourceRecord
-import app.mauri.sukrara.SourceStore
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpOf
@@ -45,11 +44,11 @@ data class AccountPump(
  * another, nothing of an account shows.
  */
 class PumpWhose(
-    private val source: SourceStore,
+    private val source: OneWriter,
     /** Whose history is here for the source that reads, and whose id the record has ([HistoryIndex.shows]); null = none is, or it is changing. */
     private val here: StateFlow<Whom?>,
     /** They are still who the record says is read. */
-    private val still: (Whom, SourceRecord) -> Boolean,
+    private val isRead: (Whom, SourceRecord) -> Boolean,
     private val nameOf: suspend (Whom) -> String?,
     private val account: () -> StateFlow<EasyViewView>,
     /** The account's pump that is read now, by its id. */
@@ -68,7 +67,7 @@ class PumpWhose(
             }
         }.distinctUntilChanged()
 
-    private fun shows(r: SourceRecord): Whom? = here.value?.takeIf { it.id.isNotEmpty() && still(it, r) }
+    private fun shows(r: SourceRecord): Whom? = here.value?.takeIf { it.id.isNotEmpty() && isRead(it, r) }
 
     private suspend fun now(v: EasyViewView): AccountPump? {
         val id = v.pump?.takeIf { v.signedIn } ?: return null

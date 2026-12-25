@@ -35,7 +35,18 @@ class Answers(
 
     private val signingIn = HashMap<String, SigningIn>()
 
-    suspend fun answer(m: Question) {
+    /** One that fails is answered so: a password that can't be read, a full disk… never end the process, or nobody could sign in again. */
+    suspend fun answer(m: Question) =
+        try {
+            take(m)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logic.log("window", "${m.javaClass.simpleName} failed: ${e.javaClass.simpleName}")
+            send(Failed(m.q, "error"))
+        }
+
+    private suspend fun take(m: Question) {
         if (m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m))) {
             // a second try takes the place of the first, whose account before is still the one to go back to
             val was = signingIn.remove(m.kind)?.takeIf { it.job.isActive }
@@ -84,7 +95,7 @@ class Answers(
         }
         if (EasyViewAccount.isOf(m)) return logic.easyView.answer(m)
         when (m) {
-            is PumpIs -> return logic.pumpWhose.answer(m.asked, m.same)
+            is PumpIs -> return logic.overThis(null) { logic.pumpWhose.answer(m.asked, m.same) }
 
             is Seen -> logic.seen(m.slot, m.id)
 
@@ -137,7 +148,13 @@ class Answers(
                 lookAgain()
             }
 
-            is ClockChanged -> lookAgain()
+            // the rules at once; what waits by the clock goes on by itself
+            is ClockChanged -> {
+                lookAgain()
+                logic.scope.launch { logic.wakes.rang() }
+            }
+
+            is LogTreatment -> return logic.logbook.take(m.entry, m.history)
 
             is Zone -> {
                 TimeZone.setDefault(TimeZone.getTimeZone(m.id))

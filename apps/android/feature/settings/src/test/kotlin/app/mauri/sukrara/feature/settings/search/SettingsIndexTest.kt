@@ -27,6 +27,8 @@ import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.AppBuild
+import app.mauri.sukrara.core.model.CarChoices
+import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.ModuleState
@@ -98,6 +100,9 @@ import app.mauri.sukrara.feature.settings.advanced.ImportExportContent
 import app.mauri.sukrara.feature.settings.advanced.LogContent
 import app.mauri.sukrara.feature.settings.advanced.RelayRow
 import app.mauri.sukrara.feature.settings.advanced.SettingsFileActions
+import app.mauri.sukrara.feature.settings.car.CarActions
+import app.mauri.sukrara.feature.settings.car.CarContent
+import app.mauri.sukrara.feature.settings.car.CarUi
 import app.mauri.sukrara.feature.settings.follower.SettingsFromActions
 import app.mauri.sukrara.feature.settings.follower.SettingsFromContent
 import app.mauri.sukrara.feature.settings.follower.SettingsFromState
@@ -466,6 +471,13 @@ class SettingsIndexTest {
             Scene("graph marks", SearchTarget.Page(SettingsRoute.GraphMarks)) { GraphMarksContent(GraphConfig(), GraphActions(), {}) },
             Scene("graph marks, changed", SearchTarget.Page(SettingsRoute.GraphMarks)) {
                 GraphMarksContent(GraphConfig(marks = MarkShow.DEFAULT.withoutLabels()), GraphActions(), {})
+            },
+            Scene("android auto", SearchTarget.Page(SettingsRoute.AndroidAuto)) {
+                CarContent(CarUi(CarChoices(on = true), CarState(access = true)), CarActions(), {})
+            },
+            // without the access and with a look that waits: the same rows
+            Scene("android auto, waiting", SearchTarget.Page(SettingsRoute.AndroidAuto)) {
+                CarContent(CarUi(CarChoices(on = true, look = "corner")), CarActions(), {})
             },
             Scene("lock screen", SearchTarget.Page(SettingsRoute.LockScreen)) {
                 LockScreenContent(20.0, {}, {}, LockWidgetUi(on = true, look = LockLook()))

@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.notify
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import app.mauri.sukrara.core.model.NavTargets
 
 /**
  * The app's activities as notifications open them, found the same way before the first unlock after a restart (#160):
@@ -15,7 +16,7 @@ import android.content.pm.PackageManager
 object AppActivities {
     private val EVERY = PackageManager.MATCH_DIRECT_BOOT_AWARE.toLong() or PackageManager.MATCH_DIRECT_BOOT_UNAWARE.toLong()
 
-    /** The launcher activity (a new task), or an intent for the package when none is found. */
+    /** The launcher activity (a new task), or an intent for the package when none is found. Only for what a person taps: it answers alerts. */
     fun launch(ctx: Context): Intent {
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ctx.packageName)
         val activity =
@@ -24,7 +25,7 @@ object AppActivities {
                 .firstOrNull()
                 ?.activityInfo
         val launch = if (activity == null) main else main.setClassName(activity.packageName, activity.name)
-        return launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return launch.putExtra(NavTargets.EXTRA_BY_PERSON, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** Whether one of the app's activities handles [action] (whether or not the phone was unlocked yet). */
