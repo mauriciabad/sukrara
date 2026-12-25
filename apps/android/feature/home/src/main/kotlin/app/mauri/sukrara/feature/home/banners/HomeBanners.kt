@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
+import app.mauri.sukrara.feature.home.R
 import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.SlotKind

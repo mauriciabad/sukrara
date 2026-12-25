@@ -1009,7 +1009,10 @@ class SetupViewModel(
             if (!m.follower.cancelRequest()) return@act
             // the page stays: another link pasted here is asked beside the source too, never in its place
             keepSaid(null)
-            val beside = m.sources.stored.first()?.stream == false
+            val beside =
+                m.sources.stored
+                    .first()
+                    ?.stream == false
             connecting.value = was?.takeIf { beside }?.let { idOf(askedSource(it)) }
         }
 
@@ -1061,7 +1064,12 @@ class SetupViewModel(
         val before = m.sources.running.first()
         val person = before?.person ?: m.sources.person()
         // a request that ended is over once another link is picked: they are told, and an answer heard late changes nothing
-        if (spec.stream && m.follower.state.value.asked?.answer?.open == false) m.follower.cancelRequest()
+        if (spec.stream && m.follower.state.value.asked
+                ?.answer
+                ?.open == false
+        ) {
+            m.follower.cancelRequest()
+        }
         if (before == null || before.person != spec.person || before.owner != spec.owner ||
             before.stream != spec.stream
         ) {

@@ -1677,7 +1677,13 @@ class AppGraph(
      * and stops with it.
      */
     val askedReads: Flow<Boolean> by lazy {
-        combine(spec, monitor.hub.state.map { it.service }.distinctUntilChanged(), unlocked) { s, _, _ ->
+        combine(
+            spec,
+            monitor.hub.state
+                .map { it.service }
+                .distinctUntilChanged(),
+            unlocked,
+        ) { s, _, _ ->
             s != null && !s.stream && sourceReadiness(s) != Readiness.Nothing
         }.distinctUntilChanged()
     }
