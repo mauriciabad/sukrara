@@ -106,7 +106,8 @@ private final class MadeUpIOS: SystemRings {
         await hang(.alarm)
         guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
         work()
-        // AlarmKit takes a time that is past, or as good as past, and never rings it
+        // AlarmKit: "Cannot schedule an alarm with a fixed date in the past"; as good as past, it may never ring
+        guard alarm.at > clock.now else { throw Refused() }
         guard alarm.at.timeIntervalSince(clock.now) >= 1 else { return }
         alarmsToCome[alarm.id] = alarm
     }
@@ -284,6 +285,16 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.sounded.count == 2, "\(p.ios.sounded)")
     }
 
+    /// The app is slow in the background, so the alarm gets to iOS when its time is past: it is set once more.
+    @Test func aSlowPhoneRingsTheAlarmToo() async {
+        let p = await Pocket()
+        p.ios.takes = 3
+        await p.read(50)
+        p.ios.takes = 0
+        p.sleep(20)
+        #expect(p.ios.sounded == ["alarm Very low"])
+    }
+
     /// The same with another sound chosen in that moment: the alarm itself is set anew.
     @Test func anAlarmSetAnewJustBeforeItsTimeRings() async {
         let p = await Pocket()
@@ -352,6 +363,35 @@ private final class KeptState: AlertStateStoring {
         p.sleep(30)
         #expect(p.ios.sounded.count == 1)
         #expect(p.shown == ["No data"])
+    }
+
+    /// Started again after an update, by the sensor or the person: the alarms iOS dropped are set again at once, before
+    /// any reading.
+    @Test func theFirstStartAfterAnUpdatePlansTheAlarmsAgain() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        let before = p.ios.alarmsToCome
+        #expect(!before.isEmpty)
+        p.sleep(60)
+        p.ios.update()
+        p.sleep(60)
+        await p.launch()
+        #expect(p.ios.alarmsToCome.keys == before.keys)
+    }
+
+    /// Alarms turned off in Settings while Sukrara isn't open: iOS drops them, and the notifications sound.
+    @Test func thePermissionForAlarmsTakenAway() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        p.ios.alarmsAllowed = false
+        p.ios.update()
+        await p.read(110)
+        #expect(p.ios.alarmsToCome.isEmpty)
+        p.sleep(21 * 60)
+        #expect(p.ios.sounded == ["notification No data"])
+        p.clock.advance(by: 1)
+        await p.read(50)
+        #expect(p.ios.sounded.last == "notification Very low")
     }
 
     @Test func eachReadingMovesNoDataOn() async {
