@@ -95,7 +95,6 @@ struct RootView: View {
     var body: some View {
         Group {
             switch model.page {
-            case .blank: Color(uiColor: .systemBackground)
             case .start: StartView()
             case .home: HomeView()
             }

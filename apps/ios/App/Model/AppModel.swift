@@ -66,7 +66,7 @@ final class AppModel {
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var phone = PhoneFacts()
-    /// iOS told what it allows: until then neither the first start nor home can be right.
+    /// iOS told what it allows: the first start waits for it.
     private(set) var knowsPhone = false
     /// What *Undo* under the log's title takes back; it leaves by itself.
     private(set) var change: LogChange?
@@ -87,6 +87,7 @@ final class AppModel {
         self.logic = logic
         device = phone
         self.clock = clock
+        self.phone.setUp = phone.isSetUp
         logic.start { [weak self] in self?.take($0) }
     }
 
@@ -119,6 +120,9 @@ final class AppModel {
     }
 
     // MARK: What the screens put together
+
+    /// Home says *Starting…*.
+    var isStarting: Bool { !isReady || (!phone.setUp && !knowsPhone) }
 
     var page: AppPage {
         .of(
@@ -269,6 +273,7 @@ final class AppModel {
     func signInToLibreView(email: String, password: String) async -> Problem? {
         problem(.signIn, await logic.signInToLibreView(email: email, password: password))
     }
+    func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
 
     // MARK: The phone
 

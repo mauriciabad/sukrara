@@ -35,6 +35,7 @@ final class NoDesk: Desk {
     func stopFollowing() async -> Answer { .failure(.noLogic) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.noLogic) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }
+    func forgetSensor() async -> Answer { .failure(.noLogic) }
     func log(_ entries: [Treatment]) async -> Answer? { .failure(.noLogic) }
     func refresh(within seconds: Double) async {}
     func rest() async {}

@@ -125,6 +125,8 @@ final class Libre3Source: SensorSource {
 
     // MARK: SensorSource
 
+    var isPaired: Bool { reader.pairing != nil }
+
     func scan() async -> Result<ScanOutcome, Refusal> {
         Self.log.add("scan: asked for")
         guard SensorTagReader.isAvailable else {
@@ -137,14 +139,18 @@ final class Libre3Source: SensorSource {
             do { try await reader.prepare() } catch { return .failure(.offline) }
         }
         let scan = Libre3Scan(account: account, log: Self.log.add)
+        var isTaken = false
         let result = await tags.scan { [reader] command in
             let result = try await scan.run(command)
             // saved while the phone is still at the sensor: this PIN is said once
-            if case .paired(let pairing, _) = result, !reader.take(pairing) {
-                Self.log.add("scan: the pairing lasts only until the app ends")
+            if case .paired(let pairing, _) = result {
+                isTaken = true
+                if !reader.take(pairing) { Self.log.add("scan: the pairing lasts only until the app ends") }
             }
             return result
         }
+        // the sheet was closed, or its time was over, as the sensor answered: it is this iPhone's all the same
+        if isTaken { return .success(.paired) }
         switch result {
         case .success(.paired): return .success(.paired)
         case .success(.needsAccount(let isNew)): return .success(isNew ? .newNeedsAccount : .libreAppHasIt)

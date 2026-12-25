@@ -34,7 +34,7 @@ struct HomeView: View {
             // ages, times left and what mutes: all of home goes by one clock
             EveryMinute { now in
                 HomeContent(
-                    page: .of(isReady: model.isReady, link: model.link, source: model.source), now: now, path: $path, job: $job)
+                    page: .of(isReady: !model.isStarting, link: model.link, source: model.source), now: now, path: $path, job: $job)
                     .toolbar { HomeToolbar(model: model, now: now, path: $path, job: $job, plus: plus) }
             }
             .navigationDestination(for: HomeRoute.self) { route in
@@ -243,7 +243,7 @@ private struct HomeToolbar: ToolbarContent {
             BellMenu(now: now)
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-        if HomePage.of(isReady: model.isReady, link: model.link, source: model.source) == .glucose {
+        if HomePage.of(isReady: !model.isStarting, link: model.link, source: model.source) == .glucose {
             ToolbarItem(placement: .bottomBar) {
                 AddTreatmentButton(why: Greyed(model.logLock)) { job = .add(focus: nil) }
             }

@@ -90,9 +90,9 @@ public enum ScenarioSaw: Equatable, Sendable {
 /// One device of a timeline (`runScenario`): the rules alone (`RulesDevice`), or an app's whole path, from what it hears to
 /// the notifications on screen and the answers on them. Its times are by its own clock, `now`; `monotonic` never jumps.
 @MainActor public protocol ScenarioDevice: AnyObject {
-    func hear(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw]
+    func hear(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) async throws -> [ScenarioSaw]
     /// Everything of this moment was heard.
-    func settle(now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw]
+    func settle(now: Date, monotonic: TimeInterval) async throws -> [ScenarioSaw]
     /// When it asked to be woken (nil = it didn't).
     func nextCheck(after now: Date) -> Date?
 }

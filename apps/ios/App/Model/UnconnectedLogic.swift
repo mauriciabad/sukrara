@@ -30,6 +30,7 @@ final class UnconnectedLogic: Logic {
     func stopFollowing() async -> Answer { no }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.noLogic) }
     func signInToLibreView(email: String, password: String) async -> Answer { no }
+    func forgetSensor() async -> Answer { no }
     let accounts: any Accounts = NoAccounts()
 }
 

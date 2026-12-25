@@ -1,0 +1,98 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraGraph
+import Testing
+
+@testable import PhoneModel
+
+/// This iPhone's own sensor at the desk: its keys decide whether it is paired, whatever became of the scan's sheet.
+@Suite(.timeLimit(.minutes(1))) struct OwnSensorDeskTests {
+    private let life = SensorInfo(start: 1_000_000, end: 2_200_000, warmupEnd: 1_003_600)
+
+    /// Signed in nowhere, *Sukrara reads your sensor* chosen.
+    private func chosen(_ servers: MadeUpServers, _ sensor: HandSensor) async -> (SourceDesk, Told) {
+        let (desk, told) = (servers.desk(sensor: sensor), Told())
+        desk.begin(told)
+        #expect(await told.until { !$0.histories.isEmpty })
+        #expect(await desk.choose(.yours, .sensor).isDone)
+        #expect(await told.until { _ in sensor.isStarted })
+        return (desk, told)
+    }
+
+    @Test func whatTheSensorSaysDuringItsFirstScanIsKept() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let (desk, told) = await chosen(servers, sensor)
+        #expect(told.source.pairing == .none && told.history == nil)
+        sensor.during = { [life] in
+            sensor.isPaired = true
+            sensor.tell?(.sensor(life))
+            sensor.tell?(.why(WhyFacts(state: .connecting)))
+        }
+        #expect(await desk.scanSensor() == .success(.paired))
+        #expect(told.source.pairing == .paired && told.history == "sensor-own")
+        #expect(told.sensor == life)
+        #expect(told.why.state == .connecting)
+        await desk.end()
+    }
+
+    /// The sheet was closed, or its time was over, as the sensor answered.
+    @Test func aScanSaidToBeCancelledCounts() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let (desk, told) = await chosen(servers, sensor)
+        sensor.answer = .failure(.cancelled)
+        sensor.during = { sensor.isPaired = true }
+        _ = await desk.scanSensor()
+        #expect(told.source.pairing == .paired && told.history == "sensor-own")
+        sensor.tell?(.readings([Reading(t: .now, mgdl: 62)]))
+        #expect(told.readings.values.sorted() == [62])
+        await desk.end()
+    }
+
+    /// The app ended between the sensor's keys and the desk's file.
+    @Test func itsKeysCountAtTheStart() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        var (desk, told) = await chosen(servers, sensor)
+        await desk.end()
+        sensor.isPaired = true
+        (desk, told) = (servers.desk(sensor: sensor), Told())
+        desk.begin(told)
+        #expect(await told.until { $0.history == "sensor-own" })
+        #expect(told.source.pairing == .paired)
+        await desk.end()
+    }
+
+    @Test func forgottenItIsNobodys() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        sensor.during = { sensor.isPaired = true }
+        let (desk, told) = await chosen(servers, sensor)
+        _ = await desk.scanSensor()
+        #expect(await desk.forgetSensor().isDone)
+        #expect(!sensor.isPaired)
+        #expect(told.source.pairing == .none && told.source.kind == .sensor && told.history == nil)
+        await desk.end()
+    }
+}
+
+/// A sensor the test holds in its hand.
+final class HandSensor: SensorSource {
+    let kind = PhoneModel.SourceKind.sensor
+    var isPaired = false
+    var tell: ((SourceNews) -> Void)?
+    var isStarted: Bool { tell != nil }
+    /// What happens while iOS's sheet is open.
+    var during: () -> Void = {}
+    var answer: Result<ScanOutcome, Refusal> = .success(.paired)
+
+    func start(since: Date?, telling tell: @escaping (SourceNews) -> Void) { self.tell = tell }
+    func stop() async { tell = nil }
+    func look() {}
+    func scan() async -> Result<ScanOutcome, Refusal> {
+        during()
+        return answer
+    }
+    func signInToLibreView(email: String, password: String) async -> Answer { .success(()) }
+    func forget() async { isPaired = false }
+}

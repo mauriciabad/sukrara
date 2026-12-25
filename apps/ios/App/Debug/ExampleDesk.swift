@@ -84,6 +84,12 @@
             return .success(.paired)
         }
         func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }
+        func forgetSensor() async -> Answer {
+            source.pairing = .none
+            tell(.source(source))
+            tell(.history(nil))
+            return .success(())
+        }
         func log(_ entries: [Treatment]) async -> Answer? { nil }
     }
 #endif

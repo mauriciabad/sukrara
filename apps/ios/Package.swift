@@ -38,7 +38,7 @@ let package = Package(
                 .product(name: "SukraraTesting", package: "macos"),
             ],
             path: "Tests/PhoneModelTests",
-            swiftSettings: mainActorByDefault),
+            swiftSettings: mainActorByDefault + [.define("PHONE")]),
     ],
     swiftLanguageModes: [.v6]
 )

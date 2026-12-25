@@ -31,7 +31,7 @@ final class LiveWorld {
     ) -> LiveLogic {
         LiveLogic(
             desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
-            clock: clock, wake: wake)
+            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! })
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.
@@ -53,15 +53,17 @@ final class LiveWorld {
         logic = Self.make(desk, clock, notifier, wake, home)
     }
 
-    func tell(_ news: SourceNews) async {
-        desk.tell(news)
+    func tell(_ news: SourceNews) async { await tell([news]) }
+
+    /// All that a source says in one go.
+    func tell(_ news: [SourceNews]) async {
+        news.forEach(desk.tell)
         await logic.settled()
     }
 
     func reading(_ mgdl: Int, minutesAgo: Double = 0) async {
         let t = Date(timeIntervalSince1970: (clock.now.timeIntervalSince1970 - minutesAgo * 60).rounded())
-        await tell(.answered(clock.now))
-        await tell(.readings([Reading(t: t, mgdl: mgdl)]))
+        await tell([.answered(clock.now), .readings([Reading(t: t, mgdl: mgdl)])])
     }
 
     /// Time passes; what the rules asked to be woken for happens on the way.
@@ -135,6 +137,7 @@ final class HandDesk: Desk {
     func stopFollowing() async -> Answer { .success(()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
+    func forgetSensor() async -> Answer { .success(()) }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
 }
 

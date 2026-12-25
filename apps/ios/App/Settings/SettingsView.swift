@@ -14,6 +14,7 @@ struct SettingsView: View {
         let found = search.isEmpty ? [] : groups.joined().filter { $0.matches(search) }
         List {
             if search.isEmpty {
+                EarlyVersionSection()
                 Section {
                     NavigationLink(value: SettingsPage.profile) {
                         ProfileRow(name: model.link.me, isFollowing: model.isFollowing)
@@ -111,7 +112,7 @@ private struct SettingsDestination: View {
         case .metrics: NotYetView(title: "Metrics")
         case .liveActivity: NotYetView(title: "Live Activity")
         case .widgets: NotYetView(title: "Widgets")
-        case .sensor: NotYetView(title: "Sensor")
+        case .sensor: SensorView()
         case .pens: NotYetView(title: "Insulin Pens")
         case .pump: NotYetView(title: "Insulin Pump")
         case .set: NotYetView(title: "Infusion Set")
@@ -122,7 +123,7 @@ private struct SettingsDestination: View {
         case .advanced: NotYetView(title: "Advanced")
         case .guides: NotYetView(title: "Guides")
         case .help: NotYetView(title: "Help and Feedback")
-        case .about: NotYetView(title: "About")
+        case .about: AboutView()
         }
     }
 }

@@ -38,7 +38,7 @@ struct StartTests {
         #expect(page(SourceFacts(), setUp, why: .noLogic) == .home)
         let unknown = AppPage.of(
             knowsPhone: false, isReady: true, why: .live, source: paired, link: LinkFacts(), phone: new)
-        #expect(unknown == .blank)
+        #expect(unknown == .home)
     }
 
     /// Set up as a follower before, now with a sensor: home comes when there is one.
@@ -71,7 +71,7 @@ struct StartTests {
         #expect(StartStep.afterSource(theirs, new) == .silentLow)
         #expect(StartStep.afterSource(theirs, setUp) == nil)
         #expect(StartStep.afterSource(ownPhone, setUp) == nil)
-        #expect(StartStep.afterSource(sensor, setUp) == .sensor(.scan(atOnce: true)))
+        #expect(StartStep.afterSource(sensor, setUp) == .sensor(.scan(atOnce: false)))
         // someone who followed was never asked for Bluetooth
         var follower = setUp
         follower.bluetooth = .notAsked

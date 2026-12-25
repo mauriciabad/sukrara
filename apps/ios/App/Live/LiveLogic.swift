@@ -43,6 +43,10 @@ final class LiveLogic: Logic {
     /// When the source last answered, and when this run began to read it.
     private var answered: Date?
     private var readsSince: Date?
+    /// What the source said of its sensor waits for what came with it.
+    private var isSensorDue = false
+    /// What the rules know of it.
+    private var toldSensor: SensorWindow?
 
     private var toldAlerts: AlertFacts?
     private let line = Line()
@@ -51,7 +55,8 @@ final class LiveLogic: Logic {
 
     init(
         desk: any Desk, files: LiveFiles, notifier: any AlertNotifying, outside: (any Outside)?,
-        clock: any TimeSource = PhoneClock(), wake: any WakeScheduling = TaskWake()
+        clock: any TimeSource = PhoneClock(), wake: any WakeScheduling = TaskWake(),
+        zone: @escaping () -> TimeZone = { .current }
     ) {
         files.prepare()
         self.desk = desk
@@ -64,6 +69,7 @@ final class LiveLogic: Logic {
         own = files.loadAlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
+            zone: zone,
             wearersOwn: state.source.person != .theirs)
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
@@ -109,6 +115,8 @@ final class LiveLogic: Logic {
         tell(.pump(pump))
         tell(.link(link))
         tellAlerts()
+        // the page and its glucose wait neither for the desk nor for iOS
+        if state.source.kind != nil { ready() }
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
             self?.line.add { await self?.take(news) }
         }
@@ -123,7 +131,7 @@ final class LiveLogic: Logic {
         case .readings(let new): await add(new)
         case .answered(let at):
             answered = at
-            applySensor()
+            sensorAfterwards()
         case .why(let now):
             why = now
             tell(.why(why))
@@ -131,7 +139,7 @@ final class LiveLogic: Logic {
             sensor = now
             await keepLog { $0.sensor = now }
             tell(.sensor(sensor))
-            applySensor()
+            sensorAfterwards()
             if now != nil { alerts.sourceAnswered() }
         case .name(let now):
             await keepLog { $0.name = now }
@@ -161,7 +169,7 @@ final class LiveLogic: Logic {
         case .wearer(let now):
             wearer = now
             applySettings()
-            applySensor()
+            sensorAfterwards()
             let waited = early
             early = []
             await add(waited)
@@ -182,17 +190,23 @@ final class LiveLogic: Logic {
         }
         tell(.source(now))
         tellGlucose()
-        if !isReady {
-            isReady = true
-            tell(.ready)
-        }
+        ready()
+    }
+
+    private func ready() {
+        guard !isReady else { return }
+        isReady = true
+        tell(.ready)
     }
 
     /// Whose glucose comes from here on. Another person's: everything of the one before is put aside, the alerts and
     /// mutes about them end, and nothing of theirs is in what follows.
     private func read(_ id: String?) async {
         guard id != history?.id else { return }
-        if history != nil || state.history != nil { alerts.resetMonitoring() }
+        if history != nil || state.history != nil {
+            alerts.resetMonitoring()
+            toldSensor = nil
+        }
         history = nil
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
@@ -214,10 +228,12 @@ final class LiveLogic: Logic {
         readsSince = now
         let kind = state.source.kind
         readings = Readings()
+        readings.stampedHere = kind == .sensor
         readings.trend = look.config.usedTrend
         readings.delay = kind?.delay ?? 60
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
-        _ = readings.add(stored, now: now)
+        readings.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
+        await keepEarlier()
         // whose it is, their settings and their log come before anything that may ring (#395)
         applyPerson()
         applyLog()
@@ -233,6 +249,7 @@ final class LiveLogic: Logic {
     private func add(_ new: [Reading]) async {
         guard let history else { return }
         if state.source.isLinked, wearer == nil { return early += new }
+        await lookAtClock()
         let before = readings.newest
         let changed = readings.add(new, now: clock.now)
         guard !changed.isEmpty else { return }
@@ -244,12 +261,27 @@ final class LiveLogic: Logic {
         tell(.readings(readings.graph))
         // refused (a full disk): the store keeps them in memory and writes them with the next ones
         try? await history.files.readings.correct(changed)
+        await keepEarlier()
+    }
+
+    /// This iPhone's clock was set back: the readings stamped before are left out, so that the next one is the newest.
+    private func lookAtClock() async {
+        guard readings.look(now: clock.now, monotonic: clock.monotonic) else { return }
+        tell(.readings(readings.graph))
+        await keepEarlier()
+    }
+
+    private func keepEarlier() async {
+        let now = readings.earlier
+        guard let history, now != history.files.log.earlier ?? EarlierClock() else { return }
+        await keepLog { $0.earlier = now }
     }
 
     private func newest(of id: String) async -> Date? {
-        if let history, history.id == id { return readings.newest?.t }
-        let stored = try? await files.open(id, clock).readings.load(since: clock.now.addingTimeInterval(-Readings.span))
-        return stored?.last?.t
+        let now = clock.now
+        if let history, history.id == id { return readings.since.map { min($0, now) } }
+        let stored = try? await files.open(id, clock).readings.load(since: now.addingTimeInterval(-Readings.span))
+        return (stored?.last?.t).map { min($0, now) }
     }
 
     // MARK: what the rules know
@@ -273,16 +305,34 @@ final class LiveLogic: Logic {
         state.source.kind == .sensor ? .holds : .asked(answered)
     }
 
+    /// The rules look at everything due whenever they hear something. So the reading that came with this word of the sensor is
+    /// heard first: a repeat due in the same second must not ring for a low that this reading ends.
+    private func sensorAfterwards() {
+        guard !isSensorDue else { return }
+        isSensorDue = true
+        line.add { [weak self] in
+            guard let self, isSensorDue else { return }
+            applySensor()
+            tellAlerts()
+            tellOutside()
+        }
+    }
+
     private func applySensor() {
+        isSensorDue = false
         // one that had ended before this source was set up says nothing of now
         var known = sensor
         if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
-        alerts.sensor(
-            known.map {
-                SensorWindow(
-                    start: Date(timeIntervalSince1970: $0.start), end: Date(timeIntervalSince1970: $0.end),
-                    warmupEnd: Date(timeIntervalSince1970: $0.warmupEnd), word: sensorWord)
-            })
+        let window = known.map {
+            SensorWindow(
+                start: Date(timeIntervalSince1970: $0.start), end: Date(timeIntervalSince1970: $0.end),
+                warmupEnd: Date(timeIntervalSince1970: $0.warmupEnd), word: sensorWord)
+        }
+        // nothing new for the rules: hearing it would only have them look once more
+        if window != toldSensor {
+            toldSensor = window
+            alerts.sensor(window)
+        }
         applySensorEnd()
     }
 
@@ -318,6 +368,7 @@ final class LiveLogic: Logic {
     }
 
     private func timeMoved() {
+        line.add { [weak self] in await self?.lookAtClock() }
         alerts.tick()
         tellAlerts()
         tellOutside()
@@ -429,6 +480,7 @@ final class LiveLogic: Logic {
     func signInToLibreView(email: String, password: String) async -> Answer {
         await told(desk.signInToLibreView(email: email, password: password))
     }
+    func forgetSensor() async -> Answer { await told(desk.forgetSensor()) }
 
     /// The state that changed with an answer is told before it.
     private func told<T>(_ answer: T) async -> T {

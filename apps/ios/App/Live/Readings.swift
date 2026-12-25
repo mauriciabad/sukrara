@@ -21,11 +21,73 @@ nonisolated struct Readings: Sendable {
     var delay: TimeInterval = 60
     var every: TimeInterval?
 
+    /// This iPhone's clock stamps them: set back, it leaves out those from before.
+    var stampedHere = false
+    private(set) var earlier = EarlierClock()
+    /// Those left out, oldest first.
+    private var out: [Reading] = []
+    private var watch = ClockWatch()
+
+    /// The one that came last: with the clock set back, those from before are left out.
     var newest: Reading? { all.last }
+    /// Up to when the source needs to fill nothing.
+    var since: Date? { newest?.t ?? out.last?.t }
+
+    /// What the store holds, as a start finds it; `earlier`: what was left out then.
+    mutating func open(_ stored: [Reading], _ earlier: EarlierClock, now: Date, monotonic: TimeInterval?) {
+        self.earlier = earlier
+        self.earlier.forget(before: now.addingTimeInterval(-Self.span))
+        out = stored.filter { self.earlier.leavesOut($0.t) }
+        _ = put(stored.filter { !self.earlier.leavesOut($0.t) }, now: now)
+        look(now: now, monotonic: monotonic)
+    }
+
+    /// Whether the clock was set back since the last look. True: other readings show.
+    @discardableResult
+    mutating func look(now: Date, monotonic: TimeInterval?) -> Bool {
+        let back = watch.observe(now, monotonic: monotonic)
+        guard stampedHere else { return false }
+        // set back with the app not running: no reading of this clock is ahead of it
+        let isAhead = all.last.map { $0.t > now.addingTimeInterval(EarlierClock.tolerance) } ?? false
+        guard back > 0 || isAhead else { return false }
+        earlier.wentBack(back > 0 ? back : nil, all.map(\.t), now: now)
+        return sort()
+    }
+
+    /// Puts each reading where `earlier` says it belongs.
+    private mutating func sort() -> Bool {
+        let gone = all.filter { earlier.leavesOut($0.t) }
+        let back = out.filter { !earlier.leavesOut($0.t) }
+        guard !gone.isEmpty || !back.isEmpty else { return false }
+        out = (out.filter { earlier.leavesOut($0.t) } + gone).sorted { $0.t < $1.t }
+        all = (all.filter { !earlier.leavesOut($0.t) } + back).sorted { $0.t < $1.t }
+        graph = []
+        workAll()
+        return true
+    }
 
     /// Adds `new` as the store keeps them: another value at a known time is a correction. Returns those that changed
     /// something.
     mutating func add(_ new: [Reading], now: Date) -> [Reading] {
+        guard stampedHere else { return put(new, now: now) }
+        let counted = new.map(GlucoseRange.normalised).compactMap { one -> Reading? in
+            var one = one
+            // stamped before the clock was set back, and only now here
+            if one.t > now.addingTimeInterval(EarlierClock.tolerance) { one.t = now }
+            let old = out.first { $0.t == one.t }
+            guard earlier.takes(one.t, isOther: old?.mgdl != one.mgdl, now: now) else { return nil }
+            return one
+        }
+        out.removeAll { !earlier.leavesOut($0.t) }
+        let changed = put(counted, now: now)
+        if let newest {
+            earlier.reached(newest.t, all.map(\.t))
+            _ = sort()
+        }
+        return changed
+    }
+
+    private mutating func put(_ new: [Reading], now: Date) -> [Reading] {
         let oldest = now.addingTimeInterval(-Self.span)
         var changed: [Date: Reading] = [:]
         for one in new.map(GlucoseRange.normalised) {
