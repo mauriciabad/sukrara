@@ -207,8 +207,10 @@ class CarControllerTest {
             assertEquals("at once, after the music's", listOf("playing"), run.car.new())
             passes(CarController.FRONT_MS)
             assertEquals("the same card goes on", listOf("list"), run.car.new())
+            passes(CarController.SAID_AGAIN_MS.sum())
+            assertEquals("Android Auto looks at the list only then", listOf("playing", "playing"), run.car.new())
             passes(20_000)
-            assertEquals("once", 0, run.car.new().count { it == "list" })
+            assertEquals("once", emptyList<String>(), run.car.new())
         }
 
     @Test fun `a card that begins as the music plays is first on the list by itself`() =
@@ -765,14 +767,14 @@ class CarControllerTest {
             run.watch.listener!!.play(playing)
             assertEquals("a start brings it to the front, as always", listOf("paused", "playing"), run.car.new())
             passes(due - 300_000 + 1_000)
-            assertEquals(listOf("list", "One"), run.car.new())
+            assertEquals(listOf("list", "playing", "playing", "One"), run.car.new())
             run.watch.listener!!.play(paused)
             run.watch.listener!!.play(playing)
             assertEquals("the old one, until it ends", listOf("paused", "playing"), run.car.new())
             passes(1_000)
             run.watch.listener!!.song(two)
             passes(CardLife.REST_MS)
-            assertEquals(listOf("list", "end", "open", "paused", "Two +g"), run.car.new())
+            assertEquals(listOf("list", "playing", "end", "open", "paused", "Two +g"), run.car.new())
             run.watch.listener!!.play(paused)
             run.watch.listener!!.play(playing)
             assertEquals(listOf("paused", "paused"), run.car.new())

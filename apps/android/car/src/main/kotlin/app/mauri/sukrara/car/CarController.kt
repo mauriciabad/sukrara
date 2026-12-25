@@ -349,7 +349,8 @@ internal class CarController(
     /**
      * The music started, and our card was there before. Android Auto puts the player that started last in front, but takes the order from
      * Android's list, which is told only as a player comes or goes. In a car that connects first and plays then, our card was listed
-     * "paused", and stayed behind the music's own for the whole drive (#403). So the list is told again, once ours has started.
+     * "paused", and stayed behind the music's own for the whole drive (#403). So the list is told again, once ours has started. Android Auto
+     * takes the new order, but looks at it only as a player says something: ours says once more that it plays, and again for a busy phone.
      */
     private fun toFront() {
         frontDue?.cancel()
@@ -357,7 +358,17 @@ internal class CarController(
             scope.launch {
                 delay(FRONT_MS)
                 guarded { if (up && posted?.active == true) life.listAgain() }
+                for (ms in SAID_AGAIN_MS) {
+                    delay(ms)
+                    guarded(::sayAgain)
+                }
             }
+    }
+
+    private fun sayAgain() {
+        val said = posted?.takeIf { up && it.active }?.saidAt(SystemClock.elapsedRealtime()) ?: return
+        life.post(said)
+        posted = said
     }
 
     private fun painted(
@@ -611,6 +622,9 @@ internal class CarController(
 
         /** Android has put a session that says "playing" at the top of its list by then: it hears that on another thread, ms. */
         const val FRONT_MS = 200L
+
+        /** After that, how long until our card says again that it plays, ms: a real car had the new list after 30 ms. */
+        val SAID_AGAIN_MS = listOf(300L, 1_500L)
 
         /** A timer never comes before the second it waits for, ms. */
         private const val STEP_SLACK_MS = 500L

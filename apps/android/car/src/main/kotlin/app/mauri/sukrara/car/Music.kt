@@ -58,16 +58,14 @@ data class Play(
     /** It plays, or is about to (between two songs, loading). */
     val active: Boolean get() = state in ACTIVE
 
-    /** Paused where it is at [nowMs] (`elapsedRealtime`): the music app went without a word. */
-    fun paused(nowMs: Long): Play {
+    /** The same, said at [nowMs] (`elapsedRealtime`): where it is by then. */
+    fun saidAt(nowMs: Long): Play {
         val since = if (active) ((nowMs - atMs) * speed).toLong() else 0
-        return copy(
-            state = PlaybackState.STATE_PAUSED,
-            positionMs = (positionMs + since).coerceAtLeast(0),
-            speed = 0f,
-            atMs = nowMs,
-        )
+        return copy(positionMs = (positionMs + since).coerceAtLeast(0), atMs = nowMs)
     }
+
+    /** Paused where it is at [nowMs]: the music app went without a word. */
+    fun paused(nowMs: Long): Play = saidAt(nowMs).copy(state = PlaybackState.STATE_PAUSED, speed = 0f)
 
     companion object {
         /** What the car's buttons may ask of the other session through ours. Searching and browsing aren't among them. */
