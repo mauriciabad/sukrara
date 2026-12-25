@@ -387,7 +387,7 @@ public actor NightscoutSource: NightscoutSourcing {
         if s.ledger.pulled.contains(treatment.id) { return false }
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
-        t.o = .mac
+        t.o = .here
         let before = s.entries[t.id]
         s.write(t)
         // in memory first: another write meanwhile goes on from this one

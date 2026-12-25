@@ -77,6 +77,25 @@ public class TimelineTests
         Assert.Equal([FaceBody.Insulin, FaceBody.Old, FaceBody.Missing], faces);
     }
 
+    /// <summary><i>6u 12m</i> beside a dose: with the app asleep it must go on, or an old dose looks like one just taken.</summary>
+    [Fact]
+    public void TheTimeSinceADoseGoesOnWithoutTheApp()
+    {
+        WidgetSnapshot With(double dose)
+        {
+            var snap = Snapshot(30);
+            return snap with { Data = snap.Data with { Marks = [new GraphMark(T: Now - dose, K: "rapid", A: 6, Id: "a")] } };
+        }
+        var o = Offsets(With(720));
+        // never more than 5 min behind in the first hour, 10 min until the graph goes
+        Assert.All(o.Zip(o.Skip(1)), p => Assert.True(p.First >= 3600 || p.Second - p.First <= 300));
+        Assert.All(o.Zip(o.Skip(1)), p => Assert.True(p.First >= 10771 || p.Second - p.First <= 600));
+        Assert.Subset(o.ToHashSet(), new HashSet<double> { 61, 271, 1171, 10771 });
+        Assert.True(o.Count <= WidgetTimeline.MaxEntries);
+        // a dose from before the graph's hours isn't written
+        Assert.Equal([0, 61, 271, 1171, 10771, 43171], Offsets(With(13 * 3600)));
+    }
+
     [Fact]
     public void EachEntryAgesTheSameSnapshot()
     {

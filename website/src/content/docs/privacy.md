@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Windows, Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub) and this website. Last changed 2026-12-24; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-25; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -144,10 +144,14 @@ while the scanner is open: nothing is recorded or sent.
 
 ## Sukrara for Windows
 
-The Windows app follows a wearer over the internet: it connects to the same relays and sends your follow request (with a
-name and a picture), the encrypted messages that keep the follow working (requests for new keys and for missed readings)
-and, if allowed, the treatments you add, all end-to-end encrypted. Where it can read an online source instead, it connects to
-that service only when you choose it, and sends it what the table above says. It uses no Bluetooth.
+The Windows app follows a wearer: it connects to the same relays and to the wearer's phone over Bluetooth, and sends your
+follow request (with a name, by default the computer's name, and a picture), the encrypted messages that keep the follow
+working (requests for new keys and for missed readings) and, if allowed, the treatments you add, all end-to-end encrypted.
+Where it reads an online source instead, it connects to that service only when you choose it, and sends it what the table
+above says. MiniMed's sign-in page is Medtronic's own, in a window that forgets everything when it closes. *Juggluco on this
+network* looks for it on the home network's private addresses only when you press *Look for Juggluco*, and sends it a hash of
+its API secret if it has one (plain http, home network only). The camera reads an invite QR code only while the scanner is
+open: nothing is recorded or sent.
 
 It reads the list of updates from this website (`sukrara.mauri.app/appcast-windows.xml`) once a day, which you can turn off
 in Settings › General › Updates, and when you choose *Check for updates…*, and downloads an update from GitHub. Both see your
@@ -157,7 +161,15 @@ Everything it keeps is on that PC, in your Windows account's folder `%LOCALAPPDA
 treatments, your settings, the diagnostic log and what stopped it the last times, if it ever crashed. Nothing sends them.
 Your keys and sign-ins are encrypted by Windows, so that only your Windows account on that PC can read them. An alert's
 notification, with the glucose in it, stays in Windows' own list of notifications until it's cleared. Uninstalling Sukrara
-leaves the folder, in case you install it again: delete it to delete everything.
+asks whether to delete that folder too; if you keep it, it's there when you install it again.
+
+## Sukrara for iPhone
+
+In development: nobody can download it yet, and before anybody can, this section will say all it does. One request only this
+app makes. A Libre 3 sensor talks only to an app that shows it a certificate. That certificate isn't Sukrara's, so it isn't in
+the app: before its first sensor the iPhone downloads it, a public file, from `arweave.net`, or from `turbo-gateway.com` if
+the first doesn't answer. It keeps the file and doesn't ask again. The request says nothing of you or your sensor; whoever
+runs that address sees your IP address. With any other source it isn't made.
 
 ## Sukrara for Garmin
 

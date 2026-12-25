@@ -174,6 +174,8 @@ def plan(apps, current, changes, asked):
     for app_id, v in asked.items():
         if app_id not in known:
             raise ValueError("%s isn't an app of %s (%s)" % (app_id, versions.REGISTRY, ", ".join(known)))
+        if known[app_id].get("unreleased"):
+            raise ValueError("%s isn't released yet: %s" % (app_id, known[app_id]["unreleased"]))
         names = [n for n, _ in versions.pending(changes, app_id)]
         if not names:
             raise ValueError("%s: no change file names it (changes/*.md): nothing to release" % app_id)

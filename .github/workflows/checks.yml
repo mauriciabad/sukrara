@@ -49,6 +49,8 @@ jobs:
     outputs:
       rules: ${{ steps.plan.outputs.rules }}
       android: ${{ steps.plan.outputs.android }}
+      iphone: ${{ steps.plan.outputs.iphone }}
+      iphone-restarts: ${{ steps.plan.outputs.iphone-restarts }}
       mac: ${{ steps.plan.outputs.mac }}
       windows: ${{ steps.plan.outputs.windows }}
       windows-logic: ${{ steps.plan.outputs.windows-logic }}
@@ -248,6 +250,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/caches.py
+
+  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it runs
+  # only when something changed that the app is built from, once the free machine's `rules` passed (the format of its Swift
+  # files is among them), and the timelines with restarts only when they go through what changed (changes.py). Its tests need
+  # no simulator: what the screens say, the sources, the sensor, the alerts up to the notification and every alert timeline
+  # run as Mac programs, built once. The Release build shows that what a person gets compiles, and that no debug code is in
+  # it; it isn't signed and nobody can install it. Its minutes: docs/DEVELOPMENT.md, iPhone.
+  iphone:
+    needs: [changes, rules]
+    if: needs.changes.outputs.iphone == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      NSUnbufferedIO: "YES" # as in `mac`: the log of a run that hangs shows every test that ended
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The packages it links, as downloaded: 285 MB, some 15 seconds less (a checkout's files are always newer than kept
+      # compiled code, which would be built again)
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      - name: Its tests and the sensor's, every alert timeline among them
+        working-directory: apps/ios
+        run: swift test --skip timelineWithARestartAfterEveryMoment
+      - name: The alert timelines, the app ended after each moment
+        if: needs.changes.outputs.iphone-restarts == 'true'
+        run: tools/ci/iphone-restarts.sh
+      - name: Release build for the simulator, unsigned, without debug code
+        run: tools/release/iphone-release-build.sh "$RUNNER_TEMP/iphone"
 
   mac:
     needs: changes
@@ -594,8 +627,8 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, windows, windows-logic, windows-logic-tests, windows-release,
-            website, garmin, garmin-upload]
+    needs: [changes, rules, android, android-lint, android-release, android-play, iphone, mac, windows, windows-logic, windows-logic-tests,
+            windows-release, website, garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -609,7 +642,8 @@ jobs:
           android = out.get("android") == "true"
           wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
-                    "mac": out.get("mac") == "true", "windows": out.get("windows") == "true",
+                    "mac": out.get("mac") == "true", "iphone": out.get("iphone") == "true",
+                    "windows": out.get("windows") == "true",
                     "windows-logic": out.get("windows-logic") == "true",
                     "windows-logic-tests": out.get("windows-logic") == "true",
                     "windows-release": out.get("windows-release") == "true", "website": out.get("website") == "true",

@@ -129,6 +129,10 @@ public struct AlertEngine: Sendable {
     /// The readings of the last few minutes, ascending: the falling / rising quiet read their trend from them (`Trend`).
     public internal(set) var recent: [GlucoseSample] = []
 
+    /// Played forward for a time in which nobody will hear the source (`RingsAhead`, an iPhone that has to ask for its
+    /// readings): no data neither falls due nor rings, one that is up stays as it is (SPEC §1).
+    public var isCutOff = false
+
     /// How long the source is waited for, awake, before no data rings.
     public static let asks: TimeInterval = 2 * 60
 
@@ -152,6 +156,8 @@ public struct AlertEngine: Sendable {
     }
 
     public var settings: AlertSettings { context.settings }
+    /// Whether this is the phone of the person whose glucose it is (`AlertContext.wearersOwn`); judged with the next input.
+    public mutating func setWearersOwn(_ on: Bool) { context.wearersOwn = on }
     /// Where this Mac is: whoever feeds the engine says it with every input, and ticks it when it changes (#385).
     public var timeZone: TimeZone {
         get { context.timeZone }
@@ -402,7 +408,7 @@ public struct AlertEngine: Sendable {
         let held = askedUntil(at: t).map { t < $0 } ?? false
         // one that is up stays up; only its next ring waits (`step`)
         let noData =
-            nd.on && silent && !expectsNoReading(at: t) && (!held || noDataUp(at: t))
+            nd.on && silent && !expectsNoReading(at: t) && (!(held || isCutOff) || noDataUp(at: t))
         // once no data holds, the last reading is no longer now: the level and rate alerts go (no data's own alert
         // says the last value and its time; SPEC §1 "Showing an alert")
         let rules = context.scope == .all && !noData
@@ -444,7 +450,7 @@ public struct AlertEngine: Sendable {
             hide(&e, at: t, out: &out)
             episodes[.rate] = e
         }
-        step(.noData, noData ? .noData : nil, at: t, rng: &rng, out: &out)
+        if !isCutOff { step(.noData, noData ? .noData : nil, at: t, rng: &rng, out: &out) }
     }
 
     private func hide(_ e: inout Episode, at t: Date, out: inout [AlertEffect]) {
@@ -661,17 +667,17 @@ public struct AlertEngine: Sendable {
         // the rules switch at the night window's edges: what matches changes
         if let n = context.settings.night.nextSwitch(after: now, in: context.timeZone) { c.append(n) }
         let nd = s[.noData]
-        if let since = silentSince(at: now), nd.on, episodes[.noData]?.isOn != true {
+        if !isCutOff, let since = silentSince(at: now), nd.on, episodes[.noData]?.isOn != true {
             let due = since.addingTimeInterval(nd.threshold * 60)
             c.append(askedUntil(at: now).map { max($0, due) } ?? due)
         }
         // the time awake is counted as it goes: it can end (a sleep, a crash) without a word
-        if let until = askedUntil(at: now), until > now { c.append(now.addingTimeInterval(30)) }
+        if !isCutOff, let until = askedUntil(at: now), until > now { c.append(now.addingTimeInterval(30)) }
         if let r = context.latest ?? resumed { c.append(r.at.addingTimeInterval(Self.freshness + 1)) }
         if let w = context.sensor, w.isWarmingUp(at: now, latestReading: lastKnown?.at) {
             c.append(w.warmupEnd.addingTimeInterval(SensorWindow.warmupGrace))
         }
-        for e in episodes.values where e.isOn {
+        for (g, e) in episodes where e.isOn && !(isCutOff && g == .noData) {
             if let n = e.next, n < muteAllForever { c.append(n) }
         }
         // a trend quiet ends once the newest reading is too old for a trend: a held alert comes then without readings

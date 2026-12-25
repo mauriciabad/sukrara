@@ -16,6 +16,13 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     public enum Origin: String, Sendable, Codable, Comparable {
         case follower, mac, phone
 
+        /// What this device's own entries are: `mac` on a Mac, `phone` on an iPhone.
+        #if os(macOS)
+            public static let here = Origin.mac
+        #else
+            public static let here = Origin.phone
+        #endif
+
         /// The merge's tie-break on equal `u`: compared by raw value, as both platforms do ("follower" < "mac" < "phone").
         public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     }

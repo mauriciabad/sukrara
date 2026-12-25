@@ -76,7 +76,7 @@ public sealed partial class LogicSourceWalkTests
     [Fact(Skip = NoLogic, SkipUnless = nameof(SourceWalk.CanWalk), SkipType = typeof(SourceWalk))]
     public async Task Nightscout()
     {
-        using var server = new MadeUp("nightscout-fake/fake.py");
+        using var server = new MadeUp("nightscout-fake/sites.py");
         await server.Answers();
         await SourceWalk.Over(new() { ["NIGHTSCOUT"] = server.At() }, async w =>
         {

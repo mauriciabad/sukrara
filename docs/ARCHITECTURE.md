@@ -9,6 +9,7 @@ How the Sukrara apps are built. The rules are in
 | Path | What |
 |---|---|
 | `apps/android/` | the Android app (Gradle root: own `settings.gradle.kts`, wrapper, `build-logic/`) |
+| `apps/ios/` | the iPhone app, in development (`Sukrara.xcodeproj`, `App/`, `Widget/`, `Shared/`, `Sensor/`, `Tests/`), on the Mac app's packages |
 | `apps/macos/` | the Mac app (SwiftPM root: `Package.swift`, `Sources/`, `Tests/`, `Bundle/`) |
 | `apps/windows/` | the Windows app (.NET solution: `Sukrara.slnx`, `src/`, `tests/`), a twin of the Mac app file by file ([PORTING.md](../apps/windows/PORTING.md)) |
 | `contracts/` | what every app agrees on and is tested against: alert spec + scenarios, graph fixtures + surface registry, settings schema, protocols + vectors, treatment / export / pen fixtures ([README](../contracts/README.md)) |
@@ -18,7 +19,7 @@ How the Sukrara apps are built. The rules are in
 | `changes/` | the change files: what each app's next release says (`apps: [...]`, `kind: fix \| feature`, the bullet) |
 
 Each app has its own version, CHANGELOG and releases (`contracts/apps/apps.json`, docs/48): `apps/android/VERSION`,
-`apps/macos/VERSION`, each Connect IQ manifest's (`0.12.0` → versionCode / CFBundleVersion 12000).
+`apps/macos/VERSION`, the iPhone's `apps/ios/Config/Version.xcconfig`, each Connect IQ manifest's (`0.12.0` → versionCode / CFBundleVersion 12000).
 
 ## Identity and storage
 
@@ -283,6 +284,34 @@ moves is its `ScreenMotion` (Page or FadeThrough), named per route by `screenMot
 `ScreenMoves` (pure, tested). `NavDisplay` was dropped because its predictive back scrubs one seekable transition
 with the gesture's progress, which can't draw the system's two-phase cross-activity back (preview, then a full
 450 ms finish), and its default was a 700 ms cross-fade.
+
+## iPhone (`apps/ios`)
+
+In development: nobody can download it. Swift 6, iOS 26.1 and later, SwiftUI. Everything that decides something is **the Mac's
+Swift**, never a copy: a rule changed for one is changed for both (`tools/check/parity.json` `shared`).
+
+```
+Sukrara (app, Sukrara.xcodeproj) ─► the Mac's packages: SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK
+        │                          └► App/Mac: links to single files of the Mac app (AlertController, Notifier, AlertText, …)
+        └─► SukraraSensor (Sensor/, a package) ─► RoundWhiteDiscKit (MIT): the Libre 3's messages and cipher
+SukraraWidget (extension: widget, Live Activity) ─► SukraraGraph
+Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its screens), Sensor/Tests
+```
+
+- **The screens know one door**: `Logic` (`App/Model/Logic.swift`): facts go up (`AppModel`), what the person did goes down. Behind
+  it stands `LiveLogic` (`App/Live`), the hub: whose glucose it is, readings, log, alert rules, settings, and what is told outside.
+  Android's Kotlin core may take its place behind the same door ([63-shared-code.md](63-shared-code.md)).
+- **Sockets** (`App/Live/Ports.swift`): `LiveSource` (one source of glucose; `App/Sources`), `SensorSource` (the sensor this iPhone
+  reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
+  decides nothing about alerts.
+- **Alerts**: the Mac's `AlertController` and `Notifier` over `PhoneCenter`, which puts them into iOS: notifications, AlarmKit for
+  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep.
+- **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
+  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
+  Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
+- **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
+  under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.
 
 ## Mac (`apps/macos`)
 
@@ -550,7 +579,8 @@ core); the app shell owns notifications, sounds, timers and storage.
   the rules alone; `AlertTimelineTests` (`AppTests`) on `AlertPathDevice`: `AlertController`, the real `Notifier` over a
   Notification Center of its own, `AlertAnswers`, and a restart over what was saved. After every moment it also checks what no
   timeline says: the glucose each alert on screen names, and that the panel and the muted notes say of every Mute what the person
-  set. An iPhone app runs them with a device of its own (roles: `wearer` is her own phone).
+  set. The iPhone app runs them with a device of its own (`TimelineTests`, `HubDevice` in `apps/ios/Tests`: `wearer` is her own phone),
+  once as they are and once with the app ended after every moment.
 - Other tests (`Tests/AlertsTests`, Swift Testing): `SettingsCodecTests`,
   `EpisodesRestoreTests`, `EngineTests` (safety invariants, effect order, clock jumps, deterministic ids),
   `MuteCopyTests`.
@@ -851,7 +881,7 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
 ## Contracts and tests
 
 Every app's tests read `contracts/` (Android: the `sukrara.contracts` system property from the convention plugin;
-Mac: `Contracts.url(…)`). A contract change lands with every implementation (`tools/check` parity groups, CI runs
+Mac and iPhone: `Contracts.url(…)`). A contract change lands with every implementation (`tools/check` parity groups, CI runs
 every app). Alert scenario expectations change only with the owner's OK.
 
 ## Release

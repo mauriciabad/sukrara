@@ -54,12 +54,14 @@ struct KeychainStoreTests {
         }
     }
 
-    /// The test runner has no provisioning profile: its own entitlements choose the login keychain.
-    @Test func thisProcessIsNotEntitledSoItUsesTheLoginKeychain() {
-        #expect(Entitlements.current().keychainAccessGroup == nil)
-        let secrets = KeychainStore.secrets(service: "app.mauri.sukrara.test", entitlements: .current())
-        #expect((secrets as? KeychainStore)?.keychain == .login)
-    }
+    #if os(macOS)
+        /// The test runner has no provisioning profile: its own entitlements choose the login keychain.
+        @Test func thisProcessIsNotEntitledSoItUsesTheLoginKeychain() {
+            #expect(Entitlements.current().keychainAccessGroup == nil)
+            let secrets = KeychainStore.secrets(service: "app.mauri.sukrara.test", entitlements: .current())
+            #expect((secrets as? KeychainStore)?.keychain == .login)
+        }
+    #endif
 }
 
 /// Which keychain a build uses, from its entitlements (`KeychainStore.secrets`): only Sukrara's own group with a

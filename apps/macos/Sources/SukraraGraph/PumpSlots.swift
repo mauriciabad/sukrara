@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import CoreGraphics
 import Foundation
 import SukraraCore
@@ -201,7 +200,7 @@ enum PumpSlots {
         return ink.cg
     }
 
-    private static func fit(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, room: CGFloat) -> CGFloat {
+    private static func fit(_ s: String, _ size: CGFloat, _ weight: FontWeight, room: CGFloat) -> CGFloat {
         min(size, size * room / max(Ink.width(s, Ink.font(size, weight)), 1))
     }
 

@@ -1,0 +1,451 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+
+/// The sentences that are put together: a treatment, a time, an alert's line. Texts of one piece stay in the views.
+/// Titles, buttons and names of alerts are in Title Case in English, sentences aren't; Spanish never is.
+nonisolated enum Words {
+    // MARK: Treatments
+
+    /// "6u rapid insulin", "55g carbs", a note's own words.
+    static func treatment(_ entry: Treatment) -> String {
+        switch entry.k {
+        case .rapid: String(localized: "\(units(entry.a))u rapid insulin")
+        case .long: String(localized: "\(units(entry.a))u long-acting insulin")
+        case .carbs: carbs(entry.a)
+        case .note: entry.n
+        case .site: String(localized: "Set changed")
+        }
+    }
+
+    static func carbs(_ grams: Double) -> String { String(localized: "\(AmountText.grams(grams))g carbs") }
+
+    static func units(_ amount: Double) -> String { AmountText.of(amount, locale: AppLanguage.current.locale) }
+
+    /// "6:52 PM · 8m", in its first minute "7:00 PM · now".
+    static func timeAndAge(_ t: Int64, now: Date) -> String {
+        "\(time(t)) · \(age(t, now: now))"
+    }
+
+    static func time(_ t: Int64) -> String { Clock.time(Date(timeIntervalSince1970: TimeInterval(t))) }
+
+    /// "8m", "3h 50m", "now".
+    static func age(_ t: Int64, now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince1970 - TimeInterval(t)) / 60
+        return minutes < 1 ? String(localized: "now") : Durations.compact(minutes, .current)
+    }
+
+    /// VoiceOver's: "6 rapid insulin…, 6:52 PM, 8 minutes ago".
+    static func spokenTimeAndAge(_ t: Int64, now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince1970 - TimeInterval(t)) / 60
+        let ago =
+            minutes < 1
+            ? String(localized: "now") : String(localized: "\(Durations.spoken(minutes)) ago")
+        return "\(time(t)), \(ago)"
+    }
+
+    /// "Today", "Yesterday", "Mon, 26 Oct".
+    static func day(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
+        if let before = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: before) {
+            return String(localized: "Yesterday")
+        }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+    }
+
+    /// "Undo 2u rapid insulin, 20g carbs".
+    static func undo(_ change: LogChange) -> String {
+        let what = change.entries.map(treatment).joined(separator: ", ")
+        return switch change.kind {
+        case .added: String(localized: "Undo \(what)")
+        case .edited: String(localized: "Undo the change to \(what)")
+        case .deleted: String(localized: "Undo deleting \(what)")
+        }
+    }
+
+    /// What iOS puts after "Undo" when the phone is shaken: "Undo 2u rapid insulin", "Undo Deleting 20g carbs".
+    static func undoName(_ change: LogChange) -> String {
+        let what = change.entries.map(treatment).joined(separator: ", ")
+        return switch change.kind {
+        case .added: what
+        case .edited: String(localized: "Changing \(what)")
+        case .deleted: String(localized: "Deleting \(what)")
+        }
+    }
+
+    /// Why the log, or an entry of it, can't be changed here.
+    static func lock(_ why: LogLock) -> String {
+        switch why {
+        case .noLogic: String(localized: "This version can't add treatments yet")
+        case .noSensor: String(localized: "Scan a sensor or choose another source first")
+        case .notAllowed(let who):
+            switch who.whose {
+            case .theirs: String(localized: "\(sentence(who)) doesn't let this phone add treatments")
+            case .yours: String(localized: "Your other phone doesn't let this one add treatments")
+            }
+        case .entry(.others): String(localized: "Someone else logged it")
+        case .entry(.pump): String(localized: "It comes from the pump")
+        case .entry(.nightscout): String(localized: "It comes from Nightscout: change it there")
+        }
+    }
+
+    /// What Save would mute, under the form: "Mutes highs for 1 h, lows for 15 min". nil = nothing, or not this phone's
+    /// to say. The minutes are the settings' that are left at `now` for entries at `at`.
+    static func mutes(rapid: Bool, carbs: Bool, at: Int64, now: Int64, rules: AlertSettings, mirroring: Bool)
+        -> String?
+    {
+        guard rules.on, !mirroring else { return nil }
+        func left(_ logged: Bool, _ rule: QuietRule) -> String? {
+            let minutes = Int((at + Int64(rule.min * 60) - now) / 60)
+            return logged && rule.on && minutes > 0 ? Durations.text(minutes) : nil
+        }
+        return switch (left(rapid, rules.muteAfterInsulin), left(carbs, rules.muteAfterCarbs)) {
+        case (let highs?, let lows?): String(localized: "Mutes highs for \(highs), lows for \(lows)")
+        case (let highs?, nil): String(localized: "Mutes highs for \(highs)")
+        case (nil, let lows?): String(localized: "Mutes lows for \(lows)")
+        case (nil, nil): nil
+        }
+    }
+
+    // MARK: Alerts
+
+    static func alert(_ kind: AlertKind) -> String {
+        switch kind {
+        case .veryLow: String(localized: "Very Low")
+        case .low: String(localized: "Low")
+        case .high: String(localized: "High")
+        case .veryHigh: String(localized: "Very High")
+        case .extremelyHigh: String(localized: "Extremely High")
+        case .fallingFast: String(localized: "Falling Fast")
+        case .risingFast: String(localized: "Rising Fast")
+        case .noData: String(localized: "No Readings")
+        }
+    }
+
+    /// "Lows muted · 15 min left"; without an end of its own (glucose on its way back), "Lows muted while rising back
+    /// into range".
+    static func muted(_ side: AlertSide, until: Date?, now: Date) -> String {
+        if side == .noData {
+            let left = Durations.text(minutesLeft(until ?? now, now))
+            return String(localized: "No readings muted · \(left) left")
+        }
+        guard let until else { return side == .low ? MuteCopy.sideRising(side) : MuteCopy.sideFalling(side) }
+        return MuteCopy.sideMuted(side, leftMin: minutesLeft(until, now))
+    }
+
+    /// "Alerts muted · 1 h left", "Alerts muted until you turn it off".
+    static func muted(_ mute: MuteAll, now: Date) -> String {
+        switch mute {
+        case .until(let end): MuteCopy.allTimed(leftMin: minutesLeft(end, now))
+        case .untilTurnedOff: MuteCopy.allForever()
+        }
+    }
+
+    private static func minutesLeft(_ end: Date, _ now: Date) -> Int {
+        Durations.minutesLeft(end.timeIntervalSince(now))
+    }
+
+    /// "Repeats every 5 min".
+    static func repeats(everyMin minutes: Int) -> String {
+        minutes > 0
+            ? String(localized: "Repeats every \(Durations.text(minutes))") : String(localized: "Doesn't repeat")
+    }
+
+    /// An alert's level as its row says it: "Below 70 mg/dL", "55 mg/dL or less", "180 mg/dL or more", "After 20 min".
+    static func level(_ kind: AlertKind, _ threshold: Double, _ unit: GlucoseUnit) -> String {
+        let text = levelValue(kind, threshold, unit)
+        return switch kind {
+        case .low: String(localized: "Below \(text)")
+        case .veryLow: String(localized: "\(text) or less")
+        case .high, .veryHigh, .extremelyHigh, .fallingFast, .risingFast: String(localized: "\(text) or more")
+        case .noData: String(localized: "After \(text)")
+        }
+    }
+
+    /// A level with its unit: "70 mg/dL", "2.0 mg/dL/min", "20 min".
+    static func levelValue(_ kind: AlertKind, _ threshold: Double, _ unit: GlucoseUnit) -> String {
+        let number = localNumber(AlertLimits.threshold(kind).text(threshold, unit))
+        return switch kind {
+        case .noData: Durations.text(Int(threshold))
+        case .fallingFast, .risingFast: "\(number) \(unit.rateSymbol)"
+        case .veryLow, .low, .high, .veryHigh, .extremelyHigh: "\(number) \(unit.symbol)"
+        }
+    }
+
+    /// "Low at Night".
+    static func alertAtNight(_ kind: AlertKind) -> String { String(localized: "\(alert(kind)) at Night") }
+
+    /// Minutes after midnight as the clock shows them: "22:00", "10:00 PM".
+    static func time(ofDay minute: Int) -> String {
+        // a day without a change of the clock
+        let day = DateComponents(year: 2026, month: 1, day: 15, hour: minute / 60, minute: minute % 60)
+        return Calendar.current.date(from: day).map { Clock.time($0) } ?? ""
+    }
+
+    /// "22:00–7:00", "On now · until 7:00", "Off".
+    static func night(_ night: NightSettings, until: Date?) -> String {
+        guard night.on else { return String(localized: "Off") }
+        if let until { return String(localized: "On now · until \(Clock.time(until))") }
+        return "\(time(ofDay: night.from))–\(time(ofDay: night.to))"
+    }
+
+    /// "Every 5 min", "Once".
+    static func repeats(short minutes: Int) -> String {
+        minutes > 0 ? String(localized: "every \(Durations.text(minutes))") : String(localized: "once")
+    }
+
+    static func reach(_ reach: Reach) -> String {
+        switch reach {
+        case .off: String(localized: "Off")
+        case .alarm: String(localized: "Alarm")
+        case .notification: String(localized: "Notification")
+        case .silent: String(localized: "No Sound")
+        }
+    }
+
+    // MARK: Automatic mute
+
+    static func title(_ mute: AutomaticMute) -> String {
+        switch mute {
+        case .afterInsulin: String(localized: "Mute Highs After Insulin")
+        case .afterCarbs: String(localized: "Mute Lows After Carbs")
+        case .fallingHigh: String(localized: "Mute Highs Falling Back into Range")
+        case .risingLow: String(localized: "Mute Lows Rising Back into Range")
+        }
+    }
+
+    /// "For 1 h", "Back in range within 20 min", "Off".
+    static func line(_ mute: AutomaticMute, _ rule: QuietRule) -> String {
+        guard rule.on else { return String(localized: "Off") }
+        let time = Durations.text(Int(rule.min))
+        return mute.goesByTrend
+            ? String(localized: "Back in range within \(time)") : String(localized: "For \(time)")
+    }
+
+    /// What it does and when it lets go. `isTheirs`: this phone follows someone, whose very low is never quiet here.
+    static func what(_ mute: AutomaticMute, isTheirs: Bool) -> String {
+        switch mute {
+        case .afterInsulin:
+            isTheirs
+                ? String(
+                    localized:
+                        "Rapid insulin they log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once."
+                )
+                : String(
+                    localized:
+                        "Rapid insulin you log mutes every high and rising fast alert while it starts working. If glucose is still high after that, it alerts at once."
+                )
+        case .afterCarbs:
+            isTheirs
+                ? String(
+                    localized:
+                        "Carbs they log mute low and falling fast alerts while they work. If glucose is still low after that, it alerts at once. A very low always alerts on this iPhone."
+                )
+                : String(
+                    localized:
+                        "Carbs you log mute low, very low and falling fast alerts while they work. If glucose is still low after that, it alerts at once."
+                )
+        case .fallingHigh:
+            String(
+                localized:
+                    "While the last readings show glucose clearly falling back into range in time, high and very high alerts wait. They come at once if it stalls or the readings stop."
+            )
+        case .risingLow:
+            isTheirs
+                ? String(
+                    localized:
+                        "While the last readings show glucose clearly rising back into range in time, low alerts wait. They come at once if it stalls or the readings stop. A very low never waits on this iPhone."
+                )
+                : String(
+                    localized:
+                        "While the last readings show glucose clearly rising back into range in time, low alerts wait. They come at once if it stalls or the readings stop. The first alert of a very low never waits."
+                )
+        }
+    }
+
+    // MARK: Sounds
+
+    /// "Quest", "System Sound", "No Sound".
+    static func sound(_ choice: String) -> String {
+        switch choice {
+        case "arcade": String(localized: "Arcade")
+        case "kart": String(localized: "Kart")
+        case "quest": String(localized: "Quest")
+        case "soft": String(localized: "Soft")
+        case "system": String(localized: "System Sound")
+        case "none": String(localized: "No Sound")
+        default: choice.localizedCapitalized
+        }
+    }
+
+    /// How an alert of this sound comes by day and at night, in one line; nil = it is off.
+    static func howItRings(day: Reach, night: Reach) -> String? {
+        let on = [day, night].filter { $0 != .off }
+        if on.isEmpty { return nil }
+        if on.contains(.silent) {
+            return String(localized: "Without a sound the alert only shows, also one set to ring like an alarm.")
+        }
+        if on.allSatisfy({ $0 == .alarm }) {
+            return String(localized: "Rings until you stop it, in silent mode and Focus too.")
+        }
+        if on.allSatisfy({ $0 == .notification }) {
+            return String(localized: "Sounds once. Silent mode and Focus keep it quiet.")
+        }
+        return night == .alarm
+            ? String(
+                localized:
+                    "At night it rings until you stop it. By day it sounds once, and silent mode and Focus keep it quiet."
+            )
+            : String(
+                localized:
+                    "By day it rings until you stop it. At night it sounds once, and silent mode and Focus keep it quiet."
+            )
+    }
+
+    /// A number written with a point, with the decimal separator of the person's language.
+    static func localNumber(_ text: String) -> String {
+        text.replacingOccurrences(of: ".", with: AppLanguage.current.locale.decimalSeparator ?? ".")
+    }
+
+    /// Why there are no readings, as a block's title.
+    static func noReadings(_ state: WhyFacts.State, _ who: Followed, _ kind: SourceKind? = nil) -> String {
+        switch state {
+        case .connecting: String(localized: "Connecting to the sensor")
+        case .sensorTaken: String(localized: "Another phone or app reads the sensor")
+        case .bluetoothOff: String(localized: "Bluetooth is off")
+        case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
+        case .sensorEnded: String(localized: "The sensor has ended")
+        case .wearerQuiet: String(localized: "No readings from \(person(who))")
+        case .offline: String(localized: "No internet")
+        case .maintenance: String(localized: "LibreView maintenance")
+        case .account(let trouble): title(trouble, kind)
+        case .theirSource(let status): StatusWords().titleSource(status.src)
+        case .otherVersion(true): String(localized: "Update Sukrara")
+        case .otherVersion(false):
+            who.whose == .yours
+                ? String(localized: "Update Sukrara on your other phone")
+                : String(localized: "\(sentence(who)) needs to update Sukrara")
+        case .live where kind != nil && kind != .sensor: String(localized: "No Readings")
+        case .live, .sensorQuiet, .warmUp, .noLogic: String(localized: "No readings from the sensor")
+        }
+    }
+
+    // MARK: Following
+
+    /// "Last heard just now", "Last heard 12m ago".
+    static func lastHeard(_ at: Date?, now: Date) -> String {
+        guard let at else { return String(localized: "Not heard yet") }
+        let minutes = Int(now.timeIntervalSince(at)) / 60
+        return minutes < 1
+            ? String(localized: "Last heard just now")
+            : String(localized: "Last heard \(Durations.compact(minutes, .current)) ago")
+    }
+
+    /// Who is followed, inside a sentence: their name, "the person you follow", "your other phone".
+    static func person(_ who: Followed) -> String {
+        switch who.whose {
+        case .yours: String(localized: "your other phone")
+        case .theirs: who.name ?? String(localized: "the person you follow")
+        }
+    }
+
+    /// The same where a sentence begins with it.
+    static func sentence(_ who: Followed) -> String {
+        let text = person(who)
+        return text.prefix(1).localizedUppercase + text.dropFirst()
+    }
+
+    /// The same as a page's title.
+    static func pageTitle(_ who: Followed) -> String {
+        switch who.whose {
+        case .yours: String(localized: "Your Other Phone")
+        case .theirs: who.name ?? String(localized: "Following")
+        }
+    }
+
+    // MARK: What iOS doesn't let through
+
+    /// "Alarms are off": what is off by its name, while it is one thing or the two that ring.
+    static func off(_ phone: PhoneFacts, readsSensor: Bool) -> String {
+        switch (
+            phone.notifications == .denied, phone.alarms == .denied, readsSensor && phone.bluetooth == .denied
+        ) {
+        case (true, false, false): String(localized: "Notifications are off")
+        case (false, true, false): String(localized: "Alarms are off")
+        case (false, false, true): String(localized: "Bluetooth is off for Sukrara")
+        case (true, true, false): String(localized: "Notifications and alarms are off")
+        default: String(localized: "Some permissions are off")
+        }
+    }
+
+    // MARK: What didn't work
+
+    static func title(_ problem: Problem) -> String {
+        switch problem.why {
+        case .updateHere: return String(localized: "Update Sukrara")
+        case .updateThere: return String(localized: "They need to update Sukrara")
+        default: break
+        }
+        return switch problem.doing {
+        case .log: String(localized: "Not Saved")
+        case .undo: String(localized: "Not Undone")
+        case .mute: String(localized: "Not Muted")
+        case .unmute: String(localized: "Still Muted")
+        case .repeating, .settings, .choose: String(localized: "Not Changed")
+        case .invite: String(localized: "This Invite Can't Be Used")
+        case .picture: String(localized: "No QR Code Found")
+        case .follow: String(localized: "Not Following Yet")
+        case .stopFollowing: String(localized: "Still Following")
+        case .scan: String(localized: "The Sensor Wasn't Read")
+        case .signIn: String(localized: "Not Signed In")
+        case .signOut: String(localized: "Still Signed In")
+        }
+    }
+
+    /// The same refusal means another thing by what was asked.
+    static func text(_ problem: Problem) -> String {
+        switch (problem.doing, problem.why) {
+        case (_, .noLogic): String(localized: "This version of Sukrara can't do it yet.")
+        case (_, .offline): String(localized: "No internet. Connect and try again.")
+        case (.picture, _): String(localized: "Choose a picture that shows the whole code.")
+        case (.log, .notAllowed), (.undo, .notAllowed):
+            String(localized: "This phone can't add or change treatments here.")
+        case (.scan, .noNfc): String(localized: "This iPhone can't scan now. Turn off Airplane Mode, or restart it.")
+        case (.scan, .noAnswer):
+            String(
+                localized:
+                    "It moved away too soon. Scan again now: your other phone may have lost the sensor already. Hold the top of the iPhone to it until it says it's done."
+            )
+        case (.scan, .timedOut): String(localized: "Nothing was held to the iPhone. Scan again.")
+        case (.scan, .libre2): String(localized: "It's a Libre 1 or 2. Sukrara reads the Libre 3 and 3 Plus.")
+        case (.scan, .notASensor): String(localized: "It isn't a Libre 3 or 3 Plus.")
+        case (.scan, .sensorEnded): String(localized: "This sensor has ended. Start a new one.")
+        case (.scan, .otherAccount):
+            String(
+                localized:
+                    "It was started with another LibreView account, or by the app Libre by Abbott 1.4 or newer, which Sukrara can't take over yet. Nothing changed: what reads it now goes on. If it was another account, scan again and sign in with that one."
+            )
+        case (.signIn, .terms):
+            String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")
+        case (.signIn, .tooManyTries): String(localized: "Too many tries. Wait some minutes and try again.")
+        case (.signIn, .maintenance): String(localized: "LibreView is down for maintenance. Try again later.")
+        case (.signIn, .noAnswer): String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.signIn, .refused): String(localized: "The email or the password isn't right.")
+        case (.follow, .following):
+            String(localized: "You already follow someone, or asked to. Stop that first.")
+        case (.invite, .used), (.follow, .used): String(localized: "Another device used it. Ask for a new one.")
+        case (.invite, .expired), (.follow, .expired): String(localized: "It's too old. Ask for a new one.")
+        case (.invite, .notFound), (.follow, .notFound): String(localized: "It wasn't found. Ask for a new one.")
+        case (_, .updateHere):
+            String(localized: "This invite needs a newer Sukrara. Open it again once this one is updated.")
+        case (_, .updateThere):
+            String(localized: "Their Sukrara is older than this one. Open the invite again once they update it.")
+        case (.invite, .notAnInvite), (.follow, .notAnInvite):
+            String(localized: "It isn't an invite to follow someone in Sukrara.")
+        default: String(localized: "Something went wrong. Try again.")
+        }
+    }
+}

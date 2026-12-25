@@ -31,7 +31,9 @@ public enum Clock {
     public static func time(_ d: Date) -> String { time(d, hour24: hour24, locale: .autoupdatingCurrent) }
 
     /// "21:08" / "9:08 PM" in the given hour cycle and locale.
-    public static func time(_ d: Date, hour24: Bool, locale: Locale, zone: TimeZone = .current) -> String {
+    public static func time(
+        _ d: Date, hour24: Bool = hour24, locale: Locale, zone: TimeZone = .current
+    ) -> String {
         let f = DateFormatter()
         // the bare locale: `.autoupdatingCurrent` carries the user's forced 12/24-hour preference, which would override
         // the cycle asked for here (the setting is read once, in `hour24`)
@@ -46,8 +48,10 @@ public enum Clock {
         d.formatted(date: .abbreviated, time: .omitted) + ", " + time(d)
     }
 
-    /// A minute of the day (0–1439) as a clock time (the fixtures).
-    public static func minuteOfDay(_ m: Int, hour24: Bool, locale: Locale) -> String {
+    /// A minute of the day (0–1439) as a clock time.
+    public static func minuteOfDay(
+        _ m: Int, hour24: Bool = hour24, locale: Locale = .autoupdatingCurrent
+    ) -> String {
         time(
             Date(timeIntervalSince1970: TimeInterval(m * 60)), hour24: hour24, locale: locale,
             zone: TimeZone(identifier: "UTC")!)

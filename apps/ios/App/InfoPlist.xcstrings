@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAlarmKitUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The alerts you set to ring like an alarm sound in silent mode and Focus too." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las alertas que pones para que suenen como una alarma suenan también en silencio y en un modo de concentración." } }
+      }
+    },
+    "NSBluetoothAlwaysUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sensor sends its readings over Bluetooth, also while Sukrara is closed." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu sensor envía sus lecturas por Bluetooth, también con Sukrara cerrada." } }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara uses the camera to scan the QR code of an invite." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara usa la cámara para escanear el código QR de una invitación." } }
+      }
+    },
+    "NFCReaderUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

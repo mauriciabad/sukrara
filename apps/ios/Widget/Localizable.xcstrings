@@ -1,0 +1,76 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Glucose and graph" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y gráfica"
+          }
+        }
+      }
+    },
+    "Open Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara"
+          }
+        }
+      }
+    },
+    "Open Sukrara to show your glucose here again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara para volver a ver aquí tu glucosa"
+          }
+        }
+      }
+    },
+    "iPhone ends this after 8 hours. Your alerts go on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone quita esto a las 8 horas. Tus alertas siguen."
+          }
+        }
+      }
+    },
+    "iPhone ends this after 8 hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone quita esto a las 8 horas."
+          }
+        }
+      }
+    },
+    "Last reading %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última lectura %@"
+          }
+        }
+      }
+    },
+    "Value, time-in-range rings and the graph." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor, anillos de tiempo en rango y la gráfica."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

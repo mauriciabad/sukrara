@@ -33,15 +33,25 @@ public struct Entitlements: Equatable, Sendable {
     /// Whether the web invite (`https://sukrara.mauri.app/join#…`) opens this app as a universal link.
     public var universalLinks: Bool { associatedDomains.contains(SukraraIDs.associatedDomain) }
 
-    /// This process's own entitlements (none for a test runner or an unsigned tool).
-    public static func current() -> Entitlements {
-        guard let task = SecTaskCreateFromSelf(nil) else { return .none }
-        func value(_ key: String) -> Any? { SecTaskCopyValueForEntitlement(task, key as CFString, nil) }
-        return Entitlements(
-            timeSensitive: value("com.apple.developer.usernotifications.time-sensitive") as? Bool ?? false,
-            keychainAccessGroups: value("keychain-access-groups") as? [String] ?? [],
-            associatedDomains: value("com.apple.developer.associated-domains") as? [String] ?? [])
-    }
+    #if os(macOS)
+        /// This process's own entitlements (none for a test runner or an unsigned tool).
+        public static func current() -> Entitlements {
+            guard let task = SecTaskCreateFromSelf(nil) else { return .none }
+            func value(_ key: String) -> Any? { SecTaskCopyValueForEntitlement(task, key as CFString, nil) }
+            return Entitlements(
+                timeSensitive: value("com.apple.developer.usernotifications.time-sensitive") as? Bool ?? false,
+                keychainAccessGroups: value("keychain-access-groups") as? [String] ?? [],
+                associatedDomains: value("com.apple.developer.associated-domains") as? [String] ?? [])
+        }
+    #else
+        /// iOS and watchOS install no app without a provisioning profile, and can't read their own entitlements: what
+        /// the targets are signed with.
+        public static func current() -> Entitlements {
+            Entitlements(
+                timeSensitive: true, keychainAccessGroups: [SukraraIDs.keychainAccessGroup],
+                associatedDomains: [SukraraIDs.associatedDomain])
+        }
+    #endif
 
     /// For the log: which of them this build has.
     public var summary: String {

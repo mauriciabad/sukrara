@@ -5,6 +5,7 @@
 """Tests of tools/ci/changes.py (which Checks jobs a run needs). No network, no git."""
 import ast
 import glob
+import json
 import os
 import sys
 import unittest
@@ -22,6 +23,7 @@ DIFFS = {
                 "apps/garmin/sdk/CHANGELOG.md", "changes/x.md"],
     "android": ["apps/android/app/build.gradle.kts"],
     "contracts": ["contracts/alerts/SPEC.md"],
+    "iphone": ["apps/ios/App/Home/HomeView.swift"],
     "mac": ["apps/macos/Sources/App.swift"],
     "windows": ["apps/windows/src/Sukrara.Graph/Chart.cs"],
     "website": ["website/src/content/docs/android.mdx", ".github/workflows/website.yml"],
@@ -33,6 +35,7 @@ class Groups(unittest.TestCase):
     def test_groups(self):
         none = {name: False for name in changes.GROUPS}
         logic = {"windows-logic": True}
+        restarts = {"iphone-restarts": True}
         self.assertEqual(changes.groups(["CHANGELOG.md", "README.md"]), none)
         self.assertEqual(changes.groups(DIFFS["docs"]), dict(none, website=True))  # the site publishes docs/
         self.assertEqual(changes.groups(DIFFS["notes"]), none)  # the Play / App Store notes: no build reads them
@@ -41,8 +44,19 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(["tools/check/check.py"]), dict(none, android=True))
         self.assertEqual(changes.groups(DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["contracts"]),
-                         dict(none, android=True, mac=True, windows=True, website=True, garmin=True, **logic))
+                         dict(none, android=True, mac=True, iphone=True, windows=True, website=True, garmin=True, **logic, **restarts))
         self.assertEqual(changes.groups(DIFFS["mac"]), dict(none, mac=True, website=True))
+        self.assertEqual(changes.groups(DIFFS["iphone"]), dict(none, iphone=True, website=True))
+        # the Mac's Swift that the iPhone app is built from, and nothing else of the Mac's
+        self.assertEqual(changes.groups(["apps/macos/Sources/SukraraGraph/Ink.swift"]), dict(none, mac=True, iphone=True, website=True))
+        self.assertEqual(changes.groups(["apps/macos/Sources/SukraraApp/Panel/PanelView.swift"]), dict(none, mac=True, website=True))
+        self.assertEqual(changes.groups(["contracts/watchface/aura/cases.json"]),
+                         dict(none, android=True, mac=True, windows=True, website=True, garmin=True, **logic))
+        # what a restart could change
+        self.assertEqual(changes.groups(["apps/ios/App/Live/LiveLogic.swift"]), dict(none, iphone=True, website=True, **restarts))
+        self.assertEqual(changes.groups(["apps/ios/App/Sources/SourceDesk.swift", "apps/ios/Tests/PhoneModelTests/WordsTests.swift"]),
+                         dict(none, iphone=True, website=True))
+        self.assertEqual(changes.groups(["apps/ios/Config/Version.xcconfig", "apps/ios/CHANGELOG.md"]), none)
         self.assertEqual(changes.groups(DIFFS["windows"]), dict(none, windows=True, website=True, **logic))
         # its logic is Android's own files; what only Android's screens have isn't in it
         self.assertEqual(changes.groups(["apps/windows/logic/src/main/kotlin/Logic.kt"]), dict(none, website=True, **logic))
@@ -80,6 +94,17 @@ class Groups(unittest.TestCase):
                          dict(none, website=True, garmin=True, **{"garmin-upload": True}))
         self.assertEqual(changes.groups([".github/workflows/checks.yml"]), dict(none, **{"garmin-upload": True}))
         self.assertEqual(changes.groups(["tools/release/mac-release.sh"]), dict(none, android=True))
+
+    def test_the_iphone_group_has_all_the_app_is_built_from(self):
+        with open(os.path.join(ROOT, "contracts/apps/apps.json"), encoding="utf-8") as f:
+            iphone = next(a for a in json.load(f)["apps"] if a["id"] == "iphone")
+        for path in iphone["build"]:
+            self.assertTrue(changes.groups([path + ("x" if path.endswith("/") else "")])["iphone"], path)
+
+    def test_every_file_the_iphone_groups_name_exists(self):
+        for name in ("iphone", "iphone-restarts"):
+            for path in changes.GROUPS[name][0]:
+                self.assertTrue(os.path.exists(os.path.join(ROOT, path)), path)
 
     def test_the_garmin_upload_group_has_every_module_its_script_and_test_import(self):
         modules, seen = {}, set()
