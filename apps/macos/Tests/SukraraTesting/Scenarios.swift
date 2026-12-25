@@ -167,7 +167,8 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
     case "escalate":
         if v == "off" { s.escalation.on = false } else { s.escalation.on = true; s.escalation.min = try int() }
     case "follower.escalate": s.escalation.follow = v == "on"
-    case "night": s.night.on = v == "on"
+    // as the settings window does it: the first time, a copy of the day (SPEC §1 "The first night")
+    case "night": s.turnNight(on: v == "on")
     // a follower's pump alarm kind (SPEC §8): `pump_blocked=off`
     case _ where PumpAlertKind(rawValue: k) != nil:
         let pk = PumpAlertKind(rawValue: k)!
@@ -193,7 +194,7 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
         let night = k.hasPrefix("night.")
         let parts = (night ? String(k.dropFirst(6)) : k).split(separator: ".", maxSplits: 1).map(String.init)
         guard let kind = AlertKind(rawValue: parts[0]) else { throw ScenarioError.bad("unknown setting \(kv)") }
-        var r = night ? s.night[kind] : s[kind]
+        var r = night ? s.nightOrDay[kind] : s[kind]
         if parts.count == 1 {
             switch v {
             case "on": r.on = true
@@ -209,6 +210,6 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
         } else {
             throw ScenarioError.bad("unknown setting \(kv)")
         }
-        if night { s.night[kind] = r } else { s[kind] = r }
+        if night { s.changeNight(kind) { $0 = r } } else { s[kind] = r }
     }
 }

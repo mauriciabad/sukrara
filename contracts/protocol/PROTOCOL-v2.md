@@ -317,7 +317,7 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
 - `alerts`: the [alerts SPEC §3](../alerts/SPEC.md) shape with only `alerts.<kind>.{on, mgdl|rate, repeatMin}` for the 7
   kinds other than `no_data`, `muteAfterInsulin`, `muteFallingHigh`, `muteRisingLow` (#193), `muteAfterCarbs`
   (`{on, min}`), `persistence` (`{lowMin, highMin, marginMgdl}`, #37) and `night` (`{on, from, to, alerts.<kind>.{on,
-  mgdl|rate, repeatMin}}` for the same 7 kinds, #38).
+  mgdl|rate, repeatMin}}` for the same 7 kinds, #38; whether a night was ever set, `night.set`, is each device's own and never sent).
 - Values follow the schema's number formats (`numbers`); a receiver coerces anything out of spec to a valid value
   and takes a missing key as the default.
 - **Published** by the wearer's phone on a change (debounced 3 s; only when the mirrored content changed), on a new

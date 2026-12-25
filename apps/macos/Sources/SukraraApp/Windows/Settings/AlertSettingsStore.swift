@@ -53,7 +53,7 @@ public final class AlertSettingsStore {
     /// Settings that don't say whether the night was set are an earlier version's (an update): said once, as soon as it is
     /// known whether this Mac is in the wearer's night, and no night gets quieter by it (`AlertSettings.settleNight`).
     func settleNight(inTheirs: Bool) {
-        guard settings.night.set == nil else { return }
+        guard !readError, settings.night.set == nil else { return }
         update { $0.settleNight(inTheirs: inTheirs) }
     }
 

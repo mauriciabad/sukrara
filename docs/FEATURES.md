@@ -211,7 +211,11 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   (es *Alertas de noche*) and each alert's night page, Mac Settings › Alerts › *Night Alerts* with a Details… sheet per
   alert): a second set of every alert's rule (on, its level, repeat every, like an alarm) that applies every day
   between *Starts* and *Ends* in the phone's / Mac's local time (22:00–07:00 by default; may cross midnight). Off by
-  default; very low is always on at night (no switch on its night page). Automatic mute, the waits near an alert level,
+  default; very low is always on at night (no switch on its night page). **The first night is a copy of the day** (#405, SPEC §1 "The
+  first night"): turned on for the first time, every alert is at night as it is by day at that moment, and the line under the switch
+  says so until something differs; the day changed later, or the switch off and on again, leaves the night as it is. A follower who
+  never set a night here hears what is their own (*like an alarm*, *No data*) at night as by day here: until #405 a *Low* that rings like
+  an alarm by day was an ordinary notification in the wearer's night. After an update nobody hears less at night than before. Automatic mute, the waits near an alert level,
   the notification buttons and the sounds are the same day and night. The rules switch at the window's edges (the
   timer wakes then): a high of 200 under a night high of 250 clears at 22:00, and at 07:00 the day rules alert again.
   They are rules, so the wearer's run for the followers uses them (a follower in *Settings from: Wearer* alerts as the
@@ -221,7 +225,10 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   a journey the hours are the new zone's at once, on both apps: the Mac kept those of the zone Sukrara was opened in until it was opened
   again (#385; scenarios *A journey…*). While nobody's glucose is read (signed out, a follow that ended) no data is off at night as by
   day: on Android the night's own rule used to turn it on again at its start (`NoAlarmBeforeMonitoringTest`). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
-  shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts on, day now*:
+  shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts never
+  on*: the night page shows the day's rules, greyed, under *Starts as a copy of your alerts by day. Change what should be different at
+  night.*; out: its switch, which makes them the night's own; *off again*: the page keeps the night's own rules, greyed, for the next time;
+  *night alerts on, day now*:
   the Alerts page row says *22:00–07:00*; *night alerts apply now*: Android home under the card *Night alerts until
   7:00* (es *Alertas de noche hasta las 7:00*, `copy.json` `night`) with **Change** (opens the night page), the
   Alerts page row *On now · until 7:00* and the night page's strip with **Turn off**; Mac: the panel's line with
@@ -6331,7 +6338,7 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
   *Off*, *No Sound*), says that silent mode and a Focus keep a notification quiet, and in red when iOS allows no alarms. An
   alert's page for the day leads to its own for the night and says from when to when that one applies.
 - **A night never set here is as the day is here**, also a followed person's: a low chosen to ring like an alarm does so at night
-  too, and what was made quieter by day stays so. Android and the Mac begin at the standard night rules instead.
+  too, and what was made quieter by day stays so. Android, the Mac and Windows do the same ([Night alerts](#alerts), #405).
 - **Automatic Mute**: *Mute Highs After Insulin*, *Mute Lows After Carbs*, *Mute Highs Falling* and *Lows Rising Back into
   Range*: each with its switch, its minutes and what it does; the same by day and at night, so the night's page lists them too.
 - **Sounds**: *Sound Pack* for every alert (Arcade, Kart, Quest, Soft, *System Sound*, *No Sound*), *Different Sound Each Time*,

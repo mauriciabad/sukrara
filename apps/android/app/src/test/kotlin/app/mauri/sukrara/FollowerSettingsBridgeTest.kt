@@ -61,11 +61,12 @@ class FollowerSettingsBridgeTest {
         alerts: Alerts,
         role: SourceSpec? = SourceSpec.TheirSukrara,
         wearer: SettingsPayload? = payload,
+        unlocked: Flow<Boolean> = MutableStateFlow(true),
     ) = FollowerSettingsBridge(
         own,
         alerts,
         MutableStateFlow(role),
-        MutableStateFlow(true),
+        unlocked,
         MutableStateFlow(wearer),
         MutableStateFlow("Ana"),
     )
@@ -186,6 +187,85 @@ class FollowerSettingsBridgeTest {
             b.choose(SettingsFrom.Custom)
             runCurrent()
             assertEquals(AlertSource.OWN, alerts.state.value.source)
+        }
+
+    /** What an earlier version stored: a very low without the alarm by day, no data off, and no word on the night. */
+    private val before =
+        AlertSettings().let { s ->
+            s
+                .withRule(AlertKind.VERY_LOW, s.rule(AlertKind.VERY_LOW).copy(alarm = false))
+                .withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
+                .copy(night = s.night.copy(set = null))
+        }
+
+    private fun theirNight(on: Boolean) =
+        SettingsPayload(1_800_000_000, JsonObject(emptyMap()), Json.parseToJsonElement("""{"night":{"on":$on}}""").jsonObject)
+
+    @Test
+    fun `an update in the wearer's night - the night here stays as loud, said once`() =
+        runTest {
+            val alerts = Alerts(before)
+            val b = bridge(InMemorySettingsRepository(), alerts, wearer = theirNight(on = true))
+            backgroundScope.launch { b.settleNight() }
+            runCurrent()
+            val night = alerts.state.value.night
+            assertEquals(true, night.set)
+            assertTrue(night.rule(AlertKind.VERY_LOW).alarm)
+            assertTrue(night.rule(AlertKind.NO_DATA).on)
+            // the next start does nothing, whatever the day is by then
+            alerts.update { it.withRule(AlertKind.LOW, it.rule(AlertKind.LOW).copy(alarm = true)) }
+            backgroundScope.launch { bridge(InMemorySettingsRepository(), alerts, wearer = theirNight(on = true)).settleNight() }
+            runCurrent()
+            assertEquals(night, alerts.state.value.night)
+        }
+
+    @Test
+    fun `an update anywhere else - the night was never set, and begins as the day`() =
+        runTest {
+            val own = InMemorySettingsRepository().apply { set(SettingsFrom.Stored, SettingsFrom.Custom.wire) }
+            for ((name, b) in listOf<Pair<String, (Alerts) -> FollowerSettingsBridge>>(
+                "the wearer's phone" to { a ->
+                    bridge(InMemorySettingsRepository(), a, SourceSpec.YourSensor, theirNight(on = true))
+                },
+                "nobody's yet" to { a -> bridge(InMemorySettingsRepository(), a, role = null) },
+                "this phone's own rules" to { a -> bridge(own, a, wearer = theirNight(on = true)) },
+                "the wearer's night alerts are off" to { a ->
+                    bridge(InMemorySettingsRepository(), a, wearer = theirNight(on = false))
+                },
+                "none of the wearer's settings came" to { a -> bridge(InMemorySettingsRepository(), a, wearer = null) },
+            )) {
+                val alerts = Alerts(before)
+                backgroundScope.launch { b(alerts).settleNight() }
+                runCurrent()
+                assertEquals(name, false, alerts.state.value.night.set)
+                assertFalse(name, alerts.state.value.turnNight(true).night.rule(AlertKind.NO_DATA).on)
+            }
+        }
+
+    @Test
+    fun `locked after a restart, nothing is said of the night before the unlock`() =
+        runTest {
+            val alerts = Alerts(before)
+            val unlocked = MutableStateFlow(false)
+            val b = bridge(InMemorySettingsRepository(), alerts, wearer = theirNight(on = true), unlocked = unlocked)
+            backgroundScope.launch { b.settleNight() }
+            runCurrent()
+            assertEquals(before, alerts.state.value)
+            unlocked.value = true
+            runCurrent()
+            assertTrue(alerts.state.value.night.rule(AlertKind.NO_DATA).on)
+        }
+
+    @Test
+    fun `a settings file of an earlier version, read in while in the wearer's night`() =
+        runTest {
+            val alerts = Alerts(AlertSettings())
+            backgroundScope.launch { bridge(InMemorySettingsRepository(), alerts, wearer = theirNight(on = true)).settleNight() }
+            runCurrent()
+            assertEquals(false, alerts.state.value.night.set)
+            alerts.state.value = before
+            runCurrent()
+            assertTrue(alerts.state.value.night.rule(AlertKind.VERY_LOW).alarm)
         }
 
     @Test

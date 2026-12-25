@@ -163,7 +163,19 @@ class OtherPagesGallery {
         )
     private val alerts = AlertsUi(AlertSettings(), AlertUiState(), pumpRows = true, sources = true, highCheck = true)
     private val noPump = alerts.copy(sources = false, highCheck = false)
-    private val night = alerts.copy(settings = AlertSettings().let { it.copy(night = it.night.copy(on = true)) })
+    private val night = alerts.copy(settings = AlertSettings().turnNight(true).withNightRule(AlertKind.LOW) { it.copy(threshold = 80.0) })
+
+    /** A day of one's own and no night yet (#405): the page shows what it would start with. */
+    private val nightNever =
+        AlertSettings().let { s ->
+            alerts.copy(
+                settings =
+                    s
+                        .withRule(AlertKind.LOW, s.rule(AlertKind.LOW).copy(threshold = 80.0, repeatMin = 15, alarm = true))
+                        .withRule(AlertKind.HIGH, s.rule(AlertKind.HIGH).copy(on = false)),
+            )
+        }
+    private val nightFirst = nightNever.copy(settings = nightNever.settings.turnNight(true))
 
     private val pages: Map<String, @Composable () -> Unit> =
         mapOf(
@@ -192,7 +204,8 @@ class OtherPagesGallery {
             "alert-sources" to
                 { AlertSourcesContent(alerts, {}, {}, app = PumpApp("com.medtronic.diabetes.minimedmobile.eu", "MiniMed Mobile")) },
             "night" to { NightAlertsContent(night, {}, {}, openSensorEnd = {}) {} },
-            "night-off" to { NightAlertsContent(alerts, {}, {}, openSensorEnd = {}) {} },
+            "night-never" to { NightAlertsContent(nightNever, {}, {}, openSensorEnd = {}) {} },
+            "night-first" to { NightAlertsContent(nightFirst, {}, {}, openSensorEnd = {}) {} },
             "night-kind" to { NightKindContent(AlertKind.LOW, night, {}) {} },
             // the lock screen's looks, each drawn by the widget's own code, and the same page without root
             "lock" to { Lock(LockLook(), ModuleState.Active) },

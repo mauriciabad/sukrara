@@ -5989,6 +5989,22 @@
         }
       }
     },
+    "Starts as a copy of your alerts by day. Change what should be different at night." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts as a copy of your alerts by day. Change what should be different at night."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza como una copia de tus alertas de día. Cambia lo que deba ser distinto de noche."
+          }
+        }
+      }
+    },
     "Sukrara %@ is ready to install" : {
       "localizations" : {
         "en" : {

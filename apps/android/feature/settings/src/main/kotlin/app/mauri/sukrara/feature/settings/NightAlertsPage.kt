@@ -96,7 +96,7 @@ fun NightAlertsContent(
             n.on,
             { on -> edit(NightEdits.on(on)) },
             readOnly = ui.mirrored,
-            note = stringResource(R.string.st_night_as_day).takeIf { ui.settings.nightIsAsDay },
+            note = stringResource(R.string.st_night_as_day).takeIf { !ui.mirrored && ui.settings.nightIsAsDay },
         )
         SettingsGroup(greyedAbove = greyedBySwitch(n.on)) {
             ValueRow(

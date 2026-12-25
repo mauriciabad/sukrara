@@ -101,6 +101,8 @@ extension AlertSettings {
         s.muteRisingLow = d.muteRisingLow
         s.muteAfterCarbs = d.muteAfterCarbs
         s.persistence = d.persistence
+        // a night made here stays one when only its levels made it differ from the standard (#405)
+        if night.isSet { s.night.set = true }
         s.night.on = d.night.on
         s.night.from = d.night.from
         s.night.to = d.night.to

@@ -79,4 +79,17 @@ class NightAlarmTest {
             assertEquals(!night, alarm(veryLow, 12, AlertKind.VERY_LOW, 50))
         }
     }
+
+    /** SPEC §1 "The first night": in the wearer's night, what a follower chose by day and no night here says otherwise. */
+    @Test fun aFollowersLowRingsAtNightAsByDay() {
+        val day = AlertSettings()
+        for (alarm in listOf(true, false)) {
+            val mine = day.withRule(AlertKind.LOW, day.rule(AlertKind.LOW).copy(alarm = alarm))
+            val theirs = day.turnNight(true)
+            assertEquals(alarm, alarm(AlertMirror.effective(mine, theirs), 23, AlertKind.LOW, 65))
+            assertEquals(alarm, alarm(AlertMirror.effective(mine, theirs), 12, AlertKind.LOW, 65))
+        }
+        val silent = day.withRule(AlertKind.LOW, day.rule(AlertKind.LOW).copy(alarm = true)).withNightRule(AlertKind.LOW) { it.copy(alarm = false) }
+        assertEquals(false, alarm(AlertMirror.effective(silent, day.turnNight(true)), 23, AlertKind.LOW, 65))
+    }
 }

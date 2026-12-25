@@ -424,8 +424,19 @@
             greyed.settingsFrom = .custom
             greyed.updateGraph { $0.lastOn = false }
             greyed.menubarStyle.value = .text
+            // the night never on shows the day's, what it would start with; turned on, it is the copy (#405)
+            let firstNight = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            firstNight.settingsFrom = .custom
+            for model in [greyed, firstNight] {
+                model.alerts.update {
+                    $0[.low] = AlertRule(on: true, threshold: 80, repeatMin: 15, alarm: true)
+                    $0[.high].on = false
+                }
+            }
+            firstNight.alerts.update { $0.turnNight(on: true) }
             for (name, pane, model, height) in [
                 ("settings-alerts-greyed", SettingsModel.Pane.alerts, greyed, 2380.0),
+                ("settings-alerts-first-night", .alerts, firstNight, 2380),
                 ("settings-general-greyed", .general, greyed, 780),
                 ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),

@@ -146,7 +146,8 @@ static class AlertsRangesPane
     /// <summary>Night alerts (#38): the switch, its hours, and every alert's night rule (very low always on).</summary>
     static SettingsSection Night(SettingsModel model)
     {
-        var n = model.ShownAlerts.Night;
+        // never set, it shows the day's: what it would begin with
+        var n = model.ShownAlerts.NightOrDay;
         var off = Greyed.BySwitch(n.On);
         TimeRow Hour(string label, int minute, string setting, Func<NightSettings, int, NightSettings> put) =>
             new(label, minute, m => model.Alerts.Update(a => a with { Night = put(a.Night, m) }))
@@ -159,9 +160,12 @@ static class AlertsRangesPane
         [
             new SwitchRow(
                 L10n.T("Night alerts"), n.On,
-                on => model.Alerts.Update(a => a with { Night = a.Night with { On = on } }))
+                on => model.Alerts.Update(a => a.TurnNight(on)))
             {
-                Detail = L10n.T("Their own levels, repeats and sound for the hours you sleep"), From = Mirror(model),
+                Detail = !model.AlertsMirrored && model.ShownAlerts.NightIsAsDay
+                    ? L10n.T("Starts as a copy of your alerts by day. Change what should be different at night.")
+                    : L10n.T("Their own levels, repeats and sound for the hours you sleep"),
+                From = Mirror(model),
                 Settings = ["alerts.night.on"],
             },
             Hour(L10n.T("Starts"), n.From, "alerts.night.from", (x, m) => x with { From = m }),
@@ -646,12 +650,11 @@ static class NightDetails
 {
     public static SettingsForm Form(SettingsModel model, AlertKind kind)
     {
-        var night = model.ShownAlerts.Night;
+        var night = model.ShownAlerts.NightOrDay;
         var shown = night[kind];
         var from = AlertsRangesPane.Mirror(model, kind);
         var off = Greyed.Unless(night.On, L10n.T("Needs night alerts on"));
-        void Put(Func<AlertRule, AlertRule> change) => model.Alerts.Update(
-            a => a with { Night = a.Night.With(kind, change(a.Night[kind])) });
+        void Put(Func<AlertRule, AlertRule> change) => model.Alerts.Update(a => a.ChangeNight(kind, change));
         return new SettingsForm(
         [
             new SettingsSection(
@@ -674,7 +677,7 @@ static class NightDetails
                     From = from, Greyed = off, Says = false, Settings = ["alerts.night.kind.repeat"],
                 },
                 new SwitchRow(
-                    L10n.T("Like an alarm"), model.Alerts.Settings.Night[kind].Alarm, on => Put(r => r with { Alarm = on }))
+                    L10n.T("Like an alarm"), shown.Alarm, on => Put(r => r with { Alarm = on }))
                 {
                     Greyed = off, Says = false, Settings = ["alerts.night.kind.alarm"],
                 },

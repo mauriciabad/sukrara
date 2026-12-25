@@ -129,6 +129,17 @@ import Testing
         #expect(AlertSettings.decode(s.encoded()) == s)
     }
 
+    /// #405: what an earlier version stored says nothing about whether the night was set, and that is kept until it is settled.
+    @Test func whetherTheNightWasSetIsReadAsStored() {
+        for (stored, isSet) in [(nil, false), (false, false), (true, true)] as [(Bool?, Bool)] {
+            let json = stored.map { #"{"v":1,"night":{"set":\#($0)}}"# } ?? #"{"v":1,"night":{}}"#
+            let s = AlertSettings.decode(Data(json.utf8))
+            #expect(s.night.set == stored && s.night.isSet == isSet && AlertSettings.decode(s.encoded()) == s)
+        }
+        #expect(AlertSettings.decode(Data(#"{"v":1}"#.utf8)).night.set == nil)
+        #expect(AlertSettings().night.set == false)
+    }
+
     /// #38: the window, also across midnight, and when the rules switch next.
     @Test func nightWindow() throws {
         let utc = try #require(TimeZone(identifier: "UTC"))

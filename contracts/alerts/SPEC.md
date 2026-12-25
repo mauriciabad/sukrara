@@ -255,6 +255,19 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   urgent low can't be turned off; signal loss is shared), G6's Alert Schedule, xDrip+'s per-alert active hours,
   LoopFollow's day / night (night from 22:00 to 06:00), Nightscout's DAY_START 7 / DAY_END 21, Medtronic Guardian
   Connect's day and night high alerts.
+- **The first night** (#405; the owner, 2026-12-25; every case: `first-night.json`, which each app runs; scenarios `night.txt`).
+  Night alerts turned on for the first time start as **a copy of the day's rules at that moment**, stored: from then on the
+  night is its own, and neither the day changed later nor turning it off and on again touches it. Until then the night's page
+  shows the day's rules, which are what it would start with; a first change there copies the day with that change in it. A
+  very low is on at night also when it is off by day, and rings as it does by day. The hours alone (Sensor end sets them too)
+  don't make a night.
+  *A follower in the wearer's night* who never set one here: what stays each device's own (*like an alarm*, no data's rule)
+  is **read from the day here**, for as long as that is so. It is never stored as a copy when the wearer's night comes on: a low
+  set to ring like an alarm the week after would then be a plain notification every night.
+  *An update* from a version that didn't store `night.set` never makes a night quieter. Whoever is in the wearer's night at that
+  moment and has something quieter by day than the standard, which rang there until now, keeps the louder of the two at
+  night (like an alarm if either is; no data on, after the shorter time, repeated the sooner), stored once as a night made here.
+  Everybody else's night was never set.
 - **Showing an alert** (#195; the owner, 2026-11-14: "after some minutes the glucose value is wrong, because it
   always fluctuates … when should the notification be removed? … multiple notifications remove the previous one or
   they stay on?"; scenarios `notifications.txt`). An alert's notification is the episode's, kept true while it is up;
@@ -711,9 +724,10 @@ with its own rules the minutes the rise needs. A very low says *Eat carbs* on bo
 ```
 
 - `night` (#38, §1 "Night alerts"): `on`, `from` / `to` in minutes after local midnight (0–1439; 1320 = 22:00, 420 =
-  07:00), `alerts` = every kind's night rule in the `alerts` shape (the day's defaults until changed; `very_low.on` is
-  always read as on). Mirrored like the day rules (`on`, `from`, `to`, each kind's `on` / threshold / `repeatMin` but no
-  data's); `alarm` and no data's are each device's.
+  07:00), `set` = the night was made on this device, by turning it on or changing one of its alerts (§1 "The first night"; missing =
+  stored by a version that didn't say), `alerts` = every kind's night rule in the `alerts` shape (the standard, and not in use,
+  while the night was never set; `very_low.on` is always read as on). Mirrored like the day rules (`on`, `from`, `to`, each kind's
+  `on` / threshold / `repeatMin` but no data's); `set`, `alarm` and no data's are each device's.
 - `escalation` (#39, §4 "No answer to a very low"; each device's, never mirrored): `on` and `min` (5–30, default 5)
   are the wearer's (tell the followers when nobody answers a very low on this phone, after `min` minutes), `follow` a
   follower's (show those escalations here; default on).
@@ -962,7 +976,8 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `rate` (MiniMed, #289; default `sensor`). A follower (`mirror`) gets the same readings.
 - Settings keys: `trend=…`, `source=…`, `alerts=on|off`, `<kind>=on|off|<threshold>`, `<kind>.repeat=<min>`,
   `carbs.mute|insulin.mute|falling.mute|rising.mute=off|<min>`, `mute.min=<min>`, `relax.min=<min>`, `back.mgdl=<mg/dL>`,
-  `back.min=<min>`, `persist.low=<min>`, `persist.high=<min>`, `persist.margin=<mg/dL>`, `night=on|off`,
+  `back.min=<min>`, `persist.low=<min>`, `persist.high=<min>`, `persist.margin=<mg/dL>`, `night=on|off` (as Settings turns it on:
+  the first time a copy of the day so far, §1 "The first night"),
   `night.from=HH:MM`, `night.to=HH:MM`, `night.<kind>=on|off|<threshold>`, `night.<kind>.repeat=<min>`,
   `escalate=off|<min>` (the wearer's), `follower.escalate=on|off` (the follower's opt-in), `<kind>.alarm=on|off`
   (like an alarm) and `night.<kind>.alarm=on|off` (the same in the night's hours, #385), `rings=<words joined by +>|none` (§2 "Alert sources": `rings=pump+sukrara`).
