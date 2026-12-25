@@ -6087,7 +6087,9 @@ past the other app's event; blocks again if it's still running) or *Help*.
   wearer's phone still accepts a long (Prepare/Execute) write as one frame (`contracts/protocol/ble/default-mtu.json`);
   parts it holds for a device that never sends the Execute Write are dropped 30 s after the last one, like a reassembly
   buffer.
-- Limits: reassembly drops a message idle for 30 s or over 256 KiB, at most 16 open at once (Android and Mac). The
+- Limits: reassembly drops a message idle for 30 s or over 256 KiB, at most 16 open at once (Android and Mac). A message
+  that isn't one of ours, or is nested deeper than 32 levels (ours need 6), is dropped and the link goes on, as is a
+  relay's (Android `WireReader`, one reader for whatever a stranger can send). The
   wearer's phone takes at most 8 follower devices at once (a connection counts only once it writes to the service), checks
   each write before answering (a malformed frame, a long write out of offset order or over 512 bytes, or more than
   256 KiB a minute → error and disconnect;

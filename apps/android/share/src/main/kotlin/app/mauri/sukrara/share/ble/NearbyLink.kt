@@ -105,8 +105,7 @@ class NearbyLink(
         val message = BleMessages.parse(whole) ?: return emptyList()
         return when (message.type) {
             "EVENT" -> {
-                val ev = (message.body as? JsonObject)?.let { SignedEvent.parse(it.toString()) }
-                listOfNotNull(ev?.let { Effect.Event(it) })
+                listOfNotNull(SignedEvent.of(message.body)?.let { Effect.Event(it) })
             }
 
             "INFO" -> {

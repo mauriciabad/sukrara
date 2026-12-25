@@ -10,7 +10,7 @@ import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
-import app.mauri.sukrara.protocol.WireJson
+import app.mauri.sukrara.protocol.WireReader
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.invite.NearbyPairing
 import kotlinx.serialization.json.JsonArray
@@ -131,7 +131,7 @@ object BleMessages {
     /** null for anything that isn't `[type, body]`. */
     fun parse(bytes: ByteArray): Message? =
         runCatching {
-            val arr = WireJson.parseToJsonElement(bytes.decodeToString()) as JsonArray
+            val arr = WireReader.read(bytes.decodeToString()) as JsonArray
             Message((arr[0] as JsonPrimitive).content, arr[1])
         }.getOrNull()
 

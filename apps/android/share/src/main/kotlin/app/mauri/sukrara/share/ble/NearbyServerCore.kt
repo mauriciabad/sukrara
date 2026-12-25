@@ -196,9 +196,7 @@ class NearbyServerCore(
                 }
 
                 "EVENT" -> {
-                    listOfNotNull(
-                        (m.body as? JsonObject)?.let { SignedEvent.parse(it.toString()) }?.let { Effect.Incoming(it, peer) },
-                    )
+                    listOfNotNull(SignedEvent.of(m.body)?.let { Effect.Incoming(it, peer) })
                 }
 
                 else -> {
