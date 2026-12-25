@@ -483,6 +483,10 @@ class RingProofTest {
             }
             assertEquals(By.QUIET, second(low, falling))
             assertEquals(By.SUKRARA, second(falling, low))
+            // both at notification volume, and as severe as each other: the level's goes first all the same
+            val plain = low.copy(alarm = false)
+            assertEquals(By.QUIET, second(plain, falling))
+            assertEquals(By.SUKRARA, second(falling, plain))
             assertEquals(By.SUKRARA, second(low, DueRing("level", AlertKind.VERY_LOW, alarm = true)))
         }
 
@@ -1004,6 +1008,83 @@ class RingProofTest {
             assertEquals("no second sound", listOf(own()), phone.played)
             phone.says(OwnRing.HEARD)
             assertEquals(setOf(low, falling), late.toSet())
+        }
+
+    @Test fun `a line shares the sound of a ring that goes before it, not of any`() =
+        runTest {
+            val proof = proof()
+            launch {
+                delay(200)
+                proof.asked(AlertKind.NO_DATA)
+            }
+            assertEquals(By.ANDROID, proof.ring(pump).by)
+            delay(2_000)
+            proof.line(falling)
+            assertEquals(By.SUKRARA, proof.prove(listOf(falling)).single().by)
+        }
+
+    @Test fun `a vibration does for a line that only vibrates, and for none that has a sound`() =
+        runTest {
+            for (loud in listOf(false, true)) {
+                phone.played.clear()
+                phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds = loud && kind != AlertKind.LOW, usage = 4) }
+                val proof = proof()
+                val first = proof.ring()
+                assertEquals("Android vibrates for it", By.ANDROID, first.by)
+                delay(2_000)
+                proof.line(falling)
+                val rang = proof.prove(listOf(falling)).single()
+                assertEquals("loud $loud", if (loud) By.SUKRARA else By.QUIET, rang.by)
+                assertEquals("loud $loud", listOf(own(AlertKind.FALLING_FAST)).filter { loud }, phone.played)
+            }
+        }
+
+    @Test fun `a line that shares a sound answers for itself alone`() =
+        runTest {
+            val proof = proof()
+            launch {
+                delay(200)
+                proof.asked(AlertKind.LOW)
+            }
+            assertEquals(By.ANDROID, proof.ring().by)
+            delay(3_000)
+            proof.line(falling)
+            proof.expect(pump)
+            assertEquals(listOf(By.QUIET, By.SUKRARA), proof.prove(listOf(falling, pump)).map { it.by })
+            assertEquals(listOf(own(AlertKind.NO_DATA)), phone.played)
+        }
+
+    /** A slow phone: the louder one's sound comes right after the line did, by Sukrara's player or by Android's. */
+    @Test fun `a line never cuts off a louder sound that was on its way`() =
+        runTest {
+            for (android in listOf(false, true)) {
+                phone.stop("the next one")
+                phone.played.clear()
+                phone.comesOut = { false }
+                val proof = proof()
+                assertEquals(By.NOBODY, proof.ring().by)
+                proof.line(falling)
+                delay(1)
+                if (android) assertTrue(proof.asked(AlertKind.LOW)) else phone.says(OwnRing.HEARD)
+                assertEquals("Android's $android", By.QUIET, proof.prove(listOf(falling)).single().by)
+                assertEquals("Android's $android", listOf(own()), phone.played)
+            }
+        }
+
+    /** Its sound is seen up to half a second after it began: an answer in between has stopped it. */
+    @Test fun `an answer right as the louder one sounds leaves the line to ring`() =
+        runTest {
+            val proof = proof()
+            launch {
+                delay(210)
+                proof.asked(AlertKind.LOW)
+                delay(10)
+                proof.stop(low.slot)
+            }
+            assertEquals(By.ANDROID, proof.ring().by)
+            delay(2_000)
+            proof.line(falling)
+            assertEquals(By.SUKRARA, proof.prove(listOf(falling)).single().by)
         }
 
     @Test fun `a test alert's sound is none of a real alert's`() =
