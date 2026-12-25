@@ -65,7 +65,7 @@ struct SourceView: View {
                 NavigationLink(value: SourcePage.following) { Text("Following") }
             }
             if let account {
-                LabeledContent(kind == .nightscout ? "Site" : "Account") {
+                LabeledContent(kind == .nightscout ? "Address" : "Account") {
                     Text(verbatim: account.login).textSelection(.enabled)
                 }
                 if account.people.count > 1 || account.state == .trouble(.personGone) {

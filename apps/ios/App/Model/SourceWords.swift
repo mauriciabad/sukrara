@@ -73,7 +73,7 @@ nonisolated extension Words {
             String(localized: "Open the Dexcom app: its phone may be off, offline or away from the sensor.")
         case (.silent, _): String(localized: "Check the app that uploads to it.")
         case (.unreachable, _), (.busy, _): String(localized: "Sukrara tries again by itself.")
-        case (.signedOut, .nightscout): String(localized: "The site doesn't take the token any more.")
+        case (.signedOut, .nightscout): String(localized: "Nightscout doesn't take the saved token any more.")
         case (.signedOut, _): String(localized: "It doesn't take the saved password any more.")
         case (.terms, _):
             String(localized: "Open the LibreLinkUp app, sign in and accept them. Sukrara never does it for you.")
@@ -115,7 +115,7 @@ nonisolated extension Words {
                     ? what + " "
                         + String(localized: "More wrong tries lock the account for a while, in the Dexcom app too.")
                     : what
-            case .nightscout: return String(localized: "The site doesn't take this token or API secret.")
+            case .nightscout: return String(localized: "Nightscout doesn't take this token or API secret.")
             default: return String(localized: "The email or the password isn't right.")
             }
         case .terms: return line(.terms, kind)

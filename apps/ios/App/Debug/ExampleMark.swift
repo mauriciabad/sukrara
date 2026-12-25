@@ -9,7 +9,10 @@
     /// lives in a window of its own above the app's: over every page, sheet, menu and alert, and in the app switcher's
     /// picture. It fills the status bar's place, where no page has anything. Nothing takes it away.
     struct ExampleMark: ViewModifier {
-        func body(content: Content) -> some View { content.background { ExampleWindowInstaller() } }
+        /// Whether the glucose is made up.
+        let isShown: Bool
+
+        func body(content: Content) -> some View { content.background { if isShown { ExampleWindowInstaller() } } }
     }
 
     private struct ExampleStrip: View {

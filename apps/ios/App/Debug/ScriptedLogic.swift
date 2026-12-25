@@ -193,6 +193,7 @@
         }
 
         /// Refused, notifications are on when the app comes back: as if the person had turned them on in Settings.
+        var isSetUp: Bool { state.setUp }
         func facts() async -> PhoneFacts {
             if asked.addingTimeInterval(2) < .now { state.notifications = .allowed }
             return state

@@ -170,6 +170,163 @@ import Testing
         await desk.end()
     }
 
+    // MARK: Dexcom Share
+
+    @Test func dexcomShareFromAWrongPasswordToSignedOut() async throws {
+        let servers = MadeUpServers()
+        try await servers.start(.dexcomShare)
+        try await servers.set(.dexcomShare, "lockafter=3")
+        var told = Told()
+        var desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        func signIn(_ region: DexcomShare.Region = .ous, _ password: String = "right") async -> Result<SignedIn, SignInTrouble> {
+            await desk.signIn(.dexcomShare(region: region, name: "alex", password: password))
+        }
+
+        // Dexcom says the same for a wrong password and another country; the next wrong one may lock the account
+        guard case .failure(.refused) = await signIn(.ous, "wrong"), case .failure(.refused) = await signIn(.us) else {
+            Issue.record("a wrong password or country signs nobody in")
+            return
+        }
+        _ = await signIn(.ous, "wrong")
+        guard case .failure(.locked(let until)) = await signIn() else {
+            Issue.record("the account is locked, the right password too")
+            return
+        }
+        #expect(until > .now)
+        #expect(told.accounts[.dexcomShare] == nil && told.source.kind == nil)
+
+        try await servers.set(.dexcomShare, "login=ok")
+        // the wait for the lock is Dexcom's, kept by the shared source as well
+        await desk.end()
+        try? FileManager.default.removeItem(at: servers.home)
+        (told, desk) = (Told(), servers.desk())
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        #expect(await signIn() == .success(.ready))
+        #expect(await said(desk.choose(.yours, .dexcomShare)) == .yes)
+        #expect(await told.until { $0.readings.count > 200 && $0.why.state == .live })
+        #expect(Date.now.timeIntervalSince(told.newest!) < 400)
+        #expect(told.source == SourceFacts(person: .yours, kind: .dexcomShare))
+
+        // opened again: nobody signs in
+        let history = told.history
+        await desk.end()
+        (told, desk) = (Told(), servers.desk())
+        desk.begin(told)
+        #expect(await told.until { !$0.readings.isEmpty && $0.accounts[.dexcomShare]?.state == .works })
+        #expect(told.histories == [history] && told.accounts[.dexcomShare]?.login == "alex")
+
+        #expect(await said(desk.signOut(.dexcomShare)) == .yes)
+        #expect(told.source == SourceFacts() && told.history == nil && told.accounts[.dexcomShare] == nil)
+        #expect(told.accounts.kept.map(\.id) == [history])
+        #expect(try servers.secrets.read(account: MacSettings.dexcomShareSecretAccount) == nil)
+        await desk.end()
+    }
+
+    @Test func dexcomShareSilentAndBack() async throws {
+        let servers = MadeUpServers()
+        try await servers.start(.dexcomShare)
+        // the Dexcom app stopped sending 40 minutes ago
+        try await servers.set(.dexcomShare, "lag=2400")
+        let told = Told()
+        let desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        _ = await desk.signIn(.dexcomShare(region: .ous, name: "alex", password: "right"))
+        _ = await desk.choose(.yours, .dexcomShare)
+        #expect(await told.until { $0.why.state == .account(.silent(never: false)) })
+        #expect(told.accounts[.dexcomShare]?.state == .trouble(.silent(never: false)))
+
+        try await servers.set(.dexcomShare, "lag=30")
+        desk.retry(.dexcomShare)
+        #expect(await told.until { $0.why.state == .live && $0.accounts[.dexcomShare]?.state == .works })
+        // the 40 minutes too
+        #expect(told.readings.keys.filter { Date.now.timeIntervalSince($0) < 2400 }.count >= 7)
+        await desk.end()
+    }
+
+    // MARK: Nightscout
+
+    @Test func nightscoutFromAWrongAddressToAnotherSite() async throws {
+        let servers = MadeUpServers()
+        try await servers.start(.nightscout)
+        let site = "http://127.0.0.1:\(servers.port(.nightscout))"
+        var told = Told()
+        var desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        func signIn(_ address: String, _ token: String = "") async -> Result<SignedIn, SignInTrouble> {
+            await desk.signIn(.nightscout(address: address, token: token))
+        }
+        #expect(await signIn("") == .failure(.notAnAddress))
+        #expect(await signIn("http://ns.example.org", "sukrara-0123456789abcdef") == .failure(.notSecure))
+        #expect(await signIn(site, "nobody-0123456789abcdef") == .failure(.refused(again: false)))
+        #expect(await signIn(site, "not the secret") == .failure(.refused(again: false)))
+        try await servers.set(.nightscout, "open=0")
+        #expect(await signIn(site) == .failure(.refused(again: false)))
+        try await servers.set(.nightscout, "open=1&read=notfound")
+        #expect(await signIn(site) == .failure(.notNightscout))
+        try await servers.set(.nightscout, "read=ok")
+        #expect(told.accounts[.nightscout] == nil && told.source.kind == nil)
+
+        // the glucose, the log, the pump and the sensor
+        #expect(await signIn(site, "sukrara-0123456789abcdef") == .success(.ready))
+        #expect(await said(desk.choose(.yours, .nightscout)) == .yes)
+        #expect(await told.until { $0.readings.count > 200 && $0.pump?.status?.iob != nil && $0.log.entries.count == 2 })
+        #expect(told.why.state == .live && told.sensor?.renew == .itsApp)
+        #expect(Set(told.log.entries.map(\.k)) == [.rapid, .carbs])
+        // what the site has is changed there
+        #expect(Set(told.log.locks.values) == [.nightscout])
+
+        // a treatment from here goes up, and away again
+        var entry = treatment(20)
+        #expect(await said(desk.log([entry])) == .yes)
+        #expect(await told.until { $0.log.entries.contains { $0.id == entry.id } && $0.log.locks[entry.id] == nil })
+        func sent() async throws -> [Double] {
+            for _ in 0..<100 {
+                let log = try await servers.set(.nightscout, "")["log"] as? [[String: Any]] ?? []
+                let grams = log.compactMap { $0["carbs"] as? Double }.sorted()
+                if grams.count == (entry.del ? 1 : 2) { return grams }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            return []
+        }
+        #expect(try await sent() == [20, 45])
+        entry.del = true
+        entry.u += 1000
+        #expect(await said(desk.log([entry])) == .yes)
+        #expect(try await sent() == [45])
+
+        // opened again
+        let mine = told.history
+        await desk.end()
+        (told, desk) = (Told(), servers.desk())
+        desk.begin(told)
+        #expect(await told.until { !$0.readings.isEmpty && $0.pump?.status?.iob != nil && $0.log.entries.count == 2 })
+        #expect(told.histories == [mine])
+
+        // the token is taken away: said, with what helps
+        try await servers.set(.nightscout, "read=refused")
+        desk.retry(.nightscout)
+        #expect(await told.until { $0.accounts[.nightscout]?.state == .trouble(.signedOut) })
+        #expect(told.why.state == .account(.signedOut))
+        try await servers.set(.nightscout, "read=ok")
+
+        // another person's site: nothing of the one before
+        #expect(await signIn("\(site)/other", "reader-0123456789abcdef") == .success(.ready))
+        #expect(await said(desk.choose(.theirs, .nightscout)) == .yes)
+        #expect(await told.until { $0.history != mine && !$0.readings.isEmpty && $0.log.entries.count == 2 })
+        #expect(told.log.entries.first { $0.k == .carbs }?.a == 30)
+        #expect(told.accounts.kept.map(\.id) == [mine])
+
+        #expect(await said(desk.signOut(.nightscout)) == .yes)
+        #expect(told.source == SourceFacts() && told.history == nil && told.pump == nil)
+        #expect(try servers.secrets.read(account: MacSettings.nightscoutSecretAccount) == nil)
+        await desk.end()
+    }
+
     // MARK: The change from one source to the next
 
     @Test func theOneInUseGoesOnUntilTheNewOneGivesGlucose() async throws {
@@ -317,6 +474,36 @@ import Testing
         #expect(await told.until { _ in told.link.path == .internet })
         try await servers.set(.wearer, "value=62")
         #expect(await told.until { $0.readings.values.contains(62) })
+        await desk.end()
+    }
+
+    /// Their phone had no internet for two hours and this iPhone slept: a short wake in the background brings all of it.
+    @Test func whatWasMissedAsleepIsFilledInByOneWake() async throws {
+        let (servers, invite) = try await shared(["--ask"])
+        try await servers.set(.wearer, "stopped=120")
+        let told = Told()
+        let desk = servers.desk()
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        _ = await desk.join(try desk.lookUp(invite: invite).get(), whose: .theirs, as: "Mum")
+        for _ in 0..<100 {
+            if !((try await servers.set(.wearer, "")["followers"] as? [String: Any]) ?? [:]).isEmpty { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try await servers.set(.wearer, "answer=allow")
+        #expect(await told.until { $0.readings.count > 100 })
+        #expect(Date.now.timeIntervalSince(told.newest!) > 7000)
+
+        await desk.rest()
+        try await servers.set(.wearer, "stopped=0")
+        try await Task.sleep(for: .seconds(1))
+        #expect(Date.now.timeIntervalSince(told.newest!) > 7000)
+        await desk.refresh(within: 20)
+        // all of it is there when iOS stops the app again
+        let missed = told.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.sorted()
+        #expect(missed.count >= 118)
+        #expect(zip(missed, missed.dropFirst()).allSatisfy { $1.timeIntervalSince($0) <= 120 })
+        #expect(told.why.state == .live)
         await desk.end()
     }
 

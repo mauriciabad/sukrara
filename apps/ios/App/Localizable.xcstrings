@@ -3859,7 +3859,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara ha dejado de vigilar"
+            "value" : "Sukrara ha dejado de monitorizar"
           }
         }
       }
@@ -3879,7 +3879,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay lecturas de glucosa ni avisos hasta que vuelva."
+            "value" : "No hay lecturas de glucosa ni alertas hasta que vuelva."
           }
         }
       }
@@ -4060,6 +4060,1239 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloquea el iPhone y espera. Suena también en silencio."
+          }
+        }
+      }
+    },
+    "Sent only to LibreView, and kept on this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se envían a LibreView, y se guardan en este móvil."
+          }
+        }
+      }
+    },
+    "A site of your own, about 2 min late" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un sitio propio, unos 2 min tarde"
+          }
+        }
+      }
+    },
+    "Use this account?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar esta cuenta?"
+          }
+        }
+      }
+    },
+    "Whose glucose?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿La glucosa de quién?"
+          }
+        }
+      }
+    },
+    "These people share with the account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas personas comparten con la cuenta."
+          }
+        }
+      }
+    },
+    "This account has no glucose yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta aún no tiene glucosa"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Their glucose goes on here until %@ gives glucose. To follow them again you need a new invite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su glucosa sigue aquí hasta que %@ dé glucosa. Para volver a seguirle necesitas otra invitación."
+          }
+        }
+      }
+    },
+    "Another Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra cuenta"
+          }
+        }
+      }
+    },
+    "Use This Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar esta cuenta"
+          }
+        }
+      }
+    },
+    "Connect your Nightscout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tu Nightscout"
+          }
+        }
+      }
+    },
+    "Connect their Nightscout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta su Nightscout"
+          }
+        }
+      }
+    },
+    "Sign in to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en %@"
+          }
+        }
+      }
+    },
+    "Use the LibreLinkUp account the Libre app shares your glucose with. To share with yourself: in the Libre app, Menu › Connected apps › LibreLinkUp, invite your own email, then accept the invite in LibreLinkUp once." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa la cuenta de LibreLinkUp con la que la app Libre comparte tu glucosa. Para compartirla contigo: en la app Libre, Menú › Aplicaciones conectadas › LibreLinkUp, invita a tu propio correo y acepta la invitación una vez en LibreLinkUp."
+          }
+        }
+      }
+    },
+    "With the account of the Dexcom app. Share must be on there, with at least one follower." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la cuenta de la app Dexcom. Share debe estar activado allí, con al menos un seguidor."
+          }
+        }
+      }
+    },
+    "Use your LibreLinkUp account: the one their Libre app invited." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tu cuenta de LibreLinkUp: la que invitó su app Libre."
+          }
+        }
+      }
+    },
+    "With the account of their Dexcom app, not a follower's. Share must be on there, with at least one follower." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la cuenta de su app Dexcom, no la de un seguidor. Share debe estar activado allí, con al menos un seguidor."
+          }
+        }
+      }
+    },
+    "The address of your Nightscout site, and a token if it needs one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección de tu sitio de Nightscout, y un token si lo necesita."
+          }
+        }
+      }
+    },
+    "The address of their Nightscout site, and a token if it needs one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección de su sitio de Nightscout, y un token si lo necesita."
+          }
+        }
+      }
+    },
+    "Country" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "País"
+          }
+        }
+      }
+    },
+    "Token or API Secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token o secreto de la API"
+          }
+        }
+      }
+    },
+    "Username, Email or Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuario, correo o teléfono"
+          }
+        }
+      }
+    },
+    "Address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección"
+          }
+        }
+      }
+    },
+    "Leave the token empty if anyone can see its glucose without one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja el token vacío si cualquiera puede ver su glucosa sin él."
+          }
+        }
+      }
+    },
+    "Sent only to %@, and kept on this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se envían a %@, y se guardan en este móvil."
+          }
+        }
+      }
+    },
+    "Type the address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la dirección"
+          }
+        }
+      }
+    },
+    "Type the username and the password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el usuario y la contraseña"
+          }
+        }
+      }
+    },
+    "Use It Anyway" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarla igualmente"
+          }
+        }
+      }
+    },
+    "While the iPhone is locked or shows another app, iOS lets Sukrara ask only now and then, about every 20 minutes or more. Alerts can come late: keep your other alarm on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el iPhone bloqueado o en otra app, iOS solo deja que Sukrara pregunte de vez en cuando, cada 20 minutos o más. Las alertas pueden llegar tarde: deja activada tu otra alarma."
+          }
+        }
+      }
+    },
+    "Without Sukrara on Their Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin Sukrara en su móvil"
+          }
+        }
+      }
+    },
+    "Following stopped on this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone ha dejado de seguir"
+          }
+        }
+      }
+    },
+    "The person you follow has a newer Sukrara. Readings come again once this one is updated." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona a la que sigues tiene una Sukrara más nueva. Las lecturas vuelven cuando actualices esta."
+          }
+        }
+      }
+    },
+    "Their Sukrara is older than this one. Readings come again once they update it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su Sukrara es más antigua que esta. Las lecturas vuelven cuando la actualice."
+          }
+        }
+      }
+    },
+    "Open Source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Fuente"
+          }
+        }
+      }
+    },
+    "They come back by themselves." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelven solas."
+          }
+        }
+      }
+    },
+    "Someone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien"
+          }
+        }
+      }
+    },
+    "Choose Source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir fuente"
+          }
+        }
+      }
+    },
+    "Change Source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de fuente"
+          }
+        }
+      }
+    },
+    "The one in use goes on, with its alerts, until the new one gives glucose." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La que usas sigue, con sus alertas, hasta que la nueva dé glucosa."
+          }
+        }
+      }
+    },
+    "The token can only read: what you log stays on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El token solo puede leer: lo que registras se queda en este iPhone."
+          }
+        }
+      }
+    },
+    "Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta"
+          }
+        }
+      }
+    },
+    "Whose Glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quién es la glucosa"
+          }
+        }
+      }
+    },
+    "Not chosen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin elegir"
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a iniciar sesión"
+          }
+        }
+      }
+    },
+    "Code, if They Ask" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código, si te lo pide"
+          }
+        }
+      }
+    },
+    "Scan Your Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear tu sensor"
+          }
+        }
+      }
+    },
+    "Don't Change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cambiar"
+          }
+        }
+      }
+    },
+    "They didn't allow this phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ha dado acceso a este móvil"
+          }
+        }
+      }
+    },
+    "No sensor paired yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay ningún sensor emparejado"
+          }
+        }
+      }
+    },
+    "Waiting for its first reading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando su primera lectura"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        }
+      }
+    },
+    "%@ goes on until this one gives glucose." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sigue hasta que esta dé glucosa."
+          }
+        }
+      }
+    },
+    "Delete these readings?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar estas lecturas?"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta el %@"
+          }
+        }
+      }
+    },
+    "Its readings and treatments go from this iPhone. This can't be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus lecturas y tratamientos se eliminan de este iPhone. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Also Kept on This iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También guardado en este iPhone"
+          }
+        }
+      }
+    },
+    "From before. They show again when you read the same person here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De antes. Se muestran de nuevo cuando leas aquí a la misma persona."
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar"
+          }
+        }
+      }
+    },
+    "Sign Out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión"
+          }
+        }
+      }
+    },
+    "Stop reading %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dejar de leer %@?"
+          }
+        }
+      }
+    },
+    "Glucose and alerts stop here until you choose another source. The readings stay on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa y las alertas dejan de llegar aquí hasta que elijas otra fuente. Las lecturas se quedan en este iPhone."
+          }
+        }
+      }
+    },
+    "%@'s Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara de %@"
+          }
+        }
+      }
+    },
+    "Show %@'s glucose?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Mostrar la glucosa de %@?"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar"
+          }
+        }
+      }
+    },
+    "Readings, treatments and alerts are theirs from then on. The ones from before are kept apart." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde entonces, las lecturas, los tratamientos y las alertas son los suyos. Lo de antes se guarda aparte."
+          }
+        }
+      }
+    },
+    "The people who share with this account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las personas que comparten con esta cuenta."
+          }
+        }
+      }
+    },
+    "Your Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sensor"
+          }
+        }
+      }
+    },
+    "Not used now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se usa ahora"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Works" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona"
+          }
+        }
+      }
+    },
+    "Late" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con retraso"
+          }
+        }
+      }
+    },
+    "last reading just now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "última lectura ahora mismo"
+          }
+        }
+      }
+    },
+    "last reading %@ ago" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "última lectura hace %@"
+          }
+        }
+      }
+    },
+    "%@ has no glucose yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aún no tiene glucosa"
+          }
+        }
+      }
+    },
+    "Nothing new from %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo de %@"
+          }
+        }
+      }
+    },
+    "No answer from %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no responde"
+          }
+        }
+      }
+    },
+    "Sign in to %@ again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a iniciar sesión en %@"
+          }
+        }
+      }
+    },
+    "%@ asks to wait" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pide esperar"
+          }
+        }
+      }
+    },
+    "LibreLinkUp has new terms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreLinkUp tiene condiciones nuevas"
+          }
+        }
+      }
+    },
+    "Nobody shares with this account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie comparte con esta cuenta"
+          }
+        }
+      }
+    },
+    "They stopped sharing with this account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha dejado de compartir con esta cuenta"
+          }
+        }
+      }
+    },
+    "%@ no longer answers Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no responde a Sukrara"
+          }
+        }
+      }
+    },
+    "This iPhone can't read the account now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede leer la cuenta ahora"
+          }
+        }
+      }
+    },
+    "This iPhone's clock is behind" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj de este iPhone va atrasado"
+          }
+        }
+      }
+    },
+    "The sensor warms up until %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor se calienta hasta las %@"
+          }
+        }
+      }
+    },
+    "The sensor warms up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calentando el sensor"
+          }
+        }
+      }
+    },
+    "LibreView maintenance until %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenimiento de LibreView hasta las %@"
+          }
+        }
+      }
+    },
+    "The Libre app sends it once its sensor runs." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app Libre la envía cuando su sensor funciona."
+          }
+        }
+      }
+    },
+    "Open the Libre app: it may have stopped uploading." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la app Libre: puede que haya dejado de subir."
+          }
+        }
+      }
+    },
+    "In the Dexcom app, check that Share is on and has a follower." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la app Dexcom, comprueba que Share esté activado y tenga un seguidor."
+          }
+        }
+      }
+    },
+    "Open the Dexcom app: its phone may be off, offline or away from the sensor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la app Dexcom: puede que su móvil esté apagado, sin conexión o lejos del sensor."
+          }
+        }
+      }
+    },
+    "Check the app that uploads to it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa la app que le sube los datos."
+          }
+        }
+      }
+    },
+    "Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lo reintenta sola."
+          }
+        }
+      }
+    },
+    "Nightscout doesn't take the saved token any more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nightscout ya no acepta el token guardado."
+          }
+        }
+      }
+    },
+    "It doesn't take the saved password any more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no acepta la contraseña guardada."
+          }
+        }
+      }
+    },
+    "Open the LibreLinkUp app, sign in and accept them. Sukrara never does it for you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la app LibreLinkUp, inicia sesión y acéptalas. Sukrara nunca lo hace por ti."
+          }
+        }
+      }
+    },
+    "In the Libre app: Menu › Connected apps › LibreLinkUp, invite the email of this account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la app Libre: Menú › Aplicaciones conectadas › LibreLinkUp, invita al correo de esta cuenta."
+          }
+        }
+      }
+    },
+    "Choose whose glucose to read now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de quién leer la glucosa ahora."
+          }
+        }
+      }
+    },
+    "They changed it. An update of Sukrara may bring it back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo han cambiado. Una actualización de Sukrara puede devolverlo."
+          }
+        }
+      }
+    },
+    "Sukrara tries again by itself once the iPhone is unlocked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lo reintenta sola cuando desbloquees el iPhone."
+          }
+        }
+      }
+    },
+    "Readings come %@ ahead of its time, so Sukrara can't show them. In Settings › General › Date & Time, turn on Set Automatically." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas llegan %@ por delante de su hora y Sukrara no puede mostrarlas. En Ajustes › General › Fecha y hora, activa Ajuste automático."
+          }
+        }
+      }
+    },
+    "No Nightscout Found" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado Nightscout"
+          }
+        }
+      }
+    },
+    "The Address Isn't Secure" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección no es segura"
+          }
+        }
+      }
+    },
+    "Nobody Shares With It Yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún nadie comparte con ella"
+          }
+        }
+      }
+    },
+    "LibreLinkUp Has New Terms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreLinkUp tiene condiciones nuevas"
+          }
+        }
+      }
+    },
+    "Dexcom doesn't say what is wrong: check the country, the username and the password. Some accounts only take the username, not the email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom no dice qué está mal: comprueba el país, el usuario y la contraseña. Algunas cuentas solo aceptan el usuario, no el correo."
+          }
+        }
+      }
+    },
+    "More wrong tries lock the account for a while, in the Dexcom app too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más intentos fallidos bloquean la cuenta un rato, también en la app Dexcom."
+          }
+        }
+      }
+    },
+    "Nightscout doesn't take this token or API secret." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nightscout no acepta este token o secreto de la API."
+          }
+        }
+      }
+    },
+    "%@ asks to wait after too many tries. Try again in a few minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos: %@ pide esperar. Vuelve a intentarlo en unos minutos."
+          }
+        }
+      }
+    },
+    "Dexcom locked the account after too many wrong tries, in the Dexcom app too. Try again after %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom ha bloqueado la cuenta tras demasiados intentos fallidos, también en la app Dexcom. Vuelve a intentarlo después de las %@."
+          }
+        }
+      }
+    },
+    "No answer from %@. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no responde. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "This isn't a web address." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es una dirección web."
+          }
+        }
+      }
+    },
+    "Only addresses with https:// work: the token would travel unprotected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo funcionan las direcciones con https://. Sin él, el token viajaría sin protección."
+          }
+        }
+      }
+    },
+    "There is no Nightscout at this address." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún Nightscout en esta dirección."
+          }
+        }
+      }
+    },
+    "This iPhone couldn't keep it. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no ha podido guardarlo. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "United States" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estados Unidos"
+          }
+        }
+      }
+    },
+    "Japan" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japón"
+          }
+        }
+      }
+    },
+    "Another Country" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro país"
+          }
+        }
+      }
+    },
+    "Someone without a name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien sin nombre"
+          }
+        }
+      }
+    },
+    "0" : {
+      "shouldTranslate" : false
+    },
+    "Update Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza Sukrara"
+          }
+        }
+      }
+    },
+    "Update Sukrara on your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza Sukrara en tu otro móvil"
+          }
+        }
+      }
+    },
+    "%@ needs to update Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene que actualizar Sukrara"
+          }
+        }
+      }
+    },
+    "Still Signed In" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sesión sigue iniciada"
           }
         }
       }

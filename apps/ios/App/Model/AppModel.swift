@@ -274,6 +274,14 @@ final class AppModel {
 
     /// iOS never tells when a permission changes: asked at the start and each time the app comes to the front.
     func readPhone() async {
+        // seen once, just after iOS had started: it never answered. The glucose doesn't wait for that
+        let late = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, let self, !knowsPhone else { return }
+            phone.setUp = device.isSetUp
+            knowsPhone = true
+        }
+        defer { late.cancel() }
         phone = await device.facts()
         knowsPhone = true
     }

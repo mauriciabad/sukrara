@@ -13,6 +13,8 @@ final class ThisPhone: NSObject, Phone {
     private var radio: CBCentralManager?
     private var asked: CheckedContinuation<Void, Never>?
 
+    var isSetUp: Bool { UserDefaults.standard.bool(forKey: Self.setUpKey) }
+
     func facts() async -> PhoneFacts {
         let settings = await atMost(3) { await UNUserNotificationCenter.current().notificationSettings() } ?? last
         last = settings
@@ -20,7 +22,7 @@ final class ThisPhone: NSObject, Phone {
         facts.notifications =
             switch settings?.authorizationStatus {
             // no answer from iOS: whoever finished the first start was asked, and the next look says more
-            case nil: UserDefaults.standard.bool(forKey: Self.setUpKey) ? .allowed : .notAsked
+            case nil: isSetUp ? .allowed : .notAsked
             case .notDetermined: .notAsked
             case .denied: .denied
             default: .allowed
@@ -37,7 +39,7 @@ final class ThisPhone: NSObject, Phone {
             case .allowedAlways: .allowed
             default: .notAsked
             }
-        facts.setUp = UserDefaults.standard.bool(forKey: Self.setUpKey)
+        facts.setUp = isSetUp
         if let settings, facts.notifications == .allowed {
             facts.sounds = settings.soundSetting != .disabled
             facts.banners = settings.alertSetting != .disabled

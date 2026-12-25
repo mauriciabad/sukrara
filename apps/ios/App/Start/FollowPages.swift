@@ -149,6 +149,7 @@ struct FollowPage: View {
                 case .yours: Text("So you know it in the list on your other phone.")
                 }
             }
+            LateNote()
         }
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
