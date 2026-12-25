@@ -288,12 +288,16 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   After an install over a Sukrara with a Live Activity iOS starts it by itself, without them, to tell it that the activity ended;
   `simctl launch` then only brings that one to the front: the real app without a source, so no Live Activity, and widgets that say
   *Open Sukrara*. Use `simctl launch --terminate-running-process`.
-- **Android's Kotlin on the iPhone** (sharing your own glucose): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
+- **LibreView in a debug build or on a simulator** is only ever a made-up one on this Mac (`LibreViewPlace`): `python3 tools/librelinkup-probe/fake.py`,
+  then `SIMCTL_CHILD_LIBREVIEW_URL=http://127.0.0.1:8766 xcrun simctl launch …`; any password but `wrong` signs in, and `/_fake` shows what
+  went up and how often. Without that address the page is greyed. Its states without a server: `-page libreView -libreview <state>`
+  (`LibreViewScene`).
+- **Android's Kotlin on the iPhone** (sharing your own glucose, sending it to LibreView): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
   JDK 21 (`brew install openjdk@21`; Android Studio's own is found too). **Without one a Debug build goes on without sharing** (a warning,
   the row in Settings greyed) **and a Release build stops**, saying what to install. The first build takes 4 minutes (it fetches Kotlin/Native, 1.8 GB
   in `~/.konan`), one after a change of the Kotlin 40 s, one without any change 7 s.
   `apps/ios/Kotlin` compiles the very files of `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives
-  Swift one small entry (`WearerSharing`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
+  Swift two small entries (`WearerSharing`, `LibreViewSending`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
   `apps/ios/Tests/sharing.sh` links it for this Mac and tries it in the app's hub over `tools/relay`, against the Mac's follower; the job
   `iphone` does the same. By hand: `python3 tools/relay/relay.py --port 7447`, and the app on a simulator with `-example live -relay 7447`.
   **When it doesn't compile after a change in Android** (workflow *Kotlin for Apple*, on Linux): a name of the JDK that is new there gets its place in

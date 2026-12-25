@@ -178,6 +178,12 @@ can mirror, and the name you type. Before you allow the first person, and once n
 sent; the relays then see only your invites, the list of followers and a backup of it, all encrypted, and your IP address.
 The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only.
 
+Test versions can also send your sensor's glucose to LibreView (Settings › Share with Apps › LibreView). It is off until you turn it on
+and sign in. What goes, to Abbott: your LibreView e-mail and password when it signs in; then glucose readings with their times (and so
+your time zone) and trend, the sensor's start and number, a device ID made from your e-mail, and the name and date of birth your
+LibreView account already has. No insulin, carbs or notes. Your e-mail and password are in the iPhone's keychain, for this iPhone only,
+until you tap *Sign Out*; what LibreView has stays in your account there.
+
 ## Sukrara for Garmin
 
 The watch face, the watch app and the data field get what they show only from Sukrara for Android on the phone the

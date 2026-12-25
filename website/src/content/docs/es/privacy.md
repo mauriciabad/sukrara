@@ -186,6 +186,13 @@ te sigue nadie, no se envía nada de eso; los relés ven entonces solo tus invit
 de ella, todo cifrado, y tu dirección IP. Las claves, los seguidores y los enlaces de las invitaciones sin usar están en el
 llavero del iPhone, solo para este iPhone.
 
+Las versiones de prueba también pueden enviar la glucosa de tu sensor a LibreView (Ajustes › Compartir con apps › LibreView). Está
+desactivado hasta que lo activas e inicias sesión. Lo que se envía, a Abbott: tu correo y contraseña de LibreView al iniciar sesión;
+después, las lecturas de glucosa con su hora (y por tanto tu zona horaria) y su tendencia, el inicio y el número del sensor, un
+identificador de dispositivo hecho a partir de tu correo, y el nombre y la fecha de nacimiento que ya tiene tu cuenta de LibreView.
+Ni insulina, ni hidratos, ni notas. Tu correo y tu contraseña están en el llavero del iPhone, solo para este iPhone, hasta que tocas
+*Cerrar sesión*; lo que tiene LibreView se queda en tu cuenta.
+
 ## Sukrara para Garmin
 
 La esfera, la app de reloj y el campo de datos reciben lo que muestran solo de Sukrara para Android en el móvil con el

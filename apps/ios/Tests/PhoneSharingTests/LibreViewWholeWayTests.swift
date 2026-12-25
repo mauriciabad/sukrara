@@ -196,6 +196,26 @@ struct LibreViewWholeWayTests {
         #expect(try await site.state().libreview.uploads["libre3"] == before)
     }
 
+    /// What a person can set is where the schema of the settings says (contracts/settings/settings.json), and is there again after a start.
+    @Test func whereTheSettingsAre() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site)
+        await p.start()
+        #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).isDone)
+        #expect(await p.upload.set(on: true).isDone)
+        #expect(await p.upload.set(minutes: 15).isDone)
+        let schema = try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("settings/settings.json")))
+        let rows = try #require((schema as? [String: Any])?["settings"] as? [[String: Any]])
+        let keys = rows.compactMap { $0["iphone"] as? [String: Any] }.filter { $0["store"] as? String == "sending" }
+            .compactMap { $0["key"] as? String }
+        let file = LiveFiles(paths: SukraraPaths(home: p.world.home)).libreView.appending(path: "sending.json")
+        let kept = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))
+        #expect(Set(kept.keys) == Set(keys) && keys.count == 2)
+        p.world.endAndMakeAgain()
+        await p.start()
+        try await until("its settings") { p.facts.isOn && p.facts.minutes == 15 }
+    }
+
     /// No internet, maintenance, and a LibreView that says no: said in the state, and gone by itself.
     @Test func whatGoesWrong() async throws {
         let site = try await LocalLibreView()
