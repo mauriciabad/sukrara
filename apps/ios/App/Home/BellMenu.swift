@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SukraraAlerts
+import SukraraCore
 import SwiftUI
 
 /// *Mute Alerts*: a menu out of the bell, which shows by itself whether everything is muted.
@@ -9,6 +10,7 @@ struct BellMenu: View {
     let now: Date
     @Environment(AppModel.self) private var model
     @State private var isPicking = false
+    @State private var isAtNight = false
     @State private var problem: Problem?
 
     var body: some View {
@@ -25,6 +27,11 @@ struct BellMenu: View {
             MuteLengths(title: mute == nil ? "Mute Alerts" : "Change Time", isPicking: $isPicking) { mute in
                 Task { problem = await model.muteAll(mute) }
             }
+            if let until = model.alerts.nightUntil, until > now {
+                Section(MuteCopy.nightUntil(until: Clock.time(until))) {
+                    Button("Change Night Alerts", systemImage: "moon") { isAtNight = true }
+                }
+            }
         } label: {
             Label(
                 mute == nil ? "Mute Alerts" : "Alerts Muted", systemImage: mute == nil ? "bell" : "bell.slash.fill"
@@ -34,7 +41,26 @@ struct BellMenu: View {
         .menuOrder(.fixed)
         .tint(mute == nil ? Color.primary : Color.accentColor)
         .sheet(isPresented: $isPicking) { MuteUntilView(mute) }
+        .sheet(isPresented: $isAtNight) { NightSheet(model: model) }
         .problemAlert($problem)
+    }
+}
+
+/// The night's page out of the bell, for whoever sees at night by which levels it alerts.
+private struct NightSheet: View {
+    @State private var draft: AlertsDraft
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: AppModel) { draft = AlertsDraft(model) }
+
+    var body: some View {
+        NavigationStack {
+            NightAlertsView(draft: draft)
+                .alertsPages(draft)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                }
+        }
     }
 }
 

@@ -110,6 +110,8 @@ nonisolated struct AlertFacts: Equatable, Sendable {
     /// The sides that repeat less, with the minutes between.
     var relaxed: [AlertSide: Int] = [:]
     var muteAll: MuteAll?
+    /// The night's rules are in force now, until then; nil = the day's are.
+    var nightUntil: Date?
     /// The wearer's settings apply (*Settings from*).
     var mirroring = false
     var rules = AlertSettings()

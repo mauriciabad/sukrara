@@ -22,11 +22,24 @@ final class IPhoneRings: SystemRings {
     }
 
     func add(_ request: UNNotificationRequest) async -> (any Error)? {
+        Self.note(request)
         do { try await center.add(request) } catch {
             AppLog.alerts.error("notification not taken: \(error.localizedDescription, privacy: .public)")
             return error
         }
         return nil
+    }
+
+    /// Which sound it was given, for a debug build's log.
+    private static func note(_ request: UNNotificationRequest) {
+        #if DEBUG
+            let content = request.content
+            let sound =
+                content.userInfo[Notifier.soundKey] as? String ?? (content.sound == nil ? "silent" : "iOS's own")
+            AppLog.alerts.debug(
+                "given to iOS: \(request.trigger == nil ? "" : "planned ", privacy: .public)notification, \(sound, privacy: .public)"
+            )
+        #endif
     }
 
     func waiting() async -> [UNNotificationRequest] { await center.pendingNotificationRequests() }
@@ -55,6 +68,9 @@ final class IPhoneRings: SystemRings {
         nonisolated(unsafe) let configuration = AlarmManager.AlarmConfiguration<GlucoseAlarm>.alarm(
             schedule: .fixed(alarm.at), attributes: attributes, stopIntent: StopAlarm(id: alarm.id),
             secondaryIntent: OpenFromAlarm(id: alarm.id), sound: alarm.sound.map { .named($0) } ?? .default)
+        #if DEBUG
+            AppLog.alerts.debug("given to iOS: alarm, \(alarm.sound ?? "iOS's own", privacy: .public)")
+        #endif
         do { _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration) } catch {
             AppLog.alerts.error("alarm not taken: \(String(describing: error), privacy: .public)")
             throw error
