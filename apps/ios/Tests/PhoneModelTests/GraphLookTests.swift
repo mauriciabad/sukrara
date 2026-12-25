@@ -1,0 +1,425 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraGraph
+import Testing
+
+@testable import PhoneModel
+
+/// Home's graph under a finger: which reading it is on, how far one can go, what now means.
+struct GraphLookTests {
+    static let now: TimeInterval = 1_790_000_000
+    static let day: TimeInterval = 86_400
+
+    /// A reading a minute from `days` ago until now, its value telling its minute.
+    static func readings(days: Double, until end: TimeInterval = now) -> [GraphReading] {
+        let count = Int(days * 1440)
+        return (0...count).map {
+            GraphReading(t: end - Double(count - $0) * 60, v: Double(80 + $0 % 100), rate: 0, band: 0)
+        }
+    }
+
+    /// Twelve hours on a plot 360 pt wide: 2 min a point.
+    static func reach(_ look: GraphLook, now: TimeInterval = now) -> GraphReach {
+        GraphReach(first: look.first(now: now), now: now, usual: 12 * 3600, left: 20, width: 360)
+    }
+
+    static func look(days: Double = 31, stored: [GraphReading] = [], asked: Asked = Asked()) async -> GraphLook {
+        let look = GraphLook(
+            clock: { now },
+            stored: { _, from, to in
+                asked.spans.append((from.timeIntervalSince1970, to.timeIntervalSince1970))
+                return stored.filter { $0.t >= from.timeIntervalSince1970 && $0.t < to.timeIntervalSince1970 }
+            },
+            oldest: { _ in stored.first.map { Date(timeIntervalSince1970: $0.t) } })
+        look.isCalm = true
+        look.take(readings(days: days), of: "me")
+        await settle()
+        return look
+    }
+
+    final class Asked { var spans: [(from: TimeInterval, to: TimeInterval)] = [] }
+
+    static func settle() async { for _ in 0..<50 { await Task.yield() } }
+
+    // MARK: what is under the finger
+
+    @Test func theFingerReadsTheReadingUnderIt() async throws {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.hold(at: 380, [], GraphConfig(), reach)
+        #expect(look.moment?.t == Self.now)
+        // the middle of the plot is six hours ago
+        look.hold(at: 200, [], GraphConfig(), reach)
+        #expect(look.moment?.t == Self.now - 6 * 3600)
+        #expect(look.moment?.reading?.v == look.held.last { $0.t == Self.now - 6 * 3600 }?.v)
+        // past the plot's sides it stays at their readings
+        look.hold(at: 0, [], GraphConfig(), reach)
+        #expect(look.moment?.t == Self.now - 12 * 3600)
+        look.hold(at: 500, [], GraphConfig(), reach)
+        #expect(look.moment?.t == Self.now)
+        look.letGo()
+        #expect(look.moment == nil && !look.isAway)
+    }
+
+    @Test func aFingerOnYesterdayReadsYesterday() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - Self.day)), reach)
+        look.hold(at: 380, [], GraphConfig(), reach)
+        #expect(look.moment?.t == Self.now - Self.day)
+        #expect(look.isAway)
+    }
+
+    @Test func aTapLeavesTheMomentToBeReadAndTheSameTapTakesItAway() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.tapped(at: 200, [], reach)
+        #expect(look.moment?.t == Self.now - 6 * 3600)
+        #expect(look.isAway)  // *Now* leads out of it
+        look.tapped(at: 100, [], reach)
+        #expect(look.moment?.t == Self.now - 6 * 3600 - 200 * 60)
+        look.tapped(at: 104, [], reach)
+        #expect(look.moment == nil && !look.isAway)
+    }
+
+    @Test func aSwipeTakesAwayWhatWasLeftToRead() async {
+        let look = await Self.look()
+        look.tapped(at: 200, [], Self.reach(look))
+        look.beganToMove()
+        #expect(look.moment == nil)
+    }
+
+    /// One notch every six points: at two minutes a point the finger passes a reading every half point.
+    @Test func aNotchIsFeltEverySixPointsAndAtWhatMatters() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        let steady = (0...720).map {
+            GraphReading(t: Self.now - Double(720 - $0) * 60, v: $0 < 300 ? 100 : 200, rate: 0)
+        }
+        look.take(steady, of: "me")
+        look.hold(at: 370, [], GraphConfig(), reach)
+        let begun = look.felt.count
+        look.hold(at: 367, [], GraphConfig(), reach)
+        #expect(look.felt.count == begun)
+        look.hold(at: 364, [], GraphConfig(), reach)
+        #expect(look.felt.count == begun + 1 && look.felt.kind == .notch(.reading))
+        // the limit lies at minute 300, 170 pt from the left
+        look.hold(at: 172, [], GraphConfig(), reach)
+        look.hold(at: 169, [], GraphConfig(), reach)
+        #expect(look.felt.kind == .notch(.edge))
+        let carbs = GraphMark(t: Self.now - 11 * 3600, k: "carbs", a: 40)
+        look.hold(at: 52, [carbs], GraphConfig(), reach)
+        look.hold(at: 49, [carbs], GraphConfig(), reach)
+        #expect(look.felt.kind == .notch(.treatment))
+    }
+
+    // MARK: how far one can go
+
+    @Test func theScrollViewAndTheChartAgree() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        #expect(abs(reach.length(12 * 3600) - 61 * 360) < 0.001)  // 31 days less the half day shown, in half days
+        for ago in [0, 0.3, 1, 12.25, 30.5] {
+            let end = Self.now - ago * Self.day
+            let offset = reach.offset(ChartScroll(end: end))
+            #expect(abs(reach.window(at: offset, 12 * 3600).end - end) < 0.001)
+        }
+    }
+
+    @Test func pastItsEndsTheChartOnlyGivesWay() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.length(12 * 3600) + 36, reach)
+        #expect(!look.scroll.away)
+        #expect(abs(look.beyond - 4320) < 0.001)
+        look.scrolled(to: -36, reach)
+        #expect(abs((look.scroll.end ?? 0) - (reach.first + 12 * 3600)) < 0.001)
+        #expect(abs(look.beyond + 4320) < 0.001)
+        look.scrolled(to: 0, reach)
+        #expect(look.beyond == 0)
+    }
+
+    @Test func aPinchKeepsTheTimeUnderTheFingers() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 5 * Self.day)), reach)
+        let under = reach.time(at: 140, look.scroll)
+        look.pinched(2, from: 140, to: 140, reach)
+        #expect(look.scroll.span == 21_600)
+        #expect(abs(reach.time(at: 140, look.scroll) - under) < 0.01)
+        look.pinched(1, from: 140, to: 240, reach)
+        #expect(abs(reach.time(at: 240, look.scroll) - under) < 0.01)
+        look.pinched(1000, from: 140, to: 140, reach)
+        #expect(look.scroll.span == ChartView.minSpan)
+        look.pinched(0.00001, from: 140, to: 140, reach)
+        #expect(abs((look.scroll.span ?? 0) - 31 * Self.day) < 1)
+    }
+
+    @Test func twoTapsLookCloserAndTwoMoreLeadBack() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.tappedTwice(at: 200, reach)
+        #expect(look.scroll.span == 10_800)
+        #expect(look.isAway)
+        look.tappedTwice(at: 200, reach)
+        #expect(look.scroll.span == nil)
+    }
+
+    // MARK: what is read from the store, and when
+
+    @Test func farDaysAreReadOnlyOnceSomebodyLooksThere() async {
+        let all = Self.readings(days: 90)
+        let asked = Asked()
+        let look = await Self.look(stored: all, asked: asked)
+        var reach = Self.reach(look)
+        #expect(asked.spans.isEmpty)
+        #expect(abs(reach.first - (Self.now - 90 * Self.day)) < 1)  // the store said so
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 10 * Self.day)), reach)
+        await Self.settle()
+        #expect(asked.spans.isEmpty)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 30 * Self.day)), reach)
+        await Self.settle()
+        #expect(asked.spans.count == 1)
+        #expect(look.older.first?.t == Self.now - 38 * Self.day)
+        // whole and in order, without the same reading twice
+        #expect(look.older.last.map { $0.t + 60 } == look.held.first?.t)
+        look.scrolled(to: 0, reach)
+        await Self.settle()
+        reach = Self.reach(look)
+        #expect(look.older.count + look.held.count == all.count)
+        look.hold(at: 20, [], GraphConfig(), reach)
+        #expect(look.moment?.reading?.t == all.first?.t)
+    }
+
+    /// The hub lets go of its oldest minute each minute: a hole would open between the two parts.
+    @Test func noMinuteIsLostWhereTheTwoPartsMeet() async {
+        let all = Self.readings(days: 60)
+        let look = await Self.look(stored: all)
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 31 * Self.day)), reach)
+        await Self.settle()
+        let next = Self.readings(days: 31, until: Self.now + 300)
+        look.take(next, of: "me")
+        let times = (look.older + look.held).map(\.t)
+        #expect(zip(times, times.dropFirst()).allSatisfy { $1 - $0 == 60 })
+    }
+
+    @Test func nothingOfAnotherPersonStays() async {
+        let look = await Self.look(stored: Self.readings(days: 60))
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 31 * Self.day)), reach)
+        await Self.settle()
+        #expect(!look.older.isEmpty)
+        look.take([GraphReading(t: Self.now, v: 100)], of: "somebody else")
+        #expect(look.older.isEmpty && look.held.count == 1)
+        #expect(!look.isAway && look.moment == nil)
+    }
+
+    @Test func anAnswerThatComesAfterAnotherPersonIsNotTheirs() async {
+        var waiting: CheckedContinuation<Void, Never>?
+        let theirs = Self.readings(days: 60)
+        let look = GraphLook(
+            clock: { Self.now },
+            stored: { _, _, _ in
+                await withCheckedContinuation { waiting = $0 }
+                return theirs
+            },
+            oldest: { $0 == "me" ? Date(timeIntervalSince1970: theirs[0].t) : nil })
+        look.take(Self.readings(days: 31), of: "me")
+        await Self.settle()
+        let reach = Self.reach(look)
+        look.scrolled(to: 0, reach)
+        await Self.settle()
+        look.take(Self.readings(days: 1), of: "somebody else")
+        waiting?.resume()
+        await Self.settle()
+        #expect(look.older.isEmpty)
+        #expect(look.first(now: Self.now) == Self.now - Self.day)
+    }
+
+    // MARK: what now means
+
+    @Test func theWindowStaysOnItsHoursWhileNewReadingsCome() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - Self.day)), reach)
+        let end = look.scroll.end
+        look.take(Self.readings(days: 31, until: Self.now + 600), of: "me")
+        #expect(look.scroll.end == end)
+        // the scroll view is put where that window is now
+        let later = Self.reach(look, now: Self.now + 600)
+        #expect(abs(later.window(at: later.offset(look.scroll), 12 * 3600).end - Self.now + Self.day) < 0.001)
+    }
+
+    @Test func atNowItGoesOnWithNow() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.length(12 * 3600) - 0.3, reach)
+        #expect(look.scroll.end == nil && !look.isAway)
+        look.scrolled(to: reach.length(12 * 3600) - 40, reach)
+        #expect(look.isAway)
+        look.back(reach)
+        #expect(!look.isAway && look.scroll == ChartScroll())
+    }
+
+    @Test func leftForAMinuteItOpensAtNow() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        let left = Date(timeIntervalSince1970: Self.now)
+        look.scrolled(to: 0, reach)
+        look.left(at: left)
+        look.cameBack(at: left.addingTimeInterval(30))
+        #expect(look.isAway)
+        look.left(at: left)
+        look.cameBack(at: left.addingTimeInterval(61))
+        #expect(!look.isAway)
+    }
+
+    @Test func whatIsLoggedIsSeenWhicheverDayWasLookedAt() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - Self.day)), reach)
+        look.show(Self.now - Self.day - 3600, reach)  // its mark is there already
+        #expect(look.scroll.end == Self.now - Self.day)
+        look.show(Self.now - 3 * Self.day, reach)
+        #expect(look.scroll.end == Self.now - 3 * Self.day + 6 * 3600)
+        look.show(Self.now, reach)
+        #expect(!look.isAway)
+    }
+
+    /// Three o'clock last Tuesday, in two taps: the day chosen is shown whole, and today is what it opens with.
+    @Test func aDayChosenInTheCalendarIsSeenWhole() async throws {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Madrid"))
+        let day = try #require(calendar.date(byAdding: .day, value: -4, to: Date(timeIntervalSince1970: Self.now)))
+        let whole = try #require(calendar.dateInterval(of: .day, for: day))
+        look.show(day: day, reach, calendar: calendar)
+        #expect(look.scroll.end == whole.end.timeIntervalSince1970 && look.scroll.span == Self.day)
+        #expect(calendar.isDate(look.day(reach), inSameDayAs: day))  // the calendar opens on it again
+        // the first day is there only in part: it isn't left of where the readings begin
+        look.show(day: Date(timeIntervalSince1970: reach.first), reach, calendar: calendar)
+        #expect(look.scroll.end == max(reach.first + Self.day, look.scroll.end ?? 0))
+        #expect(reach.offset(look.scroll) >= 0)
+        look.show(day: Date(timeIntervalSince1970: Self.now), reach, calendar: calendar)
+        #expect(!look.isAway)
+    }
+
+    /// The day the clocks change has 23 or 25 hours.
+    @Test func aDayOfAnotherLengthIsWholeToo() async throws {
+        let look = await Self.look(days: 60)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Madrid"))
+        // Self.now is in September 2026: the clocks went back on 25 October
+        let now = Self.now + 40 * Self.day
+        look.take(Self.readings(days: 60, until: now), of: "me")
+        let back = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 12)))
+        look.show(day: back, Self.reach(look, now: now), calendar: calendar)
+        #expect(look.scroll.span == 25 * 3600)
+    }
+
+    /// After hours without a reading the chart is there and empty: one tap leads to what was before.
+    @Test func anEmptyChartLeadsToTheReadingsBefore() async {
+        let look = await Self.look()
+        #expect(look.earlier(Self.reach(look)) == nil)
+        look.take(Self.readings(days: 20, until: Self.now - 11 * 3600), of: "me")
+        #expect(look.earlier(Self.reach(look)) == nil)
+        let last = Self.now - 40 * 3600
+        look.take(Self.readings(days: 20, until: last), of: "me")
+        let reach = Self.reach(look)
+        #expect(look.earlier(reach) == last)
+        look.show(last, reach)
+        #expect(look.scroll.end == last + 6 * 3600)
+        #expect(look.earlier(reach) == nil)
+        look.back(reach)
+        #expect(look.earlier(reach) == last)
+    }
+
+    /// Yesterday's line under an alert of now would be read as now's.
+    @Test func anAlertBringsNowBack() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: 0, reach)
+        look.alertRings(reach)
+        #expect(!look.isAway)
+        look.tapped(at: 200, [], reach)
+        look.alertRings(reach)
+        #expect(look.moment == nil)
+    }
+
+    /// A chart that moves keeps VoiceOver's words until it stands still.
+    @Test func whatIsSaidWaitsForTheChartToRest() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: 100, reach)
+        #expect(look.rested == ChartScroll())
+        look.cameToRest()
+        #expect(look.rested == look.scroll)
+        look.back(reach)
+        #expect(look.rested == ChartScroll())
+        look.hold(at: 200, [], GraphConfig(), reach)
+        #expect(look.moment != nil && look.told == nil)
+        look.letGo()
+        look.tapped(at: 200, [], reach)
+        #expect(look.told == look.moment && look.told != nil)
+        look.tapped(at: 200, [], reach)
+        #expect(look.told == nil)
+    }
+
+    /// Reduce Motion: a frame has the renderer's own range and bottom, and only what comes or goes asks for another.
+    @Test func calmNothingEases() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: 100, reach)
+        look.aim(y: 40...300, inset: 40)
+        look.aim(y: 54...250, inset: 52)
+        let view = look.view(usual: reach.usual, now: reach.now, textScale: 1, at: Self.now)
+        #expect(view.y == nil && view.plotInset == nil && view.now == 1 && view.looksBack && !look.isGliding)
+    }
+
+    @Test func withMotionTheRangeGlides() async {
+        let look = GraphLook(clock: { Self.now }, stored: { _, _, _ in [] }, oldest: { _ in nil })
+        look.take(Self.readings(days: 31), of: "me")
+        let reach = Self.reach(look)
+        look.aim(y: 40...300, inset: 40)
+        look.scrolled(to: 100, reach)
+        look.aim(y: 54...250, inset: 52)
+        func y(_ after: TimeInterval) -> ClosedRange<Double>? {
+            look.view(usual: reach.usual, now: reach.now, textScale: 1, at: Self.now + after).y
+        }
+        #expect(look.isGliding)
+        #expect(y(0) == 40...300 && y(1) == 54...250)
+        #expect(y(0.1).map { $0.lowerBound > 40 && $0.lowerBound < 54 } == true)
+    }
+
+    // MARK: without seeing
+
+    @Test func stepsGoThroughTheReadingsAndTakeTheWindowAlong() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.step(later: false, [], reach)
+        #expect(look.moment?.t == Self.now)
+        look.step(later: false, [], reach)
+        #expect(look.moment?.t == Self.now - 15 * 60)
+        for _ in 0..<60 { look.step(later: false, [], reach) }
+        let t = Self.now - 61 * 15 * 60
+        #expect(look.moment?.t == t)
+        #expect(look.scroll.end.map { $0 - 12 * 3600 <= t && t <= $0 } == true)
+        for _ in 0..<70 { look.step(later: true, [], reach) }
+        #expect(look.moment?.t == Self.now)
+    }
+
+    @Test func aStepGoesOverAGap() async {
+        let look = await Self.look(days: 0.01)
+        let old = Self.readings(days: 1, until: Self.now - 5 * 3600)
+        look.take(old + look.held, of: "me")
+        let reach = Self.reach(look)
+        for _ in 0..<2 { look.step(later: false, [], reach) }
+        #expect(look.moment?.t == Self.now - 5 * 3600)
+        look.step(later: true, [], reach)
+        #expect(look.moment?.reading != nil && look.moment?.t ?? 0 > Self.now - 1800)
+    }
+}

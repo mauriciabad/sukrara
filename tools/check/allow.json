@@ -301,6 +301,7 @@
     {"path": "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/SetupScreens.kt", "contains": "ScreenHost(", "reason": "the steps a setup step opened from Settings goes on to: one view model, pages in the shared host over each other"}
   ],
   "greyed_ok": [
+    {"path": "apps/ios/App/Home/GraphTouch.swift", "contains": "scroller.panGestureRecognizer.isEnabled =", "reason": "off and on at once ends the swipe a second finger turned into a zoom: a gesture, no control"},
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"},

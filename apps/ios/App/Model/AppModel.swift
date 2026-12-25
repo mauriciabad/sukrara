@@ -87,12 +87,18 @@ final class AppModel {
     /// The pages of another source are open: they go on with an opened invite themselves.
     @ObservationIgnored var isChangingSource = false
 
+    /// Where home's graph looks.
+    @ObservationIgnored let graph: GraphLook
+
     @ObservationIgnored private let logic: any Logic
     @ObservationIgnored private let device: any Phone
     @ObservationIgnored private let clock: () -> Date
 
     init(logic: any Logic, phone: any Phone, clock: @escaping () -> Date = { Date.now }) {
         self.logic = logic
+        graph = GraphLook(
+            stored: { await logic.readings(of: $0, from: $1, to: $2) },
+            oldest: { await logic.oldestReading(of: $0) })
         device = phone
         self.clock = clock
         self.phone.setUp = phone.isSetUp
@@ -106,7 +112,9 @@ final class AppModel {
         switch fact {
         case .glucose(let it): glucose = it
         case .why(let it): why = it
-        case .readings(let it): readings = it
+        case .readings(let it):
+            readings = it
+            graph.take(it, of: glucose.history)
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
         case .treatments(let it):

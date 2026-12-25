@@ -6,10 +6,12 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// The graph for VoiceOver's audio graph: the readings of the hours shown, one every five minutes.
+/// The graph for VoiceOver's audio graph: the readings of the hours shown, one every five minutes or more.
 struct CardChart: AXChartDescriptorRepresentable {
     let data: CardData
     let look: LookFacts
+    /// The hours it plays; nil = the usual ones up to now.
+    var window: ClosedRange<TimeInterval>?
 
     func makeChartDescriptor() -> AXChartDescriptor {
         AXChartDescriptor(
@@ -22,22 +24,26 @@ struct CardChart: AXChartDescriptorRepresentable {
         descriptor.series = [readings]
     }
 
-    private var start: TimeInterval {
-        data.now - (GlucoseCard.chartSpan(surface: .appPanel, config: look.config) ?? 12 * 3600)
+    private var hours: ClosedRange<TimeInterval> {
+        window ?? (data.now - (GlucoseCard.chartSpan(surface: CardView.surface, config: look.config) ?? 12 * 3600))
+        ...data.now
     }
 
     private var points: [GraphReading] {
-        var next = start
+        let hours = hours
+        var next = hours.lowerBound
+        // a longer window plays as many notes as twelve hours do
+        let apart = max(5 * 60, (hours.upperBound - hours.lowerBound) / 144)
         return data.readings.filter { reading in
-            guard reading.t >= next else { return false }
-            next = reading.t + 5 * 60
+            guard reading.t >= next, reading.t <= hours.upperBound else { return false }
+            next = reading.t + apart
             return true
         }
     }
 
     private var time: AXNumericDataAxisDescriptor {
-        AXNumericDataAxisDescriptor(title: String(localized: "Time"), range: start...data.now, gridlinePositions: []) {
-            Clock.time(Date(timeIntervalSince1970: $0))
+        AXNumericDataAxisDescriptor(title: String(localized: "Time"), range: hours, gridlinePositions: []) {
+            GlucoseCard.spokenTime($0, now: data.now)
         }
     }
 

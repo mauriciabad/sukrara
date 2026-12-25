@@ -325,6 +325,29 @@ struct LiveLogicTests {
     }
 
     /// Another person's glucose: nothing of the one before is shown, counted or muted, and it is all there on coming back.
+    /// Older than what is told: with their trends, as if they had been told, and of nobody else.
+    @Test func farDaysAreReadFromTheStoreWhenAskedFor() async throws {
+        let world = LiveWorld()
+        await world.start()
+        let now = world.clock.now
+        let days = (0...(100 * 288)).map { i in
+            Reading(t: now.addingTimeInterval(Double(i - 100 * 288) * 300), mgdl: 120 + Int(40 * sin(Double(i) / 9)))
+        }
+        await world.tell([.answered(now), .readings(days)])
+        #expect(world.seen.glucose.history == "me")
+        let first = try #require(await world.logic.oldestReading(of: "me"))
+        #expect(first == days.first?.t)
+        // told: the last 31 days
+        #expect(world.seen.values.count == 31 * 288 + 1)
+        let (from, to) = (now.addingTimeInterval(-98 * 86_400), now.addingTimeInterval(-90 * 86_400))
+        let far = await world.logic.readings(of: "me", from: from, to: to)
+        #expect(far.count == 8 * 288 && far.first?.t == from.timeIntervalSince1970)
+        let whole = TrendRate.annotate(days, LookFacts().config.usedTrend).filter { $0.t >= from && $0.t < to }
+        #expect(far == whole.map(GraphReading.init))
+        #expect(await world.logic.readings(of: "you", from: from, to: to).isEmpty)
+        #expect(await world.logic.oldestReading(of: "you") == nil)
+    }
+
     @Test func twoPeopleNeverMix() async {
         let world = LiveWorld()
         await world.start()

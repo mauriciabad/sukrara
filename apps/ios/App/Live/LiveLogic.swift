@@ -681,8 +681,26 @@ final class LiveLogic: Logic {
         // a request that waits beside another source has a name too: it isn't whose glucose this is
         GlucoseFacts(
             whose: state.source.person ?? .yours,
-            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name)
+            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name, history: shown)
     }
+
+    /// What is kept of it is on the screens: whose glucose is read, or what a forgotten sensor left.
+    private var shown: String? { history?.id ?? (past == nil ? nil : state.past) }
+
+    private func files(of id: String) async -> OpenHistory<KeptLog>? {
+        guard id == shown else { return nil }
+        if let history { return history.files }
+        return await files.open(id, clock)
+    }
+
+    func readings(of id: String, from: Date, to: Date) async -> [GraphReading] {
+        guard let files = await files(of: id) else { return [] }
+        // a trend is worked out from the readings before it
+        let stored = (try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
+        return await Readings.worked(stored, from: from, files.log.earlier, look.config.usedTrend)
+    }
+
+    func oldestReading(of id: String) async -> Date? { try? await files(of: id)?.readings.oldest() }
 
     private func tellLog() {
         applyLog()

@@ -531,11 +531,11 @@
       {
         "id": "app-panel",
         "kind": "card",
-        "entry": "HomeView → CardView (GlucoseCard.picture)",
+        "entry": "HomeView → CardView (GlucoseCard.picture); its chart moves through time in MovingCard, where a ChartView says the window, the day and the moment read",
         "parts": ["all"],
         "size": "the screen's width less 12 pt on each side (351 on the narrowest iPhone), 330 pt tall (90 without a graph: warm-up, nothing read yet), on the largest text sizes too",
         "sizes": [[351, 330]],
-        "files": ["apps/ios/App/Home/CardView.swift", "apps/ios/App/Home/CardChart.swift"]
+        "files": ["apps/ios/App/Home/CardView.swift", "apps/ios/App/Home/CardChart.swift", "apps/ios/App/Home/MovingCard.swift"]
       },
       {
         "id": "widget-combined",
@@ -611,10 +611,13 @@
         "sparkSize",
         "noReadingsSymbol",
         "picture",
+        "Picture",
         "overflowRoom",
         "chartSpan",
         "treatmentBadge",
         "spokenReading",
+        "spokenTime",
+        "spokenWindow",
         "pumpGlance"
       ],
       "SensorBadge": [

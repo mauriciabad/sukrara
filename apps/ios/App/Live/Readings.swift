@@ -21,7 +21,7 @@ nonisolated struct Readings: Sendable {
     /// As far back as the chart scrolls.
     static let span = ChartView.maxSpan
     /// How far back a trend and a cadence are worked out from: the reading before that changes neither.
-    private static let context: TimeInterval = 2 * 3600
+    static let context: TimeInterval = 2 * 3600
 
     /// Oldest first, one per time.
     private(set) var all: [Reading] = []
@@ -37,6 +37,14 @@ nonisolated struct Readings: Sendable {
     /// Those left out, oldest first.
     private var out: [Reading] = []
     private var watch = ClockWatch()
+
+    /// `stored` as the card shows them, those from `from` on; beside the main actor: a month of them takes a while.
+    @concurrent static func worked(_ stored: [Reading], from: Date, _ earlier: EarlierClock?, _ trend: TrendUse) async
+        -> [GraphReading]
+    {
+        let counted = stored.filter { !(earlier?.leavesOut($0.t) ?? false) }.map(GlucoseRange.normalised)
+        return TrendRate.annotate(counted, trend).drop { $0.t < from }.map(GraphReading.init)
+    }
 
     /// The one that came last: with the clock set back, those from before are left out.
     var newest: Reading? { all.last }

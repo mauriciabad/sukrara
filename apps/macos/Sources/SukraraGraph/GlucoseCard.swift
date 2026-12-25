@@ -24,13 +24,13 @@ public enum GlucoseCard {
     /// default computed from `readings` (enough for windows they cover). `alerts` = what the alert rules decided (the
     /// badge, the last-treatment slot, the mute lines), computed by the caller with the alert engine's rules.
     /// `fontScale` = a larger system text size: the chart's words grow with it up to `GlucoseGraph.maxTextScale` (the
-    /// Mac's surfaces draw at 1: macOS has no system text size for custom drawing).
+    /// Mac's surfaces draw at 1: macOS has no system text size for custom drawing). `onClear` = nothing lies under it.
     @discardableResult
     static func draw(
         _ ctx: CGContext, size: CGSize, readings: [GraphReading], marks: [GraphMark], now: TimeInterval,
         _ st: CardStyle, _ pal: GraphPalette, d: CGFloat = 1, surface: CardSurface, part: CardPart,
         metricsOf: ((RingSpec, Bands) -> GlucoseMetrics)? = nil, alerts: CardAlerts = .none,
-        view: ChartView? = nil, fontScale: CGFloat = 1
+        view: ChartView? = nil, fontScale: CGFloat = 1, onClear: Bool = false
     ) -> CardLayout {
         let w = size.width, h = size.height
         let rec = CardLayout(surface, part, st, w: w, h: h, d: d)
@@ -41,12 +41,13 @@ public enum GlucoseCard {
         let words = st.words
         let sl = SensorBadge.look(st.sensor, now: now, latest: latest?.t, words: words)
         // a zoomed chart: the same style with the window's length the surface zoomed to
-        var graph = fr.showGraph ? st.graph : nil
+        let looksBack = view?.looksBack == true && latest != nil
+        var graph = fr.showGraph || looksBack ? st.graph : nil
         if let s = view?.span { graph?.window = s }
         graph?.unit = st.unit
         let bands = st.bands.sane()
         let metrics = metricsOf ?? { r, b in GlucoseMetrics.of(readings, from: now - r.window, to: now, bands: b) }
-        let spot = sensorSpot(st, sl, fr)
+        let spot = sensorSpot(st, sl, fr, looksBack: looksBack)
         let countdown = SensorBadge.ring(sl, st.sensor, now: now, hours: st.countdownHours)
         // the pill under the value: an alert's or the pump's (a pump card's third slot gives way to it)
         let look = st.badge ? StatusBadge.card(status, pump: st.pump, now: now, words: words) : nil
@@ -90,7 +91,7 @@ public enum GlucoseCard {
             GlucoseGraph.draw(
                 ctx, chart, readings: readings, marks: marks, now: now, graph, pal, d: d, alerts: alerts,
                 sensor: spot == .graph ? sl : nil, rec: rec, view: view, latestT: latest?.t, fontScale: fontScale,
-                pump: st.pump, ground: pumpGround(st, pal))
+                pump: st.pump, ground: pumpGround(st, pal), onClear: onClear && !age.dims)
             if age.dims {
                 ctx.endTransparencyLayer()
                 ctx.restoreGState()
@@ -111,18 +112,43 @@ public enum GlucoseCard {
         }
         if st.value && part != .graph {
             let box = CGRect(x: 0, y: 0, width: valueRight, height: sideBySide ? h : headerH)
-            let ringsW =
-                sideBySide || part == .value
-                ? 0
-                : drawRings(
-                    ctx, box, st, last, now, pal, d: d, metrics, countdown: countdown, rec: rec,
-                    dedicated: false,
-                    pill: look != nil)
+            // while a moment of the chart is read, it stands where the slots are
+            let read =
+                sideBySide || part == .value || graph == nil ? nil : view?.reading.flatMap { $0.shown > 0 ? $0 : nil }
+            var ringsW: CGFloat = 0
+            if !sideBySide && part != .value {
+                func rings() {
+                    ringsW = drawRings(
+                        ctx, box, st, last, now, pal, d: d, metrics, countdown: countdown, rec: rec,
+                        dedicated: false,
+                        pill: look != nil)
+                }
+                if let read {
+                    // wholly under what is read, they still say how much room they take
+                    ctx.saveGState()
+                    let hidden = read.shown > 0.999, o = Self.overflowRoom * d
+                    if hidden { ctx.clip(to: .zero) }
+                    ctx.oneLayer(alpha: hidden ? 1 : 1 - read.shown, in: box.insetBy(dx: -o, dy: -o), rings)
+                    ctx.restoreGState()
+                } else {
+                    rings()
+                }
+            }
             drawValue(
                 ctx, stacked ? chart : CGRect(x: box.minX, y: box.minY, width: box.width - ringsW, height: box.height),
                 latest, fr, now,
                 bands, pal, d: d, look: look, sensor: sl, pause: st.pause, unit: st.unit, arrows: st.arrows,
                 words: words, rec: rec)
+            if let read {
+                // from the value of now to the card's end, at least the slots' room or a readable width: beside one slot
+                // it may cover the range's word, never the number, its arrow or its pill
+                let taken = ["value.number", "value.trend", "value.status", "value.time"]
+                    .compactMap { rec.first($0)?.box?.maxX }.max()
+                let left = min(taken.map { $0 + 8 * d } ?? box.maxX - ringsW, box.maxX - max(ringsW, 120 * d))
+                drawMoment(
+                    ctx, CGRect(x: left, y: box.minY, width: box.maxX - left, height: box.height), read, now: now,
+                    bands: bands, unit: st.unit, arrows: st.arrows, words: words, pal, d: d, rec: rec)
+            }
         }
         return rec
     }
@@ -153,9 +179,11 @@ public enum GlucoseCard {
     /// nowhere else: a card without a labelled chart shows just the number and its trend (the user, 2026-10-21: beside the
     /// arrow it turned "120 ○" into "120°"), nor when the place's setting hides it, nothing is known, or the sensor warms
     /// up / has ended (the value's place shows those states).
-    static func sensorSpot(_ st: CardStyle, _ look: SensorBadge.Look?, _ fr: Freshness) -> SensorSpot {
+    static func sensorSpot(_ st: CardStyle, _ look: SensorBadge.Look?, _ fr: Freshness, looksBack: Bool = false)
+        -> SensorSpot
+    {
         guard let look, st.sensorTime, look.warmup == nil, !look.ended else { return .none }
-        if let g = st.graph, fr.showGraph, g.axisLabels { return .graph }
+        if let g = st.graph, fr.showGraph || looksBack, g.axisLabels { return .graph }
         return .none
     }
 
@@ -942,7 +970,7 @@ public enum GlucoseCard {
         let layout = draw(
             ctx, size: size, readings: readings, marks: marks, now: now, st, pal, surface: surface, part: .all,
             metricsOf: metricsOf,
-            alerts: alerts, view: view)
+            alerts: alerts, view: view, onClear: background == nil)
         return ctx.makeImage().map { ($0, layout) }
     }
 }
@@ -1015,6 +1043,25 @@ public struct CardData: Sendable, Equatable, Codable {
             return m
         }
         return GlucoseMetrics.of(readings, from: now - spec.window, to: now, bands: bands)
+    }
+
+    /// The same card with only the readings a chart from `from` to `end` draws, of `history` (its parts oldest first,
+    /// one after the other), and the newest one: a frame of a chart that scrolls costs what it shows, however long the
+    /// history is. `slots` = its numbers, counted before over all of it.
+    public func showing(from: TimeInterval, to end: TimeInterval, of history: [[GraphReading]], slots: SlotNumbers)
+        -> CardData
+    {
+        var card = self
+        // a trend, a gap and the y range look a little further than the plot
+        card.readings = history.flatMap { $0[$0.firstIndex(from: from - 3600)..<$0.firstIndex(from: end + 3600)] }
+        if let latest = history.last(where: { !$0.isEmpty })?.last, (card.readings.last?.t ?? 0) < latest.t {
+            card.readings.append(latest)
+        }
+        var slots = slots
+        slots.at = now
+        slots.counted = card.readings.count
+        card.slots = slots
+        return card
     }
 }
 
@@ -1182,6 +1229,10 @@ extension GlucoseCard {
         public let image: CGImage?
         public let plot: CGRect?
         public let now: CGRect?
+        /// Where it says which day it looks at (`ChartView.saysDay`).
+        public var day: CGRect? = nil
+        /// Where the plot ends without easing (`ChartView.plotInset` is eased towards it): pt above the card's bottom.
+        public var plotInset: CGFloat? = nil
         /// Where the pill under or beside the value is, whichever it is (an alert's, the pump's, the ended sensor's).
         public let pill: CGRect?
         /// The alert status whose pill that is (`StatusBadge.shown`); `.none` = the pump's or the sensor's, or no pill.
@@ -1217,6 +1268,8 @@ extension GlucoseCard {
         let pill = r?.layout.first("value.status")?.box
         return Picture(
             image: r?.image, plot: r?.layout.first("chart.plot")?.box, now: r?.layout.first("chart.now")?.box,
+            day: r?.layout.first("chart.day")?.box,
+            plotInset: r?.layout.first("chart.plot.natural")?.box.map { size.height - $0.maxY },
             pill: pill ?? r?.layout.first("value.pill")?.box,
             pillStatus: pill == nil ? .none : StatusBadge.shown(data.alerts.status, pump: data.pump, now: data.now),
             pumpShape: shape,
