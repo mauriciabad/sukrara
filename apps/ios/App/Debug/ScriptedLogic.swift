@@ -34,6 +34,7 @@
             tell(.alerts(facts.alerts))
             tell(.link(facts.link))
             tell(.source(facts.source))
+            tell(.accounts(facts.accounts))
             tell(.look(facts.look))
         }
 
@@ -122,6 +123,8 @@
             facts.source = SourceFacts(person: person, kind: kind)
             return done()
         }
+
+        lazy var accounts: any Accounts = ScriptedAccounts(tell: { [weak self] in self?.tell($0) })
 
         func lookUp(invite: String) async -> Result<InviteFacts, Refusal> {
             await wait()

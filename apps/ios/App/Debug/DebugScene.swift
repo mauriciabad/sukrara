@@ -75,6 +75,7 @@
 
     /// The states a scene starts from.
     struct DebugFacts {
+        var accounts = AccountFacts()
         var glucose = GlucoseFacts()
         var why = WhyFacts()
         var readings: [GraphReading] = []

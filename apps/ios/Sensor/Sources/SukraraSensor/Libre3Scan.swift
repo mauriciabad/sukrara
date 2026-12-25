@@ -20,6 +20,9 @@ public enum ScanResult: Equatable, Sendable {
     case failed
 }
 
+/// A new sensor didn't say clearly whether it has started: scan on, it is read afresh.
+struct StartUnclear: Error {}
+
 /// One ISO 15693 command of the sensor's maker: its code and parameters; the answer without the frame.
 public typealias TagCommand = (_ code: UInt8, _ parameters: Data) async throws -> Data
 
@@ -81,6 +84,8 @@ public struct Libre3Scan {
                 return .failed
             }
             log("scan: refused, \(Self.name(code)) (receiver id as the \(candidate.form) makes it)")
+            // its yes to the first try may have been lost: the next touch reads what it is now
+            if isNew, code != 0xb0, code != 0xb1 { throw StartUnclear() }
             guard code == 0xb1 else { return code == 0xb0 ? .ended : .failed }
         }
         return .otherAccount
