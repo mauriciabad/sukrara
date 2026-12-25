@@ -9,7 +9,7 @@ import SukraraGraph
 
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
-    case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn
+    case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn, signOut
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -63,6 +63,7 @@ final class AppModel {
     private(set) var alerts = AlertFacts()
     private(set) var link = LinkFacts()
     private(set) var source = SourceFacts()
+    private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var phone = PhoneFacts()
     /// iOS told what it allows: until then neither the first start nor home can be right.
@@ -104,6 +105,7 @@ final class AppModel {
         case .alerts(let it): alerts = it
         case .link(let it): link = it
         case .source(let it): source = it
+        case .accounts(let it): accounts = it
         case .look(let it): look = it
         case .ready: isReady = true
         }
@@ -251,6 +253,17 @@ final class AppModel {
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Problem? {
         problem(.follow, await logic.join(invite, whose: whose, as: name))
     }
+    func signIn(_ login: SourceLogin) async -> Result<SignedIn, SignInTrouble> { await logic.accounts.signIn(login) }
+    func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> {
+        await logic.accounts.signInAgain(kind)
+    }
+    func read(_ person: Account.Person, from kind: SourceKind) async -> Problem? {
+        problem(.choose, await logic.accounts.read(person, from: kind))
+    }
+    func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
+    func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
+    func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
+    func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }
     func stopFollowing() async -> Problem? { problem(.stopFollowing, await logic.stopFollowing()) }
     func scanSensor() async -> Result<ScanOutcome, Problem.Error> {
         await logic.scanSensor().mapError { Problem.Error(problem: Problem(doing: .scan, why: $0)) }

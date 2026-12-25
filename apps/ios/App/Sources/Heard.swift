@@ -66,9 +66,14 @@ nonisolated extension Account.State {
         return behind.map { .trouble(.clockBehind(minutes: Int(($0 / 60).rounded()))) }
     }
 
-    func why(since newest: Date?) -> WhyFacts {
-        switch self {
+    /// Home says it only once it matters: one answer that failed, with the last reading still new, is nobody's concern. What
+    /// only the person can end is said at once.
+    func why(since newest: Date?, at now: Date) -> WhyFacts {
+        let isNew = newest.map { now.timeIntervalSince($0) <= SourceHealth.silentAfter } ?? false
+        return switch self {
         case .connecting, .works, .late: WhyFacts(state: .live, since: newest)
+        case .trouble(let trouble) where isNew && !trouble.needsPerson && !trouble.isClock: WhyFacts(since: newest)
+        case .offline where isNew: WhyFacts(since: newest)
         case .trouble(let trouble): WhyFacts(state: .account(trouble), since: newest)
         case .offline: WhyFacts(state: .offline, since: newest)
         case .warmUp(let until): WhyFacts(state: .warmUp, since: newest, until: until)
@@ -117,7 +122,7 @@ nonisolated extension LibreLinkUpSnapshot {
         guard running, !wanted.isEmpty, patient == wanted else { return nil }
         return Heard(
             history: KeptHistory.id(.libreLinkUp, patient), name: name.orNil, readings: readings,
-            answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t),
+            answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             // the one it says now, never one kept from the last time this account was read
             sensor: heard ? sensor.map { SensorInfo($0.sensor, renew: .libreApp) } : nil,
             log: LogFacts(entries: treatments))
@@ -143,7 +148,7 @@ nonisolated extension DexcomShareSnapshot {
         guard running, !wanted.isEmpty, held == wanted else { return nil }
         return Heard(
             history: KeptHistory.id(.dexcomShare, held), readings: readings, answered: monitoring ? lastAnswer : nil,
-            why: state(at: now).why(since: readings.last?.t), log: LogFacts(entries: treatments))
+            why: state(at: now).why(since: readings.last?.t, at: now), log: LogFacts(entries: treatments))
     }
 }
 
@@ -170,7 +175,7 @@ nonisolated extension NightscoutSnapshot {
         guard site.problem == nil, !host.isEmpty, site.host == host else { return nil }
         return Heard(
             history: KeptHistory.id(.nightscout, site.root), readings: readings,
-            answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t),
+            answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             sensor: heard ? sensor.map { SensorInfo($0, renew: .itsApp) } : nil,
             log: LogFacts(entries: treatments, locks: Dictionary(uniqueKeysWithValues: pulled.map { ($0, .nightscout) })))
     }

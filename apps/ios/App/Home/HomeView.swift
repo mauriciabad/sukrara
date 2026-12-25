@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The pages home pushes.
 enum HomeRoute: Hashable {
-    case log, settings, following
+    case log, settings, following, source
     case sensor(SensorStep)
 }
 
@@ -33,7 +33,8 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             // ages, times left and what mutes: all of home goes by one clock
             EveryMinute { now in
-                HomeContent(page: .of(isReady: model.isReady, link: model.link), now: now, path: $path, job: $job)
+                HomeContent(
+                    page: .of(isReady: model.isReady, link: model.link, source: model.source), now: now, path: $path, job: $job)
                     .toolbar { HomeToolbar(model: model, now: now, path: $path, job: $job, plus: plus) }
             }
             .navigationDestination(for: HomeRoute.self) { route in
@@ -41,6 +42,7 @@ struct HomeView: View {
                 case .log: LogView()
                 case .settings: SettingsView()
                 case .following: FollowingView()
+                case .source: SourceView()
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -116,7 +118,7 @@ private struct GlucosePage: View {
                     .listRowSeparator(.hidden)
             }
             .listSectionMargins(.horizontal, 0)
-            HomeBlocks(blocks: blocks, now: now, scan: scan)
+            HomeBlocks(blocks: blocks, now: now, scan: scan) { path.append(HomeRoute.source) }
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
@@ -146,7 +148,7 @@ private struct GlucosePage: View {
     private func spoken(_ block: HomeBlock) -> String? {
         switch block {
         case .alert(let kind, _, _, _): Words.alert(kind)
-        case .noReadings(let state, _): Words.noReadings(state, model.followed)
+        case .noReadings(let state, _): Words.noReadings(state, model.followed, model.source.kind)
         case .cantRing: String(localized: "Alerts may not ring")
         case .treated, .sideMuted, .muted, .warmUp, .noLogic: nil
         }
@@ -236,7 +238,7 @@ private struct HomeToolbar: ToolbarContent {
             BellMenu(now: now)
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-        if HomePage.of(isReady: model.isReady, link: model.link) == .glucose {
+        if HomePage.of(isReady: model.isReady, link: model.link, source: model.source) == .glucose {
             ToolbarItem(placement: .bottomBar) {
                 AddTreatmentButton(why: Greyed(model.logLock)) { job = .add(focus: nil) }
             }

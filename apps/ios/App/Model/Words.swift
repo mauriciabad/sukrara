@@ -180,7 +180,7 @@ nonisolated enum Words {
     }
 
     /// Why there are no readings, as a block's title.
-    static func noReadings(_ state: WhyFacts.State, _ who: Followed) -> String {
+    static func noReadings(_ state: WhyFacts.State, _ who: Followed, _ kind: SourceKind? = nil) -> String {
         switch state {
         case .bluetoothOff: String(localized: "Bluetooth is off")
         case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
@@ -188,6 +188,14 @@ nonisolated enum Words {
         case .wearerQuiet: String(localized: "No readings from \(person(who))")
         case .offline: String(localized: "No internet")
         case .maintenance: String(localized: "LibreView maintenance")
+        case .account(let trouble): title(trouble, kind)
+        case .theirSource(let status): StatusWords().titleSource(status.src)
+        case .otherVersion(true): String(localized: "Update Sukrara")
+        case .otherVersion(false):
+            who.whose == .yours
+                ? String(localized: "Update Sukrara on your other phone")
+                : String(localized: "\(sentence(who)) needs to update Sukrara")
+        case .live where kind != nil && kind != .sensor: String(localized: "No Readings")
         case .live, .sensorQuiet, .warmUp, .noLogic: String(localized: "No readings from the sensor")
         }
     }
@@ -255,6 +263,7 @@ nonisolated enum Words {
         case .stopFollowing: String(localized: "Still Following")
         case .scan: String(localized: "The Sensor Wasn't Read")
         case .signIn: String(localized: "Not Signed In")
+        case .signOut: String(localized: "Still Signed In")
         }
     }
 

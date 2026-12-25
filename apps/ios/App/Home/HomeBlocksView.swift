@@ -11,11 +11,12 @@ struct HomeBlocks: View {
     let blocks: [HomeBlock]
     let now: Date
     let scan: () -> Void
+    let openSource: () -> Void
 
     var body: some View {
         ForEach(blocks) { block in
             Section {
-                BlockView(block: block, now: now, scan: scan)
+                BlockView(block: block, now: now, scan: scan, openSource: openSource)
                     .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
                     .listRowBackground(Color.group)
             }
@@ -27,6 +28,7 @@ private struct BlockView: View {
     let block: HomeBlock
     let now: Date
     let scan: () -> Void
+    let openSource: () -> Void
 
     var body: some View {
         switch block {
@@ -36,7 +38,8 @@ private struct BlockView: View {
             TreatedBlock(kind: kind, entry: entry, until: until, undo: undo, now: now)
         case .sideMuted(let kind, let until): SideMutedBlock(kind: kind, until: until, now: now)
         case .muted(let mute): MutedBlock(mute: mute, now: now)
-        case .noReadings(let state, let canMute): NoReadingsBlock(state: state, canMute: canMute, scan: scan)
+        case .noReadings(let state, let canMute):
+            NoReadingsBlock(state: state, canMute: canMute, scan: scan, openSource: openSource)
         case .warmUp(let until): WarmUpBlock(until: until)
         case .cantRing(let notifications, let alarms): CantRingBlock(notifications: notifications, alarms: alarms)
         case .noLogic: NoLogicBlock()
@@ -326,16 +329,21 @@ private struct NoReadingsBlock: View {
     let state: WhyFacts.State
     let canMute: Bool
     let scan: () -> Void
+    let openSource: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var problem: Problem?
 
     var body: some View {
-        Block(title: Text(verbatim: Words.noReadings(state, model.followed)), line: Text(line)) {
+        Block(title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: line) {
             EmptyView()
         } buttons: {
-            if canScan || state == .bluetoothRefused || canMute {
+            if canScan || needsSource || state == .bluetoothRefused || canMute {
                 ButtonPair {
+                    if needsSource {
+                        Button(action: openSource) { WideLabel("Open Source", colour: .accentColor) }
+                            .blockButton(.accentColor)
+                    }
                     if canScan {
                         Button(action: scan) { WideLabel("Scan New Sensor", colour: .accentColor) }
                             .blockButton(.accentColor)
@@ -359,7 +367,20 @@ private struct NoReadingsBlock: View {
 
     private var canScan: Bool { state == .sensorEnded && model.source.readsSensor }
 
-    private var line: LocalizedStringKey {
+    /// Its page has what ends it.
+    private var needsSource: Bool { if case .account(let trouble) = state { trouble.needsPerson } else { false } }
+
+    private var line: Text {
+        switch state {
+        case .account(let trouble): Text(verbatim: Words.line(trouble, model.source.kind))
+        case .theirSource(let status): Text(verbatim: StatusWords().why(status.st) ?? "")
+        case .otherVersion(true): Text("The person you follow has a newer Sukrara. Readings come again once this one is updated.")
+        case .otherVersion(false): Text("Their Sukrara is older than this one. Readings come again once they update it.")
+        default: Text(phrase)
+        }
+    }
+
+    private var phrase: LocalizedStringKey {
         switch state {
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .bluetoothRefused: "Without it there are no readings from the sensor."
@@ -368,7 +389,9 @@ private struct NoReadingsBlock: View {
         case .wearerQuiet: "It may be off, offline or out of battery."
         case .offline: "Readings come back by themselves once there is a connection."
         case .maintenance: "Readings come back by themselves when it is over."
-        case .live, .sensorQuiet, .warmUp, .noLogic: "Keep the phone near it. It reconnects by itself."
+        case .live where !model.source.readsSensor: "They come back by themselves."
+        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion:
+            "Keep the phone near it. It reconnects by itself."
         }
     }
 }

@@ -29,10 +29,7 @@ struct WhereFromPage: View {
                 .tint(.primary)
             }
             Section("Through Another App or Website") {
-                LaterSource(title: "LibreLinkUp", line: "The Libre app shares it, about 30 s late", logo: "librelinkup")
-                LaterSource(title: "Dexcom Share", line: "The Dexcom app sends it there", logo: "dexcom")
-                LaterSource(title: "MiniMed CareLink", line: "From an insulin pump", logo: "carelink")
-                LaterSource(title: "Nightscout", line: "Your own site, about 2 min late", logo: "nightscout")
+                AccountRows { StartStep.account($0, .yours) }
                 NavigationLink(value: StartStep.followSomeone(.yours)) {
                     ChoiceLabel(title: "Another Sukrara", line: "Your other phone, which already reads it") {
                         IconTile(mark: .own("sukrara"), colour: .tileTeal)
@@ -53,34 +50,6 @@ struct WhereFromPage: View {
             problem = $0
             if $0 == nil { chosen() }
         }
-    }
-}
-
-/// A source this version can't read yet: in its place, greyed.
-private struct LaterSource: View {
-    let title: LocalizedStringKey
-    let line: LocalizedStringKey
-    let logo: String
-
-    var body: some View {
-        ChoiceLabel(title: title, line: line) { ServiceLogo(name: logo) }
-            .greyedRow(.notYet, says: Greyed.notYet.reason)
-    }
-}
-
-/// A service's own icon.
-private struct ServiceLogo: View {
-    let name: String
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
-
-    var body: some View {
-        // most lie in the app as files, shared with the Mac's app: only UIKit finds those by their name
-        Image(uiImage: UIImage(named: name) ?? UIImage())
-            .resizable()
-            .scaledToFit()
-            .frame(width: side, height: side)
-            .clipShape(.rect(cornerRadius: side * 0.26))
-            .accessibilityHidden(true)
     }
 }
 
