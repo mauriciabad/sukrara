@@ -12,6 +12,10 @@ protocol Desk: AnyObject {
     func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void)
     /// iOS woke the app or it came to the front: look now.
     func look()
+    /// A wake in the background: looks, and comes back when something new came or the time is over.
+    func refresh(within seconds: Double) async
+    /// iOS is about to put the app to sleep.
+    func rest() async
 
     // as in `Logic`
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer

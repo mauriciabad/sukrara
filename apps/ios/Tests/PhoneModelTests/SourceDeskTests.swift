@@ -16,6 +16,17 @@ import Testing
         return Treatment(k: .carbs, a: grams, t: now - 60, u: now * 1000, o: .phone)
     }
 
+    private enum Said: Equatable { case yes, no(Refusal), notItsLog }
+
+    /// `Answer` can't be compared.
+    private func said(_ answer: Answer?) -> Said {
+        switch answer {
+        case .success: .yes
+        case .failure(let why): .no(why)
+        case nil: .notItsLog
+        }
+    }
+
     private func signIn(_ desk: SourceDesk, _ password: String = "right") async -> Result<SignedIn, SignInTrouble> {
         await desk.signIn(.libreLinkUp(email: "alex@example.org", password: password))
     }
@@ -30,14 +41,14 @@ import Testing
         desk.begin(told)
         #expect(await told.until { $0.history == nil && !$0.histories.isEmpty })
         #expect(told.source == SourceFacts())
-        #expect(await desk.choose(.yours, .libreLinkUp) == .failure(.notAllowed))
+        #expect(await said(desk.choose(.yours, .libreLinkUp)) == .no(.notAllowed))
 
         #expect(await signIn(desk, "wrong") == .failure(.refused(again: false)))
         #expect(told.accounts[.libreLinkUp] == nil)
         #expect(told.source.kind == nil)
 
         #expect(await signIn(desk) == .success(.ready))
-        #expect(await desk.choose(.yours, .libreLinkUp) == .success(()))
+        #expect(await said(desk.choose(.yours, .libreLinkUp)) == .yes)
         #expect(await told.until { !$0.readings.isEmpty })
         #expect(told.source == SourceFacts(person: .yours, kind: .libreLinkUp))
         #expect(told.readings.count > 100)
@@ -48,13 +59,13 @@ import Testing
 
         // the log is this person's, and comes back whole
         let entry = treatment(20)
-        #expect(await desk.log([entry]) == .success(()))
+        #expect(await said(desk.log([entry])) == .yes)
         #expect(await told.until { $0.log.entries.map(\.id) == [entry.id] })
         #expect(told.log.entries.first?.o == .here)
 
         // signed out: nobody's glucose, and what was kept is listed
         let old = told.history
-        #expect(await desk.signOut(.libreLinkUp) == .success(()))
+        #expect(await said(desk.signOut(.libreLinkUp)) == .yes)
         #expect(told.source == SourceFacts())
         #expect(told.history == nil && told.histories == [nil, old, nil])
         #expect(told.accounts[.libreLinkUp] == nil)
@@ -79,23 +90,23 @@ import Testing
             return
         }
         #expect(people.compactMap(\.name).map { $0.split(separator: " ").first } == ["Ana", "Leo"])
-        #expect(await desk.read(people[0], from: .libreLinkUp) == .success(()))
-        #expect(await desk.choose(.theirs, .libreLinkUp) == .success(()))
+        #expect(await said(desk.read(people[0], from: .libreLinkUp)) == .yes)
+        #expect(await said(desk.choose(.theirs, .libreLinkUp)) == .yes)
         #expect(await told.until { !$0.readings.isEmpty && $0.name?.hasPrefix("Ana") == true })
         let entry = treatment(33)
-        #expect(await desk.log([entry]) == .success(()))
+        #expect(await said(desk.log([entry])) == .yes)
         #expect(await told.until { $0.log.entries.count == 1 })
         let ana = told.history
 
-        #expect(await desk.read(people[1], from: .libreLinkUp) == .success(()))
-        #expect(await desk.choose(.theirs, .libreLinkUp) == .success(()))
+        #expect(await said(desk.read(people[1], from: .libreLinkUp)) == .yes)
+        #expect(await said(desk.choose(.theirs, .libreLinkUp)) == .yes)
         #expect(await told.until { $0.name?.hasPrefix("Leo") == true && !$0.readings.isEmpty })
         #expect(told.history != ana)
         #expect(told.log.entries.isEmpty)
 
         // and back: hers is as she left it
-        #expect(await desk.read(people[0], from: .libreLinkUp) == .success(()))
-        #expect(await desk.choose(.theirs, .libreLinkUp) == .success(()))
+        #expect(await said(desk.read(people[0], from: .libreLinkUp)) == .yes)
+        #expect(await said(desk.choose(.theirs, .libreLinkUp)) == .yes)
         #expect(await told.until { $0.history == ana && $0.log.entries.map(\.id) == [entry.id] })
         await desk.end()
     }
@@ -140,7 +151,7 @@ import Testing
         #expect(await signIn(desk) == .failure(.nobodyShares))
         try await servers.set(.libreLinkUp, "people=yours")
         #expect(await desk.signInAgain(.libreLinkUp) == .success(.ready))
-        #expect(await desk.choose(.yours, .libreLinkUp) == .success(()))
+        #expect(await said(desk.choose(.yours, .libreLinkUp)) == .yes)
         #expect(await told.until { !$0.readings.isEmpty })
 
         // no answer now: home stays quiet while the last reading is new, the account says it at once
@@ -177,7 +188,7 @@ import Testing
 
         let login = SourceLogin.dexcomShare(region: .ous, name: "alex", password: "right")
         #expect(await desk.signIn(login) == .success(.noGlucose))
-        #expect(await desk.choose(.yours, .dexcomShare) == .success(()))
+        #expect(await said(desk.choose(.yours, .dexcomShare)) == .yes)
         #expect(told.source == SourceFacts(person: .yours, kind: .libreLinkUp, next: .dexcomShare, nextPerson: .yours))
         try await Task.sleep(for: .seconds(1))
         #expect(told.history == before)
@@ -228,7 +239,7 @@ import Testing
         #expect(found.by == "Ana")
         #expect(told.link.state == .none && told.source.kind == nil)
 
-        #expect(await desk.join(found, whose: .theirs, as: "Mum") == .success(()))
+        #expect(await said(desk.join(found, whose: .theirs, as: "Mum")) == .yes)
         #expect(await told.until { if case .requested(.some) = $0.link.state { true } else { false } })
         #expect(told.source == SourceFacts(person: .theirs, kind: .sukrara))
         // not allowed yet: it is nobody's glucose
@@ -241,7 +252,7 @@ import Testing
         // theirs can't be changed here, one's own can
         #expect(told.log.locks.values.map(\.self) == [.others])
         let entry = treatment(12)
-        #expect(await desk.log([entry]) == .success(()))
+        #expect(await said(desk.log([entry])) == .yes)
         #expect(await told.until { $0.log.entries.count == 2 && $0.log.locks[entry.id] == nil })
 
         try await servers.set(.wearer, "alert=low")
@@ -249,7 +260,7 @@ import Testing
 
         try await servers.set(.wearer, "answer=revoke")
         #expect(await told.until { $0.link.state == .revoked })
-        #expect(await desk.stopFollowing() == .success(()))
+        #expect(await said(desk.stopFollowing()) == .yes)
         #expect(told.source == SourceFacts() && told.history == nil && told.link.state == .none)
         await desk.end()
     }
@@ -261,12 +272,12 @@ import Testing
         desk.begin(told)
         _ = await told.until { !$0.histories.isEmpty }
         let found = try await desk.lookUp(invite: invite).get()
-        #expect(await desk.join(found, whose: .theirs, as: "") == .success(()))
+        #expect(await said(desk.join(found, whose: .theirs, as: "")) == .yes)
         #expect(await desk.lookUp(invite: invite) == .failure(.following))
-        #expect(await desk.stopFollowing() == .success(()))
+        #expect(await said(desk.stopFollowing()) == .yes)
         #expect(told.source == SourceFacts() && told.link.state == .none)
 
-        #expect(await desk.join(try desk.lookUp(invite: invite).get(), whose: .theirs, as: "") == .success(()))
+        #expect(await said(desk.join(try desk.lookUp(invite: invite).get(), whose: .theirs, as: "")) == .yes)
         #expect(await told.until { if case .requested = $0.link.state { true } else { false } })
         // it reaches them in a moment
         var asked = 0
@@ -276,7 +287,7 @@ import Testing
         }
         try await servers.set(.wearer, "answer=deny")
         #expect(await told.until { $0.link.state == .declined })
-        #expect(await desk.stopFollowing() == .success(()))
+        #expect(await said(desk.stopFollowing()) == .yes)
         #expect(told.link.state == .none)
         await desk.end()
     }
@@ -334,7 +345,7 @@ import Testing
         #expect(told.source.person == .theirs && told.name == "Ana" && told.history != mine)
 
         // and the other way: LibreLinkUp answers at once, so she is told that this iPhone left
-        #expect(await desk.choose(.yours, .libreLinkUp) == .success(()))
+        #expect(await said(desk.choose(.yours, .libreLinkUp)) == .yes)
         #expect(await told.until { $0.source.kind == .libreLinkUp && $0.link.state == .none && !$0.readings.isEmpty })
         #expect(told.history == mine && told.name != "Ana")
         await desk.end()

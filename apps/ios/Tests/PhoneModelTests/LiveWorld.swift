@@ -11,7 +11,7 @@ import SukraraTesting
 
 /// The hub with a desk, a clock and a notifier a test holds in its hand; its files are real ones, in a folder of its own.
 final class LiveWorld {
-    let clock = FakeClock(Date(timeIntervalSince1970: 1_800_000_000), steady: true)
+    let clock: FakeClock
     let notifier = Rings()
     let home = URL.temporaryDirectory.appending(path: "hub-" + UUID().uuidString, directoryHint: .isDirectory)
     private(set) var desk = HandDesk()
@@ -19,7 +19,10 @@ final class LiveWorld {
     private(set) var logic: LiveLogic
     private(set) var seen = Seen()
 
-    init() { logic = Self.make(desk, clock, notifier, wake, home) }
+    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+        clock = FakeClock(now, steady: true)
+        logic = Self.make(desk, clock, notifier, wake, home)
+    }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
@@ -119,6 +122,9 @@ final class HandDesk: Desk {
         self.newest = newest
     }
     func look() { looked += 1 }
+    func refresh(within seconds: Double) async {}
+    func rest() async {}
+    let accounts: any Accounts = NoAccounts()
     func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {
         tell(.source(SourceFacts(person: person, kind: kind)))
         return .success(())
@@ -130,7 +136,6 @@ final class HandDesk: Desk {
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
-    let accounts: any Accounts = NoAccounts()
 }
 
 final class HandWake: WakeScheduling {

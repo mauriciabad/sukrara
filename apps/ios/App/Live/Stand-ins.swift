@@ -4,15 +4,8 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
-@preconcurrency import UserNotifications
 
 // Each goes as soon as the part it stands for is joined.
-
-/// The Mac's, out of a file that needs AppKit.
-enum TimeSensitive: Equatable {
-    case on, turnedOff, unavailable
-    init(setting: UNNotificationSetting, entitled: Bool, permission: NotificationPermission) { self = .unavailable }
-}
 
 /// Rings nothing.
 final class SilentNotifier: AlertNotifying {
@@ -43,5 +36,7 @@ final class NoDesk: Desk {
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.noLogic) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }
     func log(_ entries: [Treatment]) async -> Answer? { .failure(.noLogic) }
+    func refresh(within seconds: Double) async {}
+    func rest() async {}
     let accounts: any Accounts = NoAccounts()
 }

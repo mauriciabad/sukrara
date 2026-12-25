@@ -36,6 +36,8 @@ nonisolated enum SourceNews: Sendable {
     case wearerAlert(AlertPayload)
     /// The accounts and sites this iPhone knows, whether one is the source or not.
     case accounts(AccountFacts)
+    /// The person deleted what was kept of this history: the hub's files of it go too.
+    case forgotten(String)
 }
 
 /// One source of glucose, for as long as it is the chosen one. The hub never runs two at once.

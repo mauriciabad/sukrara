@@ -51,8 +51,11 @@ final class AlertController {
     /// *Treatment* was chosen on the side's alert: Add Treatment answering it (`AppDelegate`).
     @ObservationIgnored var openAddTreatment: ((AlertSide) -> Void)?
 
-    @ObservationIgnored private var engine: AlertEngine
+    @ObservationIgnored private(set) var engine: AlertEngine
     @ObservationIgnored private var mirror = AlertMirror()
+    /// This is the phone of the person whose glucose it is (`AlertContext.wearersOwn`; never a Mac); read by
+    /// `resetMonitoring`, which every change of person goes through.
+    @ObservationIgnored var wearersOwn: Bool
     @ObservationIgnored private let clock: any TimeSource
     @ObservationIgnored private let store: any AlertStateStoring
     @ObservationIgnored private let notifier: any AlertNotifying
@@ -119,20 +122,31 @@ final class AlertController {
     /// Whether her *Alert sources* answer still holds (`PumpRings`): while its pump isn't the one in use or its data stopped,
     /// every alert rings as set.
     @ObservationIgnored var ringsHold: (AlertSettings) -> Bool = { _ in true }
+    /// The iPhone's: what rings if nothing new comes is given to iOS with every input (`RingsAhead`), which rings it whether
+    /// Sukrara runs or not. A ring whose time has passed counts as rung with the next input, and is posted then like any
+    /// other: the center knows that iOS sounded it.
+    @ObservationIgnored var plansAhead = false { didSet { planAhead() } }
+    /// The rules at each moment to come, and when (also on the clock that never jumps) they were played forward.
+    @ObservationIgnored fileprivate var ahead: [RingsAhead.Step] = []
+    /// The plan of the run before, kept until this one makes its own.
+    @ObservationIgnored fileprivate var aheadBefore: [AlertState.Ahead]?
+    @ObservationIgnored private var aheadFrom: (now: Date, monotonic: TimeInterval?) = (.distantPast, nil)
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
-        wake: any WakeScheduling
+        wake: any WakeScheduling, wearersOwn: Bool = false
     ) {
+        self.wearersOwn = wearersOwn
         self.clock = clock
         self.store = store
         self.notifier = notifier
         self.wake = wake
-        let saved = store.load()
+        let saved = store.load().map { Self.rungMeanwhile($0, now: clock.now) }
         let (engine, effects) = AlertEngine.restore(
-            saved?.engine, context: AlertContext(settings: settings), at: clock.now)
+            saved?.engine, context: AlertContext(settings: settings, wearersOwn: wearersOwn), at: clock.now)
         self.engine = engine
         before = self.engine.takeSource()
+        aheadBefore = saved?.ahead?.filter { $0.at > clock.now }
         if let last = saved?.engine.lastNow { closed = max(0, clock.now.timeIntervalSince(last)) }
         resumesSource = before != nil
         source = saved?.source
@@ -177,6 +191,7 @@ final class AlertController {
         guard on != followsSomeoneElse else { return }
         followsSomeoneElse = on
         evaluateHigh()
+        planAhead()
     }
 
     // MARK: inputs
@@ -334,12 +349,15 @@ final class AlertController {
         var now = now
         if let wokeAt, let start = now?.sourceStart { now?.sourceStart = max(start, wokeAt) }
         guard now != sensorEnd else { return }
+        catchUp()
         sensorEnd = now
         evaluateSensorEnded()
+        planAhead()
     }
 
     /// The person dismissed or clicked it away: it stays away until it rings again.
     func sensorEndedSeen() {
+        catchUp()
         sensorEnded.seen()
         save()
     }
@@ -594,7 +612,9 @@ final class AlertController {
             episodes: [], snoozes: SideSnoozes(), muteAllUntil: nil, lastNow: engine.snapshot.lastNow,
             doses: engine.snapshot.doses)
         let (fresh, effects) = AlertEngine.restore(
-            snapshot, context: AlertContext(settings: settings, scope: engine.context.scope), at: clock.now)
+            snapshot,
+            context: AlertContext(
+                settings: settings, scope: engine.context.scope, wearersOwn: wearersOwn), at: clock.now)
         engine = fresh
         presentPump(pumpAlerts.clearAll())
         presentSensorEnded(sensorEnded.clear())
@@ -607,6 +627,7 @@ final class AlertController {
         // what is still on its way from the old source can't arm no data again (#128); the next source's start clears it
         fence = clock.now
         run(effects)
+        planAhead()
     }
 
     /// The timer fired, the Mac woke, or the clock changed.
@@ -634,11 +655,89 @@ final class AlertController {
         expireMirror()
         evaluateHigh()
         evaluateSensorEnded()
+        planAhead()
         return effects
+    }
+
+    // MARK: what rings if nothing new comes (the iPhone)
+
+    private func planAhead() {
+        // until the app says what is set up, the rules count no data from nothing: what iOS was given before holds
+        guard plansAhead, before == nil else { return }
+        aheadBefore = nil
+        let judge = RingsAhead.Ended(
+            evaluate: { [self] notice, t, all in
+                notice.evaluate(
+                    sensorEnd, latest: newestRead, on: settings.on && settings.sensorEnded,
+                    muteAllUntil: Self.unix(all),
+                    now: Int64(t.timeIntervalSince1970), quietUntil: settings.noDataOffUntil(t, in: .current))
+            },
+            next: { [self] notice, t, all in
+                guard settings.on, settings.sensorEnded else { return nil }
+                return notice.nextCheckAt(
+                    sensorEnd, latest: newestRead, muteAllUntil: Self.unix(all), now: Int64(t.timeIntervalSince1970),
+                    quietUntil: settings.noDataOffUntil(t, in: .current)
+                ).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            })
+        aheadFrom = (clock.now, clock.monotonic)
+        ahead = RingsAhead.steps(engine, sensorEnded, ended: judge, now: clock.now, monotonic: clock.monotonic)
+        let rings = ahead.flatMap { step -> [RingAhead] in
+            let s = ringSettings.at(step.at, in: .current)
+            let alerts = step.effects.compactMap { effect -> RingAhead? in
+                // one her Alert sources quiet makes no sound: it waits for Sukrara
+                guard case .fire(var f) = effect, s.ring(f.kind) != .silent else { return nil }
+                if f.kind != .noData, let r = latest, f.reading.map({ $0.at < r.at }) ?? true { f.reading = r }
+                return RingAhead(at: step.at, what: .alert(f, category: category(f.kind)))
+            }
+            // it rings as no data does, and only while that is on
+            guard step.endedEffect == .ring, settings.at(step.at, in: .current)[.noData].on else { return alerts }
+            return alerts + [RingAhead(at: step.at, what: .sensorEnded(sure: step.ended.state?.sure ?? true))]
+        }
+        notifier.plan(RingsAhead.thinned(rings))
+        save()
+    }
+
+    /// The moments that have come since the last input: the rules go on from there, with everything they asked for then.
+    private func catchUp() {
+        guard !ahead.isEmpty else { return }
+        // by the time that really passed: a clock put forward rang nothing, one set back didn't stop it
+        var now = clock.now
+        if let m = clock.monotonic, let from = aheadFrom.monotonic { now = aheadFrom.now.addingTimeInterval(m - from) }
+        let due = Array(ahead.prefix { $0.at <= now })
+        guard !due.isEmpty else { return }
+        ahead.removeFirst(due.count)
+        guard let last = due.last else { return }
+        engine = last.engine
+        sensorEnded = last.ended
+        // of each alert only how it ended up: an earlier ring or its end would take the last one's sound away
+        let effects = due.flatMap(\.effects)
+        run(
+            effects.enumerated().filter { i, effect in
+                guard let g = effect.group else { return true }
+                return !effects[(i + 1)...].contains { $0.group == g }
+            }.map(\.element))
+        presentSensorEnded(due.last { $0.endedEffect != nil }?.endedEffect)
+    }
+
+    /// The same after a relaunch: what is kept with the state of the rules at each planned ring.
+    private static func rungMeanwhile(_ saved: AlertState, now: Date) -> AlertState {
+        guard let last = saved.ahead?.last(where: { $0.at <= now }) else { return saved }
+        var state = saved
+        state.engine = last.engine.goingOn(until: now)
+        state.engine.doses = saved.engine.doses
+        state.sensorEnded = last.sensorEnded
+        state.dismissed = nil
+        return state
+    }
+
+    private static func unix(_ muteAll: Date?) -> Int64 {
+        guard let muteAll else { return 0 }
+        return muteAll >= muteAllForever ? Int64.max : Int64(muteAll.timeIntervalSince1970)
     }
 
     /// A clock set back moves the engine's kept times and this Mac's mutes on the wearer's alerts alike.
     private func noteClock() {
+        catchUp()
         let back = engine.observeClock(clock.now, monotonic: clock.monotonic)
         if back > 0 {
             mirror.shiftBack(back)
@@ -781,6 +880,7 @@ final class AlertController {
     /// The person dismissed or clicked away `side`'s alert (#195; `firing` = the notification's, nil = whichever is up):
     /// it stays away until its next ring.
     func dismissed(_ side: AlertSide, firing: String? = nil) {
+        catchUp()
         let g = side.mainKind.group
         guard let f = onScreen(g), f.kind.side == side, firing.map({ $0 == f.id }) ?? true else { return }
         dismissed.insert(g)
@@ -835,7 +935,21 @@ final class AlertController {
                 pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot,
                 sensorEnded: sensorEnded.state,
                 highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state, source: source, anew: anew,
-                heard: heard))
+                heard: heard, ahead: aheadKept))
+    }
+}
+
+extension AlertController {
+    /// The planned rings as they are kept: each with the rules' state after it, without the doses (they don't change).
+    fileprivate var aheadKept: [AlertState.Ahead]? {
+        if let aheadBefore { return aheadBefore }
+        let rings = ahead.filter(\.rings).prefix(RingsAhead.most)
+        guard !rings.isEmpty else { return nil }
+        return rings.map { step in
+            var engine = step.engine.snapshot
+            engine.doses = nil
+            return AlertState.Ahead(at: step.at, engine: engine, sensorEnded: step.ended.state)
+        }
     }
 }
 

@@ -54,6 +54,11 @@ nonisolated struct LiveFiles: Sendable {
         await .open(Self.folderName(history), new: KeptLog(), in: histories, clock: clock)
     }
 
+    /// The person deleted this history.
+    func forget(_ history: String) {
+        try? FileManager.default.removeItem(at: histories.appending(path: Self.folderName(history), directoryHint: .isDirectory))
+    }
+
     func prepare() {
         let fm = FileManager.default
         for folder in [paths.appSupport, folder, histories] {
@@ -69,6 +74,10 @@ nonisolated struct LiveFiles: Sendable {
     /// The iPhone was started and not unlocked yet: what is kept can't be read, and must not be taken for nothing.
     var isLocked: Bool {
         FileManager.default.fileExists(atPath: sourceFile.path) && (try? Data(contentsOf: sourceFile)) == nil
+    }
+
+    func loadSource() -> KeptSource {
+        (try? Data(contentsOf: sourceFile)).flatMap { try? JSONDecoder().decode(KeptSource.self, from: $0) } ?? KeptSource()
     }
 
     func loadAlertSettings() -> AlertSettings {
