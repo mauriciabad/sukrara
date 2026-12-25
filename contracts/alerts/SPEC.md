@@ -275,7 +275,8 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   night (`first-night.json` `says`): **At night too** while the night follows the day here, and **At night too: a notification** once the alarm
   is off (*too* alone, under a switch that is off, could be read as if it did ring then), so whoever takes it off by day sees
   that the night loses it as well; else what the night has of its own: **At night: like an alarm**, **a notification** or
-  **off**. It is also how a follower whose night an update stored learns that it no longer follows the day.
+  **off**. It is also how a follower whose night an update stored learns that it no longer follows the day. The iPhone says the
+  same in the row that leads there, higher up on that page: how the alert comes at night, and whether that page goes for the night too.
 - **Showing an alert** (#195; the owner, 2026-11-14: "after some minutes the glucose value is wrong, because it
   always fluctuates … when should the notification be removed? … multiple notifications remove the previous one or
   they stay on?"; scenarios `notifications.txt`). An alert's notification is the episode's, kept true while it is up;

@@ -27,46 +27,6 @@ nonisolated extension AlertSettings {
     }
 }
 
-/// A change after which a very low could go unheard, or that no readings come: asked before it holds (the owner,
-/// 2026-12-25). As Android does, and the iPhone also at night and before *No Sound* for a very low.
-nonisolated enum Quieter: Equatable, Sendable {
-    /// The switch of all alerts.
-    case allOff
-    case off(AlertKind, atNight: Bool)
-    /// It no longer rings like an alarm.
-    case noAlarm(AlertKind, atNight: Bool)
-    /// *No Sound* for a very low. `byPack`: chosen for all the alerts without a sound of their own, and it has none.
-    case noSound(byPack: Bool)
-    /// *Night Alerts* off, and by day a very low is quieter: what it does at night then.
-    case nightOff(Reach)
-}
-
-nonisolated extension AlertSettings {
-    /// What gets so much quieter with `new` that it is asked first; nil = nothing does. What was quiet already is never
-    /// asked again.
-    func quieter(_ new: AlertSettings, alarmsAllowed: Bool) -> Quieter? {
-        if on, !new.on { return .allOff }
-        func isQuieter(_ kind: AlertKind, _ atNight: Bool) -> Bool {
-            new.reach(kind, atNight: atNight, alarmsAllowed: alarmsAllowed)
-                < reach(kind, atNight: atNight, alarmsAllowed: alarmsAllowed)
-        }
-        if new.silencesVeryLow, !silencesVeryLow, isQuieter(.veryLow, false) || isQuieter(.veryLow, true) {
-            return .noSound(byPack: new.sounds.kinds[AlertKind.veryLow.rawValue] == nil)
-        }
-        if night.applies, !new.night.on, isQuieter(.veryLow, true) {
-            return .nightOff(new.reach(.veryLow, atNight: true, alarmsAllowed: alarmsAllowed))
-        }
-        for kind in [AlertKind.veryLow, .noData] {
-            for atNight in [false, true] where isQuieter(kind, atNight) {
-                let (before, after) = atNight ? (night[kind], new.night[kind]) : (self[kind], new[kind])
-                if before.on, !after.on { return .off(kind, atNight: atNight) }
-                if before.alarm, !after.alarm { return .noAlarm(kind, atNight: atNight) }
-            }
-        }
-        return nil
-    }
-}
-
 /// Between which levels one alert's must stay: over the alert below it and under the one above it, on or off (Android's
 /// `BandOrder`). nil = there is none on that side.
 nonisolated struct LevelRoom: Equatable, Sendable {
@@ -88,6 +48,15 @@ nonisolated extension AlertSettings {
             return (atNight ? night[Self.levelOrder[i]] : self[Self.levelOrder[i]]).threshold
         }
         return LevelRoom(over: level(i - 1), under: level(i + 1))
+    }
+}
+
+nonisolated extension AlertSettings {
+    /// `kind`'s rule by day, or the one of the night: a first change there makes it a night of its own (SPEC §1 "The first
+    /// night").
+    subscript(kind: AlertKind, atNight atNight: Bool) -> AlertRule {
+        get { atNight ? nightOrDay[kind] : self[kind] }
+        set { if atNight { changeNight(kind) { $0 = newValue } } else { self[kind] = newValue } }
     }
 }
 

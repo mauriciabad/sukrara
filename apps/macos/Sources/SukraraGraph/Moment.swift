@@ -156,7 +156,7 @@ extension GlucoseCard {
         let head = isToday ? time : "\(day) \(time)"
         let tail = isToday ? " · " + words.ago(short: now - m.t) : ""
         let number = Ink.font(26, .bold, rounded: true), none = Ink.font(15, .semibold)
-        let text = m.reading.map { unit.cardText($0.sgv) } ?? words.drawn.noReading
+        let text = m.reading.map { Freshness.valueText($0.sgv, unit: unit) } ?? words.drawn.noReading
         let trend = m.reading.flatMap { r in r.trendBand.flatMap { band in r.rate.map { (rate: $0, band: band) } } }
         let arrow: CGFloat = trend == nil ? 0 : 20
         let entries = m.entries.map { MomentEntry($0, words: words) }
@@ -252,7 +252,10 @@ extension GraphMoment {
 
     /// The same to be read, for text larger than the card's: two lines, the second what was logged.
     public func written(now: TimeInterval, unit: GlucoseUnit, bands: Bands, words w: CardWords = .current) -> String {
-        let value = reading.map { "\(unit.format($0.sgv, locale: w.locale)) \(unit.symbol)" } ?? w.drawn.noReading
+        let value =
+            reading.map { r in
+                Freshness.valueText(r.sgv) { "\(unit.format($0, locale: w.locale)) \(unit.symbol)" }
+            } ?? w.drawn.noReading
         let logged = entries.map { m in
             (TreatmentMarks.amount(m, locale: w.locale) ?? m.n) + " " + Clock.time(Date(timeIntervalSince1970: m.t))
         }

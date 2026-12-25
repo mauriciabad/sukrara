@@ -118,6 +118,25 @@ import Testing
         }
     }
 
+    /// Outside what a sensor measures the store has 39 and 401: numbers nobody measured, so they are written as the value of
+    /// now is.
+    @Test(arguments: [(39.0, "LO"), (401, "HI")], [GlucoseUnit.mgdl, .mmol])
+    func outsideTheSensorsRangeItHasNoNumber(_ at: (v: Double, text: String), _ unit: GlucoseUnit) throws {
+        let all = readings(hours: 12).map { GraphReading(t: $0.t, v: at.v, rate: 0, band: 0) }
+        let moment = GraphMoment(t: now - 3 * 3600, reading: all[all.count - 181])
+        var style = CardSurface.test.style(GraphConfig(), sensor: nil, words: .en)
+        style.unit = unit
+        let drawn = try #require(
+            GlucoseCard.render(
+                size: size, readings: all, marks: [], now: now, style, .of(dark: false), surface: .test, overflow: 12,
+                view: ChartView(end: now, reading: MomentLook(moment)))
+        ).layout
+        #expect(drawn.first("moment")?.info.hasSuffix("| \(at.text)") == true, "\(drawn.first("moment")?.info ?? "")")
+        #expect(drawn.first("value.number")?.info == at.text)
+        let written = moment.written(now: now, unit: unit, bands: Bands(), words: .en).split(separator: "\n")
+        #expect(written.last?.hasPrefix(at.text + ", ") == true, "\(written)")
+    }
+
     @Test func itsLineStandsAtItsTime() throws {
         let read = layout(looking(3))
         let plot = try #require(read.first("chart.plot")?.box)

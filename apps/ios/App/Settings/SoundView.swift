@@ -50,7 +50,7 @@ struct SoundView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: chosen)
         .onDisappear { player.stop() }
-        .problemAlert($draft.problem)
+        .changesAlerts(draft)
     }
 
     private func reach(_ kind: AlertKind, atNight: Bool) -> Reach {
@@ -63,11 +63,13 @@ struct SoundView: View {
     }
 
     private func choose(_ choice: String?) {
+        var rules = draft.rules
         if let kind {
-            draft.rules.sounds.kinds[kind.rawValue] = choice
+            rules.sounds.kinds[kind.rawValue] = choice
         } else if let choice {
-            draft.rules.sounds.pack = choice
+            rules.sounds.pack = choice
         }
+        draft.change(to: rules, by: .sound)
     }
 
     /// `choice` nil: the same as the pack.
@@ -115,7 +117,7 @@ struct SoundView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isChosen ? .isSelected : [])
-            .asksFirst(draft) { if case .noSound = $0 { isChosen } else { false } }
+            .asksFirst(draft, at: .sound, isHere: isChosen)
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }

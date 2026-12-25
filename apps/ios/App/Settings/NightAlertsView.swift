@@ -23,17 +23,19 @@ struct NightAlertsView: View {
                     isOn: Binding {
                         night.on
                     } set: {
-                        draft.rules.turnNight(on: $0)
+                        var rules = draft.rules
+                        rules.turnNight(on: $0)
+                        draft.change(to: rules, by: .night)
                     }
                 ) {
                     Text("Night Alerts")
                     if let until = model.alerts.nightUntil { Text("On now · until \(Clock.time(until))") }
                 }
-                .asksFirst(draft) { if case .nightOff = $0 { true } else { false } }
+                .asksFirst(draft, at: .night)
                 .greyed(allOff ?? theirs)
-                TimeRow(
-                    title: "Starts", minute: $draft.rules.night.from, greyed: allOff ?? theirs ?? .bySwitch(night.on))
-                TimeRow(title: "Ends", minute: $draft.rules.night.to, greyed: allOff ?? theirs ?? .bySwitch(night.on))
+                let greyed = allOff ?? theirs ?? .bySwitch(night.on)
+                TimeRow(title: "Starts", at: \.from, control: .nightStart, draft: draft, greyed: greyed)
+                TimeRow(title: "Ends", at: \.to, control: .nightEnd, draft: draft, greyed: greyed)
             } footer: {
                 if let why = allOff ?? theirs {
                     Text(why.reason)
@@ -79,7 +81,7 @@ struct NightAlertsView: View {
         }
         .navigationTitle("Night Alerts")
         .navigationBarTitleDisplayMode(.inline)
-        .problemAlert($draft.problem)
+        .changesAlerts(draft)
     }
 
     /// An alert should ring like an alarm at night, and iOS lets none.
@@ -92,17 +94,46 @@ struct NightAlertsView: View {
     private var alarmsAllowed: Bool { model.phone.alarms == .allowed }
 }
 
-/// A time of the day. iOS draws a picker that is off as one that is on: greyed, its time is only read.
+/// When the night begins or ends. iOS draws a picker that is off as one that is on: greyed, its time is only read.
+///
+/// Every turn of the wheel is a change; what the hours make quieter is asked once, when the wheel is closed. So it has a
+/// popover of its own: `DatePicker`'s compact one doesn't tell when it is closed, and what is tapped to close it answers too.
 private struct TimeRow: View {
     let title: LocalizedStringKey
-    @Binding var minute: Int
+    let at: WritableKeyPath<NightSettings, Int>
+    let control: AlertControl
+    let draft: AlertsDraft
     let greyed: Greyed?
+    @State private var isOpen = false
 
     var body: some View {
+        let time = Words.time(ofDay: draft.rules.night[keyPath: at])
         if let greyed {
-            LabeledContent(title) { Text(verbatim: Words.time(ofDay: minute)) }.greyed(greyed)
+            LabeledContent(title) { Text(verbatim: time) }.greyed(greyed)
         } else {
-            DatePicker(title, selection: $minute.timeOfDay, displayedComponents: .hourAndMinute)
+            LabeledContent(title) {
+                Button {
+                    isOpen = true
+                } label: {
+                    Text(verbatim: time).foregroundStyle(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .monospacedDigit()
+                .accessibilityLabel(title)
+                .accessibilityValue(Text(verbatim: time))
+                .popover(isPresented: $isOpen) {
+                    DatePicker(
+                        title, selection: draft.rules(by: control).night[dynamicMember: at].timeOfDay,
+                        displayedComponents: .hourAndMinute
+                    )
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .padding(.horizontal)
+                    .presentationCompactAdaptation(.popover)
+                }
+            }
+            .asksFirst(draft, at: control, isHere: !isOpen)
         }
     }
 }
@@ -115,26 +146,38 @@ private struct NightRowLabel: View {
     let alarmsAllowed: Bool
 
     var body: some View {
-        let rule = rules.night.applies ? rules.night[kind] : rules[kind]
-        let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed)
         Label {
-            VStack(alignment: .leading, spacing: 2) {
-                // beside the name alone: beside both lines it fits in some rows and not in others
-                LabeledContent {
-                    Text(verbatim: Words.reach(reach))
-                } label: {
-                    Text(verbatim: Words.alert(kind))
-                }
-                if reach != .off {
-                    Text(
-                        verbatim:
-                            "\(Words.level(kind, rule.threshold, unit)) · \(Words.repeats(short: rule.repeatMin))"
-                    )
-                    .font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
+            AtNight(name: Words.alert(kind), kind: kind, rules: rules, unit: unit, alarmsAllowed: alarmsAllowed)
         } icon: {
             IconTile(mark: kind.mark, colour: kind.tile)
+        }
+    }
+}
+
+/// What one alert does at night: from which level and how often, and at the right how it comes.
+struct AtNight: View {
+    let name: String
+    let kind: AlertKind
+    let rules: AlertSettings
+    let unit: GlucoseUnit
+    let alarmsAllowed: Bool
+
+    var body: some View {
+        let rule = rules.night.applies ? rules.night[kind] : rules[kind]
+        let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed)
+        VStack(alignment: .leading, spacing: 2) {
+            // beside the name alone: beside both lines it fits in some rows and not in others
+            LabeledContent {
+                Text(verbatim: Words.reach(reach))
+            } label: {
+                Text(verbatim: name)
+            }
+            if reach != .off {
+                Text(
+                    verbatim: "\(Words.level(kind, rule.threshold, unit)) · \(Words.repeats(short: rule.repeatMin))"
+                )
+                .font(.subheadline).foregroundStyle(.secondary)
+            }
         }
     }
 }
