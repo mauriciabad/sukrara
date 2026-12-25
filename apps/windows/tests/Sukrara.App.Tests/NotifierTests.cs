@@ -64,7 +64,7 @@ public sealed class NotifierTests
                 AlertNotificationIDs.PumpCategory, AlertNotificationIDs.HighCheckCategory,
                 AlertNotificationIDs.SensorEndedCategory, "app.mauri.sukrara.test", "app.mauri.sukrara.stopped",
                 LastWord.Category,
-                UpdateNotice.Category, UpdateNotice.PageCategory,
+                UpdateNotice.Category, UpdateNotice.PageCategory, UpdateNotice.StoreCategory,
             ],
             Categories().Select(c => c.Id).ToHashSet());
         static IEnumerable<string> Actions(string id) => Category(id).Actions.Select(a => a.Id);

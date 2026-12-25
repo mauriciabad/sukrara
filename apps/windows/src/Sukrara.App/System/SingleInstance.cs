@@ -58,8 +58,8 @@ sealed class SingleInstance : IDisposable
     bool mine;
     readonly List<RegisteredWaitHandle> waiting = [];
 
-    /// <summary>This one took the other version's place: whether that one started with Windows until now; null = it
-    /// didn't.</summary>
+    /// <summary>This one took the other version's place, which started with Windows until now (true) or didn't; null = it took
+    /// nobody's.</summary>
     public bool? TookOver { get; private set; }
 
     /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its folder decides.</summary>

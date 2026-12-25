@@ -286,7 +286,7 @@ public sealed class AlertLiveValueTests : AlertControllerWorld
         foreach (var c in App.Notifier.Categories(new(AppLanguage.En)))
         {
             var note = c.Id.StartsWith(AlertNotificationIDs.MutedNoteCategory, StringComparison.Ordinal)
-                || c.Id is LastWord.Category or UpdateNotice.Category or UpdateNotice.PageCategory;
+                || c.Id is LastWord.Category or UpdateNotice.Category or UpdateNotice.PageCategory or UpdateNotice.StoreCategory;
             Assert.True(c.Dismissal != note, c.Id);
         }
     }

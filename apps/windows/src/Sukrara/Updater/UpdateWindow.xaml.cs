@@ -46,7 +46,7 @@ public sealed partial class UpdateWindow : Window
         if (plan.Distribution == Distribution.Store)
             return () => new StoreUpdater(new StoreWorld
             {
-                Shelf = new MicrosoftStore(window),
+                Shelf = new MicrosoftStore(window, ToWindows.Opens),
                 Version = Version.Parse(AppBuild.Version),
                 Memory = memory,
                 AlertIsUp = AlertIsUp,

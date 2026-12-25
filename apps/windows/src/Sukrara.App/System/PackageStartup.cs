@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-using System.Runtime.InteropServices;
 using Windows.ApplicationModel;
 
 namespace Sukrara.App;
@@ -44,6 +43,7 @@ sealed class PackageStartup : LoginService
         {
             return Task.Run(async () => what(await StartupTask.GetAsync(TaskID))).GetAwaiter().GetResult();
         }
-        catch (Exception e) when (e is COMException or ArgumentException) { throw new IOException(e.Message, e); }
+        // Windows' errors come as many kinds
+        catch (Exception e) { throw new IOException(e.Message, e); }
     }
 }

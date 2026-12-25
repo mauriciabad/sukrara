@@ -2,8 +2,8 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara -->
 <!-- Copyright (C) 2026 Maurici Abad -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- What Windows is told of the Microsoft Store's version (docs/66, "The package"). The build writes the version (../VERSION)
-     and the Windows App SDK's own entries; the widgets are the code's (SukraraWidgetBundle.cs): WidgetPackageTests compares. -->
+<!-- What Windows is told of the Microsoft Store's version (docs/66, "The package"). The build writes the version (../VERSION,
+     one ahead: Package.targets) and the processor; the widgets are the code's (SukraraWidgetBundle.cs): WidgetPackageTests compares. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"

@@ -2,10 +2,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Sukrara.App;
-using Sukrara.Core;
 using Windows.ApplicationModel;
 using Windows.Services.Store;
-using Windows.System;
 
 namespace Sukrara.Desktop;
 
@@ -14,10 +12,9 @@ namespace Sukrara.Desktop;
 /// its page</see>, 2026-10-21).</summary>
 /// <param name="window">A window of Sukrara's, which Windows wants to know from a program that isn't confined; 0 = none
 /// yet.</param>
-sealed class MicrosoftStore(Func<nint> window) : StoreShelf
+/// <param name="opens">Opens a link; false = Windows doesn't (<c>ToWindows.Opens</c>).</param>
+sealed class MicrosoftStore(Func<nint> window, Func<string, Task<bool>> opens) : StoreShelf
 {
-    static readonly Uri page = new(UpdateNotice.StorePage);
-
     public async Task<StoreUpdate?> Newest(CancellationToken stop)
     {
         IReadOnlyList<StorePackageUpdate> found;
@@ -36,15 +33,7 @@ sealed class MicrosoftStore(Func<nint> window) : StoreShelf
         return new StoreUpdate(version > Version.Parse(AppBuild.Version) ? version : null, found.Any(u => u.Mandatory));
     }
 
-    public async Task<bool> OpenPage()
-    {
-        try { return await Launcher.LaunchUriAsync(page); }
-        catch (Exception e)
-        {
-            new Log("update").Error("the Store's page didn't open", e);
-            return false;
-        }
-    }
+    public Task<bool> OpenPage() => opens(UpdateNotice.StorePage);
 
     /// <summary>The Store wants a first number that isn't 0, so a package's is one more than Sukrara's own: 0.1.0 is 1.1.0.0 there
     /// (<c>Package.targets</c>).</summary>
