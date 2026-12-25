@@ -6365,7 +6365,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   a file is read. On the card imported readings show only before the source's newest one, never as the current value.
 - **Never twice**: a reading within 2 minutes of one that is here, or between two at most 5:30 apart, is that one; an entry of the same
   kind and amount within 2 minutes too, one to one. What comes from the source later wins. The same file again adds nothing.
-- A file that is none, or damaged, says why and adds nothing. More than 3,000,000 readings or 100,000 treatments aren't read: the
+- A file that is none says why and adds nothing. Of one that was cut short, what can be read is offered, with its days. More than 3,000,000 readings or 100,000 treatments aren't read: the
   memory for them could end the app, and its alerts with it. A reading before the year 2000 or an amount of 10,000 and more is left out.
 - **Imported** lists each one with its days and numbers; its page (*Delete Import*) or a swipe takes out all it brought, asked first, today
   or a year later.
