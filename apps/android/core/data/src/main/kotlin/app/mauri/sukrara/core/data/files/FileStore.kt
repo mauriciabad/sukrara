@@ -149,9 +149,9 @@ class FileStore<T>(
             try {
                 // File.renameTo doesn't replace a file on Windows
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 tmp.delete()
-                throw IOException("can't rename ${tmp.name} to ${target.name}", e)
+                throw IOException("can't rename ${tmp.name} to ${target.name}")
             }
         }
     }

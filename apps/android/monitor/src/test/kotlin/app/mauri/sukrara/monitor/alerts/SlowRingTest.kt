@@ -44,7 +44,6 @@ class SlowRingTest {
             ring: RingFacts,
             sound: Boolean,
             vibrate: Boolean,
-            inCall: Boolean,
             now: (OwnRing) -> Unit,
         ) {
             stop("the next ring")

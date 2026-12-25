@@ -95,7 +95,7 @@ val notHere =
         "**/HistoryImporterTest.kt", "**/HistorySpoolTest.kt", "**/HookCodeTest.kt", "**/IconFitTest.kt",
         "**/LanPolicyTest.kt", "**/LibreViewNotesTest.kt", "**/LibreViewPayloadTest.kt", "**/LibreViewUploaderTest.kt",
         "**/LibreViewWebTest.kt", "**/LiveNotificationContentTest.kt", "**/LocalHttpServerTest.kt", "**/LockedBootTest.kt",
-        "**/MetricRoomTest.kt", "**/MiniMedChannelsTest.kt", "**/MiniMedIobTest.kt", "**/MiniMedLanguageTest.kt",
+        "**/MetricRoomTest.kt", "**/MiniMedChannelsTest.kt", "**/MiniMedIobTest.kt", "**/MiniMedLanguageTest.kt", "**/MiniMedPumpAlarmsTest.kt",
         "**/MiniMedSourceTest.kt", "**/NightscoutApiTest.kt", "**/NoDataAfterChangeTest.kt", "**/NotificationInputsTest.kt",
         "**/NotificationStyleSettingsTest.kt",
         "**/Omnipod5SourceTest.kt", "**/PhoneLockTest.kt", "**/PostGateTest.kt", "**/PumpWorld.kt",

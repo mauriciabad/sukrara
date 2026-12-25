@@ -19,6 +19,7 @@ import app.mauri.sukrara.monitor.alerts.HighCheckPresenter
 import app.mauri.sukrara.monitor.alerts.Rang
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -119,7 +120,7 @@ class WindowPresenter(
 
     /** Each question with an id of its own: closed, only that one stays away. */
     override fun ask(silent: Boolean) =
-        ring(bare(HIGH_CHECK, HIGH_CHECK, silent, alarm = false, who = null).copy(id = "$HIGH_CHECK-${now()}", side = Side.HIGH.wire))
+        ring(bare(HIGH_CHECK, HIGH_CHECK, silent, alarm = false, who = null).copy(id = "${UUID.randomUUID()}", side = Side.HIGH.wire))
 
     override fun clear() = clear(HIGH_CHECK)
 

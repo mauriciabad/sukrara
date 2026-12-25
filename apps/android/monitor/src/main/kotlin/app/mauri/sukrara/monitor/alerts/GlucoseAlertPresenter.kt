@@ -84,8 +84,8 @@ class GlucoseAlertPresenter(
     /** When [front] rang ([clock]). */
     private var frontRangAt = 0L
 
-    /** The firing whose full-screen ring is a notification of its own now, per group (until its ring window ends). */
-    private val fullScreen = HashMap<AlertGroup, String>()
+    /** The full-screen ring that is a notification of its own now, per group, until its window ends. A try has the same firing, so not by that. */
+    private val fullScreen = HashMap<AlertGroup, Any>()
 
     /** How to show each group's alert or muted note as a notification of its own, silently (a switch to [separate]). */
     private val redo = HashMap<AlertGroup, () -> Unit>()
@@ -99,12 +99,8 @@ class GlucoseAlertPresenter(
 
     override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
-    override fun pumpSeen(kind: PumpAlertKind) = separate.pumpSeen(kind)
-
     override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) =
         separate.showSensorEnded(who, sure, alarm, silent)
-
-    override fun sensorEndedSeen() = separate.sensorEndedSeen()
 
     override fun clearSensorEnded() = separate.clearSensorEnded()
 
@@ -123,15 +119,19 @@ class GlucoseAlertPresenter(
         // it, or find it closing, so it comes down as ever
         val page = !silent && part.alarm && runCatching(onPage).getOrDefault(false)
         // a stand-in of this group (the plain alert, the problem notice, a full-screen ring's own) goes once the alert
-        // itself shows
-        separate.clearSlot(part.group)
-        fullScreen.remove(part.group)
+        // itself shows. But a full-screen ring sounds for as long as its own is up: a post without sound leaves it its time
+        if (!silent || part.group !in fullScreen || separate.silenced(part.group)) {
+            separate.clearSlot(part.group)
+            fullScreen.remove(part.group)
+        }
         parts[part.group] = part
         redo[part.group] = { separate.show(firing, settings, silent = true, who = who, relaxedMin = relaxedMin, now = now) }
         if (!silent && outranked(part)) {
             // a second ring of the same reading (the runtime posts the one that must be heard first): Android mutes it
             // anyway (one sound per app per second), and taking the front would put "Falling fast" over a very low
-            // and move the notification off the alarm's channel (its volume, its Do Not Disturb pass): a line instead
+            // and move the notification off the alarm's channel (its volume, its Do Not Disturb pass): a line instead.
+            // That is about what is seen. Whether the other one sounds for it too is RingProof's to say
+            separate.expect(part.group.wire, part.channel, part.kind, part.alarm, line = true)
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
         } else if (!silent && (page || (part.alarm && runCatching(canFullScreen).getOrDefault(false)))) {
             // an alarm-level ring that opens full screen: Android starts a full-screen intent only for a notification
@@ -142,8 +142,9 @@ class GlucoseAlertPresenter(
             front = part.group
             frontRangAt = clock()
             separate.show(firing, settings, silent = false, who = who, relaxedMin = relaxedMin, now = now, onPage = page)
-            fullScreen[part.group] = firing.id
-            later(LiveNotification.RING_WINDOW_MS) { fullScreenEnded(part.group, firing.id) }
+            val ring = Any()
+            fullScreen[part.group] = ring
+            later(LiveNotification.RING_WINDOW_MS) { fullScreenEnded(part.group, ring) }
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
         } else if (!silent) {
             // the ring: in front, posted at once (a failure throws, so the runtime shows the plain stand-in)
@@ -171,14 +172,18 @@ class GlucoseAlertPresenter(
 
     override fun answered(slot: String?) = separate.answered(slot)
 
+    override fun closed(slot: String) = separate.closed(slot)
+
+    override fun rangAfterClose(slot: String) = separate.rangAfterClose(slot)
+
     override fun landed() = separate.landed()
 
-    /** Its sound stops with a post on the silent channel; the alert itself stays. */
+    /** Its sound stops with a post on the silent channel, unless another group rings by the notification now; the alert itself stays. */
     @Synchronized
     override fun late(group: AlertGroup) {
         separate.late(group)
         fullScreen.remove(group)
-        if (group in parts) glucose.alert(current(), GlucoseAlertSink.Post.QUIET)
+        if (group in parts) glucose.alert(current(), if (front == group) GlucoseAlertSink.Post.QUIET else GlucoseAlertSink.Post.UPDATE)
     }
 
     override suspend fun awake() = separate.awake()
@@ -192,7 +197,6 @@ class GlucoseAlertPresenter(
         parts[group] = separate.mutedAlert(side, kind, until, settings)
         redo[group] = { separate.showMuted(group, side, kind, until, settings, now) }
         if (wasRinging) front = null
-        separate.stopSound(group)
         dropFullScreen(group)
         // a mute stops the sound at once: the silent channel
         glucose.alert(current(), if (wasRinging) GlucoseAlertSink.Post.QUIET else GlucoseAlertSink.Post.UPDATE)
@@ -212,7 +216,8 @@ class GlucoseAlertPresenter(
     /**
      * The glucose notification carrying [kind]'s alert was swiped away (its delete intent): the alert part goes until the
      * next ring ([firingId]: the swiped one's; a newer ring isn't hidden by the swipe of an older one) and the glucose
-     * notification comes back at once on the silent channel (a re-post on the alert's channel would ring again).
+     * notification comes back at once on the silent channel (a re-post on the alert's channel would ring again). Unless an alert rings by
+     * it by now: then that post has brought it back already, and a silent one would cut its sound off.
      */
     @Synchronized
     fun swiped(
@@ -225,19 +230,23 @@ class GlucoseAlertPresenter(
             parts.remove(group)
             redo.remove(group)
             if (front == group) front = null
-            separate.stopSound(group)
+            separate.answered(group.wire)
             dropFullScreen(group)
         }
-        glucose.alert(current(), GlucoseAlertSink.Post.QUIET)
+        glucose.alert(current(), if (rings()) GlucoseAlertSink.Post.UPDATE else GlucoseAlertSink.Post.QUIET)
     }
+
+    /** Whether the front's ring sounds by the glucose notification now, and nobody stopped it. */
+    private fun rings(): Boolean =
+        front?.let { it !in fullScreen && clock() - frontRangAt < LiveNotification.RING_WINDOW_MS && !separate.silenced(it) } == true
 
     /** A full-screen ring's ring window ended: its own notification goes, the glucose notification carries the alert. */
     @Synchronized
     private fun fullScreenEnded(
         group: AlertGroup,
-        firingId: String,
+        ring: Any,
     ) {
-        if (fullScreen[group] != firingId || runCatching(watch).getOrDefault(false)) return
+        if (fullScreen[group] !== ring || runCatching(watch).getOrDefault(false)) return
         dropFullScreen(group)
     }
 
@@ -247,8 +256,8 @@ class GlucoseAlertPresenter(
     }
 
     /**
-     * Whether [part]'s ring comes while another group's ring is still sounding (its ring window) and that one goes
-     * first in the runtime's ring order ([RingRank]).
+     * Whether [part] is shown as a line: another group's ring came less than its ring window ago, and goes first in the runtime's ring
+     * order ([RingRank]). It says nothing about sound: that ring may have been stopped, or never heard.
      */
     private fun outranked(part: GlucoseAlert): Boolean {
         val ringing = front?.takeIf { it != part.group }?.let(parts::get) ?: return false

@@ -53,7 +53,9 @@ import kotlinx.coroutines.launch
  * so ([AlarmPageFront]), and what rings then shows here instead of coming down over it. Over the lock screen, without
  * unlocking: the card, *Mute* (the lengths dialog, a second touch) and *Treatment* (the quick dialog with its own countdown).
  * Opening either is no answer yet (#39), only muting or saving is: a pocket's stray touch must not tell the followers that
- * somebody is there. *Close* and back leave the alert on its notification. *Open Sukrara* asks for the unlock.
+ * somebody is there. *Close* stops the sound and the vibration and leaves the alert on its notification: no answer either, and it rings
+ * again as it would have (`AlertRuntime.closed`). Back, which a stray swipe does too, leaves it with its sound. *Open Sukrara* asks for the
+ * unlock.
  *
  * It goes by itself once the alert is over or quiet ([AlarmPage.done]): after a moment while it is looked at, at once with
  * the screen off. With the screen off and the alert still up it stays, so the next look at the phone finds it; another ring
@@ -72,13 +74,16 @@ open class AlarmActivity : ComponentActivity() {
         /** Seconds a dialog stays over the lock screen before it closes by itself (*Time to save*). */
         fun lockSeconds(): Int
 
-        /** Both go on when the page is gone already: a tap on *Close* right after never loses them. */
+        /** All three go on when the page is gone already: a tap on *Close* right after never loses them. */
         fun mute(
             kind: String,
             minutes: Int,
         )
 
         fun unmute(kind: String)
+
+        /** What sounds stops; the alert stays, unanswered. */
+        fun close()
 
         companion object {
             fun of(graph: AppGraph) =
@@ -102,6 +107,10 @@ open class AlarmActivity : ComponentActivity() {
 
                     override fun unmute(kind: String) {
                         graph.scope.launch { graph.runningAlerts()?.runtime?.unmute(kind) }
+                    }
+
+                    override fun close() {
+                        graph.scope.launch { graph.runningAlerts()?.runtime?.closed() }
                     }
                 }
         }
@@ -143,7 +152,7 @@ open class AlarmActivity : ComponentActivity() {
                         treatment = ::treatment,
                         mute = { lengths((shown.page as? AlarmPage.Up)?.alarm?.kind) },
                         unmute = ::unmute,
-                        close = ::finish,
+                        close = ::close,
                         openApp = ::openApp,
                     ),
                     locked = locked,
@@ -248,6 +257,11 @@ open class AlarmActivity : ComponentActivity() {
                 onCancel = { lengths(null) },
             )
         }
+    }
+
+    private fun close() {
+        ports.close()
+        finish()
     }
 
     private fun unmute() {

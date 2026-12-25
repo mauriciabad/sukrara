@@ -401,8 +401,11 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] An alarm over the lock screen (#368), Android 16 and 17, with a PIN (`adb shell locksettings set-pin 1234`), screen
       off, `SYNTHETIC --ei cycle 135` (*Very low*; `ALERTS` posts a notification without an alert behind it, so the page
       closes after 5 s): the phone wakes on the alarm's page, still locked. *Treatment*: the dialog without unlocking;
-      *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close* and
-      back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
+      *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close*
+      while it rings: silent at once, the vibration too, and the lock screen with the alert; it rings again 5 min later, and with a follower
+      *Very low · no response* comes there all the same. *Close* within a second of the first sound: it rings again within a minute, with the next reading or by itself. With a tone
+      picked in Android's settings that starts over by itself (*Argon*), 3 s into it: silent at once. Back: the lock screen with the alert, and the sound goes on. The same with *Separate alert
+      notifications* on. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
       and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
       With the page up for a low, a very low (`--ei level 62`, then `45`; *Low* set to *Like an alarm*): the page turns to it
@@ -416,7 +419,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
-      the alert, then the card), Spanish, light and dark.
+      the alert, then the card, and of *Close* that a double tap stops the sound and leaves the alert up), Spanish, light and dark.
 - [ ] The unlock is heard (a phone or emulator with a PIN; Android 13 and 16): lock, unlock, and `logcat -d | grep 'Exported Denial'` names
       no `app.mauri.sukrara`. A *Low* that rang on the locked phone leaves the Garmin watch a few seconds after the unlock; locked again,
       only its next ring brings it back. *Add treatment* from the lock screen loses its countdown when a fingerprint unlocks the phone.
@@ -432,19 +435,24 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
-      The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
-      and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
+      The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, while a call rings (`adb emu gsm call 5551234`: as
+      loud and as long as without it, connected or not), as somebody picks up (`adb emu gsm accept 5551234` a second into the sound: down at
+      once, over within 2.5 s), during the call (quiet and short; hung up meanwhile it stays quiet), as a call rings
+      while somebody is on an internet call (quiet and short), and with a sound chosen in Android's
+      settings. Music in the car stops for an alarm and comes back. Do Not
       Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. Do Not
       Disturb with alarms and reminders on: every alert rings and vibrates; with reminders off, `falling_fast` neither (`QUIET`), unless its
       channel overrides Do Not Disturb. The same connected as not (`dumpsys vibrator_manager` for the vibration).
       Reminders on, alarms off, by the rules with the phone locked: it vibrates three times, a minute apart, then at its repeat, and a
-      Garmin watch keeps the alert. A
+      Garmin watch keeps the alert and buzzes at each of them. A
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
-      starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
+      starts. So does *Close* on the alarm's page, but one closed before 1.5 s of it sounded rings within a minute; the same with
+      *Argon*, which would go on for 10 s, connected or not. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
       The emulator under heavy load: each alert sounds once, to its end, however late (`logcat -s Sukrara.alerts`: *own ring … heard*).
       An alert said to be not out yet, and *heard* a little later, is right; two *own ring* numbers *heard* for one alert aren't.
-      *Low* and *Falling fast* of one reading: one sound, *Low*'s, and nothing a minute later; a *Very low* right after has its own.
+      *Low* and *Falling fast* of one reading: one sound, *Low*'s, and nothing a minute later; with *Close* on the *Low*'s page before the
+      *Falling fast* comes, less than 10 s after the *Low*: that one sounds too (`own ring`, also without the car); a *Very low* right after has its own.
       *Recent activity* says who sounded it.
 - [ ] An alarm never answers itself (#372; screen lock *None*, Sukrara left in front, the screen off): *Very low* rings to its end ten
       times of ten, and *Recent activity* never says *answered before it sounded*. The same with the lock's delay at 30 min, with the
@@ -1146,7 +1154,8 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       read, then `-5:1`) → *9.5u* with *2 doses · one injection (7 min apart)*, the 1u marked *since the last read*.
 - [ ] *Also took*: tap Carbs → number pad, the countdown stops (also with nothing typed yet), the number shrinks; type
       45 → *Save 45g carbs*; *Save* (or the keyboard's Done) → it closes, home's list has 45g carbs at the injection's
-      time. Again with Back after typing → saved too. 600 g → red field and the limits line, *Save* disabled. After a
+      time. Again with Back after typing → saved too. Type 45, *Undo*, then Back or Home, also as fast as a hand can → nothing saved, and lows aren't quiet; the keyboard's
+      Done only closes the keyboard; *Save 45g carbs* saves it. 600 g → red field and the limits line, *Save* disabled. After a
       long pen the fields are Rapid + Carbs; while low, Carbs comes first.
 - [ ] *Undo* on the moment → *Undone · Nothing from this read is logged.*, then it closes; a merged typed treatment is
       back with its note; Doses read *Not logged* → *Log this injection*. A read that asks (`1, 1.5` 40 min ago; *Ask*)
@@ -1701,6 +1710,9 @@ watch; the watch shows the real value: check it against the phone, never photogr
       *Treatment* opens the amount on carbs (lows) / rapid (highs); *Remind less* → done with Undo, the button turns to
       *Remind as usual* on the next payload; *Mute* → that side's lengths; BACK leaves it; a payload with no ring closes it.
       With *Sparkline on alerts* off (Connect IQ app settings): the value and arrow, bigger.
+- [ ] An alert that the phone can't sound (#377; a watch with the app, the phone locked and connected to Android Auto, its player stopped with
+      `kill -STOP $(pidof mediaserver)`): the watch buzzes when it comes and again each minute, and has the alert all the time, but for the
+      moment between the two messages of a try (`Sukrara.Garmin`: two *push app* a try). Its *Mute*, or `kill -CONT` and the phone's sound, end it.
 - [ ] On the watch (`tools/install.sh watch`; the 9.3 simulator crashes showing one): a real low from the phone with
       the app closed and the phone locked → Garmin's notification (one buzz) sooner after the phone's ring than the
       30 s of 2026-11-23 (`Sukrara.Garmin` in logcat: *push app* before *push aura*), its icon the bell in the alert's
