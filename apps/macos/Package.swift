@@ -31,6 +31,8 @@ let package = Package(
         .library(name: "SukraraGraph", targets: ["SukraraGraph"]),
         .library(name: "SukraraAlerts", targets: ["SukraraAlerts"]),
         .library(name: "SukraraShare", targets: ["SukraraShare"]),
+        // for their tests: the fakes and the contracts/ locator
+        .library(name: "SukraraTesting", targets: ["SukraraTesting"]),
     ],
     dependencies: [
         // rust-nostr via UniFFI (prebuilt xcframework): keys, NIP-44, event ids and signatures for protocol v2.

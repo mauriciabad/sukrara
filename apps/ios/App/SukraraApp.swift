@@ -6,33 +6,65 @@ import SwiftUI
 @main
 struct SukraraApp: App {
     #if DEBUG
-        @State private var stage = DebugStage()
-        @Environment(\.scenePhase) private var phase
-    #else
-        @State private var model = AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone())
+        @State private var stage = DebugStage.asked
     #endif
+    private let live: Live?
+
+    init() {
+        #if DEBUG
+            // a made-up scene never touches the real app's files, and no source runs beside it
+            live = DebugStage.asked == nil ? .shared : nil
+        #else
+            live = .shared
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                Group {
-                    if let page = DebugPage.atLaunch {
-                        DebugPageView(page: page).task { await stage.model.readPhone() }
-                    } else {
-                        RootView()
-                    }
-                }
-                .modifier(ExampleMark())
-                .environment(stage.model)
-                .environment(stage)
-                .id(stage.run)
-                .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
+                if let stage { ExampleRoot(stage: stage) } else if let live { LiveRoot(live: live) }
             #else
-                RootView().environment(model)
+                if let live { LiveRoot(live: live) }
             #endif
         }
     }
 }
+
+/// The real app.
+private struct LiveRoot: View {
+    let live: Live
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        RootView()
+            .modifier(OutsideTheApp())
+            .environment(live.model)
+            .onChange(of: phase, initial: true) { if phase == .active { live.logic.cameToFront() } }
+    }
+}
+
+#if DEBUG
+    /// Made-up glucose, under the yellow top. It never leaves the app: no widget, no Live Activity.
+    private struct ExampleRoot: View {
+        let stage: DebugStage
+        @Environment(\.scenePhase) private var phase
+
+        var body: some View {
+            Group {
+                if let page = DebugPage.atLaunch {
+                    DebugPageView(page: page).task { await stage.model.readPhone() }
+                } else {
+                    RootView()
+                }
+            }
+            .modifier(ExampleMark())
+            .environment(stage.model)
+            .environment(stage)
+            .id(stage.run)
+            .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
+        }
+    }
+#endif
 
 /// The first start until it is over, and again when there is no source; else home.
 struct RootView: View {
@@ -52,9 +84,5 @@ struct RootView: View {
             guard phase == .active else { return }
             Task { await model.readPhone() }
         }
-        #if !DEBUG
-            // made-up glucose never leaves the app: no widget, no Live Activity
-            .modifier(OutsideTheApp())
-        #endif
     }
 }

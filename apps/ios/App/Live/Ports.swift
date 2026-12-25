@@ -11,6 +11,11 @@ import SukraraShare
 
 /// What a source tells the hub. Each case is whole: it replaces what was known of it, except `readings`, which add.
 nonisolated enum SourceNews: Sendable {
+    /// What is chosen, and how far a sensor's pairing is: at every start before anything else, and at every change.
+    case source(SourceFacts)
+    /// Whose glucose comes from here on: an id that is the same for the same person for ever, and never another's. nil =
+    /// nobody's: no source, a sensor not paired yet, a follow not accepted yet. *No data* counts from it.
+    case history(String?)
     /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
     case readings([Reading])
     /// The source answered now, with or without a reading: *No data* and the words for it need to know.
