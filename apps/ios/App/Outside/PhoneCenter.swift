@@ -258,6 +258,13 @@ final class PhoneCenter: NotificationPosting {
         }
     }
 
+    /// The person answered the alert of `group` with something that isn't the rules' (*Forget This Sensor*): heard all the same.
+    func heard(_ group: AlertGroup, by rules: AlertController) {
+        // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
+        rules.tick()
+        alarmAnswered(AlertNotificationIDs.notificationID(group))
+    }
+
     /// The alert in `place` is over: its alarm, and what iOS showed for it.
     private func clear(_ place: String) {
         if book.alarm?.place == place { endAlarm() }

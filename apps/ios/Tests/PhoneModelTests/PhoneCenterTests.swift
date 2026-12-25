@@ -190,6 +190,12 @@ private final class KeptState: AlertStateStoring {
         }
     }
 
+    /// *Forget This Sensor* on the No data that is up: Sukrara opens and asks.
+    func forgets() async {
+        center.heard(.noData, by: alerts)
+        await center.settled()
+    }
+
     func stopAlarm() async {
         ios.ringing = [:]
         center.alarmAnswered()
@@ -204,6 +210,20 @@ private final class KeptState: AlertStateStoring {
         var s = AlertSettings()
         s[.noData].alarm = true
         return s
+    }
+
+    /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on
+    /// behind the question. The alert itself stays until the yes.
+    @Test func anAlarmDoesntRingOnBehindTheQuestion() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        #expect(!p.ios.ringing.isEmpty)
+        await p.forgets()
+        #expect(p.ios.ringing.isEmpty && p.shown.contains("No data"))
+        // the next one is planned as ever
+        p.sleep(60 * 60)
+        #expect(!p.ios.ringing.isEmpty)
     }
 
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {
