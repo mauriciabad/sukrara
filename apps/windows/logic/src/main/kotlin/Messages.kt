@@ -533,6 +533,10 @@ data class TheirSource(
     val every: Long? = null,
 )
 
+/** Why nothing it keeps reaches the disk ([trouble]: `full` | `failing`), once it has lasted ([Logic.unsaved]); null = all is saved. */
+@Serializable @SerialName("saves")
+data class Saves(val trouble: String? = null) : ToWindow
+
 /** The phones nearby that offer to be followed: the whole list. */
 @Serializable @SerialName("offers")
 data class Offers(val list: List<Offer>) : ToWindow

@@ -39,7 +39,8 @@ every source the Mac reads, and be woken by it.
   - [ ] Following a phone nearby, over Bluetooth
   - [x] Juggluco on the home network. In its windows, 2026-12-25: found, its secret asked for and never sent to another phone, another person's phone, gone
         and back, forgotten. The address stayed the old one's after a change: cured
-- [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. *Owner.*
+- [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. CareLink among them: which authority
+      vouches for its real server was never looked at against the Java that ships (we don't connect to it), so a first sign-in there says it. *Owner.*
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
       gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
       alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
@@ -59,6 +60,20 @@ every source the Mac reads, and be woken by it.
       the seconds from a ring to its sound, with laptop speakers, over Bluetooth and after ten frozen minutes; Sukrara muted in the volume mixer or
       sent to another output; a muted PC with a high for 20 min (count the banners); the speakers unplugged and back during an alarm; ended from
       the Task Manager, *may have stopped* comes with its sound, also in *Do not disturb*.
+      2026-12-25, over the real logic with a made-up phone, what leaves the speakers measured: a low sounds 0.8 s after its reading, once, for 2 s; a very low
+      0.4 s after, again and again for 2 min, until the glucose is back; its notification stays with the value, *Tratamiento*, *Repetir menos* and *Silenciar* with
+      a length, and *Silenciar* clicked there ends the sound within the second and Home says *Bajas silenciadas · quedan 29 min*. In *Do not disturb* the low waits in the list without a sound
+      and the very low comes and rings. The test alert is titled *Prueba* and has *Parar*.
+      Sukrara ended from outside: 22 min after its last reading Windows itself showed *Puede que Sukrara se haya detenido* with *Abrir Sukrara* and rang for 5 s, in
+      *Do not disturb* too. Java killed three times while readings came: back after 1 s and 10 s, and at the third one sound within the second and *Sukrara ha dejado
+      de monitorizar* where the value was. The PC muted, its volume at zero, Sukrara muted in the mixer: the test alert says each in words, with *Abrir ajustes de
+      sonido*. A PC that was off for a
+      while (#406, the logic of f5032105a): a low up, Sukrara ended without a word, opened after 16 min with no newer reading: *lectura antigua,
+      hace 16 min*, the low's notification went by itself, no sound, and Windows' own notice stood until No data's time (2026-12-25, 16:28–16:47).
+      Its file held open by another program, as a virus scanner does (c1f134a41, 2026-12-25): the panel and Home said *Sukrara no puede guardar en este PC*
+      after five seconds and stopped by themselves; a site forgotten meanwhile and Sukrara quit with *Salir* seconds later was gone at the next start.
+      Ended from outside in that very second it was still there, as nothing could be written: the next start shows it.
+      Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
@@ -87,9 +102,16 @@ every source the Mac reads, and be woken by it.
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
-      (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Left: with the logic in
-      it, an invite link, the warning on a downloaded file.
-- [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
+      (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Walked again with the logic in it (ed6b55d72,
+      Setup of 152 MB built on that PC): installed and open in 4 s, the logic monitoring beside it (416 MB on the disk; 230 + 90 MB of memory), the first page
+      asks what it should. A link that is no invite opens the follow step and says so, with Sukrara open and closed. The logic ended → back in 1.2 s.
+      A crash → back in 1.4 s, a second one → 10 s; ended as the Task Manager does, it stays closed. Uninstalled: only the person's data is left. The warning
+      on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*. Left: a
+      good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
+- [x] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. The owner
+      keeps a copy of it outside that Mac (their word to the iOS session, 2026-12-25). `windows-release.py key --key-file …` on that Mac, 2026-12-25 (the iOS
+      session, at 60d59abe6): "this Mac's update key is the one Sukrara for Windows has", asked with the very file the owner copied. The keychain's own wasn't asked:
+      sign with `--key-file`, or ask it once before. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
       Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
       nothing; 0.1.0 became 0.2.0 in 5 s; a 0.3.0 that ends as it opens left the way back, which brought 0.2.0 back, and that one says that 0.3.0
@@ -98,22 +120,32 @@ every source the Mac reads, and be woken by it.
 - [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
       notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our
       own now.
-- [ ] **The Java that ships is known to be clean**: api.adoptium.net, whose Temurin the logic's folder carries, went offline on 2026-12-25 "while we
-      investigate a security incident". No release before they have said what happened, and the kit is taken anew after it if it was touched. *W.*
-      Looked at again at 08:30: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
-      cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
-      And the copy that goes into a release is Adoptium's own of 2026-11-20, a month before the incident: GitHub compares it file by file with their
-      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). At 10:40 their server answered again, without a
-      word on what happened (their status page, news and support, and Eclipse's security page say nothing). Left: that word, or the *Owner's* that a
-      copy from before the incident is enough.
+- [x] **The Java that ships is known to be clean**, and trusts nobody it shouldn't. *W, R.* It was Temurin's until 2026-12-25. Adoptium, who makes it, took its servers
+      offline that day "while we investigate a security incident" and hasn't said what happened (looked at until 14:28). And its list of authorities, of
+      2026-11-20, still has *emSign Root CA - G1*: keys of eMudhra's came out in October 2026, and whoever has one could pass for LibreLinkUp or CareLink.
+      So the app carries **Microsoft's build of OpenJDK 21.0.13.1-1**, whose second release was made for that list alone (Microsoft's release notes):
+      - GitHub's machine fetches it from Microsoft by its SHA-256 at every push (`JDK` in `tools/release/windows-release.py`: address, checksum, date,
+        reason), and tests the logic with that very one. The release takes no other (`JDKS`), none with *java4shell* (CVE-2026-114938, `JAVA_LEAST`)
+        and none that trusts an authority of `DISTRUSTED`; the last fails at every push too.
+      - Checksums and signature (*Microsoft Java Engineering*) as Microsoft's pages say them: looked at on GitHub's machine, 2026-12-25 (run 51813779134): the signature is good, and
+        beside Temurin's only eight authorities are missing (emSign G1, DigiCert Trusted Root G4, QuoVadis 1 G3 and 3 G3, Buypass 2 and 3, Certigna, Firmaprofesional). The logic built with it
+        is as big (78 MB) and starts, and LibreLinkUp's, Dexcom's (three regions), EasyView's (two), the website's and GitHub's https hold as with
+        Temurin (a handshake each, nothing asked; the same run).
+      - **The next one**, which nothing brings by itself: Java's cures come on the third Tuesday of January, April, July and October (next 2027-01-19), and between
+        them when they must. Look at [Microsoft's release notes](https://learn.microsoft.com/java/openjdk/release-notes) then and before every release, write
+        the new zip's address and checksum ([their download page](https://learn.microsoft.com/java/openjdk/download)) into `JDK`; the job then says the
+        folder's checksum for `JDKS`. A hole that concerns us raises `JAVA_LEAST`. People have it with the next version of Sukrara, so such a cure
+        is a reason for one.
 
 ## 4. Everyone can use it
 
 - [ ] Narrator, contrast themes, text at 200 %, only the keyboard, light and dark, English and Spanish, two screens, on every page. *W.*
       2026-12-25, with made-up data: on 39 pages, the panel and the taskbar every button, field, list and picture has a name in words, in English and
       Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
-      English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other. Left: Narrator itself, a contrast theme and
-      200 % (Windows' own settings, for the whole PC: ask first), a second screen.
+      English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other.
+      Text at 200 % and *Negro en alto contraste* on that PC (the owner's OK), and back: Home, Treatments, Report, Alerts and one of them, Add treatment, the panel.
+      Cured: cut words in the menu and in settings rows, the unit beside a dose, and dark digits on the black taskbar and graph. Left: Narrator itself, a light
+      contrast theme, a second screen.
 - [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
       dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
       pump's own dose logged nothing more.
@@ -125,19 +157,22 @@ every source the Mac reads, and be woken by it.
 
 - [ ] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
       released. No page says *Coming to Windows*. *W.*
+      2026-12-25: `/windows/` read against the app in both languages: following by link, QR code or Bluetooth, every source, no phone needed, a Dexcom
+      without an Android phone. Left: read once more as published, with the last pictures.
 - [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
 - [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
       2026-12-25: all of them, up to 013858203: `git diff origin/next windows-app -- apps/android apps/macos contracts/alerts` is empty.
-- [ ] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
-      The first half is written (2026-12-25): the release commit's own run on GitHub builds the files, the owner's Mac fetches, signs and publishes them
-      (docs/66 › A release). Left: *R* reads it, a trial of the job with the logic in it, and the merge.
+- [x] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
+      On `next` since 229e9e33b (2026-12-25; every check green in run 51782807820 but one impatient test, cured and seen green seven times in
+      51789753223), `unreleased` in apps.json until the owner's word: the release commit's own run on GitHub
+      builds the files, the owner's Mac fetches, signs and publishes them (docs/66 › A release).
 - [ ] **The release session's look** at what was tested. *R.*
       Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
       update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a
       real install here, by its link: with no `current`, an empty one, and a new version without its program, Sukrara was open again within 8 s each
       time, whole. Before `windows-app` goes on `next`, *R* wants the logic's green run and the release's trial with the logic in it (5: size,
-      minutes, arm64). A second copy of the update key is the *Owner's* (3).
+      minutes, arm64). A second copy of the update key: the owner keeps one since 2026-12-25 (3).
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
 - [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
 

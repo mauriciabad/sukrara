@@ -83,7 +83,7 @@ public sealed partial class PictureView : UserControl
         if (picture is not { } shown || root is null) return;
         var contrast = ThemeSettings.CreateForWindowId(root.ContentIslandEnvironment.AppWindowId).HighContrast;
         var lit = new PictureLight(
-            root.RasterizationScale, ActualTheme == ElementTheme.Dark, contrast, Colours.Of(light.Background), Colours.Of(light.BorderBrush));
+            root.RasterizationScale, this.OnDark(), contrast, Colours.Of(light.Background), Colours.Of(light.BorderBrush));
         if (drawn is var (was, then) && was == shown && then == lit) return;
         try
         {

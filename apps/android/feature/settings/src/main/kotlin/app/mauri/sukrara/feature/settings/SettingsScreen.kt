@@ -513,7 +513,9 @@ private fun SettingsPages(
                     route.kind,
                     it,
                     clock,
-                    AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback, allowFullScreen(deps)),
+                    AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback, allowFullScreen(deps)) { k ->
+                        navigate(SettingsRoute.NightKindPage(k))
+                    },
                     header = { if (it.mirrors(route.kind)) SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
                     trend =
                         if (route.kind in

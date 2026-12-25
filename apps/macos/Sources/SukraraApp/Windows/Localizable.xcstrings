@@ -5989,6 +5989,22 @@
         }
       }
     },
+    "Starts as a copy of your alerts by day. Change what should be different at night." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts as a copy of your alerts by day. Change what should be different at night."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empiezan como una copia de tus alertas de día. Cambia lo que deba ser distinto de noche."
+          }
+        }
+      }
+    },
     "Sukrara %@ is ready to install" : {
       "localizations" : {
         "en" : {
@@ -24145,6 +24161,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siempre se ve: te necesita"
+          }
+        }
+      }
+    },
+    "At night: a notification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night: a notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: una notificación"
+          }
+        }
+      }
+    },
+    "At night: like an alarm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night: like an alarm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: como una alarma"
+          }
+        }
+      }
+    },
+    "At night: off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night: off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: desactivada"
+          }
+        }
+      }
+    },
+    "At night too" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night too"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También de noche"
+          }
+        }
+      }
+    },
+    "At night too: a notification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night too: a notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También de noche: una notificación"
           }
         }
       }

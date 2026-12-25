@@ -4,6 +4,46 @@
     "%@" : {
       "shouldTranslate" : false
     },
+    "%@ a very low and no readings will come as notifications: they sound once, and silent mode or Focus keeps them quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ una muy baja y sin lecturas llegarán como notificaciones: suenan una vez, y el modo silencio o Concentración las callan."
+          }
+        }
+      }
+    },
+    "%@ a very low and no readings will make no sound: you only see them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ una muy baja y sin lecturas no sonarán: solo se verán."
+          }
+        }
+      }
+    },
+    "%@ a very low will come as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ una muy baja llegará como notificación: suena una vez, y el modo silencio o Concentración la callan."
+          }
+        }
+      }
+    },
+    "%@ a very low will make no sound: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ una muy baja no sonará: solo se verá."
+          }
+        }
+      }
+    },
     "%@ ago" : {
       "localizations" : {
         "es" : {
@@ -154,6 +194,36 @@
         }
       }
     },
+    "%@ nothing will alert you when your glucose goes very low or readings stop arriving." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nada te avisará cuando la glucosa baje mucho o dejen de llegar lecturas."
+          }
+        }
+      }
+    },
+    "%@ nothing will alert you when your glucose goes very low. The low alert, if on, still sounds." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nada te avisará cuando la glucosa baje mucho. La alerta de baja, si está activada, sigue sonando."
+          }
+        }
+      }
+    },
+    "%@ nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
+          }
+        }
+      }
+    },
     "%@ or less" : {
       "localizations" : {
         "es" : {
@@ -190,6 +260,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ha dejado de compartir con este móvil"
+          }
+        }
+      }
+    },
+    "%@ the no readings alert will come as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la alerta sin lecturas llegará como notificación: suena una vez, y el modo silencio o Concentración la callan."
+          }
+        }
+      }
+    },
+    "%@ the no readings alert will make no sound: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la alerta sin lecturas no sonará: solo se verá."
           }
         }
       }
@@ -924,6 +1014,16 @@
         }
       }
     },
+    "At night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche"
+          }
+        }
+      }
+    },
     "Backup" : {
       "localizations" : {
         "es" : {
@@ -980,6 +1080,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El Bluetooth de Sukrara está desactivado"
+          }
+        }
+      }
+    },
+    "By day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día"
+          }
+        }
+      }
+    },
+    "By day and at night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día y de noche"
           }
         }
       }
@@ -1060,6 +1180,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hidratos, gramos"
+          }
+        }
+      }
+    },
+    "Change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar"
+          }
+        }
+      }
+    },
+    "Change the hours of Night Alerts?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cambiar las horas de Alertas de noche?"
           }
         }
       }
@@ -1670,6 +1810,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FreeStyle Libre 3 y 3 Plus, cada minuto"
+          }
+        }
+      }
+    },
+    "From %@ to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@ a %@"
           }
         }
       }
@@ -2514,6 +2664,16 @@
         }
       }
     },
+    "Make alerts quieter?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Hacer las alertas más discretas?"
+          }
+        }
+      }
+    },
     "Metrics" : {
       "localizations" : {
         "es" : {
@@ -2870,6 +3030,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin recordatorios"
+          }
+        }
+      }
+    },
+    "No sound for a very low and no readings?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Que no suenen una muy baja ni la alerta sin lecturas?"
+          }
+        }
+      }
+    },
+    "No sound for the no readings alert?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Que no suene la alerta sin lecturas?"
           }
         }
       }
@@ -4944,12 +5124,32 @@
         }
       }
     },
+    "Turn On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar"
+          }
+        }
+      }
+    },
     "Turn On Alerts" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar alertas"
+          }
+        }
+      }
+    },
+    "Turn on Night Alerts?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Activar Alertas de noche?"
           }
         }
       }
@@ -8177,6 +8377,16 @@
         }
       }
     },
+    "From %@ to %@ this one applies. What you choose on this page goes for the night too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@ a %@ se aplica esta. Lo que elijas en esta página vale también para la noche."
+          }
+        }
+      }
+    },
     "From %@ to %@ this one applies. The rest of this page is for the day." : {
       "localizations" : {
         "es" : {
@@ -8657,16 +8867,6 @@
         }
       }
     },
-    "By day nothing will alert you when your glucose goes very low. The low alert, if on, still sounds." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De día nada te avisará cuando la glucosa baje mucho. La alerta de baja, si está activada, sigue sonando."
-          }
-        }
-      }
-    },
     "Turn off the no readings alert?" : {
       "localizations" : {
         "es" : {
@@ -8693,26 +8893,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
-          }
-        }
-      }
-    },
-    "By day nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De día nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
-          }
-        }
-      }
-    },
-    "At night nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De noche nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
           }
         }
       }
@@ -8797,52 +8977,12 @@
         }
       }
     },
-    "A very low will make no sound, by day or at night: you only see it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una muy baja no sonará, ni de día ni de noche: solo se verá."
-          }
-        }
-      }
-    },
-    "The pack is also the sound of a very low: it will make none, by day or at night, and you only see it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El paquete es también el sonido de una muy baja: no sonará, ni de día ni de noche, y solo se verá."
-          }
-        }
-      }
-    },
     "Turn off Night Alerts?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Desactivar Alertas de noche?"
-          }
-        }
-      }
-    },
-    "At night nothing will alert you either when your glucose goes very low." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De noche tampoco te avisará nada cuando la glucosa baje mucho."
-          }
-        }
-      }
-    },
-    "At night a very low will come as by day, as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De noche una muy baja llegará como de día, como notificación: suena una vez, y el modo silencio o Concentración la callan."
           }
         }
       }

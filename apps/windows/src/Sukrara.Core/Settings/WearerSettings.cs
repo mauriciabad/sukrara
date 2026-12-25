@@ -39,6 +39,8 @@ public sealed class WearerSettings : IEquatable<WearerSettings>
     {
         if (Mirrored(id, kind) is not { } m || m.Value.ValueKind != JsonValueKind.Number) return null;
         var v = m.Value.GetDouble();
+        // a time of day is a minute of it, or not sent: as this app reads its own (`AlertSettings`)
+        if (m.Info.Type == "time") return v is >= 0 and < 1440 ? v : null;
         return m.Info.Number is { } n && SettingsSpec.Numbers.TryGetValue(n, out var format) ? format.Coerce(v) : v;
     }
 

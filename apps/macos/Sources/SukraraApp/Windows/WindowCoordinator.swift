@@ -150,6 +150,7 @@ final class WindowCoordinator {
         follow.me = snapshot.link == .notFollowing ? nil : snapshot.me
         // one person, one link: nothing of the link while another source is in use
         settings.wearer = model.followsSource ? Self.wearerSettings(snapshot) : nil
+        settings.settleNight(snapshot.link, settings.wearer)
         // another source: the treatment windows show this Mac's own log (`apply(nightscout:)`, `apply(libreLinkUp:)`,
         // `apply(lan:)`)
         guard model.followsSource else { return }

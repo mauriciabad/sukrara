@@ -146,13 +146,22 @@ class FileStore<T>(
                 out.write(bytes)
                 out.fd.sync()
             }
-            try {
-                // File.renameTo doesn't replace a file on Windows
-                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: IOException) {
-                tmp.delete()
-                throw IOException("can't rename ${tmp.name} to ${target.name}")
+            repeat(TRIES) { n ->
+                if (n > 0) Thread.sleep(AGAIN_MS)
+                try {
+                    // File.renameTo doesn't replace a file on Windows
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    return
+                } catch (_: IOException) {
+                    // the next try
+                }
             }
+            tmp.delete()
+            throw IOException("can't rename ${tmp.name} to ${target.name}")
         }
+
+        /** Windows refuses while another program (a virus scanner) has the file open, for a moment; a phone never does. */
+        private val TRIES = if (File.separatorChar == '\\') 20 else 1
+        private const val AGAIN_MS = 50L
     }
 }

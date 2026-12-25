@@ -109,7 +109,7 @@ public sealed partial class DrawnPicture : UserControl
     {
         if (root is null) return;
         var scale = root.RasterizationScale;
-        using var picture = paint(ActualTheme == ElementTheme.Dark, scale);
+        using var picture = paint(this.OnDark(), scale);
         this.Show(picture != null);
         if (picture == null) return;
         (image.Height, image.Width) = (height, height * picture.Width / picture.Height);

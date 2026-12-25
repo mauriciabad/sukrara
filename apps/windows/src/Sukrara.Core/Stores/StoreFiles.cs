@@ -53,6 +53,28 @@ public static class StoreFiles
     /// <summary>The value of a JSON file's bytes (<see cref="Coding"/>); null when they aren't one.</summary>
     public static T? Decode<T>(byte[] json) where T : class => Coding.Decode<T>(Encoding.UTF8.GetString(json));
 
+    /// <summary>No time (in ms), amount or glucose is this large (the Mac's <c>AnswerNumber</c>).</summary>
+    const double Absurd = 1e15;
+
+    /// <summary>Whether the JSON <paramref name="data"/> holds only numbers that can be true: in a damaged file one can be so
+    /// far off that every sum with it fails, and it would again at every start.</summary>
+    public static bool MakesSense(byte[] data)
+    {
+        static bool Check(JsonElement v) => v.ValueKind switch
+        {
+            JsonValueKind.Object => v.EnumerateObject().All(p => Check(p.Value)),
+            JsonValueKind.Array => v.EnumerateArray().All(Check),
+            JsonValueKind.Number => v.TryGetDouble(out var n) && Math.Abs(n) < Absurd,
+            _ => true,
+        };
+        try
+        {
+            using var doc = JsonDocument.Parse(data);
+            return Check(doc.RootElement);
+        }
+        catch (JsonException) { return false; }
+    }
+
     /// <summary><paramref name="value"/> as a JSON file (<see cref="Coding"/>).</summary>
     public static byte[] Encode<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Coding.Options);
 

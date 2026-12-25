@@ -90,6 +90,10 @@ abstract partial record FromLogic
     /// them (<see cref="ToLogic.SearchNearby"/>).</summary>
     public sealed record Offers(ValueList<LogicOffer> List) : FromLogic;
 
+    /// <summary>Why nothing the logic keeps reaches the disk (<c>full</c>, <c>failing</c>), once it has lasted; null = all is
+    /// saved.</summary>
+    public sealed record Saves(string? Trouble) : FromLogic;
+
     /// <summary>The settings the followed phone shares, as <see cref="LogicSettings"/> writes them; null = none have
     /// arrived.</summary>
     public sealed record Wearer(ValueMap<string, JsonElement>? Settings) : FromLogic;

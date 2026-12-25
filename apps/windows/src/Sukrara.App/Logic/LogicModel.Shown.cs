@@ -29,6 +29,7 @@ sealed partial class LogicModel
         public FromLogic.Sources? Sources { get; init; }
         public FromLogic.Flow? Flow { get; init; }
         public FromLogic.Plan? Plan { get; init; }
+        public FromLogic.Saves? Saves { get; init; }
     }
 
     States states = new();
@@ -106,6 +107,7 @@ sealed partial class LogicModel
                 AnnounceMaintenance();
                 break;
             case FromLogic.Flow m: states = states with { Flow = m }; break;
+            case FromLogic.Saves m: states = states with { Saves = m }; break;
             case FromLogic.Plan m:
                 states = states with { Plan = m };
                 LeaveLastWord();

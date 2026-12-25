@@ -112,6 +112,7 @@ class SettingsPagesTest {
             "alerts.pump",
             // Settings › Alerts › Night alerts and each alert's night page (#38)
             "alerts.night.on",
+            "alerts.night.set",
             "alerts.night.from",
             "alerts.night.to",
             "alerts.night.kind.on",

@@ -31,6 +31,10 @@ public class SettingsTests
         Assert.Equal(30, w.Number("alerts.kind.repeat", "low"));
         Assert.Null(w.Bool("alerts.kind.on", "no_data"));
         Assert.Null(w.Number("alerts.kind.repeat", "no_data"));
+        // a time of day is a minute of it, or not sent
+        foreach (var (at, read) in new (string, double?)[] { ("0", 0), ("1439", 1439), ("1440", null), ("-1", null), ("1e300", null) })
+            Assert.Equal(
+                read, WearerSettings.Of("{\"alerts\":{\"night\":{\"from\":" + at + "}}}", null)?.Number("alerts.night.from"));
         Assert.Null(WearerSettings.Of("{not json", null));
         Assert.Null(WearerSettings.Of("[]", null));
         Assert.Equal(WearerSettings.Of("""{"graph":{"low":70}}""", "A"), WearerSettings.Of("""{"graph": {"low": 70}}""", "A"));
