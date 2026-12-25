@@ -5,17 +5,22 @@ import Foundation
 
 /// What `ask` answers, or nil after `seconds`: right after a restart iOS may leave a question about notifications without
 /// an answer for minutes, and neither the next ring nor the first page may wait for it. `ask` goes on by itself.
-func atMost<T: Sendable>(_ seconds: Double, _ ask: @escaping () async -> T) async -> T? {
-    await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
-        var waiting: CheckedContinuation<T?, Never>? = continuation
-        func answer(_ value: T?) {
-            waiting?.resume(returning: value)
+func atMost<T>(_ seconds: Double, _ ask: @escaping () async -> T) async -> T? {
+    var answer: T?
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        var waiting: CheckedContinuation<Void, Never>? = continuation
+        func goOn() {
+            waiting?.resume()
             waiting = nil
         }
-        Task { answer(await ask()) }
+        Task {
+            answer = await ask()
+            goOn()
+        }
         Task {
             try? await Task.sleep(for: .seconds(seconds))
-            answer(nil)
+            goOn()
         }
     }
+    return answer
 }

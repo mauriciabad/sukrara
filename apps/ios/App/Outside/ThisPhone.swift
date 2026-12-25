@@ -4,7 +4,7 @@
 import AlarmKit
 import CoreBluetooth
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// What this iPhone allows, and iOS's questions.
 final class ThisPhone: NSObject, Phone {

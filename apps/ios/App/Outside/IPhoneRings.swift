@@ -64,7 +64,8 @@ final class IPhoneRings: SystemRings {
             secondaryButtonBehavior: .custom)
         let attributes = AlarmAttributes<GlucoseAlarm>(
             presentation: AlarmPresentation(alert: alert), metadata: GlucoseAlarm(), tintColor: .accentColor)
-        let configuration = AlarmManager.AlarmConfiguration<GlucoseAlarm>.alarm(
+        // made here and only handed over
+        nonisolated(unsafe) let configuration = AlarmManager.AlarmConfiguration<GlucoseAlarm>.alarm(
             schedule: .fixed(alarm.at), attributes: attributes, stopIntent: StopAlarm(id: alarm.id),
             secondaryIntent: OpenFromAlarm(id: alarm.id), sound: alarm.sound.map { .named($0) } ?? .default)
         let id = alarm.id
