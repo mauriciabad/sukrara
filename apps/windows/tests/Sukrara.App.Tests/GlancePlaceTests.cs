@@ -73,6 +73,19 @@ public class GlancePlaceTests
         Assert.Equal(1484 - 7.5, GlancePlace.OnTaskbar(With(68, 1410), SizeOf)!.Value.At.MaxX);
     }
 
+    /// <summary>A taskbar that hides by itself says of its widgets' button only while it is there: the glucose stood on it for a moment
+    /// as the taskbar came back (seen on a PC, 2026-12-26).</summary>
+    [Fact]
+    public void WhatStoodOnATaskbarThatSlidAwayIsKept()
+    {
+        TaskbarButtons.Found before = new(new Rect(304, 1020, 1106, 60), new Rect(13, 1020, 55, 60)), away = new(new Rect(304, 1078, 1106, 60), null);
+        Assert.Equal(before, TaskbarButtons.Seen(null, () => before, () => false));
+        Assert.Equal(before, TaskbarButtons.Seen(before, () => away, () => true));
+        // nothing was read, or it is really gone: the widgets were turned off
+        Assert.Equal(before, TaskbarButtons.Seen(before, () => null, () => false));
+        Assert.Equal(away, TaskbarButtons.Seen(before, () => away, () => false));
+    }
+
     [Fact]
     public void AtASideTaskbarItStandsAboveTheClock()
     {
