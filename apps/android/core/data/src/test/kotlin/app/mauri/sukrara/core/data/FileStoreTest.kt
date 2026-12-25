@@ -12,9 +12,11 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 class FileStoreTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -101,5 +103,30 @@ class FileStoreTest {
             store.save(1)
             store.save(2)
             assertEquals(FileLoad.Loaded(2), store.load())
+        }
+
+    @Test
+    fun `a save that can't be moved into place throws, and leaves what was there and no temp file`() =
+        runTest {
+            // a folder with something in it stands where the file goes: the new content is written, but can't replace it
+            val kept = store.file.resolve("kept.txt")
+            store.file.mkdirs()
+            kept.writeText("as it was")
+
+            try {
+                store.save(2)
+                fail("the caller must hear of it")
+            } catch (e: IOException) {
+                assertEquals("can't rename pens.txt.tmp to pens.txt", e.message)
+            }
+
+            assertEquals("as it was", kept.readText())
+            assertEquals(
+                "no temp file left",
+                listOf("pens.txt"),
+                store.file.parentFile!!
+                    .list()!!
+                    .toList(),
+            )
         }
 }

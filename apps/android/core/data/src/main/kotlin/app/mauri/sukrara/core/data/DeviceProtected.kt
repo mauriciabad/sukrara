@@ -3,8 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
-import android.content.Context
-import android.os.UserManager
 import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.settings.SettingsSpec
 
@@ -50,10 +48,3 @@ object DeviceProtected {
 class LockedStorageException(
     what: String,
 ) : IllegalStateException("$what is in credential-encrypted storage, locked until the first unlock")
-
-/**
- * Whether the person has unlocked the phone since it started (credential-encrypted storage is readable). False only
- * before the first unlock after a restart.
- */
-val Context.userUnlocked: Boolean
-    get() = getSystemService(UserManager::class.java)?.isUserUnlocked ?: true

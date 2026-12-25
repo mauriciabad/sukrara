@@ -186,6 +186,91 @@ class GarminLinkTest {
             assertEquals("unlocked: seen, quiet on the wrist", emptyList<Any?>(), port.appRing())
         }
 
+    /** What each of [sent]'s messages says rings, and to whom. */
+    private fun FakePort.rings() = sent.map { m -> m["p"] to (m["ring"] as List<*>?)?.map { (it as Map<*, *>)["k"] } }
+
+    /** The owner, 24 December: the watch buzzes for a kind that comes, so an alert that rings again goes for a moment first. */
+    @Test
+    fun anAlertThatNobodyHeardGoesAndComesBackAtEachTry() =
+        runTest {
+            val port = FakePort().apply { apps = mutableSetOf(GarminApp.Aura.id, GarminApp.App.id, GarminApp.Field.id) }
+            val up = AlertUiState(firingKinds = setOf("low", "falling_fast"), wristKinds = setOf("low", "falling_fast"))
+            val glucose = MutableStateFlow(state(-30L to 62).copy(alerts = up))
+            link(port, glucose)
+            settle()
+            val both = listOf("low", "falling_fast")
+            assertEquals("a new alert", listOf("app" to both, "field" to both, "face" to null), port.rings())
+            for (n in 1..2) {
+                port.sent.clear()
+                glucose.value = glucose.value.copy(alerts = up.copy(wristAgain = mapOf("low" to n)))
+                settle()
+                val gone = listOf("falling_fast")
+                assertEquals("try $n", listOf("app" to gone, "app" to both, "field" to gone, "field" to both, "face" to null), port.rings())
+                // a watch that finds both waiting keeps the newer one
+                for (app in listOf("app", "field")) {
+                    val (first, whole) = port.sent.filter { it["p"] == app }.map { it["sent"] as Int }
+                    assertTrue("$first, $whole", first < whole)
+                }
+            }
+            // the next reading, or the phone was heard after all: no new try
+            port.sent.clear()
+            glucose.value = state(-30L to 62, 30L to 61).copy(alerts = up.copy(wristAgain = mapOf("low" to 2)))
+            settle()
+            assertEquals(listOf("face" to null, "app" to both, "field" to both), port.rings())
+        }
+
+    /** Seen on the phone, which took it off the wrist, and tried again with the phone locked: it is new there as it is. */
+    @Test
+    fun aTryOfAnAlertThatTheWatchDoesNotHaveIsOneMessage() =
+        runTest {
+            val port = FakePort().apply { apps = mutableSetOf(GarminApp.Field.id) }
+            val seen = AlertUiState(firingKinds = setOf("low"))
+            val glucose = MutableStateFlow(state(-30L to 62).copy(alerts = seen))
+            link(port, glucose)
+            settle()
+            port.sent.clear()
+            glucose.value = glucose.value.copy(alerts = seen.copy(wristKinds = setOf("low"), wristAgain = mapOf("low" to 1)))
+            settle()
+            assertEquals(listOf("field" to listOf("low")), port.rings())
+        }
+
+    @Test
+    fun aTryWhoseMessageFailedIsSentAgainFromThere() =
+        runTest {
+            val port = FakePort().apply { apps = mutableSetOf(GarminApp.Field.id) }
+            val up = AlertUiState(firingKinds = setOf("low"), wristKinds = setOf("low"))
+            val glucose = MutableStateFlow(state(-30L to 62).copy(alerts = up))
+            link(port, glucose)
+            settle()
+            port.sent.clear()
+            port.answers = ArrayDeque(listOf(IqSend.Delivered, IqSend.Failed(5)))
+            glucose.value = glucose.value.copy(alerts = up.copy(wristAgain = mapOf("low" to 1)))
+            settle()
+            advanceTimeBy(20_000)
+            runCurrent()
+            assertEquals(listOf("field" to emptyList(), "field" to listOf("low"), "field" to listOf("low")), port.rings())
+            // the first one lost: the second would be no news, so it waits for that
+            port.sent.clear()
+            port.answers = ArrayDeque(listOf(IqSend.Failed(5)))
+            glucose.value = glucose.value.copy(alerts = up.copy(wristAgain = mapOf("low" to 2)))
+            settle()
+            assertEquals(listOf("field" to emptyList<String>()), port.rings())
+            advanceTimeBy(20_000)
+            runCurrent()
+            assertEquals(listOf("field" to emptyList(), "field" to emptyList(), "field" to listOf("low")), port.rings())
+        }
+
+    /** Sukrara started again meanwhile: what the watch has isn't known, and it may have the alert already. */
+    @Test
+    fun aTryInANewProcessGoesAndComesBackToo() =
+        runTest {
+            val port = FakePort().apply { apps = mutableSetOf(GarminApp.Field.id) }
+            val up = AlertUiState(firingKinds = setOf("low"), wristKinds = setOf("low"), wristAgain = mapOf("low" to 1))
+            link(port, MutableStateFlow(state(-30L to 62).copy(alerts = up)))
+            settle()
+            assertEquals(listOf("field" to emptyList(), "field" to listOf("low")), port.rings())
+        }
+
     @Test
     fun anAlertGoesToTheAppsThatSayItBeforeTheFace() =
         runTest {

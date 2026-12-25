@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.home.alarm
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -142,7 +143,18 @@ class AlarmGoldenTest {
         // TalkBack: the alert is the page's heading, the card is one sentence with the value
         compose.onNode(isHeading() and hasText("Very low"), useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("48 milligrams per decilitre", substring = true).assertIsDisplayed()
+        // and what Close does, which its one word doesn't say
+        assertEquals("stop the sound and leave the alert up", said("Close"))
+        assertEquals(null, said("Open Sukrara"))
     }
+
+    /** What TalkBack says that a double tap on [button] does. */
+    private fun said(button: String): String? =
+        compose
+            .onNodeWithText(button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .label
 
     @Test fun `very low, light`() = shot("very-low-light", AlarmPage.Up(veryLow()), needsCarbs, dark = false)
 
@@ -188,6 +200,7 @@ class AlarmGoldenTest {
             AlarmPage.Quiet(veryLow(), AlertQuietSide("low", true, AlertQuietReason.Muted, until, 0, false)),
             data(48, status = CardStatus.Paused(lowSide = true, until.epochSecond)),
         )
+        assertEquals("nothing sounds", null, said("Close"))
         press("Unmute", "Close")
         assertEquals(listOf("unmute", "close"), pressed)
     }

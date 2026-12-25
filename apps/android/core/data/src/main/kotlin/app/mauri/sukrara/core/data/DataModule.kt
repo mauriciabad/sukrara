@@ -3,16 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
-import android.content.Context
-import android.os.SystemClock
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.sqlite.db.SupportSQLiteDatabase
 import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.db.LiveDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
-import app.mauri.sukrara.core.data.db.QuarantiningOpenHelperFactory
 import app.mauri.sukrara.core.data.db.RoomHistoryImport
 import app.mauri.sukrara.core.data.db.RoomPenLedgerRepository
 import app.mauri.sukrara.core.data.db.RoomPumpStore
@@ -31,7 +26,6 @@ import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.data.readings.EarlierReadings
 import app.mauri.sukrara.core.data.readings.HubReadings
 import app.mauri.sukrara.core.data.readings.RecentReadings
-import app.mauri.sukrara.core.data.secure.KeystoreSecretBox
 import app.mauri.sukrara.core.data.secure.KeystoreSecureStore
 import app.mauri.sukrara.core.data.secure.SecretBox
 import app.mauri.sukrara.core.data.settings.DataStoreSettingsRepository
@@ -40,6 +34,7 @@ import app.mauri.sukrara.core.data.settings.SettingsTransfer
 import app.mauri.sukrara.core.data.state.TypedStore
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpStore
@@ -51,6 +46,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -100,14 +96,14 @@ data class Retention(
  * log waits in memory, and the history opens at [unlock].
  */
 class DataModule(
-    private val context: Context,
+    private val place: StoragePlace,
     private val appVersion: String,
     private val dispatchers: DispatcherProvider,
     private val clock: Clock,
     private val retention: Retention = Retention(),
-    private val secretBox: SecretBox = KeystoreSecretBox(),
+    private val secretBox: SecretBox,
     /** The phone was unlocked since it started (credential-encrypted storage is readable). */
-    private val userUnlocked: () -> Boolean = { context.userUnlocked },
+    private val userUnlocked: () -> Boolean,
 ) {
     /** Lives as long as the process: DataStore instances must never be closed and reopened on the same file. */
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
@@ -130,13 +126,13 @@ class DataModule(
     val json: Json = SukraraJson
 
     /** The device-protected `files/` dir: readable before the first unlock ([DeviceProtected]). */
-    private val deviceFiles: File by lazy { context.createDeviceProtectedStorageContext().filesDir }
+    private val deviceFiles: File by lazy { place.deviceFiles }
 
     /** The credential-encrypted `files/` dir; refused before the first unlock. */
     private val credentialFiles: File
         get() {
             requireUnlocked("files/")
-            return context.filesDir
+            return place.files
         }
 
     private fun filesDir(deviceProtected: Boolean): File = if (deviceProtected) deviceFiles else credentialFiles
@@ -208,20 +204,15 @@ class DataModule(
 
     private fun openHistory(): SukraraDatabase {
         requireUnlocked("the database")
-        return Room
-            .databaseBuilder(context, SukraraDatabase::class.java, SukraraDatabase.FILE)
-            .openHelperFactory(damagedHistory.opener())
+        return place
+            .builder(SukraraDatabase::class, SukraraDatabase.FILE, damagedHistory) {
+                databaseReplaced.value = true
+                diagLog.log("database", "another version was replaced by an empty database")
+            }
             // no migrations: another version, older or newer, is dropped (every table) and created afresh. This one call
             // covers downgrades too (fallbackToDestructiveMigrationOnDowngrade would require migrations on upgrades again)
             .fallbackToDestructiveMigration(dropAllTables = true)
-            .addCallback(
-                object : RoomDatabase.Callback() {
-                    override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
-                        databaseReplaced.value = true
-                        diagLog.log("database", "another version was replaced by an empty database")
-                    }
-                },
-            ).setQueryCoroutineContext(dispatchers.io)
+            .setQueryCoroutineContext(dispatchers.io)
             .build()
     }
 
@@ -235,17 +226,11 @@ class DataModule(
 
     private fun openPump(): PumpDatabase {
         requireUnlocked("the pump database")
-        return Room
-            .databaseBuilder(context, PumpDatabase::class.java, PumpDatabase.FILE)
-            .openHelperFactory(damagedPump.opener())
-            .fallbackToDestructiveMigration(dropAllTables = true)
-            .addCallback(
-                object : RoomDatabase.Callback() {
-                    override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
-                        diagLog.log("database", "another pump database version was replaced by an empty one")
-                    }
-                },
-            ).setQueryCoroutineContext(dispatchers.io)
+        return place
+            .builder(PumpDatabase::class, PumpDatabase.FILE, damagedPump) {
+                diagLog.log("database", "another pump database version was replaced by an empty one")
+            }.fallbackToDestructiveMigration(dropAllTables = true)
+            .setQueryCoroutineContext(dispatchers.io)
             .build()
     }
 
@@ -257,7 +242,7 @@ class DataModule(
         EarlierClock(
             typedStore("earlier-clock", EarlierReadings.serializer(), EarlierReadings(), whenCorrupt = EarlierReadings()),
             clock,
-            SystemClock::elapsedRealtime,
+            place::elapsedMs,
         ) { diagLog.log("readings", it) }
     }
 
@@ -394,15 +379,15 @@ class DataModule(
                         QuarantineRoot(secureDir(deviceProtected), StoreKind.Secret),
                         QuarantineRoot(datastoreDir(deviceProtected), StoreKind.Settings),
                     )
-                } + QuarantineRoot(context.getDatabasePath(SukraraDatabase.FILE).parentFile!!, StoreKind.Database),
+                } + QuarantineRoot(place.database(SukraraDatabase.FILE).parentFile!!, StoreKind.Database),
             )
             // before the databases open: one found damaged now is brought back by itself
             attempt("damaged history") { damagedHistory.goOn() }
             attempt("damaged pump database") { damagedPump.goOn() }
             // each on its own: a history that can't be opened now never keeps the pump's from opening, nor the reverse
-            attempt("history") { database.openHelper.writableDatabase }
+            attempt("history") { place.open(database) }
             attempt("sharing ledger") { prune() }
-            attempt("pump database") { pumpDatabase.openHelper.writableDatabase }
+            attempt("pump database") { place.open(pumpDatabase) }
         }
 
     @Suppress("TooGenericExceptionCaught")
@@ -419,6 +404,41 @@ class DataModule(
         }
     }
 
+    /**
+     * Another history from here on, where [place] keeps several apart: [change] makes it name the other's files. The one before is
+     * closed and stays as it is. No source runs meanwhile (the caller's part), and nothing of either is copied or deleted. Returns
+     * once the readers follow; what was open is closed behind them.
+     */
+    suspend fun anotherHistory(change: suspend () -> Unit): Job {
+        val h = checkNotNull(synchronized(this) { hub }) { "no hub" }
+        var open = emptyList<RoomDatabase>()
+        h.another {
+            change()
+            damagedHistory.leave()
+            damagedPump.leave()
+            open = listOfNotNull(history.another(), pumpHistory.another())
+        }
+        earlierClock.clear()
+        attempt("damaged history") { damagedHistory.goOn() }
+        attempt("damaged pump database") { damagedPump.goOn() }
+        attempt("history") { place.open(database) }
+        attempt("pump database") { place.open(pumpDatabase) }
+        return scope.keep("the history before") {
+            // once its last readers let go of it: closed under them, they would fail
+            delay(LET_GO_MS)
+            open.forEach { it.close() }
+        }
+    }
+
+    /** Whether the history holds readings or treatments that a followed Sukrara sent. */
+    suspend fun holdsReceived(): Boolean = stored.spanOf(SourceId.Relayed).count > 0 || database.treatments().anyReceived()
+
+    /** Deletes those, and nothing that was read or logged here. */
+    suspend fun deleteReceived() {
+        database.readings().deleteOf(SourceId.Relayed.map { it.id })
+        database.treatments().deleteReceived()
+    }
+
     private val broughtBack = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The history got rows back from a damaged database ([DamagedDatabase]): who holds stored days reads them again. */
@@ -428,7 +448,7 @@ class DataModule(
         live: LiveDatabase<T>,
         name: String,
         tables: List<String>,
-    ) = DamagedDatabase(live, { context.getDatabasePath(name) }, tables, corruption, clock, scope) { rows ->
+    ) = DamagedDatabase(live, { place.database(name) }, tables, corruption, clock, scope, place::salvage) { rows ->
         diagLog.log("database", "$name was damaged: $rows rows brought back")
         broughtBack.tryEmit(Unit)
     }
@@ -447,6 +467,8 @@ class DataModule(
     }
 
     private companion object {
+        const val LET_GO_MS = 3_000L
+
         /** What comes back from a damaged database: what the person has, then what sharing already handled. */
         val HISTORY_TABLES = listOf("readings", "treatments", "pen_ledger", "seen_wraps", "outbox", "rejects")
         val PUMP_TABLES =

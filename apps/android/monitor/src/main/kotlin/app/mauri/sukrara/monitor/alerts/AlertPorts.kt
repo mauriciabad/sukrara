@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import kotlinx.coroutines.flow.Flow
 
 /*
  * What the alert runtime drives. The Android implementations are AlertNotifier, AndroidAlarms.alertCheck and the module's
@@ -82,15 +83,28 @@ interface AlertPresenter {
      */
     fun answered(slot: String?) = Unit
 
+    /**
+     * The person closed an alarm's page: [slot]'s ring stops as [answered] stops it, but one that nobody has heard yet is still due. The
+     * slots of which this has to be said after they were taken for rung: Android's sound for them had only just begun ([RingProof.close]).
+     */
+    fun closed(slot: String): Set<String> = emptySet()
+
+    /** Whether [slot]'s newest ring began only after that: it isn't the closed page's, and stays as it is ([RingProof.rangAfterClose]). */
+    fun rangAfterClose(slot: String): Boolean = false
+
     /** Right before a post, when Android has returned from every earlier one: what lands from now on is new ([RingProof.landed]). */
     fun landed() = Unit
 
-    /** A loud post of [group] that had been given up returned after all: it rang another way, so its sound stops. */
+    /**
+     * Android's own sound for [group] stops, and its alert shows again without one: a loud post that had been given up returned after
+     * all, and it rang another way; or the person closed the alarm's page.
+     */
     fun late(group: AlertGroup) = Unit
 
     /** Replaces the group's slot with "[side] alerts muted · until [until]" (count-down, Unmute, Change time). */
     fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long)
 
+    /** [group]'s notification goes. Its sound of Sukrara's own is stopped by [answered], before: this may run late. */
     fun clear(group: AlertGroup)
 
     /**
@@ -102,9 +116,6 @@ interface AlertPresenter {
 
     fun clearPump(kind: PumpAlertKind) = Unit
 
-    /** It was swiped away: a sound of Sukrara's own stops. */
-    fun pumpSeen(kind: PumpAlertKind) = Unit
-
     /**
      * *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), sounding as no data does here, like an
      * [alarm] or not (null: no data is off, so without sound): [who] the followed person; [sure]: the sensor ended, false = only that no readings come past the last
@@ -112,11 +123,19 @@ interface AlertPresenter {
      */
     fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) = Unit
 
-    /** It was swiped away: a sound of Sukrara's own stops. */
-    fun sensorEndedSeen() = Unit
-
     fun clearSensorEnded() = Unit
 }
+
+/**
+ * A computer: it sleeps and has to ask its source (SPEC §1 "A source that must be asked"), and it is never the wearer's own phone,
+ * whoever's glucose it shows. A phone has none.
+ */
+class SourceAsked(
+    /** How long nothing could run since this was last called (s): asleep, or stopped by the system. */
+    val slept: () -> Long,
+    /** When the source last answered in this run, with a reading or without (epoch s); null = not yet. */
+    val answeredAt: Flow<Long?>,
+)
 
 /** The one exact wake-up of the alert runtime: [AlertRuntime.tick] at [at] (epoch s); null = none needed. */
 fun interface AlertAlarm {

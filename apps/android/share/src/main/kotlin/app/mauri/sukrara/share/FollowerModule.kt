@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share
 
-import android.content.Context
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
@@ -14,7 +13,6 @@ import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
-import app.mauri.sukrara.share.ble.AndroidNearbyCentral
 import app.mauri.sukrara.share.ble.NearbyTransportFactory
 import app.mauri.sukrara.share.crypto.SdkNostrCrypto
 import app.mauri.sukrara.share.follower.FollowerEngine
@@ -24,7 +22,7 @@ import app.mauri.sukrara.share.follower.LeaveSender
 import app.mauri.sukrara.share.follower.PumpAttach
 import app.mauri.sukrara.share.follower.RelayTransportFactory
 import app.mauri.sukrara.share.follower.WearerSettingsCache
-import app.mauri.sukrara.share.transport.AndroidNetworkWatch
+import app.mauri.sukrara.share.transport.NetworkWatch
 import app.mauri.sukrara.share.transport.OkHttpWebSockets
 import app.mauri.sukrara.share.transport.RelayAccess
 import app.mauri.sukrara.share.transport.RelayPool
@@ -39,7 +37,10 @@ import okhttp3.OkHttpClient
  * copy of the wearer's settings ([wearerSettings]; a damaged copy reads as none: the record has the same settings).
  */
 class FollowerModule(
-    private val context: Context,
+    /** The network came back: the relays and a waiting `leave` go on at once. */
+    private val network: NetworkWatch,
+    /** Bluetooth to a wearer nearby (a desktop without it: [NearbyTransportFactory] is null). */
+    private val nearby: NearbyTransportFactory?,
     private val secure: SecureStore,
     private val http: OkHttpClient,
     private val readings: ReadingsRepository,
@@ -85,7 +86,7 @@ class FollowerModule(
     val leaves: LeaveSender? by lazy {
         val store = leaveOutbox ?: return@lazy null
         val scope = scope ?: return@lazy null
-        LeaveSender(store, relays, crypto, clock, scope, AndroidNetworkWatch(context), relayAccess::connectTo, scheduleLeaves)
+        LeaveSender(store, relays, crypto, clock, scope, network, relayAccess::connectTo, scheduleLeaves)
     }
 
     val engine: FollowerEngine by lazy {
@@ -99,9 +100,9 @@ class FollowerModule(
             dispatcher = dispatchers.default,
             setLink = hub::setLink,
             onNotice = notices,
-            nearbyTransports = NearbyTransportFactory { identity -> AndroidNearbyCentral(context, crypto, identity) },
+            nearbyTransports = nearby,
             settingsCache = wearerSettings,
-            network = AndroidNetworkWatch(context),
+            network = network,
             leaves = leaves,
             pumpHub = pumpHub,
             forgetPump = forgetPump,

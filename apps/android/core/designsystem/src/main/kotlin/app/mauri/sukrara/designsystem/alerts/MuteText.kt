@@ -7,13 +7,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.util.Log
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.MuteCopy
 import app.mauri.sukrara.alerts.MuteLine
@@ -28,7 +21,6 @@ import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.DurationWords
 import app.mauri.sukrara.core.model.Durations
-import kotlinx.coroutines.delay
 import java.time.Instant
 
 /**
@@ -251,30 +243,4 @@ object MuteText {
         forever: Boolean,
         until: Instant,
     ) = if (forever) Rules.NEVER else until.epochSecond
-}
-
-/** The app's words for [MuteText], again when the language changes. */
-@Composable
-fun rememberAlertWords(): AlertWords {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    return remember(context, configuration) { AlertWords.of(context) }
-}
-
-/** [now] moved on to each minute a countdown ending at [until] shows ([MuteText.nextChangeAt]). */
-@Composable
-fun rememberCountdownNow(
-    until: Instant?,
-    now: () -> Instant,
-): Instant {
-    val currentNow by rememberUpdatedState(now)
-    val ticking by produceState(now(), until) {
-        while (true) {
-            val n = currentNow()
-            value = n
-            val next = MuteText.nextChangeAt(until, n) ?: break
-            delay((next.toEpochMilli() - n.toEpochMilli()).coerceAtLeast(1))
-        }
-    }
-    return ticking
 }

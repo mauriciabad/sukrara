@@ -14,13 +14,16 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.KeyPair
 import app.mauri.sukrara.protocol.PublicKeyHex
+import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.invite.InviteLink
 import app.mauri.sukrara.protocol.invite.Invites
 import app.mauri.sukrara.protocol.invite.NearbyPairing
+import app.mauri.sukrara.share.FakeHub
 import app.mauri.sukrara.share.FakeRelayTransport
 import app.mauri.sukrara.share.OwnerFixtures
 import app.mauri.sukrara.share.OwnerFixtures.NOW
@@ -36,6 +39,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,17 +53,21 @@ class OwnerNearbyTest {
     private val nearby = FakeNearbyServer()
     private val store = OwnerIdentityStore(InMemorySecureStore())
 
-    private fun TestScope.engine(clock: FakeClock = FakeClock(Instant.ofEpochSecond(NOW))) =
+    private fun TestScope.engine(
+        clock: FakeClock = FakeClock(Instant.ofEpochSecond(NOW)),
+        server: FakeNearbyServer = nearby,
+        hub: GlucoseHub = NoHub,
+    ) =
         OwnerEngine(
             ctx,
             store,
             relay,
-            NoHub,
+            hub,
             SeenWraps.None,
             InMemoryTreatmentsRepository(),
             clock,
             StandardTestDispatcher(testScheduler),
-            nearby = nearby,
+            nearby = server,
         )
 
     private suspend fun state() = (store.load() as OwnerIdentityStore.Load.Loaded).state
@@ -218,6 +226,150 @@ class OwnerNearbyTest {
             assertNull(host.pairing())
             assertNull(e.nearbyPairing.value)
         }
+
+    /** Nobody follows yet; Mom asked with *Pair nearby*, over Bluetooth alone. */
+    private suspend fun TestScope.asked(e: OwnerEngine, server: FakeNearbyServer = nearby): KeyPair {
+        assertTrue(e.createIdentity(backgroundScope, null))
+        runCurrent()
+        assertFalse("nobody follows", server.open)
+        assertTrue(e.openNearbyPairing())
+        runCurrent()
+        assertTrue(server.open)
+        val mom = crypto.generate()
+        val host = server.host!!
+        host.onEvent(OwnerFixtures.request(mom, state(), host.pairing()!!.token, "Mom", nonce = "ab".repeat(32)), "aa:bb")
+        runCurrent()
+        assertNotNull(e.pendingRequest(mom.public.hex))
+        assertNull("one request closes the offer", host.pairing())
+        return mom
+    }
+
+    /** The wearer's nonces [follower] got among [events]: with one, its phone shows the code. */
+    private fun nonces(follower: KeyPair, events: List<SignedEvent>) =
+        events
+            .filter { it.kind == Wire.KIND_WRAP && it.tag("p") == follower.public.hex }
+            .mapNotNull { OwnerFixtures.open(follower, it) as? Rumor.PairNonce }
+
+    @Test fun theCodeReachesThePhoneNearbyAlsoWhenNobodyFollowsYet() =
+        runTest {
+            val mom = asked(engine())
+            assertEquals(1, nonces(mom, nearby.sent).size)
+            assertTrue("it stays until the wearer answers", nearby.open)
+        }
+
+    /** Why it stays: the offer closes as the request is saved, and the nonce goes out after that. */
+    @Test fun aServerThatLeftWithTheOfferWouldNotSendTheCode() =
+        runTest {
+            val leaves = FakeNearbyServer { it.sid() != null && (it.followers().isNotEmpty() || it.pairing() != null) }
+            val mom = asked(engine(server = leaves), leaves)
+            assertEquals(1, nonces(mom, leaves.published).size)
+            assertEquals(0, nonces(mom, leaves.sent).size)
+        }
+
+    @Test fun anAllowedRequestKeepsTheServerForItsFollower() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val mom = asked(e)
+            assertEquals(ApproveResult.Allowed, e.approve(mom.public.hex))
+            runCurrent()
+            assertTrue(nearby.sent.any { OwnerFixtures.open(mom, it) is Rumor.KeyDelivery })
+            pass(clock, 601)
+            assertTrue("somebody follows now", nearby.open)
+            e.remove(mom.public.hex)
+            runCurrent()
+            assertFalse(nearby.open)
+        }
+
+    /** Refused without internet: they are told now, not that the invite expired when its 10 minutes are over. */
+    @Test fun aRefusalReachesThePhoneNearbyAlsoWhenNobodyFollows() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val mom = asked(e)
+            e.deny(mom.public.hex)
+            runCurrent()
+            assertTrue(nearby.sent.any { OwnerFixtures.open(mom, it) is Rumor.Declined })
+            pass(clock, 601)
+            assertFalse(nearby.open)
+        }
+
+    @Test fun aWithdrawnRequestEndsTheServerWithItsInvite() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val dad = asked(e)
+            nearby.host!!.onEvent(OwnerFixtures.toOwner(dad, state(), Rumor.Leave), "aa:bb")
+            runCurrent()
+            assertNull(e.pendingRequest(dad.public.hex))
+            pass(clock, 601)
+            assertFalse(nearby.open)
+        }
+
+    @Test fun anUnansweredRequestEndsTheServerWithItsInvite() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val mom = asked(e)
+            pass(clock, 599)
+            assertTrue(nearby.open)
+            pass(clock, 2)
+            assertFalse(nearby.open)
+            // still in the list (Allow then says that it needs a new invite), and nothing brings the server back
+            assertNotNull(e.pendingRequest(mom.public.hex))
+            e.refreshNearby()
+            assertFalse(nearby.open)
+        }
+
+    /** The timers stand still while the phone sleeps: the next reading ends it by the clock. */
+    @Test fun aReadingEndsAServerWhoseTimeRanOutInTheSleep() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val hub = FakeHub()
+            asked(engine(clock, hub = hub))
+            clock.advance(java.time.Duration.ofSeconds(601))
+            assertTrue(nearby.open)
+            hub.push(Reading(clock.now(), 123, 0.5, SourceId.Libre3))
+            runCurrent()
+            assertFalse(nearby.open)
+        }
+
+    @Test fun aRestartKeepsTheServerForARequestThatStillWaits() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            asked(e)
+            e.stop()
+            assertFalse(nearby.open)
+            val again = engine(clock)
+            again.start(backgroundScope)
+            runCurrent()
+            assertTrue(nearby.open)
+            pass(clock, 601)
+            assertFalse(nearby.open)
+        }
+
+    /** Answered while sharing was stopped: the next start still ends the server with the invite. */
+    @Test fun anAnswerWhileStoppedStillEndsTheServerInTime() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val mom = asked(e)
+            e.stop()
+            e.deny(mom.public.hex)
+            runCurrent()
+            e.start(backgroundScope)
+            runCurrent()
+            assertTrue(nearby.open)
+            pass(clock, 601)
+            assertFalse(nearby.open)
+        }
+
+    private fun TestScope.pass(clock: FakeClock, seconds: Long) {
+        clock.advance(java.time.Duration.ofSeconds(seconds))
+        testScheduler.advanceTimeBy(seconds * 1_000)
+        runCurrent()
+    }
 
     private object NoHub : GlucoseHub {
         override val state = MutableStateFlow(GlucoseState.Initial)

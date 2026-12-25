@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.readings
 
-import android.database.SQLException
+import androidx.sqlite.SQLiteException
 import app.mauri.sukrara.core.data.StorageHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
@@ -122,7 +122,7 @@ class HubReadings(
             true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SQLException) {
+        } catch (e: SQLiteException) {
             refuse(e, readings)
         } catch (e: IOException) {
             refuse(e, readings)
@@ -182,6 +182,21 @@ class HubReadings(
             recent.deleteAll()
             late.update { all -> if (before == null) emptyList() else all.filter { !it.t.isBefore(before) } }
             if (open.value) room.deleteAll(before) else 0
+        }
+
+    /**
+     * [change] puts another history in this one's place. What is kept beside this one goes first, or the next start would add it to
+     * the other; a disk that refuses that stops the change, and so does a history that still refuses what waits for it: those readings
+     * are nobody else's. No reading is stored meanwhile.
+     */
+    internal suspend fun another(change: suspend () -> Unit) =
+        mutex.withLock {
+            if (refused.value && !orRefused(emptyList()) { takenAgain() }) throw IOException("the history takes no readings now")
+            recent.deleteAll()
+            change()
+            late.value = emptyList()
+            if (refused.value) health.saved(HISTORY)
+            refused.value = false
         }
 
     /**

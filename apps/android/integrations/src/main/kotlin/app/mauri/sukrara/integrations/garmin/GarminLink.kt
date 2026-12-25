@@ -79,7 +79,19 @@ data class AppLink(
     val deliveries: List<Delivery> = emptyList(),
     /** What the last delivered message said rings on the wrist (its `ring`; null = none delivered yet, or it has none). */
     val ring: Any? = null,
+    /** How often each of those had rung again by then ([Payloads.again]). */
+    val again: Map<String, Int> = emptyMap(),
 ) {
+    /** The kinds of [next], the `ring` to send, that the app has and that rang again since ([again] now): it is to say them anew. */
+    fun anew(
+        next: Any?,
+        again: Map<String, Int>,
+    ): Set<String> {
+        // nothing delivered since Sukrara started: the watch may have them from before
+        val has = ring?.let(::kinds)
+        return kinds(next).filterTo(HashSet()) { (has == null || it in has) && again[it] != this.again[it] }
+    }
+
     /** No message has arrived for [GarminLink.STUCK] (#242). */
     fun stuck(now: Instant) = failingSince != null && now >= failingSince + GarminLink.STUCK
 
@@ -89,6 +101,9 @@ data class AppLink(
     companion object {
         /** Deliveries kept: more than a report's 5 min at one push a minute. */
         const val KEPT = 8
+
+        /** The kinds of a payload's `ring`. */
+        private fun kinds(ring: Any?): List<String> = (ring as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("k") as? String }
     }
 }
 
@@ -313,6 +328,8 @@ data class GarminLinkState(
 data class Payloads(
     val profiles: Map<WatchProfile, Map<String, Any?>>,
     val watches: Map<Long, Map<String, Any?>> = emptyMap(),
+    /** How often each kind of `ring` has rung again because nobody heard it on the phone (`AlertUiState.wristAgain`). */
+    val again: Map<String, Int> = emptyMap(),
 ) {
     operator fun get(profile: WatchProfile) = profiles[profile]
 
@@ -607,6 +624,7 @@ class GarminLink(
         return Payloads(
             WatchProfile.entries.associateWith { WatchPayload.of(it, i) },
             d.own.mapValues { (_, own) -> WatchPayload.of(WatchProfile.App, i.copy(watch = own)) },
+            g.alerts.wristAgain,
         )
     }
 
@@ -622,6 +640,9 @@ class GarminLink(
      * comes (an app that got this one isn't sent it again). An app whose messages are [AppLink.stuck] gets one try every
      * [PROBE] (and at once on *Send now* or when the watch reconnects): retrying every reading into a stuck Garmin
      * Connect only wakes it, and the app fetches meanwhile.
+     *
+     * An alert that rang again because nobody heard it on the phone ([Payloads.again]) stays in `ring`, and the watch buzzes only for
+     * a kind that comes. So its app gets the payload without that kind first, and once that has arrived the whole one.
      */
     private suspend fun push(p: Payloads) {
         var wait = RETRY_FIRST_MS
@@ -656,45 +677,47 @@ class GarminLink(
                             val ms = Duration.between(now, probe).toMillis()
                             untilProbe = minOf(untilProbe ?: ms, ms)
                         } else {
-                            var out = payload + ("sent" to sent)
-                            if (app.logs && secret != null) out = out + ("key" to secret)
-                            // which watch this is: its fetch sends it back (`&w=`) for its own values
-                            if (app.profile == WatchProfile.App) out = out + ("w" to d.id.toString())
-                            val result = port.send(d, id, MonkeyC.encode(out))
-                            val readingAt = (payload["g"] as? Map<*, *>)?.get("t")
-                            trace(
-                                "push ${app.key}${if (id == app.beta) " beta" else ""} sent ${ago(
-                                    (sent as? Number)?.toLong(),
-                                )} reading ${ago((readingAt as? Number)?.toLong())}: $result",
-                            )
-                            val at = clock.now()
-                            l =
-                                when (result) {
-                                    IqSend.Delivered -> {
-                                        done += d.id to id
-                                        val reading = (readingAt as? Int)?.let { Instant.ofEpochSecond(it.toLong()) }
-                                        l.copy(
-                                            delivered = at,
-                                            failed = null,
-                                            noAnswer = false,
-                                            installed = true,
-                                            reading = reading,
-                                            failingSince = null,
-                                            deliveries = (l.deliveries + Delivery(at, reading)).takeLast(AppLink.KEPT),
-                                            ring = payload["ring"],
-                                        )
-                                    }
+                            for (message in messages(payload, sent, l, p.again)) {
+                                var out = message
+                                if (app.logs && secret != null) out = out + ("key" to secret)
+                                // which watch this is: its fetch sends it back (`&w=`) for its own values
+                                if (app.profile == WatchProfile.App) out = out + ("w" to d.id.toString())
+                                val result = port.send(d, id, MonkeyC.encode(out))
+                                val readingAt = (payload["g"] as? Map<*, *>)?.get("t")
+                                trace(
+                                    "push ${app.key}${if (id == app.beta) " beta" else ""} sent ${ago(
+                                        sent.toLong(),
+                                    )} reading ${ago((readingAt as? Number)?.toLong())}: $result",
+                                )
+                                val at = clock.now()
+                                l =
+                                    when (result) {
+                                        IqSend.Delivered -> {
+                                            val reading = (readingAt as? Int)?.let { Instant.ofEpochSecond(it.toLong()) }
+                                            l.copy(
+                                                delivered = at,
+                                                failed = null,
+                                                noAnswer = false,
+                                                installed = true,
+                                                reading = reading,
+                                                failingSince = null,
+                                                deliveries = (l.deliveries + Delivery(at, reading)).takeLast(AppLink.KEPT),
+                                                ring = message["ring"],
+                                                again = p.again,
+                                            )
+                                        }
 
-                                    is IqSend.Failed -> {
-                                        retry = true
-                                        l.copy(failed = at, failingSince = l.failingSince ?: at)
-                                    }
+                                        is IqSend.Failed -> {
+                                            l.copy(failed = at, failingSince = l.failingSince ?: at)
+                                        }
 
-                                    IqSend.NoAnswer -> {
-                                        retry = true
-                                        l.copy(failed = at, noAnswer = true, failingSince = l.failingSince ?: at)
+                                        IqSend.NoAnswer -> {
+                                            l.copy(failed = at, noAnswer = true, failingSince = l.failingSince ?: at)
+                                        }
                                     }
-                                }
+                                if (result != IqSend.Delivered) break
+                            }
+                            if (l.failed == null) done += d.id to id else retry = true
                         }
                         links[id] = l
                         learned(d, id, l)
@@ -709,8 +732,24 @@ class GarminLink(
     }
 
     /**
+     * What an app gets of [payload], one message after the other: the whole of it, and first the same without the kinds of `ring` that it is
+     * to say anew ([AppLink.anew] of its link [l]). That one is a second older, so a watch that finds both waiting keeps the whole one.
+     */
+    private fun messages(
+        payload: Map<String, Any?>,
+        sent: Int,
+        l: AppLink,
+        again: Map<String, Int>,
+    ): List<Map<String, Any?>> {
+        val whole = payload + ("sent" to sent)
+        val anew = l.anew(payload["ring"], again).ifEmpty { return listOf(whole) }
+        val others = (payload["ring"] as List<*>).filterNot { (it as Map<*, *>)["k"] in anew }
+        return listOf(whole + ("ring" to others) + ("sent" to sent - 1), whole)
+    }
+
+    /**
      * The order [p] goes to watch [watch]'s apps in: first the ones whose `ring` changes from the last they got (a new
-     * alert, or one that ended), then the rest in [GarminApp]'s order. Garmin Connect sends one message at a time, a few
+     * alert, one that ended, or one to say anew), then the rest in [GarminApp]'s order. Garmin Connect sends one message at a time, a few
      * seconds each (the app's, with its day of history, the longest), so an alert no longer waits behind the face's
      * value (2026-11-23, the owner's watch: the face's message first held the app's back 2 – 8 s).
      */
@@ -721,12 +760,8 @@ class GarminLink(
     ): List<GarminApp> =
         GarminApp.entries.sortedBy { app ->
             val ring = p.of(app.profile, watch)?.get("ring") ?: return@sortedBy 1
-            val got =
-                app.ids
-                    .mapNotNull { links[it] }
-                    .firstOrNull { it.delivered != null }
-                    ?.ring ?: emptyList<Any?>()
-            if (got != ring) 0 else 1
+            val link = app.ids.mapNotNull { links[it] }.firstOrNull { it.delivered != null }
+            if ((link?.ring ?: emptyList<Any?>()) != ring || link?.anew(ring, p.again).orEmpty().isNotEmpty()) 0 else 1
         }
 
     /**
@@ -898,11 +933,11 @@ class GarminLink(
             s: GarminLinkState,
         ) = on && s.garminConnect && s.watches.any { it.installed == true }
 
-        /** Two payloads say the same apart from when they were built. */
+        /** Two payloads say the same apart from when they were built, and nothing in them rang again. */
         internal fun same(
             a: Payloads,
             b: Payloads,
-        ) = same(a.profiles, b.profiles) && same(a.watches, b.watches)
+        ) = same(a.profiles, b.profiles) && same(a.watches, b.watches) && a.again == b.again
 
         private fun <K> same(
             a: Map<K, Map<String, Any?>>,

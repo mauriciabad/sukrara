@@ -141,6 +141,8 @@ fun PenMomentScreen(
     closeAfter: (typing: Boolean) -> Long? = { null },
     /** The countdown ended by itself. */
     onTimeUp: () -> Unit = onDone,
+    /** The keyboard's Done, while a dose is logged. */
+    onKeyboardAction: () -> Unit = onDone,
     /** How much of the tint the close has left (1 = all; [PenMomentClose.tint]), read while drawing. */
     tintLeft: () -> Float = { 1f },
 ) {
@@ -197,7 +199,9 @@ fun PenMomentScreen(
                                 PenMoment.Stage.Question, PenMoment.Stage.Message -> Message(m, look, text, nowS)
                             }
                         }
-                        if (m.stage != PenMoment.Stage.Reading) Answers(m, text, nowS, also, fields, onAction, onDone) { focused = it }
+                        if (m.stage != PenMoment.Stage.Reading) {
+                            Answers(m, text, nowS, also, fields, onAction, onKeyboardAction) { focused = it }
+                        }
                     }
                 }
                 if (m.stage == PenMoment.Stage.Reading) {
@@ -607,7 +611,7 @@ private fun Answers(
     also: PenAlsoTook,
     fields: List<TreatmentKind>,
     onAction: (PenAction) -> Unit,
-    onDone: () -> Unit,
+    onKeyboardAction: () -> Unit,
     onFocus: (Boolean) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -651,7 +655,8 @@ private fun Answers(
                 }
             }
         }
-        if (fields.isNotEmpty()) AlsoTook(also, fields, onDone, onFocus)
+        // once the read is undone only the button saves: the keyboard's Done just puts the keyboard away
+        if (fields.isNotEmpty()) AlsoTook(also, fields, onKeyboardAction.takeIf { dose }, onFocus)
     }
 }
 
@@ -716,12 +721,12 @@ private fun Exits(
     }
 }
 
-/** The other two amounts of Add treatment, the same field as its dialog; the keyboard's Done on the last one saves. */
+/** The other two amounts of Add treatment, the same field as its dialog; the keyboard's Done on the last one saves ([onDone]). */
 @Composable
 private fun AlsoTook(
     also: PenAlsoTook,
     fields: List<TreatmentKind>,
-    onDone: () -> Unit,
+    onDone: (() -> Unit)?,
     onFocus: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -746,7 +751,7 @@ private fun AlsoTook(
                             onFocus(focus.value.isNotEmpty())
                         }.testTag("pen-also-${PenAlsoTook.wire(k)}"),
                     imeAction = if (last) ImeAction.Done else ImeAction.Next,
-                    onKeyboardAction = if (last) ({ if (also.entries(fields) != null) onDone() }) else null,
+                    onKeyboardAction = if (last && onDone != null) ({ if (also.entries(fields) != null) onDone() }) else null,
                 )
             }
         }

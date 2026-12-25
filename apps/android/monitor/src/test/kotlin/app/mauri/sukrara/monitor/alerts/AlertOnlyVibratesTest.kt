@@ -116,6 +116,32 @@ class AlertOnlyVibratesTest {
             assertEquals(emptySet<String>(), rig.published.wristKinds)
         }
 
+    /** #377: the phone couldn't sound the last of the three tries either, so the repeat is as new on the wrist as each of them. */
+    @Test fun `the watch says it anew at each try, and at each repeat too`() =
+        runTest {
+            val again = mutableListOf<Int>()
+
+            /** The minutes in which the watch said it anew, by what it was told before each of them. */
+            fun anew() = again.zipWithNext().mapIndexedNotNull { min, (before, after) -> min.takeIf { after > before } }
+            val runtime = rig.runtime(presenter = phone)
+            lowFor(23, { runtime }) { again += rig.published.wristAgain["low"] ?: 0 }
+            assertEquals(listOf(1, 2, 10, 11, 12, 20, 21, 22), anew())
+        }
+
+    @Test fun `the watch says a repeat anew in a new process too`() =
+        runTest {
+            lowFor(10, { rig.runtime(presenter = phone) })
+            assertEquals(mapOf("low" to 1), rig.published.wristAgain)
+        }
+
+    @Test fun `the repeat of an alert that was heard at last is none of the watch's`() =
+        runTest {
+            val runtime = rig.runtime(presenter = phone)
+            val rings = lowFor(10, { runtime }) { if (it == 1) rang = Rang(Rang.By.ANDROID, "rang") }
+            assertEquals(listOf<Long>(0, 1, 10), rings)
+            assertEquals("the second try alone", mapOf("low" to 1), rig.published.wristAgain)
+        }
+
     @Test fun `what this phone couldn't show isn't on the watch, and what stands in for it is`() =
         runTest {
             rang = Rang(Rang.By.NOBODY, "couldn't be shown")
