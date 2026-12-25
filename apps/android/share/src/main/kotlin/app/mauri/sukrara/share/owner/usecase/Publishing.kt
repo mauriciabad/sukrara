@@ -180,7 +180,8 @@ class PublishReadings(private val ctx: OwnerContext) {
     /**
      * The hours that changed, the newest first, each with an earlier `created_at` than the hour after it. A relay hands out the latest
      * `created_at` first and, of one second, what came last (PROTOCOL-v2 "Relay rules"): with one time for all, somebody just let in
-     * got the oldest hour first, and *No data* rang until the newest one came.
+     * got the oldest hour first, and *No data* rang until the newest one came. Only an hour that went out while the clock was ahead
+     * keeps its own late time, which the relays refuse until it comes: it takes none of the hours after it along.
      */
     private fun flush(s: OwnerState, now: Long, force: Boolean): List<SignedEvent> {
         val current = Wire.hourOf(now)
@@ -193,11 +194,12 @@ class PublishReadings(private val ctx: OwnerContext) {
             val rows = readings.subMap(h, h + Wire.HOUR).values
             val pump = if (pumpOn) pumpRows[h] ?: PumpRows() else null
             if (rows.isEmpty() && (pump == null || pump.isEmpty())) continue
-            val createdAt = maxOf(now - (current - h) / Wire.HOUR, (chunkCreatedAt[h] ?: 0) + 1, older + 1)
+            val own = maxOf(now - (current - h) / Wire.HOUR, (chunkCreatedAt[h] ?: 0) + 1)
+            val createdAt = maxOf(own, older + 1)
             out.addFirst(ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump))
             chunkSentAt[h] = now
             chunkCreatedAt[h] = createdAt
-            older = createdAt
+            if (own <= now + FUTURE_SLACK) older = createdAt
         }
         return out
     }

@@ -38,9 +38,11 @@ import app.mauri.sukrara.share.follower.InviteLookup
 import app.mauri.sukrara.share.owner.OwnerEngine
 import app.mauri.sukrara.share.owner.OwnerIdentityStore
 import app.mauri.sukrara.share.owner.OwnerShareState
+import app.mauri.sukrara.share.owner.RelayPolicy
 import app.mauri.sukrara.share.owner.SeenWraps
 import app.mauri.sukrara.share.owner.usecase.CreateIdentity
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -60,10 +62,11 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 
 /** A follower's own rules, given what its hub gives them: its source's start, then the newest reading. [rang]: the alerts, in order. */
-private class Rules(private val now: Long) {
+private class Rules(private val now: () -> Long) {
     val rang = mutableListOf<AlertKind>()
     val got = mutableListOf<Reading>()
     private var started = false
@@ -72,7 +75,7 @@ private class Rules(private val now: Long) {
     fun link(link: LinkState?) {
         if (link?.active != true || started) return
         started = true
-        tell(AlertInput.Source(now))
+        tell(AlertInput.Source(now()))
     }
 
     fun take(batch: List<Reading>) {
@@ -82,7 +85,7 @@ private class Rules(private val now: Long) {
     }
 
     private fun tell(input: AlertInput) {
-        machine.handle(input, now).forEach { if (it is AlertEffect.Fire && !it.silent) rang += it.firing.kind }
+        machine.handle(input, now()).forEach { if (it is AlertEffect.Fire && !it.silent) rang += it.firing.kind }
     }
 }
 
@@ -99,7 +102,7 @@ class FirstHoursTest {
     private val bus = RelayBus()
     private val hub = FakeHub()
 
-    private val rules = Rules(now)
+    private val rules = Rules { clock.now().epochSecond }
 
     /** The hours in the order they came. */
     private val hours get() = rules.got.map { Wire.hourOf(it.t.epochSecond) }.distinct()
@@ -111,13 +114,25 @@ class FirstHoursTest {
         hub.state.value = hub.state.value.copy(latest = newest, recent = all.dropLast(1) + newest)
     }
 
-    private suspend fun TestScope.letsSomebodyIn() {
+    /** Their phone sends as [policy] says; [meanwhile] is between its start and the invite. */
+    private suspend fun TestScope.letsSomebodyIn(policy: RelayPolicy = RelayPolicy(), meanwhile: () -> Unit = {}) {
         val store = OwnerIdentityStore(InMemorySecureStore())
         store.save(CreateIdentity(ctx)(Profile("Ana", null), now).state.copy(rosterPublishedAt = now, backupPublishedAt = now))
         val dispatcher = StandardTestDispatcher(testScheduler)
         val wearer =
-            OwnerEngine(ctx, store, bus.link(), hub, SeenWraps.None, InMemoryTreatmentsRepository(), clock, dispatcher)
-                .also { it.start(backgroundScope) }
+            OwnerEngine(
+                ctx,
+                store,
+                bus.link(),
+                hub,
+                SeenWraps.None,
+                InMemoryTreatmentsRepository(),
+                clock,
+                dispatcher,
+                relayPolicy = MutableStateFlow(policy),
+            ).also { it.start(backgroundScope) }
+        runCurrent()
+        meanwhile()
         runCurrent()
         val follower =
             FollowerEngine(
@@ -142,6 +157,8 @@ class FirstHoursTest {
         runCurrent()
         assertEquals("nothing before the yes", 0, rules.got.size)
         val request = (wearer.state.value as OwnerShareState.Sharing).pending.single()
+        // quicker than the wearer's phone sends: they ask for the hours the moment the key is there
+        bus.onPublished = { if (it.kind == Wire.KIND_WRAP) runCurrent() }
         backgroundScope.launch { wearer.approve(request.follower, null) }
         runCurrent()
     }
@@ -170,6 +187,19 @@ class FirstHoursTest {
             assertEquals(listOf(AlertKind.NO_DATA), rules.rang)
         }
 
+    /** With an *Upload interval* what the relays keep of this hour is old: the one of now is there when they ask, so before the key. */
+    @Test fun theHourOfNowIsThereBeforeTheKey() =
+        runTest {
+            wearerHas(ago = 60)
+            letsSomebodyIn(RelayPolicy(intervalMin = 60)) {
+                clock.advance(Duration.ofMinutes(35))
+                val later = (4..34L step 5).map { Reading(Instant.ofEpochSecond(now + it * 60), 120, 0.0, SourceId.Libre3) }
+                hub.state.value = hub.state.value.copy(latest = later.last(), recent = hub.state.value.recent + later)
+            }
+            assertEquals(emptyList<AlertKind>(), rules.rang)
+            assertEquals("the whole day", 25, hours.size)
+        }
+
     /** What the sender's `created_at`s are for: contracts/protocol/sync/first-hours.json `sent` (all of one second twice over). */
     @Test fun theNewestHourIsSentFirstAndIsTheLatest() {
         val s = CreateIdentity(ctx)(null, now).state
@@ -191,7 +221,7 @@ class FirstHoursTest {
                 val stream = FollowerState(v.key("F"), v.key("I").public, FollowStatus.Requested)
                 store.save(FollowerRecord(stream, "t", "0000", me = null, wearer = null, joinedAt = at))
                 val relay = FakeRelayTransport()
-                val rules = Rules(at)
+                val rules = Rules { at }
                 val follower =
                     FollowerEngine(
                         crypto,

@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class RelayBus {
     val stored = mutableListOf<SignedEvent>()
+
+    /** Called once an event is stored and handed out: what somebody quick does then. */
+    var onPublished: (SignedEvent) -> Unit = {}
     private val links = mutableListOf<Link>()
 
     fun link(): Link = Link().also { links += it }
@@ -59,6 +62,7 @@ class RelayBus {
             store(event)
             _inbound.tryEmit(RelayInbound.Ok(RelayOk(event.id, true), HOST, "wss://$HOST"))
             links.filter { it.started }.forEach { it.deliver(event) }
+            onPublished(event)
         }
 
         override fun reconnectNow() = Unit
