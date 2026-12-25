@@ -237,6 +237,8 @@ public final class Libre3Reader {
         // someone else's by all signs, but the person opened the app: one more try now and then
         if state == .taken, clock.now() - takenAt > 600 {
             log.add("trying once more")
+            // not again with every glance: it would drop the link in the middle of its handshake
+            takenAt = clock.now()
             disconnect()
             connect()
         }

@@ -68,8 +68,9 @@ final class BluetoothRadio: NSObject, SensorRadio {
         #endif
     }
 
-    private static func after(_ delay: TimeInterval) -> [String: Any]? {
-        delay > 0 ? [CBConnectPeripheralOptionStartDelayKey: delay] : nil
+    /// A whole number, as such: iOS refuses a fraction (`LinkKeeper.left`).
+    static func after(_ delay: TimeInterval) -> [String: Any]? {
+        delay > 0 ? [CBConnectPeripheralOptionStartDelayKey: NSNumber(value: Int(delay.rounded(.up)))] : nil
     }
 
     func connect(_ id: UUID, delay: TimeInterval) -> Bool {

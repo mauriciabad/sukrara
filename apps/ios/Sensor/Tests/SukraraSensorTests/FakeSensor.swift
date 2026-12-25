@@ -4,6 +4,7 @@
 import CryptoKit
 import Foundation
 import RoundWhiteDiscKit
+import Testing
 
 @testable import SukraraSensor
 
@@ -47,6 +48,9 @@ final class FakeSensor: SensorRadio {
     var pairsOnce: Once?
     /// iOS forgets what it was asked to do later.
     var losesDelays = false
+    /// iOS refuses every delay, not only one that isn't a whole number of seconds; or every connect.
+    var refusesDelays = false
+    var refusesConnects = false
     /// The ones beside it take any PIN.
     var neighboursSayYes = false
 
@@ -97,7 +101,10 @@ final class FakeSensor: SensorRadio {
         var left = 5_000
         repeat {
             left -= 1
-            if left < 0 { fatalError("it never comes to rest: \(connects) connections") }
+            if left < 0 {
+                Issue.record("it never comes to rest: \(connects) connections, iOS refused \(refusedByIOS)")
+                return work.removeAll()
+            }
             if !work.isEmpty { work.removeFirst().run() }
         } while !once && !work.isEmpty
     }
@@ -121,6 +128,17 @@ final class FakeSensor: SensorRadio {
 
     // MARK: SensorRadio
 
+    /// So often iOS refused what it was asked.
+    private(set) var refusedByIOS = 0
+
+    /// iOS takes a delay of whole seconds only, and says so at once by a connect that failed (`CBErrorDomain 1`:
+    /// LoopKit/G7SensorKit #103).
+    private func refuses(_ delay: TimeInterval) -> Bool {
+        guard refusesConnects || delay != delay.rounded() || refusesDelays && delay > 0 else { return false }
+        refusedByIOS += 1
+        return true
+    }
+
     func connect(_ id: UUID, delay: TimeInterval) -> Bool {
         isAtNeighbour = neighbours.contains { $0.id == id }
         let isAsked = met.remove(id) != nil
@@ -129,6 +147,10 @@ final class FakeSensor: SensorRadio {
         guard isAtNeighbour || isKnown && id == self.id else { return false }
         if !isAtNeighbour { connectsToOurs += 1 }
         delays.append(delay)
+        if refuses(delay) {
+            work.append((false, { [self] in delegate?.lost("CBErrorDomain 1", bySensor: false) }))
+            return true
+        }
         isPending = true
         near(isAsked: isAsked)
         return true
@@ -183,6 +205,7 @@ final class FakeSensor: SensorRadio {
     func ask(_ id: UUID, delay: TimeInterval) {
         askedOnes.append(id)
         guard seen.contains(id) else { return }
+        if refuses(delay) { return work.append((false, { [self] in delegate?.parted(id) })) }
         asks.insert(id)
         if delay > 0, losesDelays { return }
         hearAsked(id, after: delay)
@@ -436,7 +459,15 @@ final class HandClock {
     /// What goes on by itself after a wait: the radio.
     var settle: () -> Void = {}
 
-    var clock: SensorClock { SensorClock(now: { self.now }, running: { self.running }) }
+    /// It runs on while the app thinks: no two looks at it say the same, and hardly ever a whole number of seconds is left.
+    var clock: SensorClock {
+        SensorClock(
+            now: { self.now },
+            running: {
+                self.running += 0.001
+                return self.running
+            })
+    }
 
     func later(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
         ids += 1
@@ -450,15 +481,19 @@ final class HandClock {
         var left = 5_000
         while let next = waits.filter({ $0.at <= end }).min(by: { ($0.at, $0.id) < ($1.at, $1.id) }) {
             left -= 1
-            if left < 0 { fatalError("a wait that never ends") }
+            if left < 0 {
+                Issue.record("a wait that never ends")
+                break
+            }
             waits.removeAll { $0.id == next.id }
             now += max(0, next.at - running)
             running = max(running, next.at)
             next.work()
             settle()
         }
-        now += end - running
-        running = end
+        // the looks at it may have taken it past the end: it never goes back
+        now += max(0, end - running)
+        running = max(running, end)
     }
 
     /// iOS lets the app sleep: the time goes on and nothing runs.
