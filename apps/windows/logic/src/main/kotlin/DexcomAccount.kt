@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Dexcom Share as a source (docs/67 "The sources"): the wearer's own account, read by Android's [DexcomShareSource], and what the window
@@ -82,8 +84,8 @@ class DexcomAccount(
                 if (account.isNotEmpty()) logic.people.update { it.told(Whom(SourceKind.DexcomShare, account), same, reads) }
                 logic.source.update { r ->
                     val next = r.copy(dexcomShareAccount = account)
-                    // what was said of a pump was said beside the account before
-                    if (account.isEmpty() || account == r.dexcomShareAccount || same == true) next else next.anotherShown()
+                    // what was said of a pump was said beside the account before; it stands while another source is read
+                    if (!reads || account.isEmpty() || account == r.dexcomShareAccount || same == true) next else next.anotherShown()
                 }
             }
         }
@@ -109,7 +111,25 @@ class DexcomAccount(
         combine(source.view, account.saved, logic.source.data.map { it.dexcomShareAccount }, state.data.map { it.held }, waits, ::shown).distinctUntilChanged()
 
     /** Who is signed in, before `ready`. */
-    suspend fun load() = account.load()
+    suspend fun load() {
+        account.load()
+        // the account is kept before it is the one that is read: a process that ended in between has the one of another than it reads, and
+        // nothing would ever come of either
+        val kept = saved()?.identity() ?: return
+        val reads = logic.source.data.first().dexcomShareAccount
+        if (kept == reads) return
+        val said = logic.people.now().said?.takeIf { it.of == Whom(SourceKind.DexcomShare, kept).key }
+        if (said != null) {
+            // the person had said whose it is: it is read now
+            logic.source.update { r -> r.copy(dexcomShareAccount = kept).let { if (said.same == true) it else it.anotherShown() } }
+        } else {
+            // nobody can tell: it has to be signed in to again, and the page says so
+            val lock = saved()
+            account.forget()
+            putLock(lock)
+            account.load()
+        }
+    }
 
     private suspend fun reads() = logic.source.data.first().spec?.kind == SourceKind.DexcomShare
 
@@ -270,6 +290,10 @@ class DexcomAccount(
         } catch (e: IllegalArgumentException) {
             null
         }
+
+    /** Whose it is, as the source's record has it ([DexcomShareAccount.Result.identity]). */
+    private fun JsonObject.identity() =
+        (get(ACCOUNT) as? JsonObject)?.let { a -> listOf("region", "account").joinToString(":") { (a[it] as? JsonPrimitive)?.contentOrNull.orEmpty() } }
 
     /** The account without its session. */
     private fun JsonObject.who() = (get(ACCOUNT) as? JsonObject)?.let { a -> a - setOf("session", "sessionS") }

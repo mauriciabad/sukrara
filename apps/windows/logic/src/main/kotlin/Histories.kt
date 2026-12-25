@@ -37,9 +37,13 @@ data class History(
     val untaken get() = people.isEmpty() && at == null
 }
 
-/** What the person said of the next one [kind] reads, until it is known who that is. [same]: null = nobody was asked. [back] = to this history. */
+/**
+ * What the person said of the next one [kind] reads, until it is known who that is. [same]: null = nobody was asked. [back] = to this
+ * history. [of]: whom it was said of ([Whom.key]), null = of whoever it turns out to be. It is written before they are read: in a process
+ * that ends in between it counts for nobody else, least of all for who was read before them.
+ */
 @Serializable
-data class SaidOf(val kind: String? = null, val same: Boolean? = null, val back: String? = null) {
+data class SaidOf(val kind: String? = null, val same: Boolean? = null, val back: String? = null, val of: String? = null) {
     companion object {
         /** [back] to one that is empty. */
         const val NEW = ""
@@ -76,6 +80,12 @@ data class HistoryIndex(
         val id = person.takeIf { same == true && it.isNotEmpty() && record == it } ?: left[whom.key] ?: UUID.randomUUID().toString()
         return copy(shown = left + (whom.key to id), person = id)
     }
+
+    /** What was said that counts for [whom], read through [kind]; null = nobody known yet. */
+    fun saidOf(
+        kind: SourceKind,
+        whom: Whom?,
+    ) = said?.takeIf { (it.kind == null || it.kind == kind.id) && (it.of == null || whom == null || it.of == whom.key) }
 
     /** Whose history is here, or what is read, is changing: what was said of it for a follow that waits holds no more. */
     fun changed() = copy(follow = follow?.takeIf { !it.done || it.mixed }?.copy(same = null))
@@ -141,7 +151,7 @@ class Histories(
     /**
      * What is to be done before source [kind] is read: [whom] it reads, null = nobody yet. The answer that waits ([HistoryIndex.said])
      * counts once: *the same person* joins them to the history that is here, *someone else* parts them from it, also when it was read
-     * through the same account or site. Without one they go where they were before, else beside what is here.
+     * through the same account or site ([SaidOf.of]). Without one they go where they were before, else beside what is here.
      */
     suspend fun next(
         kind: SourceKind,
@@ -154,7 +164,7 @@ class Histories(
     ): Settle {
         val i = now()
         val here = i.current
-        val said = i.said?.takeIf { it.kind == null || it.kind == kind.id }
+        val said = i.saidOf(kind, whom)
         said?.back?.let { id ->
             if (id == SaidOf.NEW) return new(i, kind, whom)
             if (id != i.now && i.all.any { it.id == id }) return Settle.Open(i.copy(now = id, said = null))
@@ -163,7 +173,7 @@ class Histories(
             if (whom != null) save(i.copy(all = i.all.map { it.copy(people = it.people - whom.key) }, said = null).with(here.readBy(whom)))
             return Settle.Stay
         }
-        val parted = said?.same == false
+        val parted = said?.same == false && (whom == null || here.kind != kind.id || said.of == whom.key)
         val all = if (parted && whom != null && whom.key in here.people) i.with(here.copy(people = here.people - whom.key)) else i
         val theirs = whom?.let { w -> all.all.firstOrNull { w.key in it.people } }
         return when {

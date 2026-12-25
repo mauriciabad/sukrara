@@ -40,6 +40,8 @@ class LogicHere(
                 lluServer = "http" to llu.url.substringAfter("://"),
                 careLinkServer = "http" to "127.0.0.1:9",
                 easyViewServer = "http" to easyView.url.substringAfter("://"),
+                nightscoutServer = "http://127.0.0.1:9",
+                dexcomServer = "http://127.0.0.1:9",
                 home = TestServers(emptyArray()).home,
                 restart = { error(it) },
             ),

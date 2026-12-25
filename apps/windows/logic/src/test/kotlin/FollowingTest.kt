@@ -4,7 +4,9 @@
 package app.mauri.sukrara.desktop
 
 import java.io.File
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -12,6 +14,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalTime
+import java.time.ZoneOffset
 
 /** docs/67 "The source while a follow waits", over the process as it ships, tools/relay and a made-up wearer in this one. */
 class FollowingTest {
@@ -209,10 +213,19 @@ class FollowingTest {
         }
 
     /** Signed out, nothing may ring, also not what Windows keeps for when Sukrara is gone; signed in again it counts anew. */
-    @Test fun signedOutNothingRings() =
+    @Test fun signedOutNothingRings() = signedOut(night = false)
+
+    /** The night's rules have a no data of their own: with nobody read that one is off too. */
+    @Test fun signedOutNothingRingsAtNight() = signedOut(night = true)
+
+    private fun signedOut(night: Boolean) =
         with { llu, relay, _ ->
             process(llu, relay).use { p ->
                 p.own()
+                // the night is now: it began an hour ago (the process is told that it is in UTC)
+                val now = LocalTime.now(ZoneOffset.UTC).let { it.hour * 60 + it.minute }
+                val hours = """{"on":$night,"from":${(now + 23 * 60) % (24 * 60)},"to":${(now + 3 * 60) % (24 * 60)}}"""
+                assertNull(p.ask { SetSettings(it, Json.parseToJsonElement("""{"alerts":{"v":1,"on":true,"night":$hours}}""").jsonObject) })
                 p.noDataCounts(true)
                 assertNull(p.ask { SignOut(it, "libreLinkUp") })
                 p.noDataCounts(false)

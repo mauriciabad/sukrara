@@ -146,6 +146,18 @@ class HistoriesTest {
             assertEquals(30, record.data.first().sensorLook.size)
         }
 
+    /** Somebody else's from now on, said while another source is read: what was said of a pump beside the person before isn't about them. */
+    @Test fun someoneElseHasNoOnesPump() =
+        world {
+            reads(site)
+            histories.update { it.shows(site, null, "void") }
+            val anas = histories.now().person
+            histories.update { it.told(site, same = null, reads = false).shows(site, null, anas) }
+            assertEquals("nobody said that they are another", anas, histories.now().person)
+            histories.update { it.told(site, same = false, reads = false).shows(site, null, anas) }
+            assertNotEquals(anas, histories.now().person)
+        }
+
     /** What was said of who a site is of: before it is read, as it moves, and once it turns out to be somebody else's. */
     @Test fun toldOfASite() =
         world {
@@ -183,9 +195,24 @@ class HistoriesTest {
             says(SourceKind.Nightscout, null)
             assertEquals("3", reads(site))
             // said as the source is chosen
-            says(SourceKind.Nightscout, false)
+            histories.update { it.copy(said = SaidOf(SourceKind.Nightscout.id, false, of = site.key)) }
             assertEquals("4", reads(site))
             assertEquals(emptySet<String>(), people("1") + people("2") + people("3"))
+        }
+
+    /** Said of the next one, in a process that ended before they were read: the one before is still read, and it says nothing of them. */
+    @Test fun saidOfOneNobodyReads() =
+        world {
+            val moved = Whom(SourceKind.Nightscout, "https://b.example")
+            assertEquals("1", reads(site))
+            for (same in listOf(false, true)) {
+                histories.update { it.told(moved, same, reads = true) }
+                assertEquals("1", reads(site))
+                assertEquals(null, histories.now().said)
+                assertEquals(setOf(site.key), histories.now().current.people)
+            }
+            // nor of who comes later, unasked
+            assertEquals("2", reads(moved))
         }
 
     @Test fun deleted() =

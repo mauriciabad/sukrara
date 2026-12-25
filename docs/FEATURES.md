@@ -219,7 +219,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   rule stay each device's, and ring so in their hours, as far as her *Alert sources* leave it: until #385 the Mac went by the day's *like an alarm*, so a Low that is one
   only at night was an ordinary notification, which a Focus holds back. *Remind Less* is offered by the night's repeat then. After
   a journey the hours are the new zone's at once, on both apps: the Mac kept those of the zone Sukrara was opened in until it was opened
-  again (#385; scenarios *A journey…*). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
+  again (#385; scenarios *A journey…*). While nobody's glucose is read (signed out, a follow that ended) no data is off at night as by
+  day: on Android the night's own rule used to turn it on again at its start (`NoAlarmBeforeMonitoringTest`). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
   shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts on, day now*:
   the Alerts page row says *22:00–07:00*; *night alerts apply now*: Android home under the card *Night alerts until
   7:00* (es *Alertas de noche hasta las 7:00*, `copy.json` `night`) with **Change** (opens the night page), the

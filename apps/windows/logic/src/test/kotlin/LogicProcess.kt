@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -100,17 +101,6 @@ class LogicProcess(
         }
     }
 
-    /** [mgdl] shows, and no other value is among the readings of the history that is here: the value goes first, their line a moment later. */
-    fun showsOnly(mgdl: Int) {
-        shows(mgdl)
-        val end = System.nanoTime() + 20_000_000_000
-
-        fun here() =
-            got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[1].jsonPrimitive.int }.toSet()
-        while (here().isEmpty() && System.nanoTime() < end) Thread.sleep(50)
-        check(here() == setOf(mgdl)) { "not $mgdl alone: ${here()}" }
-    }
-
     fun awaitOrNull(
         s: Long,
         which: (ToWindow) -> Boolean,
@@ -196,14 +186,17 @@ class LogicProcess(
             dir: File,
             id: String,
         ) {
-            val state = File(dir, "files/state")
-            val now = Regex("\"now\":\"[0-9]+\"")
-            for (name in listOf("histories", "histories-backup")) {
-                val index = File(state, "$name.json").readText()
-                check(now.containsMatchIn(index)) { index }
-                File(state, "$name.json").writeText(index.replace(now, "\"now\":\"$id\""))
-            }
-            for (name in listOf("source", "source-backup")) File(state, "$name.json").delete()
+            edit(dir, "histories") { JsonObject(it + ("now" to JsonPrimitive(id))) }
+            edit(dir, "source") { JsonObject(emptyMap()) }
+        }
+
+        /** Both copies of the file [name] over [dir], as [change] makes them: what a process that ended somewhere leaves. */
+        fun edit(
+            dir: File,
+            name: String,
+            change: (JsonObject) -> JsonObject,
+        ) = listOf(name, "$name-backup").map { File(dir, "files/state/$it.json") }.forEach {
+            it.writeText("${change(Json.parseToJsonElement(it.readText()).jsonObject)}")
         }
     }
 }

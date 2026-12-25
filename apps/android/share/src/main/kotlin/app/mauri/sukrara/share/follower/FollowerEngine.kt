@@ -629,7 +629,12 @@ class FollowerEngine(
             val r = record ?: return@locked false
             val identity = r.stream.identity
             if (r.me == me) return@locked true
-            commit(r.copy(me = me), force = true)
+            if (!commit(r.copy(me = me), force = true)) {
+                // the next start would have the old name, so the wearer isn't told of the new one
+                record = r
+                render()
+                return@locked false
+            }
             // a request that waits is sent again with it at the next connection
             if (identity != null && r.stream.status == FollowStatus.Active) {
                 send(events.gift(r.stream.follower, identity, Rumor.ProfileUpdate(me), now(), now() + Wire.TTL_REQUEST))
@@ -1420,13 +1425,14 @@ class FollowerEngine(
         }.onFailure { if (it is CancellationException) throw it }
             .getOrNull()
 
-    /** The record in memory at once; on disk when what it trusts changed, or every [PERSIST_EVERY] otherwise. */
-    private suspend fun commit(r: FollowerRecord, force: Boolean) {
+    /** The record in memory at once; on disk when what it trusts changed, or every [PERSIST_EVERY] otherwise. False = the disk refused it. */
+    private suspend fun commit(r: FollowerRecord, force: Boolean): Boolean {
         record = r
-        if (force || now() - persistedAt >= PERSIST_EVERY) {
-            if (store.save(r)) persistedAt = now()
-        }
+        val due = force || now() - persistedAt >= PERSIST_EVERY
+        val saved = due && store.save(r)
+        if (saved) persistedAt = now()
         render()
+        return saved || !due
     }
 
     private fun render() {
