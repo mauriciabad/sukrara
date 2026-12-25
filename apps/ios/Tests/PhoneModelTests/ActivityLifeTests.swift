@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
+import SukraraGraph
 import Testing
 
 @testable import PhoneModel
@@ -64,5 +66,49 @@ struct ActivityLifeTests {
     @Test func itsAgeIsTheOneOfTheLastStarted() {
         #expect(ActivityLife().age(at: start) > ActivityLife.ends)
         #expect(started().age(at: at(3)) == 3 * 3600)
+    }
+
+    // MARK: what it shows, and until when
+
+    private let now: TimeInterval = 1_798_135_200
+
+    private func card(_ sensor: SensorInfo?, _ readings: [GraphReading] = []) -> CardData {
+        CardData(readings: readings, sensor: sensor, now: now)
+    }
+
+    /// iOS lets one start only with Sukrara on the screen: it must not end where glucose is about to begin.
+    @Test func aWarmUpKeepsIt() throws {
+        let sensor = SensorInfo(start: now - 600, end: now + 14 * 86_400, warmupEnd: now + 3000)
+        let ready = Date(timeIntervalSince1970: now + 3000)
+        let first = try #require(ActivityPicture(card(sensor)))
+        #expect(first.at.timeIntervalSince1970 == now && first.stale == ready && first.starts)
+        // the sensor before had readings: it is the new one's hour all the same, not an old value's
+        let old = [GraphReading(t: now - 7200, v: 110)]
+        #expect(ActivityPicture(card(sensor, old)) == first)
+        // over, and the first reading isn't here yet: it goes on, and iOS has nothing to draw later
+        var late = sensor
+        late.warmupEnd = now - 60
+        #expect(ActivityPicture(card(late))?.stale == nil && ActivityPicture(card(late))?.starts == true)
+        // long over: one that is there still waits for it, a new one isn't worth it
+        late.start = now - 8000
+        late.warmupEnd = now - 4400
+        let waits = try #require(ActivityPicture(card(late)))
+        #expect(!waits.starts && waits.stale == nil)
+    }
+
+    @Test func aReadingIsItsOwnTime() throws {
+        let sensor = SensorInfo(start: now - 7200, end: now + 14 * 86_400, warmupEnd: now - 3600)
+        var reading = GraphReading(t: now - 60, v: 110)
+        let one = try #require(ActivityPicture(card(sensor, [reading])))
+        #expect(one.at.timeIntervalSince1970 == now - 60 && one.stale?.timeIntervalSince1970 == now + 240)
+        reading.stale = 900
+        #expect(ActivityPicture(card(nil, [reading]))?.stale?.timeIntervalSince1970 == now + 840)
+    }
+
+    /// Without glucose and without a sensor that will bring some there is nothing to show.
+    @Test func nothingToShowEndsIt() {
+        #expect(ActivityPicture(card(nil)) == nil)
+        let ended = SensorInfo(start: now - 15 * 86_400, end: now - 3600, warmupEnd: now - 14 * 86_400)
+        #expect(ActivityPicture(card(ended)) == nil)
     }
 }

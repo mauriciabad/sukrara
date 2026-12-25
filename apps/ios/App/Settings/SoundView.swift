@@ -115,6 +115,7 @@ struct SoundView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isChosen ? .isSelected : [])
+            .asksFirst(draft) { if case .noSound = $0 { isChosen } else { false } }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }

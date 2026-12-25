@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import Synchronization
 
 /// Every clock time Sukrara shows on the Mac ("21:08" / "9:08 PM"): the menu bar, the card, the widgets, the
 /// treatments, the graph's hour labels. They follow System Settings › General › Date & Time › 24-hour time, not the
@@ -59,17 +60,34 @@ public enum Clock {
 
     /// The graph's day label (a zoomed-out chart): "17 Oct".
     public static func dayLabel(_ d: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        let f = DateFormatter()
-        f.locale = locale
-        f.dateFormat = "d MMM"
-        return f.string(from: d)
+        days.withLock { known in
+            let f = known[locale.identifier] ?? DateFormatter()
+            if known.updateValue(f, forKey: locale.identifier) == nil {
+                f.locale = locale
+                f.dateFormat = "d MMM"
+            }
+            f.timeZone = .current
+            return f.string(from: d)
+        }
     }
+
+    /// Each locale's formatter of days: slow to make, and a chart that moves asks for its days every frame.
+    private static let days = Mutex<[String: DateFormatter]>([:])
 
     /// The graph's hour label: "21:00" / "9 PM" (the locale's day period).
     public static func hourLabel(_ h: Int, _ hour24: Bool = hour24, locale: Locale = .autoupdatingCurrent) -> String {
-        let f = DateFormatter()
-        f.locale = locale
-        return hour24
-            ? String(format: "%02d:00", h) : "\(h % 12 == 0 ? 12 : h % 12) \(h < 12 ? f.amSymbol! : f.pmSymbol!)"
+        if hour24 { return String(format: "%02d:00", h) }
+        let period = periods.withLock { known in
+            if let there = known[locale.identifier] { return there }
+            let f = DateFormatter()
+            f.locale = locale
+            let new = (am: f.amSymbol ?? "AM", pm: f.pmSymbol ?? "PM")
+            known[locale.identifier] = new
+            return new
+        }
+        return "\(h % 12 == 0 ? 12 : h % 12) \(h < 12 ? period.am : period.pm)"
     }
+
+    /// Each locale's day periods, for the same reason.
+    private static let periods = Mutex<[String: (am: String, pm: String)]>([:])
 }

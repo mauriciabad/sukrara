@@ -80,18 +80,23 @@ struct CardWidgetView: View {
         let look = GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue)
         return ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: 0) {
+            // the value in the middle, where the circle is widest; the time keeps off its edge ("3:48 PM" ran over it)
+            VStack(spacing: -1) {
+                if look.shown, !look.strike {
+                    Text(verbatim: look.arrowText ?? "").font(.system(size: 11, weight: .bold))
+                }
                 Text(verbatim: look.text ?? GlucoseCard.noValueText)
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
                     .strikethrough(look.strike)
-                if look.shown, !look.strike { Text(verbatim: look.arrowText ?? "").font(.footnote.bold()) }
+                    .padding(.horizontal, 4)
                 if let at = data.latest?.t {
-                    Text(Date(timeIntervalSince1970: at), style: .time).font(.caption2)
+                    Text(Date(timeIntervalSince1970: at), style: .time)
+                        .font(.system(size: 11, weight: .medium))
+                        .padding(.horizontal, 11)
                 }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .padding(4)
         }
     }
 

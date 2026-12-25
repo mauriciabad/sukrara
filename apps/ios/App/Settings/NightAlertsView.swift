@@ -29,6 +29,7 @@ struct NightAlertsView: View {
                     Text("Night Alerts")
                     if let until = model.alerts.nightUntil { Text("On now · until \(Clock.time(until))") }
                 }
+                .asksFirst(draft) { if case .nightOff = $0 { true } else { false } }
                 .greyed(allOff ?? theirs)
                 TimeRow(
                     title: "Starts", minute: $draft.rules.night.from, greyed: allOff ?? theirs ?? .bySwitch(night.on))
@@ -65,6 +66,16 @@ struct NightAlertsView: View {
                 }
             }
             AutomaticMuteRows(title: "What Stays Quiet", rules: draft.rules, footer: "The same by day and at night.")
+            // the one night there is (Android's page says it too): this iPhone's own hours, on or off
+            if model.source.readsSensor {
+                Section {
+                    NavigationLink("Sensor End") { SensorEndView() }
+                } footer: {
+                    Text(
+                        "Its reminders go by the same hours, also while Night Alerts are off: “Sensor ended” waits until they are over."
+                    )
+                }
+            }
         }
         .navigationTitle("Night Alerts")
         .navigationBarTitleDisplayMode(.inline)

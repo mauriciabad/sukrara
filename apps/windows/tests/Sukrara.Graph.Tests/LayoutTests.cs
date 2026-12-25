@@ -335,6 +335,8 @@ public abstract partial class LayoutRules
         var st = r.Layouts.FirstOrDefault()?.Style;
         var chart = r.Chart;
         var slots = r.Layouts.FirstOrDefault(l => l.First("slots") != null);
+        // a low, narrow card whose chart gave way to words (rules.json `lowCard`) is a card without one
+        var graph = r.Layouts.Any(l => l.First("chart.gone") != null) ? null : st?.Graph;
         return new Dictionary<string, string>
         {
             ["scene"] = r.Scene,
@@ -345,10 +347,10 @@ public abstract partial class LayoutRules
             // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
             ["arrows"] = (st?.Arrows ?? ArrowStyle.Turning).RawValue,
             ["value"] = st is null ? "glyph" : B(st.Value),
-            ["graph"] = B(st?.Graph != null),
-            ["labels"] = B(st?.Graph?.AxisLabels),
-            ["side"] = B(st?.Graph?.Side),
-            ["hours"] = st?.Graph is { } g ? $"{(int)(g.Window / 3600)}" : "-",
+            ["graph"] = B(graph != null),
+            ["labels"] = B(graph?.AxisLabels),
+            ["side"] = B(graph?.Side),
+            ["hours"] = graph is { } g ? $"{(int)(g.Window / 3600)}" : "-",
             ["sensorTime"] = B(st?.SensorTime),
             ["badge"] = B(st?.Badge),
             // what the pills sit on (a surface that paints the card itself) and whether its title says the range;
@@ -656,6 +658,60 @@ public class LayoutTests : LayoutRules
 public class SpanishLayoutTests : LayoutRules
 {
     private protected override CardWords Words => CardWords.Es;
+}
+
+/// <summary>A card in little height (rules.json <c>lowCard</c>; the iPhone's rectangular Lock Screen widget is the lowest):
+/// its line is there whatever was logged, instead of an empty strip, and words in the value's place never stand beside a
+/// metric's number.</summary>
+public class LowCardTests
+{
+    [Fact]
+    public void ALowCardKeepsItsLine()
+    {
+        var rule = Contracts.Object("graph/layout/rules.json").Child("lowCard");
+        Assert.Equal(GlucoseCard.BesideChart, rule.Number("beside"));
+        Assert.Equal(GlucoseGraph.MinPlot, rule.Number("minPlot"));
+        var problems = new List<string>();
+        foreach (var c in rule.Array("cases"))
+        {
+            double w = c.Number("w")!.Value, h = c.Number("h")!.Value;
+            var beside = c.Bool("beside")!.Value;
+            var narrow = beside && w * 0.32 < GlucoseCard.BesideChart;
+            int values = 0, words = 0;
+            foreach (var sc in Scene.All)
+            {
+                var lay = GraphFixtures.Lay(ctx => GlucoseCard.Draw(
+                    ctx, new Size(w, h), sc.Readings, sc.Marks, GraphFixtures.Now,
+                    CardSurface.WidgetCombined.Style(
+                        new GraphConfig(), null, sensor: sc.Sensor, pause: sc.Pause, pump: sc.Pump, words: CardWords.En),
+                    GraphPalette.Of(dark: false), CardSurface.WidgetCombined, CardPart.All, alerts: sc.Alerts));
+                var at = $"{c.String("name")} · {sc.Id}";
+                var chart = lay.First("chart")?.Box;
+                var slots = lay.All("slot").Count;
+                if (chart is { } box)
+                {
+                    var plot = lay.First("chart.plot")?.Box?.Height ?? 0;
+                    if (plot < GlucoseGraph.MinPlot) problems.Add($"{at}: a plot of {plot}");
+                    if (beside ? box.MinX < GlucoseCard.BesideChart : box.MinX != 0)
+                        problems.Add($"{at}: the chart begins at {box.MinX}");
+                    if (beside && slots > 0) problems.Add($"{at}: metrics beside the value and the chart");
+                }
+                if (lay.First("value.number") != null)
+                {
+                    values++;
+                    if (chart is null) problems.Add($"{at}: a value without its chart");
+                }
+                else if (narrow)
+                {
+                    words++;
+                    if (chart != null || slots > 0) problems.Add($"{at}: words beside a chart or {slots} metrics");
+                }
+            }
+            if (values <= 10 || narrow && words <= 2)
+                problems.Add($"{c.String("name")}: {values} with a value, {words} with words");
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
 }
 
 /// <summary>The widgets look like the PoC's (#181, contracts/graph/widgets/poc.json, the PoC's own widget cards): each

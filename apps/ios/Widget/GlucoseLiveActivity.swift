@@ -14,24 +14,30 @@ struct GlucoseLiveActivity: Widget {
         ActivityConfiguration(for: GlucoseActivity.self) { context in
             Group {
                 if let shown = Shown(context) {
-                    LockScreenCard(shown: shown)
+                    if shown.waits { WaitingText(shown: shown).padding() } else { LockScreenCard(shown: shown) }
                 } else {
                     EndedText(alertsGoOn: context.state.alertsGoOn).padding()
                 }
             }
-            .activityBackgroundTint(.card)
+            // Always dark. iOS settles the ground and what stands on it apart from each other: the Lock Screen had a light
+            // ground under the picture for a dark one, its numbers and rings white on white.
+            .environment(\.colorScheme, .dark)
+            .activityBackgroundTint(Color(cgColor: GlucoseCard.widgetBackground(dark: true)))
+            .activitySystemActionForegroundColor(.white)
             .privacySensitive()
         } dynamicIsland: { context in
             let shown = Shown(context)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    if let shown { CardPicture(shown, .value).frame(height: 44) }
+                    if let shown, !shown.waits { CardPicture(shown, .value).frame(height: 44) }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if let shown { CardPicture(shown, .slots).frame(height: 44) }
+                    if let shown, !shown.waits { CardPicture(shown, .slots).frame(height: 44) }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if let shown {
+                    if let shown, shown.waits {
+                        WaitingText(shown: shown)
+                    } else if let shown {
                         VStack(spacing: 4) {
                             AboutLine(shown: shown)
                             CardPicture(shown.inIsland, .graph).frame(height: shown.hasLine ? 58 : 76)
@@ -43,20 +49,44 @@ struct GlucoseLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
-                    .foregroundStyle(shown?.colour ?? .secondary)
+                if let warmUp = shown?.warmUp {
+                    WarmUpRing(warmUp: warmUp)
+                } else {
+                    Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
+                        .foregroundStyle(shown?.colour ?? .secondary)
+                }
             } compactTrailing: {
-                if let shown, shown.now != nil {
+                if let warmUp = shown?.warmUp {
+                    Self.time(to: warmUp.upperBound).foregroundStyle(.secondary)
+                } else if let shown, shown.now != nil {
                     Text(verbatim: shown.look.arrowText ?? "").bold().foregroundStyle(shown.colour)
-                } else if let shown {
-                    shown.age.foregroundStyle(.secondary)
+                } else if let shown, !shown.waits {
+                    // how long ago the reading was
+                    Self.time(to: shown.at).foregroundStyle(.secondary)
                 }
             } minimal: {
-                Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(shown?.colour ?? .secondary)
+                if let warmUp = shown?.warmUp {
+                    WarmUpRing(warmUp: warmUp)
+                } else {
+                    Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(shown?.colour ?? .secondary)
+                }
             }
         }
+    }
+
+    /// "42 min", since `date` or until it; it goes on without anybody drawing it again.
+    private static func time(to date: Date) -> some View {
+        Text(
+            .currentDate,
+            format: .offset(
+                to: date, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never)
+        )
+        .textVariant(.sizeDependent)
+        // with more room it says "42 minutes", and the Island goes over half the screen's top
+        .frame(maxWidth: 48)
+        .lineLimit(1)
     }
 }
 
@@ -68,6 +98,10 @@ private struct Shown {
     /// The reading's time.
     let at: Date
     let isOld: Bool
+    /// The sensor has said no value yet: it warms up, or its first reading is on its way.
+    let waits: Bool
+    /// The one that warms up.
+    private let sensor: SensorInfo?
 
     init?(_ context: ActivityViewContext<GlucoseActivity>) {
         guard let card = context.state.snapshot else { return nil }
@@ -77,6 +111,19 @@ private struct Shown {
         // iOS may draw it a moment before the value turns old
         data = snapshot.timed(at: isOld ? max(.now, at + (card.data.latest?.stale ?? 300) + 1) : at)
         look = GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue)
+        // as it was when it was told: a reading of the sensor before doesn't come back when the warm-up is over
+        let told = GlucoseCard.face(card.data(at: at), unit: card.unit, surface: .widgetValue)
+        waits = told.state == .warmingUp || card.data.latest == nil
+        sensor = told.state == .warmingUp ? card.data.sensor : nil
+    }
+
+    /// The end of the warm-up.
+    var ready: Date? { sensor.map { Date(timeIntervalSince1970: $0.warmupEnd) } }
+
+    /// The warm-up, while it goes on.
+    var warmUp: ClosedRange<Date>? {
+        guard waits, !isOld, let sensor, let ready, at < ready else { return nil }
+        return min(at, Date(timeIntervalSince1970: sensor.start))...ready
     }
 
     /// The value while it is now's; the small forms have no room to say that it is old.
@@ -98,16 +145,6 @@ private struct Shown {
         var s = self
         s.snapshot.config.sensorTime = false
         return s
-    }
-
-    /// How long ago the reading was; it goes on without anybody drawing it again.
-    var age: some View {
-        Text(
-            .currentDate,
-            format: .offset(
-                to: at, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never)
-        )
-        .textVariant(.sizeDependent)
     }
 }
 
@@ -158,6 +195,50 @@ private struct AboutLine: View {
     }
 }
 
+/// A new sensor before its first value: when there will be one. The card's own warm-up counts minutes, which would stand
+/// still here: with Sukrara asleep only iOS's own ring and times go on.
+private struct WaitingText: View {
+    let shown: Shown
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if let warmUp = shown.warmUp { WarmUpRing(warmUp: warmUp).frame(width: 40, height: 40) }
+            VStack(alignment: .leading, spacing: 2) {
+                if let name = shown.snapshot.name { Text(verbatim: name).font(.footnote).fontWeight(.semibold) }
+                if shown.warmUp != nil, let ready = shown.ready {
+                    Text("Sensor warming up").font(.headline)
+                    Text("Ready at \(Text(ready, style: .time)). No glucose or alerts until then.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    Text("Waiting for the first reading").font(.headline)
+                    if let ready = shown.ready {
+                        Text("The warm-up ended at \(Text(ready, style: .time)).")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// It fills until the sensor is ready, as the card's disc does; iOS moves it.
+private struct WarmUpRing: View {
+    let warmUp: ClosedRange<Date>
+
+    var body: some View {
+        ProgressView(timerInterval: warmUp, countsDown: false) {
+            Text("Sensor warming up")
+        } currentValueLabel: {
+            EmptyView()
+        }
+        .progressViewStyle(.circular)
+        .labelsHidden()
+        .tint(.primary)
+    }
+}
+
 private struct EndedText: View {
     let alertsGoOn: Bool
 
@@ -172,12 +253,4 @@ private struct EndedText: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
-
-extension Color {
-    /// The card's own ground, as light or dark as the place around it.
-    fileprivate static let card = Color(
-        uiColor: UIColor {
-            UIColor(cgColor: GlucoseCard.widgetBackground(dark: $0.userInterfaceStyle == .dark))
-        })
 }

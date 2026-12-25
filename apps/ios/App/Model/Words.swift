@@ -185,9 +185,10 @@ nonisolated enum Words {
         return Calendar.current.date(from: day).map { Clock.time($0) } ?? ""
     }
 
-    /// "22:00–7:00", "On now · until 7:00", "Off".
+    /// "22:00–7:00", "On now · until 7:00", "Off"; "Never apply" when they end as they start.
     static func night(_ night: NightSettings, until: Date?) -> String {
         guard night.on else { return String(localized: "Off") }
+        if night.isNever { return String(localized: "Never apply") }
         if let until { return String(localized: "On now · until \(Clock.time(until))") }
         return "\(time(ofDay: night.from))–\(time(ofDay: night.to))"
     }
@@ -204,6 +205,89 @@ nonisolated enum Words {
         case .notification: String(localized: "Notification")
         case .silent: String(localized: "No Sound")
         }
+    }
+
+    // MARK: asked before it gets quieter
+
+    static func title(_ asked: Quieter) -> String {
+        switch asked {
+        case .allOff: String(localized: "Turn off all alerts?")
+        case .off(.noData, atNight: false): String(localized: "Turn off the no readings alert?")
+        case .off(.noData, atNight: true): String(localized: "Turn off the no readings alert at night?")
+        case .off: String(localized: "Turn off the very low alert?")
+        case .noAlarm(.noData, atNight: false): String(localized: "Stop the no readings alarm?")
+        case .noAlarm(.noData, atNight: true): String(localized: "Stop the no readings alarm at night?")
+        case .noAlarm(_, atNight: false): String(localized: "Stop the very low alarm?")
+        case .noAlarm(_, atNight: true): String(localized: "Stop the very low alarm at night?")
+        case .noSound: String(localized: "No sound for a very low?")
+        case .nightOff: String(localized: "Turn off Night Alerts?")
+        }
+    }
+
+    /// What happens then. `rules`: as they would be.
+    static func text(_ asked: Quieter, _ rules: AlertSettings) -> String {
+        // at night a rule of its own goes on being louder
+        func isDayOnly(_ kind: AlertKind) -> Bool {
+            rules.reach(kind, atNight: true, alarmsAllowed: true)
+                > rules.reach(kind, atNight: false, alarmsAllowed: true)
+        }
+        return switch asked {
+        case .allOff:
+            String(localized: "No low, high or no readings alert will sound until you turn alerts on again here.")
+        case .off(.noData, atNight: true):
+            String(
+                localized:
+                    "At night nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems).")
+        case .off(.noData, atNight: false):
+            isDayOnly(.noData)
+                ? String(
+                    localized:
+                        "By day nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)."
+                )
+                : String(
+                    localized:
+                        "Nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems).")
+        case .off:
+            isDayOnly(.veryLow)
+                ? String(
+                    localized:
+                        "By day nothing will alert you when your glucose goes very low. The low alert, if on, still sounds."
+                )
+                : String(
+                    localized:
+                        "Nothing will alert you when your glucose goes very low. The low alert, if on, still sounds.")
+        case .noAlarm(_, atNight: true):
+            String(
+                localized:
+                    "At night it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet.")
+        case .noAlarm(let kind, atNight: false):
+            isDayOnly(kind)
+                ? String(
+                    localized:
+                        "By day it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet."
+                )
+                : String(
+                    localized:
+                        "It will come as a notification: it sounds once, and silent mode or Focus keeps it quiet.")
+        case .noSound(byPack: false):
+            String(localized: "A very low will make no sound, by day or at night: you only see it.")
+        case .noSound(byPack: true):
+            String(
+                localized:
+                    "The pack is also the sound of a very low: it will make none, by day or at night, and you only see it."
+            )
+        case .nightOff(.off):
+            String(localized: "At night nothing will alert you either when your glucose goes very low.")
+        case .nightOff:
+            String(
+                localized:
+                    "At night a very low will come as by day, as a notification: it sounds once, and silent mode or Focus keeps it quiet."
+            )
+        }
+    }
+
+    static func button(_ asked: Quieter) -> String {
+        if case .noSound = asked { String(localized: "No Sound") } else { String(localized: "Turn Off") }
     }
 
     // MARK: Automatic mute
