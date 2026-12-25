@@ -340,6 +340,24 @@ class LibreViewUploader(
             st.libreAppStopped.takeIf { s.on && r?.owner == true && mode.beside && it > 0 }?.let(Instant::ofEpochSecond)
         }.distinctUntilChanged()
 
+    /**
+     * Home's quiet line: until when this phone holds glucose that goes up only when asked for (*Send earlier glucose*), once
+     * this phone uploads; null = none, or something else is to be done first.
+     */
+    val glucoseWaits: Flow<Instant?> =
+        page
+            .map { p ->
+                val uploads =
+                    when (p.status) {
+                        UploadStatus.Off, UploadStatus.OfficialAppUploads, UploadStatus.Setup, UploadStatus.AuthFailed,
+                        is UploadStatus.LibreAppStopped,
+                        -> false
+
+                        else -> true
+                    }
+                p.glucoseFrom.takeIf { uploads && p.earlierFrom != null && p.besideAs == null && p.otherSource == null }
+            }.distinctUntilChanged()
+
     /** What LibreView has of the entries while the upload runs (home's cloud marks); null while it's off. */
     val entryMarks: Flow<LvEntryMarks?> =
         combine(settingsFlow, login.account, store.data, role, modeFlow) { s, a, st, r, mode ->

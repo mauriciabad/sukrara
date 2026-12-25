@@ -123,6 +123,14 @@ enum class BannerKind(val safety: Boolean) {
      */
     SharingUpdate(safety = false),
 
+    /**
+     * Glucose from before a moment waits in this phone, not in LibreView from here, until the person says *Send earlier glucose*
+     * ([HomeEnvironment.earlierWaits], docs/45 "One sensor, two phones"): another app or phone may have sent it. Said once, or a
+     * gap in the doctor's history would pass for all well; *Review* opens the LibreView page, where it stays, and ends the tip,
+     * as closing does. Only glucose that came to wait later is said again. It waits while an alert is under way.
+     */
+    EarlierGlucoseWaits(safety = false),
+
     /** First-run setup isn't finished: the next step. "Later" hides it for [SETUP_LATER]. */
     FinishSetup(safety = false),
 
@@ -227,6 +235,8 @@ data class HomeEnvironment(
     val build: Long = 0,
     /** Since when the clinic upload lacks the wearer's glucose while it has stalled (LibreView); null = it hasn't. */
     val clinicBehind: Instant? = null,
+    /** Until when there is glucose that goes to LibreView only when asked for; null = none. */
+    val earlierWaits: Instant? = null,
     /** A follower's phone: how the wearer's readings come now (Bluetooth nearby, the internet, neither). */
     val followPath: LinkPath? = null,
     /** When the sign-in was after which the Libre app stopped uploading (the LibreView upload stopped); null = it didn't. */
@@ -277,6 +287,13 @@ data class HomeEnvironment(
 
     /** What a closed stalled-upload banner is remembered under: that stall (its start). */
     val behindKey: String? get() = clinicBehind?.let { "${BannerKind.ClinicUploadBehind.name}:${it.epochSecond}" }
+
+    /** What a said *Earlier glucose waits* is remembered under: its end. */
+    val waitsKey: String? get() = earlierWaits?.let { "${BannerKind.EarlierGlucoseWaits.name}:${it.epochSecond}" }
+
+    /** It wasn't said yet: what was already waiting then, and ends no later, isn't news. */
+    fun waitsShown(memory: BannerMemory): Boolean =
+        earlierWaits != null && memory.lastKeyed(BannerKind.EarlierGlucoseWaits) < earlierWaits.epochSecond
 
     /** What a closed restart card is remembered under: the module's state and the build. */
     val restartKey: String? get() = systemUiRestart?.let { "${BannerKind.RestartSystemUi.name}:$it:$build" }
@@ -369,6 +386,10 @@ data class BannerMemory(
     /** A card remembered under its own [key] (the restart card: state + build) was closed. */
     fun dismissedKey(key: String): Boolean = key in dismissedAtMs
 
+    /** The moment in the key [kind] was closed under last (epoch s; 0 = none). */
+    fun lastKeyed(kind: BannerKind): Long =
+        dismissedAtMs.keys.filter { it.startsWith(kind.name + ":") }.maxOfOrNull { it.substringAfter(':').toLongOrNull() ?: 0 } ?: 0
+
     fun dismissKey(
         key: String,
         now: Instant,
@@ -437,6 +458,7 @@ private val KEYED =
         BannerKind.GarminOff,
         BannerKind.GarminUpdate,
         BannerKind.SharingUpdate,
+        BannerKind.EarlierGlucoseWaits,
     )
 
 /** The card's main metric as the renderer decides whether to draw it (`GlucoseMetrics.SLOT_MIN_COVERAGE`). */
@@ -543,6 +565,10 @@ object HomeBanners {
 
                     BannerKind.SharingUpdate -> {
                         env.sharingUpdate != null
+                    }
+
+                    BannerKind.EarlierGlucoseWaits -> {
+                        env.waitsShown(memory) && !alerting
                     }
 
                     BannerKind.FinishSetup -> {

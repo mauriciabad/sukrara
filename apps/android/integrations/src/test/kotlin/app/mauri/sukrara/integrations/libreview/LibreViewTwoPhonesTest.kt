@@ -452,6 +452,24 @@ class LibreViewTwoPhonesTest {
             assertNotNull(android.earlier())
         }
 
+    @Test
+    fun `what waits for the person's word is said on home once this phone uploads, and again only when more of it comes`() =
+        runBlocking {
+            thereAndAway()
+            android.scan()
+            pass(20, android)
+            assertNull("another device uploads: the page asks that first", android.waits())
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(10, android)
+            val said = checkNotNull(android.waits())
+            android.restart()
+            pass(60, android)
+            assertEquals("the same hours", said, android.waits())
+            android.sendEarlier()
+            pass(60, android)
+            assertTrue("${android.waits()} after $said", android.waits()?.isAfter(said) != true)
+        }
+
     /** Measured in the quarter of an hour before the other phone's upload was switched on: it sends from that moment on. */
     private var lost = emptySet<Long>()
 
@@ -590,6 +608,8 @@ class LibreViewTwoPhonesTest {
         }
 
         suspend fun earlier() = uploader.page.first().earlierFrom
+
+        suspend fun waits() = uploader.glucoseWaits.first()
 
         suspend fun goesUpFrom() = checkNotNull(uploader.page.first().glucoseFrom).epochSecond
 

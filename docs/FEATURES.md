@@ -4075,6 +4075,21 @@ upload off, signs in again or takes over, or waits for the retry; the banner lea
 LibreView, glucose or the upload is off, or the account is signed out. *Closed* → hidden for this stall only (a new
 stall, from a later time, shows again); *Undo* and Settings › *Show closed tips* bring it back. Follower → never shown.
 
+## Earlier-glucose banner
+
+Android, wearer only ([docs/45](45-libreview-two-uploaders.md) "One sensor, two phones"): home's banner place
+(`BannerKind.EarlierGlucoseWaits`, a tip: below everything that is wrong, above the other tips; it waits while an alert is under
+way; no sound, no notification). *LibreView isn't getting your glucose* goes away with the first value that is sent, also when
+hours before it stay out; so while this phone uploads and holds glucose that goes only when asked for (after a *Take over*, or from
+before the switch-on; `LibreViewUploader.glucoseWaits`, the same rule as the page's row), a card says once *Earlier glucose not sent
+to LibreView* · "Another app or phone may have sent it already. You decide." with *Review* (opens Settings › Share with apps ›
+LibreView, where *Send earlier glucose* stays) and a close button. Mac: none (the Mac doesn't upload).
+
+**States and exits**: *shown* → *Review* opens the LibreView page (Back returns) and ends the tip; *Send* there sends it, or it stays
+on the page. *Closed* → *Undo* and Settings › *Show closed tips* bring it back while it applies ([Closed tips](#closed-tips)). Said
+once: only glucose that comes to wait later (its end is later than what was said) shows it again. It leaves by itself when nothing
+waits, or the upload or *Glucose* is off. Follower → never shown.
+
 ## Home screen widgets
 
 Android (`apps/android/widgets`, Glance; tests `WidgetUpdaterTest`, `WidgetTapTest`, `WidgetSettingsStoreTest`,
@@ -4271,7 +4286,7 @@ text and each button.
 
 Android, both roles (`:feature:home` `banners/HomeBanners.kt` `BannerMemory`, typed state `home-banners`; tests
 `BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Bring back 90 days from CareLink* (LibreView, Nightscout), *Graph and metrics*, *Back up your account*, *Add a Sukrara widget*, *Share your data
-with your clinic*, *Glucose in your car*, *Finish setup*'s *Later*) and the Settings start page's *Keep Sukrara up to date* and *Share your data
+with your clinic*, *Glucose in your car*, *Earlier glucose not sent to LibreView*, *Finish setup*'s *Later*) and the Settings start page's *Keep Sukrara up to date* and *Share your data
 with your clinic* banners close into one memory (turning the update check off in About closes its tip too). Every close shows a snackbar *Tip closed. Settings › Show closed tips brings it back.* with *Undo* (es
 *Consejo cerrado…*, *Deshacer*), over home or the settings start page wherever it was closed; *Undo* puts the tip back at
 once. The Settings start page (wearer and follower, above *About*) shows *Show closed tips* with *2 tips closed* while any
@@ -7430,7 +7445,7 @@ email filled in (sign in again, or *Sign out*). *Off* (default) → main switch.
 main switch off; signing out is the account screen's. *Trying again* → retries by itself; switch off to stop. *Refused*
 → change or switch off. *No glucose sent since …* (also home's banner) → retries by itself; *Glucose* or the main switch
 off; with a family that can't go up as the source (switch it off, or read a Libre 3 here or a Libre 1 / 2 through
-Juggluco). *Earlier glucose held* (from before the switch-on, or another phone may have sent it) → *Send earlier glucose* → *Send* (the
+Juggluco). *Earlier glucose held* (also home's banner, once; from before the switch-on, or another phone may have sent it) → *Send earlier glucose* → *Send* (the
 row leaves, or shows what is held from before this phone's first scan; what went up stays in LibreView, as with any upload) or
 *Cancel* / back (nothing changes, the row stays; it leaves by itself 30 days after a sensor's end at the latest). *Follower phone* →
 switch shown off and disabled with the reason. Back leaves the page.
