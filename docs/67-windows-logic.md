@@ -452,5 +452,11 @@ counts as asleep, for this process stood still too.
 **Tested** (`tests/Sukrara.App.Tests/Logic*Tests.cs`, the logic a real program at the other end of a real pipe, `tests/Sukrara.LogicStandIn`): every message; the
 guard's cases; all the timelines the C# rules know once, a sample with the rules started anew after each instant, and three with the process
 killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
-logic for it: a program, or the folder that has `logic\` in it. **Not tested**: sounds and
+logic for it: a program, or the folder that has `logic\` in it.
+
+**Once beside the app on a real PC** (2026-12-25; x64, 8 GB, Windows 11; the Kotlin's build of 8a0cea97a, no source, no server but this PC): it is
+`ready`, takes 83 MB and no measurable processor time at rest, opens no connection, says hello again 1.6 s after it was killed, and goes with
+the app when that is killed. It must start in its own folder (`LogicCommand.Installed` does): its native libraries are looked for from there.
+
+**Not tested**: sounds and
 notifications of a real Windows, a real sleep, the ten sleep timelines.
