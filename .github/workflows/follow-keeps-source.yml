@@ -1,0 +1,41 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch follow-keeps-source (#392). Never lands: this commit is dropped before the branch does.
+name: Follow keeps source
+on:
+  push:
+    branches: [follow-keeps-source]
+permissions:
+  contents: read
+concurrency:
+  group: follow-keeps-source-android
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: What the formatter would change
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --continue spotlessApply || true
+          git diff > "$RUNNER_TEMP/format.patch"; git checkout -q -- .; wc -l "$RUNNER_TEMP/format.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: format
+          path: ${{ runner.temp }}/format.patch
+          retention-days: 7
+      - name: The modules touched
+        working-directory: apps/android
+        run: ./gradlew --no-daemon --continue :core:model:check :core:data:check :monitor:check :share:check :feature:sharing:check :feature:home:check :feature:settings:check :app:check -x lint
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android
+          path: apps/android/**/build/test-results/**/*.xml
+          retention-days: 7
