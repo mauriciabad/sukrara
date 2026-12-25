@@ -28,6 +28,8 @@ private final class MadeUpIOS: SystemRings {
     var alarmsAllowed = true
     var refusesAlarms = false
     var mostAlarms = 100
+    /// How long iOS takes for each thing it is given: its own clock goes on meanwhile.
+    var takes: TimeInterval = 0
     let clock: FakeClock
 
     init(_ clock: FakeClock) { self.clock = clock }
@@ -50,7 +52,14 @@ private final class MadeUpIOS: SystemRings {
         if r.content.sound != nil { sounded.append("notification \(r.content.title)") }
     }
 
+    private func work() {
+        guard takes > 0 else { return }
+        clock.advance(by: takes)
+        pass()
+    }
+
     func add(_ request: UNNotificationRequest) async -> (any Error)? {
+        work()
         if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
             asked.append("plan")
             toCome[request.identifier] = Waiting(
@@ -72,6 +81,9 @@ private final class MadeUpIOS: SystemRings {
     struct Refused: Error {}
     func setAlarm(_ alarm: AlarmToSet) async throws {
         guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
+        work()
+        // AlarmKit takes a time that is past, or as good as past, and never rings it
+        guard alarm.at.timeIntervalSince(clock.now) >= 1 else { return }
         alarmsToCome[alarm.id] = alarm
     }
     func endAlarm(_ id: UUID) {
@@ -227,6 +239,54 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.sounded.count == 7, "\(p.ios.sounded)")
     }
 
+    /// The next reading comes half a second before the repeat, with another value: the repeat rings all the same.
+    @Test func aReadingJustBeforeTheRepeatDoesNotSilenceIt() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(10)
+        await p.stopAlarm()
+        p.sleep(289)
+        p.clock.advance(by: 0.5)
+        await p.read(48)
+        p.sleep(10)
+        await p.wake { $0.tick() }
+        p.sleep(10)
+        #expect(p.ios.sounded.count == 2, "\(p.ios.sounded)")
+    }
+
+    /// The same with another sound chosen in that moment: the alarm itself is set anew.
+    @Test func anAlarmSetAnewJustBeforeItsTimeRings() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(10)
+        await p.stopAlarm()
+        p.sleep(289)
+        p.clock.advance(by: 0.5)
+        var s = AlertSettings()
+        s.sounds.pack = "system"
+        await p.wake { $0.settings(s) }
+        p.sleep(10)
+        await p.wake { $0.tick() }
+        p.sleep(10)
+        #expect(p.ios.sounded.count == 2, "\(p.ios.sounded)")
+    }
+
+    /// The low is over half a second before its repeat, which falls due while iOS is still being given the new plan.
+    @Test func aRepeatDueWhileTheNewPlanIsSetDoesNotRingOn() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(10)
+        await p.stopAlarm()
+        p.sleep(289)
+        p.clock.advance(by: 0.5)
+        p.ios.takes = 1
+        await p.read(95)
+        p.ios.takes = 0
+        p.sleep(5)
+        #expect(p.ios.ringing.isEmpty && p.shown.isEmpty, "\(p.ios.sounded) \(p.shown)")
+        #expect(p.ios.toCome.values.allSatisfy { $0.request.content.title == "No data" })
+    }
+
     /// Nobody stops the first alarm: it rings on, and never a second beside it.
     @Test func neverTwoAlarmsAtOnce() async {
         let p = await Pocket()
@@ -274,7 +334,7 @@ private final class KeptState: AlertStateStoring {
         await p.read(112)
         #expect(p.ios.ringing.isEmpty && p.shown.isEmpty)
         // silent again within the hour, it is the same alert (SPEC §1): its repeat, an hour after the ring
-        #expect(p.ios.toCome.values.map { $0.at.timeIntervalSince(p.clock.now) }.min() == 80 * 60 - 25 * 60 - 30)
+        #expect(p.ios.toCome.values.map { $0.at.timeIntervalSince(p.clock.now) }.min() == 3270.0)
     }
 
     @Test func aRestartBeforeTheRingPlansNothingTwice() async {
@@ -322,6 +382,7 @@ private final class KeptState: AlertStateStoring {
         p.ios.refusesAlarms = true
         await p.read(50)
         #expect(p.ios.sounded == ["notification Very low"])
+        p.sleep(60)
         await p.read(110)
         p.sleep(21 * 60)
         #expect(p.ios.sounded.last == "notification No data")
