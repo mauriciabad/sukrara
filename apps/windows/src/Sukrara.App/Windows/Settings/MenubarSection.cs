@@ -32,7 +32,7 @@ static class MenubarSection
                 {
                     GlucosePlace.Taskbar => new RowOption(L10n.T("On the taskbar"))
                     {
-                        Detail = L10n.T("Beside the ^, always in sight. Drag it off and it floats"),
+                        Detail = L10n.T("Always in sight: beside the ^, or before Start if more of it fits there. Drag it off and it floats"),
                         Mark = L10n.T("Recommended"),
                     },
                     GlucosePlace.Floating => new RowOption(L10n.T("Floating"))
