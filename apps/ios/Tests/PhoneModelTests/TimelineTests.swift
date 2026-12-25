@@ -33,13 +33,15 @@ import Testing
 
     /// `TIMELINE=<words>` in the environment plays only those that have them in their file or title.
     nonisolated static let played = Scenario.all().filter {
-        needs($0) == nil && $0.description.contains(ProcessInfo.processInfo.environment["TIMELINE"] ?? "")
+        needs($0) == nil && (only.map($0.description.contains) ?? true)
     }
+    nonisolated private static let only = ProcessInfo.processInfo.environment["TIMELINE"]
 
     /// Printed by name: a timeline that isn't played is nobody's secret.
     @Test func theOnesLeftOut() {
         let left = Scenario.all().compactMap { sc in Self.needs(sc).map { "\(sc.description) — \($0)" } }
         print("LEFT OUT \(left.count) of \(Scenario.all().count)\n" + left.joined(separator: "\n"))
+        #expect(Self.only != nil || Self.played.count == Scenario.all().count - left.count)
         #expect(Set(left.map { $0.prefix { $0 != ":" } }) == ["prompts.txt", "other.txt"])
     }
 

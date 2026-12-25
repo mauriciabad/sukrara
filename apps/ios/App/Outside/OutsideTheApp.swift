@@ -28,7 +28,7 @@ final class OutsideTheApp: Outside {
     /// The reminders of the sensor's end.
     private let notices: SensorNotices = {
         let notices = SensorNotices(system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
-        notices.hold = { PhoneAlerts.awake("sensor end") }
+        notices.hold = { ThisApp.time.take("sensor end") }
         return notices
     }()
     private var last: OutsideFacts?

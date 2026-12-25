@@ -541,6 +541,11 @@ import Testing
         await desk.refresh(within: 20)
         // all of it is there when iOS stops the app again
         let missed = told.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.sorted()
+        if missed.count < 118 {
+            let t = Date.now
+            _ = await told.until { $0.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.count >= 118 }
+            print("DIAG", missed.count, told.readings.count, Date.now.timeIntervalSince(t), told.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.count)
+        }
         #expect(missed.count >= 118)
         #expect(zip(missed, missed.dropFirst()).allSatisfy { $1.timeIntervalSince($0) <= 120 })
         #expect(told.why.state == .live)
