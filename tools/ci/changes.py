@@ -84,7 +84,7 @@ GROUPS = {
     "windows": (["apps/windows/", "contracts/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings",
                  "apps/macos/Sources/SukraraApp/Resources/", "tools/windows/test.sh"],
                 WINDOWS_TEXTS + ["apps/windows/logic/", "contracts/apps/apps.json"]),
-    "windows-logic": (["apps/windows/", "contracts/", ".github/actions/gradle/"] + ANDROID_IN_WINDOWS + MADE_UP_SERVERS,
+    "windows-logic": (["apps/windows/", "contracts/", ".github/actions/gradle/", "tools/release/windows-release.py"] + ANDROID_IN_WINDOWS + MADE_UP_SERVERS,
                       WINDOWS_TEXTS + ["apps/windows/package/", "contracts/apps/apps.json"]),
     "windows-release": (["apps/windows/VERSION"], []),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",

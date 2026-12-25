@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.SourceRecord
@@ -88,6 +89,7 @@ class States(
             combine(logic.hub.state, logic.source.data, logic.accountPump, logic.miniMed.health, ::wayOf),
             logic.follower.engine.wearerSettings.map(::sharedOf),
             logic.pairing.offers.map(::Offers),
+            logic.unsaved.map { t -> Saves(t?.let { if (it == StorageTrouble.Full) "full" else "failing" }) },
             combine(
                 combine(logic.following.state, logic.follower.engine.nearbyStatus, ::Pair), logic.hub.state, logic.me.data, logic.people.data, untold,
             ) { (link, nearby), s, me, all, who -> linkOf(link, s, me, all, who, nearby is NearbyStatus.Connected) },

@@ -146,6 +146,10 @@ sealed partial class LogicModel
     /// <summary>The window's own, also while the logic isn't ready.</summary>
     public override string? NoTestAlert => null;
 
+    public override NoticeContent? NotSaving => states.Saves?.Trouble is { } trouble ? LogicText.NotSaving(trouble) : null;
+
+    public override bool DiskFull => states.Saves?.Trouble == "full";
+
     public override Task<bool> SendTestAlert(AlertKind kind)
     {
         var shown = new TaskCompletionSource<bool>();

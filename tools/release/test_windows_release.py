@@ -6,6 +6,8 @@ network, no key: the signatures are RFC 8032's own)."""
 import base64
 import importlib.util
 import os
+import pathlib
+import re
 import shutil
 import struct
 import subprocess
@@ -121,7 +123,8 @@ class Logic(unittest.TestCase):
         wr.JDKS = {"seen": "the tests'"}
 
     def folder(self, name="one", without=(), **said):
-        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.5.1", "jdk": "seen"}
+        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.5.1", "jdk": "seen",
+                "distrusted": []}
         files = {"build.json": wr.json.dumps(dict(what, **said)), "bin/java.exe": "", "lib/logic.jar": "",
                  "legal/java.base/LICENSE": "GPL", "THIRD-PARTY-NOTICES.txt": "MIT"}
         for path, text in files.items():
@@ -196,7 +199,8 @@ class Logic(unittest.TestCase):
         root, folder = self.built("MainKt", "ReleaseServersKt", okio_1=["okio/A.class"], room_1=["META-INF/androidx/room/LICENSE.txt"])
         said = wr.describe_logic(root, folder)
         commit = wr.git(root, "rev-parse", "HEAD")[1]
-        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.5.1", "jdk": None})
+        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.5.1", "jdk": None,
+                                "distrusted": None})
         # the JDK it was made with: its checksum changes with any file of it
         jdk = os.path.join(self.home, "jdk")
         os.makedirs(os.path.join(jdk, "bin"))
@@ -204,6 +208,16 @@ class Logic(unittest.TestCase):
         wr.write(os.path.join(root, "apps", "windows", "logic", "build", "jdk-home.txt"), jdk + "\n")
         said = wr.describe_logic(root, folder)
         self.assertRegex(said["jdk"], "^[0-9a-f]{64}$")
+        # whom its Java trusts: a list that has none of the names every such list has says nothing
+        self.assertIn("it doesn't say whom its Java trusts", wr.logic_problems(wr.folder_files(folder), said, commit, 1))
+        cacerts = os.path.join(folder, "lib", "security", "cacerts")
+        os.makedirs(os.path.dirname(cacerts))
+        for names, trusts in ((b"x", None), (b"ISRG Root X1 emSign Root CA - G1", ["emSign Root CA - G1"]), (b"..ISRG Root X1..", [])):
+            with open(cacerts, "wb") as f:
+                f.write(names)
+            said = wr.describe_logic(root, folder)
+            self.assertEqual(said["distrusted"], trusts)
+            self.assertEqual(any("emSign" in p for p in wr.logic_problems(wr.folder_files(folder), said, commit, 1)), bool(trusts))
         wr.write(os.path.join(jdk, "bin", "java.exe"), "2")
         self.assertNotEqual(wr.describe_logic(root, folder)["jdk"], said["jdk"])
         wr.write(os.path.join(jdk, "bin", "java.exe"), "1")
@@ -219,6 +233,18 @@ class Logic(unittest.TestCase):
         self.assertTrue(wr.describe_logic(root, folder)["clean"])
         wr.write(os.path.join(root, "apps", "windows", "logic", "New.kt"), "")
         self.assertFalse(wr.describe_logic(root, folder)["clean"])
+
+    def test_the_jdk_that_ships_is_the_one_its_makers_published(self):
+        there, out = os.path.join(self.home, "there.zip"), os.path.join(self.home, "jdk.zip")
+        wr.write(there, "a JDK")
+        jdk = {"url": pathlib.Path(there).as_uri(), "sha256": wr.sha256(there)}
+        wr.fetch_jdk(out, jdk)
+        self.assertEqual(wr.read("", out), "a JDK")
+        wr.write(there, "another")
+        with self.assertRaisesRegex(wr.Refused, "another checksum"):
+            wr.fetch_jdk(out, jdk)
+        self.assertFalse(os.path.exists(out))
+        self.assertTrue(wr.JDK["url"].startswith("https://") and re.fullmatch("[0-9a-f]{64}", wr.JDK["sha256"]))
 
     def test_a_name_that_only_sounds_made_up_is_the_logics_own(self):
         root, folder = self.built("MainKt", "ReleaseServersKt", "ToldKt")  # what a person told of whose history it is

@@ -30,11 +30,13 @@ public sealed class LogicModelTests
     /// window is never held up by them.</summary>
     [Fact]
     public Task NinetyDaysOfReadings() => With(
-        LogicRig.Works.Replace("readings 1\n", "readings 14\n", StringComparison.Ordinal) + "\nreadings 90", async rig =>
+        LogicRig.Works.Replace("readings 1\n", "readings 14\n", StringComparison.Ordinal) + "\non opened\nreadings 90", async rig =>
         {
             var model = rig.Model;
-            Assert.InRange(model.Readings(DateTimeOffset.MinValue).Count, 14 * 1440, 91 * 1440);
+            Assert.InRange(model.Readings(DateTimeOffset.MinValue).Count, 14 * 1440, 15 * 1440);
             var loads = model.HistoryLoads;
+            // the rest comes now, not before its loads are counted
+            model.Opened();
             await MainThread.Until(() => model.Readings(DateTimeOffset.MinValue).Count >= 90 * 1440 - 2);
             var all = model.Readings(DateTimeOffset.MinValue);
             Assert.InRange(all.Count, 90 * 1440 - 2, 90 * 1440 + 2);
@@ -83,6 +85,30 @@ public sealed class LogicModelTests
         rig.Model.Opened();
         await MainThread.Until(() => rig.Model.Damaged != null);
         Assert.Equal("What the alerts remembered was damaged", rig.Model.Damaged?.Title);
+    });
+
+    /// <summary>What isn't saved is said while it lasts, above everything but the glucose's own reason; it can't be
+    /// closed.</summary>
+    [Fact]
+    public Task WhatIsNotSavedIsSaid() => With(LogicRig.Works + """
+
+        on opened
+        say {"m":"saves","trouble":"full"}
+        on opened
+        say {"m":"saves","trouble":"failing"}
+        on opened
+        say {"m":"saves","trouble":null}
+        """, async rig =>
+    {
+        Assert.Null(rig.Model.NotSaving);
+        rig.Model.Opened();
+        await MainThread.Until(() => rig.Model.NotSaving != null);
+        Assert.Equal(("Your PC's storage is full", true), (rig.Model.NotSaving?.Title, rig.Model.DiskFull));
+        rig.Model.Opened();
+        await MainThread.Until(() => !rig.Model.DiskFull);
+        Assert.Equal("Sukrara can't save on this PC", rig.Model.NotSaving?.Title);
+        rig.Model.Opened();
+        await MainThread.Until(() => rig.Model.NotSaving == null);
     });
 
     /// <summary>The phone nearby: looked for only when the logic says so, its frames cross both ways, and it is left when the

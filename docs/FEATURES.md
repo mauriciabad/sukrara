@@ -811,6 +811,10 @@ docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: 
 - **Uninstalled**, Sukrara asks *Delete your data too?* (`InstallHooks`): *Yes* deletes the readings, treatments, settings and passwords of this
   PC; *No*, closing the box, or no answer in 45 s keep them for the next time. An uninstall by a script (`--silent`) keeps them without asking.
 - **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
+- **Large letters and contrast themes** (Windows' *Text size* up to 225 % and *Contrast themes*): the menu, the search and the dose window grow
+  with the text; in a settings row the control goes under its words where they would keep less than 40 % of it (`SideOrUnder`), and buttons go
+  on in the next line, so no word is cut. In a contrast theme the glucose on the taskbar, the graph and every drawing take their light
+  or dark ink from the theme's own ground (`Contrast`), not from the light or dark chosen before it.
 - **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
   *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
   the copy before the last change, and the panel says so.
@@ -910,8 +914,8 @@ off* → *Undo*. *Also saved* → *Sign out…*, *Forget…*, *Delete…*, each 
 
 ## Alerts on this PC (Windows)
 
-How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Written and tested over every
-timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant; **not connected yet: this version alerts nobody**.
+How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Tested over every
+timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant.
 
 - **A notification with Sukrara's own sound**, played by Sukrara: it repeats like an alarm where the kind says so, and stops with the
   answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
@@ -934,8 +938,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
 - **Night is where the PC is now**: a change of time zone counts at once. The muted notes and the maintenance's heads-up say their hours anew.
 - **LibreView's maintenance** has one quiet heads-up an hour before, by Windows itself; it goes when LibreLinkUp isn't read any more or says no more of it.
-- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`), once there is one: until then nothing of
-  this shows. While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
+- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`). While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
   starting*, or *Sukrara stopped monitoring*, in the value's place on the taskbar, in the panel and on Home; never the last value. It is
   started again by itself after 1 s, 10 s, 1 min and then every 5 min. An alert that rings goes on until it is answered; one that is
   over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
@@ -3889,7 +3892,7 @@ period.* TalkBack reads each row as one line with its goal and *goal met* / *goa
 shares (snaps with reduced motion). Ranges and the average are in the glucose unit, like the chart's range labels.
 Garmin's Numbers page keeps 1 / 7 / 14 / 30 days (`WatchDisplay.REPORT_DAYS`: the watch payload's `rep` carries four).
 
-**A phone that can't save** (Android, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
+**A phone or PC that can't save** (Android and Windows, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
 storage fails, Sukrara opens, shows every new reading and rings as always, from memory; before, it crashed at every start.
 Home's banner *Your phone's storage is full* (*Sukrara can't save new readings. Alerts still work, but what isn't saved is
 lost if the phone restarts.*) → *Free up space* (Android's own page); *Sukrara can't save on this phone* when there is space
@@ -3902,6 +3905,12 @@ again.*; a delete from a list or a pen treatment's sheet says the same (Android'
 treatment is still listed; *Undo* says *Not undone. Try again.* and is offered again, also when the wearer took the right to
 add treatments away meanwhile (Android; `EditAndRetryTest`) (`QuickSetTest`, `HomeViewModelTest`, the
 Mac's `TreatmentsUndoTests`). The history and older days may be missing from the card meanwhile.
+Windows keeps the same files the same way and says it in the panel, in the same words: *Your PC's storage is full* → *Free up space*
+(Windows' own page), or *Sukrara can't save on this PC*, once it has lasted five seconds, as there another program (a virus scanner)
+may hold a file for a moment; it goes by itself once everything is saved. A refused change is tried again after 0.2, 1 and 4 seconds,
+then every 15 (Android too), and on Windows once more as Sukrara closes, so what was changed just before isn't lost (*Sign out* of a
+source among it). Refused then too, the next start shows what is on the disk: still signed in (`HeldFilesTest`). A history that the
+disk still names as the one here is never deleted, so what was logged is never in one that nobody opens (`MiniMedProcessTest`).
 *States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
 while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).
 
