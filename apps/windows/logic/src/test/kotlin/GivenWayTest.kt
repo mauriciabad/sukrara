@@ -158,7 +158,8 @@ class GivenWayTest {
                 if (left) assertNull(p.ask { LeaveThem(it, keep = true) })
                 assertNull(p.ask { Choose(it, "yours", "nightscout", same = same, history = p.history) })
                 assertNull(p.ask(60) { Site(it, "nightscout", site.url, site.token, treatments = true, history = p.history) })
-                p.shows(OWN)
+                // hers stays up to its last minute (`HistoryFence`); the site is asked again when its next reading should be there
+                p.shows(OWN, 180)
                 val mine = p.logs(33)
                 assertTrue("one's own goes there", within(40) { mine in site.ids() })
                 relay.back()
