@@ -7,91 +7,107 @@ import SwiftUI
 import WidgetKit
 
 struct SnapshotEntry: TimelineEntry {
-    let date: Date
-    let snapshot: WidgetSnapshot?
+  let date: Date
+  let snapshot: WidgetSnapshot?
 }
 
 /// Reads the snapshot the app writes into the App Group and nothing else.
 struct SnapshotProvider: TimelineProvider {
-    func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: .now, snapshot: nil) }
+  func placeholder(in context: Context) -> SnapshotEntry {
+    SnapshotEntry(date: .now, snapshot: nil)
+  }
 
-    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-        completion(SnapshotEntry(date: .now, snapshot: Self.read()))
-    }
+  func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+    completion(SnapshotEntry(date: .now, snapshot: Self.read()))
+  }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        let snapshot = Self.read()
-        let dates = WidgetTimeline.dates(snapshot, now: .now)
-        let policy: TimelineReloadPolicy = WidgetTimeline.reloadAfter(dates).map { .after($0) } ?? .never
-        completion(Timeline(entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) }, policy: policy))
-    }
+  func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+    let snapshot = Self.read()
+    let dates = WidgetTimeline.dates(snapshot, now: .now)
+    let policy: TimelineReloadPolicy =
+      WidgetTimeline.reloadAfter(dates).map { .after($0) } ?? .never
+    completion(
+      Timeline(entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) }, policy: policy))
+  }
 
-    private static func read() -> WidgetSnapshot? {
-        SukraraPaths.appGroupSnapshot().flatMap { try? Data(contentsOf: $0) }.flatMap(WidgetSnapshot.decode)
-    }
+  private static func read() -> WidgetSnapshot? {
+    SukraraPaths.appGroupSnapshot().flatMap { try? Data(contentsOf: $0) }.flatMap(
+      WidgetSnapshot.decode)
+  }
 }
 
-/// The card on the Home Screen (the renderer's picture) and its value on the Lock Screen (text the system draws).
+/// The card on the Home Screen and, in one ink, on the Lock Screen; round, only its value.
 struct CardWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: SukraraIDs.WidgetKind.combined, provider: SnapshotProvider()) { entry in
-            CardWidgetView(entry: entry)
-        }
-        .configurationDisplayName("Glucose and graph")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: SukraraIDs.WidgetKind.combined, provider: SnapshotProvider()) {
+      entry in
+      CardWidgetView(entry: entry)
     }
+    .configurationDisplayName("Glucose and graph")
+    .description("Value, time-in-range rings and the graph.")
+    .supportedFamilies([
+      .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular,
+    ])
+  }
 }
 
 struct CardWidgetView: View {
-    let entry: SnapshotEntry
-    @Environment(\.widgetFamily) private var family
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.displayScale) private var displayScale
+  let entry: SnapshotEntry
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetRenderingMode) private var renderingMode
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.displayScale) private var displayScale
 
-    var body: some View {
+  var body: some View {
+    Group {
+      if let snapshot = entry.snapshot {
+        let data = snapshot.timed(at: entry.date)
         Group {
-            if let snapshot = entry.snapshot {
-                let data = snapshot.data(at: entry.date)
-                if family == .accessoryRectangular {
-                    lockScreen(GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue), snapshot.unit)
-                } else {
-                    card(snapshot, data)
-                }
-            } else {
-                Text("Open Sukrara")
-            }
+          if family == .accessoryCircular { round(snapshot, data) } else { card(snapshot, data) }
         }
-        .containerBackground(for: .widget) { Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark)) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(snapshot.spoken(data, .widgetCombined))
+      } else {
+        Text("Open Sukrara")
+      }
     }
+    .containerBackground(for: .widget) {
+      Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark))
+    }
+  }
 
-    private func lockScreen(_ look: GlucoseLook, _ unit: GlucoseUnit) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(look.text ?? GlucoseCard.noValueText)
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .strikethrough(look.strike)
-            Text(look.arrowText ?? "")
-                .font(.title2)
-            Spacer(minLength: 0)
+  private func round(_ snapshot: WidgetSnapshot, _ data: CardData) -> some View {
+    let look = GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue)
+    return ZStack {
+      AccessoryWidgetBackground()
+      VStack(spacing: 0) {
+        Text(verbatim: look.text ?? GlucoseCard.noValueText)
+          .font(.system(.title3, design: .rounded, weight: .bold))
+          .strikethrough(look.strike)
+        if look.shown, !look.strike { Text(verbatim: look.arrowText ?? "").font(.footnote.bold()) }
+        if let at = data.latest?.t {
+          Text(Date(timeIntervalSince1970: at), style: .time).font(.caption2)
         }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      .padding(4)
     }
+  }
 
-    private func card(_ snapshot: WidgetSnapshot, _ data: CardData) -> some View {
-        GeometryReader { geo in
-            let room = GlucoseCard.overflowRoom
-            let tinted = renderingMode != .fullColor
-            if let image = GlucoseCard.widgetImage(
-                surface: .widgetCombined, size: geo.size, config: snapshot.config, data: data, unit: snapshot.unit,
-                dark: scheme == .dark, tinted: tinted, scale: displayScale, overflow: room)
-            {
-                Image(decorative: image, scale: displayScale)
-                    .renderingMode(tinted ? .template : .original)
-                    .offset(x: -room, y: -room)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(
-            GlucoseCard.accessibilityLabel(
-                data, unit: snapshot.unit, surface: .widgetCombined, config: snapshot.config))
+  private func card(_ snapshot: WidgetSnapshot, _ data: CardData) -> some View {
+    GeometryReader { geo in
+      let room = GlucoseCard.overflowRoom
+      let tinted = renderingMode != .fullColor
+      if let image = GlucoseCard.widgetImage(
+        surface: .widgetCombined, size: geo.size, config: snapshot.config, data: data,
+        unit: snapshot.unit,
+        dark: scheme == .dark, tinted: tinted, scale: displayScale, overflow: room)
+      {
+        Image(decorative: image, scale: displayScale)
+          .renderingMode(tinted ? .template : .original)
+          .offset(x: -room, y: -room)
+      }
     }
+  }
 }

@@ -22,9 +22,13 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
     /// Why the app has no value to show (`AppModel.noDataReason`): the widget says it instead of a bare "No readings
     /// yet" (#72). Nil while a value can be shown.
     public var reason: NoDataReason?
+    /// The name of the person followed, where the place says it (the iPhone); nil = the glucose is one's own, or the
+    /// place says nothing.
+    public var name: String?
 
     public init(
-        writtenAt: TimeInterval, data: CardData, config: GraphConfig, unit: GlucoseUnit, reason: NoDataReason? = nil
+        writtenAt: TimeInterval, data: CardData, config: GraphConfig, unit: GlucoseUnit, reason: NoDataReason? = nil,
+        name: String? = nil
     ) {
         self.v = Self.version
         self.writtenAt = writtenAt
@@ -32,6 +36,7 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
         self.config = config
         self.unit = unit
         self.reason = reason
+        self.name = name
     }
 
     public func encoded() throws -> Data {
@@ -43,6 +48,31 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
     /// The snapshot in `data`, or nil when it is unreadable or of another version.
     public static func decode(_ data: Data) -> WidgetSnapshot? {
         guard let s = try? JSONDecoder().decode(WidgetSnapshot.self, from: data), s.v == version else { return nil }
+        return s
+    }
+}
+
+extension WidgetSnapshot {
+    /// The same card with the readings it draws: the last day, or the graph's hours. The longer rings are counted over
+    /// all of them first. An iPhone gives a widget 30 MB, and a month of a reading a minute takes more only to be read.
+    public func light() -> WidgetSnapshot {
+        var s = self
+        if s.data.slots == nil { s.data.slots = SlotNumbers.of(data.readings, now: data.now, configs: [config]) }
+        let from = data.now - TimeInterval(max(config.hours, 24) + 1) * 3600
+        let latest = data.latest
+        s.data.readings = data.readings.filter { $0.t >= from || $0 == latest }
+        return s
+    }
+
+    /// The same card for a picture that may stand for hours without being drawn again (a Live Activity whose value has
+    /// turned old): nothing on it that goes on counting, or that was only true then.
+    public func standing() -> WidgetSnapshot {
+        var s = self
+        s.data.alerts = .none
+        s.data.pump = nil
+        s.config.lastOn = false
+        s.config.sensorTime = false
+        s.config.marks = config.marks.withoutTimes()
         return s
     }
 }

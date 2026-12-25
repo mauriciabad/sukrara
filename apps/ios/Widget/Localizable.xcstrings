@@ -50,6 +50,26 @@
           }
         }
       }
+    },
+    "Last reading %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última lectura %@"
+          }
+        }
+      }
+    },
+    "Value, time-in-range rings and the graph." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor, anillos de tiempo en rango y la gráfica."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

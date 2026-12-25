@@ -6,122 +6,178 @@ import SukraraGraph
 import SwiftUI
 import WidgetKit
 
-/// The glucose on the Lock Screen and in the Dynamic Island. iOS draws it again by itself once, when the value turns old
-/// (`isStale`): the renderer then strikes it through and says its time, and the small forms show the time in its place.
+/// The glucose on the Lock Screen and in the Dynamic Island. With Sukrara asleep iOS draws it again just once, when the
+/// value turns old (`isStale`), and that picture may stand for hours: so the value is struck through, how long ago it
+/// was goes on by itself (`Text` with a date), and what would be wrong later is left out (`WidgetSnapshot.standing`).
 struct GlucoseLiveActivity: Widget {
-    var body: some WidgetConfiguration {
-        ActivityConfiguration(for: GlucoseActivity.self) { context in
-            Group {
-                if let card = Shown(context) {
-                    CardPicture(shown: card, surface: .widgetCombined).frame(height: 128).padding(12)
-                } else {
-                    EndedText(alertsGoOn: context.state.alertsGoOn).padding()
-                }
-            }
-            .activityBackgroundTint(nil)
-            .privacySensitive()
-        } dynamicIsland: { context in
-            let card = Shown(context)
-            return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    if let card { ValueText(shown: card).font(.system(.title, design: .rounded, weight: .bold)) }
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    if card != nil { Text(context.state.at, style: .time).foregroundStyle(.secondary) }
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    if let card {
-                        CardPicture(shown: card, surface: .widgetGraph).frame(height: 84)
-                    } else {
-                        EndedText(alertsGoOn: context.state.alertsGoOn)
-                    }
-                }
-            } compactLeading: {
-                if let card, let value = card.now { Text(verbatim: value).bold().monospacedDigit() }
-            } compactTrailing: {
-                if let card, card.now != nil {
-                    Text(verbatim: card.look.arrowText ?? "").bold()
-                } else {
-                    Text(context.state.at, style: .time).foregroundStyle(.secondary).font(.caption)
-                }
-            } minimal: {
-                if let value = card?.now {
-                    Text(verbatim: value).bold().monospacedDigit().minimumScaleFactor(0.7)
-                } else {
-                    Text(verbatim: GlucoseCard.noValueText)
-                }
-            }
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for: GlucoseActivity.self) { context in
+      Group {
+        if let shown = Shown(context) {
+          LockScreenCard(shown: shown)
+        } else {
+          EndedText(alertsGoOn: context.state.alertsGoOn).padding()
         }
+      }
+      .activityBackgroundTint(.card)
+      .privacySensitive()
+    } dynamicIsland: { context in
+      let shown = Shown(context)
+      return DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) {
+          if let shown { CardPicture(shown, .value).frame(height: 44) }
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          if let shown { CardPicture(shown, .slots).frame(height: 44) }
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+          if let shown {
+            VStack(spacing: 4) {
+              AboutLine(shown: shown)
+              CardPicture(shown.inIsland, .graph).frame(height: shown.hasLine ? 58 : 76)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(shown.spoken)
+          } else {
+            EndedText(alertsGoOn: context.state.alertsGoOn)
+          }
+        }
+      } compactLeading: {
+        Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
+          .foregroundStyle(shown?.colour ?? .secondary)
+      } compactTrailing: {
+        if let shown, shown.now != nil {
+          Text(verbatim: shown.look.arrowText ?? "").bold().foregroundStyle(shown.colour)
+        } else if let shown {
+          shown.age.foregroundStyle(.secondary)
+        }
+      } minimal: {
+        Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
+          .minimumScaleFactor(0.7)
+          .foregroundStyle(shown?.colour ?? .secondary)
+      }
     }
+  }
 }
 
 /// The card as it stands when iOS draws it.
 private struct Shown {
-    let snapshot: WidgetSnapshot
-    let data: CardData
-    let look: GlucoseLook
+  var snapshot: WidgetSnapshot
+  let data: CardData
+  let look: GlucoseLook
+  /// The reading's time.
+  let at: Date
+  let isOld: Bool
 
-    init?(_ context: ActivityViewContext<GlucoseActivity>) {
-        guard let snapshot = context.state.snapshot else { return nil }
-        self.snapshot = snapshot
-        // drawn with the reading, or at the moment it turned old
-        let age = context.isStale ? (snapshot.data.latest?.stale ?? 300) + 1 : 0
-        data = snapshot.data(at: max(context.state.at.addingTimeInterval(age), .distantPast))
-        look = GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue)
-    }
+  init?(_ context: ActivityViewContext<GlucoseActivity>) {
+    guard let card = context.state.snapshot else { return nil }
+    at = context.state.at
+    isOld = context.isStale
+    snapshot = isOld ? card.standing() : card
+    // iOS may draw it a moment before the value turns old
+    data = snapshot.timed(at: isOld ? max(.now, at + (card.data.latest?.stale ?? 300) + 1) : at)
+    look = GlucoseCard.face(data, unit: snapshot.unit, surface: .widgetValue)
+  }
 
-    /// The value while it is now's; the small forms have no room to say that it is old.
-    var now: String? { look.shown && !look.strike ? look.text : nil }
+  /// The value while it is now's; the small forms have no room to say that it is old.
+  var now: String? { look.shown && !look.strike ? look.text : nil }
+
+  /// The value's colour, as on the card.
+  var colour: Color {
+    GlucoseCard.valueColor(data, config: snapshot.config, dark: true).map { Color(cgColor: $0) }
+      ?? .secondary
+  }
+
+  var spoken: String { snapshot.spoken(data, .widgetCombined) }
+
+  /// `AboutLine` has something to say.
+  var hasLine: Bool { snapshot.name != nil || isOld }
+
+  /// The round corner would cut the sensor's time left.
+  var inIsland: Shown {
+    var s = self
+    s.snapshot.config.sensorTime = false
+    return s
+  }
+
+  /// How long ago the reading was; it goes on without anybody drawing it again.
+  var age: some View {
+    Text(
+      .currentDate,
+      format: .offset(
+        to: at, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never)
+    )
+    .textVariant(.sizeDependent)
+  }
 }
 
-private struct ValueText: View {
-    let shown: Shown
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(verbatim: shown.look.text ?? GlucoseCard.noValueText).strikethrough(shown.look.strike)
-            Text(verbatim: shown.look.arrowText ?? "")
-        }
-        .foregroundStyle(shown.look.strike ? .secondary : .primary)
-    }
+extension CardPicture {
+  fileprivate init(_ shown: Shown, _ part: CardPart, dark: Bool? = true) {
+    self.init(
+      snapshot: shown.snapshot, data: shown.data, surface: .widgetCombined, part: part, dark: dark)
+  }
 }
 
-/// The renderer's picture.
-private struct CardPicture: View {
-    let shown: Shown
-    let surface: CardSurface
-    @Environment(\.colorScheme) private var scheme
+private struct LockScreenCard: View {
+  let shown: Shown
 
-    var body: some View {
-        GeometryReader { geo in
-            let room = GlucoseCard.overflowRoom
-            // the state is small: at three times the size the picture stays sharp without weighing on iOS's own limit
-            if let image = GlucoseCard.widgetImage(
-                surface: surface, size: geo.size, config: shown.snapshot.config, data: shown.data,
-                unit: shown.snapshot.unit, dark: scheme == .dark || surface == .widgetGraph, tinted: false, scale: 3,
-                overflow: room)
-            {
-                Image(decorative: image, scale: 3).offset(x: -room, y: -room)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(
-            GlucoseCard.accessibilityLabel(
-                shown.data, unit: shown.snapshot.unit, surface: surface, config: shown.snapshot.config))
+  var body: some View {
+    VStack(spacing: 4) {
+      AboutLine(shown: shown)
+      CardPicture(shown, .all, dark: nil)
     }
+    .frame(height: 128)
+    .padding(12)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(shown.spoken)
+  }
+}
+
+/// Whose glucose it is, for who follows somebody, and how long ago an old value was.
+private struct AboutLine: View {
+  let shown: Shown
+
+  var body: some View {
+    if shown.hasLine {
+      HStack {
+        if let name = shown.snapshot.name { Text(verbatim: name).fontWeight(.semibold) }
+        if shown.isOld {
+          Text(
+            "Last reading \(Text(.currentDate, format: .reference(to: shown.at, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, thresholdField: .month)))"
+          )
+          .foregroundStyle(.secondary)
+          // a text that goes on by itself takes all the room there is
+          .multilineTextAlignment(.trailing)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .font(.footnote)
+      .lineLimit(1)
+    }
+  }
 }
 
 private struct EndedText: View {
-    let alertsGoOn: Bool
+  let alertsGoOn: Bool
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Open Sukrara to show your glucose here again").font(.headline)
-            (alertsGoOn
-                ? Text("iPhone ends this after 8 hours. Your alerts go on.") : Text("iPhone ends this after 8 hours."))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text("Open Sukrara to show your glucose here again").font(.headline)
+      (alertsGoOn
+        ? Text("iPhone ends this after 8 hours. Your alerts go on.")
+        : Text("iPhone ends this after 8 hours."))
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+extension Color {
+  /// The card's own ground, as light or dark as the place around it.
+  fileprivate static let card = Color(
+    uiColor: UIColor {
+      UIColor(cgColor: GlucoseCard.widgetBackground(dark: $0.userInterfaceStyle == .dark))
+    })
 }
