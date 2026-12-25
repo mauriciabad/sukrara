@@ -42,6 +42,9 @@ class WindowSettings : SettingsRepository {
 
     override fun <T> flow(spec: SettingSpec<T>): Flow<T> = values.map { read(it, spec) }.distinctUntilChanged()
 
+    /** The number at the schema id [id]; null = the window didn't say. */
+    fun number(id: String): Flow<Double?> = values.map { (it[id] as? JsonPrimitive)?.takeIf { p -> !p.isString }?.doubleOrNull }.distinctUntilChanged()
+
     override suspend fun <T> set(
         spec: SettingSpec<T>,
         value: T,

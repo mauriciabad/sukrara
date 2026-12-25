@@ -53,6 +53,8 @@ val picked =
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
             ),
+        // the reader of Juggluco's web server, on the phone's own there and on the home network here
+        "sensor" to listOf("sensor/SensorLife.kt", "sensor/SensorProfile.kt", "sensor/juggluco/*.kt"),
         "core/designsystem" to listOf("designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
         "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt"),
         "app" to listOf("SourceRecord.kt", "FollowerSettingsBridge.kt"),
@@ -118,7 +120,7 @@ kotlin {
 // Android's own tests of these files, run here too (those that need Android's framework stay there: `robolectric`)
 sourceSets.test {
     kotlin {
-        val modules = listOf("core/model", "core/alerts", "core/protocol", "core/data", "core/graph", "share", "monitor", "integrations")
+        val modules = listOf("core/model", "core/alerts", "core/protocol", "core/data", "core/graph", "share", "monitor", "integrations", "sensor")
         srcDirs(modules.map { android.resolve("$it/src/test/kotlin") }, android.resolve("core/testing/src/main/kotlin"))
         srcDirs(listOf("core/alerts", "core/protocol").map { android.resolve("$it/src/testFixtures/kotlin") })
         exclude { f ->
@@ -129,6 +131,9 @@ sourceSets.test {
                 f.file.readText().let { s -> Regex("robolectric|^import (android|androidx)\\.(?!room|sqlite|datastore)", RegexOption.MULTILINE).containsMatchIn(s) }
         }
         exclude(notHere)
+        // of the sensors only Juggluco's reader is here, without the Bluetooth that stands beside it in one of its tests
+        exclude { f -> !f.isDirectory && f.file.startsWith(android.resolve("sensor")) && f.file.parentFile.name != "juggluco" }
+        exclude("**/juggluco/JugglucoTwoSensorsTest.kt")
         // a test's name is a file's name: Windows takes no quotes in it
         if (machine.startsWith("windows")) exclude("**/LibreViewLoginTest.kt")
     }

@@ -49,6 +49,7 @@ fun main(args: Array<String>) {
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 relays = servers.relays,
                 lluServer = servers.libreLinkUp,
+                home = servers.home,
                 // the next start sets it aside and tells the window
                 restart = { why ->
                     System.err.println(why)

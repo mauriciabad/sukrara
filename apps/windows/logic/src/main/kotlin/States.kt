@@ -23,6 +23,7 @@ import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
 import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
+import app.mauri.sukrara.sensor.juggluco.lan.LanView
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -57,7 +58,7 @@ class States(
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
-            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, ::sourcesOf),
+            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, logic.juggluco.view, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
@@ -136,7 +137,8 @@ class States(
                             }
                     },
                 problem = broken?.problem?.name?.id().takeIf { quiet == null },
-                since = (broken?.since ?: link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
+                // the beginning of time: it has no reading at all
+                since = (broken?.since?.takeIf { it > Instant.EPOCH } ?: link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
                 until = (theirs?.until ?: broken?.until)?.epochSecond,
                 clockBehind = s.clockBehind?.ahead?.toMinutes(),
                 update = link?.update?.let { if (it == LinkUpdate.ThisApp) "this" else "wearer" },
@@ -204,11 +206,16 @@ class States(
             spec: SourceSpec?,
             llu: LluSourceView,
             histories: HistoryIndex,
+            lan: LanView,
         ): ToWindow {
             // one that an account still stands for isn't kept beside it: it comes back when that is chosen
-            val stand = listOfNotNull(llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key })
+            val stand =
+                listOfNotNull(
+                    llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key },
+                    lan.held.ifEmpty { null }?.takeIf { lan.address.isNotEmpty() }?.let { Whom(SourceKind.PhoneApp, it).key },
+                )
             return Sources(
-                chosen = spec?.let { Chosen(it.person.id, it.kind.id) },
+                chosen = spec?.let { Chosen(it.person.id, OnThisNetwork.idOf(it.kind)) },
                 list =
                     listOf(
                         SourceSetUp(
@@ -223,11 +230,12 @@ class States(
                             until = llu.until?.epochSecond,
                             ahead = llu.ahead?.let { Ahead(it.start.epochSecond, it.end.epochSecond) },
                         ),
+                        OnThisNetwork.shown(lan),
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
                 kept =
                     histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }
-                        .map { KeptHistory(it.id, it.kind.orEmpty(), it.name, it.at) },
+                        .map { KeptHistory(it.id, SourceKind.of(it.kind)?.let(OnThisNetwork::idOf).orEmpty(), it.name, it.at) },
                 keepsApart = true,
             )
         }

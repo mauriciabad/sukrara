@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.sensor.juggluco.lan.HomeNetwork
+import app.mauri.sukrara.sensor.juggluco.lan.LanAddress
+import app.mauri.sukrara.sensor.juggluco.lan.LanNetwork
 import app.mauri.sukrara.share.transport.RelayAccess
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -12,7 +15,8 @@ import java.net.SocketAddress
 import java.net.URI
 
 /**
- * The test build's servers: made-up ones on this PC, named by its arguments (`--relay ws://127.0.0.1:7447`, `--llu http://127.0.0.1:8080`).
+ * The test build's servers: made-up ones on this PC, named by its arguments (`--relay ws://127.0.0.1:7447`, `--llu http://127.0.0.1:8080`,
+ * `--juggluco 192.168.1.23=http://127.0.0.1:8768,192.168.1.77=http://127.0.0.1:8769`: the phones of its home network).
  * **It reaches nothing else**: an address of another machine is refused, a service without an address has none (never the real one), and
  * whatever asks for another host all the same is sent to a port of this PC where nothing answers. The release build has none of this.
  */
@@ -23,6 +27,15 @@ class TestServers(args: Array<String>) {
 
     /** Scheme and host with its port. */
     val libreLinkUp: Pair<String, String> = (given["--llu"]?.let { here(it, "http") } ?: NOWHERE).let { it.substringBefore("://") to it.substringAfter("://") }
+
+    /** Each phone has an address of a home network, as a real one: this PC's own is none here either. */
+    val home: HomeNetwork =
+        MadeUpHome(
+            given["--juggluco"].orEmpty().split(',').filter { it.isNotEmpty() }.associate { phone ->
+                val at = requireNotNull(LanAddress.of(phone.substringBefore('='))) { "not an address of a home network" }
+                at to InetSocketAddress("127.0.0.1", URI(here(phone.substringAfter('='), "http")).port)
+            },
+        )
 
     fun onlyThisPc() = ProxySelector.setDefault(OnlyThisPc)
 
@@ -43,8 +56,22 @@ class TestServers(args: Array<String>) {
         override fun connectFailed(uri: URI?, sa: SocketAddress?, e: IOException?) = Unit
     }
 
+    /** A home network with nothing in it but [phones], each of them a server on this PC. */
+    internal class MadeUpHome(private val phones: Map<LanAddress, InetSocketAddress>) : HomeNetwork {
+        override fun networks() =
+            phones.keys.groupBy { it.ip / NETWORK }.map { (network, there) ->
+                val free = (NETWORK - 2 downTo 1).map { network * NETWORK + it }.first { own -> there.none { it.ip == own } }
+                LanNetwork(free, 24)
+            }
+
+        override fun way(to: LanAddress) = phones[to]
+    }
+
     companion object {
-        val NAMES = setOf("--relay", "--llu")
+        val NAMES = setOf("--relay", "--llu", "--juggluco")
+
+        /** The addresses of a /24. */
+        private const val NETWORK = 256L
 
         /** Discard: nothing listens there. */
         private const val NOWHERE = "http://127.0.0.1:9"
