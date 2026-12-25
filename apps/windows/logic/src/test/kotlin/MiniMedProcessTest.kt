@@ -4,12 +4,8 @@
 package app.mauri.sukrara.desktop
 
 import java.io.File
-import java.time.Instant
-import java.util.UUID
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -222,25 +218,6 @@ class MiniMedProcessTest {
                 assertEquals(listOf(true), cl.alive("ana"))
             }
         }
-
-    private fun LogicProcess.logs(grams: Int): String {
-        val id = UUID.randomUUID().toString()
-        val entry =
-            buildJsonObject {
-                put("id", id)
-                put("k", "carbs")
-                put("a", grams)
-                put("t", Instant.now().epochSecond)
-                put("n", "")
-                put("u", Instant.now().toEpochMilli())
-                put("del", false)
-                put("o", "mac")
-            }
-        assertNull(ask { LogTreatment(it, entry, history) })
-        return id
-    }
-
-    private fun LogicProcess.logged() = last<Treatments>().entries.map { it.getValue("id").jsonPrimitive.content }
 
     /**
      * Logged before anybody was read; then a sign-in that is taken back as it had just succeeded. What was logged is still there, and of

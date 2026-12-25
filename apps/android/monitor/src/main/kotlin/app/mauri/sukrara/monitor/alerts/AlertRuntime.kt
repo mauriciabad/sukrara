@@ -1516,7 +1516,8 @@ class AlertRuntime(
         group: AlertGroup,
         now: Long,
         f: Firing? = firing[group],
-    ) = !holding && unposted[group] == false && isNews(group, now, f) && now - (rangAt[group] ?: 0) !in 0 until TRY_AGAIN_S
+    ) = !holding && unposted[group] == false && presenter.triesAgain(group.wire) && isNews(group, now, f) &&
+        now - (rangAt[group] ?: 0) !in 0 until TRY_AGAIN_S
 
     /**
      * Whether what [group]'s alert, [f], says is still known: the newer of its own reading and the last one is at most 15 min old, the
@@ -1539,7 +1540,7 @@ class AlertRuntime(
     private fun postsAgain(
         group: AlertGroup,
         now: Long,
-    ) = unposted[group]?.let { silent -> silent || isNews(group, now) } == true
+    ) = unposted[group]?.let { silent -> silent || (isNews(group, now) && presenter.triesAgain(group.wire)) } == true
 
     /** The person has seen [group]'s alert (or her other app rings for it): a ring that nobody heard is no longer due. Was one? */
     private fun answered(group: AlertGroup): Boolean {
@@ -1561,6 +1562,7 @@ class AlertRuntime(
         if (m.uiState(now).muteAllUntil > now) return
         val again =
             unheard
+                .filterKeys(presenter::triesAgain)
                 .filter { (key, rang) -> inTime(key, now) && now - rang.last !in 0 until TRY_AGAIN_S && due.none { it.other == key } }
                 .keys
         applyPump(again.mapNotNull { pump[it] }.map { PumpAlertEffect.Ring(it.kind, it.cause) })
@@ -1585,8 +1587,8 @@ class AlertRuntime(
     private fun owesRing(now: Long): Boolean =
         (machine?.uiState(now)?.muteAllUntil ?: 0) <= now &&
             (
-                unheard.keys.any { inTime(it, now) } ||
-                    unposted.any { (group, silent) -> !silent && group in firing && isNews(group, now) }
+                unheard.keys.any { inTime(it, now) && presenter.triesAgain(it) } ||
+                    unposted.any { (group, silent) -> !silent && group in firing && isNews(group, now) && presenter.triesAgain(group.wire) }
             )
 
     /**

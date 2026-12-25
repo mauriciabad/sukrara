@@ -140,6 +140,15 @@ sealed class SetupFlow
         return new SetupFlow(states);
     }
 
+    /// <summary><paramref name="step"/> counts as never walked: what it had set up is no longer so.</summary>
+    public static void AskAgain(SettingsStoring store, Step step)
+    {
+        var flow = Load(store);
+        if (flow.StateOf(step) == null) return;
+        flow.States = flow.States.Without(step);
+        flow.Save(store);
+    }
+
     public void Save(SettingsStoring store) => store.Set(
         Encoding.UTF8.GetBytes(Coding.Encode(new SortedDictionary<string, string>(
             States.ToDictionary(s => s.Key.RawValue, s => s.Value.RawValue), StringComparer.Ordinal))),

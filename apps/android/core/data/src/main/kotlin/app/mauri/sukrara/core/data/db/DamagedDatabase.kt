@@ -95,6 +95,49 @@ class DamagedDatabase<T : RoomDatabase>(
         return moved
     }
 
+    /**
+     * A desktop's [db] is of another version of Sukrara's ([version], this one's is [own]): each version keeps its own file. The other's
+     * is put aside under its version, and the one this version left comes back in its place, so an older Sukrara installed again finds the
+     * history as it was before the update, and the newer one finds its own after that. Nothing is converted. It is named as a copy the
+     * person has seen, so it goes when everything of theirs is deleted ([emptied]), and nothing reports it as damaged at each start.
+     *
+     * Before [db] is opened. False = the disk doesn't let it be put aside: opened now, it would be emptied.
+     */
+    fun exchange(
+        db: File,
+        version: Int,
+        own: Int,
+    ): Boolean {
+        synchronized(lock) {
+            fun of(v: Int) = File(db.path + CorruptionLog.SEEN_MARK + "v$v")
+            val aside = of(version)
+            // of an exchange that was cut: the file with the name is the newer one
+            if (aside.exists()) delete(aside)
+            if (!move(db, aside)) return false
+            val back = of(own).exists() && move(of(own), db)
+            corruption.report(CorruptFile(StoreKind.Database, db.name, aside, clock.now(), if (back) ITS_OWN_BACK else BEGINS_ANEW))
+            return true
+        }
+    }
+
+    /** The whole of a database that nobody has open: first what SQLite keeps beside it, which holds the newest rows. */
+    private fun move(
+        from: File,
+        to: File,
+    ): Boolean {
+        val moved = mutableListOf<Pair<File, File>>()
+        for (side in SIDES + "") {
+            val (a, b) = File(from.path + side) to File(to.path + side)
+            if (!a.exists()) continue
+            if (!a.renameTo(b)) {
+                for ((x, y) in moved) y.renameTo(x)
+                return false
+            }
+            moved += a to b
+        }
+        return true
+    }
+
     /** At start: goes on with the copies of earlier runs whose rows aren't all back. */
     fun goOn() =
         synchronized(lock) {
@@ -217,9 +260,12 @@ class DamagedDatabase<T : RoomDatabase>(
         corruption.gone(kept)
     }
 
-    private companion object {
-        const val AFTER_MS = 500L
-        val SIDES = listOf("-wal", "-shm", "-journal")
+    companion object {
+        /** [exchange]'s reasons: nothing of this version was there; what this version had left is back. */
+        const val BEGINS_ANEW = "another version's, a new one begins"
+        const val ITS_OWN_BACK = "another version's, this one's own is back"
+        private const val AFTER_MS = 500L
+        private val SIDES = listOf("-wal", "-shm", "-journal")
     }
 }
 

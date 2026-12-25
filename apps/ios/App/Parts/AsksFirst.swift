@@ -13,6 +13,15 @@ extension AlertsDraft {
             self.change(to: $0, by: control)
         }
     }
+
+    /// The same for a wheel, whose popover says when it is closed (`closeWheel`).
+    func turned(by control: AlertControl) -> Binding<AlertSettings> {
+        Binding {
+            self.rules
+        } set: {
+            self.turn(to: $0, by: control)
+        }
+    }
 }
 
 extension View {

@@ -96,6 +96,8 @@ fun main(args: Array<String>) {
             // it goes past everything that waits: the rules wait for it
             is RangSo -> logic.rang(m)
 
+            is Audible -> logic.audible()
+
             is Quit -> end(logic, pipe, m.q, 1_500)
 
             is Ends -> end(logic, pipe, m.q, 700)

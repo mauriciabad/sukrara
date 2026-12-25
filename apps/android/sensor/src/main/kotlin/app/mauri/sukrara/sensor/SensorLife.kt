@@ -18,6 +18,8 @@ data class SensorInfo(
     val endEpoch: Long,
     val warmupEndEpoch: Long,
     val wearMin: Int = ((endEpoch - startEpoch) / 60).toInt(),
+    /** When this phone scanned a Libre 3 last, to start it or to take it (0 = not known, or not scanned). */
+    val scannedEpoch: Long = 0,
 )
 
 /**

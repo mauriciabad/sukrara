@@ -617,6 +617,30 @@ Sparkle's alert → *OK*; a scheduled check that fails stays quiet and tries aga
 reachable without a notification (the right-click menu, the panel, Settings › General) and read by VoiceOver (Sparkle's
 windows are standard AppKit; the row's *Install…* has the hint *Shows what's new and installs it*).
 
+## Updates (Windows, GitHub version)
+
+- **Why**: as on the Mac, a PC is often somebody's alarm on a desk. The installer from the website keeps itself current; how it is
+  packed, signed and put in place, and what happens when one goes wrong, is in [docs/66](66-windows-distribution.md).
+- **The feed**: `https://sukrara.mauri.app/appcast-windows.xml`, once a day while *Check for updates automatically* is on, and on every *Check
+  for updates…* (the icon's menu, Settings › General › Updates). A package that isn't signed with Sukrara's key, or isn't the version it
+  should be, installs nothing.
+- **Never over what the person is doing**: what a check by itself finds is a row in the panel, *Sukrara 0.2.0 is available* (*… is ready to
+  install*), with **Install…** and **Later**. *Download updates automatically* (off by default) only downloads: Sukrara never restarts by itself.
+- **The restart is the person's**: *Restart now*, not while an alert is up (the window says so, and when it can). A few seconds without
+  alerts; if the new version doesn't watch again within five minutes, Windows says so with **Go back** (docs/66 "The notice").
+- **One that matters** (a version cures something that keeps the ones before from alerting; the feed marks it): one Windows notification besides,
+  *This version of Sukrara may not alert you* · *Sukrara 0.2.0 cures it. Update it now.* Once a version, with Windows' ordinary sound, held back by *Do not
+  disturb*, also for a version that was skipped, which the panel offers again. A PC whose Sukrara can't alert anyway isn't told.
+- **Each version keeps its own history**: one that stores it another way begins a new one and leaves the other's in its place, and *Go back* finds the
+  history as it was before the update. The panel says which: *This version begins a new history* or *Your history is as it was before the update*.
+
+**States and exits**: *Turned off* (automatic checks off): nothing by itself; *Check for updates…* still works. *Checking*, *Downloading*: progress →
+*Cancel*. *Up to date* → *OK*. *Available* → *Install update*, *Later*, *Skip this version* (only *Check for updates…* offers it again, unless it
+matters). *Ready* → *Restart now* or *Later* (it stays ready). *Ready, with an alert up* → it waits, or *Later*. *Failed* (no answer, a cut
+download, a wrong signature, a full disk) → what went wrong, that this version goes on alerting, *Try again* or *Close*. *Not in place* after the
+restart → *OK*. *An update matters* (the notification) → a click opens the panel with its row, or its ×; it goes by itself once the new version
+runs. *A history of its own* → *OK*. Everything but Windows' own notifications is in the panel or Settings too, and read by Narrator.
+
 ## Updates (Android, GitHub version)
 
 - **Why** (#188): the phone is the wearer's alarm and the followers' source, and with no backwards compatibility on the
@@ -861,7 +885,8 @@ version can't read glucose yet*, and doesn't open the setup by itself.
 - **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
   is followed, and another source takes its place once it has connected, never by a sign-in that was cancelled. A step whose answer isn't true any
   more (going back and choosing another way) is open again. An invite that opens Sukrara for the first time shows after the
-  first page, which says what Sukrara isn't.
+  first page, which says what Sukrara isn't. Its last page says that the PC gives no alerts while it sleeps, with *Power settings…*. Removed
+  and installed again over the data that stayed, it asks for *Start with Windows* anew: that entry goes with the installation.
 - **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
   *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
 
@@ -928,6 +953,10 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **By day and at night each rings by its own rules**, *like an alarm* included.
 - **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
+- **A silent PC says an alert once**: muted, without speakers, or with Sukrara's notifications or their sound off, each new try would be one
+  more banner, so there is none; the alert stays in the panel and on the taskbar, and its own repeats come as set. Once the PC sounds again (looked at
+  every 10 s) what still holds rings, once, also hours later; an alert of someone followed only while it is news (15 minutes). A sound that failed for
+  another reason is tried again every minute.
 - **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
   ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
   alarm's sound, once, or until it is answered where *No data* rings like an alarm, and *Open Sukrara*. Taken away on *Quit*, before the
@@ -951,7 +980,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
-range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
+range. *Up on a silent PC* → the same, or the PC's sound on again. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
 itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
 back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
 alert is there again, as it was.
@@ -4075,6 +4104,21 @@ upload off, signs in again or takes over, or waits for the retry; the banner lea
 LibreView, glucose or the upload is off, or the account is signed out. *Closed* → hidden for this stall only (a new
 stall, from a later time, shows again); *Undo* and Settings › *Show closed tips* bring it back. Follower → never shown.
 
+## Earlier-glucose banner
+
+Android, wearer only ([docs/45](45-libreview-two-uploaders.md) "One sensor, two phones"): home's banner place
+(`BannerKind.EarlierGlucoseWaits`, a tip: below everything that is wrong and below what asks about setup, alerts and the watch; it
+waits while an alert is under way; no sound, no notification). *LibreView isn't getting your glucose* goes away with the first value that is sent, also when
+hours before it stay out; so while this phone uploads and holds glucose that goes only when asked for (after a *Take over*, or from
+before the switch-on; `LibreViewUploader.glucoseWaits`, the same rule as the page's row), a card says once *Earlier glucose not sent
+to LibreView* · "Another app or phone may have sent it already. You decide." with *Review* (opens Settings › Share with apps ›
+LibreView, where *Send earlier glucose* stays) and a close button. Mac: none (the Mac doesn't upload).
+
+**States and exits**: *shown* → *Review* opens the LibreView page (Back returns) and ends the tip; *Send* there sends it, or it stays
+on the page. *Closed* → *Undo* and Settings › *Show closed tips* bring it back while it applies ([Closed tips](#closed-tips)). Said
+once: only glucose that comes to wait later (its end is later than what was said) shows it again. It leaves by itself when nothing
+waits, or the upload or *Glucose* is off. Follower → never shown.
+
 ## Home screen widgets
 
 Android (`apps/android/widgets`, Glance; tests `WidgetUpdaterTest`, `WidgetTapTest`, `WidgetSettingsStoreTest`,
@@ -4271,7 +4315,7 @@ text and each button.
 
 Android, both roles (`:feature:home` `banners/HomeBanners.kt` `BannerMemory`, typed state `home-banners`; tests
 `BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Bring back 90 days from CareLink* (LibreView, Nightscout), *Graph and metrics*, *Back up your account*, *Add a Sukrara widget*, *Share your data
-with your clinic*, *Glucose in your car*, *Finish setup*'s *Later*) and the Settings start page's *Keep Sukrara up to date* and *Share your data
+with your clinic*, *Glucose in your car*, *Earlier glucose not sent to LibreView*, *Finish setup*'s *Later*) and the Settings start page's *Keep Sukrara up to date* and *Share your data
 with your clinic* banners close into one memory (turning the update check off in About closes its tip too). Every close shows a snackbar *Tip closed. Settings › Show closed tips brings it back.* with *Undo* (es
 *Consejo cerrado…*, *Deshacer*), over home or the settings start page wherever it was closed; *Undo* puts the tip back at
 once. The Settings start page (wearer and follower, above *About*) shows *Show closed tips* with *2 tips closed* while any
@@ -6492,7 +6536,10 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
 *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
 grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. *No
-Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings.
+Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings. *Asked to follow, no
+answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
+Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
+one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
@@ -6506,32 +6553,36 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
   comes then, and whether the rest of the page *is for the day* or *goes for the night too* (es *vale también para la noche*).
 - **A night never set here is as the day is here**, also a followed person's: a low chosen to ring like an alarm does so at night
   too, and what was made quieter by day is so at night, which the question before it says. The first change on an alert's page for
-  the night makes it a night of its own. Android, the Mac and Windows do the same ([Night alerts](#alerts), #405).
+  the night makes it a night of its own, and nothing else does: not the first start's page answered twice, nor a *yes* given after
+  their night changed. Android, the Mac and Windows do the same ([Night alerts](#alerts), #405).
 - **Automatic Mute**: *Mute Highs After Insulin*, *Mute Lows After Carbs*, *Mute Highs Falling* and *Lows Rising Back into
   Range*: each with its switch, its minutes and what it does; the same by day and at night, so the night's page lists them too.
 - **Sounds**: *Sound Pack* for every alert (Arcade, Kart, Quest, Soft, *System Sound*, *No Sound*), *Different Sound Each Time*,
   and on an alert's page a sound of its own or *Same as the Pack*. Play lets one be heard; a tap on its name chooses and plays
   it. *Try It in 10 Seconds* sends the real thing with this sound, the only way to hear iOS's own. **No Sound** also silences a
   very low: the page says so in red.
-- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: whatever is changed, how each of the
-  two would come at every minute of a day (*Alarm*, *Notification*, *No Sound*, *Off*) is compared before and after, and anything
-  quieter waits for a *yes*. So also Night Alerts turned on with quieter rules kept from before, other hours of the night, a pack
-  without a sound, and *Settings From*. All alerts turned off is always asked. The question comes out of what was touched and says
-  which alert comes how, and when; about the night's hours once their wheel is closed. Nothing is asked for what is as quiet already, nor for levels, repeats, automatic mutes or the
-  other alerts. Android asks only before an alert, or all of them, are turned off.
+- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: whatever is changed, how
+  each of the two would come at every minute of a day (*Alarm*, *Notification*, *No Sound*, *Off*) is compared before
+  and after, and anything quieter waits for a *yes*. So also Night Alerts turned on with quieter rules kept from before,
+  other hours of the night, a pack without a sound, and *Settings From*. All alerts turned off is always asked. The
+  question comes out of what was touched and says which alert comes how, and when; the night's hours are chosen once
+  their wheel is closed, so what it passes on the way is neither kept nor asked. Nothing is asked for what is as quiet
+  already, nor for levels, repeats, automatic mutes or the other alerts. Android asks only before an alert, or all of
+  them, are turned off.
 - **Levels keep their order** (`LevelRoom`), by day and at night: an alert's level can't pass the ones next to it, on or off; only
   what is between them can be picked, and the page says from where to where.
 - The night's page leads to *Sensor End*: its reminders wait for the end of the same hours, also with Night Alerts off.
 
-**States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On, by day* →
-the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out by the switch,
-other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row (*Never apply*). *Asked
-first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question: nothing changed. *An automatic mute on* → its switch; one
-that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their settings* → switches,
-hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an Alarm*, the sounds and *No
-Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey, *Needs a sound*; choose another. *A
-sound playing* → *Stop*, or leave the page. *Trying an alert* → *Cancel* until it comes, then iOS's *Stop*. *Alerts off* → all
-grey, *Needs Alerts on*.
+**States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On,
+by day* → the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out
+by the switch, other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row
+(*Never apply*). *Asked first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question:
+nothing changed. *A wheel of the hours open* → a tap beside it: its time is chosen then. *An automatic mute on* → its
+switch; one that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their
+settings* → switches, hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an
+Alarm*, the sounds and *No Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey,
+*Needs a sound*; choose another. *A sound playing* → *Stop*, or leave the page. *Trying an alert* → *Cancel* until it
+comes, then iOS's *Stop*. *Alerts off* → all grey, *Needs Alerts on*.
 
 ## Alerts outside the app (iPhone)
 
@@ -7395,7 +7446,7 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   *issue 271* / *issue 272*). **Into Sukrara**: when the sensor is taken from the Libre app (LibreLinkUp was your
   source, now your sensor), the first reading Sukrara reads from it proves it holds the sensor, so the Libre app has
   nothing left to upload: the upload turns on with *Glucose* (*Insulin, carbs and notes* as set) and takes over the
-  Libre 3 identity by itself (`SetDevice:true`), glucose from that moment on; until that reading nothing signs in on the
+  Libre 3 identity by itself (`SetDevice:true`), glucose from the scan on; until that reading nothing signs in on the
   Libre 3 identity (no *Another device uploads* flash). The clinic and LibreLinkUp followers keep seeing the glucose. Its
   cost: the Libre app's LibreView sign-in stops working (seen 2026-12-02); the way back asks for one sign-in there. A
   failure stays pending and is tried again at a later reading (with the upload's backoff). **Back to the Libre app**
@@ -7425,13 +7476,16 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   sent since …", the *Glucose* switch says why), "Another device uploads to this LibreView account. Tap to take
   over." — tapping it opens *Take over*; "Sign in to LibreView first" / the sign-in-again sentence — tapping it opens the
   account screen).
-- *What to send*: *Glucose* ("Since <date time>"; "Not sent: this sensor's glucose can't go up." for a family that
+- *What to send*: *Glucose* ("Since <date time>": since when all of it goes up by itself, so after what waits, below; switched off "From the moment you switch it on", whatever waits; "Not sent: this sensor's glucose can't go up." for a family that
   can't) and *Insulin, carbs and notes* (treatments added or changed from now on; edits and deletes correct what
   LibreView has); both on, disabled while the upload is off. **Send earlier glucose** (docs/41; shown only while
-  *Glucose* is on and the phone holds the current sensor's glucose from before the moment it was switched on, e.g.
-  Sukrara came mid-sensor): "From 3 Nov, 14:40" (the oldest value held) → *Send earlier glucose?* "This sensor's glucose
-  from 3 Nov, 14:40 goes up too. If another app already sent it, LibreView counts it twice." *Send* (moves the glucose
-  start back to it: the backlog goes up 288 values per upload, one after the other, and the row leaves) or *Cancel*.
+  *Glucose* is on and the phone holds glucose that doesn't go up by itself: from before the moment it was switched on, e.g.
+  Sukrara came mid-sensor, or that another phone may have sent, below): "From 3 Nov, 14:40 · It may already be in LibreView, so it waits for you" (the oldest such value since this
+  phone's first scan; once those went, the oldest from before it) → *Send earlier glucose?* "Your glucose from 3 Nov, 14:40
+  goes up too. If another app or phone already sent it, or this phone did before Sukrara was reinstalled, LibreView counts it
+  twice." *Send* (all from the moment shown until now
+  goes up, 288 values per upload, one after the other; tapped twice it is the same moment; the word doesn't hold for the next
+  time) or *Cancel*.
   Never by itself: only the person knows whether another app sent that time (`LibreViewUploader.sendEarlier`). *Upload every* (`apps.libreviewInterval`, `NumberDialog`: 5 / 15 / 60 min or a custom 1–240 min,
   default 5; disabled while the upload is off): the upload's cycle, and new glucose wakes it only once that long has
   passed since the last upload; treatment and setting changes still go at once. Each part goes up only from the moment it (or the upload) was switched on: the person's earlier
@@ -7461,10 +7515,31 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   backoff (30 s doubling to 15 min ±20 %), every third failure after a new sign-in; treatments go up meanwhile. A
   family that can't go up: the *Glucose* switch says so at once. The current sensor's whole life (15 days) is held in
   memory and remembered as sent; history LibreView hasn't got yet is also kept in the typed store `libreview-unsent`
-  (one sensor, only what would go up; rewritten when it changes and after each upload), so a restart or a process
-  death never loses it: the next cycle sends it. With Juggluco as the source, its first history after the app starts
+  (what goes up and what waits for *Send earlier glucose*; rewritten when it changes and after each upload), so a restart or
+  a process death never loses it: the next cycle sends it. What was still to go of a sensor when the next one begins stays there
+  too, for 30 days, with its start and length, and goes up first (`LvUnsent.before`, `LibreViewQueue.keep`): changes of
+  sensor without internet leave no hole, up to three in a row (the oldest first; a start that an
+  earlier version, up to 0.28.1, didn't keep is told by a value's time and minute), and a sensor that is worn again has it back. A sensor before this one that LibreView
+  doesn't register holds up nobody: the one in use goes meanwhile, and is registered again after it, since LibreView has one
+  sensor in use per account. What LibreView refuses of its rest (`status` ≠ 0) waits by itself too: tried again after 15 min, then
+  ever more seldom, down to once a day (`LibreViewQueue.restRefused`), until it goes or its 30 days are over; an entry that went
+  with it goes up without it. No internet, or LibreView down, is no refusal: then all waits, in order. With Juggluco as the source, its first history after the app starts
   is the current sensor's whole life (`JugglucoSource.historyPath`), so the phone holds it all even when Sukrara came
   mid-sensor.
+- **One sensor, two phones** (`LvOwn`, `LibreViewTwoPhonesTest`; docs/45 "One sensor, two phones"). LibreView keeps one row per
+  device and record number, so a value that two devices send is there twice. By itself a phone sends what the sensor told after
+  the last moment somebody else can have sent it, the later of two: this phone's **first** scan of the sensor (noted when it is
+  first heard; a later scan of the same phone changes nothing; not known for a sensor scanned before the update, then only the
+  second counts), and, once LibreView had another device as the one that uploads, the moment since when only this phone was on
+  the sensor (heard every minute, at most 5 minutes of silence) or, if it wasn't, *Take over* / the hand-over itself. So what
+  the sensor kept for a phone that was away or off (its last 24 hours) goes up as before while LibreView names no other device.
+  The sensor tells a value 16 minutes after it measured it, so the last quarter of an hour before a scan is the new phone's to
+  send, after the hand-over from the Libre app too. A moment that is later than now came from a clock that was ahead, and becomes
+  now; not while LibreView took something later than now: then the clock is behind (a phone that starts months back), and nothing
+  moves. What waits stays in `libreview-unsent`, over restarts and the next sensor,
+  and is offered as *Send earlier glucose*. A Libre 1 / 2 through Juggluco has no scan; after a *Take over* it goes up from then
+  on, since Juggluco may have sent what came before. Not covered: the sensor on an app that LibreView keeps apart (no other
+  device shows) between two scans of one phone.
 - When: after each new reading that can go up, treatment change or setting change, and every 5 minutes. At most 100 treatments and
   288 readings per upload; a bigger catch-up continues at once. Network or server trouble retries after 30 s doubling
   to 15 min (±20 %), LibreView's maintenance too (HTTP 911 or `status 911`, docs/45: *LibreView is down for
@@ -7534,8 +7609,9 @@ email filled in (sign in again, or *Sign out*). *Off* (default) → main switch.
 main switch off; signing out is the account screen's. *Trying again* → retries by itself; switch off to stop. *Refused*
 → change or switch off. *No glucose sent since …* (also home's banner) → retries by itself; *Glucose* or the main switch
 off; with a family that can't go up as the source (switch it off, or read a Libre 3 here or a Libre 1 / 2 through
-Juggluco). *Earlier glucose held* → *Send earlier glucose* → *Send* (the row leaves once the start moved back; what
-went up stays in LibreView, as with any upload) or *Cancel* / back (nothing changes, the row stays). *Follower phone* →
+Juggluco). *Earlier glucose held* (also home's banner, once; from before the switch-on, or another phone may have sent it) → *Send earlier glucose* → *Send* (the
+row leaves, or shows what is held from before this phone's first scan; what went up stays in LibreView, as with any upload) or
+*Cancel* / back (nothing changes, the row stays; it leaves by itself 30 days after a sensor's end at the latest). *Follower phone* →
 switch shown off and disabled with the reason. Back leaves the page.
 
 ## Nightscout upload (docs/25)

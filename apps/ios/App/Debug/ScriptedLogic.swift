@@ -142,7 +142,8 @@
             let night = alerts.night
             facts.alerts.nightUntil =
                 night.isActive(at: .now, in: .current) ? night.nextSwitch(after: .now, in: .current) : nil
-            facts.alerts.mirroring = facts.link.state == .following && alerts.source == .wearer
+            facts.alerts.settingsFromThem = facts.source.isLinked && alerts.source == .wearer
+            facts.alerts.mirroring = facts.link.state == .following && facts.alerts.settingsFromThem
             return done()
         }
 

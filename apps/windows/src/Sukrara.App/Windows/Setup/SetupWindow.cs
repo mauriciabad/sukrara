@@ -211,7 +211,7 @@ sealed class SetupModel
     /// <summary>The step on screen now.</summary>
     /// <param name="close">Closes the window.</param>
     public SetupPage Page(SettingsHost host, Action close) =>
-        Flow.Current is { } step ? SetupPages.Of(step, this, host, close) : SetupPages.Done(this, close);
+        Flow.Current is { } step ? SetupPages.Of(step, this, host, close) : SetupPages.Done(this, host, close);
 
     /// <summary>To the step before; over the pump and the source when the phone is followed, which answered both.</summary>
     public void Back()
@@ -578,7 +578,10 @@ static class SetupPages
         Form = new SettingsForm([StartWithWindowsRows.Of(host) with { Title = null, Id = "startup" }]),
     };
 
-    public static SetupPage Done(SetupModel model, Action close)
+    /// <summary>Windows' own page of when the PC sleeps.</summary>
+    const string PowerSettings = "ms-settings:powersleep";
+
+    public static SetupPage Done(SetupModel model, SettingsHost host, Action close)
     {
         var all = model.Flow.IsComplete;
         return new SetupPage(all ? L10n.T("All set") : L10n.T("Almost done"))
@@ -588,6 +591,18 @@ static class SetupPages
                 all ? L10n.T("Sukrara goes on beside the clock. Click its icon or your glucose to open it.")
                     : L10n.T("Some steps were skipped. “Finish setup…” in Sukrara's panel takes you back to them."),
             ],
+            // nobody would find out before the first night
+            Form = new SettingsForm(
+            [
+                new SettingsSection(
+                [
+                    new NoticeRow(new NoticeContent(
+                        L10n.T("This PC gives no alerts while it sleeps"), L10n.T("If you count on it at night, turn its sleep off."),
+                        NoticeTone.Note)
+                    { Buttons = [new Act(L10n.T("Power settings…"), () => host.OpenLink(PowerSettings))] }),
+                ])
+                { Id = "sleep" },
+            ]),
             Skip = all ? null : new Act(L10n.T("Finish now"), model.Resume),
             Next = new Act(L10n.T("Done"), close),
         };

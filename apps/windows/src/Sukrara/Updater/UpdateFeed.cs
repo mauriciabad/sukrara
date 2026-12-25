@@ -14,7 +14,10 @@ namespace Sukrara.Desktop;
 /// <param name="Signature">What Sukrara's key signed it with.</param>
 /// <param name="Page">Its release's page.</param>
 /// <param name="Notes">What changed, as the release tool writes it: a little HTML.</param>
-sealed record FeedItem(Version Version, Uri Package, long Length, byte[] Signature, Uri? Page, string Notes);
+/// <param name="Matters">It, or one between it and the version that runs, cures something that keeps Sukrara from alerting
+/// (Sparkle's <c>criticalUpdate</c>): Windows says so too, not only the panel.</param>
+sealed record FeedItem(
+    Version Version, Uri Package, long Length, byte[] Signature, Uri? Page, string Notes, bool Matters = false);
 
 /// <summary>The update feed (<c>tools/release/windows-release.py</c> writes it): the Mac's format, Sparkle's appcast, with an
 /// item per version and kind of PC.</summary>
@@ -37,12 +40,14 @@ static class UpdateFeed
     {
         var channel = Parse(feed).Root is { Name.LocalName: "rss" } rss ? rss.Element("channel") : null;
         if (channel == null) throw new UpdateException(UpdateFailure.BadFeed, "no channel");
-        return channel.Elements("item")
+        var newer = channel.Elements("item")
             .Where(i => (string?)i.Element("enclosure")?.Attribute(sparkle + "os") == "windows-" + arch)
             .Where(i => VersionOf((string?)i.Element(sparkle + "minimumSystemVersion")) <= windows)
             .Select(Read)
             .Where(i => i.Version > current)
-            .MaxBy(i => i.Version);
+            .ToList();
+        // one that mattered matters to whoever hasn't got it, also when a plain one came after it
+        return newer.MaxBy(i => i.Version) is { } newest ? newest with { Matters = newer.Exists(i => i.Matters) } : null;
     }
 
     static XDocument Parse(byte[] feed)
@@ -71,7 +76,7 @@ static class UpdateFeed
         return new FeedItem(
             VersionOf((string?)item.Element(sparkle + "shortVersionString")), url, length, signature,
             Uri.TryCreate((string?)item.Element(sparkle + "fullReleaseNotesLink"), UriKind.Absolute, out var page) ? page : null,
-            (string?)item.Element("description") ?? "");
+            (string?)item.Element("description") ?? "", item.Element(sparkle + "criticalUpdate") != null);
     }
 
     /// <summary>"0.2.0", also as a package says it.</summary>

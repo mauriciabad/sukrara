@@ -43,8 +43,8 @@ class WindowPresenter(
     /** What each slot rang last, with its `q`: a second answer is still about it. */
     private val rung = ConcurrentHashMap<String, Pair<Int, DueRing>>()
 
-    /** The alert each slot rings for, and since when (epoch s): its tries count from there. */
-    private val since = ConcurrentHashMap<String, Pair<String, Long>>()
+    /** The slots whose last ring this PC kept silent as it is set: tried again once it can be heard ([audible]). */
+    private val silenced = ConcurrentHashMap.newKeySet<String>()
 
     /** What each slot shows: the kind a click or a swipe is about. */
     private val shown = ConcurrentHashMap<String, String>()
@@ -140,23 +140,21 @@ class WindowPresenter(
             val left = ((end - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
             val so = q?.let { waiting[it] }?.let { answer -> withTimeoutOrNull(left) { answer.await() } }
             q?.let(waiting::remove)
+            if (so?.heard == Heard.NOBODY && so.why in AS_IT_IS_SET) silenced += ring.slot else silenced -= ring.slot
             when (so?.heard) {
                 Heard.SUKRARA -> Rang(Rang.By.SUKRARA, RANG)
                 Heard.WINDOWS -> Rang(Rang.By.ANDROID, BY_WINDOWS)
-                Heard.NOBODY -> Rang(Rang.By.NOBODY, "not heard: ${so.why}", vibrated = so.why in AS_IT_IS_SET && triedLong(ring.slot))
+                Heard.NOBODY -> Rang(Rang.By.NOBODY, "not heard: ${so.why}")
                 null -> Rang(Rang.By.NOBODY, "the window didn't answer")
             }
         }
     }
 
-    /**
-     * As this PC is set nothing comes out, and each try is one more banner: they end [TRIES_S] after the first, by the ring's own age and
-     * however long the alert lasts. The runtime ends them as those of a phone that only vibrates, after [AlertRuntime.VIBRATES_MOST] more.
-     */
-    private fun triedLong(slot: String): Boolean {
-        val first = since[slot]?.second ?: return false
-        return now() - first !in 0 until TRIES_S - AlertRuntime.VIBRATES_MOST * 60
-    }
+    /** As this PC is set nothing comes out, and each try would be one more banner. */
+    override fun triesAgain(slot: String): Boolean = slot !in silenced
+
+    /** This PC can be heard again: what it kept silent is due now. */
+    fun audible() = silenced.clear()
 
     /**
      * The windows' process says how a ring came out: from the thread that reads, as the rules wait for it. A second answer to the same ring
@@ -169,14 +167,17 @@ class WindowPresenter(
         when (so.heard) {
             Heard.SUKRARA -> afterAll(ring, true, "heard later: $RANG")
             Heard.WINDOWS -> afterAll(ring, true, "heard later: $BY_WINDOWS")
-            Heard.NOBODY -> afterAll(ring, false, "not heard after all: ${so.why}")
+            Heard.NOBODY -> {
+                if (so.why in AS_IT_IS_SET) silenced += ring.slot
+                afterAll(ring, false, "not heard after all: ${so.why}")
+            }
         }
     }
 
     private fun clear(slot: String) {
         shown.remove(slot)
         rung.remove(slot)
-        since.remove(slot)
+        silenced -= slot
         asked.remove(slot)?.let { waiting.remove(it)?.complete(null) }
         if (!unmuted(slot)) send(Clear(slot))
     }
@@ -185,7 +186,6 @@ class WindowPresenter(
         shown[r.slot] = r.kind
         unmuted(r.slot)
         if (!r.sound) return send(r)
-        since.compute(r.slot) { _, was -> was?.takeIf { it.first == r.id } ?: (r.id to now()) }
         val q = questions.incrementAndGet()
         // the rules wait for no answer to the checklist: it is asked, and that is all
         if (r.slot == HIGH_CHECK) return send(r.copy(q = q))
@@ -237,9 +237,6 @@ class WindowPresenter(
 
     companion object {
         const val ANSWER_MS = 3_000L
-
-        /** How long a ring that this PC keeps silent is tried again, from its first (s): as long as a reading is news. */
-        const val TRIES_S = 15 * 60L
 
         /** Why nobody hears it: how this PC is set, not a fault that may pass. */
         private val AS_IT_IS_SET = setOf("muted", "no_device", "notifications_off")

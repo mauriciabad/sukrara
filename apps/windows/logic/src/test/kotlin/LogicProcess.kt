@@ -6,9 +6,15 @@ package app.mauri.sukrara.desktop
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertNull
 import java.io.File
 import java.io.RandomAccessFile
+import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -79,7 +85,8 @@ class LogicProcess(
     fun heard(
         ring: Ring,
         how: Heard = Heard.SUKRARA,
-    ) = send(RangSo(ring.q!!, ring.id, how, why = if (how == Heard.NOBODY) "no_device" else null))
+        why: String = "error",
+    ) = send(RangSo(ring.q!!, ring.id, how, why = if (how == Heard.NOBODY) why else null))
 
     /** The next message that is [which], [s] s at most; those before it are gone. */
     fun await(
@@ -156,6 +163,27 @@ class LogicProcess(
         send(question(asked))
         return (await("answer", s) { it is Ok && it.q == asked || it is Failed && it.q == asked }.m as? Failed)?.why
     }
+
+    /** An entry of carbs by hand, now; its id. */
+    fun logs(grams: Int): String {
+        val id = UUID.randomUUID().toString()
+        val entry =
+            buildJsonObject {
+                put("id", id)
+                put("k", "carbs")
+                put("a", grams)
+                put("t", Instant.now().epochSecond)
+                put("n", "")
+                put("u", Instant.now().toEpochMilli())
+                put("del", false)
+                put("o", "mac")
+            }
+        assertNull(ask { LogTreatment(it, entry, history) })
+        return id
+    }
+
+    /** The ids of the entries the window has. */
+    fun logged() = got.mapNotNull { it.m as? Treatments }.last().entries.map { it.getValue("id").jsonPrimitive.content }
 
     /** The longest time without a line until [until], from the start on (ms). */
     fun longestSilence(until: Got): Long =

@@ -125,8 +125,8 @@ sealed partial class LogicModel
                 radio?.Leave(m.Phone, m.For);
                 return;
             case FromLogic.Damaged m:
-                log.Error($"a file was damaged: {m.What}");
-                SayDamaged(LogicText.Damaged(m.What));
+                log.Error($"a file was {(m.By == null ? "damaged" : $"another version's ({m.By})")}: {m.What}");
+                SayDamaged(LogicText.Damaged(m.What, m.By));
                 break;
             case FromLogic.Failed m: log.Error($"it couldn't use something it was told: {m.Reason}"); break;
         }

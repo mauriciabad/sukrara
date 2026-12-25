@@ -99,15 +99,18 @@ public partial class L10nTests
         using var mac = JsonDocument.Parse(L10n.Resource("Localizable.xcstrings"));
         var theirs = mac.RootElement.GetProperty("strings");
         var seen = new HashSet<string>();
+        // every one of them at once, not the first: they come in groups
+        var twice = new List<string>();
         foreach (var name in L10n.Own)
         {
             using var own = JsonDocument.Parse(L10n.Resource(name));
             foreach (var e in own.RootElement.EnumerateObject())
             {
-                Assert.False(theirs.TryGetProperty(e.Name, out _), $"{name}: the Mac's catalog has '{e.Name}'");
-                Assert.True(seen.Add(e.Name), $"{name}: '{e.Name}' is in two of Windows' catalogs");
+                if (theirs.TryGetProperty(e.Name, out _)) twice.Add($"{name}: the Mac's catalog has '{e.Name}'");
+                if (!seen.Add(e.Name)) twice.Add($"{name}: '{e.Name}' is in two of Windows' catalogs");
             }
         }
+        Assert.True(twice.Count == 0, string.Join("\n", twice));
         Assert.NotEmpty(seen);
     }
 }

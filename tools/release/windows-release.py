@@ -1015,6 +1015,21 @@ def write_items(root, feed, release, signatures, date=None):
     write(feed, text[:at] + items + text[at:])
 
 
+def matters(feed, version):
+    """Marks `version`'s items in the feed: it cures something that keeps the ones before from alerting, and Windows says so on every PC
+    that has one of them (docs/66 "An update that matters"). Not signed, nor is anything else in the feed: it installs nothing."""
+    text = read(os.path.dirname(feed), os.path.basename(feed))
+    mark = "      <sparkle:criticalUpdate/>\n"
+    items = re.findall(r"    <item>\n      <title>Sukrara %s \(\w+\)</title>\n.*?    </item>\n" % re.escape(version), text, re.S)
+    if not items:
+        raise Refused("%s has no %s" % (feed, version))
+    for item in items:
+        if mark not in item:
+            text = text.replace(item, item.replace("      <enclosure", mark + "      <enclosure", 1))
+    write(feed, text)
+    print("%s matters now, in %d items" % (version, len(items)))
+
+
 def main(argv):
     p = argparse.ArgumentParser(description="Makes a release of Sukrara for Windows; publishes nothing.")
     steps = p.add_subparsers(dest="step", required=True)
@@ -1037,6 +1052,9 @@ def main(argv):
     i = steps.add_parser("signed", help="does the feed have these very files, signed with the app's key? (exit 1: it doesn't)")
     i.add_argument("folder", help="what `build` left")
     i.add_argument("--feed", default=FEED)
+    c = steps.add_parser("matters", help="this version cures something that keeps the ones before from alerting: Windows tells everybody")
+    c.add_argument("version")
+    c.add_argument("--feed", default=FEED)
     steps.add_parser("ready", help="on GitHub: is this commit a release's? The step's output `release` says it")
     f = steps.add_parser("fetch-jdk", help="fetches the JDK whose Java ships (JDK)")
     f.add_argument("out", help="where its zip goes")
@@ -1062,6 +1080,8 @@ def main(argv):
             fetch_jdk(a.out)
         elif a.step == "jdk":
             print(tree_sha256(a.folder))
+        elif a.step == "matters":
+            matters(a.feed, a.version)
         elif a.step == "ready":
             print("this commit is a release's" if ready(ROOT) else "nothing to build here")
         elif a.step == "signed":

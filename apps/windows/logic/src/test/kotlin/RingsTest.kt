@@ -28,8 +28,12 @@ class RingsTest {
     private lateinit var last: Ring
     private lateinit var presenter: WindowPresenter
 
-    /** A high that rings once by itself, over a window that answers every ring with [why] nobody hears it. */
-    private suspend fun aHigh(why: String): AlertRuntime {
+    /** Why nobody hears a ring now; null = it sounds. */
+    private var silent: String? = null
+
+    /** A high that rings every [repeat] min (0 = once), over a window that answers each ring as [silent] says. */
+    private suspend fun aHigh(why: String, repeat: Int = 0): AlertRuntime {
+        silent = why
         lateinit var runtime: AlertRuntime
         presenter =
             WindowPresenter(
@@ -37,14 +41,14 @@ class RingsTest {
                     if (m is Ring && m.q != null) {
                         tries += (rig.clock.now().epochSecond - t0) / 60
                         last = m
-                        presenter.rang(RangSo(m.q, m.id, Heard.NOBODY, why))
+                        presenter.rang(RangSo(m.q, m.id, if (silent == null) Heard.SUKRARA else Heard.NOBODY, silent))
                     }
                 },
                 { null },
                 { rig.clock.now().epochSecond },
             ) { ring, heard, how -> runBlocking { if (heard) runtime.heardLate(ring, how) else runtime.lostTurn(ring, how) } }
         val s = AlertSettings()
-        rig.store.setSettings(s.withRule(AlertKind.HIGH, s.rule(AlertKind.HIGH).copy(repeatMin = 0)))
+        rig.store.setSettings(s.withRule(AlertKind.HIGH, s.rule(AlertKind.HIGH).copy(repeatMin = repeat)))
         runtime = rig.runtime(presenter = presenter)
         runtime.onState(rig.wearerState(latest = null))
         runtime.readAt(0)
@@ -56,12 +60,35 @@ class RingsTest {
         process(AlertInput.Reading(AlertReading(t0 + minute * 60, 220)))
     }
 
-    /** Muted, without speakers or with its notifications off, each try is one more banner: for 15 minutes, however long the high lasts. */
-    @Test fun aSilentPcIsTriedForAQuarterOfAnHour() =
+    /** Muted, without speakers or with its notifications off, a try would be one more banner: one is all, until the PC sounds again. */
+    @Test fun aMutedPcSaysAHighOnceAndRingsOnceItSounds() =
         runBlocking {
             val runtime = aHigh("muted")
-            for (m in 1L..40) runtime.readAt(m)
-            assertEquals((0L..14).toList(), tries)
+            for (m in 1L..40) {
+                runtime.readAt(m)
+                runtime.process(AlertInput.Tick)
+            }
+            assertEquals(listOf(0L), tries)
+            silent = null
+            presenter.audible()
+            runtime.process(AlertInput.Tick)
+            assertEquals(listOf(0L, 40L), tries)
+            for (m in 41L..60) runtime.readAt(m)
+            assertEquals(listOf(0L, 40L), tries)
+        }
+
+    /** Its own repeats come as everywhere else, each with one banner; and one that is over by then doesn't ring. */
+    @Test fun aMutedPcKeepsTheRepeats() =
+        runBlocking {
+            val runtime = aHigh("no_device", repeat = 20)
+            for (m in 1L..50) runtime.readAt(m)
+            assertEquals(listOf(0L, 20L, 40L), tries)
+            rig.clock.instant = Instant.ofEpochSecond(t0 + 51 * 60)
+            runtime.process(AlertInput.Reading(AlertReading(t0 + 51 * 60, 110)))
+            silent = null
+            presenter.audible()
+            runtime.process(AlertInput.Tick)
+            assertEquals(listOf(0L, 20L, 40L), tries)
         }
 
     /** What went wrong may go right again: it is tried as long as the alert is news. */
@@ -88,7 +115,11 @@ class RingsTest {
             // and it wasn't: the speakers went before its turn
             presenter.rang(RangSo(last.q!!, last.id, Heard.NOBODY, "no_device"))
             runtime.readAt(11)
-            assertEquals(listOf(0L, 1L, 2L, 11L), tries)
+            assertEquals(listOf(0L, 1L, 2L), tries)
+            // there are some again
+            presenter.audible()
+            runtime.readAt(12)
+            assertEquals(listOf(0L, 1L, 2L, 12L), tries)
         }
 
     /** Awake again, whatever reaches the rules first: no data waits its 2 minutes for the source, and comes then. */

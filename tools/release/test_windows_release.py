@@ -406,6 +406,16 @@ class Feed(unittest.TestCase):
         self.assertEqual((file[SPARKLE + "os"], file["length"]), ("windows-x64", "5"))
         self.assertEqual(items[0].find(SPARKLE + "minimumSystemVersion").text, "10.0.17763")
 
+    def test_a_version_that_matters_says_so(self):
+        self.add("0.1.0")
+        self.add("0.2.0")
+        for _ in range(2):  # again: once is enough
+            wr.matters(self.feed, "0.2.0")
+        items = [i for i in ET.parse(self.feed).getroot().iter("item")]
+        self.assertEqual([len(i.findall(SPARKLE + "criticalUpdate")) for i in items], [1, 1, 0, 0])
+        with self.assertRaisesRegex(wr.Refused, "no 0.3.0"):
+            wr.matters(self.feed, "0.3.0")
+
     def test_a_release_made_again_takes_its_own_place(self):
         self.add("0.1.0")
         self.add("0.2.0")
