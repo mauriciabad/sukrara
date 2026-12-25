@@ -127,7 +127,9 @@ final class AppModel {
         case .link(let it): link = it
         case .source(let it): source = it
         case .accounts(let it): accounts = it
-        case .look(let it): look = it
+        case .look(let it):
+            if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
+            look = it
         case .sensorEnd(let it): sensorEnd = it
         case .ready: isReady = true
         }

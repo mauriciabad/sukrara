@@ -103,6 +103,8 @@ final class GraphLook {
             }
         }
         guard readings != held else { return }
+        // the newest one may be the same: days read afterwards count in the averages too
+        counted = nil
         // the model lets go of the oldest ones as time passes, and gets some it had missed
         if !older.isEmpty, let from = readings.first?.t, let before = held.first?.t {
             if from > before {
@@ -115,8 +117,19 @@ final class GraphLook {
     }
 
     private func forget() {
+        letGoOfOlder()
+        (oldest, counted) = (nil, nil)
+    }
+
+    private func letGoOfOlder() {
         asking?.cancel()
-        (older, oldest, askedFrom, asking, counted) = ([], nil, nil, nil, nil)
+        (older, askedFrom, asking) = ([], nil, nil)
+    }
+
+    /// The trends come another way now (*How the trend is calculated*): the older ones are read again with it.
+    func trendChanged() {
+        reset()
+        letGoOfOlder()
     }
 
     /// Reads on from the store when the window comes near to what isn't here yet: a week at a time, or up to the window.
@@ -290,9 +303,7 @@ final class GraphLook {
         defer { leftAt = nil }
         guard let leftAt, now.timeIntervalSince(leftAt) > Self.keepsPlace || now < leftAt else { return }
         reset()
-        (older, askedFrom) = ([], nil)
-        asking?.cancel()
-        asking = nil
+        letGoOfOlder()
     }
 
     // MARK: reading a moment

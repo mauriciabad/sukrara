@@ -239,6 +239,38 @@ struct GraphLookTests {
         #expect(look.first(now: Self.now) == Self.now - Self.day)
     }
 
+    /// Another way of calculating the trend: no arrow worked out the old way stays, near or far.
+    @Test func anotherTrendReadsTheOlderDaysAgain() async {
+        let asked = Asked()
+        let look = await Self.look(stored: Self.readings(days: 60), asked: asked)
+        let reach = Self.reach(look)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 31 * Self.day)), reach)
+        await Self.settle()
+        let before = asked.spans.count
+        #expect(!look.older.isEmpty && before > 0)
+        look.trendChanged()
+        #expect(look.older.isEmpty && !look.isAway)
+        #expect(look.first(now: Self.now) == Self.now - 60 * Self.day)
+        look.scrolled(to: reach.offset(ChartScroll(end: Self.now - 31 * Self.day)), reach)
+        await Self.settle()
+        #expect(!look.older.isEmpty && asked.spans.count > before)
+    }
+
+    /// Days a source brings afterwards count in the averages at once, though the newest reading is the same.
+    @Test func whatIsBroughtLaterCountsAtOnce() async throws {
+        let all = Self.readings(days: 1)
+        let look = GraphLook(clock: { Self.now }, stored: { _, _, _ in [] }, oldest: { _ in nil })
+        let config = GraphConfig()
+        func slots(_ readings: [GraphReading]) -> SlotNumbers? {
+            look.take(readings, of: "me")
+            let data = CardData(readings: readings, now: Self.now)
+            return look.card(data, from: Self.now - 3600, to: Self.now, config: config).slots
+        }
+        let few = try #require(slots(Array(all.suffix(60))))
+        let many = try #require(slots(all))
+        #expect(few.need(86_400) != nil && many.need(86_400) == nil)
+    }
+
     // MARK: what now means
 
     @Test func theWindowStaysOnItsHoursWhileNewReadingsCome() async {
@@ -318,7 +350,7 @@ struct GraphLookTests {
         look.take(Self.readings(days: 60, until: now), of: "me")
         let back = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 12)))
         look.show(day: back, Self.reach(look, now: now), calendar: calendar)
-        #expect(look.scroll.span == 25 * 3600)
+        #expect(look.scroll.span == TimeInterval(25 * 3600))
     }
 
     /// After hours without a reading the chart is there and empty: one tap leads to what was before.
