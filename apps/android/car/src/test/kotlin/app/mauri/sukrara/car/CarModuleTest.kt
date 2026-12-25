@@ -263,7 +263,9 @@ class CarModuleTest {
             told.buttons!!.onPause()
             assertEquals(listOf("next", "pause"), pressed)
             passes(CardLife.GOODBYE_MOST_MS * 2)
-            assertEquals("the same card, which stays", listOf("active"), told.told.filter { it.endsWith("active") || it == "released" })
+            // released: the one that has the list of players told again, not ours
+            val ends = told.told.filter { it.endsWith("active") || it == "released" }
+            assertEquals("the same card, which stays", listOf("active", "released"), ends)
         }
 
     @Test fun `on again once the card has ended, the next one waits until Android Auto has forgotten that`() =

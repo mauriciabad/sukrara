@@ -65,6 +65,16 @@ internal class AndroidCardSession(
         if (!s.isActive && hasSong && hasPlay) s.isActive = true
     }
 
+    /** A session that comes and goes at once does it. Never active, it is on no list itself. */
+    @Suppress("TooGenericExceptionCaught")
+    override fun listAgain() {
+        try {
+            MediaSession(context, LIST_TAG).release()
+        } catch (e: Throwable) {
+            Survived.report("car list", e)
+        }
+    }
+
     @Suppress("TooGenericExceptionCaught")
     override fun end() {
         try {
@@ -125,6 +135,9 @@ internal class AndroidCardSession(
     internal companion object {
         /** The session's name in `dumpsys media_session`. */
         const val TAG = "SukraraCar"
+
+        /** The one of [listAgain], there for a moment. */
+        const val LIST_TAG = "SukraraCarList"
 
         /** `androidx.car.app.mediaextensions.MetadataExtras`: the play button's and the progress's colour, by day and by night. */
         const val ACCENT = "androidx.car.app.mediaextensions.KEY_MEDIA_ACCENT_COLOR"
