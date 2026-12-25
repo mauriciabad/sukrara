@@ -6387,7 +6387,8 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
   comes then, and whether the rest of the page *is for the day* or *goes for the night too* (es *vale también para la noche*).
 - **A night never set here is as the day is here**, also a followed person's: a low chosen to ring like an alarm does so at night
   too, and what was made quieter by day is so at night, which the question before it says. The first change on an alert's page for
-  the night makes it a night of its own. Android, the Mac and Windows do the same ([Night alerts](#alerts), #405).
+  the night makes it a night of its own, and nothing else does: not the first start's page answered twice, nor a *yes* given after
+  their night changed. Android, the Mac and Windows do the same ([Night alerts](#alerts), #405).
 - **Automatic Mute**: *Mute Highs After Insulin*, *Mute Lows After Carbs*, *Mute Highs Falling* and *Lows Rising Back into
   Range*: each with its switch, its minutes and what it does; the same by day and at night, so the night's page lists them too.
 - **Sounds**: *Sound Pack* for every alert (Arcade, Kart, Quest, Soft, *System Sound*, *No Sound*), *Different Sound Each Time*,

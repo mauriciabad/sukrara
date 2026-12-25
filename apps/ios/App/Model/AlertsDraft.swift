@@ -22,7 +22,8 @@ final class AlertsDraft {
         /// What was touched, and has the question; nil = the page has it.
         let by: AlertControl?
         let what: Quieter
-        /// As they would be.
+        /// As they were when it was asked, and as they would be.
+        let before: AlertSettings
         let rules: AlertSettings
     }
 
@@ -46,10 +47,20 @@ final class AlertsDraft {
     /// Every change comes through here: what it makes quieter is asked, whatever was touched. `control`: it must have the
     /// question too (`asksFirst(_:at:)`); nil = the page has it.
     func change(to new: AlertSettings, by control: AlertControl?) {
+        let new = asked.map { now(new, since: $0.before) } ?? new
         let quieter = Quieter.from(
             model.inForce(held), to: model.inForce(new), alarmsAllowed: model.phone.alarms != .denied)
-        asked = quieter.map { Asked(by: control ?? asked?.by, what: $0, rules: new) }
+        asked = quieter.map { Asked(by: control ?? asked?.by, what: $0, before: held, rules: new) }
         if asked == nil { keep(new) }
+    }
+
+    /// `new`, which was made of `before`, on what holds now: the followed person's night may have changed since, or this
+    /// iPhone's own along with it, and one that `new` leaves as it was isn't chosen by it.
+    private func now(_ new: AlertSettings, since before: AlertSettings) -> AlertSettings {
+        guard new.night == before.night else { return new }
+        var rules = new
+        rules.night = held.night
+        return rules
     }
 
     /// A wheel is turned to `new`, and closed later (`closeWheel`).
@@ -57,9 +68,11 @@ final class AlertsDraft {
 
     func closeWheel() {}
 
-    /// What the first start's page is about to keep: whether a low rings like an alarm, and its two switches.
+    /// What the first start's page keeps: whether a low rings like an alarm, and its two switches. Nothing else is as the page
+    /// took it when it opened: the followed person's night came or changed since, also by an answer given here before.
     func answered(low rings: Bool) -> AlertSettings {
-        var rules = rules
+        var rules = model.alerts.rules
+        for kind in Quieter.kinds { rules[kind].alarm = held[kind].alarm }
         rules[.low].alarm = rings
         return rules
     }
@@ -70,7 +83,7 @@ final class AlertsDraft {
     /// The person wants it quieter. `question`: the one they answered, which iOS may have closed already.
     func goOn(_ question: Asked) {
         asked = nil
-        keep(question.rules)
+        keep(now(question.rules, since: question.before))
     }
 
     /// What holds: kept, or on its way.
