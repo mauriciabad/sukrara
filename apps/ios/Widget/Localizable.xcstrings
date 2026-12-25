@@ -20,6 +20,26 @@
           }
         }
       }
+    },
+    "Open Sukrara to show your glucose here again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara para volver a ver aquí tu glucosa"
+          }
+        }
+      }
+    },
+    "iPhone ends this after 8 hours. Your alerts go on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone quita esto a las 8 horas. Tus alertas siguen."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -468,6 +468,9 @@ final class LiveLogic: Logic {
         guard isReady else { return }
         outside?.show(
             OutsideFacts(
+                card: .of(
+                    readings: readings.graph, treatments: live, sensor: sensor,
+                    alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
                 newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look))
     }
 }

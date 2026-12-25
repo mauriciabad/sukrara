@@ -8,7 +8,6 @@ import SukraraCore
 
 // Each goes as soon as the part it stands for is joined.
 
-
 /// Rings nothing.
 final class SilentNotifier: AlertNotifying {
     func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {}

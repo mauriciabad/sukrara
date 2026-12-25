@@ -16,7 +16,7 @@ final class Live {
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
         if files.isLocked { exit(0) }
-        logic = Self.ringing(desk: NoDesk(), files: files, outside: nil)
+        logic = Self.ringing(desk: NoDesk(), files: files, outside: OutsideTheApp.shared)
         model = AppModel(logic: logic, phone: ThisPhone())
         Self.connect(logic, model)
         BackgroundLook.start { [logic] in await logic.wake() }
@@ -50,7 +50,7 @@ final class Live {
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(
                         desk: ExampleDesk(every: seconds), files: LiveFiles(paths: SukraraPaths(home: home)),
-                        outside: nil)
+                        outside: OutsideTheApp.shared)
                     let model = AppModel(logic: logic, phone: ThisPhone())
                     connect(logic, model)
                     return model

@@ -37,9 +37,14 @@ private struct LiveRoot: View {
 
     var body: some View {
         RootView()
-            .modifier(OutsideTheApp())
             .environment(live.model)
-            .onChange(of: phase, initial: true) { if phase == .active { live.logic.cameToFront() } }
+            .onChange(of: phase, initial: true) {
+                if phase == .active {
+                    live.logic.cameToFront()
+                    OutsideTheApp.shared.cameToFront()
+                }
+                if phase == .background { BackgroundLook.ask() }
+            }
     }
 }
 
