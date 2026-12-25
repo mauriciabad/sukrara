@@ -47,6 +47,9 @@ every source the Mac reads, and be woken by it.
       The release script refuses a real package until then. The website's version has none of this.
       The owner, 2026-12-25: "i want widgets for the release". Their Store account is ready since that evening, and the name *Sukrara* was free. So the
       Store's version is part of this release: published there too, and seen on a real Widgets board. *W, Owner.*
+      First round on the owner's PC (2026-12-25, a package of the trial's own beside their Sukrara): a scheduled notice outlives an update, `defer` refuses even a forced one,
+      *Start with Windows* stays on, one version hands over to the other within a second. **Only the Store itself can show, in a private audience**: its own update, with Sukrara running, closed
+      and the PC asleep; *Close and update*; the version it names.
 
 ## 2. Its alerts can be trusted
 
@@ -103,6 +106,14 @@ every source the Mac reads, and be woken by it.
       in the owner's own Sukrara there, nowhere else. *R, when the phone can be read; or the owner.*
 - [ ] **One real alert on the PC beside the phone's**: its time, its kind, its sound and its end. Whenever one comes by itself; nobody makes a low for it. *Owner and
       W* (the log says times and kinds only).
+- [ ] **One restart of that PC**, in the morning, ten minutes with the owner there (asked for by the iOS session, once). It answers everything that only a restart can:
+  1. *Before*: the log's alerts of the night, times and kinds only, before anything else. Is *Start with Windows* on in the owner's own Sukrara, and does it follow? Version 1 of
+     the trial's package registered, its start turned on, updated to 2 (`morning-restart.ps1 -Before`). The Widgets board's programs since when.
+  2. *Right after signing in*: the owner's Sukrara opens by itself, after how many seconds; the trial's too, in version 2; which of the trial's two watches when both
+     start with Windows, never both and never none. No crash told, no alert of before the restart, no *may have stopped* from while the PC was off.
+  3. *Five minutes later*: the owner's follows again, with the readings of the minutes in between; *may have stopped* waits with Windows for it. *Sukrara trial* is in the
+     board's list of widgets, and one can be added.
+  4. *At the end*: the trial is taken away, and the owner's Sukrara runs and follows.
 
 ## 3. It installs and updates
 

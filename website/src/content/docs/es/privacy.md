@@ -185,6 +185,14 @@ así que no va en la app: antes de su primer sensor, el iPhone lo descarga, un a
 `turbo-gateway.com` si el primero no responde. Guarda el archivo y no vuelve a pedirlo. La petición no dice nada de ti ni de
 tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fuente no se hace.
 
+Si invitas a alguien a seguirte (Ajustes › Compartir), tu glucosa sale del iPhone como sale de Sukrara para Android: cifrada de
+extremo a extremo y por los mismos relés públicos (la tabla de arriba, *Compartir con personas por internet*). Lo que sale:
+lecturas, alertas, tratamientos y notas, el inicio y el final de tu sensor, cómo va tu fuente, los niveles y ajustes de la
+gráfica que tus seguidores pueden usar, y el nombre que escribes. Antes de dar acceso a la primera persona, y cuando ya no
+te sigue nadie, no se envía nada de eso; los relés ven entonces solo tus invitaciones, la lista de seguidores y una copia
+de ella, todo cifrado, y tu dirección IP. Las claves, los seguidores y los enlaces de las invitaciones sin usar están en el
+llavero del iPhone, solo para este iPhone.
+
 ## Sukrara para Garmin
 
 La esfera, la app de reloj y el campo de datos reciben lo que muestran solo de Sukrara para Android en el móvil con el

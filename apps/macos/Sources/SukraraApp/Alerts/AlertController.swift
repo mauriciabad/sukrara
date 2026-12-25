@@ -48,6 +48,17 @@ final class AlertController {
     var failedSteps: Set<String> = []
     /// `ui` changed (an alert came up or ended, a mute started or ran out): the widgets redraw the card's badge.
     @ObservationIgnored var onUIChange: (() -> Void)?
+    /// What the rules heard and what the person answered, once these have rung: for the same rules run beside these for whoever
+    /// follows this device, without its Mute and Remind Less (SPEC §2). An iPhone's; nobody follows a Mac.
+    @ObservationIgnored var beside: ((Beside) -> Void)?
+    enum Beside {
+        case heard(AlertInput)
+        /// An answer to the alerts of that side, nil = of all.
+        case answered(AlertSide?)
+        case slept(TimeInterval)
+        /// Another source or person: nothing said before is about them.
+        case reset
+    }
     /// Whether this Mac can add treatments now (following with *Can add treatments*): the notifications then offer *Treatment*
     /// (elsewhere Add Treatment couldn't open; the click already opens the panel).
     @ObservationIgnored var canLog: () -> Bool = { false }
@@ -104,6 +115,9 @@ final class AlertController {
     @ObservationIgnored private var engineWake: Date?
     /// An update held back by the guard after a ring: when it may be posted (the Mac wakes then).
     @ObservationIgnored private var deferredAt: Date?
+    /// The no-data alert that is up doesn't say yet why (`whyChanged`): never right after it rang either, for iOS ends the sound of
+    /// a notification that another one replaces.
+    @ObservationIgnored private var whyIsNew = false
     /// SPEC §8: the wearer's pump alarms on this follower (`pumpAlarms`), and whether this Mac follows someone now (only
     /// then do they run).
     @ObservationIgnored private var pumpAlerts = PumpAlerts()
@@ -322,19 +336,30 @@ final class AlertController {
     /// relaunches too (`AlertEngine.sourceStart(after:)`); `resetMonitoring` forgets it. `who`: the source and whose
     /// readings (nil = not known yet: the account can't be read); what was kept of another one before a relaunch (its
     /// mutes, its last reading) is never this one's.
-    func sourceStarted(_ who: String? = nil) {
+    ///
+    /// `kept`: the newest reading that the app has of this person. Of one that starts only now, or hasn't delivered since it
+    /// did, *No data* names it and counts from the start (SPEC §1). False: such a one, so `kept` is no reading of it.
+    @discardableResult
+    func sourceStarted(_ who: String? = nil, kept: Reading? = nil) -> Bool {
         if let who, let source, source != who { resetMonitoring() }
         source = who ?? source
         // a new source (a join, Juggluco reached): its backfill counts, so no fence (#128)
         fence = nil
-        guard engine.context.sourceStart == nil else { return }
+        guard engine.context.sourceStart == nil else { return true }
         if before == nil { anew = clock.now }
         let since = engine.sourceStart(after: before, at: clock.now)
-        let last = before?.last
+        let delivered = before?.delivered ?? false
+        var last = before?.last
+        if last == nil, !delivered, let kept {
+            last = GlucoseSample(kept)
+            // one of before this device's clock was set back is as old as the source
+            last?.at = min(kept.t, clock.now)
+        }
         // the source is asked before no data rings; the time from this run's start on is the source's to answer
         let closed = before == nil ? nil : closed
         before = nil
         handle(.source(since: since, last: last, closed: closed))
+        return delivered
     }
 
     /// The source in use has answered with a reading or a sensor: what it says of its sensor is now's.
@@ -725,6 +750,15 @@ final class AlertController {
     /// timing never changes (docs/45).
     func setWhy(_ why: @escaping () -> AlertText.Why?) { (notifier as? Notifier)?.why = why }
 
+    /// Why no data comes changed (the iPhone): the one that is up says it too, without a sound, and those that iOS was given to
+    /// ring later. When they ring stays as it was.
+    func whyChanged() {
+        noteClock()
+        whyIsNew = true
+        refreshValues()
+        planAhead()
+    }
+
     /// A LibreView maintenance window ahead: its one quiet heads-up an hour before (`Notifier.scheduleMaintenance`).
     func scheduleMaintenance(_ w: MaintenanceWindow, now: Date) {
         (notifier as? Notifier)?.scheduleMaintenance(w, now: now)
@@ -733,6 +767,9 @@ final class AlertController {
     /// Monitoring dropped without the person stopping it (the wearer stopped sharing, the follow broke): a passive
     /// notification says why. nil = monitoring is back (or the person ended it): the note goes.
     func monitoringStopped(_ reason: String?) { notifier.monitoringStopped(reason) }
+
+    /// The person let go of their sensor: the same note says `what`, until `monitoringStopped(nil)`.
+    func monitoringEnded(_ what: String) { notifier.monitoringEnded(what) }
 
     /// Stopped following, following someone new, or moved between a wearer and Juggluco: the readings this Mac watches
     /// are someone else's (#6), so it starts fresh: nothing measures "no data" from the old readings, their alerts go,
@@ -779,6 +816,7 @@ final class AlertController {
         fence = clock.now
         run(effects)
         planAhead()
+        beside?(.reset)
     }
 
     /// The timer fired, the Mac woke, or the clock or the time zone changed.
@@ -809,6 +847,14 @@ final class AlertController {
         evaluateHigh()
         evaluateSensorEnded()
         planAhead()
+        if let beside {
+            switch input {
+            case .mute(let side, _), .remindLess(let side), .unmute(let side), .remindAsUsual(let side):
+                beside(.answered(side))
+            case .muteAll, .unmuteAll: beside(.answered(nil))
+            default: beside(.heard(input))
+            }
+        }
         return effects
     }
 
@@ -933,6 +979,7 @@ final class AlertController {
         wokeAt = Int64(clock.now.timeIntervalSince1970)
         sensorEnd?.sourceStart = wokeAt
         engine.slept(slept - asleep, until: clock.now)
+        beside?(.slept(slept - asleep))
     }
 
     /// The wearer's alerts here, after everything that this Mac hears or does (`AlertMirror.look`): those that are over by the glucose
@@ -1080,6 +1127,17 @@ final class AlertController {
                 f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
             shownLook[g] = next
         }
+        if whyIsNew {
+            if let rang = rangAt[.noData], (0..<AlertLiveValue.afterRing).contains(now.timeIntervalSince(rang)) {
+                let end = rang.addingTimeInterval(AlertLiveValue.afterRing)
+                deferredAt = deferredAt.map { min($0, end) } ?? end
+            } else {
+                whyIsNew = false
+                if !dismissed.contains(.noData), let f = onScreen(.noData) {
+                    notifier.post(f, sound: false, category: category(f.kind))
+                }
+            }
+        }
         if deferredAt != held { scheduleWake() }
     }
 
@@ -1092,6 +1150,7 @@ final class AlertController {
         dismissed.insert(g)
         scheduleWake()
         save()
+        beside?(.answered(side))
     }
 
     /// Posts the wearer's firing with sound, as the kind it is now: this Mac held it back.

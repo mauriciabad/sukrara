@@ -178,6 +178,13 @@ the app: before its first sensor the iPhone downloads it, a public file, from `a
 the first doesn't answer. It keeps the file and doesn't ask again. The request says nothing of you or your sensor; whoever
 runs that address sees your IP address. With any other source it isn't made.
 
+If you invite somebody to follow you (Settings › Sharing), your glucose leaves the iPhone as it leaves Sukrara for Android: end-to-end
+encrypted, through the same public relays (the table above, *Sharing with people over the internet*). What goes: readings,
+alerts, treatments and notes, your sensor's start and end, how your source is doing, the levels and graph settings followers
+can mirror, and the name you type. Before you allow the first person, and once nobody follows you any more, none of it is
+sent; the relays then see only your invites, the list of followers and a backup of it, all encrypted, and your IP address.
+The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only.
+
 ## Sukrara for Garmin
 
 The watch face, the watch app and the data field get what they show only from Sukrara for Android on the phone the

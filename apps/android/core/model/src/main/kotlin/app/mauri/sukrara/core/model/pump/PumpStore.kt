@@ -85,7 +85,7 @@ object PumpRecord {
     ): String =
         MessageDigest
             .getInstance("SHA-256")
-            .digest("$source:$record".toByteArray())
-            .take(16)
-            .joinToString("") { "%02x".format(it) }
+            .digest("$source:$record".encodeToByteArray())
+            .copyOf(16)
+            .toHexString()
 }

@@ -34,4 +34,7 @@ public struct LibreLinkUpState: Codable, Equatable, Sendable {
 
     /// The live entries, oldest first.
     public var live: [Treatment] { entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
+
+    /// The deleted ones, oldest first.
+    public var deleted: [Treatment] { entries.values.filter(\.del).sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
 }

@@ -110,6 +110,36 @@
           }
         }
       }
+    },
+    "Looking for the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando el sensor"
+          }
+        }
+      }
+    },
+    "Open Sukrara and keep it open until the sensor is found. No glucose or alerts until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara y déjala abierta hasta que encuentre el sensor. Hasta entonces no hay glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "No glucose or alerts until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta entonces no hay glucosa ni alertas."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

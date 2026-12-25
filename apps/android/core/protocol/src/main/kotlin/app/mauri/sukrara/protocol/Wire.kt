@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol
 
+import java.lang.Math
+
 /**
  * The fixed numbers and opaque tags of CGM-over-Nostr protocol v2 (contracts/protocol/PROTOCOL-v2.md). Changing any
  * value here breaks every follower in the field: a spec change lands in the spec, Android and Mac together.
@@ -63,7 +65,7 @@ object Wire {
     val DEFAULT_RELAYS = listOf("wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom", "wss://relay.snort.social")
 
     /** `H(x) = hex(sha256(x))[:32]` */
-    fun h(x: String): String = Hex.encode(Hex.sha256(x.toByteArray())).substring(0, 32)
+    fun h(x: String): String = Hex.encode(Hex.sha256(x.encodeToByteArray())).substring(0, 32)
 
     /** `gk_n = hex(sha256(G_n.pub bytes))[:8]` — names an epoch in tags. */
     fun gk(readKey: PublicKeyHex): String = Hex.encode(Hex.sha256(readKey.bytes())).substring(0, 8)

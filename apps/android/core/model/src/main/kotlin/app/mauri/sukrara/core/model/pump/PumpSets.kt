@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import java.util.Locale
 import kotlin.math.abs
 
 /** The reservoir-jump prompt's first button (`first` in contracts/pump/cases/sets.json). */
@@ -167,7 +166,7 @@ object PumpSets {
 
     /** The search: every word of [text] in a set's brand or name (`quickset` finds *Quick-set*); ended ones last. */
     fun search(text: String): List<CatalogSet> {
-        fun squash(s: String) = s.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        fun squash(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
         val words = text.split(' ').map(::squash).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
         return SetCatalog.SETS

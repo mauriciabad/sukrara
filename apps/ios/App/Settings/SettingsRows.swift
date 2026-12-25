@@ -9,11 +9,12 @@ enum SettingsPage: String, Hashable, CaseIterable {
     case profile, alerts, reliability, source, readings, graph, metrics, liveActivity, widgets, sensor, pens, pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
 
-    /// Its page is written.
-    var isHere: Bool {
+    /// Its page is written. `shares`: this version can share your glucose.
+    func isHere(shares: Bool) -> Bool {
         switch self {
+        case .sharing: shares
         case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about: true
-        case .profile, .pens, .pump, .set, .sharing, .apps, .backup, .files, .advanced, .guides, .help: false
+        case .profile, .pens, .pump, .set, .apps, .backup, .files, .advanced, .guides, .help: false
         }
     }
 }
@@ -38,7 +39,8 @@ struct SettingsRow: Identifiable, Equatable {
     /// others would hide what works.
     static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
         let all = all(facts)
-        return (all.map { $0.filter(\.page.isHere) }.filter { !$0.isEmpty }, all.joined().filter { !$0.page.isHere })
+        func isHere(_ row: SettingsRow) -> Bool { row.page.isHere(shares: facts.shares) }
+        return (all.map { $0.filter(isHere) }.filter { !$0.isEmpty }, all.joined().filter { !isHere($0) })
     }
 
     private static func all(_ facts: SettingsFacts) -> [[SettingsRow]] {
@@ -99,7 +101,7 @@ struct SettingsRow: Identifiable, Equatable {
             ],
             [
                 SettingsRow(
-                    page: .sharing, title: "Sharing", line: "Followers and devices", mark: .symbol("person.2.fill"),
+                    page: .sharing, title: "Sharing", line: "\(facts.sharingLine)", mark: .symbol("person.2.fill"),
                     colour: .tileGreen),
                 SettingsRow(
                     page: .apps, title: "Share with Apps", line: "Apple Health, Nightscout, your clinic",
@@ -136,12 +138,17 @@ struct SettingsFacts: Equatable {
     var source = SourceFacts()
     var name: String?
     var version = ""
+    /// This version can share your glucose.
+    var shares = false
+    var sharingLine = ""
 
     init(_ model: AppModel) {
         alertsAreOn = model.alerts.rules.on
         reach = model.knowsPhone ? model.phone.reach(model.source) : .unknown
         source = model.source
         name = model.glucose.name
+        shares = model.sharing != nil
+        sharingLine = Words.row(model.sharing)
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 

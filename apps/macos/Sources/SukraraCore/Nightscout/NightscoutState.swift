@@ -306,6 +306,9 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// The live entries, oldest first.
     public var live: [Treatment] { entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
 
+    /// The deleted ones, oldest first.
+    public var deleted: [Treatment] { entries.values.filter(\.del).sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
+
     /// Entries written here that haven't reached the site as they are now (they go up when the site is read again).
     public var unsent: Int {
         entries.values.filter { t in

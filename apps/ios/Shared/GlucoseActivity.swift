@@ -14,6 +14,8 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
         var card: Data?
         /// The reading's time.
         var at: Date
+        /// The sensor was scanned and isn't found yet: that needs Sukrara on the screen.
+        var needsOpenApp = false
         /// The alerts don't need Sukrara open: said when it has ended. An account or a followed phone can't promise it.
         var alertsGoOn = false
 
@@ -27,7 +29,7 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
     static let most = 2_700
 
     /// The state for `snapshot`: the last hours at one reading each five minutes, fewer until it fits.
-    static func state(_ snapshot: WidgetSnapshot, at: Date) -> ContentState? {
+    static func state(_ snapshot: WidgetSnapshot, at: Date, needsOpenApp: Bool = false) -> ContentState? {
         // the rings count the days before too
         let whole = snapshot.light()
         for (hours, every) in [(6.0, 300.0), (3, 300), (3, 600), (1, 600)] {
@@ -39,7 +41,7 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
             guard let bytes = try? s.encoded(),
                 let small = try? (bytes as NSData).compressed(using: .lzfse) as Data
             else { return nil }
-            if small.count <= most { return ContentState(card: small, at: at) }
+            if small.count <= most { return ContentState(card: small, at: at, needsOpenApp: needsOpenApp) }
         }
         return nil
     }

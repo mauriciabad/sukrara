@@ -83,7 +83,7 @@ public struct Libre3Scan {
                     timeSeconds: UInt32(clamping: Int(now) - 1), receiverID: candidate.id))
             if let ok = try? Libre3NFCActivationResponse(raw: answer) {
                 log("scan: \(isNew ? "started" : "taken over") (receiver id as the \(candidate.form) makes it)")
-                return .paired(pairing(info, ok, now: now), isNew: isNew)
+                return .paired(pairing(info, ok, now: now, isNew: isNew), isNew: isNew)
             }
             guard let code = Self.refusal(answer) else {
                 log("scan: an answer of \(answer.count) bytes that can't be read")
@@ -113,9 +113,9 @@ public struct Libre3Scan {
         return "\(name) (\(String(format: "%02X", code)))"
     }
 
-    private func pairing(_ info: Libre3NFCPatchInfo, _ answer: Libre3NFCActivationResponse, now: TimeInterval)
-        -> SensorPairing
-    {
+    private func pairing(
+        _ info: Libre3NFCPatchInfo, _ answer: Libre3NFCActivationResponse, now: TimeInterval, isNew: Bool
+    ) -> SensorPairing {
         let raw = answer.activationTimeRaw.reversed().reduce(0) { $0 << 8 | Int($1) }
         let warmup = info.warmupMinutes > 0 ? Int(info.warmupMinutes) : 60
         let wear = info.wearDurationMinutes > 0 ? Int(info.wearDurationMinutes) : 14 * 24 * 60
@@ -126,6 +126,7 @@ public struct Libre3Scan {
         return SensorPairing(
             serial: info.serialNumber.trimmingCharacters(in: .controlCharacters),
             address: answer.bleAddressLittleEndian.reversed().map { String(format: "%02X", $0) }.joined(),
-            pin: answer.blePIN, start: start, warmup: warmup, wear: wear)
+            pin: answer.blePIN, start: start, warmup: warmup, wear: wear,
+            wait: FirstWait(since: now, tookOver: !isNew))
     }
 }

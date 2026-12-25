@@ -6273,7 +6273,7 @@ the bottom. *Starting…* until what is kept was read.
     stands in their place for 15 min while the alert goes on.
   - *Quiet after a treatment*: what was logged and the time left, *Alert Me Anyway*, *Undo* for one logged with one tap.
   - *A side muted*, or *all alerts muted*: the time left, *Unmute*, *Change Time*; also while nothing rings.
-  - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *Scan Again*, *Scan New Sensor*, *Go
+  - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *What to Do*, *Scan Again*, *Forget This Sensor*, *Scan New Sensor*, *Go
     to Source*, *Open Settings*. *Nothing to do until 7:22 AM* in the warm-up; *No sensor on this iPhone* once it was forgotten,
     under the card and the treatments it left.
   - *Alerts are off*, turned off for good in Settings: *Turn On Alerts*. Without a sensor or a source that is said instead.
@@ -6366,10 +6366,80 @@ Following* (asked first; again only with a new invite): their readings stay unde
 settings hold again. *Your name* → **no page changes it after *Follow***. *Your own other phone* → the same, *Settings From*
 too. *Another version* → home says which side has to update; the notification's *Update* only opens Sukrara.
 
+## Sharing your glucose (iPhone)
+
+Settings › Sharing (`apps/ios/App/Sharing`), for whoever has their own glucose on this iPhone. What it does is [Share with
+followers](#share-with-followers-wearer), by Android's own engine: its Kotlin files compiled for the iPhone (`apps/ios/Kotlin`,
+`KotlinSharing`), handed over by the hub (`LiveShare`). Not yet tried on a real iPhone.
+
+- **What goes out**: the readings of the last day and each new one, the log of 30 days, the sensor's life, how it stands with the
+  source, the levels and the graph that followers may mirror, and the alerts as the rules decide them, whatever is muted on this
+  iPhone (`FollowersAlerts`), with the word that nobody answers a very low. **Only of glucose that is the person's own and that this
+  iPhone reads** (#402): bound to the history, not to the chosen source, so a change of source, or Sukrara ended in the middle
+  of it, never sends another person's. Nothing of it, not even encrypted, before the first *Allow* and after the last follower
+  is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one (`SharingRelays`).
+- **A deleted entry is deleted for them too**, also when the glucose is an account's or a site's: deleted here, by *Undo*, by a follower or
+  on the Nightscout site, the last one too. The source's log says which were deleted (`deleted` of its snapshot); one that is only
+  missing deletes nothing, for a source that lost its file or a site with an error looks the same. What a follower wrote stays theirs in
+  everybody's list, until somebody else changes it.
+- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does. Of
+  the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
+  told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The iPhone's exception*;
+  `FirstTouch`, `LiveLogic.touched`). A tap on a notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer
+  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver,
+  moving to an element isn't seen as a touch: iOS says where its focus is, not whether the person or VoiceOver itself moved it.
+  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
+- **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
+  somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
+- **What followers add** is in the log before it is confirmed to them, with who wrote it.
+- **Asleep**: a reading of its own sensor wakes Sukrara; its alarms are asked for first, then the relays get it, and iPhone's time is given
+  back once one has it, or after some 9 seconds (`LiveShare.seeOff`; with no internet for three readings, 2 seconds). What isn't there by then goes
+  with the next reading, an alert too; a reading that only fills a gap isn't waited for. On a simulator: 0.2 s from waking to the relay, asleep again
+  within 1 to 3 s, and an alarm rings no later than without followers. Not yet seen on a real iPhone.
+
+- **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
+  it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
+  sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
+  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, up to 7 days if somebody followed already, the last 30 days of the
+  log with its notes), *Allow* or *Don't Allow*: under the page, or at its end where the code wouldn't be seen above them (large text, a
+  small iPhone). A question that came by itself takes no touch for
+  0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
+- **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, also after Sukrara is started again
+  (the link is in the keychain until the invite is used or ends).
+- **Somebody asks**: a quiet line on home under what rings, the row in Settings, *Waiting for You* in Sharing, and one ordinary
+  notification (`SharingNotices`; not over the page that shows that request, or waits for its invite). It has no *Allow*: on an iPhone that is a touch and hold, the
+  button and Face ID, no shorter than opening the page with the code. A tap opens that page.
+- **On home**, quietly: somebody asks; somebody stopped following; nobody gets anything any more; another phone shares; sharing is off while
+  somebody follows.
+- **Somebody stops following**: home's line, the row in Settings and one ordinary notification, in Android's words (*Berta stopped following
+  you*). Sharing shows when; once that page was left it has been seen (`KeptSharing.seenLeft`).
+- **A new iPhone**: the backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
+  and nobody would know why. Home and Sharing name who followed and say that they need a new invite (`KeptSharing.follow`, `lost`), until
+  each of them follows again under that name or *Don't Remind Me*. The same after *Start Again*. The same iPhone, restored from an older
+  backup, gets the followers of then back: not noticed.
+- **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now and when a relay last took a reading, followers with what they may do, invites,
+  your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
+  with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
+  follower's page says how to check it together (the time of the last reading).
+- **Not here**: recovery code and restore, another identity, pairing nearby, upload interval, their pictures, past followers.
+
+**States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
+again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
+or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch; inviting and
+*Allow* are greyed with *Turn On Sharing*; an end chosen meanwhile is told once it is on; it says that *On* sends the last day of glucose
+and all that was logged meanwhile. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
+page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →
+turn it off there, *Share from This iPhone*. *This iPhone has no glucose of yours* → followers stay, *Source*. *Locked after a
+restart* → by itself; still locked with Sukrara in front, it is tried every 5 seconds and home says that nobody gets anything, without
+*Start Again*, for nothing is lost. *Somebody stopped following* → seen in Sharing, or a new invite. *Lost with the old iPhone* → *Invite
+Someone*, *Don't Remind Me*. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
+version* → which side has to update.
+
 ## Reading a Libre 3 (iPhone)
 
-FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). **Seen only with a made-up sensor on
-the simulator, never with a real sensor or on an iPhone.**
+FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). A real one was taken over from an
+Android phone and read for the first time on 2026-12-25; its first reading took some minutes. All else was **seen only with a
+made-up sensor on the simulator**.
 
 - **Scan**: iOS's own NFC sheet; a touch that breaks off goes on with the next. Without a LibreView account Sukrara only reads
   what the sensor is and asks for the account: a sensor belongs for life to the one that starts it. Email and password go to
@@ -6382,17 +6452,65 @@ the simulator, never with a real sensor or on an iPhone.**
 - **The internet once, before the first takeover**: the certificate a Libre 3 wants from an app isn't in Sukrara; the iPhone
   fetches it from a public address (arweave.net, else turbo-gateway.com), checks its known hash and keeps it. Without it the
   sensor isn't touched.
+- **From the scan to the first reading** (`FirstReading`, `FirstLink`; kept with the sensor's keys, so a restart doesn't begin anew)
+  home says how it stands, each time with *Until the first reading, nothing here warns you of a low*, a
+  line of its own with a crossed bell:
+  - *Looking for the sensor*: not found, or it hasn't let Sukrara in. **It is surest with Sukrara open.** iOS finds a Libre 3 by its
+    service wherever the app is, but which one it is says its name, in its second radio packet, and iOS reads that one only with
+    Sukrara on the screen or, thanks to its Live Activity, behind another app or on a lit Lock Screen; [never with the screen
+    dark](https://developer.apple.com/forums/thread/815189). So the iPhone doesn't lock itself meanwhile, 10 min at most, and Sukrara
+    opened again looks anew. So it was on the first day: found after 76 s, without its name, and read only 80 min later, when Sukrara was opened. Now
+    Sukrara asks a sensor without a name (`LinkKeeper`), at once where no name can follow, for it calls once a minute: it connects,
+    and iOS hears the name. Another address: let go, with nothing written to it, and not connected to at all when iOS says the name
+    first. No name: the sensor itself tells. Another person's refuses the PIN that only this scan got, and one that says yes all the
+    same has to be **in the minute that fits the scan's start** (10 min at most apart) before its id is kept or a value of it is
+    told. **One refusal is a glitch.** Three refused full pairings, or minutes that don't fit, make it another person's by all signs: it
+    is left alone for an hour, then asked again, for ours may have had a bad quarter of an hour, or a start by a clock that was wrong.
+    **Only another name writes a sensor off for good**; nothing else may, for with the iPhone locked nobody would notice. A try that
+    breaks says nothing: after three it rests 10 min, and Sukrara asks anew whenever it runs, should iOS forget that wish. iOS is told
+    each rest in whole seconds: [any other it refuses](https://github.com/LoopKit/G7SensorKit/pull/103), and should it refuse those
+    too, the sensor's next call is the pause, so no rest is without an end and no try without a pause. A key that
+    got no answer is kept with the sensor it was made with, so another person's never costs ours its key; **all of ours that may be
+    right are kept** and take turns with the full pairing until it says yes to one, for a Libre 3 Plus may pair fully only once. A key
+    goes once the sensor itself refused it three times. 15 s at most for the handshake, one sensor after the other; nothing is shown of one before it is ours,
+    and the log says only that it was near. *Not seen with a real sensor yet.* Later links go by iOS's own id.
+  - *The sensor isn't answering yet*, after 2½ min (a free sensor was found after 76 s and came back after 58; 5 min for a sensor
+    started here): a Libre 3 has one link and says nothing by radio while something has it, so from here *held* and *out of reach*
+    look the same, and just after a takeover it is most likely held. One that has let this iPhone in since is held by nobody else, and
+    no other phone is named then. ***What to Do***: how the Libre app here, an Android phone or an iPhone lets go of it, *Scan Again*, back to
+    the other phone, *Sensor Log*. The page goes by itself with the first reading. No Readings can be muted from here on.
+  - *Connected to the sensor*: it let Sukrara in and only the value is missing; *The sensor gives no reading yet* after 3 min.
+  - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
+  - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
+    min as ever, **counted from the scan**, also when the iPhone still has readings of before (SPEC §1 "The source's start"), and when
+    iOS ended Sukrara in between; a low of the last 15 min rings at the scan. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.
 - **What was missed comes back**, none twice: the sensor's minute values of the last 3 h, its 5-minute values of 24 h. **Another
-  phone scans it** → after 6 refusals Sukrara stops asking; opened later it tries again, every 10 min at most. **The end** is the
+  phone scans it** → it turns this iPhone away, most often once or twice, and is silent from then on: linked there, it calls nobody.
+  So one refusal is enough for *Another phone or app **may** have the sensor*, once readings are missing for 3 min, for out of reach
+  just after a glitch looks the same: it says what to do in either case; six in a row make it certain (*reads the sensor*). From then on Sukrara asks
+  it once an hour, for six goodbyes may be a bad quarter of an hour too; opened later it tries again, every 10 min at most, and
+  Bluetooth turned off and on ends the hour at once. **No Readings says it too** (*No data · another phone may have the sensor*), the one that is up
+  and those iOS was given for the hours to come, from the first refusal on: nothing wakes Sukrara afterwards. One that just rang
+  changes its words 10 s later, so that its sound isn't cut; an alarm says only *No data*, so it is never set anew for a reason.
+  Its buttons: *Mute* first, *Forget This Sensor* last, which opens Sukrara and asks as everywhere: it ends every alert. When it
+  rings is as ever (SPEC §1). A yes, or a new scan, takes all of that back. **A sensor taken over without a refusal says nothing**, as
+  one out of reach: *No readings from the sensor*, *it reconnects by itself*; from an hour after the last reading on, home and No
+  Readings ask whether another phone reads it now, with *Forget This Sensor*. Home only once Sukrara has listened for 2½ min: after
+  hours closed or without Bluetooth the sensor is most often about to answer. The notification says to **open Sukrara near the
+  sensor** otherwise: swiped away, or after a restart, only that helps. **The end** is the
   sensor's own word, or its silence 12 h past its life. **Sensor Log** (scan pages, Settings › Sensor) has each step and error to
   share, without values, account or keys.
 
 **States and exits**: *Scan sheet open* → close it. *Closed too early* → the sensor is this iPhone's if it had answered; if that
 isn't known, *Scan again now*. *Asked for the account* → *Sign In*, *Don't Take It Over*, or back. *Paired* → *Scan New Sensor*,
-*Forget This Sensor*, *Change Source*. *Read by another phone* → *Scan Again*. *Warming up* → by itself. *Bluetooth off* → turn it
+*Forget This Sensor*, *Change Source*. *Looking for the sensor*, *connected* → by itself. *Not answering*, *no reading yet* →
+*What to Do*: *Scan Again*, *Forget This Sensor*, back, or by itself; Settings › Sensor has them too. *Another phone may have
+it*, *read by another phone*, *silent for an hour* → *Scan Again*, *Forget This Sensor*, *Mute*, at home and on the notification
+(there without the scan), or by itself.
+*Warming up* → by itself. *Bluetooth off* → turn it
 on; *refused* → *Open Settings*. *Swiped away in the app switcher*, or *ended while Bluetooth was off* → open Sukrara once; the
 scan page and Alert Reliability say it. *The LibreView account's id kept* → **no page shows or removes it**; it goes when a sensor
 of another account is scanned.
@@ -6402,8 +6520,9 @@ of another account is scanned.
 Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the sensor started and ends, the scan for the next, the
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
-- **Forget This Sensor** (asked first): scan the sensor with the other phone, signed in to the same LibreView account, then forget
-  it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source chosen. Home goes on
+- **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
+  account, then forget it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source
+  chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
 - **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
   and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
@@ -6421,7 +6540,7 @@ first one has no switch. *Forgotten* → *Scan Your Sensor*, here and on home.
 ## Settings (iPhone)
 
 Pushed from home (`SettingsView`): iOS's grouped list, with the *Early version* note on top: with a sensor, what the scan takes
-from the other phone; else *It is new, and an alert can still fail. Keep your other alarm on too.*
+from the other phone, and the two ways to have it ring again (it follows you, or scans the sensor); else *It is new, and an alert can still fail. Keep your other alarm on too.*
 
 - **Alerts** (`alerts.on`) over the shared rules ([Alerts](#alerts)), then each of the eight: its switch; its level from a list,
   or typed (out of its limits it says so and the old one holds); *Ring Like an Alarm*, *In silent mode and Focus too*; *Repeat*,
@@ -6543,8 +6662,8 @@ looking**, only an old value on the Live Activity or a widget.
   hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*.
 - **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
   glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading* and when the warm-up ended. One
-  can start in a warm-up,
-  but not in the wait after it.
+  can start from the scan to the first reading, not in a later wait. A sensor that isn't found yet has *Open Sukrara and keep it open
+  until the sensor is found* there.
 - **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
   between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
   between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get
@@ -6749,7 +6868,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   shows *Telling your followers…* (why: *So their Sukrara says you stopped sharing instead of warning that no data
   arrives.*; a bar that fills and *1 of 3 told* as relays take each notice) with *Cancel*. Once a relay took every
   notice, or after 15 s (at once with *Over the internet* off), the identity is replaced and the old one publishes
-  nothing more; a notice no relay took yet goes out again with the new identity's events until one does. *Cancel* (or
+  nothing more, nor what waited of it for a relay; a notice no relay took yet goes out again with the new identity's events
+  until one does. *Cancel* (or
   the app closing before the replace) keeps the identity and sends each follower told the key again, so they keep
   following: the page says *Cancelled. Nothing changed: your followers keep getting your glucose.* On each follower
   (Android and Mac) the notice is the usual *removed*: *Ana stopped sharing with you* (Android's notification and
@@ -6771,7 +6891,10 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   add treatments**, off: whoever joins with it starts with *Can add treatments*; docs/40); the first phone to use it
   claims it, later ones get *invite used* and the request shows how many others tried. The choice stays on this phone
   (not in the backup, not on the wire).
-- **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new.
+- **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new. What waited for a
+  relay for them (a key, after an *Allow* without internet) is forgotten, and with the last follower all that waited of the glucose and
+  the log too (`OwnerEngine.withdraw`), also by a connection that is only being made (`RelayPool.forget`). With internet they have it
+  within a second of *Allow*, and nothing takes that back.
 - **A follower stops following** (PROTOCOL-v2 "Leave"): its `leave` reaches the inbox like any request (relays or
   Bluetooth, handled once; the relays keep it a year, so a phone that was off for days still gets it). An approved
   follower is marked left at the time it left (not when this phone heard), out of the writers and Nearby devices, and the
@@ -6838,7 +6961,10 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   version again on start, a new epoch and weekly. Nothing is sent until the settings layer provides them.
 - **Relays**: `wss://nos.lol`, `wss://relay.primal.net`, `wss://nostr.mom`, `wss://relay.snort.social`; reconnect
   2 s doubling to 5 min (random 50–100 %), at once when the network comes back; per-relay status, never an error
-  thrown at the person. Roster and backup are refreshed every 6 days. A relay that sends a message over 1 MiB, or
+  thrown at the person. Roster and backup are refreshed every 6 days. **What waits for a relay** (`RelayPool.clean`): with every new
+  connection it all goes again for an hour, and after that until one relay has it or it expires, however long the phone was offline: a
+  treatment, an *Allow*, a *Remove*, an hour's chunk. Only a live reading and an alert end after the hour, for late they would pass
+  for new. A relay that sends a message over 1 MiB, or
   more messages than the phone can handle (4096 waiting), loses its socket (status *message too big* / *too many
   messages*) and is retried with the same backoff (Android; the Mac's URLSession caps messages at 1 MiB). On both
   apps an event a relay sends for a subscription that isn't open, or that doesn't match it, is dropped unread; a relay

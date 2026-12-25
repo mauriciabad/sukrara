@@ -8,14 +8,13 @@ import SwiftUI
 struct SensorView: View {
     @Environment(AppModel.self) private var model
     @State private var scans: ChangeSourceFlow.Start?
-    @State private var isForgetting = false
     @State private var problem: Problem?
 
     private var isRead: Bool { model.source.kind == .sensor }
     private var isPaired: Bool { isRead && model.source.pairing == .paired }
 
-    /// Another phone or app scanned it since: a scan here takes it back.
-    private var isTaken: Bool { isPaired && model.why.state == .sensorTaken }
+    /// Another phone or app scanned it since, or most likely did: a scan here takes it back.
+    private var isTaken: Bool { isPaired && [.sensorTaken, .sensorElsewhere].contains(model.why.state) }
 
     var body: some View {
         EveryMinute { _ in
@@ -31,7 +30,13 @@ struct SensorView: View {
                             Text("Its days show once it has answered.").foregroundStyle(.secondary)
                         }
                     }
-                    if isTaken { Text("Another phone or app reads the sensor").foregroundStyle(.secondary) }
+                    if isTaken {
+                        Text(verbatim: Words.noReadings(model.why.state, model.followed)).foregroundStyle(.secondary)
+                    }
+                    if isPaired, case .connecting(let link) = model.why.state {
+                        Text(verbatim: Words.noReadings(model.why.state, model.followed)).foregroundStyle(.secondary)
+                        if link.isLate { NavigationLink("What to Do", value: HomeRoute.sensor(.noAnswer)) }
+                    }
                     Button(isTaken ? "Scan Again" : isPaired ? "Scan New Sensor" : "Scan Your Sensor") {
                         scans = .sensor
                     }
@@ -43,25 +48,7 @@ struct SensorView: View {
                     Text("Reminders before the end, and “Sensor ended” when its readings stop.")
                 }
                 if isPaired {
-                    Section {
-                        Button("Forget This Sensor", role: .destructive) { isForgetting = true }
-                            .confirmationDialog(
-                                "Forget this sensor?", isPresented: $isForgetting, titleVisibility: .visible
-                            ) {
-                                Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text(
-                                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
-                                )
-                            }
-                    } header: {
-                        Text("Back to Your Other Phone")
-                    } footer: {
-                        Text(
-                            "Scan the sensor with your other phone, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings."
-                        )
-                    }
+                    BackToOtherPhoneSection(problem: $problem)
                 }
                 Section { NavigationLink("Sensor Log") { SensorLogPage() } }
             }

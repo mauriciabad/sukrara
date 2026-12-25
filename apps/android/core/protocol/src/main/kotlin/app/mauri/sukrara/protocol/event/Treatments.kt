@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.lang.Math
 
 /**
  * A treatment entry (contracts/treatments/SPEC.md §1 without `lv`; PROTOCOL-v2 §Treatments). [u] = merge version (ms),
@@ -84,15 +85,15 @@ object TreatmentCodec {
         val id = o.string("id")?.takeIf { UUID.matches(it) } ?: throw InvalidPayload("id must be a lowercase UUID")
         val kind = o.string("k")?.takeIf { it in KINDS } ?: throw InvalidPayload("unknown treatment kind")
         val note = if ("n" in o) o.string("n") ?: throw InvalidPayload("n must be a string") else ""
-        if (note.toByteArray().size > NOTE_MAX_BYTES) throw InvalidPayload("n longer than 100 bytes")
+        if (note.encodeToByteArray().size > NOTE_MAX_BYTES) throw InvalidPayload("n longer than 100 bytes")
         val amount = o.numberOrNull("a") ?: 0.0
         if (amount < 0) throw InvalidPayload("negative amount")
         val primed = o.numberOrNull("pr")
         if (primed != null && primed < 0) throw InvalidPayload("negative pr")
         val pen = if ("pen" in o) o.string("pen") ?: throw InvalidPayload("pen must be a string") else null
-        if (pen != null && pen.toByteArray().size > PEN_MAX_BYTES) throw InvalidPayload("pen longer than 32 bytes")
+        if (pen != null && pen.encodeToByteArray().size > PEN_MAX_BYTES) throw InvalidPayload("pen longer than 32 bytes")
         val siteType = if (kind == "site" && "st" in o) o.string("st") ?: throw InvalidPayload("st must be a string") else null
-        if (siteType != null && siteType.toByteArray().size > SITE_TYPE_MAX_BYTES) throw InvalidPayload("st longer than 32 bytes")
+        if (siteType != null && siteType.encodeToByteArray().size > SITE_TYPE_MAX_BYTES) throw InvalidPayload("st longer than 32 bytes")
         val siteDays =
             if (kind == "site" && "sd" in o) {
                 o.numberOrNull("sd")?.takeIf { it == Math.floor(it) && it.toInt() in SITE_DAYS }?.toInt()

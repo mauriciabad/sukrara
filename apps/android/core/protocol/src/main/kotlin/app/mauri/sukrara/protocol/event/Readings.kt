@@ -16,6 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.lang.Math
 
 /**
  * One glucose reading on the wire: [t] unix s, [sgv] mg/dL, [rate] mg/dL/min (null = unknown), [dev] its source.

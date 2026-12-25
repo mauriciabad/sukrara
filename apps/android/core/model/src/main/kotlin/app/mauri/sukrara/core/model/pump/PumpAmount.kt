@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import java.lang.Math
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs

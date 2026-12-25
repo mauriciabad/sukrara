@@ -107,6 +107,7 @@ class WindowRadio(
         // nobody looks any more: the window has been told, and leaves it
         val core = searches.lastOrNull()?.core ?: return
         phone = now
+        log("a phone is connected")
         core.connecting(now)
         core.connected(maxOf(mtu, NearbyServerCore.DEFAULT_MTU))
     }
@@ -122,6 +123,7 @@ class WindowRadio(
     private fun over() {
         phone ?: return
         phone = null
+        log("the phone is gone")
         searches.last().core.run {
             gone()
             searching()

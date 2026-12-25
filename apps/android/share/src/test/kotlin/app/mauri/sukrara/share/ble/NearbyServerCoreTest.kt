@@ -125,6 +125,21 @@ class NearbyServerCoreTest {
         assertEquals(listOf(roster, chunk, treatment, live, wrap), mac.events())
     }
 
+    /** Somebody was removed before their phone came near: what waited for them stays here, the rest is there. */
+    @Test fun whatIsForgottenIsInNoBacklog() {
+        val key = event(Wire.KIND_WRAP, listOf(listOf("p", mom.public.hex)))
+        val ended = event(Wire.KIND_WRAP, listOf(listOf("p", mom.public.hex)), n = 1)
+        val chunk = data(Wire.chunkD(sid, 0))
+        val treatment = data(Wire.treatmentD(sid, "t1"), c = Wire.treatmentsC(sid))
+        listOf(key, chunk, treatment, event(Wire.KIND_LIVE)).forEach { core.publish(it) }
+        core.forgetEvents { it.kind == Wire.KIND_WRAP || it.kind == Wire.KIND_LIVE || it.id == treatment.id }
+        core.publish(ended)
+
+        val mac = Device("mac")
+        mac.connect()
+        assertEquals(listOf(chunk, ended), mac.events())
+    }
+
     @Test fun theIdentityProofNamesTheLinkOnlyForAnActiveFollowerAndNoReplay() {
         val phone = Device("a")
         phone.connect(nonce = "0a0b")

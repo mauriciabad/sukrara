@@ -52,7 +52,8 @@ class WindowRadioTest {
     /** What the radio is asked, the frames apart. */
     private val asked: MutableList<ToWindow> = CopyOnWriteArrayList()
     private val sent = ConcurrentLinkedQueue<SendFrame>()
-    private val radio = WindowRadio(scope, { if (it is SendFrame) sent += it else asked += it }, { time }, {}, checkMs = 10)
+    private val logged: MutableList<String> = CopyOnWriteArrayList()
+    private val radio = WindowRadio(scope, { if (it is SendFrame) sent += it else asked += it }, { time }, { logged += it }, checkMs = 10)
     private val me = crypto.generate()
 
     private class Herself(
@@ -173,6 +174,8 @@ class WindowRadioTest {
             radio.hear(Wrote("A1", true))
             opens(anas)
             assertEquals(NearbyStatus.Connected(1), t.status.value)
+            // whether a phone was ever found is asked of the log, which has no address
+            assertEquals(listOf("looks for a phone", "a phone is connected", "the phone is gone", "a phone is connected"), logged)
         }
 
     /** Another person's phone is never "connected", is told nothing but the greeting, and is left. */
