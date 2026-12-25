@@ -7371,8 +7371,11 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   backoff (30 s doubling to 15 min ±20 %), every third failure after a new sign-in; treatments go up meanwhile. A
   family that can't go up: the *Glucose* switch says so at once. The current sensor's whole life (15 days) is held in
   memory and remembered as sent; history LibreView hasn't got yet is also kept in the typed store `libreview-unsent`
-  (one sensor, only what would go up; rewritten when it changes and after each upload), so a restart or a process
-  death never loses it: the next cycle sends it. With Juggluco as the source, its first history after the app starts
+  (only what would go up; rewritten when it changes and after each upload), so a restart or a process
+  death never loses it: the next cycle sends it. What was still to go of a sensor when the next one begins stays there
+  too, with its start and length, and goes up first (`LvUnsent.before`, `LibreViewQueue.keep`): a change of sensors
+  without internet leaves no hole. A sensor before that one LibreView doesn't register holds up nobody: the one in
+  use goes meanwhile, and is registered again after it, since LibreView has one sensor in use per account. With Juggluco as the source, its first history after the app starts
   is the current sensor's whole life (`JugglucoSource.historyPath`), so the phone holds it all even when Sukrara came
   mid-sensor.
 - When: after each new reading that can go up, treatment change or setting change, and every 5 minutes. At most 100 treatments and

@@ -1166,10 +1166,10 @@ class LibreViewUploader(
         val (serial, cur, hist) =
             synchronized(history) { Triple(bufferSerial, current, history.values.toList()) }
         if (serial == null) return null
-        // the rest of the sensor before this one goes first; one that LibreView doesn't register holds up nobody
+        // the rest of the sensor before this one goes first; while LibreView doesn't register it, this one goes
         val before = unsent.data.first().before
         val known = state.sensors.firstOrNull { it.serial == before?.serial }
-        if (before != null && before.serial != serial && (known?.registerFailures ?: 0) == 0) {
+        if (before != null && before.serial != serial && nowS * 1000 >= (known?.registerAfterMs ?: 0L)) {
             LibreViewQueue
                 .sensor(before.serial, before.start, null, before.history, known, state.glucoseFrom, nowS, before.wearMin)
                 ?.let { return it }

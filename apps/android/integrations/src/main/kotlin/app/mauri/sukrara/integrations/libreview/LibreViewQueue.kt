@@ -424,12 +424,13 @@ object LibreViewQueue {
         return since.takeIf { latestS - it > limit }
     }
 
+    /** LibreView registered [serial]. It has one sensor in use per account, the last one registered: any other has to be again. */
     fun registered(
         sensors: List<LvSensorState>,
         serial: String,
     ): List<LvSensorState> {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
-        return (listOf(old.copy(registered = true, registerFailures = 0, registerAfterMs = 0)) + sensors.filter { it.serial != serial })
-            .take(2)
+        val others = sensors.filter { it.serial != serial }.map { it.copy(registered = false) }
+        return (listOf(old.copy(registered = true, registerFailures = 0, registerAfterMs = 0)) + others).take(2)
     }
 }
