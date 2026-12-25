@@ -91,6 +91,6 @@ import Testing
             }
         }
         print("alert state: \(n) numbers")
-        #expect(n > 500)
+        #expect(n > 300)
     }
 }

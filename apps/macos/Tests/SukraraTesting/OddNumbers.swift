@@ -6,31 +6,33 @@ import Foundation
 /// Every number of a message from outside, each once far out of all sense (Windows' `NoNumberItSaysHarmsAnything`). A
 /// number that doesn't fit ends a Swift app, and with it the test program: `running` says which one it was.
 public enum OddNumbers {
+    /// All of them, at every moment (`ODD_ALL`, minutes): without it, the ones that found something, each at one moment.
+    public static let all = ProcessInfo.processInfo.environment["ODD_ALL"] != nil
+
     /// Out of all bounds, and the largest a reader lets through (`AnswerNumber`'s 1e15, a relay payload's 9e15).
-    public static let numbers: [NSNumber] = [
-        -1, 0, NSNumber(value: Int32.max), NSNumber(value: Int64.min), NSNumber(value: Int64.max), 1e300, -1e300,
-        999_999_999_999_999, -999_999_999_999_999, 8_999_999_999_999_999,
-    ]
+    public static let numbers: [NSNumber] =
+        [1e300, -1e300, 999_999_999_999_999, -999_999_999_999_999, 8_999_999_999_999_999, NSNumber(value: Int64.max)]
+        + (all ? [-1, 0, NSNumber(value: Int32.max), NSNumber(value: Int64.min)] : [])
 
     /// In a text the same: the digits of a date, a stamp or an amount.
-    static let digits = [
-        "0", "9999", "999999999999999", "9223372036854775807", String(repeating: "9", count: 301),
-    ]
+    static let digits =
+        ["999999999999999", String(repeating: "9", count: 301)] + (all ? ["0", "9999", "9223372036854775807"] : [])
 
     /// When an app reads it, hours after its data: what of a pump's day or week counts depends on it, and on the real clock
     /// a fault showed on some days only.
     public static let hours: [Double] = [-1, 0.1, 26, 24 * 8]
 
-    /// `message` with one of its numbers odd, and which (`[0].sgv = 1e+300`). `texts`: the digits in its texts too, but in
-    /// those of a key that names something.
-    public static func variants(_ message: Any, texts: Bool = true) -> [(what: String, message: Any)] {
+    /// `message` with one of its numbers odd, and which (`[0].sgv = 1e+300`); `place` is the same for every item of a list
+    /// and whatever a text said (`[].sgv = 1e+300`). `texts`: the digits in its texts too, but in those of a key that names
+    /// something.
+    public static func variants(_ message: Any, texts: Bool = true) -> [(what: String, place: String, message: Any)] {
         switch message {
         case let object as [String: Any]:
             return object.keys.sorted().flatMap { key in
                 variants(object[key]!, texts: texts && !names(key)).map { v in
                     var changed = object
                     changed[key] = v.message
-                    return (".\(key)\(v.what)", changed)
+                    return (".\(key)\(v.what)", ".\(key)\(v.place)", changed)
                 }
             }
         case let list as [Any]:
@@ -38,21 +40,22 @@ public enum OddNumbers {
                 variants(list[i], texts: texts).map { v in
                     var changed = list
                     changed[i] = v.message
-                    return ("[\(i)]\(v.what)", changed)
+                    return ("[\(i)]\(v.what)", "[]\(v.place)", changed)
                 }
             }
         case let text as String:
             guard texts, text.count <= 60 else { return [] }
-            return text.ranges(of: /[0-9]+/).flatMap { run in
+            return text.ranges(of: /[0-9]+/).enumerated().flatMap { i, run in
                 digits.map { d in
-                    (
-                        " = \(text.replacingCharacters(in: run, with: d.count > 40 ? "9…9" : d))",
+                    let short = d.count > 40 ? "9…9" : d
+                    return (
+                        " = \(text.replacingCharacters(in: run, with: short))", "~\(i) = \(short)",
                         text.replacingCharacters(in: run, with: d)
                     )
                 }
             }
         case let number as NSNumber where CFGetTypeID(number) != CFBooleanGetTypeID():
-            return numbers.map { (" = \($0)", $0) }
+            return numbers.map { (" = \($0)", " = \($0)", $0) }
         default: return []
         }
     }

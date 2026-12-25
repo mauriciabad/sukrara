@@ -25,9 +25,6 @@ import Testing
         !skip.isEmpty && skip.contains(source + what.replacing(/\[[0-9]+\]/, with: "[]").replacing(#/ = .*/#, with: ""))
     }
 
-    /// Every number of every message (hours): without `ODD_ALL`, each place of a message once at each moment.
-    static let all = ProcessInfo.processInfo.environment["ODD_ALL"] != nil
-
     nonisolated static func json(_ path: String) -> [String: Any] {
         try! JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url(path))) as! [String: Any]
     }
@@ -132,7 +129,7 @@ import Testing
     /// Each of `messages`' numbers odd in turn, at each moment after `now`.
     func each(_ source: String, _ messages: [(name: String, now: Double, message: Any)], read: (Any, Double) -> Heard?)
     {
-        var n = 0, slow: [String] = []
+        var n = 0, slow: [String] = [], places: [String: Int] = [:]
         for (i, hours) in OddNumbers.hours.enumerated() {
             var seen: Set<String> = [], shown: Set<String> = []
             // each moment begins with another of them: a number that several have is odd in another one each time
@@ -140,23 +137,29 @@ import Testing
                 let m = messages[(k + i * (messages.count / OddNumbers.hours.count)) % messages.count]
                 let now = m.now + hours * 3600
                 let rig = Rig(now)
-                for v in OddNumbers.variants(m.message) {
+                for v in OddNumbers.variants(m.message) where seen.insert(v.place).inserted {
+                    let nth = places[v.place] ?? places.count
+                    places[v.place] = nth
+                    guard OddNumbers.all || nth % OddNumbers.hours.count == i, !Self.skips(source, v.what) else {
+                        continue
+                    }
                     let what = "\(source), \(m.name), \(hours) h: \(v.what)"
-                    let number = v.what.replacing(/\[[0-9]+\]/, with: "[]")
-                    guard Self.all || seen.insert(number).inserted, !Self.skips(source, v.what) else { continue }
                     OddNumbers.running(what)
-                    let t = ContinuousClock.now
+                    let t = Self.spent
                     // one that a reader refuses leaves what the message says without it, seen once
                     if let h = read(v.message, now), shown.insert("\(m.name)\(h)").inserted { rig.hear(h) }
-                    if ContinuousClock.now - t > .seconds(2) { slow.append(what) }
+                    if Self.spent - t > 5 { slow.append(what) }
                     n += 1
                 }
             }
         }
         print("\(source): \(n) numbers")
-        #expect(n > 100)
+        #expect(n > 50)
         #expect(slow == [])
     }
+
+    /// The seconds of work so far, whatever else the Mac does.
+    static var spent: Double { Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)) / 1e9 }
 
     static func treatment(_ e: NightscoutTreatments.Entry) -> Treatment {
         Treatment(id: e.id, k: e.k, a: e.a, t: e.t, n: e.n, u: 1, o: .phone)
@@ -170,7 +173,7 @@ import Testing
     }
 
     @Test func nightscoutPump() {
-        let messages =
+        var messages =
             (Self.cases("sources/nightscout/devicestatus.json")
             + Self.cases("sources/nightscout/treatments.json", "pump"))
             .map { c in
@@ -180,6 +183,32 @@ import Testing
                         as Any
                 )
             }
+        // hours of insulin and of a battery that falls: what is left of both can be told
+        func at(_ ago: Double) -> Double { (1_792_000_000 - ago) * 1000 }
+        func status(_ ago: Double, _ units: Double, _ percent: Double) -> [String: Any] {
+            [
+                "_id": "d\(ago)", "device": "openaps://phone", "date": at(ago), "openaps": ["iob": ["iob": 1.2]],
+                "pump": ["reservoir": units, "battery": ["percent": percent], "extended": ["BaseBasalRate": 0.2]],
+            ]
+        }
+        messages.append(
+            (
+                "a day of it", 1_792_000_000.0,
+                [
+                    "devicestatus": [status(60, 40, 60), status(28_800, 42, 70)],
+                    "treatments": [
+                        [
+                            "_id": "t1", "eventType": "Temp Basal", "date": at(72_000), "duration": 1190,
+                            "absolute": 0.2,
+                        ],
+                        ["_id": "t2", "eventType": "Meal Bolus", "date": at(3600), "insulin": 1, "carbs": 20],
+                    ],
+                    "profile": [
+                        "defaultProfile": "D", "date": at(500_000),
+                        "store": ["D": ["basal": [["timeAsSeconds": 0, "value": 0.2]]]],
+                    ],
+                ] as Any
+            ))
         each("nightscout pump", messages) { m, now in
             let m = m as! [String: Any]
             let treatments = m["treatments"] as! [[String: Any]]
@@ -311,24 +340,29 @@ import Testing
             (
                 "rapid", Double(t),
                 object(
-                    #"{"v":2,"id":"6f1c2f2e-0000-4000-8000-000000000001","k":"rapid","a":4.5,"t":1792085020,"n":"","u":1792085200000,"del":false,"o":"phone","pr":2,"pd":[{"t":1792085000,"a":2,"p":true},{"t":1792085020,"a":4.5}]}"#
+                    #"{"v":\#(Wire.treatmentVersion),"id":"6f1c2f2e-0000-4000-8000-000000000001","k":"rapid","a":4.5,"t":1792085020,"n":"","u":1792085200000,"del":false,"o":"phone","pr":2,"pd":[{"t":1792085000,"a":2,"p":true},{"t":1792085020,"a":4.5}]}"#
                 )
             ),
             (
                 "carbs", Double(t),
                 object(
-                    #"{"v":2,"id":"6f1c2f2e-0000-4000-8000-000000000002","k":"carbs","a":30,"t":1792085020,"n":"","u":1792085200000,"del":false,"o":"mac"}"#
+                    #"{"v":\#(Wire.treatmentVersion),"id":"6f1c2f2e-0000-4000-8000-000000000002","k":"carbs","a":30,"t":1792085020,"n":"","u":1792085200000,"del":false,"o":"mac"}"#
                 )
             ),
             (
                 "site", Double(t),
                 object(
-                    #"{"v":2,"id":"6f1c2f2e-0000-4000-8000-000000000003","k":"site","a":0,"t":1791985020,"n":"","u":1792085200000,"del":false,"o":"mac","st":"omnipod-5","sd":3}"#
+                    #"{"v":\#(Wire.treatmentVersion),"id":"6f1c2f2e-0000-4000-8000-000000000003","k":"site","a":0,"t":1791985020,"n":"","u":1792085200000,"del":false,"o":"mac","st":"omnipod-5","sd":3}"#
                 )
             ),
         ]
+        func text(_ m: Any) -> String {
+            String(decoding: try! JSONSerialization.data(withJSONObject: m), as: UTF8.self)
+        }
+        // one this app refuses for its version would try nothing
+        for m in messages.suffix(3) { #expect(throws: Never.self, "\(m.0)") { try TreatmentPayload.decode(text(m.2)) } }
         each("sukrara", messages) { m, now in
-            let text = String(decoding: try! JSONSerialization.data(withJSONObject: m), as: UTF8.self)
+            let text = text(m)
             var h = Heard(readings: [Reading(t: Date(timeIntervalSince1970: Double(t) - 60), mgdl: 120)])
             if let live = try? LivePayload.decode(text) {
                 h.readings += live.reading.map { [FollowerRuntime.reading($0)] } ?? []
