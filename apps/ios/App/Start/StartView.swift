@@ -126,9 +126,12 @@ struct MainLabel: View {
     var body: some View {
         ZStack {
             Text(title).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
-            if isWorking { ProgressView() }
+            // white on the button's fill, and no higher than the words
+            if isWorking { ProgressView().controlSize(.regular).tint(.white) }
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
     }
 }
 
@@ -197,7 +200,8 @@ private struct WhosePage: View {
                 Text(
                     "Sukrara isn't a medical device: values can be wrong, late or missing, and alerts may not ring. Check your sensor's app or a meter, and ask your doctor, before you decide on a treatment."
                 )
-                .foregroundStyle(.primary)
+                // `.primary` would be the footer's own grey
+                .foregroundStyle(Color.primary)
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)

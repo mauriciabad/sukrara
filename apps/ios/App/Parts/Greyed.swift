@@ -127,7 +127,8 @@ private struct GreyedReason: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(why.reason).font(.subheadline)
+            // a popover asks for one line: without this a longer reason is cut
+            Text(why.reason).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             if let fix = why.fix {
                 Button {
                     close()
@@ -139,6 +140,6 @@ private struct GreyedReason: View {
             }
         }
         .padding()
-        .frame(maxWidth: 300)
+        .frame(idealWidth: 280, maxWidth: 300)
     }
 }
