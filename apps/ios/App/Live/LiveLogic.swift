@@ -89,6 +89,7 @@ final class LiveLogic: Logic {
         line.start()
         line.add { [weak self] in await self?.resume() }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
+        alerts.setWhy { [weak self] in self?.why.inAlert }
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
             clockChanges.append(
                 NotificationCenter.default.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
