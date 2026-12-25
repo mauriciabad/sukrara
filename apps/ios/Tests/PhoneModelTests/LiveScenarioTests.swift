@@ -5,7 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
-import SukraraTesting
+@testable import SukraraTesting
 import Testing
 
 @testable import PhoneModel

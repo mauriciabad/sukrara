@@ -82,6 +82,8 @@ protocol Logic: AnyObject {
 /// What only iOS knows or asks.
 protocol Phone: AnyObject {
     func facts() async -> PhoneFacts
+    /// The first start was over once: known without asking iOS.
+    var isSetUp: Bool { get }
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
