@@ -165,6 +165,7 @@ class SchemaSearchTest {
             put("car.axisLabels", R.string.st_car_labels to page(SettingsRoute.AndroidAuto))
             put("car.metrics", R.string.st_shown to page(SettingsRoute.AndroidAuto))
             put("car.ownCard", R.string.st_car_own to page(SettingsRoute.AndroidAuto))
+            put("car.wheel", R.string.st_car_wheel to page(SettingsRoute.AndroidAuto))
             put("pump.shape", R.string.st_shape to page(SettingsRoute.InsulinShape))
             put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.InsulinShape))
             put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.InsulinShape))

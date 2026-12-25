@@ -81,6 +81,7 @@ class SettingsPagesTest {
             "car.axisLabels",
             "car.metrics",
             "car.ownCard",
+            "car.wheel",
             // Settings › Advanced › Root
             "root.use",
             "alerts.on",

@@ -2550,7 +2550,21 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
 - [ ] Set up on the phone: the switch → the question → *Not now*: the switch stays off. Again → *Continue* → Android's page → back: on, and
       *Allowed*. Music on: within seconds the card has the phone's value, arrow and time; the title, the artist, play, pause and next are the
       music's. The music app's own buttons are there from some apps; Spotify's like isn't.
-- [ ] **Behind the wheel**: the song's own cover, or none. Never a number or a graph. Else switch it off and report it.
+- [ ] **Behind the wheel**, with *Glucose behind the wheel* off: the song's own cover, or none. Never a number or a graph. Else switch it off and report it.
+- [ ] **Does that cover go with the phone?** Music, the phone disconnected (cable, then once Android Auto's own *Exit* or the phone's Wi-Fi and Bluetooth), the car on: after how many
+      seconds is the cover gone, and the title? The car off and on without the phone: is it back? **If it stays anywhere, stop here: *Glucose behind the wheel* stays off, and docs/58 says so.**
+- [ ] ***Glucose behind the wheel*** (docs/58 *Behind the wheel*), only if it went. The switch → *Cancel*: off; again → *Turn on*. Then, comparing that screen with the
+      phone each time:
+      - [ ] The number, its arrow, its time, read from the driver's seat; the title has the time and the date. Three readings within one song: each one gets there.
+      - [ ] A song with a long name (over 40 letters), for two readings: the second number gets there too. What of the title can be read on both screens?
+      - [ ] **Another card in front**: swipe to *For you*, then to the music's own card, then the car's own radio or camera over Android Auto, 7 minutes each with new readings: that
+            screen follows the phone, or has the song's own cover. An old number there: turn it off, and the option goes.
+      - [ ] Next, next, back to the first song within a minute: its number is the phone's. The same song again after the next reading: the new number.
+      - [ ] Readings stopped (as below): 5 minutes after the last one the song's own cover is there, and no number.
+      - [ ] The switch off: the song's own cover within 2 s. On again, then *Force stop* with a number there: the song's own cover, after how many seconds?
+      - [ ] The phone disconnected with a number there: gone, and none when the car starts again.
+      - [ ] **The next day, the same song:** never yesterday's number, not for a moment.
+      - [ ] Does the car announce, scroll or beep at each new title? A drive with a 1-minute source, as a passenger. And Android Auto's suggestions: is a song there with a time in its name?
 - [ ] Three readings within one song: the card follows each one, and its time is the phone's. The car announces and scrolls nothing.
 - [ ] The card's buttons and the wheel's keys: pause, play, next, previous, next twice quickly; during a new song; after changing to
       another music app. The music obeys every one, and the card says what the music does.

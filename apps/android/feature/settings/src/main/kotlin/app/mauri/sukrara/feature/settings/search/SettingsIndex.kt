@@ -1253,6 +1253,7 @@ object SettingsIndex {
                 R.string.st_car_look to null,
                 R.string.st_car_labels to R.string.st_car_labels_what,
                 R.string.st_shown to R.string.st_car_metrics_what,
+                R.string.st_car_wheel to R.string.st_car_wheel_what,
             )
             rows(
                 car,

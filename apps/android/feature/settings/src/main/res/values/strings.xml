@@ -1995,6 +1995,13 @@
     <string name="st_car_metrics_what">Beside your glucose, two at most</string>
     <string name="st_car_metrics_corner">No room in the corner</string>
     <string name="st_car_metrics_see">How many on your music\'s cover</string>
+    <string name="st_car_wheel">Glucose behind the wheel</string>
+    <string name="st_car_wheel_what">On the small cover by the speed, if your car has one. Song titles then say when the reading is from</string>
+    <string name="st_car_wheel_unknown">Not tried with glucose yet. If your car keeps the cover without the phone, an old number stays there</string>
+    <string name="st_car_wheel_ask">First look at it parked, with this off: play music, then disconnect the phone and leave the car on. Does the song\'s cover by the speed go away? If it stays, your last glucose would stay there too and look current, and without the phone Sukrara can\'t take it back.\n\nTurn this on only if the cover goes away. Sukrara can\'t tell one car from another, so look again in every car.\n\nThe picture also goes to the apps that have notification access, and to a car connected by Bluetooth.</string>
+    <string name="st_car_wheel_turn_on">Turn on</string>
+    <string name="st_car_wheel_spoken">The small cover with your glucose large, its arrow and its time, and under it the title %1$s</string>
+    <string name="st_car_wheel_song">Night road</string>
     <string name="st_car_no_music">Without music</string>
     <string name="st_car_own">Sukrara\'s card</string>
     <string name="st_car_own_what">Your glucose also when no music app is open</string>

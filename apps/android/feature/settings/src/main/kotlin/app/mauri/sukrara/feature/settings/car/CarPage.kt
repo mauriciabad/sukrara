@@ -120,6 +120,7 @@ class CarActions(
     /** Null = Same as the app. */
     val setMetrics: (Int?) -> Unit = {},
     val setOwnCard: (Boolean) -> Unit = {},
+    val setWheel: (Boolean) -> Unit = {},
     /** Android's notification access page, or App info while that comes first ([AccessWalk]). */
     val openAccess: () -> Unit = {},
     /** Android Auto's page on Google Play: installs it, or turns it on again. */
@@ -179,6 +180,8 @@ class CarViewModel(
 
     fun setOwnCard(on: Boolean) = set(CarSettings.OwnCard, on)
 
+    fun setWheel(on: Boolean) = set(CarSettings.Wheel, on)
+
     /** The access may have changed on Android's page. */
     fun refresh() = port.refresh()
 
@@ -216,8 +219,8 @@ private val LOOKS = listOf(CoverLook.MINI, CoverLook.NUMBER, CoverLook.GRAPH, Co
  * Settings › Android Auto (#366, docs/58): the glucose on the cover of what plays in the car. Its main switch, the
  * notification access it needs ([access] = what the row says now), what the car shows now, the cover as the car draws it with
  * the example's glucose or the person's own ([ownCard]), and the choices: how large, which decides the looks there is room for,
- * the look, each by its picture, the axis labels, how many metrics, Sukrara's card. [pump]: with a pump that sends its active
- * insulin.
+ * the look, each by its picture, the axis labels, how many metrics, the number behind the wheel, Sukrara's card. [pump]: with a
+ * pump that sends its active insulin.
  */
 @Composable
 fun CarContent(
@@ -235,6 +238,7 @@ fun CarContent(
     var asking by rememberSaveable { mutableStateOf(false) }
     var choosingMetrics by rememberSaveable { mutableStateOf(false) }
     var askingWhole by rememberSaveable { mutableStateOf(false) }
+    var askingWheel by rememberSaveable { mutableStateOf(false) }
     // THE page's one way to a size, whatever was tapped: *Whole cover* is stored only by the question's own button
     val chooseSize = { size: CoverSize ->
         if (size == CoverSize.WHOLE && choices.size != CoverSize.WHOLE) askingWhole = true else actions.setSize(size)
@@ -297,6 +301,17 @@ fun CarContent(
                     description = stringResource(R.string.st_car_metrics_what),
                 )
             }
+            SettingsGroup {
+                SwitchRow(
+                    stringResource(R.string.st_car_wheel),
+                    choices.wheel,
+                    // what stays there without the phone only the person can see: asked each time, it may be another car
+                    { on -> if (on) askingWheel = true else actions.setWheel(false) },
+                    summary = stringResource(R.string.st_car_wheel_what) + "\n" + stringResource(R.string.st_car_wheel_unknown),
+                    icon = DsR.drawable.ds_ic_search_hands_free,
+                )
+            }
+            WheelPicture(scene, cover)
             SettingsGroup(title = stringResource(R.string.st_car_no_music)) {
                 SwitchRow(
                     stringResource(R.string.st_car_own),
@@ -336,6 +351,7 @@ fun CarContent(
     }
     if (asking) AskAccess(ui.car.restriction, goOn) { asking = false }
     if (askingWhole) AskWhole(ui.config.unit, { actions.setSize(CoverSize.WHOLE) }) { askingWhole = false }
+    if (askingWheel) AskWheel({ actions.setWheel(true) }) { askingWheel = false }
     if (choosingMetrics) MetricsDialog(ui, actions.setMetrics) { choosingMetrics = false }
 }
 
@@ -645,6 +661,22 @@ private fun AskWhole(
     stringResource(R.string.st_car_waits_use),
     onClose,
     onConfirm = onUse,
+)
+
+/**
+ * The question before *Glucose behind the wheel*: whether the car takes a cover away once the phone is gone, which the person sees with the
+ * song's own cover, without any glucose there. *Cancel* leaves it off.
+ */
+@Composable
+private fun AskWheel(
+    onTurnOn: () -> Unit,
+    onClose: () -> Unit,
+) = ConfirmDialog(
+    stringResource(R.string.st_car_wheel),
+    stringResource(R.string.st_car_wheel_ask),
+    stringResource(R.string.st_car_wheel_turn_on),
+    onClose,
+    onConfirm = onTurnOn,
 )
 
 /** [text] with a value and what a cut leaves of it, as the person's [unit] writes them: 163 and 63, 16.3 and 6.3. */

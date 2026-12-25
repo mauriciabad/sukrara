@@ -150,7 +150,16 @@ class CarPageTest {
                     ui?.let {
                         CarContent(
                             it,
-                            CarActions(vm::setOn, vm::setLook, vm::setSize, vm::setLabels, vm::setMetrics, vm::setOwnCard, vm::openAccess),
+                            CarActions(
+                                vm::setOn,
+                                vm::setLook,
+                                vm::setSize,
+                                vm::setLabels,
+                                vm::setMetrics,
+                                vm::setOwnCard,
+                                vm::setWheel,
+                                vm::openAccess,
+                            ),
                             {},
                         )
                     }
@@ -193,7 +202,13 @@ class CarPageTest {
     @Test fun `off until turned on, and all below it keeps its value`() {
         show()
         row(R.string.st_car_on).assertIsOff()
-        for (title in listOf(R.string.st_car_access, R.string.st_car_labels, R.string.st_shown, R.string.st_car_own)) {
+        for (title in listOf(
+            R.string.st_car_access,
+            R.string.st_car_labels,
+            R.string.st_shown,
+            R.string.st_car_wheel,
+            R.string.st_car_own,
+        )) {
             row(title).assertIsNotEnabled()
         }
         for (look in CoverLook.entries) choice(coverLookName(look)).assertIsNotEnabled()
@@ -227,6 +242,32 @@ class CarPageTest {
         compose.onAllNodesWithText(text(R.string.st_shown_3)).assertCountEquals(0)
         row(R.string.st_shown_1).performClick()
         assertEquals("1", stored { settings.flow(CarSettings.Metrics).first() })
+    }
+
+    /** Only the person can see whether their car keeps a cover once the phone is gone, and a number that stayed would look current (docs/58). */
+    @Test fun `Glucose behind the wheel is off, says what isn't known, and asks each time before it goes on`() {
+        page(CarScenes.ON)
+        val row = compose.onNode(isToggleable() and hasText(text(R.string.st_car_wheel)))
+        row.assertIsOff().assert(hasText(text(R.string.st_car_wheel_unknown), substring = true))
+        compose.onNode(hasContentDescription("Night road · ", substring = true)).assertExists()
+    }
+
+    @Test fun `Glucose behind the wheel, Cancel leaves it off, and off needs no question`() {
+        fun wheel() = stored { settings.flow(CarSettings.Wheel).first() }
+        show()
+        row(R.string.st_car_on).performClick()
+        repeat(2) {
+            row(R.string.st_car_wheel).performClick()
+            compose.onNodeWithText(text(R.string.st_car_wheel_ask)).assertExists()
+            answer(R.string.st_cancel)
+            assertEquals(false, wheel())
+            row(R.string.st_car_wheel).assertIsOff().performClick()
+            answer(R.string.st_car_wheel_turn_on)
+            assertEquals(true, wheel())
+            row(R.string.st_car_wheel).assertIsOn().performClick()
+            compose.onNodeWithText(text(R.string.st_car_wheel_ask)).assertDoesNotExist()
+            assertEquals(false, wheel())
+        }
     }
 
     /** Android Auto's older design cuts the number's first digit off, and what is left looks like a value (docs/58). */

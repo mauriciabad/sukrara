@@ -5326,6 +5326,7 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
     each is seen whole; a screen reader is given what each one shows (`PreviewTiles`).
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
   - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
+  - *Glucose behind the wheel*, off: below. Its row has a picture of that small cover with its title.
   - *Sukrara's card*, off: the same picture on a card of its own when no music app is open.
 - **Notification access**: Android lets only an app that has it see what plays, so without it nothing shows in the car, *Sukrara's card*
   neither. Turning the switch on asks, with the reason, what Android's own warning will say and what Android calls it: *Continue* turns it on
@@ -5366,15 +5367,25 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   "paused" and gets the song's own cover at once, and ends 2 s after the car has opened that, 10 s later at the most. Its buttons work until then. If
   what ended it comes back meanwhile, the same card goes on. After an end the next card waits 10 s, because Android Auto keeps an ended one for some
   seconds and would give its picture to the new one; the music's own card is there meanwhile.
-- **Behind the wheel**: a screen that the car draws itself gets the song's own cover (without one, a dark picture), never the glucose, because
-  Sukrara can't take a picture back from there. Every song goes out with two pictures: Android Auto's card opens the one with the glucose by its
-  address, the car's own screens are sent the other (`CarFacts.way` = `PictureWay.Apart`, `CarDecisionsTest`). The page has nothing for it
-  until the parked check exists that could allow it for a car (docs/58).
+- **Behind the wheel**: a screen that the car draws itself gets the song's own cover (without one, a dark picture), because Sukrara can't take a
+  picture back from there. Every song goes out with two pictures: Android Auto's card opens the one with the glucose by its address, the car's own
+  screens are sent the other (`CarFacts.way` = `PictureWay.Apart`, `CarDecisionsTest`).
+- ***Glucose behind the wheel*** (docs/58 *Behind the wheel*), off: the number on that small cover too, as *Big number* in the card's size, without
+  metrics. A car can keep one picture for each title and bring it back with it, so a number only goes out with a title that no other
+  number had, *Van Gogh · 16:45 · 25 Dec 2026* (the reading's time and date; a long name is cut before them; on the centre card too), and the song's own title
+  only with its own cover. **Only a number that is current stands there.** The song's own title and cover are back when it is old (5 minutes, or its source's
+  step), corrected, another person's or source's, when the music, the access or the monitoring is gone, and with either switch; also where a title can't be new:
+  in the hour that comes twice as summer time ends, after a clock that went back, for another person's reading of the same minute. *Sukrara's card* never has
+  one there (`WheelRule`, `StoredWheel`, `WheelTest`).
+  - **What Sukrara can't cure**: once the phone is gone, a car that keeps the cover keeps the last number, with its time and date in the title. So turning it
+    on asks first, each time, and tells the person to look at it with the song's own cover: parked, music, the phone disconnected, does the cover go? Only then
+    *Turn on*. A settings file can't turn it on. The row says that it wasn't tried with glucose yet.
+  - The picture also reaches apps with notification access and a car connected by Bluetooth, which the question says.
 - **Home's tip** *Glucose in your car* ([Closed tips](#closed-tips)): the last one, once a car was connected and while none is, only with the
   switch off, and never for who had it on. Never in the car, never a notification.
-- **Kept on the phone**: that a car was connected once, and in the diagnostic log when Android Auto connected and left. What plays is never
+- **Kept on the phone**: that a car was connected once, the newest reading that stood behind the wheel, and in the diagnostic log when Android Auto connected and left. What plays is never
   stored or written to the log. Any app with notification access
-  sees Sukrara's card as it sees the music's: the song's words, its own cover and the range's colour, never the value.
+  sees Sukrara's card as it sees the music's: the song's words, its own cover and the range's colour, never the value, unless *Glucose behind the wheel* is on.
 - **Both builds are the same**: neither manifest says anything about cars (`ManifestTest`), so there is nothing to turn on in Android Auto's
   developer settings.
 - **What it doesn't do**:
@@ -5388,12 +5399,13 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
     starts its process, once Android Auto has said that no car is there, if Sukrara is still in front and no alert has begun meanwhile.
   - Browsing, searching, the queue and voice stay in the music app, which is in the car's app list as always. Sukrara isn't in that list,
     and a tap on the card opens Sukrara on the phone, never the music app: Android Auto opens the app whose card it is.
-  - The value is never in the title, the artist or the album.
+  - The value is never in the title, the artist or the album. With *Glucose behind the wheel* the title has the reading's time and date.
   - Music that is cast to a speaker, or that has no title, keeps its own card.
 - **Not proven yet** (all of it, with the check that answers it: docs/58 *What it does and doesn't*; a line goes once it is seen, or the
   behaviour above changes):
   - Other cars than the one that was tried, parked, with Spotify (docs/58 *In a real car*); and there, that the screen behind the wheel has the song's
     own cover, and what stays on it when the phone leaves.
+  - *Glucose behind the wheel*: never on a car's screen yet. What stays there when the phone leaves, long song names, whether the car announces each new title.
   - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
     one app to another, and *play* on *Sukrara's card* starting the last one.
   - What stands on the card that is swiped back to on a very busy phone after more than 5 minutes (on a quiet one: the current number at once), that
@@ -5410,7 +5422,9 @@ another card, or the switch: the song's own cover and the music's own card are b
 on, or, once it has ended, the next one within 10 s (*Connected* until then). *A look that waits for Whole cover* (the
 line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits wide
 screens*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music from an app that headphones can start, or its switch.
-*Swiped away* → swipe back, music that starts (once the card was replaced perhaps only the swipe), or the switch. *Late, old, no
+*Glucose behind the wheel* → its switch, which asks (*Cancel* leaves it off); on, its switch or the main one: the song's own cover
+at once. *On, and no number there* (old, corrected, a clock that went back, no music) → the next reading of a later minute. *A number that stayed after the phone left* →
+the car's own radio or its power, or the phone again; then turn it off. *Swiped away* → swipe back, music that starts (once the card was replaced perhaps only the swipe), or the switch. *Late, old, no
 readings, warming up, ended* (on the cover, with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card
 closes within a minute and the music's is back (given back during the same drive, the glucose returns once the switch goes off and on); the row says it, and with MiniMed Mobile that the glucose needs it too. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
 *Undo*, *Show closed tips*. TalkBack reads the page like every settings page, and the preview with the card's own sentence; in the car the

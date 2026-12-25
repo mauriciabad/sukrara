@@ -995,6 +995,7 @@ private fun SettingsPages(
                         setLabels = vm::setLabels,
                         setMetrics = vm::setMetrics,
                         setOwnCard = vm::setOwnCard,
+                        setWheel = vm::setWheel,
                         openAccess = access.go,
                         getAndroidAuto = context::getAndroidAuto,
                         openMetrics = { navigate(SettingsRoute.Metrics) },

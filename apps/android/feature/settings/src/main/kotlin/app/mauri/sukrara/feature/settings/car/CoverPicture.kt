@@ -7,12 +7,19 @@ import android.graphics.Bitmap
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -27,9 +34,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.mauri.sukrara.feature.settings.LocalExampleQuiet
+import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.CarCover
 import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.CardSurface
@@ -38,6 +50,8 @@ import app.mauri.sukrara.graph.CoverShape
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GlucoseCover
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.WheelTitle
+import app.mauri.sukrara.graph.wheel
 import kotlin.math.roundToInt
 
 /** Whose glucose the page's covers have: the example's ([pump]: with a pump's active insulin), or the person's own card ([own]). */
@@ -127,6 +141,32 @@ internal fun CoverPicture(
             },
     )
 }
+
+/**
+ * What a car shows behind the wheel with *Glucose behind the wheel*, about as large as there: the small cover as the car gets it beside
+ * [cover] on the card, and under it the example song's title with [scene]'s reading's time and date.
+ */
+@Composable
+internal fun WheelPicture(
+    scene: CoverScene,
+    cover: CarCover,
+) {
+    // an own number that isn't current never goes there
+    val own = scene.own?.takeIf { GlucoseCover.accent(it, scene.config) != null }
+    val title = WheelTitle.of(stringResource(R.string.st_car_wheel_song), WheelTitle.stamp(own?.latest?.t ?: ExampleCard.coverTime))
+    val spoken = stringResource(R.string.st_car_wheel_spoken, title)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).clearAndSetSemantics { contentDescription = spoken },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CoverPicture(scene.copy(own = own), cover.wheel(), Modifier.height(WHEEL))
+        Text(title, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    }
+}
+
+/** The cover behind the wheel, some 2 cm in a real car, a bit smaller on the phone that is nearer. */
+private val WHEEL = 88.dp
 
 /** The share of the cover's width that [CoverView.CLOSE] shows, and where its glucose has its middle, down the height. */
 private fun closeShare(shape: CoverShape) = if (shape == CoverShape.CROPPED) CARD_ASPECT else 1f

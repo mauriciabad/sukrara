@@ -98,7 +98,8 @@
         "LOCK_W",
         "LOCK_H",
         "cover",
-        "coverAccent"
+        "coverAccent",
+        "coverTime"
       ],
       "GlucoseCover": [
         "image",

@@ -1940,6 +1940,13 @@
     <string name="st_car_metrics_what">Junto a tu glucosa, dos como máximo</string>
     <string name="st_car_metrics_corner">No cabe en la esquina</string>
     <string name="st_car_metrics_see">Cuántas en la portada de tu música</string>
+    <string name="st_car_wheel">Glucosa detrás del volante</string>
+    <string name="st_car_wheel_what">En la portada pequeña junto a la velocidad, si tu coche la tiene. Los títulos dicen entonces de cuándo es la lectura</string>
+    <string name="st_car_wheel_unknown">Aún sin probar con glucosa. Si tu coche deja la portada sin el móvil, ahí se queda un número viejo</string>
+    <string name="st_car_wheel_ask">Antes míralo con el coche aparcado y esto desactivado: pon música, desconecta el móvil y deja el coche encendido. ¿Desaparece la portada de la canción que hay junto a la velocidad? Si se queda, tu última glucosa también se quedaría ahí y parecería actual, y sin el móvil Sukrara no puede quitarla.\n\nActívalo solo si la portada desaparece. Sukrara no distingue un coche de otro: vuelve a mirarlo en cada coche.\n\nLa imagen llega también a las apps con acceso a las notificaciones y a un coche conectado por Bluetooth.</string>
+    <string name="st_car_wheel_turn_on">Activar</string>
+    <string name="st_car_wheel_spoken">La portada pequeña con tu glucosa en grande, su flecha y su hora, y debajo el título %1$s</string>
+    <string name="st_car_wheel_song">Carretera de noche</string>
     <string name="st_car_no_music">Sin música</string>
     <string name="st_car_own">Tarjeta de Sukrara</string>
     <string name="st_car_own_what">Tu glucosa también sin apps de música abiertas</string>
