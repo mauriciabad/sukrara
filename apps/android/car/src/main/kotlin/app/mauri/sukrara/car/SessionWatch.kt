@@ -323,14 +323,26 @@ internal class SessionWatch(
  */
 internal fun playOf(state: PlaybackState): Play {
     val active = Play(state.state, 0, 0f, 0, 0).active
+    val own = state.customActions.orEmpty()
+    val buttons = MusicButtons.of(own)
     return Play(
         state = if (active) state.state else PlaybackState.STATE_PAUSED,
         positionMs = state.position,
         speed = if (active) state.playbackSpeed else 0f,
         atMs = state.lastPositionUpdateTime.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
-        actions = state.actions and Play.FORWARDED,
-        buttons = MusicButtons.of(state.customActions.orEmpty()),
+        actions = (state.actions and Play.FORWARDED).let { if (own.isNotEmpty() && buttons.isEmpty()) skipping(it) else it },
+        buttons = buttons,
     )
+}
+
+/**
+ * [actions] of an app whose own buttons all stay behind. Android Auto draws 10 s back and forward in place of previous and next on a card
+ * that can be moved in and has no button of its own (seen in a real car, #403), so Spotify's songs couldn't be skipped on ours, as they
+ * can on its own. Without the moving they can. What can't be skipped, as some podcasts, keeps the 10 s.
+ */
+private fun skipping(actions: Long): Long {
+    val skips = PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+    return if (actions and skips != 0L) actions and PlaybackState.ACTION_SEEK_TO.inv() else actions
 }
 
 /** What [metadata] says of a song, word for word; null = no title, so nothing a car could show. */
@@ -340,6 +352,9 @@ internal fun songOf(metadata: MediaMetadata?): Song? {
     fun text(vararg keys: String) = keys.firstNotNullOfOrNull { k -> metadata.getText(k)?.toString()?.takeIf(String::isNotBlank) }
     val title = text(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE) ?: return null
     val covers = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    val cover = covers.firstNotNullOfOrNull(metadata::getBitmap)
+    val addresses =
+        listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
     return Song(
         title = title,
         artist =
@@ -350,7 +365,8 @@ internal fun songOf(metadata: MediaMetadata?): Song? {
             ),
         album = text(MediaMetadata.METADATA_KEY_ALBUM),
         durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
-        cover = covers.firstNotNullOfOrNull(metadata::getBitmap),
+        cover = cover,
+        coverComes = cover == null && addresses.any { !metadata.getString(it).isNullOrBlank() },
     )
 }
 

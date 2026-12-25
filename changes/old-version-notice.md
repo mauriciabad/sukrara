@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 features: [app.versions]
 not-iphone: nobody has had it without

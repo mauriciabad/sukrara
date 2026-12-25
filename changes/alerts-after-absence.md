@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 features: [alerts.mute, alerts.kinds]
 not-iphone: it does the same; nobody has had it without
