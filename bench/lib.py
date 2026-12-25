@@ -37,7 +37,7 @@ def ts(s):
 # ---- the log, all of it, over restarts too
 class Log(threading.Thread):
     def __init__(self):
-        super().__init__(daemon=True); self.lines, self.cv, self.end = [], threading.Condition(), False; self.start()
+        super().__init__(daemon=True); self.lines, self.cv, self.end = [], threading.Condition(), False
 
     def run(self):
         f = open(OUT + '/logcat.txt', 'a')
@@ -67,7 +67,7 @@ class Log(threading.Thread):
         with self.cv: return [(t, l) for t, l in self.lines if since <= t <= until and re.search(pattern, l)]
 
 
-LOG = None
+LOG = Log()
 
 
 def clock(t): return time.strftime('%H:%M:%S', time.gmtime(t)) + '.%d' % (t % 1 * 10)
@@ -129,11 +129,10 @@ def root():
 
 
 def begin():
-    global LOG
     booted()
     sh('cmd alarm set-timezone UTC; setprop persist.sys.timezone UTC; settings put global hide_error_dialogs 1; logcat -G 16M; svc power stayon true; '
        'settings put system sound_effects_enabled 0; settings put secure show_ime_with_hard_keyboard 0; settings put global stay_on_while_plugged_in 7')
-    LOG = Log()
+    LOG.start()
     off = float(sh('date +%s.%N').strip()) - time.time()
     say('Android %s, crypto %s, clock %+.1f s' % (sh('getprop ro.build.version.release').strip(), sh('getprop ro.crypto.type').strip(), off))
 
