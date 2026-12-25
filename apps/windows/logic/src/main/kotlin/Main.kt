@@ -149,7 +149,7 @@ internal suspend fun begin(
     logic.tells = states::now
     states.once()
     val readings = ReadingsOut(logic.readings, logic.rawReadings, logic.moment.clock, pipe::send)
-    logic.sentHistory = { if (logic.histories.value.let { it != null && it == logic.sentOf.value }) readings.sentHistory else -1 }
+    logic.isHere = { number -> logic.histories.value.let { it != null && it == logic.sentOf.value } && readings.isTheirs(number) }
     readings.first { step("readings") }
     logic.sentOf.value = logic.histories.value
     states.follow(logic.scope)

@@ -95,13 +95,6 @@ jobs:
           [ $ok = 0 ] && exit 0
           text=$(grep -E -A14 '^ *failed |: error ' "$RUNNER_TEMP/joint.txt" | head -c 6000); text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
           echo "::error title=joint run::$text"; exit 1
-      - name: The logic's own tests
-        if: ${{ !cancelled() }}
-        working-directory: apps/windows/logic
-        run: |
-          ./gradlew --continue test > test.log 2>&1 && exit 0
-          text=$(grep -E -A6 ' FAILED$|went wrong' test.log | head -c 6000); echo "$text"; text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
-          echo "::error title=logic tests::$text"; exit 1
       - name: The release's logic, started once, and a trial of the installers with it
         if: ${{ !cancelled() }}
         run: |
@@ -116,6 +109,24 @@ jobs:
           path: ${{ runner.temp }}/release
           retention-days: 14
           if-no-files-found: ignore
+
+  logic-tests:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+      - name: The logic's own tests
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --continue test > test.log 2>&1 && exit 0
+          text=$(grep -E -A6 ' FAILED$|went wrong' test.log | head -c 6000); echo "$text"; text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+          echo "::error title=logic tests::$text"; exit 1
 
   # what checks.yml's `rules` runs of what this branch changes: some of these tests need sh and openssl, and can't run on Windows
   tools:

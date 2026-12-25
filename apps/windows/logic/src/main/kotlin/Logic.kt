@@ -440,24 +440,26 @@ class Logic(
         block: suspend () -> String?,
     ): String? {
         withTimeoutOrNull(SENT_MS) { changing.first { it == 0 } } ?: return "changed"
-        return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
+        return still.withLock { if (changing.value > 0 || about != null && !isHere(about)) "changed" else block() }
     }
 
     /** MiniMed, through CareLink: its account, whom it reads, and their glucose, boluses, meals and pump. */
     val miniMed: MiniMed by lazy { MiniMed(this, start.careLinkServer) }
 
-    /** [change] is what MiniMed reads from now on: [another] person's, [same] as in [choose]. */
+    /** [change] is what MiniMed reads from now on: [another] person's, [same] as in [choose], said of [whose] (null = nobody known yet). */
     suspend fun readMiniMed(
         another: Boolean,
         same: Boolean?,
+        whose: String? = null,
         change: suspend () -> Unit,
     ) {
         if (source.data.first().spec?.kind != SourceKind.MiniMed) return change()
         asked {
-            if (another) people.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, same)) }
+            if (another) people.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, same, of = whose?.let { w -> Whom(SourceKind.MiniMed, w).key })) }
             change()
         }
     }
+
     /** Runs [change], what the person said of whose the history here is, while that one is still here ([holds]); false = another is by now. */
     suspend fun whileItHolds(
         holds: () -> Boolean,
@@ -480,8 +482,8 @@ class Logic(
     /** Which of [histories] the window has the first line of. */
     val sentOf = MutableStateFlow<Int?>(null)
 
-    /** The number the window knows the readings by ([Readings.history]); null before the first, -1 = it has none of those here. */
-    var sentHistory: () -> Int? = { null }
+    /** Whether a number of the window's ([Readings.history]) is of whose history is here; null = it has taken none yet. */
+    var isHere: (Int?) -> Boolean = { it == null }
 
     /** Sends the window every state that changed, `sources` first and `link` last; [sources] = only that one, and before it a pump that shows no more. */
     var tells: suspend (sources: Boolean) -> Unit = {}
@@ -980,7 +982,8 @@ class Logic(
         return {
             when {
                 secret != null -> data.secureStore.write(name, secret)
-                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(name)
+                // held by another program as it was looked at: nobody can tell whether it is another now, and a good account never goes for that
+                readable || !file.exists() || lost != null && !file.readBytes().contentEquals(lost) -> data.secureStore.delete(name)
             }
         }
     }

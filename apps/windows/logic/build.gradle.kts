@@ -158,6 +158,8 @@ tasks.test {
     // the messages' examples: here, or in the windows' own branch until both are one
     System.getenv("SUKRARA_MESSAGES")?.let { systemProperty("sukrara.messages", it) }
     maxHeapSize = "1500m"
+    // most of the time is spent waiting for a process under test: 45 min one after the other
+    maxParallelForks = 3
     // the word's place in a widget of 160 x 40 hangs on the font's exact widths: Roboto of the machine isn't Android's
     filter { excludeTestsMatching("*RangeWordTest.a short value widget puts the word beside the arrow") }
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT }
@@ -221,6 +223,10 @@ val runtimeImage = tasks.register<Exec>("runtimeImage") {
         "--add-modules", "java.base,java.desktop,java.logging,java.xml,java.naming,jdk.crypto.ec,jdk.unsupported",
         "--add-options", javaOptions,
     )
+    // which JDK it is taken from: the release script knows the ones that may be shipped
+    val from = layout.buildDirectory.file("jdk-home.txt").get().asFile
+    outputs.file(from)
+    doLast { from.writeText(home.get().path) }
 }
 
 tasks.jar {
