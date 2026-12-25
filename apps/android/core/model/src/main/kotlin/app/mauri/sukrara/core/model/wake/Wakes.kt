@@ -204,13 +204,15 @@ class WakeTimer internal constructor(
 
     /**
      * Waits [waitS] seconds (null = until a kick); a sleeping phone may leave it until [asleepS] (null: it isn't woken for it).
-     * A [kick] ends the wait while [held] is false. [tick] runs about every [TICK_MS] awake.
+     * A [kick] ends the wait while [held] is false. [tick] runs about every [everyMs] awake, with the ms left to wait (0 = the
+     * wait is over): work done in it (a page of old history) goes on in the wait's own time.
      */
     suspend fun await(
         waitS: Long?,
         asleepS: Long? = waitS,
         held: () -> Boolean = { false },
-        tick: suspend () -> Unit = {},
+        everyMs: () -> Long = { TICK_MS },
+        tick: suspend (leftMs: Long) -> Unit = {},
     ) {
         val until = waitS?.let { elapsed() + it * 1000 } ?: Long.MAX_VALUE
         if (waitS == null) slot.cancel() else slot.plan(waitS * 1000, asleepS?.let { it * 1000 })
@@ -218,12 +220,12 @@ class WakeTimer internal constructor(
             if (kicks.tryReceive().isSuccess && !held()) break
             val left = until - elapsed()
             if (left <= 0) break
-            withTimeoutOrNull(minOf(left, TICK_MS)) { rings.receive() } ?: tick()
+            withTimeoutOrNull(minOf(left, everyMs())) { rings.receive() } ?: tick((until - elapsed()).coerceAtLeast(0))
         }
         slot.started()
     }
 
-    private companion object {
+    companion object {
         const val TICK_MS = 30_000L
     }
 }
