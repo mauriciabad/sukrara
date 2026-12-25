@@ -87,7 +87,7 @@ val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
         "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
-        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt",
+        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt", "**/EasyViewPumpTest.kt",
         "**/ExporterTest.kt", "**/FileDatesTest.kt", "**/GarminAppsTest.kt", "**/GarminLinkTest.kt",
