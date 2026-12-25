@@ -62,7 +62,7 @@ import org.junit.Test
 import java.io.File
 import java.time.Instant
 
-/** A follower's own rules, given what its hub gives them: its source's start, then the newest reading of all. [rang]: the alerts, in order. */
+/** A follower's own rules, given what its hub gives them: its source's start, then the newest reading. [rang]: the alerts, in order. */
 private class Rules(private val now: Long) {
     val rang = mutableListOf<AlertKind>()
     val got = mutableListOf<Reading>()
@@ -220,7 +220,8 @@ class FirstHoursTest {
     /** `-Psukrara.regen=true` writes it (the events are encrypted anew; `sent` and `runs` must not change). */
     private val fixture: JsonObject by lazy {
         if (System.getProperty("sukrara.regen") == "true") {
-            File(Contracts.root, "protocol/sync/first-hours.json").writeText(PRETTY.encodeToString(JsonElement.serializer(), generated()) + "\n")
+            val text = PRETTY.encodeToString(JsonElement.serializer(), generated())
+            File(Contracts.root, "protocol/sync/first-hours.json").writeText(text + "\n")
         }
         ContractFiles.json("protocol/sync/first-hours.json")
     }
@@ -240,7 +241,8 @@ class FirstHoursTest {
             ) +
                 (0..4L).associate { ago ->
                     val hour = Wire.hourOf(at) - ago * Wire.HOUR
-                    val rows = listOf(5L, 15L, 35L, 55L).map { hour + it * 60 }.filter { it <= at }.map { WireReading(it, 120, 0.0, "libre3") }
+                    val times = listOf(5L, 15L, 35L, 55L).map { hour + it * 60 }.filter { it <= at }
+                    val rows = times.map { WireReading(it, 120, 0.0, "libre3") }
                     "hour-$ago" to events.chunk(device, group.public, v.sid, hour, rows, at - ago)
                 }
 
@@ -289,8 +291,8 @@ class FirstHoursTest {
     private companion object {
         val PRETTY = Json { prettyPrint = true }
         const val ABOUT =
-            "The hours of the last day as somebody is let in. `sent`: [hours ago, created_at - now] of each, in the order a wearer's phone " +
-                "sends them again when it had sent them in this second already. `runs`: what a follower that had no source rings, by the hour " +
-                "that comes first. Made by Android FirstHoursTest (-Psukrara.regen=true); read by it and Mac FirstHoursTests."
+            "The hours of the last day as somebody is let in. `sent`: [hours ago, created_at - now] of each, in the order a wearer's " +
+                "phone sends them again when it had sent them in this second already. `runs`: what a follower that had no source rings, " +
+                "by the hour that comes first. Made by Android FirstHoursTest (-Psukrara.regen=true); read by it and Mac FirstHoursTests."
     }
 }
