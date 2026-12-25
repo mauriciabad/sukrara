@@ -282,6 +282,9 @@ public class SingleInstanceTests
 
     static readonly DateTimeOffset yesterday = DateTimeOffset.UtcNow.AddDays(-1), today = DateTimeOffset.UtcNow;
 
+    /// <summary>Whether what the website's version has would have come over in the last launch below.</summary>
+    bool brings;
+
     /// <summary>The Microsoft Store's version is launched while the website's runs: whether it is the one now, and whether the other
     /// started with Windows until then (null = it took nobody's place).</summary>
     Task<(bool Runs, bool? TookOver)> LaunchTheOther(
@@ -296,6 +299,7 @@ public class SingleInstanceTests
                     Interlocked.Increment(ref questions);
                     return person?.Invoke() ?? throw new InvalidOperationException("nobody was to be asked");
                 }));
+            brings = claim is { BringsOver: true };
             return (claim != null, claim?.TookOver);
         }).WaitAsync(limit, Stop);
 
@@ -321,13 +325,16 @@ public class SingleInstanceTests
         // no: the one that runs comes to the front, as with any second launch
         Assert.Equal((false, null), await LaunchTheOther(() => false));
         Assert.Equal([null], opened);
+        Assert.False(brings);
         Assert.Equal((true, startsWithWindows), await LaunchTheOther(() => true));
+        Assert.True(brings);
         Assert.Equal((2, 1), (questions, opened.Count));
         _ = first;
     }
 
     /// <summary>Both start with Windows, and the person has just signed in: the one they used last watches, whichever Windows started
-    /// first, and nobody is asked. In doubt the one that already runs stays: never none.</summary>
+    /// first, and nobody is asked. In doubt the one that already runs stays: never none. The other one's older history, settings and
+    /// alert levels don't come over what this one has.</summary>
     [Fact]
     public async Task AtSignInTheOneUsedLastStays()
     {
@@ -338,6 +345,7 @@ public class SingleInstanceTests
         first.Quit();
         Website(startsWithWindows: true, lastUsed: yesterday);
         Assert.Equal((true, true), await LaunchTheOther(atSignIn: true, lastUsed: today));
+        Assert.False(brings);
         Assert.Equal(0, questions);
     }
 

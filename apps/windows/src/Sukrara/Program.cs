@@ -36,7 +36,7 @@ static class Program
                     plan.Distribution, args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn,
                     OtherVersion.LastUsed(plan.Data.Paths), () => other != null && Ask(other.TakesOver)));
             if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
-            if (other != null && (only.TookOver != null || other.IsWaiting && Ask(other.ComesAlong))
+            if (other != null && (only.BringsOver || other.IsWaiting && Ask(other.ComesAlong))
                 && !other.BringOver(asksToStart: only.TookOver == null))
                 Message.Show(other.StaysThere.Title, other.StaysThere.Text);
             settings = Settings(plan);

@@ -62,6 +62,10 @@ sealed class SingleInstance : IDisposable
     /// nobody's.</summary>
     public bool? TookOver { get; private set; }
 
+    /// <summary>What the other version has takes the place of what this one has: the person chose this one while that one ran. Never
+    /// where Windows started both: this one was used last then, and what the other has is older.</summary>
+    public bool BringsOver => TookOver != null && !me.AtSignIn;
+
     /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its folder decides.</summary>
     internal static string NameOf(DataScope data)
     {
