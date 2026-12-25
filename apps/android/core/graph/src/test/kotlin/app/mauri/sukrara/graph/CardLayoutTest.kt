@@ -1207,6 +1207,68 @@ class CardLayoutTest {
         if (problems.isNotEmpty()) fail("${problems.size} of ${cases.size} PoC widget cases differ:\n  " + problems.joinToString("\n  "))
     }
 
+    /**
+     * A card in little height (rules.json `lowCard`: a widget one row tall, the iPhone's Lock Screen): its line is there
+     * whatever was logged, instead of an empty strip, and words in the value's place never stand beside a metric's number.
+     */
+    @Test
+    fun aLowCardKeepsItsLine() {
+        val rule = rulesFile["lowCard"]!!.jsonObject
+        val besideDp = rule["beside"].double()!!.toFloat()
+        val minPlot = rule["minPlot"].double()!!.toFloat()
+        assertEquals(GlucoseCard.BESIDE_CHART_DP, besideDp)
+        assertEquals(GlucoseGraph.MIN_PLOT_DP, minPlot)
+        val words = Scenes.words()
+        val problems = ArrayList<String>()
+        for (c in rule["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val w = c["w"].double()!!.toFloat()
+            val h = c["h"].double()!!.toFloat()
+            val beside = c["beside"].bool()!!
+            val narrow = beside && w * 0.32f < besideDp
+            var withValue = 0
+            var withWords = 0
+            for (sc in scenes()) {
+                val model =
+                    CardModel(
+                        readings = sc.readings,
+                        treatments = sc.treatments,
+                        nowS = now,
+                        words = words,
+                        status = standInStatus(sc),
+                        muteRule = defaultMutes,
+                        sensor = sc.sensor,
+                        pause = sc.pause,
+                        pump = sc.pump,
+                    )
+                val bmp = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
+                val st = widgetCardStyle(CardSurface.WIDGET_COMBINED, GraphConfig())
+                val l = GlucoseCard.draw(Canvas(bmp), w * d, h * d, model, st, GraphPalette.of(false), d, CardSurface.TEST, CardPart.ALL)
+                bmp.recycle()
+                val at = "${c["name"].str()} · ${sc.id}"
+                val chart = l.first("chart")?.box
+                val slots = l.all("slot").size
+                if (chart != null) {
+                    val plot = l.first("chart.plot")?.box?.height() ?: 0f
+                    if (plot < minPlot * d - 0.01f) problems += "$at: a plot of $plot"
+                    val inPlace = if (beside) chart.left >= besideDp * d else chart.left == 0f
+                    if (!inPlace) problems += "$at: the chart begins at ${chart.left}"
+                    if (beside && slots > 0) problems += "$at: metrics beside the value and the chart"
+                }
+                if (l.first("value.number") != null) {
+                    withValue++
+                    if (chart == null) problems += "$at: a value without its chart"
+                } else if (narrow) {
+                    withWords++
+                    if (chart != null || slots > 0) problems += "$at: words beside a chart ($chart) or $slots metrics"
+                }
+            }
+            if (withValue <= 10 || (narrow && withWords <= 2)) {
+                problems += "${c["name"].str()}: $withValue with a value, $withWords with words"
+            }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
     /** What contracts/graph/widgets/poc.json compares, from one card's layout. */
     private fun pocAnswers(l: CardLayout): Map<String, Any?> {
         fun dp(b: RectF) = listOf(b.left, b.top, b.right, b.bottom).map { Math.round(it / l.d * 2) / 2f }

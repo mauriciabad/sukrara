@@ -61,8 +61,11 @@ public enum GlucoseCard {
                 rec: rec, dedicated: true, pill: false)
             return rec
         }
-        // A low, wide card has its value beside the chart (a widget one row tall; the iPhone's Lock Screen, 143 x 58).
-        let low = part == .all && st.graph != nil && st.value && h < 100 * d && w > 2.4 * h
+        let rowH = min(max(h * 0.34, 30 * d), 80 * d)
+        // A low, wide card has its value beside the chart (a widget one row tall); a less wide one too where a chart under
+        // the value had no room for its line and what was logged (the iPhone's Lock Screen, 143 x 58).
+        let roomUnder = h - rowH - 6 * d >= GlucoseGraph.lineRoom * d
+        let low = part == .all && st.graph != nil && st.value && h < 100 * d && w > (roomUnder ? 2.6 : 2) * h
         // Words instead of a value have no room there on a narrow one: they take all of it. No ring either: its number would
         // be the only one, the largest of all, and read as the glucose.
         let wordsAlone =
@@ -73,7 +76,6 @@ public enum GlucoseCard {
         // A chart card with no chart (no reading for 3 h, none yet): the value's face takes the chart's place; a card tall
         // enough for a chart keeps the slots in the header's row and puts the face where the chart was (GlucoseCard.kt).
         let noChart = st.graph != nil && graph == nil && part == .all
-        let rowH = min(max(h * 0.34, 30 * d), 80 * d)
         // one part in a box of its own: that box is the part's whole area
         let stacked = noChart && st.value && h - rowH - 6 * d >= 48 * d
         let headerH: CGFloat =

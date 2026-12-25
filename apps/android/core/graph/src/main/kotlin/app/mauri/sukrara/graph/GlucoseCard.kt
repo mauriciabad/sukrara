@@ -29,7 +29,7 @@ object GlucoseCard {
     const val MIN_COVERAGE = 0.25
 
     /** The value's place beside the chart is at least this wide (dp). */
-    private const val BESIDE_CHART_DP = 72f
+    const val BESIDE_CHART_DP = 72f
 
     /** Tests: every [CardLayout] drawn and every [GlucoseLook] decided, as it happens (null in the app). */
     @Volatile var observer: ((CardLayout) -> Unit)? = null
@@ -62,8 +62,12 @@ object GlucoseCard {
         val last = lastTreatment(model, st)
         val fr = Freshness.of(latest, nowS)
         val sl = SensorBadge.look(model.sensor, nowS, latest?.t, model.words)
-        // a low, wide card has its value beside the chart (a widget one row tall; the iPhone's Lock Screen, 143 x 58)
-        val low = part == CardPart.ALL && st.graph != null && st.value && h < 100 * d && w > 2.4f * h
+        val rowH = (h * 0.34f).coerceIn(30 * d, 80 * d)
+        // a low, wide card has its value beside the chart (a widget one row tall); a less wide one too where a chart under
+        // the value had no room for its line and what was logged (the iPhone's Lock Screen, 143 x 58)
+        val roomUnder = h - rowH - 6 * d >= GlucoseGraph.LINE_ROOM_DP * d
+        val low =
+            part == CardPart.ALL && st.graph != null && st.value && h < 100 * d && w > (if (roomUnder) 2.6f else 2f) * h
         // words instead of a value have no room there on a narrow one: they take all of it. No slot either: a ring's number
         // would be the only one, the largest of all, and read as the glucose
         val wordsAlone =
@@ -84,7 +88,6 @@ object GlucoseCard {
         // a chart card whose chart is gone (3 h+ / none yet): the value's face takes the chart's place, the slots stay
         // in the header's row when the card is tall enough
         val noChart = st.graph != null && graph == null && part == CardPart.ALL
-        val rowH = (h * 0.34f).coerceIn(30 * d, 80 * d)
         val stacked = noChart && st.value && h - rowH - 6 * d >= 48 * d
         val headerH =
             when {

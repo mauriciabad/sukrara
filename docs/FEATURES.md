@@ -4072,7 +4072,12 @@ picture is shown at its own aspect ratio (`ContentScale.Fit`), so a size a few d
 never a stretched card: *Glucose only* (value, trend, rings / last treatment), *Graph only* (the chart alone) and *Glucose and graph*
 (value + slots + chart). Sizes: *Glucose only* is placed at 2×1 and resizes down to one cell, where the renderer keeps
 the value and its arrow and drops the rings (surfaces.json `widget-value` 48×48 in `CardLayoutTest`; `WidgetShotsTest`
-`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
+`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. **In one row** *Glucose and graph* has the value beside the
+graph, in 72 dp at least, without metrics; where the hours and amounts under the graph would leave no room for its line they go, so
+the graph's place is never empty, and in a widget under 245 dp wide words instead of a value (*No reading since 8:35 AM*, *Sensor
+ended*, *Warming up*) stand alone, without a ring whose number would read as the glucose (contracts/graph/layout/rules.json
+`lowCard`, `aLowCardKeepsItsLine` on Android, the Mac and Windows; the Mac's and Windows' widgets are never that low, the iPhone's
+on the Lock Screen is). Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
 phone's dynamic colours (#181, as in the PoC): the background is Glance's widget background (`system_accent2_50` light,
 `system_accent2_800` dark, the wallpaper's tint) and the text and grid the system's on-surface colours (`widgetPalette`);
 the values keep Sukrara's range colours. The system corner radius, the widget fills its cell. Freshness as on every surface: the number is

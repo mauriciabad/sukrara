@@ -27,6 +27,8 @@ enum GlucoseGraph {
     static let textRow: CGFloat = 14
     /// The smallest plot that is drawn, each way (pt; `MIN_PLOT_DP`).
     static let minPlot: CGFloat = 20
+    /// What a chart takes at least to keep its line and the lane of what was logged (pt; `LINE_ROOM_DP`).
+    static let lineRoom: CGFloat = minPlot + 3 + 12
     /// `alerts` = the rules behind the treatments' mute lines (nil = no lines). `sensor` = the life badge to put in the
     /// hour-label row (`sensorTop`); only `GlucoseCard` decides that (`GlucoseCard.sensorSpot`), so only it calls this
     /// (tools/check `graph-surface`).

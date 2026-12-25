@@ -96,6 +96,9 @@ object GlucoseGraph {
     /** The smallest plot that is drawn, each way (dp). */
     const val MIN_PLOT_DP = 20f
 
+    /** What a chart takes at least to keep its line and the lane of what was logged (dp). */
+    const val LINE_ROOM_DP = MIN_PLOT_DP + 3f + 12f
+
     /**
      * The chart's text (hour and value labels, the % column, treatment labels, the sensor badge) grows with the system
      * font size up to this (never smaller than its own size): at 2× it would crowd the plot out (#70).

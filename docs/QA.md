@@ -82,6 +82,8 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 ## Q3 Android widgets
 
 - [ ] Emulator: add value, graph and combined widgets (2x1, 4x2, larger); light and dark wallpapers.
+- [ ] The combined widget one row tall, at its narrowest and as wide as the screen: value and graph side by side, also with a treatment
+  logged just now; with no readings for 20 min and with an ended sensor the narrow one shows only those words, no ring.
 - [ ] They update on a new reading (synthetic source) within a minute and after `adb shell am force-stop` + reopen.
 - [ ] Release build (R8) once per round: widgets still render (proguard rules).
 - [ ] Share-with-your-clinic banner (emulator, wearer, nothing uploading): home and Settings show *Share your data with

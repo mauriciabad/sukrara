@@ -184,24 +184,41 @@ enum DefaultAlertRules {
         try checkAllSurfaces(words: .es, android: nil)
     }
 
-    /// The iPhone's rectangular Lock Screen widget is the lowest card with a graph: its line is there whatever stands in the value's
-    /// place and whatever was logged, instead of an empty strip.
-    @Test(arguments: [CGSize(width: 157, height: 72), CGSize(width: 172, height: 76)])
-    func aLowCardKeepsItsLine(_ size: CGSize) {
+    /// A card in little height (rules.json `lowCard`; the iPhone's rectangular Lock Screen widget is the lowest): its line is
+    /// there whatever was logged, instead of an empty strip, and words in the value's place never stand beside a metric's number.
+    @Test func aLowCardKeepsItsLine() throws {
+        let rule = try #require(GraphFixtures.object("layout/rules.json")["lowCard"] as? [String: Any])
+        #expect(CGFloat(Self.num(rule["beside"])) == GlucoseCard.besideChart)
+        #expect(CGFloat(Self.num(rule["minPlot"])) == GlucoseGraph.minPlot)
         let scenes = (GraphFixtures.object("layout/scenes.json")["scenes"] as? [[String: Any]] ?? []).map(Self.scene)
-        var withGraph = 0
-        for sc in scenes {
-            let lay = GlucoseCard.draw(
-                cardContext(size), size: size, readings: sc.readings, marks: sc.marks, now: now,
-                CardSurface.widgetCombined.style(
-                    GraphConfig(), sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: .en),
-                GraphPalette.of(dark: false), surface: .widgetCombined, part: .all,
-                alerts: DefaultAlertRules.alerts(sc.readings, sc.marks, now: now))
-            guard lay.first("chart") != nil else { continue }  // no reading for 3 h: the value's face alone
-            withGraph += 1
-            #expect((lay.first("chart.plot")?.box?.height ?? 0) >= GlucoseGraph.minPlot, "\(sc.id)")
+        for c in try #require(rule["cases"] as? [[String: Any]]) {
+            let size = CGSize(width: Self.num(c["w"]), height: Self.num(c["h"])), beside = c["beside"] as? Bool == true
+            let narrow = beside && size.width * 0.32 < GlucoseCard.besideChart
+            var values = 0, words = 0
+            for sc in scenes {
+                let lay = GlucoseCard.draw(
+                    cardContext(size), size: size, readings: sc.readings, marks: sc.marks, now: now,
+                    CardSurface.widgetCombined.style(
+                        GraphConfig(), sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: .en),
+                    GraphPalette.of(dark: false), surface: .widgetCombined, part: .all,
+                    alerts: DefaultAlertRules.alerts(sc.readings, sc.marks, now: now))
+                let at = Comment(rawValue: "\(c["name"] ?? "") · \(sc.id)")
+                if let chart = lay.first("chart")?.box {
+                    #expect((lay.first("chart.plot")?.box?.height ?? 0) >= GlucoseGraph.minPlot, at)
+                    #expect(beside ? chart.minX >= GlucoseCard.besideChart : chart.minX == 0, at)
+                    if beside { #expect(lay.all("slot").isEmpty, at) }
+                }
+                if lay.first("value.number") != nil {
+                    values += 1
+                    #expect(lay.first("chart") != nil, at)
+                } else if narrow {
+                    words += 1
+                    #expect(lay.first("chart") == nil && lay.all("slot").isEmpty, at)
+                }
+            }
+            let seen = Comment(rawValue: "\(c["name"] ?? ""): \(values) with a value, \(words) with words")
+            #expect(values > 10 && (words > 2 || !narrow), seen)
         }
-        #expect(withGraph > 10)
     }
 
     /// The widgets look like the PoC's (#181, contracts/graph/widgets/poc.json, the PoC's own widget cards): each case
