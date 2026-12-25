@@ -650,15 +650,18 @@ runs. *A history of its own* → *OK*. Everything but Windows' own notifications
   the package's own folder, which **Windows deletes with the app without asking**. About and Settings › General say *Microsoft Store version*.
 - **The Store never closes it for an update**: an update waits until Sukrara is closed, so Sukrara says that there is one. It asks the Store once a day. The panel:
   *Sukrara 0.2.0 is available*, **Install…** and **Later**. Its window: *Close and update* opens Sukrara's page in the Store and quits, never while an alert is up. The notice
-  for five minutes later says *Sukrara isn't monitoring your glucose*, with **Open Sukrara** and **Open the Store**; it goes once Sukrara watches again. An update that matters is
-  said by Windows too, once.
+  for five minutes later says *Sukrara isn't monitoring your glucose*, with **Open Sukrara** and **Open the Store**; it goes once Sukrara watches again.
+- **One that matters** (`UpdateFeed.Cure`; [docs/66](66-windows-distribution.md#an-update-that-matters)): Windows says *This version of Sukrara may not alert you* here too, from the same mark in the website's
+  feed, which it reads once a day for that alone. With the cure in the Store: *Sukrara 0.2.0 cures it. Update it now.* Without it yet: *Keep your phone's alerts on until the Microsoft Store has the version that
+  cures it. Sukrara will tell you*, and once it is there the first takes its place, without a sound. Each once for the version that runs. A PC whose Sukrara can't alert anyway isn't told.
 - **Start with Windows** has one switch, Windows'. Turned off in the Task Manager, only there it can be turned on again: Settings and setup say so, with *Open startup apps*.
 - **Both versions on one PC** (`OtherVersion`): one runs at a time. Opening the other asks *Use this Sukrara from now on?*: yes, and the one that ran quits, starts with Windows no more,
   and its history, settings and sign-ins come along; no, and its window opens. The first time, with the other one not running, it asks *Bring your history along?* If both start
   with Windows, the one used last watches. A `sukrara:` link is opened by whichever runs. Settings › General says that the other is installed too.
 
 **States and exits**: *An update waits* → *Install…* → *Close and update* / *Later*; put off, it is said again the next day. *With an alert up* → it waits, or *Later*. *The Store doesn't answer*,
-*doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *Off in Windows' startup apps* → *Open
+*doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *It matters* (the notification) → a click opens the
+panel, or its ×; it goes by itself once another version runs. *It matters, and the Store hasn't got it* → the same, then the notification of the row before. *Off in Windows' startup apps* → *Open
 startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *The history didn't come along* → said once; this version goes on with what it had,
 and the other still has its own. *The other is installed too* → *Installed apps…*, or leave both.
 

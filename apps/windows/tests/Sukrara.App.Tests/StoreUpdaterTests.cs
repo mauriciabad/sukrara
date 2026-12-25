@@ -38,12 +38,31 @@ public sealed class StoreUpdaterTests : IDisposable
         }
     }
 
+    /// <summary>The website: its feed, and no package for anybody.</summary>
+    sealed class FakeSite : UpdateDownloads
+    {
+        public byte[] Has { get; set; } = UpdaterFeedTests.Feed();
+        public bool Answers { get; set; } = true;
+        public int Asked { get; private set; }
+
+        public Task<byte[]> Feed(Uri feed, CancellationToken stop)
+        {
+            Asked++;
+            Assert.Equal("https://sukrara.mauri.app/appcast-windows.xml", feed.ToString());
+            return Answers ? Task.FromResult(Has) : throw new UpdateException(UpdateFailure.NoAnswer);
+        }
+
+        public Task<byte[]> Package(Uri package, long length, Action<long> got, CancellationToken stop) =>
+            throw new InvalidOperationException("the Store installs");
+    }
+
     /// <summary>A Sukrara 0.1.0 of the Store's, with what it did.</summary>
     sealed class Run
     {
         public required StoreUpdater Updater { get; init; }
         public required Updates Shown { get; init; }
         public required FakeStore Store { get; init; }
+        public required FakeSite Site { get; init; }
         public FakeCenter Center { get; } = new();
         public bool AlertIsUp { get; set; }
         /// <summary>Until it does, every wait that ends may be the one for this.</summary>
@@ -53,22 +72,47 @@ public sealed class StoreUpdaterTests : IDisposable
         public List<bool> Quits { get; } = [];
         public bool NoticeWaits => Center.Scheduled.ContainsKey(UpdateNotice.Id);
         public SemaphoreSlim Wakes { get; } = new(0);
+        public int Waits { get; set; }
 
         public async Task<UpdateStep> Settled()
         {
             await MainThread.Until(() => !Updater.Step.IsBusy);
             return Updater.Step;
         }
+
+        /// <summary>It watches and has looked for the first time.</summary>
+        public async Task Began()
+        {
+            Wakes.Release(2);
+            await MainThread.Until(() => Waits == 3);
+        }
+
+        /// <summary>It looks once more.</summary>
+        public async Task Looks()
+        {
+            var before = Waits;
+            Wakes.Release();
+            await MainThread.Until(() => Waits == before + 1);
+        }
+
+        /// <summary>What Windows said of the version that runs, the newest last: the text, and whether it was heard.</summary>
+        public IEnumerable<(string, bool)> Said => Center.Added.Where(r => r.Id == UpdateNotice.MattersId)
+            .Select(r => (r.Content.Body, r.Content.Sound != AlertSound.None));
     }
 
-    Run Started(StoreUpdate? has = null, string version = "0.1.0")
+    Run Started(StoreUpdate? has = null, string version = "0.1.0", string? cures = null)
     {
         Run run = null!;
         var store = new FakeStore { Has = has };
+        var site = new FakeSite();
+        if (cures != null) site.Has = Marked(cures);
         var updater = new StoreUpdater(new StoreWorld
         {
             Shelf = store,
             Version = Version.Parse(version),
+            Arch = "x64",
+            Windows = new Version(10, 0, 26100),
+            Downloads = site,
             Memory = memory,
             Clock = clock,
             AlertIsUp = () => run.AlertIsUp,
@@ -76,14 +120,26 @@ public sealed class StoreUpdaterTests : IDisposable
             Notice = () => run.CanAlert ? new UpdateNotice(run.Center, clock, new AlertText(AppLanguage.En)) : null,
             Quit = () => run.Quits.Add(run.NoticeWaits),
             Show = _ => { },
-            Sleep = (_, stop) => run.Wakes.WaitAsync(stop),
+            Sleep = (_, stop) =>
+            {
+                run.Waits++;
+                return run.Wakes.WaitAsync(stop);
+            },
         });
-        run = new Run { Updater = updater, Shown = new Updates(updater), Store = store };
+        run = new Run { Updater = updater, Shown = new Updates(updater), Store = store, Site = site };
         run.Shown.Start();
         return run;
     }
 
-    static readonly StoreUpdate newer = new(new Version(0, 2, 0), Matters: false);
+    /// <summary>A package 1.2.0.0 of the Store's: Sukrara 0.2.0.</summary>
+    static readonly StoreUpdate newer = new(MicrosoftStore.Ours(new PackageVersion { Major = 1, Minor = 2 }));
+
+    /// <summary>The website's feed with <paramref name="version"/> marked, and a plain one after it.</summary>
+    static byte[] Marked(string version) => UpdaterFeedTests.Feed(
+        UpdaterFeedTests.Item("0.9.0"),
+        UpdaterFeedTests.Item(version).Replace("</item>", "<sparkle:criticalUpdate/></item>", StringComparison.Ordinal));
+
+    const string Later = "Keep your phone's alerts on until the Microsoft Store has the version that cures it. Sukrara will tell you.";
 
     [Fact]
     public Task OneThatWaitsIsSaidOnceADayAndNothingElseHappens() => MainThread.Run(async () =>
@@ -195,22 +251,120 @@ public sealed class StoreUpdaterTests : IDisposable
     [Fact]
     public Task OneThatMattersIsSaidByWindowsOnce() => MainThread.Run(async () =>
     {
-        var run = Started(newer with { Version = null, Matters = true });
-        run.Wakes.Release(2);
-        await MainThread.Until(() => run.Center.Up.ContainsKey(UpdateNotice.MattersId));
-        // the Store didn't say which one it is
-        Assert.Equal("", run.Shown.Reminder!.Version);
+        var run = Started(newer, cures: "0.2.0");
+        await run.Began();
+        Assert.Equal([("Sukrara 0.2.0 cures it. Update it now.", true)], run.Said);
         run.Center.RemoveDelivered(UpdateNotice.MattersId);
         clock.Advance(FeedUpdater.Interval);
-        run.Wakes.Release();
-        await MainThread.Until(() => run.Store.Asked == 2);
-        Assert.False(run.Center.Up.ContainsKey(UpdateNotice.MattersId));
+        await run.Looks();
+        Assert.Equal((2, 2), (run.Store.Asked, run.Site.Asked));
+        Assert.Single(run.Said);
         run.Updater.Dispose();
 
-        var next = Started(version: "0.2.0");
+        var next = Started(version: "0.2.0", cures: "0.2.0");
         new UpdateNotice(next.Center, clock).Matters("0.2.0");
-        next.Wakes.Release(2);
-        await MainThread.Until(() => !next.Center.Up.ContainsKey(UpdateNotice.MattersId));
+        await next.Began();
+        Assert.False(next.Center.Up.ContainsKey(UpdateNotice.MattersId));
+        Assert.Single(next.Said);
+        next.Updater.Dispose();
+    });
+
+    /// <summary>What nobody marked is the panel's alone, and so is one marked that this version has already.</summary>
+    [Fact]
+    public Task APlainOneIsOnlyInThePanel() => MainThread.Run(async () =>
+    {
+        var run = Started(newer, cures: "0.1.0");
+        await run.Began();
+        Assert.Equal("0.2.0", run.Shown.Reminder?.Version);
+        Assert.Empty(run.Said);
+        run.Updater.Dispose();
+    });
+
+    /// <summary>The website has it days before the Store does: it is said at once, with what to do until then, and never that there is
+    /// something to update. Once the Store has it, that is said in its place, and not heard again.</summary>
+    [Fact]
+    public Task WhatTheStoreDoesntHaveYetSendsNobodyThere() => MainThread.Run(async () =>
+    {
+        // nothing there, or only the version before the one that cures it
+        var run = Started(new StoreUpdate(new Version(0, 1, 5)), cures: "0.2.0");
+        await run.Began();
+        Assert.Equal([(Later, true)], run.Said);
+        run.Store.Has = null;
+        clock.Advance(FeedUpdater.Interval);
+        await run.Looks();
+        Assert.Null(run.Shown.Reminder);
+        Assert.Single(run.Said);
+        run.Store.Has = newer;
+        clock.Advance(FeedUpdater.Interval);
+        await run.Looks();
+        Assert.Equal([(Later, true), ("Sukrara 0.2.0 cures it. Update it now.", false)], run.Said);
+        // gone again, as the Store sometimes says: nothing is taken back, nor said a third time
+        run.Store.Has = null;
+        clock.Advance(FeedUpdater.Interval);
+        await run.Looks();
+        Assert.Equal(2, run.Said.Count());
+        run.Updater.Dispose();
+    });
+
+    /// <summary>The Store's version comes without a number, or it doesn't answer at all.</summary>
+    [Fact]
+    public Task WhatTheStoreDoesntKnowIsntMadeUp() => MainThread.Run(async () =>
+    {
+        var run = Started(new StoreUpdate(null), cures: "0.2.0");
+        await run.Began();
+        Assert.Equal("", run.Shown.Reminder?.Version);
+        Assert.Equal([("A new version cures it. Update it now.", true)], run.Said);
+        run.Updater.Dispose();
+        File.Delete(memory);
+
+        var silent = Started(newer, cures: "0.2.0");
+        silent.Store.Answers = false;
+        await silent.Began();
+        Assert.Equal([(Later, true)], silent.Said);
+        silent.Updater.Dispose();
+    });
+
+    /// <summary>Once a day, whatever the person asks in between; a website that doesn't answer is asked again in an hour, and keeps
+    /// nothing of the Store's from anybody.</summary>
+    [Fact]
+    public Task TheFeedIsReadOnceADay() => MainThread.Run(async () =>
+    {
+        var run = Started(newer, cures: "0.2.0");
+        run.Site.Answers = false;
+        await run.Began();
+        Assert.Equal("0.2.0", run.Shown.Reminder?.Version);
+        Assert.Empty(run.Said);
+        run.Site.Answers = true;
+        await run.Looks();
+        Assert.Equal((1, 2), (run.Store.Asked, run.Site.Asked));
+        Assert.Single(run.Said);
+        // the person's own check asks the Store, and puts nothing off
+        clock.Advance(FeedUpdater.Interval - 60);
+        run.Updater.CheckForUpdates();
+        await run.Settled();
+        run.Updater.Close();
+        await run.Looks();
+        Assert.Equal((2, 2), (run.Store.Asked, run.Site.Asked));
+        clock.Advance(60);
+        await run.Looks();
+        Assert.Equal((2, 3), (run.Store.Asked, run.Site.Asked));
+        run.Updater.Dispose();
+    });
+
+    /// <summary>The Store had one in between: what Windows said of the version before goes, and the one that runs now says it of itself,
+    /// the same day.</summary>
+    [Fact]
+    public Task AVersionThatIsntCuredEitherSaysSo() => MainThread.Run(async () =>
+    {
+        var run = Started(new StoreUpdate(null), cures: "0.2.0");
+        await run.Began();
+        run.Updater.Dispose();
+        var next = Started(version: "0.1.5", cures: "0.2.0");
+        await next.Began();
+        await next.Looks();
+        Assert.Contains(UpdateNotice.MattersId, next.Center.Removed);
+        Assert.Equal([(Later, true)], next.Said);
+        Assert.Equal(0, next.Site.Asked);
         next.Updater.Dispose();
     });
 

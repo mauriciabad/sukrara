@@ -145,6 +145,26 @@ ordinary Windows notification, *This version of Sukrara may not alert you*, once
 it. A PC learns of it with its daily check; one with *Check for updates automatically* off doesn't. Only for that: a mark on anything else would teach people to
 pass over it.
 
+**The Microsoft Store's version reads the same mark** (`StoreUpdater`, `UpdateFeed.Cure`), once a day, whatever the person asks in between; an hour later if the website doesn't
+answer. It takes from the feed one number to compare with, the first marked version after its own: no address, no file, nothing to install. The feed has Sukrara's own versions and the Store a
+package's, one ahead, which `MicrosoftStore.Ours` takes back. **The mark can't be for one of the two alone.**
+
+*The Store's own mark isn't used.* A submission can say *Make this update mandatory*, and the app then reads
+[`StorePackageUpdate.Mandatory`](https://learn.microsoft.com/en-us/uwp/api/windows.services.store.storepackageupdate.mandatory) (2024-10-15). But two people saw it true on updates
+nobody had marked, one of them at Microsoft ([2025-01-24](https://learn.microsoft.com/en-us/answers/questions/2151181/issue-with-mandatory-package-update-status-in-micr),
+[2026-01-28](https://learn.microsoft.com/en-us/answers/questions/5745991/storecontext-getappandoptionalstorepackageupdatesa); neither has an answer), and Microsoft says that it
+[can stay on a plain one after a marked one](https://learn.microsoft.com/en-us/archive/blogs/appinstaller/developer-controlled-app-updates). *This version may not alert you* said without a reason is the last thing it should say.
+
+| The Store | What Windows says, under *This version of Sukrara may not alert you* |
+|---|---|
+| has a version that cures it, or doesn't say which one it has | *Sukrara 0.1.1 cures it. Update it now.* (*A new version cures it.*) |
+| has none, an older one, or doesn't answer | *Keep your phone's alerts on until the Microsoft Store has the version that cures it. Sukrara will tell you.* |
+| has it since the row above was said | The first row in its place, shown and not heard |
+
+**Why it is said before the Store has it** (2026-12-25): Microsoft looks at every version first, which can take days, and somebody may sleep beside this one meanwhile. Saying nothing would leave them without
+alerts and without a word although we know; sending them to the Store would leave them before a page with nothing to update. What they can do is to keep another alarm on, so it says that. Each
+of the two at most once for the version that runs, the second without a sound. After an update to one that isn't the cure either, the new one asks within minutes and says it of itself.
+
 ### Taking a release back
 
 A version that harms (it doesn't alert, it doesn't open) is taken back in this order. No PC that has it goes back by itself: only a higher
@@ -221,7 +241,7 @@ and no page says whether the board knows it, or when it looks.
    update* (not while an alert is up) opens Sukrara's page in the Store, leaves the notice for five minutes later, ends the widgets' program and quits. In the Store
    the person presses *Update* and then *Open*. The notice then has **Open Sukrara** and **Open the Store**, and goes once the new version watches.
 4. **If Windows closes it all the same**, it leaves the same notice before it goes, and Windows may open it again (`RegisterApplicationRestart`).
-5. **One that matters** ([above](#an-update-that-matters)) is a submission marked *Make this update mandatory* in Partner Center: Windows then says so once.
+5. **One that matters** is said by Windows too, from the mark in our feed ([above](#an-update-that-matters)), not from the Store's.
 
 **Left out**: installing from inside Sukrara (`RequestDownloadAndInstallStorePackageUpdatesAsync`). With `defer` it is refused while Sukrara runs, so a helper outside the
 package would have to close it, wait and open it again: other projects wrote one ([FaifoCode](https://github.com/ketvietlab/faifocode/pull/1171),

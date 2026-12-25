@@ -40,6 +40,8 @@ public sealed partial class UpdateWindow : Window
     {
         var began = DateTimeOffset.Now;
         var memory = Path.Combine(plan.Data.Paths.Root, "updates.json");
+        var version = Version.Parse(AppBuild.Version);
+        var arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         bool AlertIsUp() => model() is { } m && UpdateNotice.AlertIsUp(m);
         bool Watches() => model() is { } m && UpdateNotice.Watches(m, began);
         UpdateNotice? Notice() => UpdateNotice.For(model(), notifications());
@@ -47,7 +49,10 @@ public sealed partial class UpdateWindow : Window
             return () => new StoreUpdater(new StoreWorld
             {
                 Shelf = new MicrosoftStore(window, ToWindows.Opens),
-                Version = Version.Parse(AppBuild.Version),
+                Version = version,
+                Arch = arch,
+                Windows = Environment.OSVersion.Version,
+                Downloads = new WebDownloads(),
                 Memory = memory,
                 AlertIsUp = AlertIsUp,
                 Watches = Watches,
@@ -63,8 +68,8 @@ public sealed partial class UpdateWindow : Window
         return () => new FeedUpdater(new UpdaterWorld
         {
             Key = Convert.FromBase64String(key),
-            Version = Version.Parse(AppBuild.Version),
-            Arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
+            Version = version,
+            Arch = arch,
             Windows = Environment.OSVersion.Version,
             Downloads = new WebDownloads(),
             Place = VelopackPlace.Installed(),

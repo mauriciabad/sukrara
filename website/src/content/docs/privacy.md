@@ -163,9 +163,10 @@ Your keys and sign-ins are encrypted by Windows, so that only your Windows accou
 notification, with the glucose in it, stays in Windows' own list of notifications until it's cleared. Uninstalling Sukrara
 asks whether to delete that folder too; if you keep it, it's there when you install it again.
 
-**The Microsoft Store's version** does the same with two differences. It doesn't read that list or download anything: once a day, and when
-you choose *Check for updates…*, it asks the Microsoft Store on your PC whether there is an update, which Microsoft answers under its own
-privacy statement. And it keeps everything in its own folder,
+**The Microsoft Store's version** does the same with two differences. It downloads nothing: once a day, and when you choose *Check for updates…*,
+it asks the Microsoft Store on your PC whether there is an update, which Microsoft answers under its own privacy statement. From this website it
+reads the same list once a day, and you can't turn that off: only to see whether your version may fail to alert you, so that it can tell you. This
+website sees your IP address; nothing else is sent. And it keeps everything in its own folder,
 `%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, which Windows deletes when you uninstall it, without asking. If you used the
 other version on that PC, it can copy that one's readings, settings and sign-ins, once you say yes.
 

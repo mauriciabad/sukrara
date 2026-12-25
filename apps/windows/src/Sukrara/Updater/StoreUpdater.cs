@@ -8,9 +8,7 @@ namespace Sukrara.Desktop;
 
 /// <summary>A newer Sukrara in the Microsoft Store.</summary>
 /// <param name="Version">null = the Store says that there is one, not which.</param>
-/// <param name="Matters">Marked as mandatory in the submission: it cures something that keeps the ones before from alerting (the
-/// feed's mark in the website's version, <see cref="FeedItem.Matters"/>).</param>
-sealed record StoreUpdate(Version? Version, bool Matters);
+sealed record StoreUpdate(Version? Version);
 
 /// <summary>What this PC's Microsoft Store says of Sukrara (<see cref="MicrosoftStore"/>; tests have their own).</summary>
 interface StoreShelf
@@ -29,6 +27,11 @@ sealed record StoreWorld
     public required StoreShelf Shelf { get; init; }
     /// <summary>The version that runs.</summary>
     public required Version Version { get; init; }
+    /// <summary>The package's kind of processor, and the PC's Windows.</summary>
+    public required string Arch { get; init; }
+    public required Version Windows { get; init; }
+    /// <summary>For the website's feed, and nothing else (<see cref="UpdateFeed.Cure"/>).</summary>
+    public required UpdateDownloads Downloads { get; init; }
     public required string Memory { get; init; }
     public required Func<bool> AlertIsUp { get; init; }
     public required Func<bool> Watches { get; init; }
@@ -43,14 +46,18 @@ sealed record StoreWorld
 /// <summary>The updates of the Microsoft Store's version (docs/66, "An update by the Store"). Its manifest has the Store wait for as
 /// long as Sukrara runs, which is always, so somebody has to say that one waits and close Sukrara for it: this asks the Store once a
 /// day, the panel shows it, and <i>Close and update</i> leaves the notice with Windows, opens Sukrara's page in the Store and quits.
-/// The Store downloads, checks and installs; nothing here does. Used on the UI thread.</summary>
+/// The Store downloads, checks and installs; nothing here does. Used on the UI thread.
+/// <para>That one matters the Store can't say (<see cref="MicrosoftStore"/>), so once a day it reads the mark in the website's
+/// feed.</para></summary>
 sealed class StoreUpdater : UpdaterEngine, UpdateSession, IDisposable
 {
     static readonly Log log = new("update");
 
     readonly StoreWorld world;
-    /// <summary><see cref="UpdateMemory.Told"/> is the version that ran when Windows said that an update matters.</summary>
     UpdateMemory memory;
+    /// <summary>What the Store said last in this run, once it <see cref="answered"/>; null = nothing newer.</summary>
+    StoreUpdate? has;
+    bool answered;
     Updates? updates;
     MainTask? work, schedule, settling;
 
@@ -139,6 +146,7 @@ sealed class StoreUpdater : UpdaterEngine, UpdateSession, IDisposable
     {
         var update = await world.Shelf.Newest(stop);
         stop.ThrowIfCancellationRequested();
+        (has, answered) = (update, true);
         Remember(memory with { LastCheck = world.Clock.Now });
         return update;
     }
@@ -151,10 +159,10 @@ sealed class StoreUpdater : UpdaterEngine, UpdateSession, IDisposable
         do await world.Sleep(FeedUpdater.Look, stop);
         while (!world.Watches());
         world.Notice()?.Take();
-        // the version Windows warned of has gone, however that happened
+        // the version Windows warned of has gone, however that happened; whether this one is cured is asked soon
         if (memory.Told is not { } told || told == world.Version.ToString()) return;
         world.Notice()?.Cured();
-        Remember(memory with { Told = null });
+        Remember(memory with { Told = null, Awaited = false, LastCheck = null });
     }
 
     async Task Schedule(CancellationToken stop)
@@ -163,7 +171,8 @@ sealed class StoreUpdater : UpdaterEngine, UpdateSession, IDisposable
         while (true)
         {
             // a window with something in it comes first
-            if (IsDue && Step is UpdateStep.Idle)
+            if (Step is UpdateStep.Idle
+                && (FeedUpdater.IsDue(memory.LastCheck, world.Clock) || FeedUpdater.IsDue(memory.LastFeed, world.Clock)))
             {
                 Work(Step, CheckQuietly);
                 await work!.Done;
@@ -172,29 +181,44 @@ sealed class StoreUpdater : UpdaterEngine, UpdateSession, IDisposable
         }
     }
 
-    bool IsDue => memory.LastCheck is not { } last
-        || world.Clock.Now.TimeIntervalSince(last) is < 0 or >= FeedUpdater.Interval;
-
+    /// <summary>Each answers in its own time: one that doesn't is asked again in an hour, and keeps nothing from the other.</summary>
     async Task CheckQuietly(CancellationToken stop)
     {
-        StoreUpdate? update;
-        try { update = await Ask(stop); }
-        catch (UpdateException e)
+        if (!answered || FeedUpdater.IsDue(memory.LastCheck, world.Clock)) await Quietly(async () =>
         {
-            log.Info(e.Message);
-            return;
-        }
-        if (update == null)
+            if (await Ask(stop) is { } update) updates?.Found(update.Version?.ToString() ?? "", ready: false);
+            else updates?.Attended();
+        });
+        if (FeedUpdater.IsDue(memory.LastFeed, world.Clock)) await Quietly(async () =>
         {
-            updates?.Attended();
-            return;
-        }
-        updates?.Found(update.Version?.ToString() ?? "", ready: false);
-        // the panel may stay closed for weeks, and the version that runs may not alert
+            var feed = await world.Downloads.Feed(UpdateFeed.Address, stop);
+            stop.ThrowIfCancellationRequested();
+            var cure = UpdateFeed.Cure(feed, world.Version, world.Arch, world.Windows);
+            Remember(memory with { LastFeed = world.Clock.Now, Cure = cure?.ToString() });
+        });
+        Warn();
+    }
+
+    static async Task Quietly(Func<Task> ask)
+    {
+        try { await ask(); }
+        catch (UpdateException e) { log.Info(e.Message); }
+    }
+
+    /// <summary>The version that runs may not alert, and the panel may stay closed for weeks: Windows says so, once for each version
+    /// that runs. While the Store isn't known to have the one that cures it, what it says is what to do until then; once it has,
+    /// that takes its place without a sound.</summary>
+    void Warn()
+    {
+        if (!Version.TryParse(memory.Cure, out var cure) || cure <= world.Version) return;
+        // one it doesn't name is taken for it: the version that comes with it asks for itself
+        var there = has is { } update && (update.Version is not { } version || version >= cure);
         var current = world.Version.ToString();
-        if (!update.Matters || memory.Told == current || world.Notice() is not { } notice) return;
-        notice.Matters(update.Version?.ToString());
-        Remember(memory with { Told = current });
+        var told = memory.Told == current;
+        if (told && !(there && memory.Awaited) || world.Notice() is not { } notice) return;
+        if (there) notice.Matters(has!.Version?.ToString(), again: told);
+        else notice.MattersLater();
+        Remember(memory with { Told = current, Awaited = !there });
     }
 
     // MARK: told

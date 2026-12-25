@@ -256,6 +256,9 @@ sealed record AlertText(AppLanguage Language)
     public string UpdateMattersBody(string? version) => version is null
         ? Say("A new version cures it. Update it now.", "Una nueva versión lo corrige. Actualízala ahora.")
         : Say($"Sukrara {version} cures it. Update it now.", $"Sukrara {version} lo corrige. Actualízala ahora.");
+    public string UpdateMattersLaterBody => Say(
+        "Keep your phone's alerts on until the Microsoft Store has the version that cures it. Sukrara will tell you.",
+        "Deja activadas las alertas de tu móvil hasta que Microsoft Store tenga la versión que lo corrige. Sukrara te avisará.");
 
     // an update that doesn't watch (`UpdateNotice`, Windows only)
     public string UpdateNoticeTitle =>

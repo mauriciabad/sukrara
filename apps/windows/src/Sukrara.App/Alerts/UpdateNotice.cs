@@ -57,12 +57,15 @@ sealed class UpdateNotice(NotificationPosting center, TimeSource clock, AlertTex
     /// <summary>There is a version that cures something that keeps this one from alerting: an ordinary notification, once. A click
     /// opens the panel, where the update waits.</summary>
     /// <param name="version">null = not known which.</param>
-    public void Matters(string? version) => center.Add(
-        new NotificationRequest(
-            MattersId, new(text.UpdateMattersTitle, text.UpdateMattersBody(version), InterruptionLevel.Active)
-            {
-                Sound = AlertSound.System,
-            }),
+    /// <param name="again">After <see cref="MattersLater"/>, in its place: shown, and not heard a second time.</param>
+    public void Matters(string? version, bool again = false) =>
+        Matters(text.UpdateMattersBody(version), again ? AlertSound.None : AlertSound.System);
+
+    /// <summary>The same while the Microsoft Store may not have that version yet: what to do until then.</summary>
+    public void MattersLater() => Matters(text.UpdateMattersLaterBody, AlertSound.System);
+
+    void Matters(string body, AlertSound sound) => center.Add(
+        new NotificationRequest(MattersId, new(text.UpdateMattersTitle, body, InterruptionLevel.Active) { Sound = sound }),
         error => { if (error != null) log.Error($"that an update matters isn't shown: {error}"); });
 
     /// <summary>The version that runs is the one <see cref="Matters"/> spoke of, however it got here.</summary>
