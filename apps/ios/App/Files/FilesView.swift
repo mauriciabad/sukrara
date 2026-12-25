@@ -71,6 +71,8 @@ struct FilesView: View {
                             }
                             // not `.destructive`: the list would take the row away before the question is answered
                             .swipeActions { Button("Delete", systemImage: "trash") { goes = one }.tint(.red) }
+                            // on its row: the question points at what it is about
+                            .deletesImport(Binding(get: { goes?.id == one.id ? goes : nil }, set: { goes = $0 }))
                         }
                     }
                 }
@@ -84,7 +86,6 @@ struct FilesView: View {
         .fileImporter(isPresented: $isPicking, allowedContentTypes: types) { result in
             if case .success(let url) = result { model.open(file: url) }
         }
-        .deletesImport($goes)
         .problemAlert($problem)
     }
 
@@ -136,11 +137,11 @@ private struct ImportedView: View {
             ImportLeftOut(one: one)
             Section {
                 Button("Delete Import", role: .destructive) { goes = one }
+                    .deletesImport($goes) { dismiss() }
             }
         }
         .navigationTitle(FileWords.title(one.source))
         .navigationBarTitleDisplayMode(.inline)
-        .deletesImport($goes) { dismiss() }
     }
 }
 

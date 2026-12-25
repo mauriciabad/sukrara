@@ -231,6 +231,22 @@ struct SettingsFileTests {
         #expect(world.logic.alerts.settings[.low].threshold == 60)
     }
 
+    /// And Ana's next very low rings after such a file as before it; it is silent only after the one that said so.
+    @Test(arguments: [false, true]) func theNextVeryLowRings(allOff: Bool) async throws {
+        let model = try await app(follows: true)
+        let change = { (new: inout OwnSettings) in
+            if allOff { new.alerts.on = false } else { new.alerts[.veryLow].on = false }
+        }
+        let found = try await opened(try file(change), model)
+        #expect((model.quieter(with: found.settings).asked != nil) == allOff)
+        await model.shownFile?.takeSettings()
+        let now = Int(world.clock.now.timeIntervalSince1970)
+        let low =
+            #"{"v":\#(Wire.version),"type":"alert","id":"a","k":"very_low","state":"fire","at":\#(now),"t":\#(now),"sgv":50,"th":55}"#
+        await world.tell([.wearerAlert(try AlertPayload.decode(low))])
+        #expect(world.notifier.rang == (allOff ? [] : ["very_low"]))
+    }
+
     /// What an iPhone has no page for could never be seen there, nor turned back: no file changes it.
     @Test func whatHasNoPageHereStays() async throws {
         let model = try await app()
