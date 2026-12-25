@@ -111,8 +111,9 @@ public sealed record SideSnoozes
         }
     }
 
-    /// <summary>Without what a restored snapshot can't be trusted with: Mutes already over, Mutes longer than the
-    /// longest a Mute accepts (clamped), relax intervals outside the schema.</summary>
+    /// <summary>Without what a restored snapshot can't be trusted with: Mutes longer than the longest a Mute accepts
+    /// (clamped), relax intervals outside the schema. A Mute that ended meanwhile keeps its end until the next look: what it
+    /// held back is due (#406).</summary>
     internal SideSnoozes Sanitize(DateTimeOffset t)
     {
         var longest = t.Adding(SettingsSpec.ActionMute.Max * 60);
@@ -120,7 +121,7 @@ public sealed record SideSnoozes
         foreach (var (side, was) in bySide)
         {
             var sn = was;
-            if (sn.Until is { } u) sn = sn with { Until = u <= t ? null : u < longest ? u : longest };
+            if (sn.Until is { } u) sn = sn with { Until = u < longest ? u : longest };
             if (sn.RelaxMin != 0) sn = sn with { RelaxMin = (int)SettingsSpec.ActionRelax.Coerce(sn.RelaxMin) };
             if (sn.BackSince > t) sn = sn with { BackSince = null };
             now = now.Put(side, sn);

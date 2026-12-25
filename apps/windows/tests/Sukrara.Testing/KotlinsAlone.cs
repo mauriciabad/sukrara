@@ -11,10 +11,10 @@ namespace Sukrara.Testing;
 /// each time.</para></summary>
 public static class KotlinsAlone
 {
-    /// <summary>How many timelines the C# engine runs: the 308 of the day it stopped, and 9 later ones that asked nothing new
+    /// <summary>How many timelines the C# engine runs: the 308 of the day it stopped, 9 later ones that asked nothing new
     /// of it (#385: the night's hours by day, by night and after a journey, a clock ahead; #382: a high from before the clock
-    /// was set back).</summary>
-    public const int Runs = 317;
+    /// was set back), and the 21 of a start after a while (#406, absence.txt), which it has learned.</summary>
+    public const int Runs = 338;
 
     public static readonly IReadOnlySet<string> Timelines = new HashSet<string>
     {

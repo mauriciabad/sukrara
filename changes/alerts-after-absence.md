@@ -3,6 +3,7 @@ apps: [android, mac]
 kind: fix
 features: [alerts.mute, alerts.kinds]
 not-iphone: it does the same; nobody has had it without
+not-windows: it does the same; nobody has had it without
 not-garmin: a mute set on the watch is the phone's, whose rules these are
 ---
 - **Alerts are right when Sukrara starts again after a while**, for example after an update or a restart. If *Mute all*, or a mute of
