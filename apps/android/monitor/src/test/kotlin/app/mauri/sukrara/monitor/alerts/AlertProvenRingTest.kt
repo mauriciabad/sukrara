@@ -737,6 +737,39 @@ class AlertProvenRingTest {
             assertEquals("told once", said, rig.said.size)
         }
 
+    /** On a computer a ring counts as heard while it waits behind another's sound, and then the speakers go. */
+    @Test fun `a ring that lost its turn is due again, unless it was answered`() =
+        runTest {
+            fun lows() = rig.presenter.posts.count { it.kind == AlertKind.LOW && !it.silent }
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.wearerState(rig.reading(60)))
+            val low = phone.due.single()
+            later(1)
+            runtime.tick()
+            assertEquals("heard", 1, lows())
+            runtime.lostTurn(low, "the speakers went")
+            assertTrue("a minute away at most", rig.alarm.at!! <= rig.clock.now().epochSecond + 60)
+            later(1)
+            runtime.tick()
+            assertEquals(2, lows())
+            runtime.process(AlertInput.Mute(AlertKind.LOW, 30))
+            runtime.lostTurn(low, "the speakers went")
+            later(1)
+            runtime.tick()
+            assertEquals("answered", 2, lows())
+        }
+
+    @Test fun `a pump alarm that lost its turn is due again`() =
+        runTest {
+            val runtime = bothUnheard()
+            val blocked = DueRing(PumpAlertKind.BLOCKED.wire, AlertKind.NO_DATA, alarm = false)
+            runtime.heardLate(blocked, "rang late")
+            runtime.lostTurn(blocked, "the speakers went")
+            later(1)
+            runtime.tick()
+            assertEquals(2, pumpRings())
+        }
+
     /** Each status comes in its last moments of being fresh, so a try a minute later always finds it old. */
     @Test fun `a pump alarm that nobody heard rings as fresh data arrives, however short it stays fresh`() =
         runTest {

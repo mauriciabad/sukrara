@@ -10,6 +10,8 @@ import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -19,6 +21,7 @@ import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.R
+import java.time.Instant
 import java.util.Locale
 
 /**
@@ -63,6 +66,34 @@ enum class NoDataWhy(
 
     /** A follower: their phone is heard and MiniMed (its notification or CareLink) brings nothing. */
     WearerMiniMed("alert_context_wearer_mini_med"),
+    ;
+
+    companion object {
+        /**
+         * A follower's no data, by which side is quiet (#265, contracts/sources/status.json): their phone isn't heard, or it
+         * is and its source brings nothing (LibreView's maintenance as such); null while following hasn't started or the
+         * source says it is fine (the readings aren't reaching this phone: no side to name).
+         */
+        fun of(
+            link: LinkState,
+            now: Instant,
+        ): NoDataWhy? {
+            if (!link.active) return null
+            if (!link.connected(now)) return WearerPhone
+            val source = link.source?.takeUnless { it.fine } ?: return null
+            if (source.st == "maintenance") return Maintenance
+            return when (source.kind) {
+                SourceKind.Sensor -> WearerSensor
+                SourceKind.PhoneApp -> WearerPhoneApp
+                SourceKind.Nightscout -> WearerNightscout
+                SourceKind.LibreLinkUp -> WearerLibreLinkUp
+                SourceKind.DexcomApp -> WearerDexcomApp
+                SourceKind.DexcomShare -> WearerDexcomShare
+                SourceKind.MiniMed -> WearerMiniMed
+                else -> WearerPhone
+            }
+        }
+    }
 }
 
 /**
