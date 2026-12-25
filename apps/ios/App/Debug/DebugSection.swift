@@ -46,7 +46,9 @@
         static let asked: DebugStage? = {
             let arguments = UserDefaults.standard
             let example = arguments.string(forKey: "example") != nil
-            guard example || ["scene", "page"].contains(where: { arguments.string(forKey: $0) != nil }) else { return nil }
+            guard example || ["scene", "page"].contains(where: { arguments.string(forKey: $0) != nil }) else {
+                return nil
+            }
             return DebugStage(.atLaunch, throughHub: example)
         }()
 

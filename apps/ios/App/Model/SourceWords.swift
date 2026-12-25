@@ -78,7 +78,8 @@ nonisolated extension Words {
         case (.terms, _):
             String(localized: "Open the LibreLinkUp app, sign in and accept them. Sukrara never does it for you.")
         case (.notShared, _):
-            String(localized: "In the Libre app: Menu › Connected apps › LibreLinkUp, invite the email of this account.")
+            String(
+                localized: "In the Libre app: Menu › Connected apps › LibreLinkUp, invite the email of this account.")
         case (.personGone, _): String(localized: "Choose whose glucose to read now.")
         case (.stopped, _): String(localized: "They changed it. An update of Sukrara may bring it back.")
         case (.locked, _): String(localized: "Sukrara tries again by itself once the iPhone is unlocked.")

@@ -25,7 +25,8 @@ import Testing
         }
         let now = Int64(Date.now.timeIntervalSince1970)
         let caps = PumpCaps(
-            liveRate: true, separatesAutoBoluses: true, sendsIob: true, sendsMinus: true, sendsMax: true, liveBolus: true)
+            liveRate: true, separatesAutoBoluses: true, sendsIob: true, sendsMinus: true, sendsMax: true,
+            liveBolus: true)
         let info = PumpSourceInfo(
             id: "minimed", model: nil, algorithm: .unknown, caps: caps, rank: .pump, everyS: 300, delayS: 0)
         func alarm(_ kind: AlarmKind) -> PumpUpdate {

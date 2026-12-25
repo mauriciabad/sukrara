@@ -34,7 +34,9 @@ struct SourcePlaces {
     /// and secrets of its own, so nothing made up ever meets a real person's.
     static var atLaunch: SourcePlaces {
         #if DEBUG
-            if let host = UserDefaults.standard.string(forKey: "fakeServers"), let fake = fake(host: host) { return fake }
+            if let host = UserDefaults.standard.string(forKey: "fakeServers"), let fake = fake(host: host) {
+                return fake
+            }
         #endif
         return real
     }

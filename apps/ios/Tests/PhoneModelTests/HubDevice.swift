@@ -26,7 +26,8 @@ final class HubDevice: ScenarioDevice {
     private let clock: FakeClock
     private var monotonic: TimeInterval?
     private var started: TimeInterval?
-    private let home = URL.temporaryDirectory.appending(path: "timeline-" + UUID().uuidString, directoryHint: .isDirectory)
+    private let home = URL.temporaryDirectory.appending(
+        path: "timeline-" + UUID().uuidString, directoryHint: .isDirectory)
     private var desk = HandDesk()
     private var wake = HandWake()
     private let shade = NotificationShade()
@@ -245,7 +246,9 @@ final class HubDevice: ScenarioDevice {
         logic = nil
         _ = await open()
         post.opening = false
-        for f in swiped where logic?.alerts.dismissed.contains(f.kind.group) == true { post.saw.append(.resumed(f.kind, id: f.id)) }
+        for f in swiped where logic?.alerts.dismissed.contains(f.kind.group) == true {
+            post.saw.append(.resumed(f.kind, id: f.id))
+        }
     }
 
     func nextCheck(after now: Date) -> Date? {
@@ -297,7 +300,9 @@ final class HubDevice: ScenarioDevice {
                 changed.append(entries[i])
             }
         }
-        let new = left.map { Treatment(k: $0.0, a: 5, t: $0.1, u: Int64(clock.now.timeIntervalSince1970 * 1000), o: .phone) }
+        let new = left.map {
+            Treatment(k: $0.0, a: 5, t: $0.1, u: Int64(clock.now.timeIntervalSince1970 * 1000), o: .phone)
+        }
         entries += new
         if role == .wearer {
             if case .failure(let why) = await logic.log(changed + new) { post.wrong("not logged: \(why)") }
@@ -331,7 +336,8 @@ final class HubDevice: ScenarioDevice {
         let out = post.saw.map { s -> ScenarioSaw in
             // shown without sound: a ring her Alert sources quiet, or the episode's alert there again
             guard case .shown(let kind, let id, let treated) = s, quiet.ring(kind) == .silent,
-                let e = logic.alerts.engine.snapshot.episodes.first(where: { $0.shown?.id == id }), e.firedAt == e.shown?.at
+                let e = logic.alerts.engine.snapshot.episodes.first(where: { $0.shown?.id == id }),
+                e.firedAt == e.shown?.at
             else { return s }
             return .rang(kind, id: id, treated: treated, escalated: false, how: .silent)
         }
