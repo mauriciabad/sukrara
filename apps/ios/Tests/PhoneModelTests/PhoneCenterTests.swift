@@ -107,9 +107,10 @@ private final class KeptState: AlertStateStoring {
         func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {}
     }
 
-    init(_ settings: AlertSettings = AlertSettings()) async {
+    init(_ settings: AlertSettings = AlertSettings(), mostAlarms: Int = 100) async {
         self.settings = settings
         ios = MadeUpIOS(clock)
+        ios.mostAlarms = mostAlarms
         await launch()
     }
 
@@ -214,7 +215,7 @@ private final class KeptState: AlertStateStoring {
         #expect(p.shown == ["Very low"])
     }
 
-    /// A reading a minute for half an hour at 50, every alarm stopped by hand: one ring each five minutes.
+    /// A reading a minute for half an hour at 50, every alarm stopped by hand: a ring each five minutes, from 0 to 30.
     @Test func aLongLowRingsAtItsRepeatsAndNoMore() async {
         let p = await Pocket()
         for _ in 0..<30 {
@@ -223,7 +224,7 @@ private final class KeptState: AlertStateStoring {
             await p.stopAlarm()
             p.sleep(45)
         }
-        #expect(p.ios.sounded.count == 6)
+        #expect(p.ios.sounded.count == 7, "\(p.ios.sounded)")
     }
 
     /// Nobody stops the first alarm: it rings on, and never a second beside it.
@@ -272,7 +273,8 @@ private final class KeptState: AlertStateStoring {
         #expect(p.shown == ["No data"])
         await p.read(112)
         #expect(p.ios.ringing.isEmpty && p.shown.isEmpty)
-        #expect(p.ios.toCome.values.map(\.at).min() == p.clock.now.addingTimeInterval(20 * 60))
+        // silent again within the hour, it is the same alert (SPEC §1): its repeat, an hour after the ring
+        #expect(p.ios.toCome.values.map { $0.at.timeIntervalSince(p.clock.now) }.min() == 80 * 60 - 25 * 60 - 30)
     }
 
     @Test func aRestartBeforeTheRingPlansNothingTwice() async {
@@ -327,8 +329,7 @@ private final class KeptState: AlertStateStoring {
 
     /// Room for three alarms only: the rest of the night rings by notification.
     @Test func tooManyAlarms() async {
-        let p = await Pocket(likeAnAlarm)
-        p.ios.mostAlarms = 3
+        let p = await Pocket(likeAnAlarm, mostAlarms: 3)
         await p.read(110)
         p.sleep(4 * 3600 + 1260)
         #expect(p.ios.sounded.count == 5)

@@ -137,7 +137,10 @@ final class PhoneCenter: NotificationPosting {
             }
             save()
             // it is on the screen with its sound still going
-            if clock.now.timeIntervalSince(planned.at) < Self.sounding { return nil }
+            if clock.now.timeIntervalSince(planned.at) < Self.sounding {
+                system.removeDelivered([place])
+                return nil
+            }
             let error = await system.add(Self.silent(request))
             if error == nil { takeAwayShown(place) }
             return error
@@ -253,7 +256,7 @@ final class PhoneCenter: NotificationPosting {
         let alarms = system.alarmsAllowed ? system.alarms() ?? [:] : [:]
         let wanted = Set(notes.map(\.id))
         var roomMade = false
-        var lastAlarm = book.alarm.flatMap { alarms[$0.id] == true ? $0.at : nil }
+        var lastAlarm = book.alarm.flatMap { alarms[$0.id] != nil ? $0.at : nil }
         func leave() {
             for (id, p) in book.planned where !wanted.contains(id) && p.at > clock.now {
                 system.removeWaiting([id])

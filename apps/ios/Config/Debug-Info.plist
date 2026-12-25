@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
-<!-- Copyright (C) 2026 Maurici Abad -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- debug builds only: the made-up servers on this computer (tools/) speak plain http. A release build has no exception -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.mauri.sukrara.look</string>
+	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>The alerts you set to ring like an alarm sound in silent mode and Focus too.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Your sensor sends its readings over Bluetooth, also while Sukrara is closed.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>fetch</string>
+	</array>
 </dict>
 </plist>
