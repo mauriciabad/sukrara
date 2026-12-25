@@ -1,15 +1,8 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ %@ or more" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ o más"
-          }
-        }
-      }
+    "%@" : {
+      "shouldTranslate" : false
     },
     "%@ ago" : {
       "localizations" : {
@@ -37,6 +30,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ no ha dado acceso a este móvil"
+          }
+        }
+      }
+    },
+    "%@ doesn't let this phone add treatments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no deja que este móvil añada tratamientos"
           }
         }
       }
@@ -181,16 +184,6 @@
         }
       }
     },
-    "A phone that already reads it" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un móvil que ya la lee"
-          }
-        }
-      }
-    },
     "About" : {
       "localizations" : {
         "es" : {
@@ -247,6 +240,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alarmas"
+          }
+        }
+      }
+    },
+    "Alarms are off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alarmas están desactivadas"
           }
         }
       }
@@ -341,6 +344,16 @@
         }
       }
     },
+    "Alerts can reach you now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya te pueden llegar las alertas"
+          }
+        }
+      }
+    },
     "Alerts may not ring" : {
       "localizations" : {
         "es" : {
@@ -361,6 +374,16 @@
         }
       }
     },
+    "Allow this iPhone on your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da acceso a este iPhone en tu otro móvil"
+          }
+        }
+      }
+    },
     "Also Ring in Silent Mode" : {
       "localizations" : {
         "es" : {
@@ -371,12 +394,12 @@
         }
       }
     },
-    "An alert can be missed like this. iPhone asks just once: turn it on in Settings." : {
+    "An alert can be missed like this. iPhone asks just once: turn them on in Settings." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Así puedes perderte una alerta. El iPhone pregunta una sola vez: actívalo en Ajustes."
+            "value" : "Así puedes perderte una alerta. El iPhone pregunta una sola vez: actívalos en Ajustes."
           }
         }
       }
@@ -441,12 +464,12 @@
         }
       }
     },
-    "Ask them to open Settings › Sharing in their Sukrara and send you an invite. Opening its link on this phone brings you here by itself." : {
+    "Ask them to open Settings › Sharing in their Sukrara and send you an invite." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pídele que abra Ajustes › Compartir en su Sukrara y te envíe una invitación. Al abrir su enlace en este móvil llegas aquí directamente."
+            "value" : "Pídele que abra Ajustes › Compartir en su Sukrara y te envíe una invitación."
           }
         }
       }
@@ -487,6 +510,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El Bluetooth está desactivado"
+          }
+        }
+      }
+    },
+    "Bluetooth is off for Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Bluetooth de Sukrara está desactivado"
           }
         }
       }
@@ -541,6 +574,16 @@
         }
       }
     },
+    "Carbs, grams" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidratos, gramos"
+          }
+        }
+      }
+    },
     "Change Time" : {
       "localizations" : {
         "es" : {
@@ -557,6 +600,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cámbialo cuando quieras en Ajustes › Alertas."
+          }
+        }
+      }
+    },
+    "Changing %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el cambio de %@"
           }
         }
       }
@@ -587,6 +640,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir una imagen del código"
+          }
+        }
+      }
+    },
+    "Choose a picture that shows the whole code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una imagen en la que se vea el código entero."
           }
         }
       }
@@ -641,12 +704,32 @@
         }
       }
     },
-    "Continue Without Them" : {
+    "Continue Anyway" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuar sin ellas"
+            "value" : "Continuar igualmente"
+          }
+        }
+      }
+    },
+    "Copy it first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cópialo antes"
+          }
+        }
+      }
+    },
+    "Create a new invite there to see your glucose here. Sukrara doesn't alert you until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea allí una invitación nueva para ver aquí tu glucosa. Hasta entonces Sukrara no te avisa."
           }
         }
       }
@@ -671,6 +754,16 @@
         }
       }
     },
+    "Deleting %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la eliminación de %@"
+          }
+        }
+      }
+    },
     "Dexcom Share" : {
       "localizations" : {
         "es" : {
@@ -687,6 +780,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se repite"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -811,6 +914,26 @@
         }
       }
     },
+    "Follow your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir tu otro móvil"
+          }
+        }
+      }
+    },
+    "Follow your other phone?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Seguir tu otro móvil?"
+          }
+        }
+      }
+    },
     "Followers and devices" : {
       "localizations" : {
         "es" : {
@@ -861,6 +984,16 @@
         }
       }
     },
+    "From %@ to %@ %@. It is still %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %1$@ a %2$@ %3$@. Sigue siendo %4$@."
+          }
+        }
+      }
+    },
     "From an insulin pump" : {
       "localizations" : {
         "es" : {
@@ -877,6 +1010,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De tu sensor, o de una cuenta que la tiene"
+          }
+        }
+      }
+    },
+    "Glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa"
+          }
+        }
+      }
+    },
+    "Glucose and alerts stop here. To follow again you need a new invite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa y las alertas dejan de llegar aquí. Para volver a seguir necesitas otra invitación."
           }
         }
       }
@@ -1011,16 +1164,6 @@
         }
       }
     },
-    "In %@. Nothing is saved until you confirm." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En %@. No se guarda nada hasta que confirmes."
-          }
-        }
-      }
-    },
     "In silent mode and Focus too" : {
       "localizations" : {
         "es" : {
@@ -1081,12 +1224,32 @@
         }
       }
     },
+    "It comes from Nightscout: change it there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene de Nightscout: cámbialo allí"
+          }
+        }
+      }
+    },
     "It comes from another version of Sukrara. Update both apps." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viene de otra versión de Sukrara. Actualiza las dos apps."
+          }
+        }
+      }
+    },
+    "It comes from the pump" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene de la bomba"
           }
         }
       }
@@ -1107,6 +1270,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No es una invitación para seguir a alguien en Sukrara."
+          }
+        }
+      }
+    },
+    "It may be off, offline or out of battery." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que esté apagado, sin conexión o sin batería."
           }
         }
       }
@@ -1191,7 +1364,7 @@
         }
       }
     },
-    "Last heard" : {
+    "Last Heard" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1271,6 +1444,16 @@
         }
       }
     },
+    "LibreView maintenance" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenimiento de LibreView"
+          }
+        }
+      }
+    },
     "Live Activity" : {
       "localizations" : {
         "es" : {
@@ -1291,12 +1474,32 @@
         }
       }
     },
+    "Log %lld grams of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar %lld gramos de hidratos"
+          }
+        }
+      }
+    },
     "Long-Acting" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lenta"
+          }
+        }
+      }
+    },
+    "Long-acting insulin, units" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina lenta, unidades"
           }
         }
       }
@@ -1357,6 +1560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Silenciar alertas"
+          }
+        }
+      }
+    },
+    "Mute for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar durante %@"
           }
         }
       }
@@ -1467,6 +1680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No"
+          }
+        }
+      }
+    },
+    "No QR Code Found" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado ningún código QR"
           }
         }
       }
@@ -1641,12 +1864,12 @@
         }
       }
     },
-    "Not now" : {
+    "Not in this version yet" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ahora no"
+            "value" : "Aún no está en esta versión"
           }
         }
       }
@@ -1671,12 +1894,32 @@
         }
       }
     },
+    "Nothing is saved until you confirm." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guarda nada hasta que confirmes."
+          }
+        }
+      }
+    },
     "Nothing logged" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada registrado"
+          }
+        }
+      }
+    },
+    "Nothing rings in silent mode now. iPhone asks just once: turn them on in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora nada suena en modo silencio. El iPhone pregunta una sola vez: actívalas en Ajustes."
           }
         }
       }
@@ -1697,6 +1940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notificaciones"
+          }
+        }
+      }
+    },
+    "Notifications and alarms are off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notificaciones y las alarmas están desactivadas"
           }
         }
       }
@@ -1797,6 +2050,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivadas: nada suena en modo silencio"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        }
+      }
+    },
+    "On the phone that has your glucose, open Settings › Sharing in Sukrara and create an invite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el móvil que tiene tu glucosa, abre Ajustes › Compartir en Sukrara y crea una invitación."
           }
         }
       }
@@ -1911,22 +2184,22 @@
         }
       }
     },
-    "Paste the Link" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pegar el enlace"
-          }
-        }
-      }
-    },
     "Rapid" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rápida"
+          }
+        }
+      }
+    },
+    "Rapid insulin, units" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina rápida, unidades"
           }
         }
       }
@@ -1947,6 +2220,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las lecturas vuelven solas cuando haya conexión."
+          }
+        }
+      }
+    },
+    "Readings come back by themselves when it is over." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas vuelven solas cuando termine."
           }
         }
       }
@@ -2071,12 +2354,32 @@
         }
       }
     },
+    "Scan New Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear sensor nuevo"
+          }
+        }
+      }
+    },
     "Scan Their QR Code" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escanear su código QR"
+          }
+        }
+      }
+    },
+    "Scan the QR Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear el código QR"
           }
         }
       }
@@ -2111,22 +2414,22 @@
         }
       }
     },
-    "Sensor Details" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalles del sensor"
-          }
-        }
-      }
-    },
     "Sent only to LibreView, and kept on this phone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo se envían a LibreView, y se guardan en este móvil."
+          }
+        }
+      }
+    },
+    "Set Change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de equipo"
           }
         }
       }
@@ -2221,6 +2524,36 @@
         }
       }
     },
+    "So you know it in the list on your other phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para que lo reconozcas en la lista de tu otro móvil."
+          }
+        }
+      }
+    },
+    "Some permissions are off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay permisos desactivados"
+          }
+        }
+      }
+    },
+    "Someone else logged it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo ha registrado otra persona"
+          }
+        }
+      }
+    },
     "Someone else's" : {
       "localizations" : {
         "es" : {
@@ -2237,16 +2570,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alguien a quien cuidas, desde su Sukrara"
-          }
-        }
-      }
-    },
-    "Something is off" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hay algo desactivado"
           }
         }
       }
@@ -2361,16 +2684,6 @@
         }
       }
     },
-    "Sukrara for iPhone can't sign in there yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sukrara para iPhone aún no puede iniciar sesión ahí."
-          }
-        }
-      }
-    },
     "Sukrara isn't a medical device: values can be wrong, late or missing, and alerts may not ring. Check your sensor's app or a meter, and ask your doctor, before you decide on a treatment." : {
       "localizations" : {
         "es" : {
@@ -2441,6 +2754,16 @@
         }
       }
     },
+    "The Invite's Link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El enlace de la invitación"
+          }
+        }
+      }
+    },
     "The Libre app has this sensor" : {
       "localizations" : {
         "es" : {
@@ -2471,12 +2794,12 @@
         }
       }
     },
-    "The camera, looking for their QR code" : {
+    "The camera, looking for the QR code" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cámara, buscando su código QR"
+            "value" : "La cámara, buscando el código QR"
           }
         }
       }
@@ -2487,6 +2810,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El correo o la contraseña no son correctos."
+          }
+        }
+      }
+    },
+    "The invite is from %@. Nothing is shared until you allow this iPhone there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La invitación es de %@. No se comparte nada hasta que des acceso allí a este iPhone."
           }
         }
       }
@@ -2521,16 +2854,6 @@
         }
       }
     },
-    "Their glucose and alerts stop here. To follow again you need a new invite." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su glucosa y sus alertas dejan de llegar aquí. Para volver a seguir necesitas otra invitación."
-          }
-        }
-      }
-    },
     "Their glucose appears here as soon as they do. You can use other apps, but don't swipe Sukrara away." : {
       "localizations" : {
         "es" : {
@@ -2547,16 +2870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puede que su móvil esté apagado, sin conexión o sin batería."
-          }
-        }
-      }
-    },
-    "They don't let this phone add treatments." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No deja que este móvil añada tratamientos."
           }
         }
       }
@@ -2581,6 +2894,16 @@
         }
       }
     },
+    "This iPhone's Name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de este iPhone"
+          }
+        }
+      }
+    },
     "This invite is too old" : {
       "localizations" : {
         "es" : {
@@ -2597,6 +2920,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta página llegará en otra versión de Sukrara para iPhone."
+          }
+        }
+      }
+    },
+    "This phone can't add or change treatments here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este móvil no puede añadir ni cambiar tratamientos aquí."
+          }
+        }
+      }
+    },
+    "This version can't add treatments yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión aún no puede añadir tratamientos"
           }
         }
       }
@@ -2711,6 +3054,26 @@
         }
       }
     },
+    "Type a note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una nota"
+          }
+        }
+      }
+    },
+    "Type an amount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una cantidad"
+          }
+        }
+      }
+    },
     "Type an amount or a note" : {
       "localizations" : {
         "es" : {
@@ -2771,6 +3134,16 @@
         }
       }
     },
+    "Unit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidad"
+          }
+        }
+      }
+    },
     "Unit, ranges, trend arrow" : {
       "localizations" : {
         "es" : {
@@ -2787,6 +3160,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reactivar"
+          }
+        }
+      }
+    },
+    "Unmute: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reactivar: %@"
           }
         }
       }
@@ -2951,6 +3334,26 @@
         }
       }
     },
+    "Without it there are no readings from the sensor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin él no hay lecturas del sensor."
+          }
+        }
+      }
+    },
+    "Without it there are no readings from the sensor. iPhone asks just once: turn it on in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin él no hay lecturas del sensor. El iPhone pregunta una sola vez: actívalo en Ajustes."
+          }
+        }
+      }
+    },
     "Without them no alert can show" : {
       "localizations" : {
         "es" : {
@@ -2981,12 +3384,22 @@
         }
       }
     },
-    "You can change it any time in Settings › Source." : {
+    "You already follow someone, or asked to. Stop that first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes cambiarlo cuando quieras en Ajustes › Fuente."
+            "value" : "Ya sigues a alguien, o lo has pedido. Déjalo antes."
+          }
+        }
+      }
+    },
+    "You decide what this iPhone sees and adds, in Settings › Sharing on your other phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú decides qué ve y qué añade este iPhone, en Ajustes › Compartir de tu otro móvil."
           }
         }
       }
@@ -3001,12 +3414,62 @@
         }
       }
     },
+    "Your Other Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro móvil"
+          }
+        }
+      }
+    },
     "Your glucose and its graph start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entonces aparecerán aquí tu glucosa y su gráfica. Puedes usar otras apps o bloquear el iPhone. No cierres Sukrara deslizándola: así se paran sus lecturas y alertas."
+          }
+        }
+      }
+    },
+    "Your glucose appears here as soon as you do. You can use other apps, but don't swipe Sukrara away." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa aparecerá aquí en cuanto lo hagas. Puedes usar otras apps, pero no cierres Sukrara deslizándola."
+          }
+        }
+      }
+    },
+    "Your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro móvil"
+          }
+        }
+      }
+    },
+    "Your other phone doesn't let this one add treatments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro móvil no deja que este añada tratamientos"
+          }
+        }
+      }
+    },
+    "Your other phone, which already reads it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro móvil, que ya la lee"
           }
         }
       }
@@ -3077,6 +3540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "la persona a la que sigues"
+          }
+        }
+      }
+    },
+    "your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tu otro móvil"
           }
         }
       }
