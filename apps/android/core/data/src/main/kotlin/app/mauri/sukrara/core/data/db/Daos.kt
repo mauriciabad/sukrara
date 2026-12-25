@@ -164,6 +164,11 @@ private const val NOT_BROUGHT = "imported_from IS NULL AND (via IS NULL OR via !
 private const val LOGGED_HERE =
     "creator IS NULL AND imported_from IS NULL AND (via IS NULL OR via = '${TreatmentRecord.FROM_WATCH}')"
 
+/** A followed Sukrara sent it: neither an online source, nor this phone's watch, nor a link that was left (its log was kept). */
+private const val RECEIVED =
+    "via IS NOT NULL AND via NOT IN ('${TreatmentRecord.FROM_NIGHTSCOUT}', '${TreatmentRecord.FROM_CARELINK}', " +
+        "'${TreatmentRecord.FROM_WATCH}', '${TreatmentRecord.FROM_LINK}')"
+
 @Dao
 interface TreatmentDao {
     @Query("SELECT * FROM treatments WHERE deleted = 0 AND at >= :from AND at < :to ORDER BY at")
@@ -208,10 +213,10 @@ interface TreatmentDao {
         to: Long,
     ): List<TreatmentEntity>
 
-    @Query("DELETE FROM treatments WHERE via IS NOT NULL")
+    @Query("DELETE FROM treatments WHERE $RECEIVED")
     suspend fun deleteReceived(): Int
 
-    @Query("SELECT EXISTS(SELECT 1 FROM treatments WHERE via IS NOT NULL)")
+    @Query("SELECT EXISTS(SELECT 1 FROM treatments WHERE $RECEIVED)")
     suspend fun anyReceived(): Boolean
 
     @Query("DELETE FROM treatments")

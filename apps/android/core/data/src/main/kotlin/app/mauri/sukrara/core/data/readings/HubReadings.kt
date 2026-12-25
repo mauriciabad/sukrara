@@ -186,11 +186,12 @@ class HubReadings(
 
     /**
      * [change] puts another history in this one's place. What is kept beside this one goes first, or the next start would add it to
-     * the other; a disk that refuses that stops the change. No reading is stored meanwhile.
+     * the other; a disk that refuses that stops the change, and so does a history that still refuses what waits for it: those readings
+     * are nobody else's. No reading is stored meanwhile.
      */
     internal suspend fun another(change: suspend () -> Unit) =
         mutex.withLock {
-            if (refused.value) orRefused(emptyList()) { takenAgain() }
+            if (refused.value && !orRefused(emptyList()) { takenAgain() }) throw IOException("the history takes no readings now")
             recent.deleteAll()
             change()
             late.value = emptyList()
