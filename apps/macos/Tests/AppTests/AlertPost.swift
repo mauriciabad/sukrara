@@ -41,6 +41,21 @@ final class AlertPost: AlertNotifying {
     private(set) var up: [AlertGroup: AlertFiring] = [:]
     private(set) var rangAt: [AlertGroup: TimeInterval] = [:]
     private var known: Set<String> = []
+    /// The iPhone's: what iOS is given to ring by itself.
+    var planned: ([RingAhead]) -> Void = { _ in }
+
+    func plan(_ rings: [RingAhead]) {
+        real.plan(rings)
+        planned(rings)
+    }
+
+    /// iOS rang `f` by itself, as it was given it: it is on screen like any other.
+    func rangByItself(_ f: AlertFiring, _ how: AlertRing) {
+        up[f.kind.group] = f
+        rangAt[f.kind.group] = time
+        known.insert(f.id)
+        saw.append(.rang(f.kind, id: f.id, treated: f.treated, escalated: false, how: how))
+    }
 
     func wrong(_ what: String) { saw.append(.wrong(what)) }
 

@@ -56,9 +56,147 @@ import Testing
     private func run(_ sc: Scenario, restarts: Bool) async throws {
         let trends = Self.trends(sc)
         let diffs = try await runScenario(sc) { HubDevice($0, $1, at: $2, trends: trends, restarts: restarts) }
-        let known = Self.goneSooner[sc.title] ?? Self.waitsAnew[sc.title] ?? []
-        #expect(diffs == (restarts ? known : []), "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        let restarted = Self.goneSooner[sc.title] ?? Self.waitsAnew[sc.title]
+        let known = (restarts ? restarted : nil) ?? Self.iOSRings[sc.title] ?? []
+        #expect(diffs == known, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
+
+    /// What iOS rings of what it was given before (`AlertController.plansAhead`), where the timeline has it otherwise.
+    private static let iOSRings: [String: [String]] = [
+        // started again, it asks its source before it says that nothing comes (SPEC §1 "A source that must be asked")
+        "A No data without repeats, the app gone for over five minutes: it rings once more, as readings may have come and stopped again":
+            [
+                "minute 40: expected [clear no_data, No glucose data], got [clear no_data]",
+                "minute 42: expected [nothing], got [No glucose data]",
+            ],
+        // Mute all ends with Sukrara gone: iOS rings the low at that minute, not only as Sukrara is back
+        "Mute all ended while the app was closed, and again and again it ends: the low it held back rings once, then at its repeat":
+            [
+                "minute 25: expected [nothing], got [Low glucose]",
+                "minute 28: expected [Low glucose], got [resume low]",
+                "minute 55: expected [nothing], got [Low glucose]",
+                "minute 58: expected [Low glucose], got [nothing]",
+            ],
+        "Without repeats too: what a Mute all held back rings once after it, and no more":
+            [
+                "minute 6: expected [nothing], got [Low glucose]",
+                "minute 7: expected [Low glucose], got [resume low]",
+            ],
+        "Mute all ended while the app was closed, the last glucose over 15 minutes old: the low waits for one that says it lasts":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 30: expected [nothing], got [resume low, clear low]",
+                "minute 35: expected [Low glucose], got [nothing]",
+            ],
+        "Mute all ended while the app was closed, the last glucose over 15 minutes old: a low that is over never rings":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 30: expected [nothing], got [resume low, clear low]",
+            ],
+        "A low's own Mute ends while the app is closed: a low that lasts rings as it starts again, once":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 18: expected [Low glucose], got [resume low]",
+                "minute 45: expected [nothing], got [Low glucose]",
+                "minute 48: expected [Low glucose], got [nothing]",
+            ],
+        "Without repeats too: what a low's own Mute held back rings as the app starts again":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 17: expected [Low glucose], got [resume low]",
+            ],
+        // and the repeats of an alert that was up
+        "The wearer's app was gone in a very low that nobody answered, and it goes on: a new alert for the followers, \"no response\" after the wait":
+            [
+                "minute 5: expected [nothing], got [Very low glucose]",
+                "minute 10: expected [nothing], got [Very low glucose]",
+                "minute 15: expected [nothing], got [Very low glucose]",
+                "minute 16: expected [clear very_low, follower clear very_low], got [resume very_low, clear very_low, follower clear very_low]",
+            ],
+        "The same with the follower's Mute all on: only \"no response\" goes through it":
+            [
+                "minute 5: expected [nothing], got [Very low glucose]",
+                "minute 10: expected [nothing], got [Very low glucose]",
+                "minute 15: expected [nothing], got [Very low glucose]",
+                "minute 16: expected [clear very_low], got [resume very_low, clear very_low]",
+            ],
+        // iOS counts the ten minutes that passed, whatever the clock says; Sukrara, back, can't know them (SPEC §1 "The clock")
+        "The clock is set back while the app is closed: Mute all ends as late as if no time had passed, and the low rings once":
+            ["minute 20: expected [nothing], got [Low glucose]"],
+        // the reading that ends the alert comes in the very second of its repeat, which iOS has rung by then
+        "The wearer's phone was away for 40 min and comes back with a low: it rings at once, for the newest reading alone":
+            ["minute 55: expected [clear low], got [Low glucose, clear low]"],
+        "An online source every 5 min, each reading 2 min late: a low alerts when the reading that shows it arrives":
+            ["minute 25: expected [clear low], got [Low glucose, clear low]"],
+        "The same rise with the rising-low quiet off: the low repeats as before":
+            ["minute 10: expected [clear low], got [Low glucose, clear low]"],
+        "Above what the sensor measures: extremely high until a number below its threshold":
+            ["minute 15: expected [clear extremely_high], got [Extremely high glucose, clear extremely_high]"],
+        "Below what the sensor measures (a word, no number) for 15 min: very low from the first one until it's back above":
+            [
+                "minute 20: expected [clear very_low, Low glucose], got [Very low glucose, clear very_low]",
+                "minute 25: expected [clear low], got [Low glucose, clear low]",
+            ],
+        "A reading a minute, each 3 min late: the newest is too old for the rise to hold the low":
+            ["minute 10: expected [clear low], got [Low glucose, clear low]"],
+        "Mute all ending during a rise: the episode's first very low still alerts, the low after it waits":
+            [
+                "minute 5: expected [Very low glucose], got [Very low glucose, clear very_low]",
+                "minute 6: expected [clear very_low], got [nothing]",
+            ],
+    ]
+
+    /// Sukrara gone for a while (#406) as only an iPhone can have it: iOS rings on by what it was given, *No data* too, by which the
+    /// low has ended. What is over is gone from the Lock Screen as Sukrara is back; what lasts rings no more often than ever.
+    @Test(arguments: Scenario.parse("iphone", gone)) func whatIOSRangMeanwhile(_ sc: Scenario) async throws {
+        try await run(sc, restarts: false)
+    }
+
+    nonisolated private static let gone = """
+        scenario A very low that is over by the time Sukrara is back
+         0  glucose 50                      => Very low glucose
+         2  closed, sensor off
+         5                                  => Very low glucose
+        10                                  => Very low glucose
+        15                                  => Very low glucose
+        21                                  => No glucose data
+        25  restart                         => resume no_data; clear very_low
+        26  glucose 110, sensor on          => clear no_data
+        45
+
+        scenario One that lasts
+         0  glucose 50                      => Very low glucose
+         2  closed, sensor off
+         5                                  => Very low glucose
+        10                                  => Very low glucose
+        15                                  => Very low glucose
+        21                                  => No glucose data
+        25  restart                         => resume no_data; clear very_low
+        26  sensor on                       => Very low glucose; clear no_data
+        31                                  => Very low glucose
+        32
+
+        scenario Three hours with a low without repeats
+        settings low.repeat=0
+          0  glucose 65                     => Low glucose
+          2  closed, sensor off
+         21                                 => No glucose data
+         81                                 => No glucose data
+        141                                 => No glucose data
+        180  restart                        => resume no_data; clear low
+        181  glucose 110, sensor on         => clear no_data
+        182
+
+        scenario A low's own Mute that ends meanwhile
+        settings low.repeat=30
+         0  glucose 65                      => Low glucose
+         5  mute low 10                     => clear low
+        10  closed
+        15                                  => Low glucose
+        20  restart                         => resume low
+        45                                  => Low glucose
+        46
+        """
 
     /// The *Trend arrow* of a timeline, from each of its moments on.
     private static func trends(_ sc: Scenario) -> [Int: GraphConfig] {

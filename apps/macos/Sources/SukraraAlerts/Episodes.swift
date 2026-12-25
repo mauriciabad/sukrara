@@ -174,9 +174,11 @@ extension AlertEngine {
     }
 
     /// An engine back in the `snapshot` state at `t` (no evaluation, so nothing rings). A clock set back meanwhile moves
-    /// every kept time back with it; episodes over by `t` are dropped, untrustworthy mutes sanitized. The effects are the
-    /// firings whose notification was up (`.resume`: show again silently, same id and n, never republish) and the next
-    /// timer (`.schedule`).
+    /// every kept time back with it; episodes over by `t` are dropped, untrustworthy mutes sanitized. A level or rate alert that was up
+    /// is there again as long as it would have stayed with Sukrara running (SPEC §1 "After a start of the app"). A Mute all that ended
+    /// meanwhile keeps its end: what it held back is due (`due`). The effects are the firings whose notification was up (`.resume`: show
+    /// again silently, same id and n, never republish), those of them that are over (`.clear`: nothing after this would take them
+    /// away, #406) and the next timer (`.schedule`).
     public static func restore(_ snapshot: Snapshot?, context: AlertContext, at t: Date) -> (AlertEngine, [AlertEffect])
     {
         var e = AlertEngine(context: context)
@@ -199,20 +201,30 @@ extension AlertEngine {
         e.snoozes.sanitize(at: t)
         if let all = e.muteAllUntil {
             e.muteAllUntil =
-                all <= t
-                ? nil
-                : all >= muteAllForever ? muteAllForever : min(all, t.addingTimeInterval(SettingsSpec.muteAll.max * 60))
+                all >= muteAllForever ? muteAllForever : min(all, t.addingTimeInterval(SettingsSpec.muteAll.max * 60))
         }
         e.inForce = e.settingsInForce(at: t)
         e.resumed = e.recent.last
-        // a reading that would still be judged with Sukrara running: the alert up about it goes on, however short its repeat
+        // a reading that would still be judged with Sukrara running: the alert up about it goes on, however short its repeat. Not a no
+        // data: whether readings came and stopped again meanwhile nobody knows here, and a second failure must ring
         let fresh = e.resumed.map { t.timeIntervalSince($0.at) <= freshness } ?? false
-        e.episodes = e.episodes.filter { g, ep in
-            ep.lastIn <= t
-                && (t.timeIntervalSince(ep.lastIn) < ep.holdTime(e.inForce)
-                    || (fresh && g != .noData && ep.shown != nil))
+        var up: [AlertEffect] = []
+        var over: [AlertEffect] = []
+        for g in AlertGroup.allCases {
+            guard let ep = e.episodes[g] else { continue }
+            let since = t.timeIntervalSince(ep.lastIn)
+            let lasts = ep.shown != nil && g != .noData && fresh
+            // a clock put right by some seconds isn't set back (`ClockWatch`): then it was on a moment ahead of now
+            if since >= -ClockWatch.tolerance, lasts || since < ep.holdTime(e.inForce) {
+                if let f = ep.shown { up.append(.resume(f)) }
+            } else {
+                if var f = ep.shown {
+                    f.at = t
+                    over.append(.clear(f))
+                }
+                e.episodes[g] = nil
+            }
         }
-        let resumed = AlertGroup.allCases.compactMap { e.episodes[$0]?.shown }.map(AlertEffect.resume)
-        return (e, resumed + [.schedule(e.nextCheck(after: t))])
+        return (e, up + over + [.schedule(e.nextCheck(after: t))])
     }
 }
