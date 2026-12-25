@@ -362,6 +362,10 @@ final class AlertController {
         return delivered
     }
 
+    /// The person scanned this iPhone's own sensor again, or another one in its place: a new start of the same person's source
+    /// (`AlertInput.sourceAnew`). A Mac never does.
+    func sourceStartsAnew() { handle(.sourceAnew) }
+
     /// The source in use has answered with a reading or a sensor: what it says of its sensor is now's.
     func sourceAnswered() {
         guard anew != nil else { return }

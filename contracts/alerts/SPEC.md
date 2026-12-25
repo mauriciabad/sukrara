@@ -51,6 +51,12 @@ counts as it is, never postponed to the start). So a sensor paired but silent fr
 after it started, and a new source never alerts at once because of an older source's last reading. The same start
 given again changes nothing. Before any source starts nothing counts (scenarios `other.txt`).
 
+**The same source started anew by hand** (the iPhone's own sensor, each time it is scanned: *Scan Again*, or another sensor in its
+place; not in the scenarios, iPhone `LiveLogicTests`). A new start as above, and one that is up belongs to the old one: it ends at
+the scan, never goes on in its rhythm, and rings `min` minutes after the scan if nothing newer came. The person's Mute, Mute all and
+Remind less of no data stay until their time or the first reading: a scan is no sign that readings are back. No other alert changes,
+and a level alert that no data had taken the place of doesn't come back.
+
 **A source that must be asked** (#353; the owner, 2026-12-23). A Mac reads no sensor itself: it asks a service, a phone or
 another Sukrara. An iPhone does the same with an account (LibreLinkUp, Dexcom Share), a site (Nightscout) or another Sukrara; only
 the sensor it reads itself wakes it. Two rules of their own follow, not in the scenarios, whose sensor answers for itself

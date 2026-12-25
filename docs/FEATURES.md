@@ -6453,8 +6453,10 @@ made-up sensor on the simulator**.
   - *Connected to the sensor*: it let Sukrara in and only the value is missing; *The sensor gives no reading yet* after 3 min.
   - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
   - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
-    min as ever, **counted from the scan**, also when the iPhone still has readings of before (SPEC §1 "The source's start"), and when
-    iOS ended Sukrara in between; a low of the last 15 min rings at the scan. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
+    min as ever, **counted from every scan** (SPEC §1 "The source's start"): of a sensor scanned the first time, after *Forget*, by *Scan
+    Again*, and of one that runs already in the place of one that ended, whatever the iPhone has of before, and when iOS ended Sukrara
+    in between. One that is up goes at the scan, and its hourly rhythm with it; mutes and *Repeat Less* stay. A low of the last 15 min
+    rings at the scan. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.

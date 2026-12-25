@@ -530,6 +530,186 @@ struct LiveLogicTests {
         #expect(world.notifier.rang == ["very_low"])
     }
 
+    /// *Scan Again*, or a sensor that already runs in the place of one that ended: what this iPhone knew of the sensor goes on, for
+    /// nothing was forgotten. No Readings counts from the scan all the same (SPEC §1).
+    private func scannedAgain(_ world: LiveWorld, runningSince hours: Double = 48) async {
+        let start = world.clock.now.timeIntervalSince1970 - hours * 3600
+        await world.tell([
+            .scanned, .sensor(SensorInfo(start: start, end: start + 14 * 86_400, warmupEnd: start + 3600)),
+        ])
+    }
+
+    /// Read until `minutes` ago.
+    private func silent(for minutes: Double, last mgdl: Int = 120, _ rules: AlertSettings = AlertSettings()) async
+        -> LiveWorld
+    {
+        let world = LiveWorld()
+        world.logic.alerts.plansAhead = true
+        await world.start()
+        #expect(await world.logic.set(alerts: rules).isDone)
+        await world.reading(mgdl)
+        await world.pass(minutes: minutes)
+        return world
+    }
+
+    private func expectNoReadings(
+        _ world: LiveWorld, from scan: Date, _ nd: AlertRule = AlertSettings()[.noData],
+        _ place: SourceLocation = #_sourceLocation
+    ) async {
+        // so it waits in iOS, and nothing of the rhythm of before
+        let planned = world.notifier.ahead.filter {
+            if case .alert(let f, _) = $0.what { f.kind == .noData } else { false }
+        }
+        #expect(
+            planned.prefix(2).map(\.at)
+                == [0, 1].map {
+                    scan.addingTimeInterval(nd.threshold * 60 + Double($0 * nd.repeatMin) * 60)
+                }, sourceLocation: place)
+        world.notifier.clearLines()
+        await world.pass(minutes: nd.threshold - 1)
+        #expect(world.notifier.rang.isEmpty, sourceLocation: place)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"], sourceLocation: place)
+        await world.pass(minutes: Double(nd.repeatMin) - 2)
+        #expect(world.notifier.rang == ["no_data"], sourceLocation: place)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data", "no_data"], sourceLocation: place)
+    }
+
+    /// Before it had rung, just after, late in the hour, and after days.
+    @Test(arguments: [1, 14, 19, 21, 75, 3 * 24 * 60] as [Double]) func scannedAgainWithoutForgetting(
+        after minutes: Double
+    ) async {
+        let world = await silent(for: minutes)
+        #expect(world.seen.alerts.active.isEmpty == (minutes < 20))
+        world.notifier.clearLines()
+        await scannedAgain(world)
+        #expect(world.notifier.rang.isEmpty)
+        #expect(world.notifier.lines.contains("-no_data") == (minutes >= 20))
+        #expect(world.seen.alerts.active.isEmpty)
+        #expect(world.seen.values == [120])
+        await expectNoReadings(world, from: world.clock.now)
+    }
+
+    /// The one before had ended, and nothing rang since; the next one was started by another app long ago.
+    @Test(arguments: [30, 600] as [Double]) func aRunningSensorAfterOneThatEnded(for minutes: Double) async {
+        let world = LiveWorld()
+        world.logic.alerts.plansAhead = true
+        await world.start()
+        let now = world.clock.now.timeIntervalSince1970
+        let life = SensorInfo(
+            start: now - 14 * 86_400, end: now + 60, warmupEnd: now - 14 * 86_400 + 3600, endedAt: now + 60)
+        await world.tell(.sensor(life))
+        await world.reading(120)
+        await world.pass(minutes: minutes)
+        #expect(world.notifier.rang.isEmpty)
+        await scannedAgain(world)
+        #expect(world.notifier.rang.isEmpty)
+        await expectNoReadings(world, from: world.clock.now)
+    }
+
+    /// One that this scan started: quiet until its warm-up is over, as before.
+    @Test func scannedAgainANewSensorWarmsUp() async {
+        let world = await silent(for: 75)
+        world.notifier.clearLines()
+        await scannedAgain(world, runningSince: 0)
+        await world.pass(minutes: 74)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// iOS ends Sukrara while the sensor is looked for: it goes on counting from the scan, also with a reading of just before it.
+    @Test(arguments: [10, 75] as [Double]) func scannedAgainAndEnded(after minutes: Double) async {
+        let world = await silent(for: minutes)
+        await scannedAgain(world)
+        let scan = world.clock.now
+        for _ in 1...3 {
+            await world.pass(minutes: 3)
+            world.endAndMakeAgain()
+            world.logic.alerts.plansAhead = true
+            await world.start()
+            world.notifier.clearLines()
+        }
+        #expect(world.notifier.ahead.first?.at == scan.addingTimeInterval(AlertSettings()[.noData].threshold * 60))
+        await world.pass(minutes: 10)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// The person muted No Readings for two hours, or everything: a scan is no reading, and takes neither back.
+    @Test(arguments: [false, true], [false, true]) func scannedAgainTheMutesStay(all: Bool, isEnded: Bool) async {
+        let world = await silent(for: 25)
+        let end = world.clock.now.addingTimeInterval(120 * 60)
+        if all {
+            _ = await world.logic.muteAll(.until(end))
+        } else {
+            _ = await world.logic.mute(.noData, minutes: 120)
+        }
+        await world.pass(minutes: 10)
+        world.notifier.clearLines()
+        await scannedAgain(world)
+        if isEnded {
+            await world.pass(minutes: 5)
+            world.endAndMakeAgain()
+            await world.start()
+        }
+        #expect(
+            all
+                ? world.seen.alerts.muteAll == .until(end)
+                : world.logic.alerts.ui.quiets.contains { $0.side == .noData })
+        await world.pass(minutes: end.timeIntervalSince(world.clock.now) / 60 - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// *Repeat Less* too: every 30 min and not every 10, from the ring after the scan on.
+    @Test func scannedAgainRepeatLessStays() async {
+        var rules = AlertSettings()
+        rules[.noData].repeatMin = 10
+        let world = await silent(for: 25, rules)
+        #expect(rules.notificationActions.relaxMin == 30)
+        _ = await world.logic.repeatLess(.noData)
+        await scannedAgain(world)
+        world.notifier.clearLines()
+        await world.pass(minutes: 21)
+        #expect(world.notifier.rang == ["no_data"])
+        await world.pass(minutes: 28)
+        #expect(world.notifier.rang == ["no_data"])
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data", "no_data"])
+    }
+
+    /// The first reading ends the mute as a reading always does, and No Readings counts from it.
+    @Test func scannedAgainTheFirstReadingCounts() async {
+        let world = await silent(for: 75)
+        await scannedAgain(world)
+        await world.pass(minutes: 8)
+        await world.reading(120)
+        await expectNoReadings(world, from: world.clock.now)
+    }
+
+    /// A low that rings goes on in its own rhythm; one that No Readings had taken the place of doesn't come back with a scan.
+    @Test func scannedAgainNoOtherAlertChanges() async {
+        for isScanned in [false, true] {
+            let world = await silent(for: 0, last: 50)
+            await world.pass(minutes: 2)
+            if isScanned { await scannedAgain(world) }
+            await world.pass(minutes: 13)
+            let rule = AlertSettings()[.veryLow]
+            #expect(world.notifier.rang.count == 1 + 15 / rule.repeatMin && Set(world.notifier.rang) == ["very_low"])
+        }
+        var rules = AlertSettings()
+        rules[.noData].threshold = 10
+        let world = await silent(for: 12, last: 50, rules)
+        #expect(world.notifier.rang.last == "no_data")
+        world.notifier.clearLines()
+        await scannedAgain(world)
+        await expectNoReadings(world, from: world.clock.now, rules[.noData])
+    }
+
     /// Another source in its place: from its start, too.
     @Test func anotherSourceAfterTheSensorCountsFromItsStart() async {
         let world = LiveWorld()

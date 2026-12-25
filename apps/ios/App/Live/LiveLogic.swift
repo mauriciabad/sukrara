@@ -186,6 +186,7 @@ final class LiveLogic: Logic {
         switch news {
         case .source(let now): await take(now)
         case .history(let id): await read(id)
+        case .scanned: alerts.sourceStartsAnew()
         case .readings(let new): await add(new)
         case .stored(let done):
             if history != nil, !isBehind { done() }

@@ -20,6 +20,8 @@ import Testing
         var states: [ReaderState] = []
         var readings: [Reading] = []
         var facts: SensorFacts?
+        /// What was told since the last scan, in short.
+        var sinceTheScan: [String] = []
         /// Whoever hears the reader has it on the disk at once.
         var keeps = true
         var waiting: [() -> Void] = []
@@ -42,8 +44,13 @@ import Testing
                 makeRadio: { [sensor] _ in sensor }, attach: { [sensor] in sensor.delegate = $1 })
             reader.start { [unowned self] in
                 switch $0 {
-                case .state(let s): states.append(s)
-                case .facts(let f): facts = f
+                case .scanned: sinceTheScan = ["scanned"]
+                case .state(let s):
+                    states.append(s)
+                    sinceTheScan.append("state")
+                case .facts(let f):
+                    facts = f
+                    sinceTheScan.append("facts")
                 case .readings(let r): readings += r
                 case .kept(let done): if keeps { done() } else { waiting.append(done) }
                 case .heard: break
@@ -99,6 +106,21 @@ import Testing
         // the same minute again is no second reading
         p.sensor.glucose(1000, 121)
         #expect(p.readings.count == 1)
+    }
+
+    /// Also of the sensor that is read already, and before anything else of it: No Readings counts from it.
+    @Test func everyScanIsTold() {
+        let p = Phone()
+        p.scan()
+        #expect(p.sinceTheScan.starts(with: ["scanned", "facts", "state"]))
+        p.live(1000...1001)
+        p.sinceTheScan = []
+        p.sensor.leave()
+        p.sensor.run()
+        p.live(1002...1002)
+        #expect(!p.sinceTheScan.contains("scanned"))
+        p.scan()
+        #expect(p.sinceTheScan.starts(with: ["scanned", "facts"]))
     }
 
     @Test func laterConnectionsUseTheKeptKey() {
