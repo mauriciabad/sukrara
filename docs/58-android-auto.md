@@ -166,8 +166,10 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
   F-Droid](#google-play-and-f-droid)).
 - **The value as text**: never in the title, and nothing in the car reads it aloud. *Read glucose aloud* does, on the phone.
 - **Cars with Android built in**, used without the phone: only Android Auto from the phone counts (`AndroidCarLink.PROJECTION`).
-- **Google Play, at first.** GitHub, and with it F-Droid and Obtainium, gets 0.28.0; Google Play when the owner says so, after *Data safety* has been
-  looked at again. How Google sees a media session that isn't declared: **not proven**.
+- **A difference between the stores**: GitHub and Google Play get it at the same time (the owner, 25 December: what isn't fit for users is published
+  nowhere). *Data safety* stays as it is: the cover with the glucose goes to Android Auto only after the person has turned the feature on and been told
+  so, which Google doesn't count as sharing ([its rule](https://support.google.com/googleplay/android-developer/answer/10787469) [P], our reading).
+  How Google sees a media session that isn't declared: **not proven**.
 
 ### What the coming emulator round must answer
 
