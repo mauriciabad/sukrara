@@ -29,6 +29,8 @@ dependencies {
     // the follower's `leave` once a network is up, also with the app closed (LeaveWorker)
     implementation(libs.androidx.work.runtime)
     testImplementation(project(":core:testing"))
+    // what a follower's alerts make of the order the hours come in
+    testImplementation(project(":core:alerts"))
     // the Android network watch on ConnectivityManager
     testImplementation(libs.robolectric)
     testImplementation(testFixtures(project(":core:protocol")))
@@ -36,4 +38,9 @@ dependencies {
     // natives in its resources) runs the adapter there. Test classpath only, never in an APK.
     testImplementation(libs.nostr.sdk.jvm)
     testRuntimeOnly(libs.jna)
+}
+
+// `./gradlew :share:testDebugUnitTest --tests '*FirstHoursTest*' -Psukrara.regen=true` rewrites contracts/protocol/sync/first-hours.json
+tasks.withType<Test>().configureEach {
+    systemProperty("sukrara.regen", providers.gradleProperty("sukrara.regen").getOrElse("false"))
 }

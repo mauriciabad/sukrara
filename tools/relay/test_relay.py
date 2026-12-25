@@ -68,6 +68,11 @@ class StoreTest(unittest.TestCase):
             self.store.add(ev(1059, t))
         self.assertEqual([e["created_at"] for e in self.store.query([{"kinds": [1059], "limit": 2}])], [3, 2])
 
+    def test_of_one_second_the_last_that_came_comes_first(self):
+        for n in ("a", "b", "c"):
+            self.store.add(ev(30078, 900, tags=[("d", n)]))
+        self.assertEqual([e["tags"][0][1] for e in self.store.query([{"kinds": [30078]}])], ["c", "b", "a"])
+
 
 class WireTest(unittest.TestCase):
     """A real websocket over loopback: handshake, masked client frames, REQ / EVENT / EOSE / OK and live delivery."""
