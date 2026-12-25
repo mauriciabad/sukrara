@@ -1,0 +1,302 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import CryptoKit
+import Foundation
+import RoundWhiteDiscKit
+
+@testable import SukraraSensor
+
+/// A made-up Libre 3: its side of the handshake with keys of its own, its data, and the radio it is reached by. It says
+/// no and drops the link where a test wants it.
+final class FakeSensor: SensorRadio {
+    // the makers' keys, made up for this test
+    let signer = P256.Signing.PrivateKey()
+    let appKey = P256.KeyAgreement.PrivateKey()
+    let id = UUID()
+    let own = P256.KeyAgreement.PrivateKey()
+    var pin = Data([0x9a, 0x94, 0x8f, 0x6e])
+    let address = "18321 9B71D11".replacingOccurrences(of: " ", with: "")
+
+    weak var delegate: (any SensorRadioDelegate)?
+    var state = RadioState.on
+    var isNear = true
+    var isKnown = true
+
+    /// Drops the link when it gets this command.
+    var dropsAt: UInt8?
+    /// Answers with this code at the certificate, instead of going on.
+    var refusesWith: UInt8?
+    /// Another phone scanned it: neither its PIN nor its key counts any more.
+    var isTaken = false
+    var controlFails = false
+    /// The key it keeps from the last full pairing.
+    private(set) var kept: Data?
+    /// The link breaks just after it said yes.
+    var dropsAfterYes = false
+
+    private(set) var connects = 0
+    private(set) var drops = 0
+    private(set) var fullPairings = 0
+    private(set) var listening: [SensorChannel] = []
+    private(set) var asked: [Data] = []
+    private(set) var isConnected = false
+    private(set) var isPending = false
+    private(set) var isSearching = false
+
+    private var certificateIn = Data()
+    private var challengeIn = Data()
+    private var ephemeral = P256.KeyAgreement.PrivateKey()
+    private var phonePoint = Data()
+    private var trying = Data()
+    private var r1 = Data()
+    private var nonce = Data()
+    private(set) var cipher: DataPlaneCrypto?
+    private var sequence: UInt16 = 0
+    private var work: [() -> Void] = []
+
+    var credential: AppIdentity {
+        var raw = Data([3, 3]) + Data(0..<16) + Data(count: 15) + appKey.publicKey.x963Representation
+        raw += try! signer.signature(for: raw).rawRepresentation
+        return try! AppIdentity(label: "test", privateKey: appKey, certificate: PhoneCert(raw: raw))
+    }
+
+    var pairing: SensorPairing {
+        SensorPairing(serial: "0A1B2C3D4", address: address, pin: pin, start: 0, warmup: 60, wear: 21_600)
+    }
+
+    /// Everything that waits happens now, in order, as on the main queue.
+    func run(once: Bool = false) {
+        repeat { if !work.isEmpty { work.removeFirst()() } } while !once && !work.isEmpty
+    }
+
+    // MARK: SensorRadio
+
+    func connect(_ id: UUID, delay: TimeInterval) -> Bool {
+        guard isKnown, id == self.id else { return false }
+        isPending = true
+        near()
+        return true
+    }
+
+    /// It is near (again): iOS's pending connect does its work.
+    func near() {
+        guard isNear, isPending, state == .on else { return }
+        work.append { [self] in
+            guard isPending, isNear else { return }
+            isPending = false
+            isConnected = true
+            connects += 1
+            cipher = nil
+            listening = []
+            delegate?.connected()
+            delegate?.ready(missing: [])
+        }
+    }
+
+    func search(for name: String) {
+        isSearching = true
+        guard isNear, name == address else { return }
+        work.append { [self] in
+            guard isSearching else { return }
+            isKnown = true
+            delegate?.found(id)
+        }
+    }
+
+    func stopSearch() { isSearching = false }
+
+    func drop() {
+        isPending = false
+        guard isConnected else { return }
+        isConnected = false
+        drops += 1
+        work.removeAll()
+    }
+
+    /// The link breaks from the sensor's side.
+    func leave() {
+        isConnected = false
+        work.removeAll()
+        work.append { [self] in delegate?.lost("CBErrorDomain 6") }
+    }
+
+    func bluetooth(_ state: RadioState) {
+        self.state = state
+        if state != .on {
+            isConnected = false
+            isPending = false
+            work.removeAll()
+        }
+        delegate?.radioChanged()
+    }
+
+    func listen(_ channel: SensorChannel) {
+        listening.append(channel)
+        work.append { [self] in delegate?.done(channel, error: nil) }
+    }
+
+    func write(_ data: Data, _ channel: SensorChannel) {
+        if channel == .control {
+            work.append { [self] in delegate?.done(channel, error: controlFails ? "CBATTErrorDomain 128" : nil) }
+            if let cipher, let frame = try? DataFrame.parse(data), let plain = try? cipher.decrypt(frame, kind: .kind0) {
+                asked.append(plain)
+            }
+            return
+        }
+        work.append { [self] in
+            delegate?.done(channel, error: nil)
+            switch channel {
+            case .certificate: certificateIn += data.dropFirst(2)
+            case .challenge: challengeIn += data.dropFirst(2)
+            case .command: command(data[data.startIndex])
+            default: break
+            }
+        }
+    }
+
+    // MARK: its side of the handshake
+
+    private func say(_ code: UInt8, _ message: Data = Data(), on channel: SensorChannel = .certificate) {
+        let command = message.isEmpty ? Data([code]) : Data([code, UInt8(message.count)])
+        work.append { [self] in delegate?.received(command, .command) }
+        for (index, at) in stride(from: 0, to: message.count, by: 19).enumerated() {
+            let part = Data([UInt8(index)]) + message[at..<min(at + 19, message.count)]
+            work.append { [self] in delegate?.received(part, channel) }
+        }
+    }
+
+    private func command(_ code: UInt8) {
+        if dropsAt == code { return leave() }
+        switch code {
+        case 0x02: certificateIn = Data()
+        case 0x03:
+            fullPairings += 1
+            if let refusesWith { return say(refusesWith) }
+            if certificateIn == credential.certificate.raw { say(0x04) } else { leave() }
+        case 0x09:
+            var raw = Data([1]) + Data(count: 10) + own.publicKey.x963Representation
+            raw += try! signer.signature(for: raw).rawRepresentation
+            say(0x0a, raw)
+            certificateIn = Data()
+        case 0x0e:
+            phonePoint = Data(certificateIn.prefix(65))
+            ephemeral = P256.KeyAgreement.PrivateKey()
+            let ze = try! ephemeral.sharedSecretFromKeyAgreement(with: .init(x963Representation: phonePoint))
+            let zs = try! own.sharedSecretFromKeyAgreement(with: appKey.publicKey)
+            var hash = SHA256()
+            hash.update(data: Data([0, 0, 0, 1]))
+            ze.withUnsafeBytes { hash.update(bufferPointer: $0) }
+            zs.withUnsafeBytes { hash.update(bufferPointer: $0) }
+            trying = Data(hash.finalize().prefix(16))
+            say(0x0f, ephemeral.publicKey.x963Representation)
+        case 0x11:
+            if phonePoint.isEmpty { trying = kept ?? Data(count: 16) }
+            r1 = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
+            nonce = Data(1...7)
+            challengeIn = Data()
+            say(0x08, r1 + nonce, on: .challenge)
+        case 0x08:
+            let aes = AESCCM.commonCryptoBlockEncrypt(key: trying)
+            guard !isTaken,
+                let plain = try? AESCCM.decrypt(
+                    nonce: nonce, ciphertext: Data(challengeIn.prefix(36)), tag: Data(challengeIn.dropFirst(36).prefix(4)),
+                    aes: aes), Data(plain.suffix(4)) == pin
+            else { return leave() }
+            if !phonePoint.isEmpty { kept = trying }
+            phonePoint = Data()
+            if dropsAfterYes {
+                dropsAfterYes = false
+                return leave()
+            }
+            let secret = Data(0x10..<0x20)
+            let iv = Data(0x30..<0x38)
+            cipher = try! DataPlaneCrypto(kEnc: secret, ivEnc: iv)
+            sequence = 0
+            let answerNonce = Data(11...17)
+            let (sealed, tag) = try! AESCCM.encrypt(
+                nonce: answerNonce, plaintext: Data(plain[16..<32]) + r1 + secret + iv, tagLength: 4, aes: aes)
+            say(0x08, sealed + tag + answerNonce, on: .challenge)
+        default: break
+        }
+    }
+
+    // MARK: its data
+
+    func send(_ plain: Data, _ kind: DataPlanePacketKind, _ channel: SensorChannel) {
+        guard let cipher else { return }
+        sequence += 1
+        let raw = try! cipher.encrypt(plaintext: plain, sequence: sequence, kind: kind).raw
+        guard channel == .glucose else {
+            delegate?.received(raw, channel)
+            return
+        }
+        delegate?.received(Data(raw.prefix(15)), channel)
+        delegate?.received(Data(raw.dropFirst(15)), channel)
+    }
+
+    func status(_ minute: Int, state: UInt8 = 4) {
+        send(words(minute, 0, 0) + Data([0, state]) + words(minute) + Data(count: 2), .kind2, .status)
+    }
+
+    func glucose(_ minute: Int, _ mgdl: Int, rate: Int = 50, old: (Int, Int) = (0, 0)) {
+        send(words(minute, mgdl, rate, 0, 0, old.0, old.1) + Data([0]) + words(mgdl, old.1) + Data(count: 10), .kind3, .glucose)
+    }
+
+    func history(_ first: Int, _ values: [Int]) {
+        send(words(first) + values.reduce(Data()) { $0 + words($1) }, .kind4, .history)
+    }
+
+    func minute(_ minute: Int, _ mgdl: Int) {
+        send(words(minute, 0, 0, 0, 0, mgdl, 0), .kind5, .minutes)
+    }
+
+    func words(_ all: Int...) -> Data { all.reduce(Data()) { $0 + Data([UInt8($1 & 0xff), UInt8($1 >> 8 & 0xff)]) } }
+}
+
+/// Clocks and waits a test moves by hand.
+final class HandClock {
+    var now: TimeInterval = 1_800_000_000
+    var running: TimeInterval = 5_000
+    private var waits: [(at: TimeInterval, id: Int, work: @MainActor () -> Void)] = []
+    private var ids = 0
+
+    var clock: SensorClock { SensorClock(now: { self.now }, running: { self.running }) }
+
+    func later(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
+        ids += 1
+        let id = ids
+        waits.append((running + seconds, id, work))
+        return { self.waits.removeAll { $0.id == id } }
+    }
+
+    func pass(_ seconds: TimeInterval) {
+        let end = running + seconds
+        while let next = waits.filter({ $0.at <= end }).min(by: { ($0.at, $0.id) < ($1.at, $1.id) }) {
+            waits.removeAll { $0.id == next.id }
+            now += max(0, next.at - running)
+            running = max(running, next.at)
+            next.work()
+        }
+        now += end - running
+        running = end
+    }
+
+    /// iOS lets the app sleep: the time goes on and nothing runs.
+    func sleep(_ seconds: TimeInterval) {
+        now += seconds
+        running += seconds
+        waits = waits.map { ($0.at + seconds, $0.id, $0.work) }
+    }
+}
+
+final class MemoryStore: SecretStore {
+    var values: [String: Data] = [:]
+    var isLocked = false
+    func read(_ name: String) throws -> Data? {
+        if isLocked { throw KeychainError(status: errSecInteractionNotAllowed) }
+        return values[name]
+    }
+    func write(_ data: Data, _ name: String) throws { values[name] = data }
+    func remove(_ name: String) throws { values[name] = nil }
+}
