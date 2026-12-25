@@ -130,6 +130,8 @@ class TreeMap<K, V> : AbstractMutableMap<K, V>() {
         fun clear() = list.subList(0, from(to, true)).clear()
     }
 
+    fun lastKey(): K = list.lastOrNull()?.key ?: throw NoSuchElementException()
+
     fun lastEntry(): Map.Entry<K, V>? = list.lastOrNull()
 
     fun lowerKey(key: K): K? = list.getOrNull(from(key, true) - 1)?.key

@@ -36,6 +36,10 @@ final class LiveLogic: Logic {
     private var past: (readings: [GraphReading], log: KeptLog)?
     private var sensor: SensorInfo?
     private var why = WhyFacts()
+    /// What *No data* says of it.
+    private var alertWhy: AlertText.Why? {
+        why.inAlert(readsSensor: state.source.readsSensor && !state.source.lacksSensor)
+    }
     private var pump = PumpState.none
     private var link = LinkFacts()
     /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
@@ -131,7 +135,7 @@ final class LiveLogic: Logic {
         line.add { [weak self] in await self?.resume() }
         if let share { tell(.sharing(share.facts)) }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
-        alerts.setWhy { [weak self] in self?.why.inAlert }
+        alerts.setWhy { [weak self] in self?.alertWhy }
         // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
         // tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued notifications")
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
@@ -192,9 +196,11 @@ final class LiveLogic: Logic {
             if let sensor, sensor.isOver(at: clock.now) { await keepLog { $0.answered = at } }
             sensorAfterwards()
         case .why(let now):
+            let said = alertWhy
             why = now
             share?.why(why)
             tell(.why(why))
+            if alertWhy != said { alerts.whyChanged() }
         case .sensor(let now):
             sensor = now
             share?.sensor(now)
@@ -308,6 +314,8 @@ final class LiveLogic: Logic {
         (state.history, state.isOwn) = (id, own)
         try? await kept.save(state)
         past = nil
+        // it is read again, or something else is: a note that nothing is goes
+        if id != nil { alerts.monitoringStopped(nil) }
         if let id { await open(id) } else { await openPast() }
         tellHistory()
         tell(.pump(pump))
@@ -811,7 +819,23 @@ final class LiveLogic: Logic {
     func signInToLibreView(email: String, password: String) async -> Answer {
         await told(desk.signInToLibreView(email: email, password: password))
     }
-    func forgetSensor() async -> Answer { await told(desk.forgetSensor()) }
+    /// Nothing rings here afterwards: a silent note says so outside until a sensor is scanned or another source chosen.
+    func forgetSensor() async -> Answer {
+        let answer = await told(desk.forgetSensor())
+        if case .success = answer, state.source.lacksSensor {
+            alerts.monitoringEnded(
+                String(
+                    localized:
+                        "This iPhone gets no readings, and nothing here warns you of a low, until you scan a sensor."))
+        }
+        return answer
+    }
+
+    /// There is a sensor to forget. iOS may have started the app for just this question.
+    func canForgetSensor() async -> Bool {
+        await settled()
+        return state.source.readsSensor && !state.source.lacksSensor
+    }
 
     /// The state that changed with an answer is told before it.
     private func told<T>(_ answer: T) async -> T {

@@ -234,13 +234,13 @@ class AlertCopyTest {
     /** A body case's reading time: `ageS` or `ageMin` before [AT]. */
     private fun readingAt(c: JsonObject): Long = AT - (c["ageS"]?.jsonPrimitive?.long ?: ((c["ageMin"]?.jsonPrimitive?.int ?: 0) * 60L))
 
-    /** [c] worded on Android in [w] (numbers in [locale]), or null: a case of the Mac's alone. */
+    /** [c] worded on Android in [w] (numbers in [locale]), or null: a case of the Mac's or the iPhone's alone. */
     private fun word(
         c: JsonObject,
         w: XmlWords,
         locale: Locale,
     ): String? {
-        if (c["platform"]?.jsonPrimitive?.content == "mac" || c["device"]?.jsonPrimitive?.content == "mac") return null
+        if (c["platform"]?.jsonPrimitive?.content in setOf("mac", "ios") || c["device"]?.jsonPrimitive?.content == "mac") return null
         val clock = { _: Long -> c["until"]?.jsonPrimitive?.content ?: "" }
 
         fun kind() = AlertKind.fromWire(c.str("kind"))!!

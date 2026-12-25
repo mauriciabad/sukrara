@@ -3,9 +3,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import app.mauri.sukrara.jdk.formatted
+import app.mauri.sukrara.jdk.locked
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.lang.Character
 import java.lang.Math
 import java.math.BigInteger
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.UnknownHostException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.Duration
@@ -13,6 +20,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.Locale
 import java.util.TreeMap
@@ -20,10 +29,17 @@ import java.util.TreeSet
 import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import javax.net.ssl.SSLException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Every answer here is the JDK's own (jshell, 21). */
 class JdkTest {
@@ -54,6 +70,67 @@ class JdkTest {
         assertEquals(1_792_888_200, at("2026-10-25", 150))
         assertEquals(1_792_888_200 + 7200, at("2026-10-25", 210))
         assertEquals(150, Instant.ofEpochSecond(1_792_888_200).atZone(madrid).let { it.hour * 60 + it.minute })
+    }
+
+    /** The four that a LibreView upload writes, east and west of Greenwich, with half hours, and in the hour that comes twice. */
+    @Test
+    fun datesAsText() {
+        val utcMinute = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm':00Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
+        val utc = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
+        val minute = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm':00'xxx", Locale.ROOT)
+        val second = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000'xxx", Locale.ROOT)
+        val autumn = Instant.ofEpochSecond(1_792_888_205)
+        val spring = Instant.ofEpochSecond(1_774_746_059)
+
+        fun at(f: DateTimeFormatter, zone: String, t: Instant = autumn) = f.format(t.atZone(ZoneId.of(zone)))
+        assertEquals("2026-10-25T00:30:00Z", utcMinute.format(autumn))
+        assertEquals("2026-10-25T00:30:05.000Z", utc.format(autumn))
+        assertEquals("1969-12-31T23:59:59.000Z", utc.format(Instant.ofEpochSecond(-1)))
+        assertEquals("2026-10-25T06:00:00+05:30", at(minute, "Asia/Kolkata"))
+        assertEquals("2026-10-25T06:00:05.000+05:30", at(second, "Asia/Kolkata"))
+        assertEquals("2026-10-24T22:00:05.000-02:30", at(second, "America/St_Johns"))
+        assertEquals("1969-12-31T20:29:00-03:30", at(minute, "America/St_Johns", Instant.ofEpochSecond(-1)))
+        assertEquals("2026-10-24T20:30:05.000-04:00", at(second, "America/New_York"))
+        assertEquals("2026-10-25T02:30:00+02:00", at(minute, "Europe/Madrid"))
+        assertEquals("2026-03-29T03:00:59.000+02:00", at(second, "Europe/Madrid", spring))
+        assertEquals("2026-03-29T01:00:59.000+00:00", second.format(spring.atZone(ZoneOffset.UTC)))
+        assertFailsWith<IllegalArgumentException> { DateTimeFormatter.ofPattern("EEE d MMM", Locale.ROOT) }
+    }
+
+    /** `UserErrors` tells them apart by their kind, and what fails for the network is an IOException. */
+    @Test
+    fun whatTheNetworkSays() {
+        val all: List<Any> = listOf(UnknownHostException(), ConnectException(), NoRouteToHostException(), InterruptedIOException(), SSLException("no"))
+        assertTrue(all.all { it is IOException })
+        assertEquals(listOf(false, true, true, false, false), all.map { it is SocketException })
+        val why = IllegalStateException("why")
+        assertSame(why, SSLException("no", why).cause)
+        assertEquals("Network is unreachable", ConnectException("Network is unreachable").message)
+    }
+
+    /** The JVM's `synchronized`: one at a time, whoever has it may ask again, and an error gives it back. */
+    @Test
+    fun oneAtATime() {
+        var n = 0
+        var inside = false
+        runBlocking {
+            repeat(8) {
+                launch(Dispatchers.Default) {
+                    repeat(5_000) {
+                        locked {
+                            assertFalse(inside)
+                            inside = true
+                            locked { n++ }
+                            inside = false
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(40_000, n)
+        assertFailsWith<IllegalStateException> { locked { error("no") } }
+        runBlocking { launch(Dispatchers.Default) { locked { n++ } }.join() }
+        assertEquals(40_001, n)
     }
 
     @Test
@@ -99,6 +176,10 @@ class JdkTest {
         assertEquals(listOf(5L, 9L), m.keys.toList())
         m.keys.retainAll(setOf(9L))
         assertEquals(9, m.lastEntry()?.value)
+        assertEquals(9L, m.lastKey())
+        assertFailsWith<NoSuchElementException> { TreeMap<Int, Int>().lastKey() }
         assertEquals(listOf(3, 2, 1), TreeSet(listOf(2, 3, 1)).descendingSet().toList())
+        val s = TreeSet(listOf(5, 1, 9, 3))
+        assertEquals(listOf(listOf(5, 9), listOf(5, 9), emptyList()), listOf(s.tailSet(4), s.tailSet(5), s.tailSet(10)).map { it.toList() })
     }
 }

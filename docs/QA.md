@@ -2619,6 +2619,16 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] An alert that begins while yesterday shows: the graph is back at now.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
+- [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 2½ min *What to Do*; the
+  other's Bluetooth off → the first reading by itself, and the page goes. The iPhone doesn't lock itself meanwhile. Locked by hand
+  before it is found: the Lock Screen says to open Sukrara; opened, it is found. The Sensor Log then says what the locked iPhone
+  did: *asking the sensor without a name for it*, then *found it* or *it is ours*, and a value within three or four minutes. *its
+  certificate names the scanned sensor: yes* there tells whose a sensor is before any key.
+- [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
+  too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
+  the yes a silent note says that nothing here warns of a low; it goes with the next scan.
+- [ ] The same with Bluetooth off on this iPhone while the other phone scans: after an hour home and the next No Readings ask whether
+  another phone reads it now.
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.

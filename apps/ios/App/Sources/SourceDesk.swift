@@ -559,6 +559,9 @@ final class SourceDesk: Desk, Accounts {
     }
 
     func forgetSensor() async -> Answer {
+        // iOS may have started the app for just this
+        await opening?.value
+        guard isOpen else { return .failure(.notStored) }
         guard let sensor else { return .failure(.noLogic) }
         guard change({ $0.pairing = .none }) else { return .failure(.notStored) }
         await sensor.forget()

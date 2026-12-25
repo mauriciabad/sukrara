@@ -26,6 +26,7 @@ import Testing
 
         init() {
             time.settle = { [sensor] in sensor.run() }
+            sensor.clock = time
             launch()
         }
         deinit { try? FileManager.default.removeItem(at: folder) }
@@ -67,6 +68,11 @@ import Testing
         }
 
         var hasEnded: Bool { if case .ended = states.last { true } else { false } }
+
+        /// Three digits of a time may be anything.
+        var logWithoutTimes: String {
+            reader.log.text.split(separator: "\n").map { $0.drop { $0 != " " } }.joined(separator: "\n")
+        }
 
         /// The minutes of `readings`, by the sensor's start.
         var minutes: [Int] {
@@ -164,7 +170,7 @@ import Testing
         p.sensor.leave()
         p.sensor.run()
         #expect(p.states.last == .taken)
-        #expect(!p.sensor.isPending)
+        #expect(p.sensor.delays.last == LinkKeeper.longRest)
         #expect(p.sensor.connects == 1 + Libre3Driver.refusalsToStop)
         // it isn't tried again and again
         p.reader.look()
@@ -176,6 +182,77 @@ import Testing
         p.scan()
         p.live(1001...1001)
         #expect(p.states.last == .live)
+    }
+
+    /// Six goodbyes in a row may be a bad quarter of an hour at the edge of reach: it is asked once an hour, for with the iPhone
+    /// locked nobody else would ever ask again. What home and No Readings say stays until it says yes.
+    @Test func takenIsNotForEver() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        let (tries, said) = (p.sensor.connects, p.states.count)
+        p.time.pass(LinkKeeper.longRest / 2)
+        #expect(p.sensor.connects == tries)
+        p.time.pass(LinkKeeper.longRest * 2)
+        #expect(p.sensor.connects == tries + 2 && p.states.count == said && p.states.last == .taken)
+        p.sensor.isTaken = false
+        for _ in 0..<61 where p.states.last == .taken { p.time.pass(60) }
+        #expect(p.states.last == .connecting(isFirst: false) && p.reader.refusedSince == nil)
+        let minute = Int((p.time.now - p.facts!.start.timeIntervalSince1970) / 60)
+        p.live(minute...minute)
+        #expect(p.states.last == .live)
+    }
+
+    /// The evening of 2026-12-25: the owner scanned the sensor back with their Android phone. It called twice more, turned the
+    /// iPhone away each time, and was linked there from then on: silent. No six refusals ever come.
+    @Test func anotherPhoneTookItAndItFellSilent() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        #expect(p.reader.refusedSince == nil)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(60)
+        let first = p.reader.refusedSince
+        #expect(first != nil)
+        p.time.pass(60)
+        p.sensor.isNear = false
+        p.time.pass(3600)
+        #expect(p.states.last == .searching(isFirst: false) && !p.states.contains(.taken))
+        #expect(p.sensor.connects == 3 && p.sensor.isPending)
+        #expect(p.reader.refusedSince == first)
+        // also after iOS ended the app
+        p.sensor.appEnded()
+        p.launch()
+        #expect(p.reader.refusedSince == first)
+        // it was a glitch and out of reach after all, or it was scanned here again: its yes ends that
+        p.sensor.isTaken = false
+        p.sensor.letGo()
+        p.time.pass(60)
+        p.live(1070...1070)
+        #expect(p.states.last == .live && p.reader.refusedSince == nil)
+    }
+
+    /// A weak signal breaks links in the middle of the handshake too, and that says nothing of another phone.
+    @Test func aWeakSignalTurnsNobodyAway() {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1000)
+        p.sensor.isWeak = true
+        p.sensor.dropsAt = 0x08
+        p.sensor.leave(itself: false)
+        for _ in 0..<500 where p.sensor.connects < 5 { p.sensor.run(once: true) }
+        #expect(p.reader.refusedSince == nil)
     }
 
     @Test func aWeakSignalIsNoRefusal() {
@@ -218,7 +295,7 @@ import Testing
     @Test func aHalfPairingThatTheSensorForgot() {
         let p = Phone()
         var half = p.sensor.pairing
-        half.key = Data(count: 16)
+        half.unproven = [p.sensor.id: [Data(count: 16)]]
         #expect(p.reader.take(half))
         p.sensor.dropsAt = 0x11
         for _ in 0..<100 where p.sensor.connects < 2 { p.sensor.run(once: true) }
@@ -648,6 +725,40 @@ import Testing
 
     // MARK: the log
 
+    /// The sensors of others near: that there is one, and nothing of whose.
+    @Test func theLogNamesNobodyNear() {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.isNear = false
+        let near = [(id: UUID(), name: "E464476E2CFE"), (id: UUID(), name: "Maria's sensor")]
+        p.sensor.neighbours = near.map { ($0.id, $0.name) }
+        p.sensor.neighboursSayYes = true
+        p.sensor.neighboursStarted = p.time.now - 6000 * 60
+        var pairing = p.sensor.pairing
+        pairing.start = p.time.now - 1000 * 60
+        pairing.tag = Data([0xe0, 7, 1, 2, 3, 4, 5, 6])
+        #expect(p.reader.take(pairing))
+        p.sensor.run()
+        p.time.pass(600)
+        let log = p.logWithoutTimes.lowercased()
+        for told in ["another one", "minutes don't fit", "names the scanned sensor: no"] {
+            #expect(log.contains(told), "\(told)")
+        }
+        for secret in near.flatMap({ [$0.name, $0.id.uuidString] }) + ["e00701", "5999", "6000", "6001"] {
+            #expect(!log.contains(secret.lowercased()), "\(secret.prefix(4))")
+        }
+    }
+
+    /// What DiaBLE prints of the certificate: the sensor's NFC id in its bytes 1 to 8, whichever way round iOS gives it.
+    @Test func theCertificateMayNameTheSensor() {
+        let id = Data([0xe0, 7, 0xa1, 0xb2, 0xc3, 4, 5, 6])
+        let certificate = Data([3]) + id + Data(count: 131)
+        #expect(Libre3Driver.names(certificate, id) == "yes, byte 1")
+        #expect(Libre3Driver.names(certificate, Data(id.reversed())) == "yes, byte 1, the other way round")
+        #expect(Libre3Driver.names(certificate, Data([1, 2, 3, 4, 5, 6, 7, 8])) == "no")
+        #expect(Libre3Driver.names(certificate, Data()) == "no")
+    }
+
     @Test func theLogTellsNoSecret() {
         let p = Phone()
         p.scan()
@@ -655,8 +766,7 @@ import Testing
         p.sensor.isTaken = true
         p.sensor.leave()
         p.sensor.run()
-        // without the times: three digits of one may be anything
-        let log = p.reader.log.text.split(separator: "\n").map { $0.drop { $0 != " " } }.joined(separator: "\n")
+        let log = p.logWithoutTimes
         #expect(log.contains("authorized") && log.contains("not recognised"))
         let key = p.sensor.kept!.hex
         for secret in [

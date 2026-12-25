@@ -453,6 +453,24 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.asked.isEmpty)
     }
 
+    /// The sensor turns the iPhone away: what waits says it, and no alarm is touched. iOS may not answer in that short wake, and
+    /// the notification that is left in an alarm's place is one that silent mode mutes.
+    @Test func aReasonThatComesLaterTouchesNoAlarm() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        let alarms = p.ios.alarmsToCome.mapValues(\.at)
+        #expect(!alarms.isEmpty)
+        p.ios.refusesAlarms = true
+        await p.wake {
+            $0.setWhy { .elsewhere(isSure: false) }
+            $0.whyChanged()
+        }
+        #expect(p.ios.alarmsToCome.mapValues(\.at) == alarms)
+        #expect(p.ios.alarmsToCome.values.allSatisfy { $0.title == "No data" })
+        #expect(
+            p.ios.toCome.values.allSatisfy { $0.request.content.title.hasSuffix("another phone may have the sensor") })
+    }
+
     @Test func withoutPermissionForAlarmsTheNotificationSounds() async {
         let p = await Pocket(likeAnAlarm)
         p.ios.alarmsAllowed = false

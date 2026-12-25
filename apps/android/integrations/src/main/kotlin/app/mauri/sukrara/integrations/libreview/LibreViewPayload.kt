@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations.libreview
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import kotlinx.serialization.Serializable
+import java.lang.Math
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId

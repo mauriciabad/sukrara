@@ -107,6 +107,9 @@ final class Live {
         logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         model.tellsOpened = { [weak logic] in logic?.opened() }
+        PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
+            if await logic?.canForgetSensor() == true { model?.asksToForgetSensor = true }
+        }
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }

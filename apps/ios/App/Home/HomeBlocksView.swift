@@ -11,12 +11,14 @@ struct HomeBlocks: View {
     let blocks: [HomeBlock]
     let now: Date
     let scan: () -> Void
+    /// What to do when a scanned sensor gives no first reading.
+    let help: () -> Void
     let openSource: () -> Void
 
     var body: some View {
         ForEach(blocks) { block in
             Section {
-                BlockView(block: block, now: now, scan: scan, openSource: openSource)
+                BlockView(block: block, now: now, scan: scan, help: help, openSource: openSource)
                     .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
                     .listRowBackground(Color.group)
             }
@@ -28,6 +30,7 @@ private struct BlockView: View {
     let block: HomeBlock
     let now: Date
     let scan: () -> Void
+    let help: () -> Void
     let openSource: () -> Void
 
     var body: some View {
@@ -39,8 +42,9 @@ private struct BlockView: View {
         case .sideMuted(let kind, let until): SideMutedBlock(kind: kind, until: until, now: now)
         case .muted(let mute): MutedBlock(mute: mute, now: now)
         case .alertsOff: AlertsOffBlock()
-        case .noReadings(let state, let canMute):
-            NoReadingsBlock(state: state, canMute: canMute, scan: scan, openSource: openSource)
+        case .noReadings(let state, let canMute, let isFirst):
+            NoReadingsBlock(
+                state: state, canMute: canMute, isFirst: isFirst, scan: scan, help: help, openSource: openSource)
         case .warmUp(let until): WarmUpBlock(until: until)
         case .noSensor: NoSensorBlock(scan: scan, openSource: openSource)
         case .cantRing(let notifications, let alarms, let asks):
@@ -54,9 +58,12 @@ private struct BlockView: View {
 private struct Block<Mark: View, Buttons: View>: View {
     let title: Text
     let line: Text?
+    /// A sensor was scanned and has given no reading yet.
+    var isFirst = false
     @ViewBuilder let mark: Mark
     @ViewBuilder let buttons: Buttons
     @Environment(\.ignoresTouches) private var ignoresTouches
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -64,12 +71,28 @@ private struct Block<Mark: View, Buttons: View>: View {
                 mark.font(.title3).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     title.font(.headline).accessibilityAddTraits(.isHeader)
-                    if let line { line.font(.subheadline).foregroundStyle(.secondary) }
+                    // the largest text leaves no room on the first screen for what comes after the paragraph
+                    if isFirst, size.isAccessibilitySize { noLowsYet.padding(.vertical, 8) }
+                    if let line {
+                        // a list's row without buttons cut it to one line
+                        line.font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
+            if isFirst, !size.isAccessibilitySize { noLowsYet }
             buttons.allowsHitTesting(!ignoresTouches)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Whatever holds the first reading up, and never in passing at the end of a paragraph.
+    private var noLowsYet: some View {
+        Label {
+            Text("Until the first reading, nothing here warns you of a low.")
+        } icon: {
+            Image(systemName: "bell.slash.fill").foregroundStyle(Color.primary)
+        }
+        .font(.subheadline).fontWeight(.semibold)
     }
 }
 
@@ -331,28 +354,38 @@ private struct MutedBlock: View {
 private struct NoReadingsBlock: View {
     let state: WhyFacts.State
     let canMute: Bool
+    let isFirst: Bool
     let scan: () -> Void
+    let help: () -> Void
     let openSource: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var problem: Problem?
 
     var body: some View {
-        Block(title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: line) {
+        Block(
+            title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: line,
+            isFirst: isFirst
+        ) {
             EmptyView()
         } buttons: {
-            if canScan || needsSource || state == .bluetoothRefused || canMute {
+            if canScan || needsSource || needsHelp || state == .bluetoothRefused || canMute || mayBeElsewhere {
                 ButtonPair {
+                    if needsHelp {
+                        Button(action: help) { WideLabel("What to Do", colour: .accentColor) }
+                            .blockButton(.accentColor)
+                    }
                     if needsSource {
                         Button(action: openSource) { WideLabel("Go to Source", colour: .accentColor) }
                             .blockButton(.accentColor)
                     }
                     if canScan {
                         Button(action: scan) {
-                            WideLabel(state == .sensorTaken ? "Scan Again" : "Scan New Sensor", colour: .accentColor)
+                            WideLabel(state == .sensorEnded ? "Scan New Sensor" : "Scan Again", colour: .accentColor)
                         }
                         .blockButton(.accentColor)
                     }
+                    if mayBeElsewhere { ForgetSensorButton(problem: $problem) }
                     if state == .bluetoothRefused {
                         Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -370,13 +403,19 @@ private struct NoReadingsBlock: View {
         .problemAlert($problem)
     }
 
-    private var canScan: Bool { (state == .sensorEnded || state == .sensorTaken) && model.source.readsSensor }
+    private var canScan: Bool { (state == .sensorEnded || mayBeElsewhere) && model.source.readsSensor }
+
+    /// Another phone has it, or may have it: it is read here again, or left there.
+    private var mayBeElsewhere: Bool { [.sensorElsewhere, .sensorTaken, .sensorSilent].contains(state) }
+
+    private var needsHelp: Bool { if case .connecting(let link) = state { link.isLate } else { false } }
 
     /// Its page has what ends it.
     private var needsSource: Bool { if case .account(let trouble) = state { trouble.needsPerson } else { false } }
 
     private var line: Text {
         switch state {
+        case .connecting(let link): Text(verbatim: Words.line(link))
         case .account(let trouble): Text(verbatim: Words.line(trouble, model.source.kind))
         case .theirSource(let status): Text(verbatim: StatusWords().why(status.st) ?? "")
         case .otherVersion(true):
@@ -389,7 +428,10 @@ private struct NoReadingsBlock: View {
 
     private var phrase: LocalizedStringKey {
         switch state {
-        case .connecting: "Keep the phone near it. The first reading takes one or two minutes."
+        case .sensorElsewhere:
+            "It turned this iPhone away and has been silent since. Another phone reads it now? Forget it here. If not, keep this iPhone near it, or scan it again."
+        case .sensorSilent:
+            "Silent for an hour or more. Another phone reads it now? Forget it here. If not, keep this iPhone near it, or scan it again."
         case .sensorTaken: "Scan it to read it here again. The other one then stops."
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .bluetoothRefused: "Without it there are no readings from the sensor."
@@ -399,21 +441,39 @@ private struct NoReadingsBlock: View {
         case .offline: "Readings come back by themselves once there is a connection."
         case .maintenance: "Readings come back by themselves when it is over."
         case .live where !model.source.readsSensor: "They come back by themselves."
-        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion:
+        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion, .connecting:
             "Keep the phone near it. It reconnects by itself."
         }
     }
 }
 
+/// It stays with the other phone: nothing rings here for it any more.
+private struct ForgetSensorButton: View {
+    @Binding var problem: Problem?
+    @State private var isAsking = false
+
+    var body: some View {
+        Button {
+            isAsking = true
+        } label: {
+            WideLabel("Forget This Sensor")
+        }
+        .blockButton()
+        .asksToForgetSensor($isAsking, $problem)
+    }
+}
+
 private struct WarmUpBlock: View {
     let until: Date?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Block(
             title: until.map { Text("Nothing to do until \(Clock.time($0))") } ?? Text("Warming Up"),
             line: Text(
                 "Your glucose and its graph start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts."
-            )
+            ),
+            isFirst: model.why.isFirst
         ) {
             EmptyView()
         } buttons: {

@@ -25,6 +25,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var openRequest: (() -> Void)?
     /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
     var opened: (() -> Void)?
+    /// *Forget This Sensor* on a No data that says another phone may have it: it opened Sukrara, which asks.
+    var forgetSensor: (() async -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
     func start(
@@ -159,7 +161,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             typed: (response as? UNTextInputNotificationResponse)?.userText)
         nonisolated(unsafe) let done = done
         Task { @MainActor in
-            answered(answer)
+            if answer.action == AlertNotificationIDs.forgetAction { await forgetSensor?() } else { answered(answer) }
             // iOS may put the app back to sleep as soon as it is told
             await settled()
             done()

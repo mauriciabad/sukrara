@@ -58,12 +58,16 @@ extension AlertFacts {
 
 nonisolated extension WhyFacts {
     /// What *No data* says of it (`AppModel.alertWhy` on the Mac): only the words, never when it rings.
-    var inAlert: AlertText.Why? {
+    func inAlert(readsSensor: Bool) -> AlertText.Why? {
         func ends(_ at: Date?) -> AlertText.Why { .maintenance(ends: at.map { SukraraCore.Clock.time($0) }) }
         switch state {
         case .maintenance: return ends(until)
         case .otherVersion(let thisApp): return .update(thisApp: thisApp)
         case .wearerQuiet: return .wearer(from: "phone")
+        case .sensorTaken: return .elsewhere(isSure: true)
+        // what rings is always planned for a time when nothing has come since
+        case .live, .sensorQuiet, .sensorSilent, .sensorElsewhere, .connecting:
+            return isRefused ? .elsewhere(isSure: false) : readsSensor ? .silent : nil
         case .theirSource(let status):
             if status.st == "maintenance" {
                 return ends(status.until.map { Date(timeIntervalSince1970: TimeInterval($0)) })

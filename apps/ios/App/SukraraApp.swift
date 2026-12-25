@@ -123,6 +123,23 @@ private struct Life: ViewModifier {
     }
 #endif
 
+/// A sensor that this iPhone never met is found only with Sukrara on the screen, so the iPhone doesn't lock itself until
+/// then: ten minutes at most.
+private struct StaysLit: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        let isLooking = model.why.needsOpenApp && phase == .active
+        content.task(id: isLooking) {
+            UIApplication.shared.isIdleTimerDisabled = isLooking
+            guard isLooking else { return }
+            try? await Task.sleep(for: .seconds(600))
+            if !Task.isCancelled { UIApplication.shared.isIdleTimerDisabled = false }
+        }
+    }
+}
+
 /// The first start until it is over, and again when there is no source; else home.
 struct RootView: View {
     @Environment(AppModel.self) private var model
@@ -135,6 +152,7 @@ struct RootView: View {
             case .home: HomeView()
             }
         }
+        .modifier(StaysLit())
         // an invite, also the one that started the app; the Live Activity and the widgets too
         .onOpenURL { model.open($0) }
         // Settings may have changed what iOS allows while the app was away

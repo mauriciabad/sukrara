@@ -35,8 +35,10 @@ kotlin {
                 "$android/share/src/main/kotlin",
             )
             kotlin.srcDirs(picked.keys)
+            // a value of its own: what Gradle keeps between builds may not hold the script
+            val only = picked
             kotlin.exclude { f ->
-                !f.isDirectory && picked.any { (dir, files) -> f.file.startsWith(dir) && files.none { it == f.relativePath.pathString } }
+                !f.isDirectory && only.any { (dir, files) -> f.file.startsWith(dir) && files.none { it == f.relativePath.pathString } }
             }
             kotlin.exclude(
                 "**/core/model/wake/**",

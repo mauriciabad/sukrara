@@ -307,7 +307,8 @@ extension WhyFacts.State {
         switch self {
         case .live, .wearerQuiet, .theirSource, .otherVersion, .noLogic: "live"
         case .connecting: "connecting"
-        case .sensorQuiet: "noReadings"
+        // another phone may have it: that isn't certain, and only this one's person can find out
+        case .sensorQuiet, .sensorSilent, .sensorElsewhere: "noReadings"
         case .sensorTaken: "scanNeeded"
         case .bluetoothOff, .bluetoothRefused: "bluetoothOff"
         case .warmUp: "warmingUp"

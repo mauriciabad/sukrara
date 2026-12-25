@@ -8,11 +8,11 @@
     /// A page behind home, opened at the start for its picture: `-scene ordinary -page log`.
     enum DebugPage: String, CaseIterable {
         case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil, source, sensor, sensorEnd,
-            whose, readings, graph, metrics, liveActivity, widgets
+            forget, whose, readings, graph, metrics, liveActivity, widgets
         case night, lowAtNight, veryLowAtNight, afterInsulin, afterCarbs, sound, soundPack
         case sharing, follower, invite, inviteCode, request, sharedName
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
-        case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, levels
+        case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -32,9 +32,10 @@
             case .scanSensor: [.sensor(.scan(atOnce: false))]
             case .libreAppHasIt: [.sensor(.libreAppHasIt)]
             case .stopLibreApp: [.sensor(.stopLibreApp)]
+            case .noAnswer: [.sensor(.noAnswer)]
             case .levels: [.levels]
             case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
-                .sensor, .sensorEnd, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
+                .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharing, .follower, .invite, .inviteCode, .request, .sharedName:
                 nil
@@ -68,6 +69,8 @@
                 case .metrics: NavigationStack { MetricsView() }
                 case .liveActivity: NavigationStack { LiveActivityView() }
                 case .widgets: NavigationStack { WidgetsView() }
+                // as if *Forget This Sensor* had been chosen on a notification
+                case .forget: HomeView().task { model.asksToForgetSensor = true }
                 case .sensorEnd: NavigationStack { SensorEndView() }
                 case .whose: HomeView().sheet(isPresented: .constant(true)) { ChangeSourceFlow(start: .whose) }
                 case .alerts: NavigationStack { AlertsView() }
