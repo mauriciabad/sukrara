@@ -1181,12 +1181,12 @@ public final class AppModel {
     /// One follower snapshot: the link, readings, sensor and treatments, and whether the wearer's alerts are mirrored.
     func apply(_ snapshot: FollowerSnapshot) {
         let wasMonitoring = monitoring
-        // a request sets the history of the follow before it aside, and an allowed one brings its own back
+        // a request sets the history of the follow before it aside, and one that is followed brings its own back
         if snapshot.identity != lastSnapshot?.identity || snapshot.link.isFollowing != lastSnapshot?.link.isFollowing {
             keptRevision += 1
         }
+        tellAllowed(snapshot, before: lastSnapshot)
         lastSnapshot = snapshot
-        takeAllowed(snapshot)
         followPumpPerson()
         link = snapshot.link
         keychainUnreadable = followsSource && snapshot.keychainUnreadable
@@ -1232,21 +1232,21 @@ public final class AppModel {
 
     // MARK: one person, one link
 
-    /// The follow asked for beside another source was allowed: the coordinator makes the link the source.
-    @ObservationIgnored var onFollowAllowed: (() -> Void)?
-
-    /// #392: a follow asked for beside the source in use takes its place once, when the wearer allows this Mac; until then, and
-    /// when it ends any other way, that source goes on with its alerts. The request is in the follower's own state until
-    /// `taken()`, so a change cut by a quit is made at the next start.
-    private func takeAllowed(_ snapshot: FollowerSnapshot) {
-        guard snapshot.beside else { return }
-        if !followsSource {
-            guard snapshot.link.isFollowing, let onFollowAllowed else { return }
-            onFollowAllowed()
-            alerts?.sourceChanged(wearer: Profile.shownName(FollowerAdapter.wearerName(snapshot.link)))
-            AppLog.app.info("the follow asked for was allowed: it is the source now")
+    /// #392: no answer to a follow asked for beside the source in use changes anything here. That they allow it is told, once, when
+    /// it comes (the first snapshot after a start is no news: the panel and Settings › Source show it), and *Follow* there makes
+    /// the change (`FollowModel.followAllowed`).
+    private func tellAllowed(_ snapshot: FollowerSnapshot, before: FollowerSnapshot?) {
+        func offers(_ s: FollowerSnapshot) -> Bool { if case .allowed = s.link { true } else { false } }
+        if snapshot.beside, followsSource {
+            // the link was made the source another way (picked where nothing read any more): the request waits beside nothing
+            Task { [weak self] in await self?.follower?.taken() }
         }
-        Task { [weak self] in await self?.follower?.taken() }
+        guard let before, offers(before) != offers(snapshot) else { return }
+        if offers(snapshot), !followsSource {
+            alerts?.followAllowed(wearer: Profile.shownName(FollowerAdapter.wearerName(snapshot.link)))
+        } else {
+            alerts?.followOfferGone()
+        }
     }
 
     /// Leaves the link: THE one place this Mac stops following (the leave sheet's *Stop Following*, a request
@@ -1365,7 +1365,7 @@ public final class AppModel {
         return switch link {
         case .notFollowing: .none
         // its key can't be read for a moment: it is no follow that ended
-        case .joining, .requested, .following, .broken(.keyUnreadable): .active
+        case .joining, .requested, .allowed, .following, .broken(.keyUnreadable): .active
         case .declined, .inviteUsed, .inviteExpired, .revoked, .broken: .ended
         }
     }
@@ -2443,7 +2443,7 @@ public final class AppModel {
     /// Nobody is followed and nothing is on its way (not following, declined, revoked, invite used, broken).
     var needsFollow: Bool {
         switch link {
-        case .following, .requested, .joining: false
+        case .following, .requested, .allowed, .joining: false
         default: true
         }
     }
@@ -2529,7 +2529,7 @@ public final class AppModel {
         }
         switch link {
         case .notFollowing, .joining: return .notFollowing
-        case .requested: return .waitingApproval
+        case .requested, .allowed: return .waitingApproval
         case .following: return .wearer(wearerQuiet)
         case .declined: return .declined
         case .inviteUsed: return .inviteUsed

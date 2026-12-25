@@ -407,8 +407,9 @@ actor LinkLeftovers: FollowerService {
         await model.stop()
     }
 
-    /// #392: asking to follow someone stopped the source in use at once, with its glucose and alerts.
-    @MainActor @Test func aFollowAskedForBesideASourceTakesItsPlaceOnceAllowed() {
+    /// #392: asking to follow someone stopped the source in use at once, with its glucose and alerts. No answer changes it now:
+    /// that they allow this Mac is told once, and the person follows.
+    @MainActor @Test func noAnswerToARequestBesideASourceChangesIt() {
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         let notifier = RecordingNotifier()
         let alerts = AlertController(
@@ -416,16 +417,10 @@ actor LinkLeftovers: FollowerService {
             wake: RecordingWake())
         let model = AppModel(plan: plan, clock: clock, alerts: alerts, follower: LinkLeftovers(ana()))
         model.sourceKind = .libreLinkUp
-        var allowed = 0
         var asked: [SourceKind] = []
         model.onFollowBehind = { asked.append($0) }
-        model.onFollowAllowed = { [weak model] in
-            allowed += 1
-            model?.sourceKind = .sukrara
-        }
         var snapshot = ana()
         snapshot.beside = true
-        let following = snapshot.link
         let others: [LinkState] = [
             .requested(code: "0420", wearer: "Ana", pairing: nil), .declined, .inviteUsed, .inviteExpired,
         ]
@@ -433,14 +428,24 @@ actor LinkLeftovers: FollowerService {
             snapshot.link = link
             model.apply(snapshot)
             // nothing changed, and another source can be picked as if nobody were followed
-            #expect(model.sourceKind == .libreLinkUp && allowed == 0 && model.linkState == .none)
+            #expect(model.sourceKind == .libreLinkUp && model.linkState == .none)
         }
-        #expect(asked.isEmpty && notifier.changes.isEmpty)
-        snapshot.link = following
+        #expect(asked.isEmpty && notifier.offers.isEmpty)
+        snapshot.link = .allowed(wearer: "Ana")
         model.apply(snapshot)
         model.apply(snapshot)
-        #expect(allowed == 1 && model.sourceKind == .sukrara)
-        // the number is another person's from now on: said once, with her name
-        #expect(notifier.changes == ["Ana"])
+        #expect(model.sourceKind == .libreLinkUp && model.linkState == .none && !model.monitoring)
+        #expect(notifier.offers == ["Ana"] && notifier.offersGone == 0, "said once, with her name")
+        // she took it back: the note goes with the offer
+        snapshot.link = .revoked
+        model.apply(snapshot)
+        #expect(notifier.offers.count == 1 && notifier.offersGone == 1)
+        #expect(asked.isEmpty)
+        // found at a start: the panel shows it, no note a second time
+        let again = AppModel(plan: plan, clock: clock, alerts: alerts, follower: LinkLeftovers(ana()))
+        again.sourceKind = .libreLinkUp
+        snapshot.link = .allowed(wearer: "Ana")
+        again.apply(snapshot)
+        #expect(notifier.offers.count == 1)
     }
 }

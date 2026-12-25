@@ -201,7 +201,7 @@ struct StoreTests {
         try await store.merge([reading(60 * 24 * 200, 90), reading(0, 130)])
         let kept = directory.appending(path: "kept")
         let info = KeptHistory.Info(id: KeptHistory.id(.sukrara, "ana"), name: "Ana", keptAt: 1)
-        KeptHistory.keep(from: directory, files: ReadingsFileStore.files, as: info, in: kept)
+        try KeptHistory.keep(from: directory, files: ReadingsFileStore.files, as: info, in: kept)
         #expect(!exists(months) && !exists(csv))
         #expect(await KeptHistory.readings(info.id, in: kept).map(\.mgdl) == [90, 130])
         #expect(await KeptHistory.readings(info.id, in: kept, since: clock.now.addingTimeInterval(-86_400)).count == 1)

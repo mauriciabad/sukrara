@@ -90,10 +90,12 @@ extension SettingsModel {
         return false
     }
 
-    /// The follow asked for beside the source in use was allowed (`AppModel.takeAllowed`): it takes its place, with *Their
-    /// settings* as any new link. The history of the source before stays under its own name (`KeptHistory`).
+    /// *Follow* on a request they allowed (`FollowerAdapter.followAllowed`): the link takes the place of the source in use, with
+    /// *Their settings* as any new link. The history of the source before stays under its own name (`KeptHistory`).
     func followAllowed() {
         source.pending = nil
+        // a pump picked for another source doesn't come with this one
+        source.pendingPump = nil
         pages.removeAll { $0 == .connect(.sukrara) }
         source.follow()
     }

@@ -56,6 +56,8 @@ final class AppServices: ServiceStarting {
     var openPanel: (() -> Void)?
     /// A follower's *No data* alarm's *Update* (docs/48): what the panel's *Update…* does.
     var updateSukrara: (() -> Void)?
+    /// *Follow* on the note that the person asked allows this Mac (#392): what the panel's *Follow* does.
+    var follow: (() -> Void)?
     /// The unexplained-high checklist's *Set Changed* (SPEC §9): logs a new set now.
     var logSetChange: (() -> Void)?
     let defaults: UserDefaults
@@ -169,7 +171,8 @@ final class AppServices: ServiceStarting {
                 alerts: { [weak self] in self?.alerts }, openPanel: { [weak self] in self?.openPanel?() },
                 updateSukrara: { [weak self] in self?.updateSukrara?() },
                 logSetChange: { [weak self] in self?.logSetChange?() },
-                highCheckOff: { [weak self] in self?.highCheckOff() })
+                highCheckOff: { [weak self] in self?.highCheckOff() },
+                follow: { [weak self] in self?.follow?() })
             responder.handle = { answers.take($0, side: $1, typed: $2, firing: $3) }
         case .updater:
             guard let makeUpdater else { break }

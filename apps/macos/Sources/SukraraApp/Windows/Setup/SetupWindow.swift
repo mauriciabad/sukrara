@@ -461,7 +461,7 @@ public struct SetupView: View {
             return careLink.mode == .connected && careLink.snapshot().monitoring
         }
         switch model.follow.status {
-        case .following, .waiting: return true
+        case .following, .waiting, .allowed: return true
         default: return false
         }
     }

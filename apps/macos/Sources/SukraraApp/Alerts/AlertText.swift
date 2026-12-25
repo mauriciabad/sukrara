@@ -246,6 +246,8 @@ struct AlertText: Equatable {
     }
     var highCheckChanged: String { language == .en ? "Set Changed" : "Equipo cambiado" }
     var highCheckOff: String { language == .en ? "Turn Off" : "Desactivar" }
+    var follow: String { language == .en ? "Follow" : "Seguir" }
+    var notNow: String { language == .en ? "Not Now" : "Ahora no" }
     var treatment: String { language == .en ? "Treatment" : "Tratamiento" }
     var update: String { language == .en ? "Update" : "Actualizar" }
 }

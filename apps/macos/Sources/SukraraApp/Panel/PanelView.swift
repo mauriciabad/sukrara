@@ -652,7 +652,7 @@ enum AddTreatmentAvailability: Equatable {
     init(link: LinkState) {
         switch link {
         case .following(let wearer, let canWrite): self = canWrite ? .available : .notWriter(wearer: wearer)
-        case .requested(_, let wearer, _): self = .waiting(wearer: wearer)
+        case .requested(_, let wearer, _), .allowed(let wearer): self = .waiting(wearer: wearer)
         case .joining: self = .waiting(wearer: nil)
         case .revoked: self = .revoked
         case .declined, .inviteUsed, .inviteExpired, .broken: self = .ended

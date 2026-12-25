@@ -14,6 +14,8 @@ struct AlertAnswers {
     /// The unexplained-high checklist's *Set Changed* and *Turn Off* (SPEC §9).
     var logSetChange: () -> Void = {}
     var highCheckOff: () -> Void = {}
+    /// *Follow* on the note that the person asked allows this Mac (#392).
+    var follow: () -> Void = {}
 
     /// `actionID` on the notification of `side` (an alert's side, or which other notification it is), `typed` in its text
     /// field; `firing`: the alert it showed.
@@ -50,6 +52,8 @@ struct AlertAnswers {
         if dismissed { return }
         if clicked { return openPanel() }
         if actionID == AlertNotificationIDs.updateAction { return updateSukrara() }
+        if actionID == AlertNotificationIDs.followAction { return follow() }
+        if actionID == AlertNotificationIDs.notNowAction { return }
         guard let alerts = alerts() else { return }
         if let treated = Notifier.treatment(actionID: actionID, side: side) {
             alerts.perform(.treatment(treated))

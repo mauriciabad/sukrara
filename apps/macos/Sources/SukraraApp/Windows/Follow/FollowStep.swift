@@ -53,7 +53,7 @@ struct FollowStep: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: follow.failure)
         .onChange(of: follow.status) { before, now in
             // Allow arrived while the step shows: a trackpad tap with the card
-            if case .waiting = before, case .following = now {
+            if case .waiting = before, now.answer == .allowed {
                 NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
             }
         }
@@ -93,6 +93,11 @@ struct FollowStep: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        } else if case .allowed = follow.status {
+            AllowedOffer(follow: follow)
+            Text(AskedFollow.note(.allowed, reads: follow.sourceReads()))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         } else if let phone = follow.nearby {
             NearbyPairingDialog(follow: follow, phone: phone)
         }

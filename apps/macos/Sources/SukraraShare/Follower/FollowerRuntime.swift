@@ -15,7 +15,7 @@ public struct FollowerStores: Sendable {
     public var leaves: LeaveOutboxStore
     /// Moves the wearer's readings and treatments aside as a kept history (`unfollow(keepHistory: true)`): the wearer's
     /// identity and name. nil = nothing to keep them in (they are wiped).
-    public var keep: (@Sendable (_ identity: String, _ name: String?) async -> Void)?
+    public var keep: (@Sendable (_ identity: String, _ name: String?) async throws -> Void)?
     /// Takes a kept history of the wearer joined back into the (empty) stores: following the same person again shows
     /// what was kept at the leave (`KeptHistory`). nil = nothing kept.
     public var restore: (@Sendable (_ identity: String) async -> Void)?
@@ -46,7 +46,7 @@ public struct FollowerStores: Sendable {
             keep: { identity, name in
                 let id = KeptHistory.id(.sukrara, identity)
                 KeptHistory.putApart(id, in: paths.kept)
-                KeptHistory.keep(
+                try KeptHistory.keep(
                     from: paths.appSupport, files: ReadingsFileStore.files + [TreatmentFileStore.fileName],
                     as: KeptHistory.Info(id: id, name: name), in: paths.kept)
             },
@@ -142,6 +142,8 @@ public actor FollowerRuntime: FollowerService {
     /// A reconnect is queued and hasn't started: more triggers (wake, network, clock) join it instead of adding one.
     private var reconnectQueued = false
     private var loading = false
+    /// A relay handed over everything it kept for this Mac since it connected.
+    private var inboxRead = false
     /// How long the end of a wait for the wearer's answer waits for the relays.
     static let inboxWait: Double = 30
     /// The Keychain refused to read the follower item: retrying (`load()`).
@@ -261,8 +263,7 @@ public actor FollowerRuntime: FollowerService {
         endKeychainRetry()
         guard let data else {
             // data without its key (the person's Keychain was reset, a delete cut in the middle): kept without a name, never shown
-            await setAside()
-            await wipeStores()
+            if await setAside().kept { await wipeStores() }
             return await publishSnapshot()
         }
         do {
@@ -270,8 +271,8 @@ public actor FollowerRuntime: FollowerService {
             session = try FollowerSession(state: state, crypto: crypto)
             persisted = state
             persistedAt = clock.now
-            // allowed right before the app ended
-            if state.status == .active { await bringBack() }
+            // followed right before the app ended
+            if state.status == .active, state.beside != true { await bringBack() }
             // the newest pump event kept: the source (and the rows the hub stored for it) is back before the relays
             if let held = state.pump { send(pump: pumpFeed.pump(held.payload)) }
         } catch {
@@ -384,20 +385,34 @@ public actor FollowerRuntime: FollowerService {
         try await begin(invite: invite, commit: nil, beside: beside)
     }
 
-    /// The app made the link the source: the request waits beside nothing any more.
+    /// *Follow* on a request the wearer allowed (#392), while they still do: a relay handed over what it kept since this Mac
+    /// connected, so a removal that waited there was read. The app makes the link the source once this says `done`.
+    public func take() async -> FollowTaken {
+        guard let state = session?.state, state.beside == true, state.status == .active, !cancelling else {
+            return .notAllowed
+        }
+        guard inboxRead else { return .offline }
+        await taken()
+        return .done
+    }
+
+    /// The link is the source: the request waits beside nothing any more, and all of theirs is asked for.
     public func taken() async {
         guard var current = session, current.state.beside == true else { return }
         current.taken()
         session = current
         persist(force: true)
+        let started = generation
+        if current.state.status == .active { await bringBack() }
+        guard generation == started else { return }
+        await resubscribe()
         await publishSnapshot()
     }
 
     /// Decided and closed to the wearer's answer in one turn of the actor: the leaving that follows waits for Bluetooth and disk.
     public func cancelRequest() async -> Bool {
-        guard session?.state.beside == true, session?.state.status != .active, !cancelling else { return false }
+        guard session?.state.beside == true, !cancelling else { return false }
         cancelling = true
-        // allowed and removed again before the app made it the source: what was kept of them came back, and stays
         await unfollow(tell: true, keepHistory: true)
         return true
     }
@@ -431,7 +446,7 @@ public actor FollowerRuntime: FollowerService {
         let before = current.state
         session = current
         persist(force: true)
-        if before.status != .active, current.state.status == .active { await bringBack() }
+        if before.status != .active, current.state.status == .active, current.state.beside != true { await bringBack() }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return true }
         if current.state.relays != relayURLs {
@@ -539,7 +554,13 @@ public actor FollowerRuntime: FollowerService {
         let replaced = leaveOf(session)
         if let replaced { await leaver.add(replaced) }
         // never mix a previous person's history in, and never delete one: asking says nothing of what was received before
-        let before = await setAside()
+        let (kept, before) = await setAside()
+        guard kept else {
+            if let replaced { await leaver.drop(replaced.wrap.id) }
+            if session == nil { link = .notFollowing }
+            await publishSnapshot()
+            throw .notKept
+        }
         await wipeStores()
         send(pump: pumpFeed.forget())
         do {
@@ -561,28 +582,30 @@ public actor FollowerRuntime: FollowerService {
     }
 
     /// What the follow that was here received goes under its wearer's name (`KeptHistory`): theirs again once they allow this Mac
-    /// (`bringBack`), or listed on Settings › Source. A follow never allowed received nothing, and an earlier history of that
-    /// person stays as it is. When the follower state is gone or damaged nobody can say whose it was: kept without a name. Whose
-    /// it was; nil = nothing set aside.
-    @discardableResult private func setAside() async -> String? {
-        guard let keep = stores.keep else { return nil }
-        guard let state = session?.state else {
-            let readings = (try? await stores.readings.load(since: .distantPast)) ?? []
-            let treatments = (try? await stores.treatments.load())?.entries ?? [:]
-            guard !readings.isEmpty || !treatments.isEmpty else { return nil }
-            let nobody = "unknown-\(now)"
-            await keep(nobody, nil)
-            return nobody
+    /// (`bringBack`), or listed on Settings › Source. What is in the stores decides, not how the follow stands: a request waiting
+    /// since before this rule has the kept history of the person asked there already. When the follower state is gone or damaged nobody
+    /// can say whose it was: kept without a name. `id` = whose it was, nil = nothing was there; `kept` false = it can't be set
+    /// aside (a full disk), so it is where it was, and nothing may be wiped.
+    @discardableResult private func setAside() async -> (kept: Bool, id: String?) {
+        guard let keep = stores.keep else { return (true, nil) }
+        let readings = (try? await stores.readings.load(since: .distantPast)) ?? []
+        let treatments = (try? await stores.treatments.load())?.entries ?? [:]
+        guard !readings.isEmpty || !treatments.isEmpty else { return (true, nil) }
+        let state = session?.state
+        let id = state?.identity ?? "unknown-\(now)"
+        // one that a full disk kept from coming back: joined now, if it can be
+        if state != nil { await stores.restore?(id) }
+        do {
+            try await keep(id, state?.wearer?.name)
+            return (true, id)
+        } catch {
+            Self.log.error("a history can't be set aside: \(String(describing: error), privacy: .public)")
+            return (false, id)
         }
-        guard !state.epochs.isEmpty else { return nil }
-        await stores.restore?(state.identity)  // one that a full disk kept from coming back: joined now, if it can be
-        await keep(state.identity, state.wearer?.name)
-        return state.identity
     }
 
-    /// The wearer allowed this Mac: what was kept of them at an earlier leave comes back. Never before: a request that is declined,
-    /// expires or is cancelled changes nothing of a history (#392). Saved as allowed first, so a cut in between is made good at
-    /// the next start.
+    /// The link is followed: what was kept of its wearer at an earlier leave comes back. Never before: a request changes nothing of
+    /// a history, however it ends (#392). Saved as followed first, so a cut in between is made good at the next start.
     private func bringBack() async {
         guard let identity = session?.state.identity else { return }
         await stores.restore?(identity)
@@ -632,13 +655,13 @@ public actor FollowerRuntime: FollowerService {
         await serially(.disconnect)
         // one person, one link: the history received may stay, moved aside as the wearer's (the wipe below then
         // finds nothing of it)
-        if keepHistory { await setAside() }
+        let wipes = keepHistory ? await setAside().kept : true
         session = nil
         cancelling = false
         persisted = nil
         lastHistoryRequest = nil
-        // Stores first: a crash before the key removal is healed at the next start (no key → wipe).
-        await wipeStores()
+        // Stores first: a crash before the key removal is healed at the next start (no key → set aside, as what couldn't be now).
+        if wipes { await wipeStores() }
         send(pump: pumpFeed.forget())
         do {
             try secrets.delete(account: account)
@@ -690,6 +713,7 @@ public actor FollowerRuntime: FollowerService {
         relays = pool
         relayURLs = state.relays
         subscribed = [:]
+        inboxRead = false
         await pool.start()
         relayTask = Task { [weak self] in
             for await message in pool.inbound { await self?.handle(message) }
@@ -791,7 +815,10 @@ public actor FollowerRuntime: FollowerService {
         case .event(let event, _, _): await receive(event)
         case .endOfStored(let subscription, _):
             if subscription == "chunks", historyTask == nil { scheduleHistoryCheck() }  // again after a reconnect
-            if subscription == "inbox", expireIfUnanswered() { await publishSnapshot() }
+            if subscription == "inbox" {
+                inboxRead = true
+                if expireIfUnanswered() { await publishSnapshot() }
+            }
         case .ok(let answer, _, _):
             if answer.kept { await markSent(eventId: answer.eventId) }
         case .connection(let state, let relay):
@@ -845,7 +872,7 @@ public actor FollowerRuntime: FollowerService {
         self.session = session
         if before.status != .active, session.state.status == .active {
             persist(force: true)
-            await bringBack()
+            if session.state.beside != true { await bringBack() }
         }
         for event in outcome.publish { await publish(event) }
         await apply(outcome.deltas, generation: started)
@@ -1054,6 +1081,8 @@ public actor FollowerRuntime: FollowerService {
                 link = .requested(
                     code: state.code, wearer: Profile.shownName(state.wearer?.name),
                     pairing: state.pair.map { LinkState.PairingCheck(code: $0.code, confirmed: $0.confirmed) })
+            case .active where state.beside == true:
+                link = .allowed(wearer: Profile.shownName(state.wearer?.name))
             case .active:
                 link = .following(wearer: Profile.shownName(state.wearer?.name), canWrite: session?.canWrite ?? false)
             case .declined: link = .declined

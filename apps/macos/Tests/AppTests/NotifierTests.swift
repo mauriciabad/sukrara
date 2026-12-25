@@ -59,7 +59,7 @@ final class FakeCenter: NotificationPosting {
                     plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
                         + [
                             AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory,
-                            AlertNotificationIDs.sensorEndedCategory,
+                            AlertNotificationIDs.sensorEndedCategory, AlertNotificationIDs.followCategory,
                         ]))
         let categories = Notifier.categories(AlertText(language: .en))
         func actions(_ id: String) -> [String]? { categories.first { $0.identifier == id }?.actions.map(\.identifier) }

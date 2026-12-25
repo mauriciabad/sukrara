@@ -703,7 +703,8 @@ final class AlertController {
     /// Monitoring dropped without the person stopping it (the wearer stopped sharing, the follow broke): a passive
     /// notification says why. nil = monitoring is back (or the person ended it): the note goes.
     func monitoringStopped(_ reason: String?) { notifier.monitoringStopped(reason) }
-    func sourceChanged(wearer: String?) { notifier.sourceChanged(wearer: wearer) }
+    func followAllowed(wearer: String?) { notifier.followAllowed(wearer: wearer) }
+    func followOfferGone() { notifier.followOfferGone() }
 
     /// Stopped following, following someone new, or moved between a wearer and Juggluco: the readings this Mac watches
     /// are someone else's (#6), so it starts fresh: nothing measures "no data" from the old readings, their alerts go,

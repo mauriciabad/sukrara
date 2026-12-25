@@ -91,32 +91,32 @@ public enum LinkRules {
         return (questions, result)
     }
 
-    /// How a request to follow stands (link.json `asked.answer`). `compare`: pairing nearby shows its code and it is this
-    /// person's turn to compare it; `cancelled`: the person, or different codes nearby.
-    public enum Answer: String, Sendable, Equatable {
-        case none, compare, allowed, declined, inviteUsed, expired, cancelled
+    /// How a request to follow stands beside the source here (link.json `asked`, #392). No answer changes that source, its alerts
+    /// or its history: only the person does, with *Follow* on an `allowed` one. `compare`: pairing nearby shows its code and it is
+    /// this person's turn to compare it; `removed`: allowed, and taken back before that; `cancelled`: the person, or different
+    /// codes nearby.
+    public enum Answer: String, Sendable, Equatable, CaseIterable {
+        case none, compare, allowed, removed, declined, inviteUsed, expired, cancelled
 
-        /// Nothing is decided yet: it can be cancelled.
+        /// No answer yet.
         public var open: Bool { self == .none || self == .compare }
-    }
 
-    /// What shows of a request (link.json `asked.request`): `waits` with a way to cancel it, `compares` that and that it waits
-    /// for this person, `told` why it ended until closed or asked again, `gone`.
-    public enum Request: String, Sendable, Equatable {
-        case waits, compares, told, gone
-    }
-
-    /// A follow asked for while a source is set up to read here (`reads`) leaves it as it is, readings, alerts and history,
-    /// until the wearer allows it (#392): only then the link is the source. With nothing that reads, it is from the start.
-    public static func asked(reads: Bool, answer: Answer) -> (linkIsSource: Bool, request: Request) {
-        let request: Request =
-            switch answer {
+        /// What shows of it.
+        public var request: Request {
+            switch self {
             case .none: .waits
             case .compare: .compares
-            case .allowed, .cancelled: .gone
-            case .declined, .inviteUsed, .expired: .told
+            case .allowed: .offered
+            case .removed, .declined, .inviteUsed, .expired: .told
+            case .cancelled: .gone
             }
-        return (!reads || answer == .allowed, request)
+        }
+    }
+
+    /// `waits` with a way to cancel it, `compares` that and that it waits for this person, `offered` with *Follow*, *Not Now* and
+    /// the way to cancel it, `told` why it ended until closed or asked again, `gone`.
+    public enum Request: String, Sendable, Equatable {
+        case waits, compares, offered, told, gone
     }
 
     /// The answers preselected: nothing the person sees shifts, nothing is lost.

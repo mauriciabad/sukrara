@@ -62,18 +62,30 @@ public enum KeptHistory {
     }
 
     /// Moves `files` from `directory` into `kept/<info.id>/` (replacing an earlier copy of the same identity) and
-    /// writes its `kept.json`. A file that isn't there is skipped.
-    public static func keep(from directory: URL, files: [String], as info: Info, in kept: URL) {
+    /// writes its `kept.json`. A file that isn't there is skipped. All of it or nothing: when it can't be kept (a full disk) every
+    /// file goes back where it was and this throws, so the caller deletes nothing.
+    public static func keep(from directory: URL, files: [String], as info: Info, in kept: URL) throws {
         let fm = FileManager.default
         let folder = folder(info.id, in: kept)
         try? fm.removeItem(at: folder)
-        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in files {
-            let from = directory.appending(path: name, directoryHint: .notDirectory)
-            guard fm.fileExists(atPath: from.path) else { continue }
-            try? fm.moveItem(at: from, to: folder.appending(path: name, directoryHint: .notDirectory))
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        var moved: [(from: URL, to: URL)] = []
+        do {
+            for name in files {
+                let from = directory.appending(path: name, directoryHint: .notDirectory)
+                guard fm.fileExists(atPath: from.path) else { continue }
+                let to = folder.appending(path: name, directoryHint: .notDirectory)
+                try fm.moveItem(at: from, to: to)
+                moved.append((from, to))
+            }
+            write(info, in: kept)
+            // without it nothing lists the folder
+            guard Self.info(info.id, in: kept) != nil else { throw CocoaError(.fileWriteOutOfSpace) }
+        } catch {
+            for file in moved { try? fm.moveItem(at: file.to, to: file.from) }
+            if moved.allSatisfy({ !fm.fileExists(atPath: $0.to.path) }) { try? fm.removeItem(at: folder) }
+            throw error
         }
-        write(info, in: kept)
     }
 
     /// An earlier history of `id` that couldn't be joined to what is kept of them now (a full disk) goes on under a name of its

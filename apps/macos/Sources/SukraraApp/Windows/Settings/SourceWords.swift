@@ -131,7 +131,7 @@ extension SettingsModel {
         switch status {
         case .notFollowing: L10n.t("Not following anyone")
         case .joining: L10n.t("Looking up the invite…")
-        case .waiting: L10n.t("Waiting for them to allow this Mac")
+        case .waiting, .allowed: L10n.t("Waiting for them to allow this Mac")
         case .following: nil
         case .declined, .inviteUsed, .inviteExpired, .revoked, .broken: FollowingRows.endText(status)
         }

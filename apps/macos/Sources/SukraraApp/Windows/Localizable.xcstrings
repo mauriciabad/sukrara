@@ -27941,6 +27941,134 @@
         }
       }
     },
+    "%@ allows you now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ allows you now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya te da acceso"
+          }
+        }
+      }
+    },
+    "%@ stopped sharing with you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stopped sharing with you."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha dejado de compartir contigo."
+          }
+        }
+      }
+    },
+    "The person who invited you" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person who invited you"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona que te invitó"
+          }
+        }
+      }
+    },
+    "Follow to see their glucose and get the alerts here. Until then your source stays as it is." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow to see their glucose and get the alerts here. Until then your source stays as it is."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Síguele para ver aquí su glucosa y recibir las alertas. Hasta entonces, tu fuente sigue como está."
+          }
+        }
+      }
+    },
+    "Your source goes on, with its alerts, until you follow." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your source goes on, with its alerts, until you follow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu fuente sigue, con sus alertas, hasta que le sigas."
+          }
+        }
+      }
+    },
+    "Nothing is read here until you follow: no glucose and no alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is read here until you follow: no glucose and no alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí no se lee nada hasta que le sigas: ni glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "This Mac has no room left to keep the history it has, so nobody was asked and nothing was deleted. Free some space and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac has no room left to keep the history it has, so nobody was asked and nothing was deleted. Free some space and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En este Mac no queda espacio para guardar el historial que tiene, así que no se ha pedido nada ni se ha eliminado nada. Libera espacio y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Sukrara couldn't check with their phone that they still allow you. Nothing changed: check your internet connection and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara couldn't check with their phone that they still allow you. Nothing changed: check your internet connection and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no ha podido comprobar que su móvil te siga dando acceso. Nada ha cambiado: revisa la conexión a internet y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "You already asked %@. Cancel that request first." : {
       "localizations" : {
         "en" : {
@@ -27953,38 +28081,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya has enviado una solicitud a %@. Cancélala antes."
-          }
-        }
-      }
-    },
-    "You follow %@ now" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You follow %@ now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahora sigues a %@"
-          }
-        }
-      }
-    },
-    "This Mac's glucose and alerts now come from %@'s Sukrara." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac's glucose and alerts now come from %@'s Sukrara."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La glucosa y las alertas de este Mac vienen ahora del Sukrara de %@."
           }
         }
       }

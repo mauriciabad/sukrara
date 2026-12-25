@@ -255,7 +255,9 @@ import UserNotifications
     }
 
     @Test func anAlertsDismissalReachesTheAppAndASilentPostIsNoBanner() {
-        for cat in Notifier.categories(AlertText(language: .en)) {
+        // *Ana allows you now* (#392) isn't an alert: dismissed, the offer is still in the panel
+        for cat in Notifier.categories(AlertText(language: .en))
+        where cat.identifier != AlertNotificationIDs.followCategory {
             let muted = cat.identifier.hasPrefix(AlertNotificationIDs.mutedCategory)
             #expect(cat.options.contains(.customDismissAction) == !muted, "\(cat.identifier)")
         }

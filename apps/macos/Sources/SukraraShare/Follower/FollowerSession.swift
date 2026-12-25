@@ -212,7 +212,7 @@ public struct FollowerSession: Sendable {
         // an answer counts whenever it is heard: from when this was asked, however long ago (a wrap's time is up to 2 days back)
         let asked = state.status == .active ? now : min(now, state.requestedAt ?? now)
         var out = ["inbox": RelayFilter(kinds: [Wire.kindWrap], p: [followerPublic], since: asked - 3 * 86_400)]
-        guard let sid = state.sid, state.status == .active else { return out }
+        guard let sid = state.sid, state.status == .active, state.beside != true else { return out }
         out["roster"] = RelayFilter(kinds: [Wire.kindData], authors: [state.identity], d: [Wire.rosterD(sid: sid)])
         guard !state.devices.isEmpty else { return out }
         let devices = state.devices.sorted()
@@ -247,6 +247,8 @@ public struct FollowerSession: Sendable {
     // MARK: - incoming
 
     public mutating func receive(_ event: SignedEvent, now: Int) -> Outcome {
+        // beside another source only the wearer's word on the request is heard: no reading, alert, setting or pump of theirs
+        if state.beside == true, event.kind != Wire.kindWrap { return Outcome(.ignored("beside")) }
         let outcome = judge(event, now: now)
         if case .accepted = outcome.verdict { update = nil }
         return outcome

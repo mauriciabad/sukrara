@@ -99,10 +99,10 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         await h.runtime.stop()
     }
 
-    /// #392: *Cancel* beside a source either takes the request back or, once the wearer allowed it, does nothing: never a link
-    /// removed that the app is making the source.
+    /// #392: *Cancel* beside a source takes the request back, allowed or not; once the person followed it does nothing: never a
+    /// link removed that the app is making the source. Allowed, nothing of theirs is heard before that.
     @Test func aRequestBesideASourceIsCancelledOrTakenNeverBoth() async throws {
-        for allowed in [true, false] {
+        for end in ["waiting", "allowed", "followed"] {
             let hub = FakeRelayHub(stored: [v.event("invite")])
             let h = RuntimeHarness(now: v.now, hub: hub)
             await h.runtime.start()
@@ -112,12 +112,19 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
             let state = try FollowerState.decode(
                 try #require(try h.secrets.read(account: KeychainStore.followerAccount)))
             #expect(state.beside == true)
-            if allowed {
+            #expect(await h.runtime.take() == .notAllowed)
+            if end != "waiting" {
                 await hub.inject(try keyDelivery(to: try crypto.publicKey(of: state.follower)))
-                #expect(await eventually { await h.runtime.isFollowing })
+                #expect(await eventually { if case .allowed = await h.runtime.currentLink { true } else { false } })
+                #expect(await !h.runtime.isFollowing)
             }
-            #expect(await h.runtime.cancelRequest() == !allowed)
-            #expect(try (h.secrets.read(account: KeychainStore.followerAccount) != nil) == allowed)
+            if end == "followed" {
+                #expect(await eventually { await h.runtime.take() == .done })
+                #expect(await eventually { await h.runtime.isFollowing })
+                #expect(await h.runtime.take() == .notAllowed, "taken once")
+            }
+            #expect(await h.runtime.cancelRequest() == (end != "followed"), "\(end)")
+            #expect(try (h.secrets.read(account: KeychainStore.followerAccount) != nil) == (end == "followed"))
             // closed already: nothing left to cancel
             #expect(await h.runtime.cancelRequest() == false)
             await h.runtime.stop()
@@ -136,7 +143,7 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
     func reading(_ mgdl: Int) -> Reading { Reading(t: Date(timeIntervalSince1970: Double(v.now - 600)), mgdl: mgdl) }
 
     /// #392: somebody followed before and left with *Keep it* is asked again: their history was moved into the request, and went
-    /// for good when they declined or the person cancelled. It stays as it is until they allow this Mac, and comes back then.
+    /// for good when they declined or the person cancelled. It stays as it is until the person follows, and comes back then.
     @Test func aRequestLeavesTheKeptHistoryAloneUntilItIsAllowed() async throws {
         let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
         for beside in [true, false] {
@@ -161,7 +168,12 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
                 case "removed":
                     // allowed, and removed again before anything more happened here
                     await hub.inject(try keyDelivery(to: follower))
-                    #expect(await eventually { (try? await self.received(h)) == [111] })
+                    if beside {
+                        #expect(
+                            await eventually { if case .allowed = await h.runtime.currentLink { true } else { false } })
+                    } else {
+                        #expect(await eventually { (try? await self.received(h)) == [111] })
+                    }
                     await hub.inject(try notice("revoked", to: follower))
                     #expect(await eventually { await h.runtime.currentLink == .revoked })
                     if beside {
@@ -171,6 +183,12 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
                     }
                 default:
                     await hub.inject(try keyDelivery(to: follower))
+                    if beside {
+                        #expect(
+                            await eventually { if case .allowed = await h.runtime.currentLink { true } else { false } })
+                        #expect(await kept(h) == [111], "their answer moves nothing")
+                        #expect(await eventually { await h.runtime.take() == .done })
+                    }
                     #expect(await eventually { (try? await self.received(h)) == [111] })
                     #expect(await eventually { await self.kept(h).isEmpty })
                 }
@@ -181,6 +199,56 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
                 await h.runtime.stop()
             }
         }
+    }
+
+    /// #392: 0.23.0 moved the kept history into the request when it asked. Updated while that waits, cancelling it (or asking
+    /// somebody else) deleted the history for good: what is there decides, not whether a key came.
+    @Test func aHistoryInARequestFromBeforeTheUpdateIsKept() async throws {
+        let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+        for cancelled in [true, false] {
+            let hub = FakeRelayHub(stored: [v.event("invite")])
+            let h = RuntimeHarness(now: v.now, hub: hub)
+            await h.runtime.start()
+            let invite = try await h.runtime.lookUp(link: link)
+            try await h.runtime.join(invite: invite, beside: false)
+            try await h.stores.readings.merge([reading(111)])
+            if cancelled {
+                await h.runtime.unfollow(keepHistory: true)
+            } else {
+                await hub.inject(try notice("declined", to: try followerKey(h).pub))
+                #expect(await eventually { await h.runtime.currentLink == .declined })
+                try await h.runtime.join(
+                    invite: Invite(
+                        identity: v.pub("D"), token: "u", expiry: v.now + 86_400, relays: invite.relays, profile: nil),
+                    beside: true)
+            }
+            #expect(await kept(h) == [111], "cancelled \(cancelled)")
+            #expect(try await received(h).isEmpty)
+            await h.runtime.stop()
+        }
+    }
+
+    /// #392: a full disk: what was received can't be set aside, so nobody is asked and nothing is deleted.
+    @Test func aHistoryThatCantBeSetAsideStopsTheRequest() async throws {
+        let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+        let hub = FakeRelayHub(stored: [v.event("invite")])
+        let h = RuntimeHarness(now: v.now, hub: hub)
+        await h.runtime.start()
+        try await h.runtime.lookUpAndFollow(link: link)
+        await hub.inject(try keyDelivery(to: try followerKey(h).pub))
+        #expect(await eventually { await h.runtime.isFollowing })
+        try await h.stores.readings.merge([reading(111)])
+        await hub.inject(try notice("revoked", to: try followerKey(h).pub))
+        #expect(await eventually { await h.runtime.currentLink == .revoked })
+        // no folder can be made where a file is
+        try Data().write(to: h.paths.kept)
+        let invite = try await h.runtime.lookUp(link: link)
+        await #expect(throws: FollowerJoinError.notKept) { try await h.runtime.join(invite: invite, beside: true) }
+        #expect(try await received(h) == [111])
+        #expect(await h.runtime.currentLink == .revoked)
+        await h.runtime.unfollow(keepHistory: true)
+        #expect(try await received(h) == [111], "left, and still there for the next start to keep")
+        await h.runtime.stop()
     }
 
     /// #392: the wearer stopped sharing and invites again: the months received went with the new request. They are set aside

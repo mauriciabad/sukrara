@@ -5,6 +5,20 @@ import Foundation
 import SukraraCore
 import Testing
 
+/// #392: a full disk: a history that can't be kept goes back where it was, whole, and the caller is told.
+@Test func aHistoryThatCantBeKeptStaysWhereItWas() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let kept = root.appending(path: "kept")
+    let info = KeptHistory.Info(id: KeptHistory.id(.sukrara, "ana"), name: "Ana", keptAt: 1)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    try Data("t_ms,mgdl,rate\n".utf8).write(to: root.appending(path: "readings.csv"))
+    // a folder can't be made where a file is
+    try Data().write(to: kept)
+    #expect(throws: (any Error).self) { try KeptHistory.keep(from: root, files: ["readings.csv"], as: info, in: kept) }
+    #expect(FileManager.default.fileExists(atPath: root.appending(path: "readings.csv").path))
+}
+
 /// Leaving a link with *Keep it*: the follow's readings and treatments move aside as the wearer's kept history, listed
 /// newest first and deleted on request (Settings › Source's *Also on this Mac*).
 @Suite struct KeptHistoryTests {
@@ -16,14 +30,14 @@ import Testing
         try Data("t_ms,mgdl,rate\n".utf8).write(to: root.appending(path: "readings.csv"))
         let id = KeptHistory.id(.sukrara, "AB:cd/12")
         #expect(id.hasPrefix("sukrara-ab_cd_12-"))
-        KeptHistory.keep(
+        try KeptHistory.keep(
             from: root, files: ["readings.csv", "treatments.json"],
             as: KeptHistory.Info(id: id, name: "Ana", keptAt: 100), in: kept)
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "readings.csv").path))
         #expect(
             FileManager.default.fileExists(
                 atPath: KeptHistory.folder(id, in: kept).appending(path: "readings.csv").path))
-        KeptHistory.keep(
+        try KeptHistory.keep(
             from: root, files: [],
             as: KeptHistory.Info(id: KeptHistory.id(.libreLinkUp, "leo"), name: nil, keptAt: 200),
             in: kept)

@@ -108,6 +108,17 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
     /// Nothing of theirs was received beside another source: only the request goes.
     func cancelRequest() async -> Bool { await follower.cancelRequest() }
 
+    /// *Follow* on a request they allowed. The follow first: when the app ends in between, the source in use goes on, and the next
+    /// start asks *Keep following?*.
+    func followAllowed() async -> FollowTaken {
+        let taken = await follower.take()
+        if taken == .done { makeSource() }
+        return taken
+    }
+
+    /// The link becomes the source (set by the coordinator).
+    var makeSource: () -> Void = {}
+
     /// THE one way out of a link (`AppModel.leaveLink`, set by the coordinator), for a request.
     var withdraw: () async -> Void = {}
     /// A join begins (a link or nearby): true = beside a source that is read here, which goes on until the wearer allows this
@@ -140,6 +151,7 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
         case .alreadyFollowing: .alreadyFollowing
         case .keychain, .keyFailed: .keychain
         case .keychainLocked: .keychainLocked
+        case .notKept: .notKept
         case .cancelled: nil
         }
     }
@@ -149,6 +161,7 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
         case .notFollowing: .notFollowing
         case .joining: .joining
         case .requested(_, let wearer, let pairing): .waiting(wearer: wearer, pairing: pairing)
+        case .allowed(let wearer): .allowed(wearer: wearer)
         case .following(let wearer, let canWrite):
             .following(wearer: wearer, lastReading: snapshot.readings.last?.t, canWrite: canWrite)
         case .declined: .declined
@@ -195,7 +208,7 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
 
     static func wearerName(_ link: LinkState) -> String? {
         switch link {
-        case .requested(_, let wearer, _), .following(let wearer, _): wearer
+        case .requested(_, let wearer, _), .allowed(let wearer), .following(let wearer, _): wearer
         default: nil
         }
     }

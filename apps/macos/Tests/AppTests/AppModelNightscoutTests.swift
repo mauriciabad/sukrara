@@ -420,6 +420,13 @@ import Testing
             let nothing = AskedFollow.note(answer, reads: false)
             #expect(reads.contains("your source goes on") && !nothing.contains("source"))
         }
+        #expect(AskedFollow.note(.allowed, reads: true) == "Your source goes on, with its alerts, until you follow.")
+        #expect(!AskedFollow.note(.allowed, reads: false).contains("source"))
+        // *Follow*: the link takes its place, without the pump that was picked for another source
+        settings.source.pendingPump = "omnipod5"
+        settings.followAllowed()
+        #expect(settings.source.stored == .sukrara && settings.source.pendingPump == nil)
+        settings.source.choose(SourceSpec(kind: .nightscout))
         settings.store.set("", for: MacSettings.nightscoutURL)
         #expect(!settings.beginFollow())
         #expect(settings.source.stored == .sukrara)
@@ -439,6 +446,12 @@ import Testing
         #expect(follow.asked == LinkRules.Answer.none)
         follow.status = .inviteExpired
         #expect(follow.asked == .expired)
+        follow.status = .allowed(wearer: "Ana")
+        #expect(follow.asked == .allowed)
+        #expect(AskedFollow.text(.allowed, name: "the person who invited you").first == "T")
+        follow.status = .revoked
+        #expect(follow.asked == .removed)
+        follow.beside = false
         follow.status = .following(wearer: "Ana", lastReading: nil, canWrite: false)
         #expect(follow.asked == nil)
     }

@@ -239,6 +239,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contextMenu.updates = model.updates
         services.openPanel = { [weak statusItem] in statusItem?.showPanel() }
         services.updateSukrara = links.updateSukrara
+        services.follow = { [weak windows] in
+            guard let follow = windows?.follow else { return }
+            Task { await follow.followAllowed() }
+        }
         services.logSetChange = { [weak windows] in windows?.logSetChange() }
         windows.follow.updateSukrara = links.updateSukrara
         windows.openPanel = { [weak statusItem] in statusItem?.showPanel() }

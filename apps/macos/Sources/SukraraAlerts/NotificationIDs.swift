@@ -28,6 +28,10 @@ public enum AlertNotificationIDs {
     /// *Update*: a follower's no data while this Mac reads an older version than the wearer's (docs/48 "When versions
     /// differ"): Sparkle's check, or the App Store page.
     public static let updateAction = "app.mauri.sukrara.alert.update"
+    /// *Ana allows you now* (#392): *Follow* makes the change, *Not Now* closes the note (the offer stays in Settings › Source).
+    public static let followCategory = "app.mauri.sukrara.follow-allowed"
+    public static let followAction = "app.mauri.sukrara.follow"
+    public static let notNowAction = "app.mauri.sukrara.follow.not-now"
     /// A category whose first action is *Update* (no data has no *Treatment*, so the two never meet).
     public static let updateSuffix = ".update"
 

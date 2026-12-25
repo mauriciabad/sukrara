@@ -99,7 +99,7 @@ final class WindowCoordinator {
         connectSources()
         adapter?.willJoin = { [weak settings] in settings?.beginFollow() ?? false }
         follow.sourceReads = { [weak settings] in settings?.asksBeside ?? true }
-        model.onFollowAllowed = { [weak settings] in settings?.followAllowed() }
+        adapter?.makeSource = { [weak settings] in settings?.followAllowed() }
     }
 
     /// What each source says reaches the windows, and the pump chosen or answered for reaches the model at once.

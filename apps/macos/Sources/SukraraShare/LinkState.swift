@@ -14,6 +14,8 @@ public enum LinkState: Sendable, Equatable {
     /// Access asked; the wearer allows it on their phone. `code`: the match code a wearer may ask for after a leaked
     /// link. `pairing`: a nearby join's code comparison (nil for a link).
     case requested(code: String, wearer: String?, pairing: PairingCheck?)
+    /// They allow this Mac, whose own source goes on: nothing of theirs is read before the person's *Follow* (#392).
+    case allowed(wearer: String?)
     /// Following. `canWrite`: the wearer allowed this Mac to add treatments.
     case following(wearer: String?, canWrite: Bool)
     /// The wearer said no.
@@ -43,7 +45,7 @@ public enum LinkState: Sendable, Equatable {
     public var received: Bool {
         switch self {
         case .following, .revoked, .broken: true
-        case .notFollowing, .joining, .requested, .declined, .inviteUsed, .inviteExpired: false
+        case .notFollowing, .joining, .requested, .allowed, .declined, .inviteUsed, .inviteExpired: false
         }
     }
 

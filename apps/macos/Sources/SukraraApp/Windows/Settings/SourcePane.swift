@@ -65,7 +65,7 @@ public final class SourceChoiceModel {
         return [.nightscout, .libreLinkUp, .dexcomShare, .miniMed].contains(picked)
     }
 
-    /// The link becomes the source (a follow asked for beside another one was allowed): a new link starts with *Their settings*.
+    /// The link becomes the source (*Follow* on a request beside another one): a new link starts with *Their settings*.
     func follow() {
         store.set(SettingsFrom.wearer.rawValue, for: MacSettings.settingsFrom)
         choose(.sukrara)

@@ -215,7 +215,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Mac asks only where the glucose comes from: names come from the source.
 - One person, one link: a device follows a Sukrara or reads another source, never both. Picking another source while
   following asks first; leaving asks which settings and history the device keeps, and the wearer is told.
-  Asking to follow someone changes nothing until they allow it: your source and its alerts go on.
+  Asking to follow someone changes nothing: your source and its alerts go on until they allow you and you tap *Follow*.
 - Sukrara for Mac opens again by itself after a crash, and says when it stopped and whether alerts may have been missed.
 - A feature you use that Android or macOS blocks (a missing permission, a login item waiting for you) never fails
   silently: home or the menu bar panel says so, with Allow and Turn off.

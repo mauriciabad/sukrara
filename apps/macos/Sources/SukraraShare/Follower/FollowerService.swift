@@ -84,6 +84,15 @@ public struct NearbyOffer: Sendable, Equatable {
     public var wearerAvatar: Avatar? { invite.profile?.avatar }
 }
 
+/// What came of *Follow* on a request that the wearer allowed (`FollowerService.take`); only `done` changed anything.
+public enum FollowTaken: Sendable, Equatable {
+    case done
+    /// They took it back.
+    case notAllowed
+    /// No relay was read since this Mac connected: they may have taken it back.
+    case offline
+}
+
 public enum FollowerJoinError: Error, Equatable, Sendable {
     /// The text isn't a Sukrara invite link.
     case invalidLink
@@ -105,6 +114,8 @@ public enum FollowerJoinError: Error, Equatable, Sendable {
     case keychain
     /// The Keychain refuses to say whom this Mac follows, or asked to follow: nothing is asked over it (`checkJoin`).
     case keychainLocked
+    /// What an earlier follow received can't be set aside (a full disk): nothing is deleted for a new request.
+    case notKept
     /// This Mac's follower key couldn't be made.
     case keyFailed
 }
@@ -142,13 +153,15 @@ public protocol FollowerService: Sendable {
     func cancelJoin() async
     /// Follows the wearer whose phone offers nearby pairing (nothing of theirs is used until `confirmNearby(same: true)`).
     func joinNearby(_ offer: NearbyOffer) async throws(FollowerJoinError)
-    /// `join(invite:)`, or `joinNearby`, `beside` a source that is read here and goes on until the wearer allows this Mac: the
-    /// snapshots say so (`beside`, over restarts too) until the app made the link the source and says `taken()`.
+    /// `join(invite:)`, or `joinNearby`, `beside` a source that is read here and goes on whatever the wearer answers: the
+    /// snapshots say so (`beside`, over restarts too), and once they allow it (`LinkState.allowed`) the person's *Follow* is
+    /// `take()`. `taken()`: the link is the source another way.
     func join(invite: Invite, beside: Bool) async throws(FollowerJoinError)
     func joinNearby(_ offer: NearbyOffer, beside: Bool) async throws(FollowerJoinError)
+    func take() async -> FollowTaken
     func taken() async
-    /// *Cancel* on a request beside another source, or closing one that ended. False once the wearer allowed it: the link is
-    /// taking the source's place by then, and leaving it is another question. A request is cancelled or taken, never both.
+    /// *Cancel* on a request beside another source, allowed or not, or closing one that ended. False when the link is the source by
+    /// now: leaving it is another question. A request is cancelled or taken, never both.
     func cancelRequest() async -> Bool
     /// The person compared the pairing codes on both devices: `same` lets the wearer's key in (held, or the next one);
     /// a different code ends the join (the follower key goes, nothing is sent). False when there was nothing to confirm.
@@ -176,6 +189,7 @@ extension FollowerService {
     public func joinNearby(_ offer: NearbyOffer, beside: Bool) async throws(FollowerJoinError) {
         try await joinNearby(offer)
     }
+    public func take() async -> FollowTaken { .done }
     public func taken() async {}
     public func cancelRequest() async -> Bool {
         await unfollow(keepHistory: false)

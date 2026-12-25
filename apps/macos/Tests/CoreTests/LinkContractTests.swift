@@ -41,14 +41,12 @@ import Testing
         }
     }
 
-    @Test func aRequestBesideASourceThatReadsChangesNothingUntilItIsAllowed() throws {
+    @Test func whatShowsOfARequestBesideASourceByItsAnswer() throws {
         let all = try cases("asked")
-        #expect(all.count == 9)
+        #expect(Set(all.compactMap { $0["answer"] as? String }) == Set(LinkRules.Answer.allCases.map(\.rawValue)))
         for c in all {
             let answer = try #require(LinkRules.Answer(rawValue: c["answer"] as? String ?? ""))
-            let got = LinkRules.asked(reads: try #require(c["reads"] as? Bool), answer: answer)
-            #expect(got.linkIsSource == (c["source"] as? String == "link"), "\(c["name"]!)")
-            #expect(got.request.rawValue == c["request"] as? String, "\(c["name"]!)")
+            #expect(answer.request.rawValue == c["request"] as? String, "\(c["name"]!)")
         }
     }
 

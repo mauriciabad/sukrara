@@ -35,12 +35,15 @@ protocol AlertNotifying {
     func log(_ line: String)
     /// The passive "Sukrara stopped monitoring" note with why (`reason`, the panel's line); nil removes it.
     func monitoringStopped(_ reason: String?)
-    /// The glucose and the alerts are another Sukrara's from now on (`wearer`'s, nil = no name): a follow was allowed (#392).
-    func sourceChanged(wearer: String?)
+    /// `wearer` (nil = no name) allows this Mac to follow, whose own source goes on until the person's *Follow* (#392).
+    func followAllowed(wearer: String?)
+    /// Followed, cancelled or taken back: that note goes.
+    func followOfferGone()
 }
 
 extension AlertNotifying {
-    func sourceChanged(wearer: String?) {}
+    func followAllowed(wearer: String?) {}
+    func followOfferGone() {}
     func postHighCheck(sound: Bool) {}
     func clearHighCheck() {}
     func postSensorEnded(sure: Bool, sound: Bool) {}
@@ -79,7 +82,7 @@ final class Notifier: AlertNotifying {
     nonisolated static let sensorEndedSide = "sensor_ended"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
     nonisolated static let monitoringStoppedID = "app.mauri.sukrara.monitoring-stopped"
-    nonisolated static let sourceChangedID = "app.mauri.sukrara.source-changed"
+    nonisolated static let followAllowedID = "app.mauri.sukrara.follow-allowed"
 
     private let center: any NotificationPosting
     private let sounds: SoundLibrary?
@@ -274,17 +277,20 @@ final class Notifier: AlertNotifying {
         eventLog?.write("monitoring stopped: notice posted")
     }
 
-    /// The number in the menu bar becomes another person's by itself, maybe hours after the request: said once, with a sound.
-    func sourceChanged(wearer: String?) {
-        let name = wearer ?? L10n.t("the person who invited you")
+    /// The answer may come hours after the request, and nothing changes before the person's *Follow*: said once, with a sound.
+    func followAllowed(wearer: String?) {
         let content = UNMutableNotificationContent()
-        content.title = L10n.t("You follow \(name) now")
-        content.body = L10n.t("This Mac's glucose and alerts now come from \(name)'s Sukrara.")
+        content.title = L10n.t("\(wearer ?? L10n.t("The person who invited you")) allows you now")
+        content.body = L10n.t(
+            "Follow to see their glucose and get the alerts here. Until then your source stays as it is.")
         content.interruptionLevel = .active
         content.sound = .default
-        add(UNNotificationRequest(identifier: Self.sourceChangedID, content: content, trigger: nil), "source note")
-        eventLog?.write("source changed to a follow: notice posted")
+        content.categoryIdentifier = AlertNotificationIDs.followCategory
+        add(UNNotificationRequest(identifier: Self.followAllowedID, content: content, trigger: nil), "follow note")
+        eventLog?.write("a follow asked for was allowed: notice posted")
     }
+
+    func followOfferGone() { center.removeDelivered(ids: [Self.followAllowedID]) }
 
     func clear(_ group: AlertGroup) {
         _ = next(group)
@@ -462,8 +468,16 @@ final class Notifier: AlertNotifying {
                     identifier: AlertNotificationIDs.highCheckChangedAction, title: text.highCheckChanged),
                 UNNotificationAction(identifier: AlertNotificationIDs.highCheckOffAction, title: text.highCheckOff),
             ], intentIdentifiers: [], options: [.customDismissAction])
+        // *Ana allows you now* (#392)
+        let follow = UNNotificationCategory(
+            identifier: AlertNotificationIDs.followCategory,
+            actions: [
+                UNNotificationAction(
+                    identifier: AlertNotificationIDs.followAction, title: text.follow, options: [.foreground]),
+                UNNotificationAction(identifier: AlertNotificationIDs.notNowAction, title: text.notNow),
+            ], intentIdentifiers: [], options: [])
         return Set(
-            [pump, ended, check]
+            [pump, ended, check, follow]
                 + plain.flatMap { id, actions in
                     // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
                     let options: UNNotificationCategoryOptions =

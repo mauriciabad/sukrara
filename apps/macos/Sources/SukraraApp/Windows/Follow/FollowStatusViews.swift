@@ -34,18 +34,31 @@ struct WaitingForWearer: View {
 
 /// The words of a request beside the source in use (#392): Settings › Source and the panel say the same.
 enum AskedFollow {
+    /// A sentence of its own, so it starts as one also when it starts with *the person who invited you*.
     static func text(_ answer: LinkRules.Answer, name: String) -> String {
+        let said = words(answer, name: name)
+        return said.prefix(1).uppercased() + said.dropFirst()
+    }
+
+    private static func words(_ answer: LinkRules.Answer, name: String) -> String {
         switch answer {
         case .compare: L10n.t("Compare the code with \(name)")
         case .declined: L10n.t("\(name) didn't allow you.")
         case .inviteUsed: L10n.t("Another device used the invite from \(name) first.")
         case .expired: L10n.t("The invite from \(name) expired before they allowed you.")
-        case .none, .allowed, .cancelled: L10n.t("Waiting for \(name) to allow you")
+        case .allowed: L10n.t("\(name) allows you now")
+        case .removed: L10n.t("\(name) stopped sharing with you.")
+        case .none, .cancelled: L10n.t("Waiting for \(name) to allow you")
         }
     }
 
     /// That the source in use goes on, whatever the answer; never where it has nothing left to read (`reads`).
     static func note(_ answer: LinkRules.Answer, reads: Bool) -> String {
+        if answer == .allowed {
+            return reads
+                ? L10n.t("Your source goes on, with its alerts, until you follow.")
+                : L10n.t("Nothing is read here until you follow: no glucose and no alerts.")
+        }
         guard reads else {
             return answer.open
                 ? L10n.t("Nothing is read here until they allow you: no glucose and no alerts.")
@@ -58,8 +71,8 @@ enum AskedFollow {
 }
 
 /// A follow asked for beside the source in use (#392), on Settings › Source: whose answer it waits for (the code to compare,
-/// pairing nearby) or why it ended, that the source goes on, and the ways out (*Cancel*; *New Link…* asks again, *Not Now*
-/// closes one that ended).
+/// pairing nearby), *Follow* once they allow it, or why it ended, that the source goes on, and the ways out (*Cancel*; *New
+/// Link…* asks again, *Close* closes one that ended).
 struct AskedFollowRows: View {
     @Bindable var follow: FollowModel
     /// *Sukrara on a phone*, where a new link goes.
@@ -71,11 +84,14 @@ struct AskedFollowRows: View {
                 PairingCodeView(follow: follow, wearer: follow.askedName, check: pairing)
             } else if answer.open {
                 WaitingForWearer(follow: follow, wearer: follow.askedName)
+            } else if answer == .allowed {
+                AllowedOffer(follow: follow)
+                if let failure = follow.failure { Notice(failure.message, tone: .error) }
             } else {
                 Notice(AskedFollow.text(answer, name: follow.askedName))
                 HStack {
                     Button(L10n.t("New Link…"), action: newLink)
-                    Button(L10n.t("Not Now")) { Task { await follow.cancelRequest() } }
+                    Button(L10n.t("Close")) { Task { await follow.cancelRequest() } }
                 }
             }
             Text(AskedFollow.note(answer, reads: follow.sourceReads()))
@@ -85,26 +101,54 @@ struct AskedFollowRows: View {
     }
 }
 
-/// The same request in the panel, below the glucose: until it is allowed the number is still the source's, so the panel says
-/// whose answer is awaited. *See Request…* opens Settings › Source; one that waits can be cancelled here too.
+/// They allow this Mac: *Follow* where *Cancel* was while it waited, with both people there the next click (#392).
+struct AllowedOffer: View {
+    @Bindable var follow: FollowModel
+
+    var body: some View {
+        GroupBox {
+            HStack(spacing: 10) {
+                AvatarView(avatar: follow.wearer?.avatar, name: follow.askedName, size: 32)
+                Text(AskedFollow.text(.allowed, name: follow.askedName)).font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(L10n.t("Cancel Request")) { Task { await follow.cancelRequest() } }
+                Button(L10n.t("Follow")) { Task { await follow.followAllowed() } }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(4)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The same request in the panel, below the glucose: until *Follow* the number is still the source's, so the panel says whose
+/// answer is awaited, or that they allow it. *See Request…* opens Settings › Source; one that waits can be cancelled here too.
 struct AskedFollowNote: View {
     @Bindable var follow: FollowModel
     let see: () -> Void
 
     var body: some View {
-        if let answer = follow.asked {
+        if let answer = follow.asked, answer != .allowed || !follow.offerPutOff {
             VStack(alignment: .leading, spacing: 6) {
                 Label(
-                    AskedFollow.text(answer, name: follow.askedName), systemImage: answer.open ? "clock" : "info.circle"
+                    AskedFollow.text(answer, name: follow.askedName),
+                    systemImage: answer.open ? "clock" : answer == .allowed ? "checkmark.circle" : "info.circle"
                 )
                 .fixedSize(horizontal: false, vertical: true)
                 Text(AskedFollow.note(answer, reads: follow.sourceReads()))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if answer == .allowed, let failure = follow.failure { Notice(failure.message, tone: .error) }
                 HStack {
-                    Button(L10n.t("See Request…"), action: see)
-                    Button(answer.open ? L10n.t("Cancel Request") : L10n.t("Not Now")) {
-                        Task { await follow.cancelRequest() }
+                    if answer == .allowed {
+                        Button(L10n.t("Follow")) { Task { await follow.followAllowed() } }
+                        Button(L10n.t("Not Now")) { follow.offerPutOff = true }
+                    } else {
+                        Button(L10n.t("See Request…"), action: see)
+                        Button(answer.open ? L10n.t("Cancel Request") : L10n.t("Close")) {
+                            Task { await follow.cancelRequest() }
+                        }
                     }
                 }
                 .buttonStyle(.bordered)

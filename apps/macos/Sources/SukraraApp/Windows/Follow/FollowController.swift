@@ -12,6 +12,10 @@ public enum FollowFailure: Error, Equatable, Sendable {
     case invalidLink, notFound, expired, offline, fingerprintMismatch, alreadyFollowing, keychain, noQRCode
     /// The Keychain refuses to say whom this Mac follows (or asked to): nothing is asked over it.
     case keychainLocked
+    /// What an earlier follow received can't be kept (a full disk): nobody is asked, as nothing may be deleted for it.
+    case notKept
+    /// *Follow* with no relay in reach: they may have taken it back.
+    case unheard
     /// A nearby join the person ended because the two devices showed different pairing codes.
     case codesDiffered
     /// The invite is of a newer version (docs/48 "When versions differ"): this Mac updates (*Update…*).
@@ -54,6 +58,14 @@ public enum FollowFailure: Error, Equatable, Sendable {
             L10n.t(
                 "This Mac can't read yet from the Keychain whom it follows. Sukrara keeps trying: try again in a moment."
             )
+        case .notKept:
+            L10n.t(
+                "This Mac has no room left to keep the history it has, so nobody was asked and nothing was deleted. Free some space and try again."
+            )
+        case .unheard:
+            L10n.t(
+                "Sukrara couldn't check with their phone that they still allow you. Nothing changed: check your internet connection and try again."
+            )
         case .noQRCode: L10n.t("No Sukrara invite QR code found in that image.")
         case .codesDiffered:
             L10n.t("The codes didn't match, so nothing was shared. Try again next to their phone.")
@@ -68,6 +80,8 @@ public enum FollowStatus: Equatable, Sendable {
     case joining
     /// `pairing`: a nearby join's code comparison (nil for a link).
     case waiting(wearer: String?, pairing: LinkState.PairingCheck?)
+    /// They allow this Mac, whose own source goes on until *Follow* (#392).
+    case allowed(wearer: String?)
     case following(wearer: String?, lastReading: Date?, canWrite: Bool)
     case declined, inviteUsed, inviteExpired, revoked
     case broken(LinkProblem)
@@ -75,7 +89,7 @@ public enum FollowStatus: Equatable, Sendable {
     /// A follow exists (waiting for the wearer or following): switching back to it needs no new invite.
     var hasFollow: Bool {
         switch self {
-        case .waiting, .following: true
+        case .waiting, .allowed, .following: true
         default: false
         }
     }
@@ -86,8 +100,9 @@ public enum FollowStatus: Equatable, Sendable {
         case .notFollowing: .cancelled
         case .joining: .none
         case .waiting(_, let pairing): pairing.map { $0.code != nil && !$0.confirmed } == true ? .compare : .none
-        case .following: .allowed
-        case .declined, .revoked, .broken: .declined
+        case .allowed, .following: .allowed
+        case .revoked: .removed
+        case .declined, .broken: .declined
         case .inviteUsed: .inviteUsed
         case .inviteExpired: .expired
         }
@@ -134,8 +149,10 @@ public protocol FollowActions: AnyObject {
     func setName(_ name: String) async
     func cancelJoin() async
     func unfollow() async
-    /// Takes back a request beside the source in use, or closes one that ended; false once they allowed it.
+    /// Takes back a request beside the source in use, or closes one that ended; false when the link is the source by now.
     func cancelRequest() async -> Bool
+    /// *Follow* on a request they allowed: the link takes the place of the source in use.
+    func followAllowed() async -> FollowTaken
 }
 
 extension FollowActions {
@@ -143,6 +160,7 @@ extension FollowActions {
         await unfollow()
         return true
     }
+    public func followAllowed() async -> FollowTaken { .done }
 }
 
 /// The follow UI's state: the link, the text typed or pasted, the invite waiting for *Follow*, the error shown, and the
@@ -185,7 +203,7 @@ public final class FollowModel {
     /// The request beside the source in use, while it waits or until its end was closed; nil = none to show.
     var asked: LinkRules.Answer? {
         let answer = status.answer
-        return beside && LinkRules.asked(reads: true, answer: answer).request != .gone ? answer : nil
+        return beside && answer.request != .gone ? answer : nil
     }
     /// Whom this Mac asked, as the windows name them.
     var askedName: String { Profile.shownName(wearer?.name) ?? L10n.t("the person who invited you") }
@@ -320,11 +338,23 @@ public final class FollowModel {
         linkText = ""
     }
 
-    /// *Cancel* (*Not Now* on one that ended). Beside the source in use it does nothing once they allowed it: the link is the
-    /// source by then, and *Stop Following* asks its own questions.
+    /// The panel's *Not Now*: the offer stays in Settings › Source and on the follow step (for this run of the app).
+    public var offerPutOff = false
+
+    /// *Follow* on a request they allowed (#392): the one tap that changes the source. It asks nothing: each source keeps its own
+    /// history on this Mac.
+    public func followAllowed() async {
+        guard asked == .allowed else { return }
+        failure = nil
+        if await actions?.followAllowed() == .offline { failure = .unheard }
+    }
+
+    /// *Cancel*, or *Close* on one that ended: they are told. It does nothing once the link is the source: *Stop Following* asks
+    /// its own questions.
     public func cancelRequest() async {
         guard beside else { return await unfollow() }
         guard await actions?.cancelRequest() ?? true else { return }
+        offerPutOff = false
         status = .notFollowing
         linkText = ""
     }
@@ -335,7 +365,7 @@ public final class FollowModel {
     public var canFollow: Bool {
         switch status {
         case .notFollowing, .declined, .inviteUsed, .inviteExpired, .revoked, .broken: true
-        case .joining, .waiting, .following: false
+        case .joining, .waiting, .allowed, .following: false
         }
     }
 }

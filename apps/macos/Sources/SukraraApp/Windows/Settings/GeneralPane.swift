@@ -237,6 +237,8 @@ struct FollowingRows: View {
             PairingCodeView(follow: follow, wearer: wearer ?? L10n.t("this person"), check: pairing)
         case .waiting(let wearer, nil):
             WaitingForWearer(follow: follow, wearer: wearer ?? L10n.t("this person"))
+        case .allowed:
+            AllowedOffer(follow: follow)
         case .following(let wearer, let last, let canWrite):
             Label {
                 Text(L10n.t("Following \(wearer ?? L10n.t("this person"))"))

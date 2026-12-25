@@ -1715,21 +1715,24 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 
 - [ ] Asked for beside a source (#392, both apps; a source with made-up readings, a second Sukrara over the local relay): ask
       to follow it and don't answer: the readings go on, a low rings, *No data* rings when the source is stopped; home and
-      Settings › Source name whose answer is awaited. Restart the app and the phone while it waits: the same. Allow it: one
-      change, the notification, the other person's readings, no gap in *No data*. Then again with Decline, with *Cancel
-      request*, with an invite left to expire, and with codes that differ nearby: the source, its history and its alerts are
-      as they were. Your own other phone: the history stays, no reading twice, and a dose
-      logged on both counts once. Allow it while this phone is off and turn it on after the invite's end, and again
-      four days later: it changes, and *expired* never shows. Let one expire, close it with *Not now*: their list doesn't
-      have this phone. Forget the sensor (or sign out) while it waits: home and Settings › Source say that nothing is read;
-      close the app, allow it: it changes within 15 minutes. With the link as the source and its follow removed, open
-      another person's invite: *Is it the same person?* first; *Someone else*: the history stays until they allow it. The
-      same person's new invite: nothing asked, the history stays. Mac: ask somebody followed before (*Keep it*) and cancel:
-      their history is still under *Also saved on this Mac*. Kill
-      the app right after allowing: one of the two sources reads at every start. After an invite expired, paste another
-      person's link: *Is it the same person?* comes before anything is sent. Nearby, before comparing the codes: *Compare the
-      code with…*, not *Waiting for…*. Mac: the panel shows the request with *Cancel Request*, the notification has a sound;
-      setup's *Yes* and an invite link opened leave the source reading.
+      Settings › Source name whose answer is awaited. Restart the app and the phone while it waits: the same. **Allow it: nothing
+      changes**; a notification with sound, home, Settings › Source and the step say *Ana allows you now*; a low of yours still rings, none of
+      hers does. *Not now* on each: the source goes on, Settings › Source keeps the offer. Restart: the offer is there, no second
+      notification. *Follow* from the step with both phones in hand: one tap, then *Is it the same person?* or *Delete the earlier
+      history?* (Android); *Cancel* there changes nothing; the answer makes one change, her readings come, no gap in *No data*. The
+      same from the notification and from home. Flight mode, *Follow*: *no internet*, nothing changed. Allow it and remove this device
+      again while it is off, turn it on: *stopped sharing with you*, never an offer that stays. Then with Decline, *Cancel request* (waiting and
+      allowed: she is told), an invite left to expire, and codes that differ nearby: the source, its history and its alerts are as they
+      were. Ask, pick another person's source, allow, *Follow*: the question is about who shows now. Your own other phone: *Same person*,
+      the history stays, no reading twice, and a dose logged on both counts once. Allow it while this phone is off and turn it on after
+      the invite's end, and again four days later: the offer shows, and *expired* never does. Let one expire, close it: their list
+      doesn't have this phone. Forget the sensor (or sign out) while it waits: home and Settings › Source say that nothing is read; close
+      the app, allow it: the notification comes within 15 minutes. With the link as the source and its follow removed, open another
+      person's invite: nothing starts before *Follow* and its question; the same person's new invite starts at once and keeps the
+      history. A new phone with nothing on it: their answer starts the glucose. Kill the app right after the last tap: one of the two
+      sources reads at every start. Mac: *Follow* asks nothing and the history of the source before is under *Also saved on this
+      Mac*; ask somebody followed before (*Keep it*): their history is there until *Follow*, and after a cancel; the panel, the
+      notification (*Follow*, *Not Now*), setup's *Yes* and an invite link opened leave the source reading.
 - [ ] Only a phone can say (#392): with a sensor read over Bluetooth by the same phone, ask nearby and leave it waiting for
       an hour: no gap in the readings (the follow looks for their phone over Bluetooth meanwhile).
 - [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
