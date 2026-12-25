@@ -11,7 +11,7 @@ import SukraraGraph
 // there is no value arrive decided.
 
 /// Whose glucose this iPhone shows.
-nonisolated enum Whose: Hashable, Sendable { case yours, theirs }
+nonisolated enum Whose: String, Codable, Hashable, Sendable { case yours, theirs }
 
 /// `glucose`: whose it is. The value itself is the newest of `readings`.
 nonisolated struct GlucoseFacts: Equatable, Sendable {
@@ -32,11 +32,18 @@ nonisolated struct WhyFacts: Equatable, Sendable {
         case bluetoothRefused
         case warmUp
         case sensorEnded
-        /// Following: their phone, or what it reads, is quiet.
+        /// Following: their phone isn't heard.
         case wearerQuiet
+        /// Following: their phone is there and says why what it reads gives nothing (`StatusWords`).
+        case theirSource(WearerStatus)
         case offline
         /// LibreView is down for maintenance, `until` its end (nil: not known).
         case maintenance
+        /// The account or the site it comes from gives nothing.
+        case account(AccountTrouble)
+        /// Following: their Sukrara and this one are of two versions that don't understand each other; `thisApp`: this one is
+        /// the older.
+        case otherVersion(thisApp: Bool)
         /// This build has nothing that could read or follow (`UnconnectedLogic`).
         case noLogic
     }
@@ -49,7 +56,7 @@ nonisolated struct WhyFacts: Equatable, Sendable {
 
 /// `treatments`: the log, and which of its entries this phone can't change.
 nonisolated struct LogFacts: Equatable, Sendable {
-    enum Lock: Equatable, Sendable {
+    enum Lock: String, Codable, Equatable, Sendable {
         /// Someone else logged it: only they and the wearer may change it (PROTOCOL-v2 "Writer scope").
         case others
         /// The pump gave it.
@@ -117,6 +124,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
         case revoked
         case inviteUsed
         case inviteExpired
+        /// What this iPhone kept to follow them is damaged: it can only start again.
+        case broken
     }
 
     enum Path: Equatable, Sendable { case internet, nearby, offline }
@@ -141,14 +150,14 @@ nonisolated struct InviteFacts: Hashable, Sendable {
 }
 
 /// Where the glucose can come from (`contracts/sources`): the choices of the first start.
-nonisolated enum SourceKind: String, Hashable, CaseIterable, Sendable {
+nonisolated enum SourceKind: String, Codable, Hashable, CaseIterable, Sendable {
     case sensor, libreLinkUp, dexcomShare, careLink, nightscout, sukrara
 }
 
 /// `sources`: what was chosen; nil = not answered.
-nonisolated struct SourceFacts: Equatable, Sendable {
+nonisolated struct SourceFacts: Codable, Equatable, Sendable {
     /// How far the pairing of the first sensor is. Once `paired` it stays so: a later scan only answers.
-    enum Pairing: Equatable, Sendable {
+    enum Pairing: String, Codable, Equatable, Sendable {
         case none
         /// The Libre app has the sensor, and its account is still to be given.
         case libreAppHasIt
@@ -160,6 +169,9 @@ nonisolated struct SourceFacts: Equatable, Sendable {
     var person: Whose?
     var kind: SourceKind?
     var pairing = Pairing.none
+    /// Chosen, and not giving glucose yet: `kind` goes on, with its alerts, until it does.
+    var next: SourceKind?
+    var nextPerson: Whose?
 
     /// This phone reads the sensor itself, so it needs Bluetooth and scans.
     var readsSensor: Bool { person == .yours && kind == .sensor }
@@ -169,7 +181,7 @@ nonisolated struct SourceFacts: Equatable, Sendable {
 }
 
 /// How the values are shown: settings this phone keeps.
-nonisolated struct LookFacts: Equatable, Sendable {
+nonisolated struct LookFacts: Codable, Equatable, Sendable {
     var unit = GlucoseUnit.mgdl
     var config = GraphConfig()
 }

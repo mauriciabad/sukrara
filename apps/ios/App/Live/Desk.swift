@@ -1,0 +1,30 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+
+/// Where every glucose comes from: it owns which source is chosen and runs one at a time. The hub gives the person's
+/// answers on and gets one stream of news back, always about one history.
+protocol Desk: AnyObject {
+    /// Tells `.source` first, then whose glucose it reads (`.history`), then what comes. `newest`: the newest reading the
+    /// hub has of a history, so that a gap can be filled.
+    func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void)
+    /// iOS woke the app or it came to the front: look now.
+    func look()
+
+    // as in `Logic`
+    func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
+    func lookUp(invite: String) async -> Result<InviteFacts, Refusal>
+    func forgetInvite() async
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer
+    func stopFollowing() async -> Answer
+    func scanSensor() async -> Result<ScanOutcome, Refusal>
+    func signInToLibreView(email: String, password: String) async -> Answer
+
+    /// Entries for a log the source keeps (the followed person's, a site's). nil = the log is this iPhone's: the hub's.
+    func log(_ entries: [Treatment]) async -> Answer?
+
+    /// The accounts and sites, for the sign-in pages (`Logic.accounts`).
+    var accounts: any Accounts { get }
+}
