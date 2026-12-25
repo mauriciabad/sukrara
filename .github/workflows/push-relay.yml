@@ -1,0 +1,54 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TEMPORARY: the push relay's tests while it lives on its own branch. The joint CI step moves this job into checks.yml.
+name: Push relay
+on:
+  push:
+    branches: [push-relay]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER: wrangler@4.177.0
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: services/push
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.8
+      - run: deno fmt --check
+      - run: deno lint
+      - run: deno check *.ts test/*.ts
+      - name: The shared vectors are what their generator writes
+        run: node ../../contracts/protocol/push/generate.mjs --check
+      - name: Start the Worker in Cloudflare's own runtime
+        run: |
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/key.pem"
+          npx --yes "$WRANGLER" dev --config test/wrangler.jsonc --port 18476 \
+            --var "TEAM_ID:TEAM000000" "APNS_KEY_ID:KEY0000000" "RELAY_KEY:$(openssl rand -base64 32)" \
+            "APNS_KEY:$(tr -d '\n' < "$RUNNER_TEMP/key.pem")" > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          curl -sS --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:18476/v1 ||
+            { cat "$RUNNER_TEMP/wrangler.log"; exit 1; }
+      - name: Tests
+        env:
+          WORKER_URL: http://127.0.0.1:18476/v1
+        run: deno task test
+      - name: What would be deployed builds
+        run: npx --yes "$WRANGLER" deploy --dry-run
+      - name: The container answers
+        run: |
+          docker build -q -t relay .
+          docker run -d --name relay -p 18477:8080 -e UPSTREAM=http://127.0.0.1:9/v1 relay
+          for _ in $(seq 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18477/v1 || true)
+            [ "$code" = 502 ] && exit 0
+            sleep 1
+          done
+          docker logs relay; exit 1

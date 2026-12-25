@@ -1,0 +1,12 @@
+{
+  // Sukrara — https://github.com/mauriciabad/sukrara
+  // Copyright (C) 2026 Maurici Abad
+  // SPDX-License-Identifier: GPL-3.0-or-later
+  // For the tests only: the Worker with a stand-in for Apple, never deployed.
+  "name": "sukrara-push-test",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": { "APP": "app.mauri.sukrara", "DAILY_LIMIT": "100000" },
+  "durable_objects": { "bindings": [{ "name": "GATE", "class_name": "GateObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GateObject"] }]
+}

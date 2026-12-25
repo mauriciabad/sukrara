@@ -49,6 +49,7 @@ directory. Mac tests resolve `Contracts.url(…)` (env `SUKRARA_CONTRACTS`, else
 | `settings/README.md` | the settings stores and the alert settings safety rule | — |
 | `protocol/PROTOCOL-v2.md`, `protocol/PROTOCOL-identity.md` | the Nostr wire formats wearer ↔ followers | `:core:protocol`, `:share`, `SukraraShare` |
 | `protocol/identity/*.json` | identity test vectors (keys, profile, avatar) — test-only keys | protocol tests on every app |
+| `protocol/PROTOCOL-push.md`, `protocol/push/vectors.json` (+ `generate.mjs`) | Push to a follower's iPhone: grants, messages to the relay, the payload the iPhone gets, to the byte — public test keys | `services/push` tests; Android and the iPhone once they push |
 | `protocol/ogs/ogs-draft1.json` | Open Glucose Sharing draft test vectors (the reference's generator, `tools/protocol/sync_crosscheck.py --write-vectors`) | protocol tests on every app, the reference follower |
 | `protocol/ble/default-mtu.json` (+ `generate.py`) | Bluetooth at ATT MTU 23: a Mac follower's HELLO frames (plain and as a long write) → the wearer's INFO frames, link named | `:share` `NearbyDefaultMtuTest`, `SukraraShare` `NearbyDefaultMtuTests` |
 | `protocol/ble/link-rules.json` (+ `link_rules.py`) | PROTOCOL-v2 "Bluetooth link": the largest frame per ATT MTU, the long-write limits, how long a follower leaves a phone alone, how many HELLO nonces it keeps, whose phone an INFO comes from | `:core:protocol` `BleLinkRulesTest`, `:share` `NearbyLinkRulesTest`, `SukraraShare` `BleLinkRulesTests` |

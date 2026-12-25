@@ -1,0 +1,22 @@
+{
+  // Sukrara — https://github.com/mauriciabad/sukrara
+  // Copyright (C) 2026 Maurici Abad
+  // SPDX-License-Identifier: GPL-3.0-or-later
+  // The relay on Cloudflare: README.md "Setting it up, once". The keys are secrets (`wrangler secret put`), never here.
+  "name": "sukrara-push",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "push.sukrara.mauri.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // No log of any request, not even Cloudflare's own.
+  "observability": { "enabled": false },
+  "logpush": false,
+  "vars": {
+    "APP": "app.mauri.sukrara",
+    // The free plan's requests a day. On the $5 plan (10 million a month): 330000.
+    "DAILY_LIMIT": "100000"
+  },
+  "durable_objects": { "bindings": [{ "name": "GATE", "class_name": "GateObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GateObject"] }]
+}
