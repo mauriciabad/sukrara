@@ -287,10 +287,11 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
   `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
-  because GitHub gives the repository one Mac with Xcode 27 at a time and the `mac` job (about 25 minutes) needs it too. **Measured,
-  2026-12-25 with Xcode 27.1: 27 minutes**: 2½ building the tests, 8 running them, 11½ the timelines with restarts, 4 the Release build. The
-  timelines with restarts run only when something changed that they go through (`iphone-restarts` in `tools/ci/changes.py`): **without them
-  about 15**. Of the 8, 6½ were the tests' made-up servers asking the network for the computer's name; cured, not measured again.
+  because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25
+  minutes) needs one too. **Measured, 2026-12-25 with Xcode 27.1: 16½ minutes**: 2½ building the tests, 2½ running them, 6 the
+  timelines with restarts, 5 the Release build. The timelines with restarts run only when something changed that they go through
+  (`iphone-restarts` in `tools/ci/changes.py`): **without them about 10½**. They play in as many processes as the machine has
+  cores, three there (`tools/ci/iphone-restarts.sh`); in one they took 11½.
 
 ## Garmin face on CI
 
