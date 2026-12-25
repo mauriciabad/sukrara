@@ -73,6 +73,11 @@ internal class CardLife(
         session.post(song, pictures)
     }
 
+    /** [CardSession.listAgain], while there is a card. */
+    fun listAgain() {
+        if (there) session.listAgain()
+    }
+
     /**
      * Says "paused" and takes the glucose off ([Face.Plain] twice) at once. The session ends [GOODBYE_MS] after the car has no glucose of
      * ours any more, which on a slow phone is seconds later, and [GOODBYE_MOST_MS] from now at the latest: behind some cards the car opens

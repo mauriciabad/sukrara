@@ -340,6 +340,9 @@ internal fun songOf(metadata: MediaMetadata?): Song? {
     fun text(vararg keys: String) = keys.firstNotNullOfOrNull { k -> metadata.getText(k)?.toString()?.takeIf(String::isNotBlank) }
     val title = text(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE) ?: return null
     val covers = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    val cover = covers.firstNotNullOfOrNull(metadata::getBitmap)
+    val addresses =
+        listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
     return Song(
         title = title,
         artist =
@@ -350,7 +353,8 @@ internal fun songOf(metadata: MediaMetadata?): Song? {
             ),
         album = text(MediaMetadata.METADATA_KEY_ALBUM),
         durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
-        cover = covers.firstNotNullOfOrNull(metadata::getBitmap),
+        cover = cover,
+        coverComes = cover == null && addresses.any { !metadata.getString(it).isNullOrBlank() },
     )
 }
 

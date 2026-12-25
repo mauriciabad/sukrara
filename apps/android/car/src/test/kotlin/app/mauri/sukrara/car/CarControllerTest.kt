@@ -200,6 +200,63 @@ class CarControllerTest {
             assertEquals(one, run.car.songs.single())
         }
 
+    @Test fun `a car that connects before the music plays has the list told again once it does`() =
+        car { run ->
+            driving(run, a.copy(play = paused))
+            run.watch.listener!!.play(playing)
+            assertEquals("at once, after the music's", listOf("playing"), run.car.new())
+            passes(CarController.FRONT_MS)
+            assertEquals("the same card goes on", listOf("list"), run.car.new())
+            passes(20_000)
+            assertEquals("once", 0, run.car.new().count { it == "list" })
+        }
+
+    @Test fun `a card that begins as the music plays is first on the list by itself`() =
+        car { run ->
+            driving(run)
+            passes(CarController.FRONT_MS)
+            run.watch.listener!!.song(two)
+            run.watch.listener!!.play(playing.copy(positionMs = 9_000))
+            passes(CarController.FRONT_MS)
+            assertEquals("nor do a song and a position tell it", 0, run.car.new().count { it == "list" })
+        }
+
+    @Test fun `music that starts and stops at once tells the list only for the last start`() =
+        car { run ->
+            driving(run, a.copy(play = paused))
+            run.watch.listener!!.play(playing)
+            advanceTimeBy(CarController.FRONT_MS / 2)
+            run.watch.listener!!.play(paused)
+            passes(CarController.FRONT_MS)
+            assertEquals(listOf("playing", "paused"), run.car.new())
+            run.watch.listener!!.play(playing)
+            passes(CarController.FRONT_MS)
+            assertEquals(listOf("playing", "list"), run.car.new())
+        }
+
+    @Test fun `another app that starts has the list told again, and so has music after Sukrara's own card`() =
+        car { run ->
+            driving(run)
+            run.watch.listener!!.music(b)
+            passes(CarController.FRONT_MS)
+            assertEquals(listOf("open", "paused", "playing", "Podcast +g", "list"), run.car.new())
+            run.watch.listener!!.music(null)
+            passes(CarController.FRONT_MS)
+            assertEquals("Sukrara's own never", listOf("open", "paused", "Sukrara +g"), run.car.new())
+            run.watch.listener!!.music(a)
+            passes(CarController.FRONT_MS)
+            assertEquals(listOf("open", "playing", "One +g", "list"), run.car.new())
+        }
+
+    @Test fun `a card that ends has no list told`() =
+        car { run ->
+            driving(run, a.copy(play = paused))
+            run.watch.listener!!.play(playing)
+            run.off()
+            passes(CardLife.GOODBYE_MOST_MS)
+            assertEquals(0, run.car.new().count { it == "list" })
+        }
+
     @Test fun `every state follows the music's at once, none is swallowed`() =
         car { run ->
             driving(run)
@@ -235,6 +292,38 @@ class CarControllerTest {
             assertEquals("the glucose isn't up", OnCard(), run.controller.onCard.value)
             advanceTimeBy(700)
             assertEquals(listOf("One +g"), run.car.new())
+        }
+
+    @Test fun `a song whose cover is on its way waits for it, and no dark picture goes out`() =
+        car { run ->
+            driving(run)
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            passes(270)
+            assertEquals("the car would keep it behind the wheel", emptyList<String>(), run.car.new())
+            run.watch.listener!!.song(two.copy(cover = cover))
+            runCurrent()
+            assertEquals(listOf("Two +g"), run.car.new())
+            passes(20_000)
+            assertEquals(emptyList<String>(), run.car.new())
+        }
+
+    @Test fun `an app that never gives the cover itself is waited for once`() =
+        car { run ->
+            driving(run)
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            passes(CarController.COVER_WAIT_MS - 1)
+            assertEquals(emptyList<String>(), run.car.new())
+            passes(1)
+            assertEquals(listOf("Two +g"), run.car.new())
+            run.watch.listener!!.song(two.copy(title = "Three", coverComes = true))
+            runCurrent()
+            assertEquals(listOf("Three +g"), run.car.new())
+            run.watch.listener!!.song(one)
+            runCurrent()
+            assertEquals(listOf("One +g"), run.car.new())
+            run.watch.listener!!.song(two.copy(coverComes = true))
+            runCurrent()
+            assertEquals("it gives them after all", emptyList<String>(), run.car.new())
         }
 
     @Test fun `songs skipped quickly never bring back an old one`() =
@@ -676,19 +765,21 @@ class CarControllerTest {
             run.watch.listener!!.play(playing)
             assertEquals("a start brings it to the front, as always", listOf("paused", "playing"), run.car.new())
             passes(due - 300_000 + 1_000)
-            assertEquals(listOf("One"), run.car.new())
+            assertEquals(listOf("list", "One"), run.car.new())
             run.watch.listener!!.play(paused)
             run.watch.listener!!.play(playing)
             assertEquals("the old one, until it ends", listOf("paused", "playing"), run.car.new())
             passes(1_000)
             run.watch.listener!!.song(two)
             passes(CardLife.REST_MS)
-            assertEquals(listOf("end", "open", "paused", "Two +g"), run.car.new())
+            assertEquals(listOf("list", "end", "open", "paused", "Two +g"), run.car.new())
             run.watch.listener!!.play(paused)
             run.watch.listener!!.play(playing)
             assertEquals(listOf("paused", "paused"), run.car.new())
             passes(CarController.PAUSED_MS)
-            assertEquals(listOf("playing"), run.car.new())
+            assertEquals("the truth again, and nothing moves", listOf("playing"), run.car.new())
+            passes(CarController.FRONT_MS)
+            assertEquals(emptyList<String>(), run.car.new())
         }
 
     @Test fun `switched off at any moment of it, nothing comes any more`() =

@@ -115,6 +115,9 @@ internal class CarController(
     /** A new song waits for its picture. */
     private var songDue: Job? = null
 
+    /** The music session that gave a song's address and no picture in time: its songs aren't waited for ([COVER_WAIT_MS]). */
+    private var addressOnly: Any? = null
+
     /** The picture's own next step. */
     private var stepDue: Job? = null
 
@@ -141,6 +144,9 @@ internal class CarController(
      */
     private var behind = false
     private var behindDue: Job? = null
+
+    /** The music has just started: the list of players is due ([toFront]). */
+    private var frontDue: Job? = null
 
     /** Without music: what our session must give back ([MusicWatch.wakes]), asked once for as long as *Sukrara's card* stands. */
     private var way: KeyWay? = null
@@ -184,6 +190,7 @@ internal class CarController(
         guarded {
             val m = music ?: return@guarded
             music = m.copy(song = now)
+            if (now.cover != null && addressOnly == m.session) addressOnly = null
             scene?.let(::update)
         }
 
@@ -260,7 +267,16 @@ internal class CarController(
         if (shown?.let { it.hasGlucose && next.glucose.isOfAnother(it.glucose) } == true) plain()
         wanted = next
         painting?.cancel()
-        painting = scope.launch { painted(next, painter.paint(next)) }
+        // a car may keep the first picture that it gets with a title, behind the wheel: not a dark one, if the song's own is on its way
+        val waits = m != null && m.song.coverComes && m.session != addressOnly
+        painting =
+            scope.launch {
+                if (waits) {
+                    delay(COVER_WAIT_MS)
+                    addressOnly = m?.session
+                }
+                painted(next, painter.paint(next))
+            }
         if (deadline == null) {
             deadline =
                 scope.launch {
@@ -273,7 +289,7 @@ internal class CarController(
         if (!late && words != wordsOf(m) && songDue == null) {
             songDue =
                 scope.launch {
-                    delay(SONG_WAIT_MS)
+                    delay(if (waits) COVER_WAIT_MS + SONG_WAIT_MS else SONG_WAIT_MS)
                     songDue = null
                     guarded { if (up) plain() }
                 }
@@ -321,10 +337,27 @@ internal class CarController(
         play: Play,
     ) {
         val said = if (behind) play.paused(SystemClock.elapsedRealtime()) else play
+        // a card that begins as the music plays needs nothing: it is new on the list, and first
+        val starts = said.active && posted != null && (of != postedOf || passed?.active == false)
         PlayPosts.after(posted, postedOf, of, said).forEach(life::post)
         posted = said
         postedOf = of
         passed = play
+        if (starts) toFront()
+    }
+
+    /**
+     * The music started, and our card was there before. Android Auto puts the player that started last in front, but takes the order from
+     * Android's list, which is told only as a player comes or goes. In a car that connects first and plays then, our card was listed
+     * "paused", and stayed behind the music's own for the whole drive (#403). So the list is told again, once ours has started.
+     */
+    private fun toFront() {
+        frontDue?.cancel()
+        frontDue =
+            scope.launch {
+                delay(FRONT_MS)
+                guarded { if (up && posted?.active == true) life.listAgain() }
+            }
     }
 
     private fun painted(
@@ -436,7 +469,7 @@ internal class CarController(
     }
 
     private fun shut(goodbye: () -> Unit = life::close) {
-        listOf(songDue, stepDue, deadline, oldDue, restDue, behindDue).forEach { it?.cancel() }
+        listOf(songDue, stepDue, deadline, oldDue, restDue, behindDue, frontDue).forEach { it?.cancel() }
         unopened.values.forEach { it.cancel() }
         unopened.clear()
         songDue = null
@@ -567,11 +600,17 @@ internal class CarController(
         /** How long a new song's title waits for its picture, ms. */
         const val SONG_WAIT_MS = 300L
 
+        /** How long a song that has only its cover's address waits for the cover, ms: Spotify's came after 270 ms (a real car, #403). */
+        const val COVER_WAIT_MS = 1_500L
+
         /** A cover that the car would open is open by then, also on a very busy phone (2.7 s at most on the bench), ms. */
         const val OPENED_WITHIN_MS = 10_000L
 
         /** How long a card that begins out of sight says "paused": Android Auto has listed it by then, ms. */
         const val PAUSED_MS = 3_000L
+
+        /** Android has put a session that says "playing" at the top of its list by then: it hears that on another thread, ms. */
+        const val FRONT_MS = 200L
 
         /** A timer never comes before the second it waits for, ms. */
         private const val STEP_SLACK_MS = 500L

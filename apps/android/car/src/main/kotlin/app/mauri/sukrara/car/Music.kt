@@ -32,6 +32,8 @@ data class Song(
      * most other apps' files from it.
      */
     val cover: Bitmap?,
+    /** No [cover], but an address of one: many apps say a new song so, and give the picture itself a moment later. */
+    val coverComes: Boolean = false,
 )
 
 data class MusicButton(

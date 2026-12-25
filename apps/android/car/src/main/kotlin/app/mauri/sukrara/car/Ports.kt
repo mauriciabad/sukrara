@@ -149,6 +149,12 @@ interface CardSession {
         pictures: CarPictures,
     )
 
+    /**
+     * Has Android tell every app its list of players once more, in today's order, and never fails. It does so by itself only when a player
+     * comes or goes, not when one starts to play. Our own session stays as it is.
+     */
+    fun listAgain()
+
     /** Ends it now, and never fails. */
     fun end()
 }

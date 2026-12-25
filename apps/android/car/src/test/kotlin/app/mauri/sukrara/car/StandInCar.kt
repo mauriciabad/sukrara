@@ -23,7 +23,7 @@ internal class StandInCar(
         var picture: Bitmap? = null,
     )
 
-    /** What the session was told, one line each: `playing`, `One +g` (with glucose), `One` (its own cover), `end`. */
+    /** What the session was told, one line each: `playing`, `One +g` (with glucose), `One` (its own cover), `list`, `end`. */
     private val told = mutableListOf<String>()
     val songs = mutableListOf<Song>()
     var keys: PendingIntent? = null
@@ -98,6 +98,10 @@ internal class StandInCar(
     private fun opens(address: Uri) {
         // an address that is gone leaves what stands there
         shelf.open(address)?.let { card?.picture = it }
+    }
+
+    override fun listAgain() {
+        told += "list"
     }
 
     override fun end() {
