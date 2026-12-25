@@ -27,11 +27,11 @@ extension Words {
                 ? String(localized: "last sent at \(Clock.time(at))")
                 : String(localized: "last sent \(moment(at, now: now, calendar: calendar))")
         case .behind:
-            guard let at = facts.at else { return String(localized: "not sent yet, trying again") }
+            guard let at = facts.at else { return String(localized: "the last upload failed") }
             return calendar.isDate(at, inSameDayAs: now)
                 ? String(localized: "no glucose sent since \(Clock.time(at)) today")
                 : String(localized: "no glucose sent since \(moment(at, now: now, calendar: calendar))")
-        case .failing: return String(localized: "not sent yet, trying again")
+        case .failing: return String(localized: "the last upload failed")
         }
     }
 
@@ -59,13 +59,15 @@ extension Words {
     static func uploadNote(
         _ facts: LibreViewFacts, _ source: SourceFacts, now: Date, calendar: Calendar = .current
     ) -> String? {
-        if let lock = facts.lock(source) { return String(localized: Self.lock(lock)) }
+        let lock = facts.lock(source).map { String(localized: Self.lock($0)) }
         guard facts.isOn else {
-            return String(
+            let what = String(
                 localized:
                     "Your clinic sees your glucose there, as the Libre app sends it. It goes up from the moment you turn this on. Insulin, carbs and notes don't go up yet."
             )
+            return [lock, what].compactMap(\.self).joined(separator: "\n\n")
         }
+        if let lock { return lock }
         if facts.need != nil { return nil }
         if facts.state == .behind || facts.state == .failing { return keeps(facts.trouble) }
         guard let from = facts.from else { return nil }
@@ -82,8 +84,9 @@ extension Words {
         case .busy: String(localized: "LibreView takes too long to answer. Sukrara tries again by itself.")
         case .maintenance: String(localized: "LibreView is down for maintenance. It goes up by itself afterwards.")
         case .refused: String(localized: "LibreView refused it. Sukrara tries again by itself.")
-        case .password, .noAnswer, nil:
+        case .password, .noAnswer:
             String(localized: "LibreView didn't answer as expected. Sukrara tries again by itself.")
+        case nil: String(localized: "Sukrara tries again by itself.")
         }
     }
 

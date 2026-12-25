@@ -9387,16 +9387,6 @@
         }
       }
     },
-    "not sent yet, trying again" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aún sin enviar, se vuelve a intentar"
-          }
-        }
-      }
-    },
     "no glucose sent since %@ today" : {
       "localizations" : {
         "es" : {
@@ -9789,6 +9779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivada · tu glucosa, para tu clínica"
+          }
+        }
+      }
+    },
+    "the last upload failed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la última subida ha fallado"
           }
         }
       }

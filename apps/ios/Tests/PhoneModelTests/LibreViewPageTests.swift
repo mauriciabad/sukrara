@@ -84,7 +84,8 @@ import Testing
             for scene in [LibreViewScene.off, .sent] {
                 let facts = facts(scene, reads: false)
                 #expect(facts.lock(source) == lock)
-                #expect(Words.uploadNote(facts, source, now: now) == String(localized: Words.lock(lock)))
+                #expect(
+                    Words.uploadNote(facts, source, now: now)?.hasPrefix(String(localized: Words.lock(lock))) == true)
                 #expect(facts.need == nil && facts.offer == nil)
             }
             #expect(Words.underSwitch(facts(.sent, reads: false), now: now) == "Nothing goes up now")

@@ -162,7 +162,8 @@ final class Live {
                 // `-rings 1`: to try the alerts themselves, never on a person's iPhone
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(
-                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared, shares: shares,
+                        desk: ExampleDesk(every: seconds, hold: { ThisApp.time.take($0) }), files: files,
+                        outside: OutsideTheApp.shared, shares: shares,
                         uploads: uploads)
                     exampleLogic = logic
                     let model = AppModel(logic: logic, phone: ThisPhone())
@@ -171,7 +172,8 @@ final class Live {
                 }
             #endif
             let logic = LiveLogic(
-                desk: ExampleDesk(every: seconds), files: files, notifier: SilentNotifier(), outside: nil,
+                desk: ExampleDesk(every: seconds, hold: { ThisApp.time.take($0) }), files: files,
+                notifier: SilentNotifier(), outside: nil,
                 shares: shares, uploads: uploads, hold: { ThisApp.time.take($0) })
             exampleLogic = logic
             let model = AppModel(logic: logic, phone: UnconnectedPhone())

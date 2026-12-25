@@ -25,8 +25,8 @@ struct LibreViewUploadView: View {
             List {
                 if let facts = model.libreView {
                     if let need = facts.need { needed(need) }
-                    theSwitch(facts, now)
                     if let from = facts.offer { earlier(from, now) }
+                    theSwitch(facts, now)
                     if let email = facts.email { account(facts, email) }
                 }
             }
@@ -119,7 +119,8 @@ struct LibreViewUploadView: View {
 
     // MARK: What waits for a word
 
-    /// It isn't sent by itself, for LibreView may have it from another phone; under the switch, where *Take Over* leaves the person.
+    /// It isn't sent by itself, for LibreView may have it from another phone. Where *Take Over* was a moment ago, on top: with large
+    /// text a row under the switch would be out of sight.
     private func earlier(_ from: Date, _ now: Date) -> some View {
         Section {
             button("Send Earlier Glucose", .earlier)

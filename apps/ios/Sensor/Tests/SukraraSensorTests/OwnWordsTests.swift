@@ -199,6 +199,20 @@ import Testing
         #expect(p.sensor.asked.last?.prefix(5) == Data([1, 0, 1, 0x09, 0x06]), "the whole day, from its minute 1545")
     }
 
+    /// Older than a day, a value is for LibreView alone, also while the graph's own gap is still open.
+    @Test func daysAgoIsNotForTheGraph() {
+        let p = Phone()
+        p.scan()
+        p.live(3000...3000)
+        p.time.pass(58)
+        p.reader.resend(from: 300)
+        sendHistory(p, from: 300, at: 3000)
+        p.time.pass(4)
+        #expect(p.said.flatMap(\.fives).map(\.minute).min() == 300)
+        #expect(p.minutes.min().map { $0 >= 3000 - 1440 - 25 } == true)
+        #expect(p.minutes.count > 200, "the last day is")
+    }
+
     /// Whoever sends the glucose on has to know which sensor it is of and since when this iPhone reads it.
     @Test func whichSensorSinceWhen() throws {
         let p = Phone()

@@ -6405,10 +6405,10 @@ iPhone or with a real account.
 
 **States and exits**: *Off* → the switch: without an account it asks for one first, and ✕ leaves it off; with a wrong password it stays on
 that page. *On* → the switch, *Upload Every* 5, 15 or 60 min, *Sign Out* (asked first, and off then; LibreView keeps what it has).
-*Another device uploads to this account* → *Take Over* (asked first, says who stops) or the switch. *Earlier glucose waits*, seen under the
-switch as soon as it was taken over → *Send Earlier Glucose* (asked first, says that LibreView would count twice what it has already), or
+*Another device uploads to this account* → *Take Over* (asked first, says who stops) or the switch. *Earlier glucose waits*, on top where
+*Take Over* was → *Send Earlier Glucose* (asked first, says that LibreView would count twice what it has already), or
 leave it: the row stays. *LibreView no longer takes the password*, *Your LibreView account is missing* → *Sign In Again*, *Sign In*, or the
-switch. *Not sent yet*, *no glucose sent since …* (no internet, maintenance, LibreView slow or refusing) → by itself, or the switch. *No
+switch. *The last upload failed*, *no glucose sent since …* (no internet, maintenance, LibreView slow or refusing) → by itself, or the switch. *No
 sensor of your own here* → greyed with the reason and, without any sensor, *Scan Your Sensor*; one that was on can still be turned off, and
 *Sign Out* works.
 
