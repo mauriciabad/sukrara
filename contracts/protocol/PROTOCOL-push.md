@@ -34,7 +34,9 @@ This JSON, sealed with HPKE (RFC 9180, base mode: X25519, HKDF-SHA256, **AES-128
 - `e`: `dev` for a build started from Xcode, else `prod`.
 - `n` is chosen once per wearer and **kept when the grant is renewed**: limits, stops and the place of the notification
   on the iPhone go by it. After a stop, a new one.
-- `x`: now + 30 days (the relay refuses more than 60). Renewed whenever the token changes and once it is a week old.
+- `x`: now + 30 days (the relay refuses more than 60). Renewed whenever the token changes, when the wearer asks
+  (section 3), and once it is a week old: by the app when it opens **and by the extension when a push wakes it**, or a
+  follower who never opens Sukrara would lose their alerts after 30 days.
 
 On the iPhone: `HPKE.Ciphersuite(kem: .Curve25519_HKDF_SHA256, kdf: .HKDF_SHA256, aead: .AES_GCM_128)`.
 
@@ -83,7 +85,7 @@ Rumor kind 30500 in a gift wrap to `I`, like the other messages of a follower; a
 | `r` | Means | The sender |
 |---|---|---|
 | `sent` | Apple took it. **Not** that the iPhone got it: it may be off | done; a `ring` waits for its receipt (section 5) |
-| `later` | Apple didn't take it in several tries over up to 10 s | sends again now |
+| `later` | Apple didn't take it in several tries over up to 10 s | sends again (below) |
 | `limit` | too many for this iPhone (10 at once, then 6 `ring` or 4 `read` a minute) | sends again in 10 s |
 | `clock` | `at` is more than 2 minutes off | takes the difference to `now` into account and sends again now |
 | `used` | this `i` came already | nothing |
@@ -94,10 +96,15 @@ Rumor kind 30500 in a gift wrap to `I`, like the other messages of a follower; a
 | `stopped` | the stop is in force | done |
 
 - **A message sent again is a new message**: new `i`, new `at`. It may ring twice; the iPhone knows the event's id.
+- **Sending again after `later`:** the next address in `gw` at once; when all have failed, after 2, 5 and 10 s, then every
+  30 s, each up to a fifth longer or shorter by chance. Without internet, wait for the network instead.
 - **No answer within 15 s, another status than 200, or something that isn't this JSON** (Cloudflare's own error page when
-  the day's requests are used up) is `later`, with the next address in `gw`.
-- Sending again ends when the alert does, or with a newer `read`.
-- `gone` and `grant`: the next pushes stay unsent, but one an hour still goes, in case the relay was wrong.
+  the day's requests are used up) is `later`.
+- **When it ends:** a `read` with any newer push that was `sent`. A `ring` only with its receipt, a newer `ring` that was `sent`,
+  or the end of the alert, never with a `read`: that one makes no sound by itself.
+- `gone` and `grant`: the wearer's phone asks for a new grant over PROTOCOL-v2, once per grant *(apps)*: rumor kind 30501
+  to the follower, `{"v":5,"type":"push-renew"}`. Until it comes the pushes stay unsent, but one an hour still goes, in
+  case the relay was wrong.
 - A whole request refused: `{"v":1,"now":…,"error":"bad|version|size|path|method"}` with status 400, 413, 404 or 405.
 - **"Not reached since 3:10"** *(apps)*: the time of the first push since the last good one that ended in anything but
   `sent`, or of a `ring` without a receipt after 60 s.
@@ -128,7 +135,9 @@ The app must have, or the iPhone shows bare names: the four texts in its `Locali
   from the events, never from `aps`: the relay writes `aps`.
 - If the keys can be read and none opens `d`: a wearer no longer followed. No sound, `passive`, and send `stop` again.
   If the keys can't be read (before the first unlock): leave the push as it came, so that it sounds.
-- After a `ring`: a receipt, rumor kind 30500 to `I`: `{"v":5,"type":"push-ok","id":"<id of the alert's event>"}`. Without
+- An alert this iPhone hasn't sounded yet sounds now, **also when it comes inside a `read`**: its `ring` may be the push
+  that got lost.
+- After sounding an alert, whichever push brought it: a receipt, rumor kind 30500 to `I`: `{"v":5,"type":"push-ok","id":"<id of the alert's event>"}`. Without
   one, the wearer's phone rings again after 20 s and 60 s.
 - No push for *No data*'s minutes: the iPhone rings by itself, planned ahead. That covers what no answer can: relay,
   Apple or internet gone.

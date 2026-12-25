@@ -16,7 +16,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          curl -fsS --retry 3 --retry-all-errors --max-time 20 https://push.sukrara.mauri.app/v1 | tee answer.json
+          curl -fsS --retry 3 --retry-all-errors --max-time 20 -o answer.json https://push.sukrara.mauri.app/v1 ||
+            { echo "::error::The push relay does not answer: iPhone followers get no alerts by push."; exit 1; }
+          cat answer.json
           say() { jq -e "$1" answer.json > /dev/null || { echo "::error::$2"; bad=1; }; }
           say '.used < 50' 'Half of the free plan for today is used: at 100% every iPhone follower goes silent until midnight UTC. The $5 plan ends that.'
           say '.refused | not' 'Apple refused our push key within the last hour.'

@@ -5,9 +5,26 @@
 // - with your own Apple key, for a Sukrara you build yourself;
 // - with UPSTREAM, in front of another relay: it hands the requests on as they are and can open none of them.
 
-import { type Env, Gate, handle, MAX_BODY } from "./relay.ts";
+import { type Env, Gate, handle, MAX_BODY, type Post } from "./relay.ts";
 
 const env = Deno.env.toObject() as unknown as Env & { UPSTREAM?: string; PORT?: string };
+
+/** A connection that died without a word would swallow every push until the system notices: after a failure, a new one. */
+function connection(options: Deno.CreateHttpClientOptions): Post {
+  let client = Deno.createHttpClient(options);
+  return async (url, init) => {
+    const mine = client;
+    try {
+      return await fetch(url, { ...init, client: mine });
+    } catch (error) {
+      if (client === mine) {
+        client = Deno.createHttpClient(options);
+        setTimeout(() => mine.close(), 30_000); // others may still be using it
+      }
+      throw error;
+    }
+  };
+}
 
 const nothing = () => new Response(null, { status: 502 });
 
@@ -16,11 +33,12 @@ function relay(): (request: Request) => Promise<Response> {
     if (!env[name]) throw new Error(`${name} is missing (README.md, "Your own relay")`);
   }
   const gate = new Gate(env);
-  const client = Deno.createHttpClient({ http1: false, http2: true }); // APNs speaks nothing but HTTP/2.
-  return (request) => handle(request, env, gate.take, (url, init) => fetch(url, { ...init, client }));
+  const post = connection({ http1: false, http2: true }); // APNs speaks nothing but HTTP/2.
+  return (request) => handle(request, env, gate.take, post);
 }
 
 function front(upstream: string): (request: Request) => Promise<Response> {
+  const send = connection({});
   return async (request) => {
     if (new URL(request.url).pathname !== "/v1") return new Response(null, { status: 404 });
     const post = request.method === "POST";
@@ -28,7 +46,7 @@ function front(upstream: string): (request: Request) => Promise<Response> {
       return new Response(null, { status: 413 });
     }
     // None of the caller's headers go along: the next relay sees this server and nothing of the phone.
-    const answer = await fetch(upstream, {
+    const answer = await send(upstream, {
       method: post ? "POST" : "GET",
       body: post ? await request.arrayBuffer() : undefined,
       signal: AbortSignal.timeout(14_000),

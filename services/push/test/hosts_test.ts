@@ -4,6 +4,7 @@
 // The two hosts as they really run: server.ts as a process of its own, worker.ts with Cloudflare's gate, and (only when
 // WORKER_URL says where) the same Worker inside Cloudflare's own runtime, `wrangler dev`. No network beyond this machine.
 
+import { DatabaseSync } from "node:sqlite";
 import { hex, message, newGrant, random, sealGrant } from "../client.ts";
 import { type Post, type State } from "../relay.ts";
 import { GateObject, relay } from "../worker.ts";
@@ -67,8 +68,15 @@ Deno.test("the server: about itself, a message, one in front of another, and not
 Deno.test("the Worker: limits survive the gate's sleep; without the gate alerts go on", async () => {
   const env = await newEnv();
   let kept: State | undefined;
+  const db = new DatabaseSync(":memory:");
   const context = {
     storage: {
+      sql: {
+        exec: (query: string, ...values: (string | number)[]) => {
+          const rows = db.prepare(query).all(...values);
+          return { toArray: () => rows };
+        },
+      },
       get: () => Promise.resolve(structuredClone(kept)),
       put: (_: string, state: State) => {
         kept = structuredClone(state);
@@ -104,6 +112,12 @@ Deno.test("the Worker: limits survive the gate's sleep; without the gate alerts 
   down = true;
   equal((await send(await message(g, grant.s))).r, ["sent"]);
   equal((await ask()).alone, true);
+  equal(new Set(pushes.map((push) => push.headers.authorization)).size, 1, "Apple sees one token all along");
+  equal((await send(await message(g, grant.s, { c: "stop" }))).r, ["later"], "a stop nobody would remember");
+  down = false;
+  equal((await send(await message(g, grant.s, { c: "stop" }))).r, ["stopped"]);
+  equal((await send(await message(g, grant.s))).r, ["grant"]);
+  db.close();
 });
 
 const address = Deno.env.get("WORKER_URL");

@@ -17,6 +17,7 @@ Deno.test("Apple's answers, and what the sender is told", async () => {
     [[[429, "TooManyProviderTokenUpdates"], 200], "sent", 2],
     [["close", 200], "sent", 2],
     [["silent", 200], "sent", 2],
+    [[[400, "IdleTimeout"], 200], "sent", 2],
     // … and told truthfully when it doesn't pass.
     [[[503, "ServiceUnavailable"]], "later", 4],
     [["close"], "later", 4],
@@ -266,7 +267,7 @@ Deno.test("what is kept: no device token, secret or content; gone at the first r
     await gate.take([{ slot: "5".repeat(32), c: "ring", i: crypto.randomUUID(), at: now, x: now + 9 }]);
     const { slots, tokens, ...rest } = JSON.parse(kept[0]);
     equal(Object.keys(rest), ["day", "requests", "failed", "refused"]);
-    equal(Object.keys(tokens.prod), ["id", "iat", "jwt"]);
+    equal(Object.keys(tokens.prod), ["from", "iat", "jwt"]);
     equal(Object.keys(slots["5".repeat(32)]), ["t", "ring", "read", "used"]);
     move(241);
     await gate.take([]);
@@ -307,19 +308,32 @@ Deno.test("nothing is ever logged, whatever goes wrong", async () => {
   }
 });
 
-Deno.test("a flood of made-up grants never refuses a real alert", async () => {
+Deno.test("a corrected team or key works at once, not when the old token runs out", async () => {
+  let kept: State | undefined;
+  const save = (state: State) => Promise.resolve(void (kept = structuredClone(state)));
+  const wrong = await newEnv({ TEAM_ID: "WRONG00000" });
+  const first = (await new Gate(wrong, undefined, save).take([])).tokens.prod!;
+  const same = (await new Gate(wrong, kept, save).take([])).tokens.prod!;
+  const right = (await new Gate({ ...wrong, TEAM_ID: "RIGHT00000" }, kept, save).take([])).tokens.prod!;
+  equal([first === same, jwt(`bearer ${right}`)[1].iss], [true, "RIGHT00000"]);
+});
+
+Deno.test("a flood of made-up grants and stops refuses neither a real alert nor a real stop", async () => {
   const relay = await setUp();
   const now = Math.floor(Date.now() / 1000);
   for (let round = 0; round < 6; round++) {
     await relay.gate.take(Array.from({ length: 1000 }, (_, n) => ({
       slot: `${round}-${n}`,
-      c: "ring" as const,
+      c: n % 2 ? "ring" as const : "stop" as const,
       i: "x",
       at: now,
       x: now + 60,
     })));
   }
-  equal(await relay.send(await (await relay.grant()).message()), ["sent"]);
+  const { message } = await relay.grant();
+  equal(await relay.send(await message()), ["sent"]);
+  equal(await relay.send(await message({ c: "stop" })), ["stopped"]);
+  equal(await relay.send(await message()), ["grant"]);
 });
 
 Deno.test("the stand-in for Apple counts", () => equal(apple().pushes, []));

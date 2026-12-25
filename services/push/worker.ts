@@ -11,6 +11,7 @@ import {
   type Pass,
   type Post,
   type State,
+  type Stops,
   type Take,
   times,
   type Trouble,
@@ -20,6 +21,7 @@ import {
 interface Storage {
   get(key: string): Promise<State | undefined>;
   put(key: string, value: State): Promise<void>;
+  sql: { exec(query: string, ...values: (string | number)[]): { toArray(): unknown[] } };
 }
 interface Context {
   storage: Storage;
@@ -29,13 +31,28 @@ interface CloudflareEnv extends Env {
   GATE: { idFromName(name: string): unknown; get(id: unknown): { fetch: Post } };
 }
 
+/** A row for each, so that no flood of made-up stops can push out or refuse a real one. */
+function stops({ sql }: Storage): Stops {
+  sql.exec("CREATE TABLE IF NOT EXISTS stops (slot TEXT PRIMARY KEY, until INTEGER) WITHOUT ROWID");
+  return {
+    has: (slot, now) => sql.exec("SELECT 1 FROM stops WHERE slot = ? AND until >= ?", slot, now).toArray().length > 0,
+    add: (slot, until) =>
+      void sql.exec(
+        "INSERT INTO stops VALUES (?, ?) ON CONFLICT DO UPDATE SET until = max(until, excluded.until)",
+        slot,
+        until,
+      ),
+    forget: (now) => void sql.exec("DELETE FROM stops WHERE until < ?", now),
+  };
+}
+
 export class GateObject {
   private gate!: Gate;
 
   constructor(context: Context, env: Env) {
     context.blockConcurrencyWhile(async () => {
       const kept = await context.storage.get("state");
-      this.gate = new Gate(env, kept, (state) => context.storage.put("state", state));
+      this.gate = new Gate(env, kept, (state) => context.storage.put("state", state), stops(context.storage));
     });
   }
 
@@ -47,6 +64,8 @@ export class GateObject {
 
 /** Without the gate (Cloudflare trouble, its own daily limit) this Worker's own memory stands in: limits are looser, alerts go on. */
 let standIn: Gate | undefined;
+/** The gate's last tokens for Apple, good for 5 more minutes at least: Apple may refuse a new one from every Worker. */
+let last: { tokens: Pass["tokens"]; at: number } | undefined;
 
 const taker = (env: CloudflareEnv): Take => async (asks, trouble) => {
   try {
@@ -56,9 +75,15 @@ const taker = (env: CloudflareEnv): Take => async (asks, trouble) => {
       signal: AbortSignal.timeout(times.gate),
     });
     if (!answer.ok) throw new Error();
-    return await answer.json() as Pass;
+    const pass = await answer.json() as Pass;
+    last = { tokens: pass.tokens, at: Date.now() };
+    return pass;
   } catch {
-    return { ...await (standIn ??= new Gate(env)).take(asks, trouble), alone: true };
+    const pass = await (standIn ??= new Gate(env)).take(asks, trouble);
+    if (last && Date.now() - last.at < 15 * 60_000) pass.tokens = last.tokens;
+    // A stop that only this Worker remembers isn't one.
+    const answers = pass.answers.map((answer) => answer === "stopped" ? "later" : answer);
+    return { ...pass, answers, alone: true };
   }
 };
 

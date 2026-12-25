@@ -26,8 +26,8 @@ truth. Every message and answer: [PROTOCOL-push.md](../../contracts/protocol/PRO
 |---|---|
 | **Never** | Glucose, alerts' kinds or texts, names, the content's keys |
 | Sees while it works | The iPhone's push token, a random number per wearer and follower, the time, the size, and whether it rings or not |
-| Keeps, for limits | Per random number: when it last pushed, how much of the limit is left, the ids of the last minutes' messages. Deleted at the first request (anybody's) after 4 minutes |
-| Keeps, for a stop | The random number of a wearer somebody no longer wants pushes from, until that grant expires (at most 60 days) |
+| Keeps, for limits | Per random number: when it last pushed, how much of the limit is left, the ids of the last minutes' messages. Deleted at the first request (anybody's) after 4 minutes; see Cloudflare below |
+| Keeps, for a stop | The random number of a wearer somebody no longer wants pushes from, until the day after that grant expires (at most 60 days) |
 | Keeps, for Apple | Its own pass for Apple (renewed after 40 minutes); today's number of requests and of failures, the time of Apple's last refusal |
 | Writes to a log | Nothing. The code has no logging and never looks at who is asking; a test checks both |
 
@@ -35,7 +35,8 @@ What others see, whatever this code does:
 
 - **Cloudflare** sees the wearer's phone's internet address and the time of each request, as for any website, and
   technically everything the relay sees. Its request logs are off here; it still counts requests. Whoever holds the
-  account could turn on a live view (`wrangler tail`).
+  account could turn on a live view (`wrangler tail`). It also keeps [30 days of earlier states](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+  of the gate's memory, which that person could bring back: random numbers and times, never a push token or content.
 - **Apple** sees the iPhone, the time, the size, the random number, and *rings* or *doesn't*. Not the content.
 - So relay and Cloudflare together could learn that *some phone at this address often sends alerts to that iPhone*.
 
@@ -46,8 +47,8 @@ What others see, whatever this code does:
 - **On the free plan somebody determined can use up the day**: Cloudflare counts junk too, and at 100,000 requests every
   iPhone follower gets nothing until midnight UTC. No code can prevent it. The $5 plan has no such cliff. All Workers of the
   account share the number; `used` counts only this one's.
-- A wearer may ring an iPhone 6 times a minute until the follower stops them. The stop is kept in the gate: while the
-  gate is down, or on a `server.ts` that restarted, it doesn't hold, and only the iPhone's app keeps such pushes silent.
+- A wearer may ring an iPhone 10 times at once and then 6 times a minute, until the follower stops them. While the gate
+  is down, or after a `server.ts` restarted, a stop doesn't hold, and only the iPhone's app keeps such pushes silent.
 - If the relay key is lost or changed, all grants are void until each follower's iPhone makes a new one. Keep a copy.
 
 **How far the free plan goes:** a push round every 5 minutes plus alerts is about 300 requests a day per wearer with up to 6 iPhone
@@ -55,7 +56,7 @@ followers: about 330 wearers, the warning at about 165.
 
 ## Setting it up, once
 
-Needs Node on the Mac. `mauri.app` is already at Cloudflare, so its account is there.
+Needs Node and Deno (`brew install deno`) on the Mac. `mauri.app` is already at Cloudflare, so its account is there.
 
 1. **Apple** → [Keys](https://developer.apple.com/account/resources/authkeys/add): name `Sukrara push`, tick *Apple Push Notifications service*,
    *Configure*: environment **Production**, **Topic Specific**, `app.mauri.sukrara` → Save, Register, **Download** (only once). Note the
