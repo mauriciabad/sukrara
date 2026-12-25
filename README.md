@@ -255,7 +255,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   title, play, pause and next stay; browsing, searching and voice stay in your music app. Five looks. If you want, also a card of Sukrara's
   own when no music app is open. Off until you turn it on in Settings › Android Auto. It needs notification access, to see what plays; for the
   music, Sukrara reads no notification. A screen that the car draws itself, as some have behind the wheel, keeps the song's own cover. It
-  doesn't replace your alerts, which sound from the phone's own speaker in the car. Not yet tried in a real car.
+  doesn't replace your alerts, which sound from the phone's own speaker in the car. Tried in one real car so far.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
