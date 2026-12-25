@@ -138,6 +138,33 @@ class FakePresenter : AlertPresenter {
     }
 }
 
+/** [base], and what a person reads on each alert's notification: its kind, its glucose and how old that looks. */
+class ReadPresenter(private val base: FakePresenter) : AlertPresenter by base {
+    private val texts = HashMap<AlertGroup, String>()
+
+    /** What [group]'s notification says ("low 63 late"), or null: none is on screen. */
+    fun says(group: AlertGroup): String? = texts[group].takeIf { base.isShowing(group) }
+
+    override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
+        base.show(firing, settings, silent, who, relaxedMin, now)
+        val look = firing.reading?.let { AlertLiveValue.look(it, now) }
+        texts[firing.kind.group] =
+            listOfNotNull(
+                firing.kind.wire,
+                look?.mgdl,
+                "late".takeIf { look?.late == true && !look.struck },
+                "old".takeIf { look?.struck == true },
+                "no response".takeIf { firing.escalated },
+                "less often".takeIf { relaxedMin > 0 },
+            ).joinToString(" ")
+    }
+
+    override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) {
+        base.showMuted(group, side, kind, until, settings, now)
+        texts[group] = "${side.wire} muted"
+    }
+}
+
 /** The checklist's notification (SPEC §9): `true` a post with sound, `false` without, null a clear. */
 class FakeHighCheck : HighCheckPresenter {
     val calls = mutableListOf<Boolean?>()

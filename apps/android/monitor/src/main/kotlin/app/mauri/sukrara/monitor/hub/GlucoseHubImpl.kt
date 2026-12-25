@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -121,6 +122,16 @@ class GlucoseHubImpl(
     /** Counts [resetMonitoring]: each is followed by a look at whether a source still reads. */
     private val resets = MutableStateFlow(0)
 
+    /** Counts [reread]s, and the last one whose readings are in [state]. */
+    private val asked = MutableStateFlow(0)
+    private val read = MutableStateFlow(0)
+
+    /** Reads the stored readings anew: once this returns, [state] holds none that was deleted before the call. */
+    suspend fun reread() {
+        val n = asked.updateAndGet { it + 1 }
+        read.first { it >= n }
+    }
+
     /** Completes once the source and the record have been read (after [start]). */
     suspend fun awaitInputs() = inputsLoaded.await()
 
@@ -154,7 +165,14 @@ class GlucoseHubImpl(
                     if (reads != null && spec.first() == reads) arm(reads) { expected.value == reads }
                 }
             }
-            launch { windowStarts().flatMapLatest { from -> readings.window(from) }.collect(::applyWindow) }
+            launch {
+                combine(windowStarts(), asked, ::Pair)
+                    .flatMapLatest { (from, n) -> readings.window(from).map { n to it } }
+                    .collect { (n, stored) ->
+                        applyWindow(stored)
+                        read.value = n
+                    }
+            }
             launch {
                 // your glucose read here: its sensor needs Bluetooth (a stream has its own Bluetooth state; an online source
                 // needs none)
