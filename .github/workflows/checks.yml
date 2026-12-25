@@ -245,13 +245,13 @@ jobs:
         run: python3 tools/ci/caches.py
 
   # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it runs
-  # only when something changed that the app is built from, the timelines with restarts only when they go through what
-  # changed (changes.py), and nothing before the free machines' rules passed. Its tests need no simulator: what the screens
-  # say, the sources, the sensor, the alerts up to the notification and every alert timeline run as Mac programs, built once.
-  # The Release build shows that what a person gets compiles, and that no debug code is in it; it isn't signed and nobody
-  # can install it. The format comes last and always: the hook has checked it, and it mustn't hide what the tests say.
+  # only when something changed that the app is built from, and the timelines with restarts only when they go through what
+  # changed (changes.py). Its tests need no simulator: what the screens say, the sources, the sensor, the alerts up to the
+  # notification and every alert timeline run as Mac programs, built once. The Release build shows that what a person gets
+  # compiles, and that no debug code is in it; it isn't signed and nobody can install it. The `rules` job checks the format
+  # of its Swift files, on a free machine.
   iphone:
-    needs: [changes, rules]
+    needs: changes
     if: needs.changes.outputs.iphone == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
@@ -274,9 +274,6 @@ jobs:
         run: swift test --skip-build --filter timelineWithARestartAfterEveryMoment
       - name: Release build for the simulator, unsigned, without debug code
         run: tools/release/iphone-release-build.sh "$RUNNER_TEMP/iphone"
-      - name: swift format lint --strict (the Mac's apps/macos/.swift-format)
-        if: ${{ !cancelled() }}
-        run: swift format lint --strict --configuration apps/macos/.swift-format --recursive apps/ios
 
   mac:
     needs: changes
