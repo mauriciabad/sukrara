@@ -104,16 +104,21 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: notifications
 
+    // Both by their handlers, not `async`: UIKit ends the app if it is told *done* from another thread than the main one,
+    // and an `async` one of a nonisolated class member tells it from any (seen: *Mute* on the Lock Screen).
+
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
         let content = notification.request.content
-        return PhoneCenter.isBesideAlarm(content) ? [.list] : Notifier.presentation(content)
+        done(PhoneCenter.isBesideAlarm(content) ? [.list] : Notifier.presentation(content))
     }
 
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler done: @escaping () -> Void
+    ) {
         let info = response.notification.request.content.userInfo
         let answer = Answered(
             action: response.actionIdentifier, side: info[Notifier.sideKey] as? String,
@@ -121,9 +126,13 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             isHighCheck: info[Notifier.highCheckKey] != nil, isSensorEnded: info[Notifier.sensorEndedKey] != nil,
             firing: info[Notifier.firingKey] as? String,
             typed: (response as? UNTextInputNotificationResponse)?.userText)
-        await answered(answer)
-        // iOS may put the app back to sleep as soon as this returns
-        await settled()
+        nonisolated(unsafe) let done = done
+        Task { @MainActor in
+            answered(answer)
+            // iOS may put the app back to sleep as soon as it is told
+            await settled()
+            done()
+        }
     }
 
     private nonisolated struct Answered: Sendable {
