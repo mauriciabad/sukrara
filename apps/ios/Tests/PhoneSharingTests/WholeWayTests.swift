@@ -246,6 +246,11 @@ struct WholeWayTests {
             "NUMBER seconds from a reading to the relay's ok: open \(open.sorted()[5]), most \(open.max()!), relay restarted \(closed)"
         )
         #expect(open.max()! < 1.5 && closed < 9)
+        // a gap that is filled goes with the next chunk: iOS's time isn't held for it
+        let begun = ContinuousClock.now
+        await phone.world.reading(99, minutesAgo: 5)
+        while phone.world.held.open > 0 { try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(ContinuousClock.now - begun < .seconds(1.4))
         await berta.runtime.stop()
     }
 }

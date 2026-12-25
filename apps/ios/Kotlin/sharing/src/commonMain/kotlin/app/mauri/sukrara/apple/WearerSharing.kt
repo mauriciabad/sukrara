@@ -27,6 +27,7 @@ import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.RelayPolicy
 import app.mauri.sukrara.share.owner.usecase.MirroredSettingsSource
 import app.mauri.sukrara.share.owner.usecase.OwnerContext
+import app.mauri.sukrara.share.owner.usecase.PublishReadings
 import app.mauri.sukrara.share.owner.usecase.RandomBytes
 import app.mauri.sukrara.share.owner.usecase.WearerSettings
 import app.mauri.sukrara.share.owner.usecase.WearerStatus
@@ -86,7 +87,7 @@ class WearerSharing(
     /** Whose glucose goes out now: this iPhone's own history; null = nobody's. Written by what is in [todo] only. */
     private val history = MutableStateFlow<String?>(null)
 
-    /** How much had gone out before the newest reading was handed over. */
+    /** How much had gone out before the newest reading that goes out at once was handed over. */
     private var mark = 0L
 
     /** The first [history] was said. */
@@ -198,7 +199,8 @@ class WearerSharing(
                 val from = Instant.now().minusSeconds(KEPT)
                 val all = if (whole) added else hub.state.value.recent.associateBy { it.t }.plus(added.associateBy { it.t }).values
                 val recent = all.filter { it.t >= from }.sortedBy { it.t }
-                mark = pool.published
+                // one that fills a gap goes with the next chunk (PublishReadings): nothing to wait for now
+                if (goesOutAtOnce(recent.lastOrNull(), hub.state.value.latest)) mark = pool.published
                 hub.state.value = hub.state.value.copy(recent = recent, latest = recent.lastOrNull())
             }
         }
@@ -365,7 +367,7 @@ class WearerSharing(
                 FollowerNow(it.key, it.name, it.since, it.key in of!!.writers, of.otherVersions[it.key].let { v -> if (v == null) 0 else if (v) 1 else -1 })
             },
             of?.pending.orEmpty().sortedBy { it.at }.map {
-                RequestNow(it.follower, it.name, it.label, it.at, it.inviteSentAt, it.writer, it.code, it.needsTypedCode, it.token)
+                RequestNow(it.follower, it.name, it.label, it.at, it.writer, it.code, it.needsTypedCode, it.token)
             },
             of?.invites.orEmpty().filter { it.claimedBy == null && !it.done && it.expiry > Instant.now().epochSecond }.map(::invite),
             of?.updateNeeded == true,
@@ -379,6 +381,10 @@ class WearerSharing(
     private companion object {
         /** What the engine sends again after a start, and an hour. */
         const val KEPT = 26 * 3600L
+
+        /** Whether [newest] is a live event of its own (PublishReadings.onReadings): newer than the one [before], or that one corrected. */
+        fun goesOutAtOnce(newest: app.mauri.sukrara.core.model.Reading?, before: app.mauri.sukrara.core.model.Reading?): Boolean =
+            newest != null && (newest.t != before?.t || newest.mgdl != before.mgdl) && newest.t.isAfter(Instant.now().minusSeconds(PublishReadings.LIVE_MAX_AGE))
 
         /** The engine's subscription to what is sent to this identity. */
         const val INBOX = "inbox"

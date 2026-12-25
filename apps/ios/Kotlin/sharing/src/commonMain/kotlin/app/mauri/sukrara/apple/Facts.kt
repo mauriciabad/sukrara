@@ -31,7 +31,6 @@ class RequestNow internal constructor(
     val name: String,
     val label: String,
     val asked: Long,
-    val invited: Long,
     val canAdd: Boolean,
     val code: String,
     val needsCode: Boolean,
