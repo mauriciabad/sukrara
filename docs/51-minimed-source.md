@@ -400,6 +400,9 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 - `CareLinkFeed` carries the channel into `MiniMedSource` (health, readings, grid, sensor); someone else's MiniMed is
   the same source with the notification channel out (`setTheirs`). Readiness for someone else's: a saved sign-in;
   monitoring starts when one is saved.
+- Since 2026-12-25 CareLink's part stands by itself, for apps without MiniMed Mobile: `CareLinkSource` has the source's
+  loop, state, sensor and readings, and `MiniMedSource` is the notification beside it (`SecondVoice`: in use or not, its
+  state, its warm-up, when it was last heard). Nothing the phone does changed.
 - The pump's entries: `CareLinkTreatments` writes them by CareLink's id (`via` `carelink`, first version stamped with the
   pump's time so a re-read is the same version); the stopped bolus's programmed dose stays in the channel's state (D7: no
   database change), so *2.1 of 4u* shows for the last 7 days. *Boluses and meals from the pump* is
