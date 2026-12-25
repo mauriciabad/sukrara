@@ -4,9 +4,8 @@ INFOPLIST_FILE = Config/App-Info.plist
 CODE_SIGN_ENTITLEMENTS = Config/App.entitlements
 INFOPLIST_KEY_CFBundleDisplayName = Sukrara
 INFOPLIST_KEY_NSCameraUsageDescription = Sukrara uses the camera to scan the QR code of an invite.
-// the sensor: scanned by NFC, read by Bluetooth, also with the phone locked (UIBackgroundModes: App-Info.plist)
+// the sensor is scanned by NFC (Bluetooth and the background modes: App-Info.plist)
 INFOPLIST_KEY_NFCReaderUsageDescription = Sukrara scans your glucose sensor to start reading it.
-INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = Sukrara reads your glucose sensor over Bluetooth, also when the phone is locked.
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor

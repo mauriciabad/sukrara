@@ -12,12 +12,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it." } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo." } }
       }
-    },
-    "NSBluetoothAlwaysUsageDescription" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara reads your glucose sensor over Bluetooth, also when the phone is locked." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara lee tu sensor de glucosa por Bluetooth, también con el móvil bloqueado." } }
-      }
     }
   },
   "version" : "1.0"
