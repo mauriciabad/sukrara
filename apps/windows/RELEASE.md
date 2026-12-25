@@ -39,7 +39,8 @@ every source the Mac reads, and be woken by it.
   - [ ] Following a phone nearby, over Bluetooth
   - [x] Juggluco on the home network. In its windows, 2026-12-25: found, its secret asked for and never sent to another phone, another person's phone, gone
         and back, forgotten. The address stayed the old one's after a change: cured
-- [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. *Owner.*
+- [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. CareLink among them: which authority
+      vouches for its real server was never looked at against the Java that ships (we don't connect to it), so a first sign-in there says it. *Owner.*
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
       gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
       alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
@@ -98,14 +99,22 @@ every source the Mac reads, and be woken by it.
 - [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
       notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our
       own now.
-- [ ] **The Java that ships is known to be clean**: api.adoptium.net, whose Temurin the logic's folder carries, went offline on 2026-12-25 "while we
-      investigate a security incident". No release before they have said what happened, and the kit is taken anew after it if it was touched. *W.*
-      Looked at again at 08:30: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
-      cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
-      And the copy that goes into a release is Adoptium's own of 2026-11-20, a month before the incident: GitHub compares it file by file with their
-      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). At 10:40 their server answered again, without a
-      word on what happened (their status page, news and support, and Eclipse's security page say nothing). Left: that word, or the *Owner's* that a
-      copy from before the incident is enough.
+- [x] **The Java that ships is known to be clean**, and trusts nobody it shouldn't. *W, R.* It was Temurin's until 2026-12-25. Adoptium, who makes it, took its servers
+      offline that day "while we investigate a security incident" and hasn't said what happened (looked at until 14:28). And its list of authorities, of
+      2026-11-20, still has *emSign Root CA - G1*: keys of eMudhra's came out in October 2026, and whoever has one could pass for LibreLinkUp or CareLink.
+      So the app carries **Microsoft's build of OpenJDK 21.0.13.1-1**, whose second release was made for that list alone (Microsoft's release notes):
+      - GitHub's machine fetches it from Microsoft by its SHA-256 at every push (`JDK` in `tools/release/windows-release.py`: address, checksum, date,
+        reason), and tests the logic with that very one. The release takes no other (`JDKS`), none with *java4shell* (CVE-2026-114938, `JAVA_LEAST`)
+        and none that trusts an authority of `DISTRUSTED`; the last fails at every push too.
+      - Checksums and signature (*Microsoft Java Engineering*) as Microsoft's pages say them: looked at on GitHub's machine, 2026-12-25 (run 51813779134): the signature is good, and
+        beside Temurin's only eight authorities are missing (emSign G1, DigiCert Trusted Root G4, QuoVadis 1 G3 and 3 G3, Buypass 2 and 3, Certigna, Firmaprofesional). The logic built with it
+        is as big (78 MB) and starts, and LibreLinkUp's, Dexcom's (three regions), EasyView's (two), the website's and GitHub's https hold as with
+        Temurin (a handshake each, nothing asked; the same run).
+      - **The next one**, which nothing brings by itself: Java's cures come on the third Tuesday of January, April, July and October (next 2027-01-19), and between
+        them when they must. Look at [Microsoft's release notes](https://learn.microsoft.com/java/openjdk/release-notes) then and before every release, write
+        the new zip's address and checksum ([their download page](https://learn.microsoft.com/java/openjdk/download)) into `JDK`; the job then says the
+        folder's checksum for `JDKS`. A hole that concerns us raises `JAVA_LEAST`. People have it with the next version of Sukrara, so such a cure
+        is a reason for one.
 
 ## 4. Everyone can use it
 
