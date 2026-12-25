@@ -18,7 +18,8 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
         var alertsGoOn = false
 
         var snapshot: WidgetSnapshot? {
-            card.flatMap { try? ($0 as NSData).decompressed(using: .lzfse) as Data }.flatMap(WidgetSnapshot.decode)
+            card.flatMap { try? ($0 as NSData).decompressed(using: .lzfse) as Data }.flatMap(
+                WidgetSnapshot.decode)
         }
     }
 
@@ -27,12 +28,16 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
 
     /// The state for `snapshot`: the last hours at one reading each five minutes, fewer until it fits.
     static func state(_ snapshot: WidgetSnapshot, at: Date) -> ContentState? {
+        // the rings count the days before too
+        let whole = snapshot.light()
         for (hours, every) in [(6.0, 300.0), (3, 300), (3, 600), (1, 600)] {
-            var s = snapshot
-            s.data.readings = thinned(snapshot.data.readings, from: s.data.now - hours * 3600, every: every)
+            var s = whole
+            s.data.readings = thinned(
+                snapshot.data.readings, from: s.data.now - hours * 3600, every: every)
             s.data.marks = snapshot.data.marks.filter { $0.t >= s.data.now - hours * 3600 }
             s.config.hours = Int(hours)
-            guard let bytes = try? s.encoded(), let small = try? (bytes as NSData).compressed(using: .lzfse) as Data
+            guard let bytes = try? s.encoded(),
+                let small = try? (bytes as NSData).compressed(using: .lzfse) as Data
             else { return nil }
             if small.count <= most { return ContentState(card: small, at: at) }
         }
@@ -40,7 +45,9 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
     }
 
     /// Counted back from the newest, which stays: it is the value.
-    static func thinned(_ readings: [GraphReading], from: TimeInterval, every: TimeInterval) -> [GraphReading] {
+    static func thinned(_ readings: [GraphReading], from: TimeInterval, every: TimeInterval)
+        -> [GraphReading]
+    {
         var kept: [GraphReading] = []
         for r in readings.sorted(by: { $0.t > $1.t }) where r.t >= from || kept.isEmpty {
             if let last = kept.last, last.t - r.t < every - 30 { continue }

@@ -24,7 +24,8 @@ final class OutsideTheApp: Outside {
 
     /// The reminders of the sensor's end.
     private let notices: SensorNotices = {
-        let notices = SensorNotices(system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
+        let notices = SensorNotices(
+            system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
         notices.hold = { ThisApp.time.take("sensor end") }
         return notices
     }()
@@ -87,9 +88,12 @@ final class OutsideTheApp: Outside {
     }
 
     private func snapshot(_ facts: OutsideFacts) -> WidgetSnapshot? {
-        guard let card = facts.card, !card.readings.isEmpty else { return nil }
+        // a new sensor's warm-up has no reading yet, and the card says it
+        guard let card = facts.card, !card.readings.isEmpty || card.sensor != nil else { return nil }
         return WidgetSnapshot(
-            writtenAt: card.now, data: card, config: facts.look.config, unit: facts.look.unit)
+            writtenAt: card.now, data: card, config: facts.look.config, unit: facts.look.unit,
+            name: facts.glucose.whose == .theirs ? facts.glucose.name : nil
+        ).light()
     }
 
     // MARK: widgets
@@ -98,7 +102,8 @@ final class OutsideTheApp: Outside {
         if place == nil { place = SukraraPaths.appGroupSnapshot() }
         guard let url = place else { return }
         if let snapshot = snapshot(facts), let bytes = try? snapshot.encoded() {
-            try? bytes.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try? bytes.write(
+                to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } else {
             try? FileManager.default.removeItem(at: url)
         }
@@ -109,9 +114,12 @@ final class OutsideTheApp: Outside {
                 "\([edges.veryLow, edges.low - 1, edges.high - 1, edges.veryHigh - 1, edges.extremelyHigh - 1].filter { r.mgdl > $0 }.count)"
             } ?? "none"
         let active = facts.alerts.active.map(\.kind.rawValue).joined(separator: ",")
-        let state = "\(band) \(active) \(facts.alerts.quiets.count) \(facts.alerts.muteAll != nil) \(facts.why.state)"
+        let state =
+            "\(band) \(active) \(facts.alerts.quiets.count) \(facts.alerts.muteAll != nil) \(facts.why.state)"
         let isInFront = UIApplication.shared.applicationState == .active
-        guard state != reloaded.state || isInFront || Date.now.timeIntervalSince(reloaded.at) >= Self.reloadsEvery
+        guard
+            state != reloaded.state || isInFront
+                || Date.now.timeIntervalSince(reloaded.at) >= Self.reloadsEvery
         else {
             return
         }
