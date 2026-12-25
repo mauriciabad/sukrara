@@ -78,9 +78,10 @@ def close_early(n):
     early = a and 'tries again' in a[0][1]
     after = [x for x in p if x[0] + x[1] > c + 0.8]
     check('early Close %d: silent at once' % n, a and not after, 'Close %+.1f s after the sound was asked for; speaker %s | %s' % (c - s[0], said(p, s[0]), [x[1] for x in a]))
+    sh('input keyevent 223')   # without a lock screen the page comes only from a dark one: on a lit, open phone Android shows a banner instead
     r = ring_after(c + 1.5, 75)
     if early:
-        time.sleep(3); return check('early Close %d: rings again within a minute, page back' % n, r and r[0] - c < 70 and page(), 'after %s s' % (r and round(r[0] - c)))
+        time.sleep(4); return check('early Close %d: rings again within a minute, page back' % n, r and r[0] - c < 70 and page(), 'after %s s' % (r and round(r[0] - c)))
     else: check('early Close %d: the tap came in the first moment' % n, False, 'it counted as heard; no ring in 75 s: %s' % (not r), soft=not r)
 
 
@@ -197,7 +198,7 @@ def pen():
     def read(first):
         open_app(); time.sleep(3); dbg('PEN_READ', '--es doses "-2:6" --ez first true --es serial CD765432%d' % first); time.sleep(4)
         ns = nodes()
-        for w in ('Turn on', 'Rapid-acting', 'Rapid', 'Fast-acting', 'Mealtime'):
+        for w in ('Turn on',):
             if find(w, ns): say('   pen asks: %s; %s' % (' / '.join(texts(ns))[:200], w)); tap(w); time.sleep(3); return None
         u = find('Undo', ns, exact=True); f = next((n for n in ns if n.cls and 'EditText' in n.cls and re.search('arb', (n.text or '') + (n.desc or ''))), None)
         if not f:
