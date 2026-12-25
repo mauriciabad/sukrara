@@ -90,8 +90,6 @@ class StoredFilesTest {
             assertEquals("from the first unlock on", AFTER_THE_UNLOCK.others(), credential)
             // the readings of a locked phone are in the history now
             assertEquals("still there", (BEFORE_THE_UNLOCK - "files/locked-readings.csv").others(), device.others())
-            data.database.close()
-            data.pumpDatabase.close()
         }
 
     @Test
@@ -306,8 +304,8 @@ class StoredFilesTest {
                 """\b(filesDir(?!\()|cacheDir|codeCacheDir|externalCacheDir|getExternalFilesDir|noBackupFilesDir|dataDir|""" +
                     """getDir(?=\()|""" +
                     """openFileOutput|getSharedPreferences|getDatabasePath|databaseBuilder|openOrCreateDatabase|SQLiteOpenHelper|""" +
-                    """preferencesDataStore|preferencesDataStoreFile|dataStoreFile|PreferenceDataStoreFactory|DataStoreFactory|fileStore|""" +
-                    """createDeviceProtectedStorageContext|deviceFiles|credentialFiles|AndroidStorage)\b""",
+                    """preferencesDataStore|preferencesDataStoreFile|dataStoreFile|PreferenceDataStoreFactory|DataStoreFactory|""" +
+                    """fileStore|createDeviceProtectedStorageContext|deviceFiles|credentialFiles|AndroidStorage)\b""",
             )
 
         /** Source file, what it asks for, how many times. What they keep is in the lists above, but for what is said here. */
