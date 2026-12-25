@@ -81,7 +81,8 @@ public struct PumpRows: Codable, Equatable, Sendable {
         }
         for row in try PumpPayload.objects(o, "part") {
             let start = try row.time("start")
-            let life = try row.optionalInt("life")
+            // days in seconds must fit: none is said for longer than 32 bits hold (Android keeps no more either)
+            let life = try row.optionalInt("life").map { Int(Int32(clamping: $0)) }
             guard let kind = row.string("k").flatMap(PartKind.init(rawValue:)) else { continue }
             rows.parts.append(
                 PumpPart(

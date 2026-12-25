@@ -53,7 +53,7 @@ enum PumpSlots {
         }
     }
 
-    private static func whole(_ v: Double) -> Int { Int(v.rounded(.toNearestOrAwayFromZero)) }
+    private static func whole(_ v: Double) -> Int { Int(clamping: v.rounded(.toNearestOrAwayFromZero)) }
 
     private static func one(_ s: PumpCard.State, _ p: PumpCard, now: Int64, unit: GlucoseUnit, _ w: CardWords)
         -> PumpSlot?
@@ -88,7 +88,7 @@ enum PumpSlots {
             guard let b = p.bolus else { return nil }
             // only its share said (AAPS): the share, no dose
             if let pct = b.percent {
-                let share = w.floor.percent("\(Int(pct.rounded()))")
+                let share = w.floor.percent("\(Int(clamping: pct.rounded()))")
                 return PumpSlot(kind: s.kind, share: min(1, max(0.001, b.share)), main: share, sub: "", detail: share)
             }
             let sep = w.locale.decimalSeparator ?? "."
