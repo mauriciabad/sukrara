@@ -3,51 +3,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Two choices of the same weight, side by side in equal widths; one under the other when a label wouldn't fit whole
-/// (Spanish, large text).
+/// Two choices side by side: in equal widths, or, when a label wouldn't fit its half whole, each with what it needs and
+/// the same part of the rest. One under the other when even that doesn't fit (long words, large text).
 struct ButtonPair: Layout {
     private let spacing: CGFloat = 12
 
-    private func isRow(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
-        guard let width else { return true }
-        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        return widest * CGFloat(subviews.count) + gaps(subviews) <= width
-    }
-
-    private func gaps(_ subviews: Subviews) -> CGFloat { spacing * CGFloat(max(0, subviews.count - 1)) }
-
-    /// What each one is offered.
-    private func share(_ width: CGFloat?, _ subviews: Subviews, isRow: Bool) -> ProposedViewSize {
-        guard let width else { return .unspecified }
-        return ProposedViewSize(
-            width: isRow ? (width - gaps(subviews)) / CGFloat(max(1, subviews.count)) : width, height: nil)
+    /// The buttons' widths in a row of `width`; nil = they don't fit in one.
+    private func row(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat]? {
+        let needed = subviews.map { $0.sizeThatFits(.unspecified).width.rounded(.up) }
+        let room = width - spacing * CGFloat(subviews.count - 1)
+        let half = room / CGFloat(subviews.count)
+        if needed.allSatisfy({ $0 <= half }) { return needed.map { _ in half } }
+        let rest = room - needed.reduce(0, +)
+        return rest >= 0 ? needed.map { $0 + rest / CGFloat(subviews.count) } : nil
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard !subviews.isEmpty else { return .zero }
-        let isRow = isRow(proposal.width, subviews)
-        let share = share(proposal.width, subviews, isRow: isRow)
-        let sizes = subviews.map { $0.sizeThatFits(share) }
-        let widths = sizes.map(\.width)
-        let heights = sizes.map(\.height)
-        return isRow
-            ? CGSize(
-                width: proposal.width ?? widths.reduce(gaps(subviews), +), height: heights.max() ?? 0)
-            : CGSize(width: proposal.width ?? widths.max() ?? 0, height: heights.reduce(gaps(subviews), +))
+        let gaps = spacing * CGFloat(subviews.count - 1)
+        guard let width = proposal.width else {
+            let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+            return CGSize(width: sizes.map(\.width).reduce(gaps, +), height: sizes.map(\.height).max() ?? 0)
+        }
+        if let row = row(width, subviews) {
+            return CGSize(width: width, height: zip(subviews, row).map { height($0, $1) }.max() ?? 0)
+        }
+        return CGSize(width: width, height: subviews.map { height($0, width) }.reduce(gaps, +))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let isRow = isRow(bounds.width, subviews)
-        let share = share(bounds.width, subviews, isRow: isRow)
+        guard !subviews.isEmpty else { return }
+        let row = row(bounds.width, subviews)
         var at = bounds.origin
-        for subview in subviews {
-            subview.place(at: at, proposal: share)
-            if isRow {
-                at.x += (share.width ?? 0) + spacing
-            } else {
-                at.y += subview.sizeThatFits(share).height + spacing
-            }
+        for (index, subview) in subviews.enumerated() {
+            let width = row?[index] ?? bounds.width
+            subview.place(at: at, proposal: ProposedViewSize(width: width, height: nil))
+            if row != nil { at.x += width + spacing } else { at.y += height(subview, width) + spacing }
         }
+    }
+
+    private func height(_ subview: LayoutSubview, _ width: CGFloat) -> CGFloat {
+        subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
     }
 }
 

@@ -12,6 +12,7 @@ struct BellMenu: View {
     @State private var problem: Problem?
 
     var body: some View {
+        let now = max(now, model.now)
         let mute = model.alerts.muteAll.flatMap { $0.isOver(at: now) ? nil : $0 }
         Menu {
             if let mute {
@@ -95,6 +96,8 @@ struct MuteUntilView: View {
             }
         }
         .presentationDetents([.medium])
+        // not the glass of a half sheet: what home has under it would show between these words
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .problemAlert($problem)
     }
 

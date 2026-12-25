@@ -110,12 +110,11 @@ private struct LevelSection: View {
                             .focused($isTyping)
                             .onSubmit(keep)
                             .accessibilityLabel(title)
-                            // the number pad has no key of its own to say so
+                            // the number pad has no key of its own to say so; over the pad it would hide the unit
                             .toolbar {
                                 if isTyping {
-                                    ToolbarItemGroup(placement: .keyboard) {
-                                        Spacer()
-                                        Button("Done") { isTyping = false }.fontWeight(.semibold)
+                                    ToolbarItem(placement: .confirmationAction) {
+                                        Button(role: .confirm) { isTyping = false }.tint(.prominent)
                                     }
                                 }
                             }

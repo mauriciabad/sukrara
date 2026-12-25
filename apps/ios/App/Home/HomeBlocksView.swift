@@ -181,10 +181,10 @@ private struct LoggedCarbs: View {
     }
 
     private var text: some View {
-        Label {
-            Text("\(change.entries.map(Words.treatment).joined(separator: ", ")) logged")
-        } icon: {
+        // not a `Label`: in a list its mark takes more room than it measures, and the words would be cut
+        HStack(spacing: 8) {
             KindMark(kind: .carbs)
+            Text("\(change.entries.map(Words.treatment).joined(separator: ", ")) logged")
         }
         .fontWeight(.semibold)
     }

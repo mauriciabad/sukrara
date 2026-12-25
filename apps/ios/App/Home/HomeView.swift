@@ -99,6 +99,8 @@ private struct GlucosePage: View {
     @State private var problem: Problem?
 
     var body: some View {
+        // what was just logged or muted is newer than the minute's beginning: "15 min left", not 16
+        let now = max(now, model.now)
         let blocks = HomeBlock.of(
             why: model.why, alerts: model.alerts, phone: model.phone, source: model.source,
             treatments: model.treatments, oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
