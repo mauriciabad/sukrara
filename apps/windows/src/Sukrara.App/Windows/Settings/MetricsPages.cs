@@ -288,7 +288,7 @@ static class MetricsShownPage
                 },
             ]) { Title = L10n.T("When they don't fit") },
             WidgetsSection.Of(
-                MetricWords.Choices, n => MetricWords.Shown(n).Title, g.MetricsShown, model.WidgetsMetrics,
+                model, MetricWords.Choices, n => MetricWords.Shown(n).Title, g.MetricsShown, model.WidgetsMetrics,
                 n => model.WidgetsMetrics = n, "graph.metricsCount.place"),
         ]);
     }

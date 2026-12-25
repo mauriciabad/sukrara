@@ -79,7 +79,7 @@ static class Program
 #else
         IsDebugBuild: false,
 #endif
-        AppContext.BaseDirectory);
+        AppContext.BaseDirectory, PackageIdentity.Distribution);
 
     /// <summary>A refused launch never exits silently: stderr and, when nobody reads that (Explorer, the Start menu, a
     /// startup app), a message. A silent exit would look like a running CGM app.</summary>

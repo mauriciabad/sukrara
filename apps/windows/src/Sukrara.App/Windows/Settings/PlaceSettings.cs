@@ -22,16 +22,18 @@ static class PlaceSummary
     public static string SpokenFollowing(string value) => L10n.F($"{value}, same as the panel");
 }
 
-/// <summary>A setting's page's last group: the widgets' own value and how it works.</summary>
+/// <summary>A setting's page's last group: the widgets' own value and how it works. Greyed in the version without
+/// widgets.</summary>
 static class WidgetsSection
 {
-    /// <summary>Why a widget's own value can't be chosen: Windows has no Sukrara widget to show it.</summary>
-    public static Greyed Missing => new(L10n.T("Sukrara has no widget on Windows yet"));
+    /// <summary>Why a widget's own value can't be chosen: this version has no widget to show it.</summary>
+    public static Greyed? Missing(SettingsModel model) =>
+        model.Distribution.HasWidgets() ? null : new(L10n.T("Sukrara has no widget on Windows yet"));
 
-    public static SettingsSection Of(SettingsRow control)
+    public static SettingsSection Of(SettingsModel model, SettingsRow control)
     {
-        var why = Missing;
-        return new SettingsSection([control with { Greyed = why, Says = false }])
+        var why = Missing(model);
+        return new SettingsSection([why is null ? control : control with { Greyed = why, Says = false }])
         {
             Title = L10n.T("Widgets"),
             Greyed = why,
@@ -41,10 +43,10 @@ static class WidgetsSection
 
     /// <summary>The widgets' list of a choice: <i>Same as the panel (On)</i>, then the values. null = Same.</summary>
     public static SettingsSection Of<T>(
-        IReadOnlyList<T> values, Func<T, string> word, T panel, T? own, Action<T?> set, string setting) where T : struct
+        SettingsModel model, IReadOnlyList<T> values, Func<T, string> word, T panel, T? own, Action<T?> set, string setting) where T : struct
     {
         var followed = word(panel);
-        return Of(new PickerRow(
+        return Of(model, new PickerRow(
             L10n.T("Widgets"), [PlaceSummary.SameAsPanel(followed), .. values.Select(word)],
             own is { } o ? PickerRow.Place(values, o) + 1 : 0, i => set(i == 0 ? null : values[i - 1]))
         {

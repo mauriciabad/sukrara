@@ -981,75 +981,64 @@
       {
         "id": "widget-value",
         "kind": "card",
-        "pending": "not built yet: the Mac's 'Mac widgets' (docs/FEATURES.md)",
+        "entry": "WidgetEntryView.Card (GlucoseCard.WidgetImage)",
         "parts": [
           "all"
         ],
+        "size": "Windows' Widgets board, medium: the picture inside its margins, less the room around the card",
         "sizes": [
           [
-            138,
-            138
-          ],
-          [
-            332,
-            138
+            244,
+            184
           ]
         ],
-        "files": []
+        "files": [
+          "apps/windows/src/Sukrara.App/Widget/WidgetEntryView.cs"
+        ]
       },
       {
         "id": "widget-graph",
         "kind": "card",
-        "pending": "not built yet: the Mac's 'Mac widgets' (docs/FEATURES.md)",
+        "entry": "WidgetEntryView.Card (GlucoseCard.WidgetImage)",
         "parts": [
           "all"
         ],
+        "size": "Windows' Widgets board, medium and large: the picture inside its margins, less the room around the card",
         "sizes": [
           [
-            138,
-            138
+            244,
+            184
           ],
           [
-            332,
-            138
-          ],
-          [
-            332,
-            350
-          ],
-          [
-            714,
-            350
+            244,
+            340
           ]
         ],
-        "files": []
+        "files": [
+          "apps/windows/src/Sukrara.App/Widget/WidgetEntryView.cs"
+        ]
       },
       {
         "id": "widget-combined",
         "kind": "card",
-        "pending": "not built yet: the Mac's 'Mac widgets' (docs/FEATURES.md)",
+        "entry": "WidgetEntryView.Card (GlucoseCard.WidgetImage)",
         "parts": [
           "all"
         ],
+        "size": "Windows' Widgets board, medium and large: the picture inside its margins, less the room around the card",
         "sizes": [
           [
-            138,
-            138
+            244,
+            184
           ],
           [
-            332,
-            138
-          ],
-          [
-            332,
-            350
-          ],
-          [
-            714,
-            350
+            244,
+            340
           ]
         ],
-        "files": []
+        "files": [
+          "apps/windows/src/Sukrara.App/Widget/WidgetEntryView.cs"
+        ]
       }
     ]
   },

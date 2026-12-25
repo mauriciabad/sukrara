@@ -15,7 +15,10 @@
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <WindowsPackageType>None</WindowsPackageType>
+    <!-- SukraraPackaged=true: the Microsoft Store's version (docs/66, "The package"), the same program with an identity of
+         Windows' and the widgets' program beside it. Without it, the website's version: nothing of that is in it -->
+    <WindowsPackageType Condition="'$(SukraraPackaged)' != 'true'">None</WindowsPackageType>
+    <WindowsPackageType Condition="'$(SukraraPackaged)' == 'true'">MSIX</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -33,6 +36,7 @@
     <!-- Sukrara.Restart.exe beside Sukrara.exe: it starts the app again after a crash (StopKeeper) -->
     <ProjectReference Include="../Sukrara.Restart/Sukrara.Restart.csproj" />
   </ItemGroup>
+  <Import Project="../../package/Package.targets" Condition="'$(SukraraPackaged)' == 'true'" />
   <!-- WinUI brings its own texts in 80 languages; Sukrara speaks two -->
   <Target Name="OnlySukrarasLanguages" BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
           DependsOnTargets="GetWindowsAppSDKNativePlatform">

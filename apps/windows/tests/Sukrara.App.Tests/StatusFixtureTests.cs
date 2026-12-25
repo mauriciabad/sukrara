@@ -214,19 +214,6 @@ public sealed class StatusFixtureTests
         Assert.Equal((Paused(AlertStatus.Never), true), Card(High(null)));
     }
 
-    /// <summary>#388: a widget is drawn anew when the badge comes and goes, or a Mute changes; not for a trend's end, which
-    /// moves with every reading.</summary>
-    [Fact]
-    public void ATrendsEndIsNoNewsToAWidget()
-    {
-        static CardAlerts Until(double end, bool byTrend) =>
-            new(new AlertStatus.Paused(AlertStatus.Side.High, end)) { ByTrend = byTrend };
-        Assert.Equal(WidgetShown.Badge(Until(t + 60, true)), WidgetShown.Badge(Until(t + 120, true)));
-        Assert.NotEqual(WidgetShown.Badge(Until(t + 60, false)), WidgetShown.Badge(Until(t + 120, false)));
-        Assert.NotEqual(
-            WidgetShown.Badge(Until(t + 60, true)), WidgetShown.Badge(new(new AlertStatus.Needed(AlertStatus.Side.High))));
-    }
-
     /// <summary>A deleted entry and a <i>Set changed</i> are no marks.</summary>
     [Fact]
     public void TheMarksAreTheLiveTreatmentsOldestFirst()

@@ -45,12 +45,17 @@ sealed class SingleInstance : IDisposable
     bool mine;
     RegisteredWaitHandle? waiting;
 
+    /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its data's folder decides.</summary>
+    internal static string NameOf(DataScope data)
+    {
+        var folder = Encoding.UTF8.GetBytes(data.Paths.Root.ToUpperInvariant());
+        return $"{data.SecretsService}.{Convert.ToHexString(SHA256.HashData(folder))[..16]}";
+    }
+
     SingleInstance(DataScope data)
     {
         // per session (Local\): each person signed in to the PC has their own
-        var folder = Encoding.UTF8.GetBytes(data.Paths.Root.ToUpperInvariant());
-        var hash = Convert.ToHexString(SHA256.HashData(folder))[..16];
-        var name = $@"Local\{data.SecretsService}.{hash}";
+        var name = $@"Local\{NameOf(data)}";
         EventWaitHandle Said(string what, EventResetMode mode) => new(false, mode, $"{name}.{what}");
         mutex = new Mutex(false, name);
         asking = new Mutex(false, name + ".asking");

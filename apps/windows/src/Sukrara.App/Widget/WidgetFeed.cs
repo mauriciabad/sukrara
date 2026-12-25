@@ -1,40 +1,66 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Threading.Channels;
 using Sukrara.Core;
 using Sukrara.Graph;
 
 namespace Sukrara.App;
 
-/// <summary>Hands the card's data to the widgets (WidgetFeed.swift): the model gives it every change, and it decides
-/// which ones are worth drawing the widgets again. Windows' Widgets board isn't served yet, so nothing implements it
-/// and the app runs without one.</summary>
-interface WidgetFeed
+/// <summary>Hands the card's data to the widgets (WidgetFeed.swift): every change of what they show, for as long as their
+/// program listens (<see cref="WidgetPipe"/>), which it does only while Windows' board is open. Nobody listens: nothing is
+/// made. The Mac's <c>WidgetReloadPolicy</c> has no twin: it spares WidgetKit's reloads, which are counted, and here nothing is
+/// drawn while nobody looks. Only the packaged version makes one (<see cref="Service.WidgetFeed"/>).</summary>
+/// <param name="pipe">Its name (<see cref="WidgetPipe.Name"/>).</param>
+sealed class WidgetFeed(string pipe) : IDisposable
 {
-    /// <summary>The app's current card data and what the widget would show for it.</summary>
-    void Update(WidgetSnapshot snapshot, WidgetShown shown);
-}
+    static readonly Log log = new("widget");
 
-/// <summary>What the widget shows (the Mac's <c>WidgetReloadPolicy.Shown</c>): a new <paramref name="State"/>
-/// (following, not following, a pause…) is drawn at once, a new <paramref name="Value"/> can wait some minutes. How old
-/// a value is isn't in it: the widget ages it by itself.</summary>
-sealed record WidgetShown(string Value, string State)
-{
-    /// <summary>The badge's part of <c>State</c>: what it says and until when, so a changed Mute is drawn at once. A trend's
-    /// end moves with every reading and is left out (a 20-minute fall was some 20 reloads, #388): the widget counts it down, and
-    /// it is corrected with the next value.</summary>
-    public static string Badge(CardAlerts a) =>
-        a is { ByTrend: true, Status: AlertStatus.Paused { Side: var side } } ? $"back {side}" : $"{a.Status}";
+    readonly CancellationTokenSource stop = new();
+    /// <summary>Who listens, with what each was told last. Only on the UI thread.</summary>
+    readonly Dictionary<Channel<WidgetSnapshot>, WidgetSnapshot?> listeners = [];
 
-    /// <summary>What a pump card adds (docs/54 G7): its active insulin to the value, and its flow, states and alarm to
-    /// the state. No pump: nothing.</summary>
-    public static (string Value, string State) Pump(PumpCard? p)
+    /// <summary>From now on the widgets show what <paramref name="model"/> shows. Once, on the UI thread.</summary>
+    public void Follow(AppModel model)
     {
-        if (p == null) return ("", "");
-        var iob = p.Iob is { } units ? PumpAmount.Of(units, AppLanguage.En.Locale) : "-";
-        var states = string.Join(",", p.States.Select(s => s.Kind.RawValue));
-        return (
-            $" iob {iob}",
-            $"pump {p.Flow.RawValue} [{states}] {p.Alarm?.RawValue ?? "-"} {p.Automation?.RawValue ?? "-"}");
+        var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("only on the UI thread");
+        model.Changed += () => Tell(model);
+        void Listens(Channel<WidgetSnapshot> channel, CancellationToken gone)
+        {
+            ui.Post(_ => AppDelegate.Attempt("the widgets weren't told", () =>
+            {
+                if (gone.IsCancellationRequested) return;
+                listeners[channel] = null;
+                Tell(model);
+            }), null);
+            gone.Register(() => ui.Post(_ => listeners.Remove(channel), null));
+        }
+        _ = Serve(Listens);
     }
+
+    async Task Serve(Action<Channel<WidgetSnapshot>, CancellationToken> listens)
+    {
+        try { await WidgetPipe.Serve(pipe, listens, stop.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        // the alerts go on; the widgets say to open Sukrara
+        catch (Exception e) { log.Error("no widgets until Sukrara is opened again", e); }
+    }
+
+    void Tell(AppModel model)
+    {
+        if (listeners.Count == 0) return;
+        var snapshot = model.WidgetSnapshot;
+        foreach (var (channel, told) in listeners.ToList())
+        {
+            if (told != null && Same(told, snapshot)) continue;
+            listeners[channel] = snapshot;
+            channel.Writer.TryWrite(snapshot);
+        }
+    }
+
+    /// <summary>The same card but for the time it was taken at: the widgets age it by themselves.</summary>
+    static bool Same(WidgetSnapshot a, WidgetSnapshot b) =>
+        a with { WrittenAt = b.WrittenAt, Data = a.Data with { Now = b.Data.Now, Slots = b.Data.Slots } } == b;
+
+    public void Dispose() => stop.Cancel();
 }
