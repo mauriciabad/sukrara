@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
 
 /** The logic as it ships (the folder `logic`), started as Sukrara.exe starts it (`LogicCommand.Installed`), and this side of its pipe. */
 class LogicProcess(
-    dir: File,
+    private val dir: File,
     vararg more: String,
     /** How each ring is said to have come out; null = no answer. */
     @Volatile var hears: (Ring) -> Heard? = { Heard.SUKRARA },
@@ -74,7 +74,10 @@ class LogicProcess(
         what: String,
         s: Long = 30,
         which: (ToWindow) -> Boolean,
-    ): Got = awaitOrNull(s, which) ?: error("no $what in $s s; last: ${got.takeLast(6).map { it.m }}")
+    ): Got = awaitOrNull(s, which) ?: error("no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}")
+
+    /** The end of what it wrote down: no value, name or key is in it. */
+    private fun log() = File(dir, "files/diag").walk().filter { it.isFile }.sortedBy { it.lastModified() }.flatMap { it.readLines() }.toList().takeLast(40)
 
     fun awaitOrNull(
         s: Long,

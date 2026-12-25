@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.keep
@@ -273,8 +274,8 @@ class Logic(
             dispatchers.io,
             combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.LibreLinkUp, s) },
             log = { log("librelinkup", it) },
-            // whom it reads changed, and their history isn't here yet: it is started again over it ([follow])
-            anotherPerson = { awaitCancellation() },
+            // it would delete the one before's: theirs is here already, or the source is about to be started again over it ([follow])
+            anotherPerson = { here.first { it != null && it == whomOf(SourceKind.LibreLinkUp, source.data.first()) } },
             // nobody is picked among several, not the account's own either: the person says whom (docs/67 "The sources")
             picks = false,
             wakes = wakes,
@@ -412,6 +413,8 @@ class Logic(
     }
 
     init {
+        // what failed and goes on: its part and its kind, never a value
+        Survived.note = { what, e -> log("survived", "$what: ${e.javaClass.simpleName}") }
         data.fence = { HistoryFence(people.now().current.fenceS).at }
         // a connection from before a sleep or another network looks open and never answers: the first call after it would time out
         network.watch { data.http.connectionPool.evictAll() }
@@ -485,15 +488,24 @@ class Logic(
         following.start()
         scope.keep("leaves") { follower.leaves?.resume() }
         scope.keep("source", vital = true) {
-            combine(reading, asks) { r, n -> r to n }.distinctUntilChanged().collectLatest { (now, n) ->
-                val (spec, whom) = now
+            combine(reading, asks) { _, n -> n }.collectLatest { n ->
+                // as they are now: the two flows may bring what was asked before what it changed
+                val (spec, whom) = readsNow(source.data.first(), following.whom.value)
                 theirs.value = false
                 heard.value = false
+                here.value = null
                 withContext(NonCancellable) { settle(spec, whom) }
                 settled.value = n
+                // more is asked already: it begins again right away
+                if (asking.value != n) return@collectLatest
                 // while the follow waits its own coroutine runs the link
                 if (spec?.kind == SourceKind.Sukrara && whom == null) return@collectLatest
-                spec?.let { s -> read(s)?.let { attach(it, s.kind, whom) } }
+                here.value = whom
+                spec?.let { s ->
+                    // the hub drops what comes of another source than the one it knows of
+                    hub.state.first { it.spec == s }
+                    read(s)?.let { attach(it, s.kind, whom) }
+                }
             }
         }
     }
@@ -511,23 +523,36 @@ class Logic(
         }.ifEmpty { null }?.let { Whom(kind!!, it) }
 
     private val reading: Flow<Pair<SourceSpec?, Whom?>> by lazy {
-        combine(source.data, following.whom) { r, link -> r.spec to if (r.spec?.kind == SourceKind.Sukrara) link else whomOf(r.spec?.kind, r) }
+        combine(source.data, following.whom, ::readsNow)
             .distinctUntilChanged { a, b -> a.first == b.first && a.second?.key == b.second?.key }
     }
+
+    private fun readsNow(
+        r: SourceRecord,
+        link: Whom?,
+    ): Pair<SourceSpec?, Whom?> = r.spec to if (r.spec?.kind == SourceKind.Sukrara) link else whomOf(r.spec?.kind, r)
 
     /** The history before is being closed. */
     @Volatile private var closing: Job? = null
 
-    /** Counts what was asked of the source, and what of it the loop ([follow]) has done. */
+    /** Whose history is here for the source that reads now; null = none does. */
+    private val here = MutableStateFlow<Whom?>(null)
+
+    /** Counts what is asked of the source, what of it is there for the loop ([follow]), and what of it that has done. */
+    private val asking = MutableStateFlow(0)
     private val asks = MutableStateFlow(0)
     private val settled = MutableStateFlow(0)
 
     /** Runs [change], and waits until the source that reads by it does, over the history of whom it reads. */
     private suspend fun asked(change: suspend () -> Unit) {
         changing.update { it + 1 }
+        val n = asking.updateAndGet { it + 1 }
         try {
-            change()
-            val n = asks.updateAndGet { it + 1 }
+            try {
+                change()
+            } finally {
+                asks.update { maxOf(it, n) }
+            }
             withTimeout(ASKED_MS) { settled.first { it >= n } }
             // the window has the first line of a new history before the answer
             withTimeoutOrNull(SENT_MS) { sentOf.first { it == histories.value } }
