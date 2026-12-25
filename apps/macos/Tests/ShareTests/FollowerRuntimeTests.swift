@@ -259,7 +259,7 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
             let before = await hub.published().count
             await later.runtime.start()
             #expect(await eventually { await later.runtime.currentLink == .inviteExpired })
-            #expect(await hub.published().count == before + 1, "the request, once more")
+            #expect(await eventually { await hub.published().count == before + 1 }, "the request, once more")
             let follower = try followerKey(later).state.follower
             if replaced {
                 let again = Invite(
