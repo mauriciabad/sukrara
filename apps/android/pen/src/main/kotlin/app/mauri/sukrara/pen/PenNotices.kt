@@ -15,6 +15,7 @@ import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PenEntry
 import app.mauri.sukrara.pen.engine.Question
 import kotlinx.coroutines.launch
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Where the pen notifications go (`AppGraph` wires the `:monitor` channels and Sukrara's info group). */
 class PenNotificationPorts(
@@ -42,14 +43,19 @@ class PenNotices(
     private fun base(channel: String) =
         Notification
             .Builder(ctx, channel)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             .setOnlyAlertOnce(true)
             .setGroup(ports.group)
             .setContentIntent(openApp())
 
     private fun openApp(): PendingIntent? =
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-            PendingIntent.getActivity(ctx, 400, it, PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(
+                ctx,
+                400,
+                it.putExtra(NavTargets.EXTRA_BY_PERSON, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         }
 
     private fun action(
@@ -103,7 +109,7 @@ class PenNotices(
                 .setPublicVersion(
                     Notification
                         .Builder(ctx, ports.readsChannel)
-                        .setSmallIcon(ctx.applicationInfo.icon)
+                        .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                         .setContentTitle(ctx.getString(R.string.pen_notif_public))
                         .setGroup(ports.group)
                         .build(),
@@ -229,7 +235,11 @@ class PenNotices(
         /** Sukrara's home (a question chosen on its card). */
         fun home(
             ctx: Context,
-        ): Intent? = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ): Intent? =
+            ctx.packageManager
+                .getLaunchIntentForPackage(ctx.packageName)
+                ?.putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Settings › Insulin pens › this pen (the app's main screen); [review]: its last big read in Doses read. */
         fun penPage(
@@ -242,6 +252,7 @@ class PenNotices(
                 .setAction(NavTargets.ACTION_PEN_PAGE)
                 .putExtra(NavTargets.EXTRA_PEN_SERIAL, serial)
                 .putExtra(NavTargets.EXTRA_PEN_REVIEW, review)
+                .putExtra(NavTargets.EXTRA_BY_PERSON, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

@@ -145,8 +145,11 @@ interface ReadingsRepository {
         to: Instant? = null,
     ): StoredSpan
 
-    /** A person change: deletes every reading (they were the previous person's); returns how many. */
-    suspend fun deleteAll(): Int
+    /**
+     * A person change: deletes every reading (they were the previous person's); returns how many. [before] = tried again after it
+     * failed, with that moment: the new person's readings since then stay.
+     */
+    suspend fun deleteAll(before: Instant? = null): Int
 
     /** The phone's clock or its time zone changed: the readings of a clock set back are left out at once (#355). */
     suspend fun clockChanged() = Unit
@@ -243,6 +246,16 @@ interface TreatmentsRepository {
     /** Every record changed after [since], tombstones included (sync). */
     suspend fun changedSince(since: Instant): List<TreatmentRecord>
 
+    /**
+     * Every record changed or dated after [since], tombstones included, and whatever [since] is the [newest] last changed and the
+     * [newest] last dated ones: a clock that is wrong now, or was, can't make them all look old. Imported history and a left
+     * link's log don't count towards those.
+     */
+    suspend fun recent(
+        since: Instant,
+        newest: Int,
+    ): List<TreatmentRecord>
+
     /** Stores [record] whatever is stored (the wearer's own entry over a writer's copy, a delivery mark). */
     suspend fun replace(record: TreatmentRecord)
 
@@ -261,8 +274,11 @@ interface TreatmentsRepository {
         to: Instant,
     ): List<TreatmentRecord>
 
-    /** Removes every entry (a follower stopped following: the wearer's log goes with it). */
-    suspend fun deleteAll()
+    /**
+     * Removes every entry (a person change; a follower stopped following: the wearer's log goes with it). [before] = tried again
+     * after it failed, with that moment: what the new person logged on this phone (or its watch) since then stays.
+     */
+    suspend fun deleteAll(before: Instant? = null)
 }
 
 /**

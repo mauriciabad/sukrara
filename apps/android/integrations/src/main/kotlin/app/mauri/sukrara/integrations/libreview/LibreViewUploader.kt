@@ -488,6 +488,17 @@ class LibreViewUploader(
         held.value = if (serial == null || history.isEmpty()) null else serial to history.values.minOf { it.epochSec }
     }
 
+    /** Another person's glucose from now on: the glucose held of the one before never goes up, not after a restart either (#402). */
+    suspend fun leavePerson() {
+        synchronized(history) {
+            bufferSerial = null
+            current = null
+            history.clear()
+            noteHeld()
+        }
+        unsent.update { LvUnsent() }
+    }
+
     /**
      * *Send earlier glucose*: the current sensor's glucose the phone holds from before the moment glucose was switched
      * on goes up too (the person chose it: another app may have sent it already).
@@ -888,6 +899,8 @@ class LibreViewUploader(
         val entries = entriesFor(state, s, nowS, id, send)
         val batch = if (glucose) glucoseBatch(state, nowS) else null
         if (entries.isEmpty() && batch == null) return true
+        // asked again after the read: the sign-in took its time, and what is held may be another person's by now (#402)
+        if (role.first()?.owner != true) return false
 
         // glucose goes only for a sensor LibreView registered; treatments never wait for it
         var sensorPart: LvSensor? = null

@@ -103,6 +103,7 @@ import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.rows.nameRes
+import app.mauri.sukrara.designsystem.rows.onThisAndroid
 import app.mauri.sukrara.designsystem.rows.whyRes
 import app.mauri.sukrara.designsystem.source.DirectReadExplainer
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
@@ -763,7 +764,10 @@ private fun ColumnScope.PermissionsStep(
     // Bluetooth is the sensor's: only while Sukrara reads your sensor (or before a source is known). Sharing over Bluetooth
     // asks for it itself when it is turned on; MiniMed, Juggluco and the online sources need none
     val spec = u.facts.spec ?: u.facts.running
-    val items = AlertRequirement.entries.filter { it.inSetup && (it != AlertRequirement.Bluetooth || spec == null || spec.readsSensor) }
+    val items =
+        AlertRequirement.entries.filter {
+            it.inSetup && it.onThisAndroid && (it != AlertRequirement.Bluetooth || spec == null || spec.readsSensor)
+        }
     for (r in items) {
         val ok = r !in u.readiness.missing
         if (r == AlertRequirement.SoundWhenUnlocked) {

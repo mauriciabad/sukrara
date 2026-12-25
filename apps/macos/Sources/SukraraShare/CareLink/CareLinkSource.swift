@@ -503,7 +503,7 @@ public actor CareLinkSource: CareLinkSourcing {
         guard let url = URL(string: a.region.careLink + "/links/patients") else { return .stopped }
         let (r, body) = await call(a, gen: generation) { CareLinkApi.get(url, access: $0) }
         guard r == .ok else { return Self.result(r) }
-        let patients = CareLink.patients(body)
+        guard let patients = CareLink.patients(body) else { return Self.result(.changed) }
         linksChecked = clock.now
         var p = CareLink.pick(patients, saved: saved)
         if p.why == .gone { p = CareLink.pick(patients, saved: nil) }

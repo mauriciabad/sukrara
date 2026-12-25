@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.nightscout.site
 
+import app.mauri.sukrara.core.model.AnswerNumber
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentNote
 import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import kotlinx.serialization.Serializable
@@ -55,6 +57,7 @@ data class SyncPlan(
 object NsTreatmentSync {
     private val LONG_NOTE = Regex("""^Long-acting insulin ([0-9]+(?:\.[0-9]+)?) U(?: · (.*))?$""")
     private val NOTE_EVENTS = setOf("Note", "Announcement")
+    private val FIELDS = listOf("insulin", "carbs", "note")
 
     /** The Sukrara id of a site document's entry ([field] insulin | carbs | note): reading it again never copies it. */
     fun pulledId(
@@ -66,7 +69,8 @@ object NsTreatmentSync {
      * The entries [doc] stands for: its insulin (long-acting when `insulinType` says long, else rapid), its carbs and,
      * with neither, a note; the loop's own insulin (the automatic-dose guard, [AutomaticDose.nightscout]: SMBs, temp basals,
      * Loop's automatic boluses, Control-IQ's through tconnectsync) and every other event stand for nothing. [ownId]
-     * names a single entry (an own document read back) instead of the pulled ids.
+     * names a single entry (an own document read back) instead of the pulled ids. A note is cut as a treatment keeps it
+     * ([TreatmentNote]): the site's longer one is the same note at the next read, and reaches the followers.
      */
     fun entriesOf(
         doc: JsonObject,
@@ -82,18 +86,57 @@ object NsTreatmentSync {
         val insulinType = doc.text("insulinType").orEmpty()
         if (event == "Note" && insulinType.contains("long", ignoreCase = true)) {
             LONG_NOTE.matchEntire(notes)?.let { m ->
-                return listOf(SyncEntry(id("insulin"), TreatmentKind.LongInsulin, m.groupValues[1].toDouble(), at, m.groupValues[2]))
+                val rest = TreatmentNote.cut(m.groupValues[2])
+                return listOf(SyncEntry(id("insulin"), TreatmentKind.LongInsulin, m.groupValues[1].toDouble(), at, rest))
             }
         }
+        val note = TreatmentNote.cut(notes)
         val out = ArrayList<SyncEntry>(2)
         doc.number("insulin")?.takeIf { it > 0 }?.let { u ->
             val kind = if (insulinType.contains("long", ignoreCase = true)) TreatmentKind.LongInsulin else TreatmentKind.RapidInsulin
-            out += SyncEntry(id("insulin"), kind, u, at, notes)
+            out += SyncEntry(id("insulin"), kind, u, at, note)
         }
-        doc.number("carbs")?.takeIf { it > 0 }?.let { g -> out += SyncEntry(id("carbs"), TreatmentKind.Carbs, g, at, notes) }
-        if (out.isEmpty() && event in NOTE_EVENTS && notes.isNotEmpty()) out += SyncEntry(id("note"), TreatmentKind.Note, 0.0, at, notes)
+        doc.number("carbs")?.takeIf { it > 0 }?.let { g -> out += SyncEntry(id("carbs"), TreatmentKind.Carbs, g, at, note) }
+        if (out.isEmpty() && event in NOTE_EVENTS && note.isNotEmpty()) out += SyncEntry(id("note"), TreatmentKind.Note, 0.0, at, note)
         return if (ownId != null) out.take(1) else out
     }
+
+    /** What [site]'s documents say of this phone's own entries [ids], by those ids; a set change too, which no other app's stands for. */
+    fun own(
+        site: List<JsonObject>,
+        ids: Set<String>,
+    ): Map<String, SyncEntry> {
+        val out = LinkedHashMap<String, SyncEntry>()
+        for (doc in site) {
+            if (doc.bool("isValid") == false) continue
+            val id = doc.text("identifier")?.takeIf { it in ids } ?: continue
+            (entriesOf(doc, ownId = id).firstOrNull() ?: setChange(doc, id))?.let { out[id] = it }
+        }
+        return out
+    }
+
+    private fun setChange(
+        doc: JsonObject,
+        id: String,
+    ): SyncEntry? {
+        if (doc.text("eventType") != "Site Change") return null
+        return SyncEntry(id, TreatmentKind.SiteChange, 0.0, doc.time() ?: return null, doc.text("notes").orEmpty())
+    }
+
+    /**
+     * Every id an entry of [doc] could have here, whether it still stands for it: this phone's own by its identifier, another app's by
+     * field.
+     */
+    fun names(doc: JsonObject): List<String> {
+        val key = doc.text("identifier") ?: doc.text("_id") ?: return emptyList()
+        return listOf(key) + FIELDS.map { pulledId(key, it) }
+    }
+
+    /** This phone sent [doc]: its source, or its *Nightscout upload*, whose name on a site ([device]) the source takes if it has one. */
+    fun isFrom(
+        doc: JsonObject,
+        device: String,
+    ): Boolean = doc.text("app") == NsDocs.APP && doc.text("device") == device
 
     fun plan(
         from: Instant,
@@ -104,14 +147,13 @@ object NsTreatmentSync {
         device: String,
     ): SyncPlan {
         fun inWindow(t: Instant) = !t.isBefore(from) && !t.isAfter(to)
-        val window = local.filter { inWindow(it.at) }
         val ownIds = local.filter { it.id !in ledger.pulled }.mapTo(HashSet()) { it.id } + ledger.pushed.keys
         val produced = LinkedHashMap<String, SyncEntry>()
         val oursOnSite = HashMap<String, JsonObject>()
         for (doc in site) {
             if (doc.bool("isValid") == false) continue
             val identifier = doc.text("identifier")
-            val ours = (identifier != null && identifier in ownIds) || (doc.text("app") == NsDocs.APP && doc.text("device") == device)
+            val ours = (identifier != null && identifier in ownIds) || isFrom(doc, device)
             if (ours) {
                 if (identifier != null) oursOnSite[identifier] = doc
                 continue
@@ -122,12 +164,14 @@ object NsTreatmentSync {
         val delete = ArrayList<String>()
         val push = ArrayList<String>()
         val remove = ArrayList<String>()
-        val byId = window.associateBy { it.id }
+        val byId = local.associateBy { it.id }
         for ((id, e) in produced) {
-            val l = byId[id] ?: local.firstOrNull { it.id == id }
+            val l = byId[id]
             if (l == null || l.deleted || !same(l, e)) upsert += e
         }
-        for (l in window) {
+        for (l in local) {
+            // one given another day here is compared too when the site has it in this one: its date was put right there
+            if (!inWindow(l.at) && l.id !in oursOnSite) continue
             if (l.id in ledger.pulled) {
                 if (!l.deleted && l.id !in produced) delete += l.id
                 continue
@@ -156,19 +200,19 @@ object NsTreatmentSync {
         )
     }
 
-    private fun same(
+    fun same(
         l: Treatment,
         e: SyncEntry,
     ) = l.kind == e.kind && abs(l.amount - e.amount) < 1e-6 && l.at.epochSecond == e.at.epochSecond && l.note == e.note
 
-    private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it != JsonNull }?.contentOrNull
+    internal fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it != JsonNull }?.contentOrNull
 
     private fun JsonObject.bool(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it != JsonNull }?.booleanOrNull
 
     private fun JsonObject.number(k: String): Double? {
         val p = this[k] as? JsonPrimitive ?: return null
         if (p == JsonNull) return null
-        return (p.doubleOrNull ?: p.contentOrNull?.toDoubleOrNull())?.takeIf { it.isFinite() }
+        return AnswerNumber.sane(p.doubleOrNull ?: p.contentOrNull?.toDoubleOrNull())
     }
 
     /** `created_at` (ISO, a zone-less one as UTC), else `date` / `mills` (ms). */

@@ -540,8 +540,7 @@ object PumpArea {
         size: Float,
         color: Int,
     ) {
-        val ink = RectF()
-        path.computeBounds(ink)
+        val ink = path.ink()
         val k = size / max(max(ink.width(), ink.height()), 1f)
         cv.save()
         cv.translate(box.centerX() - ink.centerX() * k, box.centerY() - ink.centerY() * k)

@@ -1,5 +1,5 @@
 {
-  "_doc": "Pen dose engine scenarios (DESIGN.md §3–§4, PRODUCT.md §3). Run by spikes/novopen-android PenScenarioTest and Sukrara's copy of it. Times: 'HH:MM[:SS]' on day D0 (2026-10-20 UTC) or 'D-n HH:MM'. A scan reads the pen's whole memory ('add' = doses dosed since the previous step; a third element \"inc\" = flagged incomplete). Expected entries = the live log sorted by t; '@n' = the n-th live pen entry. Rules (PenRules: primeBelow u, cluster / primeBefore / pending / match / offer s, matchUnits u, matchShare 0–1) are the defaults unless 'rules' says otherwise (Sukrara's Automatic detection settings). Never change an expectation without the user's OK.",
+  "_doc": "Pen dose engine scenarios (DESIGN.md §3–§4, PRODUCT.md §3). Run by spikes/novopen-android PenScenarioTest and Sukrara's copy of it. Times: 'HH:MM[:SS]' on day D0 (2026-10-20 UTC) or 'D-n HH:MM'. A scan reads the pen's whole memory ('add' = doses dosed since the previous step; a third element \"inc\" = flagged incomplete). Expected entries = the live log sorted by t; '@n' = the n-th live pen entry. 'near' = the live pen entries a dose of kind k typed at t could be, oldest first ('is': one, a list, or null for none). Rules (PenRules: primeBelow u, cluster / primeBefore / pending / match / offer s, matchUnits u, matchShare 0–1) are the defaults unless 'rules' says otherwise (Sukrara's Automatic detection settings). Never change an expectation without the user's OK.",
   "scenarios": [
     { "name": "user example: 1, 0.5, 8, 0.5 → 8.5u injected, 1.5u primed",
       "steps": [
@@ -301,6 +301,13 @@
         { "near": { "k": "rapid", "t": "13:57" }, "is": "@1" },
         { "near": { "k": "rapid", "t": "13:58" }, "is": null },
         { "near": { "k": "rapid", "t": "12:27" }, "is": "@1" } ] },
+    { "name": "reverse duplicate: a typed dose near two injections of its insulin could be either, so it finds both (#389)",
+      "steps": [
+        { "scan": "P1", "at": "13:45", "add": [["13:00", 5], ["13:30", 4]] },
+        { "expect": { "entries": [{ "t": "13:00", "a": 5 }, { "t": "13:30", "a": 4 }] } },
+        { "near": { "k": "rapid", "t": "13:35" }, "is": ["@1", "@2"] },
+        { "near": { "k": "rapid", "t": "13:46" }, "is": "@2" },
+        { "near": { "k": "rapid", "t": "12:14" }, "is": null } ] },
     { "name": "lost ledger (new phone): pen entries in the log are recognised, only newer doses import",
       "first": true,
       "steps": [

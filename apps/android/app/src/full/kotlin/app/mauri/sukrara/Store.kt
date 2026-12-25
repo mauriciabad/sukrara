@@ -70,7 +70,12 @@ internal object Store {
                     group = info.key,
                     post = { NotificationGroups.post(app, NotificationIds.UPDATE, Channels.UPDATES, it) },
                     cancel = { NotificationGroups.cancel(app, NotificationIds.UPDATE, info) },
-                    openAbout = { android.content.Intent(app, MainActivity::class.java).setAction(NavTargets.ACTION_ABOUT_PAGE) },
+                    openAbout = {
+                        android.content
+                            .Intent(app, MainActivity::class.java)
+                            .setAction(NavTargets.ACTION_ABOUT_PAGE)
+                            .putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                    },
                 ),
             log = { graph.data.diagLog.log("update", it) },
             checkAtStart = testServer != null,

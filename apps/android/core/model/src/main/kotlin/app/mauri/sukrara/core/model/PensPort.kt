@@ -304,14 +304,14 @@ interface PensPort {
 }
 
 /**
- * The treatment dialog's *Already logged by your pen?*: a live pen entry of [kind] (never the other insulin) within the
- * match window of [at].
+ * The treatment dialog's *Already logged by your pen?*: every live pen entry of [kind] (never the other insulin) within the
+ * match window of [at], oldest first.
  */
 fun interface PenDuplicates {
     suspend fun near(
         kind: String,
         at: Long,
-    ): PenNearEntry?
+    ): List<PenNearEntry>
 }
 
 /**

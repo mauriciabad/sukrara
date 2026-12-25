@@ -263,7 +263,7 @@ class NotesTest(unittest.TestCase):
         self.assertIn("- **Extremely high stays quiet after insulin** (#258): rapid insulin you log now quiets it too. "
                       "Every behaviour: [docs/FEATURES.md](https://github.com/mauriciabad/sukrara/blob/v0.18.0/docs/"
                       "FEATURES.md).\n\n## Files", notes)
-        self.assertIn("`Sukrara-0.18.0.apk`: Android 16+, arm64. Signed with Sukrara's release key, certificate SHA-256 "
+        self.assertIn("`Sukrara-0.18.0.apk`: Android 13+, arm64. Signed with Sukrara's release key, certificate SHA-256 "
                       "`%s`." % ("AB" * 32), notes)
         self.assertIn("Sukrara-0.18.0-android-mapping.txt.gz", notes)
         self.assertNotIn(".dmg", notes)

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.designsystem.source.flow
 
 import android.app.UiModeManager
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -443,6 +444,8 @@ private fun rememberInk(): FlowInk {
 /** Settings › Accessibility › contrast, medium or high: what is grey gets more ink. */
 @Composable
 private fun rememberHighContrast(): Boolean {
+    // Android 14's setting; a phone's version never changes while the app runs, so the early return is safe here
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(UiModeManager::class.java) }
     var contrast by remember(manager) { mutableStateOf(manager?.contrast ?: 0f) }

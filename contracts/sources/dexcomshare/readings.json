@@ -1,7 +1,7 @@
 {
  "_about": [
   "Written by generate.py: the rules are there. Synthetic, never a real account's.",
-  "One answer of ReadPublisherLatestGlucoseValues -> the readings [t, mg/dL, rate], oldest first (source id dexcom-share). 'asks' = how much a call asks for at 'now'."
+  "One answer of ReadPublisherLatestGlucoseValues -> the readings [t, mg/dL, rate], oldest first (source id dexcom-share). 'asks' = how much a call asks for at 'now'. Rows and none with a time and a number = 'odd', never an answer without readings; a number of 1e15 or more is none."
  ],
  "now": 1797940800,
  "read": {
@@ -309,6 +309,46 @@
       1797940440,
       101,
       0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "readings without a time: none can be read, which isn't that there are none",
+   "code": 200,
+   "text": "[{\"Value\": 120, \"Trend\": \"Flat\"}, {\"Value\": 118, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "a list of something else",
+   "code": 200,
+   "text": "[\"hello\", null]",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "only a sensor's error codes: read, and no glucose",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 5, \"Trend\": \"None\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": []
+   }
+  },
+  {
+   "name": "a glucose no number can be is skipped, an arrow is none",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 1e+300, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 101, \"Trend\": 1e+300}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940440,
+      101,
+      null
      ]
     ]
    }

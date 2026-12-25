@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: feature
 ---
 - **A sensor that goes on after its end says so**: while readings still come, the card counts on below zero (*−9m*) with

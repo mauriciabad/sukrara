@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.pump.PumpSystem
+import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.feature.sharing.DirectOffer
@@ -357,7 +358,8 @@ class SetupViewModel(
                     alertsConfirmed = i.answers.confirmed,
                     updates = i.answers.updates,
                     pens = i.answers.pens,
-                    root = i.answers.root,
+                    root = i.answers.root && NeedsAndroid.rootWorks,
+                    rootWorks = NeedsAndroid.rootWorks,
                     garmin = i.answers.garmin,
                     pump = i.answers.pump?.user,
                     pumpSystem = i.answers.pump?.system,

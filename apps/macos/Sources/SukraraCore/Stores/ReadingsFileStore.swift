@@ -19,7 +19,8 @@ import Foundation
 ///
 /// A merge of readings newer than the newest stored appends to `readings.csv` (the common case: one reading a minute);
 /// anything else rewrites the file it touches atomically. A last line cut short by a crash during an append is
-/// dropped; any other unreadable line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
+/// dropped, or kept when only its line end is missing, and the file is written again either way: the next append would join
+/// it. Any other unreadable line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
 /// sets `issue`.
 ///
 /// A write the disk refuses (full) throws, and the open part's readings stay in memory: every load has them, and the
@@ -234,6 +235,8 @@ public actor ReadingsFileStore: ReadingsStoring {
                 }
                 if let reading = fastDecode(line) ?? decode(Substring(String(decoding: line, as: UTF8.self))) {
                     out.append(reading)
+                    // whole but for its line end: the next reading would be written right behind it, and both be lost (#385)
+                    if end == bytes.count { truncatedTail = true }
                 } else if end == bytes.count {
                     truncatedTail = true
                 } else {

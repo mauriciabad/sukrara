@@ -9,6 +9,7 @@
     <string name="ds_not_available">No disponible</string>
     <string name="ds_working">Un momento…</string>
     <string name="ds_from_their_phone">Viene de su móvil</string>
+    <string name="ds_needs_android">Necesita Android %1$s o posterior</string>
     <string name="ds_needs_switch">Necesita activar el interruptor de arriba</string>
     <string name="ds_pick_one">Elige una opción</string>
     <string name="ds_needs_time">Escribe una hora válida</string>

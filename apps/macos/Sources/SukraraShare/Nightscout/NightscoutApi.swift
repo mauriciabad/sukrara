@@ -130,7 +130,7 @@ public enum NightscoutApi {
     /// `Retry-After` in seconds (a number; a date is read as from now).
     public static func retryAfter(_ headers: [String: String], now: Date) -> TimeInterval? {
         guard let v = headers.first(where: { $0.key.lowercased() == "retry-after" })?.value else { return nil }
-        if let s = Double(v.trimmingCharacters(in: .whitespaces)) { return max(0, s) }
+        if let s = Double(v.trimmingCharacters(in: .whitespaces)) { return AnswerNumber.sane(s).map { max(0, $0) } }
         return date(v).map { max(0, $0.timeIntervalSince(now)) }
     }
 

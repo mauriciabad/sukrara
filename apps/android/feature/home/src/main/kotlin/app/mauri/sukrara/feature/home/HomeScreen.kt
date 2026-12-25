@@ -1572,6 +1572,19 @@ private fun banner(
             )
         }
 
+        BannerKind.EarlierHistory -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_warning,
+                stringResource(R.string.banner_earlier_title),
+                stringResource(R.string.banner_earlier_text),
+                stringResource(R.string.banner_full_action),
+                open(HomeAction.FreeUpSpace),
+                null,
+                severity,
+            )
+        }
+
         BannerKind.NotSaving -> {
             val full = state.unsaved != StorageTrouble.Failing
             Banner(
@@ -1809,6 +1822,23 @@ private fun banner(
                 {
                     callbacks.onDismiss(kind)
                     callbacks.onAction(HomeAction.OpenGuide)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
+        // *Set up* opens Settings › Android Auto: the tip has done its work
+        BannerKind.AndroidAuto -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_directions_car,
+                stringResource(R.string.banner_car_title),
+                stringResource(R.string.banner_car_text),
+                stringResource(R.string.banner_car_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.OpenAndroidAuto)
                 },
                 dismiss,
                 severity,

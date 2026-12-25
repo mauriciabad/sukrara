@@ -41,6 +41,7 @@ import Testing
         let c = AlertController(
             settings: AlertSettings(), clock: FakeClock(), store: MemoryAlertStore(), notifier: notifier,
             wake: RecordingWake())
+        notifier.calls = []
         c.sendTest(.low)
         #expect(notifier.tests == [.low])
         #expect(notifier.calls.isEmpty)

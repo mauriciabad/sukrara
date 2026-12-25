@@ -69,6 +69,8 @@ class SensorEndNotifier(
     private val presenter: SensorEndPresenter,
     private val alarm: SensorEndAlarm,
     private val clock: Clock,
+    /** An alert is up or sounds: a reminder that an unlock would bring forward waits. */
+    private val alertUp: suspend () -> Boolean = { false },
     private val settings: suspend () -> SensorEndSettings,
 ) {
     private val mutex = Mutex()
@@ -192,8 +194,14 @@ class SensorEndNotifier(
             apply(SensorEndPlan.remember(before, before.start, before.end, before.warmupEnd, s.config.hashCode(), now), null, s, now)
         }
 
-    /** The phone was unlocked: recorded and re-planned only when it brings a reminder forward. */
-    suspend fun unlocked() =
+    /**
+     * The phone was unlocked: recorded and re-planned only when it brings a reminder forward. Not while an alert is up: on a phone without
+     * a screen lock an alarm that lights the screen is an unlock for Android too, and the reminder's sound would end the alarm's. The
+     * reminder then comes at the next unlock, or at its own time.
+     */
+    suspend fun unlocked() {
+        // before the turn is taken: it waits for a ring on its way
+        if (alertUp()) return
         mutex.withLock {
             val s = settings()
             val now = clock.now().epochSecond
@@ -201,6 +209,7 @@ class SensorEndNotifier(
             if (!SensorEndPlan.unlockWanted(before, s.config, now, clock.zone)) return@withLock
             apply(before.copy(lastUnlock = now), null, s, now)
         }
+    }
 
     /**
      * A countdown was swiped away: not shown again for this sensor ([warmup] = the warm-up one, and no "ready"; [pastEnd] =

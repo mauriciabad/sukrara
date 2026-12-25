@@ -245,7 +245,7 @@ public enum NightscoutPump {
     static func insulinOf(_ d: Doc, _ t: Int64, pod: Bool) -> PumpInsulin? {
         guard let pump = obj(d, "pump") else { return nil }
         if let o = text(pump, "reservoir_display_override"),
-            let m = o.firstMatch(of: /^\s*(\d+(?:\.\d+)?)\s*\+/), let floor = Double(m.1)
+            let m = o.firstMatch(of: /^\s*(\d+(?:\.\d+)?)\s*\+/), let floor = numberOf(String(m.1))
         {
             return PumpInsulin(units: nil, atLeast: floor, t: t)
         }
@@ -851,7 +851,8 @@ public enum NightscoutPump {
 
         static func hhmm(_ s: String) -> Int? {
             let parts = s.split(separator: ":")
-            guard let h = parts.first.flatMap({ Int($0) }) else { return nil }
+            // "HH:mm:ss" at most: more digits could be more seconds than an Int holds
+            guard s.utf8.count <= 8, let h = parts.first.flatMap({ Int($0) }) else { return nil }
             let m = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
             return h * 3600 + m * 60
         }
@@ -926,10 +927,7 @@ public enum NightscoutPump {
     }
 
     static func numberOf(_ v: Any) -> Double? {
-        if isBool(v) { return nil }
-        if let n = v as? NSNumber { return n.doubleValue.isFinite ? n.doubleValue : nil }
-        if let s = v as? String, let x = Double(s), x.isFinite { return x }
-        return nil
+        (v as? String).map { Double($0).flatMap(AnswerNumber.sane) } ?? AnswerNumber.of(v)
     }
 
     static func num(_ d: Doc?, _ k: String) -> Double? {

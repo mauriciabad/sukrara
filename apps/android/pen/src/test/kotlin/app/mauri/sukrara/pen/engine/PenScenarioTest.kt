@@ -382,8 +382,14 @@ class PenScenarioTest {
                             q.getValue("k").jsonPrimitive.content,
                             time(q.getValue("t").jsonPrimitive.content),
                         )
-                    val want = (st["is"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.let { ref(it).id }
-                    assertEquals("$where: near", want, got?.id)
+                    // one entry, several, or null
+                    val want =
+                        when (val s = st.getValue("is")) {
+                            is JsonNull -> emptyList()
+                            is JsonArray -> s
+                            else -> listOf(s)
+                        }.map { ref(it.jsonPrimitive.content).id }
+                    assertEquals("$where: near", want, got.map { it.id })
                 }
 
                 "expect" in st -> {

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -41,6 +42,7 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.LockWidgetArt
+import app.mauri.sukrara.graph.SystemColors
 import kotlin.math.roundToInt
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -70,7 +72,7 @@ internal fun LockLookPicture(
     val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val dark = look.appearance.dark(night)
     val fingerprint = painterResource(DsR.drawable.ds_ic_fingerprint)
-    val surface = colorResource(android.R.color.system_surface_container_high_dark).toArgb()
+    val surface = SystemColors.surfaceContainerHigh(LocalContext.current, dark = true)
     Spacer(
         modifier
             .fillMaxWidth()

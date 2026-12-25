@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.rows
 
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import app.mauri.sukrara.core.designsystem.R
@@ -26,6 +27,13 @@ fun AlertRequirement.nameRes(): Int =
         AlertRequirement.SoundWhenUnlocked -> R.string.ds_req_unlocked
         AlertRequirement.Bluetooth -> R.string.ds_req_bluetooth
     }
+
+/**
+ * Whether this phone's Android has what the item asks about: *Vibrate only when unlocked* came with Android 15, so before it there is
+ * nothing to test (#371). (The version is 0 in a test without Android.)
+ */
+val AlertRequirement.onThisAndroid: Boolean
+    get() = this != AlertRequirement.SoundWhenUnlocked || Build.VERSION.SDK_INT !in 1 until Build.VERSION_CODES.VANILLA_ICE_CREAM
 
 /** What the item does for the person, under its [nameRes]. */
 @StringRes

@@ -11,8 +11,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,9 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,9 +42,16 @@ import app.mauri.sukrara.designsystem.motion.Motion
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.widget.ui.SettingsBody
 
-/** One tile of [PreviewTiles]: its [title] and its [picture], drawn on [PreviewTiles]' tile colour. */
+/**
+ * One tile of [PreviewTiles]: its [title] and its [picture], drawn on [PreviewTiles]' tile colour. [mark]: a label that judges
+ * it (*Recommended*). [greyed]: why this one alone can't be picked now, written under its title. [spoken]: what the picture
+ * shows, for TalkBack, where the title alone doesn't say it.
+ */
 class PreviewTile(
     val title: String,
+    val mark: String? = null,
+    val greyed: Greyed? = null,
+    val spoken: String? = null,
     val picture: @Composable (ground: Color) -> Unit,
 )
 
@@ -76,8 +84,14 @@ fun PreviewTiles(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             for (row in tiles.withIndex().chunked(perRow)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for ((i, tile) in row) Tile(tile, i == selected, { onSelect(i) }, grey, pictureHeight, Modifier.weight(1f))
+                // more words under one of them: the tiles beside it stay as tall
+                val uneven = row.any { (_, tile) -> tile.mark != null || tile.greyed != null }
+                Row(
+                    Modifier.fillMaxWidth().then(if (uneven) Modifier.height(IntrinsicSize.Max) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val size = Modifier.weight(1f).then(if (uneven) Modifier.fillMaxHeight() else Modifier)
+                    for ((i, tile) in row) Tile(tile, i == selected, { onSelect(i) }, grey, pictureHeight, size)
                     // a last row that isn't full keeps the tiles' width
                     repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -92,10 +106,14 @@ private fun Tile(
     tile: PreviewTile,
     on: Boolean,
     onSelect: () -> Unit,
-    grey: RowGrey,
+    all: RowGrey,
     pictureHeight: Dp?,
     modifier: Modifier = Modifier,
 ) {
+    val own = rowGrey(tile.greyed)
+    val grey = if (all.usable) own else all
+    // the reason for all of them stands under the tiles, one tile's own under its title
+    val reason = own.why?.reason?.takeIf { all.usable && own.written }
     val haptics = rememberHaptics()
     val reduced = LocalReducedMotion.current
     val tileColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -110,6 +128,7 @@ private fun Tile(
         modifier
             .clip(shape)
             .background(tileColor)
+            .saysWhy(own.why.takeIf { all.usable })
             .border(BorderStroke(stroke, strokeColor), shape)
             .selectable(on, enabled = grey.usable, role = Role.RadioButton) {
                 if (!on) haptics.tick()
@@ -126,7 +145,11 @@ private fun Tile(
                     Modifier.height(pictureHeight)
                 },
             )
-        Box(box.alphaForEnabled(grey.usable), contentAlignment = Alignment.Center) { tile.picture(tileColor) }
+        // what the picture shows, and the reason where it isn't written: on its own box, because Android gives a screen reader none
+        // without a size
+        val said = listOfNotNull(tile.spoken, grey.why?.reason.takeIf { reason == null }).joinToString(". ")
+        val read = if (said.isEmpty()) Modifier else Modifier.semantics { contentDescription = said }
+        Box(box.then(read).alphaForEnabled(grey.usable), contentAlignment = Alignment.Center) { tile.picture(tileColor) }
         Row(Modifier.alphaForEnabled(grey.usable), verticalAlignment = Alignment.CenterVertically) {
             // the tile is the control: the radio button only shows it
             RadioButton(selected = on, onClick = null, enabled = grey.usable)
@@ -138,7 +161,7 @@ private fun Tile(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        // TalkBack reads the reason with each tile
-        grey.why?.let { Box(Modifier.semantics { text = AnnotatedString(it.reason) }) }
+        tile.mark?.let { Box(Modifier.padding(top = 4.dp).alphaForEnabled(grey.usable)) { RowTag(it) } }
+        reason?.let { Box(Modifier.padding(top = 4.dp)) { SettingsBody(it) } }
     }
 }

@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CredentialManager
@@ -146,8 +147,12 @@ object PasswordManager {
      * password manager is turned on for apps. Some phones have no such page: then Android's settings.
      */
     fun settingsIntents(context: Context): List<Intent> =
-        listOf(
-            Intent(Settings.ACTION_CREDENTIAL_PROVIDER, Uri.fromParts("package", context.packageName, null)),
+        listOfNotNull(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                Intent(Settings.ACTION_CREDENTIAL_PROVIDER, Uri.fromParts("package", context.packageName, null))
+            } else {
+                null
+            },
             Intent(Settings.ACTION_SETTINGS),
         )
 

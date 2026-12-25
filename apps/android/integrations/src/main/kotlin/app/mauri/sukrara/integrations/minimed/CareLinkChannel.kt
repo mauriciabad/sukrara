@@ -633,7 +633,7 @@ class CareLinkChannel(
     private suspend fun links(a: CareLinkAccount.Stored): Pair<List<CareLinkPatient>?, CareLinkAccount.Called> {
         val r = account.call(a) { access -> account.api.get(a.region.careLink + "/links/patients", access) }
         if (r.call != CareLinkCall.Ok) return null to r
-        val patients = CareLinkParse.patients(r.body)
+        val patients = CareLinkParse.patients(r.body) ?: return null to r.copy(call = CareLinkCall.Changed)
         linksCheckedS = clock.now().epochSecond
         store.update { it.copy(patients = patients) }
         return patients to r

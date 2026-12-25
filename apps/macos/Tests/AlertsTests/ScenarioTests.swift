@@ -1,11 +1,12 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraTesting
 import Testing
 
-/// The shared alert timelines (`contracts/alerts/scenarios`, SPEC §7): the regression guard both platforms run.
-/// Expectations never change without the owner's OK (CLAUDE.md).
-@Suite struct ScenarioTests {
+/// The shared alert timelines (`contracts/alerts/scenarios`, SPEC §7) over the rules alone: the regression guard both platforms
+/// run. The Mac's whole path over them: `AlertTimelineTests`. Expectations never change without the owner's OK (CLAUDE.md).
+@MainActor @Suite struct ScenarioTests {
     @Test func scenarioFilesAreFound() {
         #expect(Scenario.all().count >= 50, "no scenarios under \(Scenario.directory.path)")
     }

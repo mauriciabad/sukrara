@@ -34,8 +34,7 @@ internal object Glyphs {
         size: Float,
         color: Int,
     ) {
-        val ink = RectF()
-        path.computeBounds(ink)
+        val ink = path.ink()
         val k = size / 960f
         cv.save()
         cv.translate(box.centerX() - ink.centerX() * k, box.centerY() - ink.centerY() * k)

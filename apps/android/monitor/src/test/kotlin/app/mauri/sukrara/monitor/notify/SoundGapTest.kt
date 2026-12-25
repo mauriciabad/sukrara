@@ -35,6 +35,14 @@ class SoundGapTest {
         now = end
     }
 
+    @Test fun `an alert that just rang is known, before any and long after it none is`() {
+        assertEquals(false, gap.alertRangWithin(10_000))
+        gap.alertRang()
+        assertEquals(true, gap.alertRangWithin(10_000))
+        now += 10_000
+        assertEquals(false, gap.alertRangWithin(10_000))
+    }
+
     @Test fun `a silent info notification posts at once`() {
         info("countdown", sounds = false)
         assertEquals(listOf("countdown" to 50_000L), posts)
