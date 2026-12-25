@@ -291,7 +291,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     *Android doesn't let alerts open over the lock screen* with **Allow**, as Alert reliability, setup and home do.
 - **Treatment** (the owner, 2026-11-14, on lows AND highs; was **Log carbs**, #194; the user 2026-11-14: "Low glucose notifications have too many options to mute, but none to log carbs (or carbs & insulin if user eats more than needed)"; SPEC §2). *The person*: a low wakes them at night or interrupts a meal out; what they need is sugar, and then not to be woken again for the next 15 minutes while it works. Until now the alert offered only ways to silence it, so the juice went unlogged (no record, the low kept repeating until it rose, a follower kept worrying and couldn't tell it was treated, and a second "did I already eat?" is how lows get over-treated). A parent following a child sees the low, gives juice and has nowhere to say so. Other apps: Dexcom, LibreLink, Juggluco and xDrip+ alerts offer only snooze / dismiss (xDrip+ a long list of snoozes, the owner's complaint exactly); logging is in the app, later or never. AAPS and Loop log carbs in the app or on a watch, not from a CGM alert (Loop's *missed meal* notification opens carb entry: the right idea, for a different moment). *Design*: on very low, low and falling fast (the kinds carbs answer; falling fast because eating before the low is the point of that alert), and on the low side's *Low alerts muted* notification (muting is often "I'm eating now"), a first button **Log carbs** (es *Registrar hidratos*; Mac **Log Carbs…** / *Registrar hidratos…*) opens the device's Add treatment with Carbs focused: Android the quick treatment dialog over what is on screen (its line says *Lows quiet for 15 min* before Save, Rapid insulin is there for a meal that needs it, the snackbar's Undo after), the Mac Add Treatment (Sukrara comes forward). It is first because it is the one that does something about the low; Mute… and Remind less keep their order after it. Nothing changes in the rules: the saved carbs quiet the side through `muteAfterCarbs` like any treatment (very low on the wearer's own phone only: a follower's very low still repeats, #2), a follower's treatment goes to the wearer, whose rules then clear the alert everywhere. Opening it is an answer on the wearer's phone (#39, like the other buttons; `AlertHints.answered`). The alert stays up meanwhile: Android doesn't remove a notification for an action that opens a screen; macOS removes it, so the Mac posts it again silently (`AlertControllerTests` `logCarbsOpensAddTreatmentAndShowsTheAlertAgainSilently`). Only where the device can add treatments now (the wearer's phone after the first unlock, a follower phone or Mac with *Can add treatments*): elsewhere it could only open the app, which the tap already does (Android guidance: actions never duplicate the tap). Never on the highs: no *Log insulin* (a button on every high reads as "take insulin", the alerts never advise more insulin, and pens log their doses themselves; the card's *Take insulin* pill and the quick dialog stay one tap away), nor on no data, the plain fallback alert (built to never fail: *Open Sukrara* only) or the test alert. Android: an activity `PendingIntent` straight to the dialog (a notification action may not start an activity through a receiver), so from the lock screen Android asks for the unlock first, then the dialog opens unlocked; Remind less works without unlocking, and a length of Mute counts once the phone is unlocked (Android asks when it is touched, so a stray touch mutes nothing; without a screen lock it counts at once). The order and the rule: `AlertNotificationShapeTest` (Android), `NotifierTests` (Mac); words in `copy.json` (`log_carbs`), `AlertCopyTest` / `AlertCopyTests`. *States and exits*: *Logging carbs from the alert* under States and exits below; the dialog's own (Cancel, back, tap outside, the lock-screen countdown and its kept draft) in [Treatments](#treatments).
 - Scope and end of Mute / Remind less (round f30; the user: "a high mute … then goes low, the low would be muted, and we don't want that"): they act on one side (lows incl. very low; highs incl. extremely high; falling fast; rising fast; no data), never the other. They cover very low and extremely high too (the user's decision). They outlive the episode and end at their time (Mute) or once back in range **by the margin**: lows > low threshold + 10 mg/dL, highs < high threshold − 10 mg/dL (both more than 10 into the range: from 80 and up to 169 at the defaults), for 10 min in a row (`notificationActions.backMgdl` / `backMin`, settings rows *Mute and Remind less end when back in range by* / *… for at least*); crossing back out restarts the count, so oscillation at the edge stays quiet. History: *Low back in range: mute and relax ended*.
-- **Mute all** (round f30; the user: "a global mute button with a time option … Never is also an option"): Android home control **Mute alerts** (es *Silenciar alertas*), Mac dropdown **Mute Alerts**: 30 min · 1 h · 2 h · 4 h · 8 h · **Until you turn it off** (es *Hasta que lo desactives*, after AOSP Do Not Disturb; was *Never*) · Custom… (the one number input, 5 min–24 h, schema `muteAll`, whose special 0 is `until_turned_off`; was `never`). It quiets every kind, very low, extremely high and no data included, on that device only (the wearer still sends the followers' alerts); alerts showing go. When it ends, at its time or with *Unmute* (also a minute after muting), whatever still matches alerts at once, however recent its last alert (history *Alerts back on* / *Alerts unmuted*; scenario *Unmute (Mute all) right after muting*); on a follower that mirrors the wearer, the wearer's newest alert still up shows at once, on the follower's own timer or the first input that comes before it (#41, scenario *The follower's Mute all ends at its time…*). It survives a restart. When whose glucose the device watches changes it ends with every side mute (#6, both apps: a role change, following someone new, *Stop following*, the Mac moving between a wearer and Juggluco; the Mac logs *Watching other readings: mutes and Mute all ended*); a *Settings from* change keeps them (Android carries them between mirroring the wearer and its own rules; `AlertMachineTest`, `AlertControllerTests`).
+- **Mute all** (round f30; the user: "a global mute button with a time option … Never is also an option"): Android home control **Mute alerts** (es *Silenciar alertas*), Mac dropdown **Mute Alerts**: 30 min · 1 h · 2 h · 4 h · 8 h · **Until you turn it off** (es *Hasta que lo desactives*, after AOSP Do Not Disturb; was *Never*) · Custom… (the one number input, 5 min–24 h, schema `muteAll`, whose special 0 is `until_turned_off`; was `never`). It quiets every kind, very low, extremely high and no data included, on that device only (the wearer still sends the followers' alerts); alerts showing go. When it ends, at its time or with *Unmute* (also a minute after muting), whatever still matches alerts at once, however recent its last alert (history *Alerts back on* / *Alerts unmuted*; scenario *Unmute (Mute all) right after muting*); on a follower that mirrors the wearer, the wearer's newest alert still up shows at once, on the follower's own timer or the first input that comes before it (#41, scenario *The follower's Mute all ends at its time…*). It survives a restart, and one that ends while Sukrara is gone lets ring what it held back once Sukrara is back (#406, below: *Sukrara back after a while*). When whose glucose the device watches changes it ends with every side mute (#6, both apps: a role change, following someone new, *Stop following*, the Mac moving between a wearer and Juggluco; the Mac logs *Watching other readings: mutes and Mute all ended*); a *Settings from* change keeps them (Android carries them between mirroring the wearer and its own rules; `AlertMachineTest`, `AlertControllerTests`).
 - Notification actions and Mute all are per device (user 2026-10-21: "if someone wants to mute, it shouldn't mute the other"): only that device's notifications, pill and history change; nothing is sent. The wearer runs its rules twice (its own notifications with its actions, the followers' `alert` events without). On a follower mirroring the wearer (phone or Mac, `AlertMirror` on both) they drop the wearer's alerts there (while relaxed a repeat shows only after `relaxMin`; a more severe kind always shows) and end by the same time and margin rules on the readings that device gets. With own rules they act on that device's engine. Treatment mutes are shared data and quiet every device. Scenarios: `devices.txt` (`mirror`).
 - Badge (`AlertStatus`, both platforms, `contracts/graph/status.json`): a side's Mute (or Mute all) out of range = the tonal pill with the bell and time left in the colour of what answers it (*Muted* when Mute all has no end); a treatment mute shows first, and a high falling back into range last (its minutes, never *Take insulin*, #388). Mute all in range = the neutral **muted** pill with the "notifications off" bell, *Muted · 1h 20m* / *Alerts muted* (short *Muted*), on every card surface (app, widgets, glucose notification, Mac dropdown and widgets); the Mac menu bar puts a bell.slash before the value.
 - Durations (round f30; the user: "Showing 60 min and 120 min is long, 1 h and 2 h is better"): every duration in words goes through one formatter per platform (Android `:core:model` `Durations.kt`, Mac `SukraraCore/Durations.swift`, cases `contracts/settings/durations.json`): *45 min*, *1 h*, *1 h 30 min*; the card keeps its compact *1h 4m*. tools/check rule `durations` fails on a duration written by hand.
@@ -442,8 +442,21 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   (Android + Mac: Mac UserDefaults `alertEpisodes`, restored at launch with the last stored reading; history/log line
   "resumed High (no sound)"; scenario event `restart`, SPEC §7). Mac: the engine snapshot (open episodes, the sides'
   Mute / Remind less, Mute all; format `v` 1) is stored apart from the settings (SPEC §3 JSON under the schema key
-  `alerts`); an unreadable or other-version snapshot starts fresh (alerts on, nothing muted), Mutes already over are
-  dropped and Mutes longer than the longest choice are cut to it; a clock set back never stalls the repeats.
+  `alerts`); an unreadable or other-version snapshot starts fresh (alerts on, nothing muted), Mutes longer than the
+  longest choice are cut to it; a clock set back never stalls the repeats.
+- **Sukrara back after a while** (#406, Android + Mac + iPhone + Windows; a crash, an update, a phone restarted; SPEC §1 "After a start of the app",
+  scenarios `absence.txt`). A level or fast change that was up is up again without sound as long as it would have stayed with Sukrara
+  running, also with repeats off: while the last glucose is at most 15 min old. *No data* is, when Sukrara was gone for less than its
+  repeat (5 min with repeats off); gone for longer it rings once more if there is still nothing, as readings may have come and stopped
+  again meanwhile (a Mac, a PC and an iPhone ask their source first and ring two minutes later). One that is over by then goes, here and at
+  the followers with *Their settings*; before, it stayed on screen with its old number, also with the glucose back in range. A
+  follower's *no response* waits anew for a very low that goes on. A *Mute all*, or one side's *Mute*, that ended meanwhile has ended:
+  what it held back rings once, with the first glucose of at most 15 min that says it lasts (Android goes by the last one from before if
+  it is that young; a Mac and an iPhone wait for the first that comes); before, it was shown without sound until its repeat, with repeats
+  off for good. Glucose back in range: nothing rings. An app that ends and starts every few seconds rings once. What iOS rang for the
+  iPhone meanwhile has rung, and leaves the Lock Screen, its alarm too, when the alert is over. *States and exits*: *up again* → as any alert (swipe, *Treatment*, *Mute*,
+  *Remind less*; goes back in range) · *held back, waiting for a glucose* → rings if it lasts, gone if not; the *No data* of this device rings
+  meanwhile if it is on and due.
 - Default sound pack: Quest, a different variant each time, no per-kind packs; followers mirror the wearer by default.
 
 ## Treatments
@@ -4059,7 +4072,12 @@ picture is shown at its own aspect ratio (`ContentScale.Fit`), so a size a few d
 never a stretched card: *Glucose only* (value, trend, rings / last treatment), *Graph only* (the chart alone) and *Glucose and graph*
 (value + slots + chart). Sizes: *Glucose only* is placed at 2×1 and resizes down to one cell, where the renderer keeps
 the value and its arrow and drops the rings (surfaces.json `widget-value` 48×48 in `CardLayoutTest`; `WidgetShotsTest`
-`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
+`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. **In one row** *Glucose and graph* has the value beside the
+graph, in 72 dp at least, without metrics; where the hours and amounts under the graph would leave no room for its line they go, so
+the graph's place is never empty, and in a widget under 245 dp wide words instead of a value (*No reading since 8:35 AM*, *Sensor
+ended*, *Warming up*) stand alone, without a ring whose number would read as the glucose (contracts/graph/layout/rules.json
+`lowCard`, `aLowCardKeepsItsLine` on Android, the Mac and Windows; the Mac's and Windows' widgets are never that low, the iPhone's
+on the Lock Screen is). Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
 phone's dynamic colours (#181, as in the PoC): the background is Glance's widget background (`system_accent2_50` light,
 `system_accent2_800` dark, the wallpaper's tint) and the text and grid the system's on-surface colours (`widgetPalette`);
 the values keep Sukrara's range colours. The system corner radius, the widget fills its cell. Freshness as on every surface: the number is
@@ -5896,7 +5914,10 @@ each reads only the current version, but every mismatch is detected and **the de
   "Until then, Ana's new readings can't be shown here." + **Update** (Android: the GitHub version's About and updater,
   Google Play's listing; Mac: Sparkle's check, the App Store version's page), or *Ana needs to update Sukrara* ·
   "Their Sukrara is older than this one. New readings come once they update it." (nothing to tap); the following line
-  on Android's home says it too, the Mac's widgets in their words. The first readable event clears it. The **No data
+  on Android's home says it too, the Mac's widgets in their words. The first readable event clears it. What the wearer's
+  phone sent last decides (#408): a treatment from before its update that the relays bring back at a start says nothing,
+  nor does an entry of another follower with an old Sukrara; a wearer's phone that really is older is named at its next
+  reading (or at once, when it sent anything in the last 2 h). The **No data
   alarm** rings as always (its timing never changes) and its title says why: *No data · update Sukrara* with
   **Update** first in its buttons (what home's *Update* does), or *No data · their Sukrara needs an update*
   (contracts/alerts/copy.json `why: update`).
@@ -6124,10 +6145,23 @@ following) → the first page again, asking only what is missing.
 One page (`HomeView`): the glucose card, what needs an answer, the last 24 hours of treatments; *Settings*, the bell and **+** at
 the bottom. *Starting…* until what is kept was read.
 
-- **The card** (`CardView`): value, arrow, metrics, sensor, pump and the last 12 hours, as wide as the screen. **A still
-  picture**: the graph doesn't scroll, zoom or show a value under the finger. The pill is a button: *Eat carbs* and *Take insulin*
-  open the treatment form at their field, the one for a new sensor the scan. VoiceOver reads one sentence, with the pill, *Mute*
-  and *Unmute* as actions and the graph as sound (not tried with VoiceOver yet).
+- **The card** (`CardView`): value, arrow, metrics, sensor, pump and the last 12 hours, as wide as the screen. The value is always
+  the one of now. The pill is a button: *Eat carbs* and *Take insulin* open the treatment form at their field, the one for a new
+  sensor the scan.
+- **The graph by touch** (`GraphTouch`, `GraphLook`, `MovingCard`): a swipe sideways goes back through every day kept here, one up or
+  down scrolls the page. A finger that rests on it reads that moment, and goes on reading as it slides: the time, the value with its
+  arrow, and what was logged there, or else the last carbs and rapid insulin of the 3 hours before. It stands where the metrics are
+  and goes with the finger; a tap leaves it there. Two taps look closer, at 3 hours around the place, and lead back; two fingers
+  show from 2 hours to 31 days.
+- **Away from now** the graph says its day and how long ago it ends (*Yesterday · 16h ago*), beside *Now*, which leads back. The
+  day's name opens a calendar; the day chosen is shown whole. An alert that begins to ring brings now back (not *No
+  Readings*: there is nothing at now to see), and so does a minute away from Sukrara. What this phone logs is brought into sight. Nothing of where it looks is kept.
+- **After 3 hours without a reading** the chart stays here, unlike everywhere else, to look back in; a stretch without any has
+  *Earlier Readings*.
+- **By voice** the card is one sentence, with the pill, *Mute* and *Unmute* as actions, and the graph a second element
+  (`GraphSpoken`): up and down go from reading to reading, three fingers sideways by half a window; *Earlier*, *Later*, *Zoom In*,
+  *Zoom Out*, *Choose a Day* and *Back to Now* are its actions, and the audio graph plays the hours shown. With Reduce Motion
+  nothing glides.
 - **Blocks** under it (`HomeBlock.of`), one of each sort at most; VoiceOver says a new one. For a second after a block's buttons
   change, touches there do nothing, so a second tap never answers something else.
   - *An alert*: its name and how often it repeats (at night by the night's rule), *Repeat Less* / *Repeat as Usual*, *Mute* that
@@ -6147,7 +6181,9 @@ the bottom. *Starting…* until what is kept was read.
 **States and exits**: *An alert up* → a treatment, *Repeat Less*, *Mute*, or by itself back in range. *Repeating less* → *Repeat
 as Usual*, or back in range. *Muted* → *Unmute* / *Change Time*, or its end. *Quiet after a treatment* → *Alert Me Anyway*,
 *Undo*, or its end. *No readings*, *Alerts may not ring* → their button, or by themselves once it is over. *Alerts are off* →
-*Turn On Alerts*, or Settings › Alerts.
+*Turn On Alerts*, or Settings › Alerts. *Graph on another day or length* → *Now*, a swipe back, a minute away, an alert.
+*Looked at closer* → two taps, *Now*. *A finger resting on it* → lift it. *A moment left by a tap* → the same tap, *Now*, a swipe.
+*Calendar open* → a day, ✕, or a swipe down. *Nothing in the hours shown* → *Earlier Readings*, a swipe, the calendar.
 
 ## Treatments (iPhone)
 
@@ -6390,11 +6426,19 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
 - **Sounds**: *Sound Pack* for every alert (Arcade, Kart, Quest, Soft, *System Sound*, *No Sound*), *Different Sound Each Time*,
   and on an alert's page a sound of its own or *Same as the Pack*. Play lets one be heard; a tap on its name chooses and plays
   it. *Try It in 10 Seconds* sends the real thing with this sound, the only way to hear iOS's own. **No Sound** also silences a
-  very low, with no question first: the page says so in red.
+  very low: the page says so in red.
+- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: *Alerts* turned off; no readings turned
+  off, or a very low by day; *Ring Like an Alarm* off for either, by day, at night or at the first start; *No Sound* for a very low,
+  also by the pack; *Night Alerts* off while a very low is quieter by day. The question says what happens then. What was already
+  that quiet isn't asked again. Android asks only before an alert, or all of them, are turned off.
+- **Levels keep their order** (`LevelRoom`), by day and at night: an alert's level can't pass the ones next to it, on or off; only
+  what is between them can be picked, and the page says from where to where.
+- The night's page leads to *Sensor End*: its reminders wait for the end of the same hours, also with Night Alerts off.
 
 **States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On, by day* →
 the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out by the switch,
-other hours, or their end. *Starts and Ends the same* → they never apply, said in red. *An automatic mute on* → its switch; one
+other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row (*Never apply*). *Asked
+first* → *Turn Off* / *No Sound*, or a tap beside the question: nothing changed. *An automatic mute on* → its switch; one
 that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their settings* → switches,
 hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an Alarm*, the sounds and *No
 Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey, *Needs a sound*; choose another. *A
@@ -6440,23 +6484,27 @@ looking**, only an old value on the Live Activity or a widget.
 
 `OutsideTheApp`, `apps/ios/Widget`; drawn by the one renderer from the card's own data.
 
-- **Live Activity**: the card on the Lock Screen; in the Dynamic Island the value in its range's colour and the arrow, opened the
-  card's own value, metrics and graph. The reading's time is always there, for iOS may stop drawing it at any moment; for a
-  followed person so is their name.
+- **Live Activity**: the card on the Lock Screen, always dark (on a light ground iOS wrote its numbers white on white); in the Dynamic
+  Island the value in its range's colour and the arrow, opened the card's own value, metrics and graph. The reading's time is always there,
+  for iOS may stop drawing it at any moment; for a followed person so is their name.
 - **An old value** is struck through under *Last reading 6 minutes ago*, which goes on by itself; the closed Island shows -- and
   its age. What would stand still and be wrong leaves that picture: the pill, the mute's time, the pump, the last treatment, the
   sensor's and the doses' times.
 - **iOS lets it start only with Sukrara open, for 8 hours**: opening Sukrara starts it, or renews one older than an hour. After 7¾
-  hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*. The
-  warm-up of a first sensor, without a reading yet, ends it too.
-- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value, its
-  arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background; between, they age
-  by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get the last day's
-  readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low that it loses
-  its graph when two lines stand in the value's place: the sensor ended, or a low that carbs already mute.
-- **Seen on the simulator**: the Live Activity on the Lock Screen, dark, also old, very low, muted, with a pump and in mmol/L; the
-  Island opened; the small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended
-  Live Activity, light, StandBy, CarPlay, the large widget, both of the Lock Screen, tinted ones.
+  hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*.
+- **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
+  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start in a warm-up,
+  but not in the wait after it.
+- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
+  between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
+  between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get
+  the last day's readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low (58 to 60 pt)
+  that the value stands beside the graph, without metrics; *No reading since 8:35 AM*, *Sensor ended* or *Warming up* have the whole
+  widget.
+- **Seen on the simulator**: the Live Activity and both widgets of the Lock Screen over a dark and a light wallpaper (iPhone 17e and
+  18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in mmol/L; the Island opened; the
+  small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended Live Activity,
+  StandBy, Always On, CarPlay, the large widget, tinted ones.
 
 **States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
 Activity opens it). *Swiped away* → Settings › Live Activity says until when it stays away, with *Show It Again*; after 8 h

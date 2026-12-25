@@ -67,9 +67,12 @@ public struct FollowerSession: Sendable {
     }
 
     public private(set) var state: FollowerState
-    /// The last event from the wearer was of another version (THE VERSION RULE): which app to update; the next event
-    /// accepted clears it. Not persisted: the relays bring the wearer's events again at the next start.
+    /// The newest message of the wearer's phone was of another version (THE VERSION RULE): which app to update; nil once
+    /// this app read a newer one. Not persisted: a phone in use sends again within its upload interval, an hour at most.
     public private(set) var update: FollowUpdate?
+    /// When the wearer's phone sent the newest message that told its version (`spoke`); a start goes on from the marks it
+    /// kept.
+    private var spokeAt: Int
     private let crypto: any NostrCrypto
     private let messages: FollowerMessages
     private let followerPublic: String
@@ -95,6 +98,7 @@ public struct FollowerSession: Sendable {
         self.state = state
         self.crypto = crypto
         self.seenLimit = seenLimit
+        spokeAt = max(state.sensorCreatedAt, state.wearerStatus?.at ?? -1)
         messages = FollowerMessages(crypto: crypto, follower: state.follower)
         followerPublic = try crypto.publicKey(of: state.follower)
         for epoch in state.epochs { try addEpoch(epoch) }
@@ -236,16 +240,35 @@ public struct FollowerSession: Sendable {
 
     public mutating func receive(_ event: SignedEvent, now: Int) -> Outcome {
         let outcome = judge(event, now: now)
-        if case .accepted = outcome.verdict { update = nil }
+        if case .accepted = outcome.verdict, event.kind != Wire.kindWrap {
+            spoke(newer: nil, event.pubkey, sentAt: event.createdAt, now: now)
+        }
         return outcome
     }
 
-    /// A payload error's outcome: another version says which app to update (read only after the event's signature,
+    /// A payload error's outcome: another version may say which app to update (read only after the event's signature,
     /// epoch and author passed: a stranger can't ask for an update), anything else is invalid.
-    private mutating func refused(_ error: PayloadError) -> Outcome {
+    private mutating func refused(_ error: PayloadError, _ author: String, sentAt: Int, now: Int) -> Outcome {
         guard let newer = error.newer else { return Outcome(.rejected("invalid")) }
-        update = newer ? .thisApp : .wearer
+        spoke(newer: newer, author, sentAt: sentAt, now: now)
         return Outcome(.rejected("version"))
+    }
+
+    /// THE VERSION RULE (PROTOCOL-v2 "Another version"): the message the wearer's phone sent last says who updates, not
+    /// the one that came last. At a start the relays bring back what it sent before its own update (#408), so a message
+    /// of an older version counts only within `Wire.versionWindow`. `newer` nil: this app read the message. Another
+    /// follower's entry (`author`) says nothing of the wearer's phone.
+    private mutating func spoke(newer: Bool?, _ author: String, sentAt: Int, now: Int) {
+        guard author == state.identity || state.devices.contains(author) else { return }
+        let at = min(sentAt, now)
+        if let newer {
+            guard at > spokeAt, newer || now - at <= Wire.versionWindow else { return }
+            spokeAt = at
+            update = newer ? .thisApp : .wearer
+        } else if at >= spokeAt {
+            spokeAt = at
+            update = nil
+        }
     }
 
     private mutating func judge(_ event: SignedEvent, now: Int) -> Outcome {
@@ -257,7 +280,7 @@ public struct FollowerSession: Sendable {
         guard crypto.verify(event) else { return Outcome(.rejected("bad-signature")) }
         remember(event, now: now)
         if event.isExpired(now: now) { return Outcome(.ignored("expired")) }
-        if event.kind == Wire.kindWrap { return receiveWrap(event) }
+        if event.kind == Wire.kindWrap { return receiveWrap(event, now: now) }
         if state.status == .revoked { return Outcome(.ignored("revoked")) }
         guard let gk = event.tag("gk") else { return Outcome(.ignored("no-gk")) }
         guard let (n, g) = epochKeys[gk] else { return unknownEpoch(event, gk: gk, now: now) }
@@ -273,7 +296,7 @@ public struct FollowerSession: Sendable {
             default: return Outcome(.ignored("unknown-kind"))
             }
         } catch {
-            return refused(error)
+            return refused(error, event.pubkey, sentAt: event.createdAt, now: now)
         }
     }
 
@@ -462,17 +485,19 @@ public struct FollowerSession: Sendable {
         return outcome
     }
 
-    private mutating func receiveWrap(_ wrap: SignedEvent) -> Outcome {
+    private mutating func receiveWrap(_ wrap: SignedEvent, now: Int) -> Outcome {
         guard wrap.tag("p") == followerPublic else { return Outcome(.ignored("wrap-not-for-us")) }
         guard let rumor = try? crypto.unwrap(wrap, with: state.follower) else { return Outcome(.rejected("unwrap")) }
         // Only the stream identity may send keys and notices: a forged delivery sealed by anyone else is dropped.
         guard rumor.kind == Wire.kindToFollower, rumor.sender == state.identity else {
             return Outcome(.rejected("wrap-not-from-identity"))
         }
+        // a wrap's own time is made up (NIP-59): its message has the real one
         let message: ToFollowerMessage
         do throws(PayloadError) { message = try ToFollowerMessage.decode(rumor.content) } catch {
-            return refused(error)
+            return refused(error, rumor.sender, sentAt: rumor.createdAt, now: now)
         }
+        spoke(newer: nil, rumor.sender, sentAt: rumor.createdAt, now: now)
         switch message {
         case .key(let delivery): return receiveKey(delivery, sentAt: rumor.createdAt)
         case .revoked:

@@ -104,10 +104,17 @@ import Testing
             for (surface, sizes) in Self.sizes {
                 for size in sizes {
                     let tag = "\(surface.rawValue) \(Int(size.width))x\(Int(size.height)) \(scene)"
-                    let dark = try #require(Self.mask(surface, size, data, dark: true), "\(tag)")
-                    let light = try #require(Self.mask(surface, size, data, dark: false), "\(tag)")
-                    let d = Pixels(dark), l = Pixels(light)
-                    #expect(d.px == l.px, "\(tag): the tinted card differs between light and dark")
+                    func drawn(dark: Bool) throws -> Pixels {
+                        Pixels(try #require(Self.mask(surface, size, data, dark: dark), "\(tag)"))
+                    }
+                    #expect(
+                        try drawTheSame {
+                            try drawn(dark: true).px
+                        } _: {
+                            try drawn(dark: false).px
+                        },
+                        "\(tag): the tinted card differs between light and dark")
+                    let d = try drawn(dark: true)
                     // no colour of its own: premultiplied white, so only the opacity reaches the system
                     var coloured = 0
                     for i in stride(from: 0, to: d.px.count, by: 4)

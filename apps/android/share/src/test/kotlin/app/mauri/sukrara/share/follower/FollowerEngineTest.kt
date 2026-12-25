@@ -4,6 +4,7 @@
 package app.mauri.sukrara.share.follower
 
 import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
@@ -26,6 +27,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.core.testing.SleepingPhone
 import app.mauri.sukrara.protocol.SignedEvent
+import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.Rumor
@@ -747,6 +749,52 @@ class FollowerEngineTest {
                     ?.days,
             )
         }
+
+    /**
+     * #408: after a start the relays bring back what the wearer's phone sent before its own update. Neither the person nor
+     * the wearer's phone hears of it; a phone that really is older is told at its next message.
+     */
+    @Test fun anOldMessageAfterAStartTellsNobodyToUpdate() =
+        runTest {
+            val first = engine()
+            val invite = lookedUp(first)
+            backgroundScope.launch { first.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { first.readings.collect {} }
+            runCurrent()
+            val (wearer, published) = approve(relay.published.single { it.kind == Wire.KIND_WRAP })
+            deliverAll(published)
+            runCurrent()
+            before.cancel()
+            runCurrent()
+
+            fun told() =
+                relay.published.count { ev ->
+                    val u = ev.takeIf { it.kind == Wire.KIND_WRAP }?.let { crypto.unwrap(wearer.identity(crypto).secret, it) }
+                    u != null && RumorCodec.decode(u.kind, u.content) == Rumor.Version
+                }
+            links.clear()
+            attach(engine())
+            deliverAll(listOf(sentBeforeItsUpdate(wearer, NOW - 9 * Wire.DAY)))
+            runCurrent()
+            assertTrue(links.isNotEmpty())
+            assertTrue(links.all { it?.update == null })
+            assertEquals(0, told())
+
+            deliverAll(listOf(sentBeforeItsUpdate(wearer, NOW)))
+            runCurrent()
+            assertEquals(LinkUpdate.Wearer, links.last()?.update)
+            assertEquals(1, told())
+        }
+
+    /** A dose of the treatment format's version before this one. */
+    private fun sentBeforeItsUpdate(wearer: OwnerState, at: Long): SignedEvent {
+        val dose = dose(4.0, at * 1000)
+        val json = TreatmentCodec.encode(dose).replaceFirst("\"v\":${Wire.TREATMENT_V}", "\"v\":${Wire.TREATMENT_V - 1}")
+        val device = wearer.device(crypto)
+        val content = crypto.encrypt(device.secret, wearer.readKey(crypto).public, json)
+        return crypto.sign(device, UnsignedEvent(Wire.KIND_DATA, content, sent(wearer, dose, at).tags, at))
+    }
 
     private suspend fun logged() = stored.get(entryId)?.treatment
 

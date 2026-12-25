@@ -107,8 +107,8 @@ data class FollowerState(
     /** Joined with *Pair nearby*: the numeric comparison, until and after the person confirmed it. */
     val pair: NearbyPair? = null,
     /**
-     * The last event from the wearer was of another version: which app to update; cleared by the next event accepted.
-     * Not persisted: the relays bring the wearer's events again at the next start.
+     * The newest message of the wearer's phone was of another version: which app to update; null once this app read a
+     * newer one. Not persisted: a phone in use sends again within its upload interval, an hour at most.
      */
     val update: FollowUpdate? = null,
 ) {
@@ -205,6 +205,9 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
     var state: FollowerState = initial
         private set
 
+    /** When the wearer's phone sent the newest message that told its version ([spoke]); a start goes on from the marks it kept. */
+    private var spokeAt = maxOf(initial.sensorCreatedAt, initial.statusAt)
+
     /**
      * The invite expired unanswered ([FollowStatus.Expired]); false when it was answered (or never asked), a nearby
      * join's key held for the code comparison included (the wearer allowed it in time).
@@ -250,16 +253,35 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
         if (ev.isExpired(now)) return FollowResult.Ignored("expired")
         val result =
             try {
-                if (ev.kind == Wire.KIND_WRAP) onWrap(ev) else onStreamEvent(ev, now)
+                if (ev.kind == Wire.KIND_WRAP) onWrap(ev, now) else onStreamEvent(ev, now)
             } catch (e: OtherVersion) {
                 // read only after its signature, epoch and author passed: a stranger can't ask for an update
-                state = state.copy(update = if (e.newer) FollowUpdate.ThisApp else FollowUpdate.Wearer)
+                spoke(e, ev.pubkey, ev.createdAt, now)
                 FollowResult.Rejected("version", e.v.toString())
             } catch (e: InvalidPayload) {
                 FollowResult.Rejected("invalid", e.reason)
             }
-        if (result is FollowResult.Accepted && state.update != null) state = state.copy(update = null)
+        if (result is FollowResult.Accepted && ev.kind != Wire.KIND_WRAP) spoke(null, ev.pubkey, ev.createdAt, now)
         return result
+    }
+
+    /**
+     * THE VERSION RULE (PROTOCOL-v2 "Another version"): the message the wearer's phone sent last says who updates, not the
+     * one that came last. At a start the relays bring back what it sent before its own update (#408), so a message of an
+     * older version counts only within [Wire.VERSION_WINDOW]. [other] = null: this app read the message. Another
+     * follower's entry ([author]) says nothing of the wearer's phone.
+     */
+    private fun spoke(other: OtherVersion?, author: String, sentAt: Long, now: Long) {
+        if (author != state.identity?.hex && author !in state.devices) return
+        val at = minOf(sentAt, now)
+        if (other == null) {
+            if (at < spokeAt) return
+            spokeAt = at
+            if (state.update != null) state = state.copy(update = null)
+        } else if (at > spokeAt && (other.newer || now - at <= Wire.VERSION_WINDOW)) {
+            spokeAt = at
+            state = state.copy(update = if (other.newer) FollowUpdate.ThisApp else FollowUpdate.Wearer)
+        }
     }
 
     private fun prune(now: Long) {
@@ -465,12 +487,21 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
         return FollowResult.Accepted(Item.Alert(alert))
     }
 
-    private fun onWrap(ev: SignedEvent): FollowResult {
+    private fun onWrap(ev: SignedEvent, now: Long): FollowResult {
+        if (ev.tag("p") != state.follower.public.hex) return FollowResult.Ignored("wrap-not-for-us")
+        val u = crypto.unwrap(state.follower.secret, ev) ?: return FollowResult.Rejected("unwrap")
+        if (u.kind != Wire.KIND_TO_FOLLOWER || u.sender != state.identity) return FollowResult.Rejected("wrap-not-from-identity")
+        // a wrap's own time is made up (NIP-59): its message has the real one
+        val rumor =
+            try {
+                RumorCodec.decode(u.kind, u.content)
+            } catch (e: OtherVersion) {
+                spoke(e, u.sender.hex, u.createdAt, now)
+                return FollowResult.Rejected("version", e.v.toString())
+            }
+        spoke(null, u.sender.hex, u.createdAt, now)
         val s = state
-        if (ev.tag("p") != s.follower.public.hex) return FollowResult.Ignored("wrap-not-for-us")
-        val u = crypto.unwrap(s.follower.secret, ev) ?: return FollowResult.Rejected("unwrap")
-        if (u.kind != Wire.KIND_TO_FOLLOWER || u.sender != s.identity) return FollowResult.Rejected("wrap-not-from-identity")
-        return when (val rumor = RumorCodec.decode(u.kind, u.content)) {
+        return when (rumor) {
             is Rumor.KeyDelivery -> {
                 onKey(rumor, u.createdAt)
             }

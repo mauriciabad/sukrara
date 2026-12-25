@@ -154,9 +154,11 @@ partial class AlertEngine
 
     /// <summary>An engine back in the <paramref name="snapshot"/> state at <paramref name="t"/> (no evaluation, so
     /// nothing rings). A clock set back meanwhile moves every kept time back with it; episodes over by
-    /// <paramref name="t"/> are dropped, untrustworthy mutes sanitized. The effects are the firings whose notification
-    /// was up (<c>Resume</c>: show again silently, same id and n, never republish) and the next timer
-    /// (<c>Schedule</c>).</summary>
+    /// <paramref name="t"/> are dropped, untrustworthy mutes sanitized. A level or rate alert that was up is there again as
+    /// long as it would have stayed with Sukrara running (SPEC §1 "After a start of the app"). A Mute all that ended meanwhile
+    /// keeps its end: what it held back is due. The effects are the firings whose notification was up (<c>Resume</c>: show again
+    /// silently, same id and n, never republish), those of them that are over (<c>Clear</c>: nothing after this would take them
+    /// away, #406) and the next timer (<c>Schedule</c>).</summary>
     public static (AlertEngine Engine, ValueList<AlertEffect> Effects) Restore(
         Snapshot? snapshot, AlertContext context, DateTimeOffset t)
     {
@@ -175,29 +177,41 @@ partial class AlertEngine
         e.clock = new ClockWatch(snapshot.LastNow);
         e.MovedBack = e.ObserveClock(t, monotonic: null);
         e.Snoozes = e.Snoozes.Sanitize(t);
-        e.MuteAllUntil = SanitizedMuteAll(e.MuteAllUntil, t);
+        e.MuteAllUntil = CutMuteAll(e.MuteAllUntil, t);
         e.inForce = e.SettingsInForce(t);
         e.resumed = e.Recent.LastOrDefault();
         // a reading that would still be judged with Sukrara running: the alert up about it goes on, however short its
-        // repeat
+        // repeat. Not a no data: whether readings came and stopped again meanwhile nobody knows here, and a second failure
+        // must ring
         var fresh = e.resumed is { } r && t.TimeIntervalSince(r.At) <= Freshness;
-        foreach (var (g, ep) in e.episodes.ToArray())
+        List<AlertEffect> up = [], over = [];
+        foreach (var g in AlertGroup.AllCases)
         {
-            var on = ep.LastIn <= t
-                && (t.TimeIntervalSince(ep.LastIn) < ep.HoldTime(e.inForce)
-                    || fresh && g != AlertGroup.NoData && ep.Shown != null);
-            if (!on) e.episodes.Remove(g);
+            if (!e.episodes.TryGetValue(g, out var ep)) continue;
+            var since = t.TimeIntervalSince(ep.LastIn);
+            var lasts = ep.Shown != null && g != AlertGroup.NoData && fresh;
+            // a clock put right by some seconds isn't set back (ClockWatch): then it was on a moment ahead of now
+            if (since >= -ClockWatch.Tolerance && (lasts || since < ep.HoldTime(e.inForce)))
+            {
+                if (ep.Shown is { } f) up.Add(new AlertEffect.Resume(f));
+                continue;
+            }
+            if (ep.Shown is { } gone) over.Add(new AlertEffect.Clear(gone with { At = t }));
+            e.episodes.Remove(g);
         }
-        var resumed = AlertGroup.AllCases.Select(g => e.Open(g)?.Shown).OfType<AlertFiring>()
-            .Select(f => new AlertEffect.Resume(f));
-        return (e, [.. resumed, new AlertEffect.Schedule(e.NextCheck(t))]);
+        return (e, [.. up, .. over, new AlertEffect.Schedule(e.NextCheck(t))]);
     }
 
-    /// <summary>A restored <i>Mute all</i> at <paramref name="t"/>: null once over, never longer than the longest timed
-    /// one but for the one until turned off.</summary>
-    internal static DateTimeOffset? SanitizedMuteAll(DateTimeOffset? until, DateTimeOffset t)
+    /// <summary>A follower's restored <i>Mute all</i> of the wearer's alerts at <paramref name="t"/>: null once over, else
+    /// <see cref="CutMuteAll"/>.</summary>
+    internal static DateTimeOffset? SanitizedMuteAll(DateTimeOffset? until, DateTimeOffset t) =>
+        until > t ? CutMuteAll(until, t) : null;
+
+    /// <summary>A restored <i>Mute all</i>: never longer from <paramref name="t"/> than the longest timed one, but for the one
+    /// until turned off.</summary>
+    static DateTimeOffset? CutMuteAll(DateTimeOffset? until, DateTimeOffset t)
     {
-        if (until is not { } all || all <= t) return null;
+        if (until is not { } all) return null;
         if (all >= Mutes.MuteAllForever) return Mutes.MuteAllForever;
         var longest = t.Adding(SettingsSpec.MuteAll.Max * 60);
         return all < longest ? all : longest;

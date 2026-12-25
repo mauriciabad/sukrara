@@ -33,7 +33,8 @@ let package = Package(
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/SensorNotices.swift",
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
-                "Outside/ActivityLife.swift", "Outside/AtMost.swift", "Outside/BackgroundTime.swift",
+                "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
+                "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
                 "Debug/ExampleDesk.swift",

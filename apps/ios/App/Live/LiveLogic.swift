@@ -70,12 +70,14 @@ final class LiveLogic: Logic {
     private var toldAlerts: AlertFacts?
     private let line = Line()
     private var beat: Task<Void, Never>?
+    /// Where iOS says that the clock or the time zone was changed.
+    private let changes: NotificationCenter
     private var clockChanges: [any NSObjectProtocol] = []
 
     init(
         desk: any Desk, files: LiveFiles, notifier: any AlertNotifying, outside: (any Outside)?,
         clock: any TimeSource = PhoneClock(), wake: any WakeScheduling = TaskWake(),
-        zone: @escaping () -> TimeZone = { .current },
+        zone: @escaping () -> TimeZone = { .current }, changes: NotificationCenter = .default,
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)? = nil,
         hold: @escaping (String) -> @Sendable () -> Void = { _ in {} },
         followersWake: @escaping () -> any WakeScheduling = { TaskWake() }
@@ -87,6 +89,7 @@ final class LiveLogic: Logic {
         self.files = files
         self.clock = clock
         self.outside = outside
+        self.changes = changes
         kept = files.source(clock)
         state = files.loadSource()
         lookFile = files.look(clock)
@@ -116,7 +119,7 @@ final class LiveLogic: Logic {
 
     isolated deinit {
         beat?.cancel()
-        clockChanges.forEach(NotificationCenter.default.removeObserver)
+        clockChanges.forEach(changes.removeObserver)
         line.stop()
     }
 
@@ -129,9 +132,11 @@ final class LiveLogic: Logic {
         if let share { tell(.sharing(share.facts)) }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
         alerts.setWhy { [weak self] in self?.why.inAlert }
+        // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
+        // tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued notifications")
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
             clockChanges.append(
-                NotificationCenter.default.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
+                changes.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.timeMoved() }
                 })
         }
@@ -885,8 +890,26 @@ final class LiveLogic: Logic {
         // a request that waits beside another source has a name too: it isn't whose glucose this is
         GlucoseFacts(
             whose: state.source.person ?? .yours,
-            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name)
+            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name, history: shown)
     }
+
+    /// What is kept of it is on the screens: whose glucose is read, or what a forgotten sensor left.
+    private var shown: String? { history?.id ?? (past == nil ? nil : state.past) }
+
+    private func files(of id: String) async -> OpenHistory<KeptLog>? {
+        guard id == shown else { return nil }
+        if let history { return history.files }
+        return await files.open(id, clock)
+    }
+
+    func readings(of id: String, from: Date, to: Date) async -> [GraphReading] {
+        guard let files = await files(of: id) else { return [] }
+        // a trend is worked out from the readings before it
+        let stored = (try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
+        return await Readings.worked(stored, from: from, files.log.earlier, look.config.usedTrend)
+    }
+
+    func oldestReading(of id: String) async -> Date? { try? await files(of: id)?.readings.oldest() }
 
     private func tellLog() {
         applyLog()

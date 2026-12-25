@@ -10,11 +10,27 @@ import UIKit
 struct SilentLowPage: View {
     let goOn: () -> Void
     @Environment(AppModel.self) private var model
+
+    var body: some View { SilentLow(model: model, goOn: goOn) }
+}
+
+private struct SilentLow: View {
+    let model: AppModel
+    let goOn: () -> Void
     @State private var rings: Bool?
-    @State private var veryLow = true
-    @State private var noReadings = true
+    /// Very low and no readings ring like an alarm until the person says no.
+    @State private var draft: AlertsDraft
     @State private var work = PageWork()
     @State private var problem: Problem?
+
+    init(model: AppModel, goOn: @escaping () -> Void) {
+        self.model = model
+        self.goOn = goOn
+        var rules = model.alerts.rules
+        rules[.veryLow].alarm = true
+        rules[.noData].alarm = true
+        draft = AlertsDraft(model, from: rules)
+    }
 
     var body: some View {
         let rules = model.alerts.rules
@@ -37,11 +53,12 @@ struct SilentLowPage: View {
             }
             .sensoryFeedback(.selection, trigger: rings)
             Section {
-                Toggle(isOn: $veryLow) {
+                Toggle(isOn: $draft.rules[.veryLow].alarm) {
                     Text(verbatim: Words.alert(.veryLow))
                     Text(verbatim: Words.level(.veryLow, rules[.veryLow].threshold, unit))
                 }
-                Toggle(isOn: $noReadings) {
+                .asksFirst(draft) { $0 == .noAlarm(.veryLow, atNight: false) }
+                Toggle(isOn: $draft.rules[.noData].alarm) {
                     Text(verbatim: Words.alert(.noData))
                     let time = Durations.text(Int(rules[.noData].threshold))
                     if model.source.mustBeAsked {
@@ -50,6 +67,7 @@ struct SilentLowPage: View {
                         Text("When they stop for \(time)")
                     }
                 }
+                .asksFirst(draft) { $0 == .noAlarm(.noData, atNight: false) }
             } header: {
                 Text("Also Ring in Silent Mode")
             } footer: {
@@ -67,10 +85,8 @@ struct SilentLowPage: View {
 
     private func next() {
         guard let rings else { return }
-        var rules = model.alerts.rules
+        var rules = draft.rules
         rules[.low].alarm = rings
-        rules[.veryLow].alarm = veryLow
-        rules[.noData].alarm = noReadings
         work.run {
             await model.set(alerts: rules)
         } then: {

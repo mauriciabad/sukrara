@@ -166,7 +166,8 @@ final class AlertController {
         self.notifier = notifier
         self.wake = wake
         self.zone = zone
-        let saved = store.load().map { Self.rungMeanwhile($0, now: clock.now) }
+        let left = store.load()
+        let saved = left.map { Self.rungMeanwhile($0, now: clock.now) }
         let (engine, effects) = AlertEngine.restore(
             saved?.engine, context: AlertContext(settings: settings, timeZone: zone(), wearersOwn: wearersOwn),
             at: clock.now)
@@ -209,6 +210,10 @@ final class AlertController {
         latest = self.engine.recent.last
         came = 1
         run(effects)
+        // over by now, and the rules say nothing of it: iOS rang on, and by its last ring they had ended it already (#406)
+        for g in Self.onScreen(left, now: clock.now) where self.engine.showing(g) == nil && !effects.clears(g) {
+            remove(g)
+        }
         resumeMirrored()
         engineWake = [engineWake, self.engine.nextCheck(after: clock.now)].compactMap { $0 }.min()
         scheduleWake()
@@ -901,6 +906,14 @@ final class AlertController {
         return state
     }
 
+    /// The alerts on screen as this run starts: those up when the one before saved, and those iOS has rung since by its plan.
+    private static func onScreen(_ left: AlertState?, now: Date) -> [AlertGroup] {
+        guard let left else { return [] }
+        let states = [left.engine] + (left.ahead ?? []).filter { $0.at <= now }.map(\.engine)
+        let up = Set(states.flatMap(\.episodes).compactMap { $0.shown?.kind.group })
+        return AlertGroup.allCases.filter(up.contains)
+    }
+
     private static func unix(_ muteAll: Date?) -> Int64 {
         guard let muteAll else { return 0 }
         return muteAll >= muteAllForever ? Int64.max : Int64(muteAll.timeIntervalSince1970)
@@ -1172,6 +1185,13 @@ extension AlertController {
             engine.doses = nil
             return AlertState.Ahead(at: step.at, engine: engine, sensorEnded: step.ended.state)
         }
+    }
+}
+
+extension [AlertEffect] {
+    /// The alert of `g` goes with these.
+    fileprivate func clears(_ g: AlertGroup) -> Bool {
+        contains { if case .clear(let f) = $0 { f.kind.group == g } else { false } }
     }
 }
 

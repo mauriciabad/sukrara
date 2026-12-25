@@ -449,7 +449,8 @@ final class SourceDesk: Desk, Accounts {
         let id = history(running.read)
         // whose it is, before the first answer: *No data* counts from here
         hear(.history(id), from: running)
-        Task { [weak self] in
+        // it holds the source no longer than until it has started; the source itself never holds `running`
+        Task { [weak self, running] in
             let since = await id.asyncFlatMap { await self?.newest($0) }
             guard let self, !running.isOver else { return }
             running.source.start(since: since) { [weak self, weak running] news in

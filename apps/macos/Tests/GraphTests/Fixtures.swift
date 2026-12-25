@@ -66,3 +66,12 @@ struct JSON: @unchecked Sendable, CustomTestStringConvertible {
     func child(_ key: String) -> JSON { JSON(object[key] as? [String: Any] ?? [:]) }
     var expect: JSON { child("expect") }
 }
+
+/// Whether both draw the same picture, tried again while they don't. Tests run beside each other, and CoreGraphics mixes up what is
+/// drawn at the same time into two bitmaps of one process: the antialiased sides of a fill come out in the colour another thread
+/// paints with just then (macOS 27.0.1; so without any of Sukrara's code too). A picture that really is another one stays so. The
+/// apps and their widgets draw on the main thread alone.
+func drawTheSame<T: Equatable>(_ a: () throws -> T, _ b: () throws -> T) rethrows -> Bool {
+    for _ in 0..<8 where try a() == b() { return true }
+    return false
+}

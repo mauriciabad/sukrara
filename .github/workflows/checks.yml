@@ -251,7 +251,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/caches.py
 
-  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it runs
+  # The iPhone app (apps/ios), on the scarce Mac runners the `mac` job needs too: four ran at once on 2026-12-25, none for hours
+  # later that day, and GitHub cancels a job that has waited about 15 minutes for one (`gh run rerun --failed`). So it runs
   # only when something changed that the app is built from, once the free machine's `rules` passed (the format of its Swift
   # files is among them), and the timelines with restarts only when they go through what changed (changes.py). Its tests need
   # no simulator: what the screens say, the sources, the sensor, the alerts up to the notification and every alert timeline

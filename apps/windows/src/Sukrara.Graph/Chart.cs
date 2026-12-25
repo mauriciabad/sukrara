@@ -30,6 +30,13 @@ static class GlucoseGraph
     /// <c>TEXT_ROW_DP</c>).</summary>
     public const double TextRow = 14;
 
+    /// <summary>The smallest plot that is drawn, each way (pt; <c>MIN_PLOT_DP</c>).</summary>
+    public const double MinPlot = 20;
+
+    /// <summary>What a chart takes at least to keep its line and the lane of what was logged (pt; <c>LINE_ROOM_DP</c>).
+    /// </summary>
+    public const double LineRoom = MinPlot + 3 + 12;
+
     /// <summary>The plot's sides and rows for one width of the values column.</summary>
     sealed record Geo(
         double ValW, double Left, double Right, TreatmentMarks.LabelLayout? Layout, double Lane1, double Top,
@@ -90,13 +97,17 @@ static class GlucoseGraph
         ];
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
         // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
-        IReadOnlyList<PumpBadges.Item> partItems =
+        IReadOnlyList<PumpBadges.Item> badges =
             labels && pump != null ? PumpBadges.Items(pump.Parts, st.Words, st) : [];
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         List<ChartAlarm> alarms = [.. pumpChart?.Alarms.Where(a => a.T >= from && a.T <= end) ?? []];
-        var lane = shownMarks0.Any(m => show.Has(m.K, MarkShow.Point) || Mutes(m)) || partItems.Count > 0
-            || alarms.Count > 0;
-        var dent = pump != null && labels
+        var marked = shownMarks0.Any(m => show.Has(m.K, MarkShow.Point) || Mutes(m)) || alarms.Count > 0;
+        // A chart too low for its line and the row of words under it (a widget made very low) keeps the
+        // line: no hours, no amounts, no badges, no empty place either.
+        var hasRow = area.Height - (3 + (marked || badges.Count > 0 ? 12 : 0)) * d - TextRow * t - strip >= MinPlot * d;
+        IReadOnlyList<PumpBadges.Item> partItems = hasRow ? badges : [];
+        var lane = marked || partItems.Count > 0;
+        var dent = pump != null && labels && hasRow
             ? PumpDent.Of(
                 partItems, minX: area.MinX, maxY: area.MaxY, lane1: 0, under: band ? under : null,
                 sensor: sensor?.Label, d: d, ts: ts)
@@ -136,11 +147,11 @@ static class GlucoseGraph
             // an entry whose marker falls in the marker lane's dent is left out with its label (never moved off its
             // time)
             var shown = shownMarks0.Where(m => dent?.ClearOfLane(At(m.T), d) ?? true).ToList();
-            var placed = shown.Count == 0 ? null : TreatmentMarks.Layout(
+            var placed = shown.Count == 0 || !hasRow ? null : TreatmentMarks.Layout(
                 shown, At, now, minX: area.MinX, maxX: area.MaxX, lanes: Lanes(area.Height, d), d: d,
                 words: st.Words, show: show, textScale: ts, reserve: dent?.HourX, looks: looks);
             var second = placed?.TwoLanes == true ? TreatmentMarks.LaneH * t : 0;
-            var row = labels || placed?.Labels.Count > 0;
+            var row = hasRow && (labels || placed?.Labels.Count > 0);
             var y0 = area.MinY + 3 * d;
             var y1 = area.MaxY - (row ? TextRow * t : 0) - second;
             var floor = (lane ? y1 - 12 * d : y1) - strip;
@@ -161,8 +172,8 @@ static class GlucoseGraph
         // area's bottom it draws at; the marker lane and the label rows follow it (GlucoseGraph.kt).
         var eased = view?.PlotInset != null;
         var plotBottom = view?.PlotInset is { } inset
-            ? Math.Min(Math.Max(area.MaxY - inset, top + 20 * d), area.MaxY) : g.PlotBottom;
-        var textRow = labels || layout?.Labels.Count > 0;
+            ? Math.Min(Math.Max(area.MaxY - inset, top + MinPlot * d), area.MaxY) : g.PlotBottom;
+        var textRow = hasRow && (labels || layout?.Labels.Count > 0);
         var lane1 = !eased ? g.Lane1 : Math.Min(
             Math.Max(area.MaxY - (textRow ? TextRow * t : 0) - (lane ? 12 * d : 0) - strip - plotBottom, 0),
             TreatmentMarks.LaneH * t);
@@ -172,7 +183,7 @@ static class GlucoseGraph
         double X(double s) => left + (s - from) / st.Window * (right - left);
         rec.Add("chart", area, $"{(int)(st.Window / 3600)}h");
         if (end < now) rec.Add("chart.window", null, $"{(int)((from - now) / 60)}m..{(int)((end - now) / 60)}m");
-        if (right - left < 20 * d || plotBottom - top < 20 * d)
+        if (right - left < MinPlot * d || plotBottom - top < MinPlot * d)
         {
             rec.Add("chart.tooSmall", area);
             if (sensor != null) rec.Add("chart.sensor", null, $"{sensor.Label} (no room)");
@@ -231,7 +242,7 @@ static class GlucoseGraph
         // an hour label or a first-row treatment label the outline would cut into is left out (never a cut "…5u" for
         // 1.95u, #216)
         // (a pump card's: the dent's hour row, the badge stack's room)
-        var badgeEnd = !labels ? null : dent != null ? dent.HourX
+        var badgeEnd = !labels || !hasRow ? null : dent != null ? dent.HourX
             : sensor != null ? area.MinX + SensorBadge.Width(sensor, SensorDp * t) + BadgeCut * d : (double?)null;
         while (hour.TimeIntervalSince1970 <= end)
         {
@@ -247,7 +258,7 @@ static class GlucoseGraph
                     ctx.StrokeLineSegments(new Point(gx, top), new Point(gx, gb));
                     if (fade < 1) ctx.SetStrokeColor(pal.Grid.A(pal.Decor));
                 }
-                if (labels)
+                if (labels && hasRow)
                 {
                     var s = step >= 24 ? Clock.DayLabel(hour) : Clock.HourLabel(hour.Hour);
                     var tw = Ink.Width(s, text);
@@ -551,7 +562,9 @@ static class GlucoseGraph
         // user, 2026-10-19/21), drawn last, over whatever passes under it: its outline is erased (`BadgeCut` around it)
         // from the treatment and hour labels, which are laid out as if it weren't there, so it never pushes a label
         // into a second row or makes anything jump while the chart scrolls (the user, 2026-10-22).
-        if (sensor != null && labels)
+        if (sensor != null && labels && !hasRow)
+            rec.Add("chart.sensor", null, $"{sensor.Label} (no room)");
+        else if (sensor != null && labels)
         {
             var sy = SensorTop(area.MaxY, lane1, d, ts);
             var box = new Rect(area.MinX, sy, SensorWidth(sensor.Label, t), SensorDp * t);

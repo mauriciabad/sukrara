@@ -53,6 +53,18 @@ import Testing
         await again.end()
     }
 
+    /// The source that is read now: nobody but the desk may hold it.
+    private func inUse(_ desk: SourceDesk) -> AnyObject? {
+        func part(_ of: Any, _ name: String) -> Any? {
+            guard let value = Mirror(reflecting: of).children.first(where: { $0.label == name })?.value else {
+                return nil
+            }
+            let mirror = Mirror(reflecting: value)
+            return mirror.displayStyle == .optional ? mirror.children.first?.value : value
+        }
+        return part(desk, "current").flatMap { part($0, "source") }.map { $0 as AnyObject }
+    }
+
     // MARK: LibreLinkUp
 
     @Test func libreLinkUpFromAWrongPasswordToSignedOut() async throws {
@@ -90,9 +102,12 @@ import Testing
         #expect(await said(desk.log([gone])) == .yes)
         #expect(await told.until { $0.log.entries.map(\.id) == [entry.id] && $0.log.entries.allSatisfy(\.del) })
 
-        // signed out: nobody's glucose, and what was kept is listed
+        // signed out: nobody's glucose, nothing goes on reading, and what was kept is listed
         let old = told.history
+        weak let read = inUse(desk)
+        #expect(read != nil)
         #expect(await said(desk.signOut(.libreLinkUp)) == .yes)
+        #expect(await told.until { _ in read == nil })
         #expect(told.source == SourceFacts())
         #expect(told.history == nil && told.histories == [nil, old, nil])
         #expect(told.accounts[.libreLinkUp] == nil)
@@ -615,8 +630,12 @@ import Testing
         #expect(told.history == nil && told.readings.isEmpty)
 
         try await servers.set(.wearer, "answer=allow")
-        #expect(await told.until { $0.link.state == .following && $0.readings.count > 300 })
-        #expect(told.link.canWrite && told.name == "Ana" && told.link.me == "Mum")
+        // the readings, their name and what they allow come one after another
+        #expect(
+            await told.until {
+                $0.link.state == .following && $0.readings.count > 300 && $0.link.canWrite && $0.name == "Ana"
+            })
+        #expect(told.link.me == "Mum")
         #expect(await told.until { $0.log.entries.count == 1 })
         // theirs can't be changed here, one's own can
         #expect(told.log.locks.values.map(\.self) == [.others])
