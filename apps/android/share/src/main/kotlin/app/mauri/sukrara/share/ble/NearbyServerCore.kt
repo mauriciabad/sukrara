@@ -309,8 +309,8 @@ class NearbyServerCore(
         p.backlogAt = nowMs()
         val now = nowMs() / 1000
         // expired events never go out again
-        others.entries.removeIf { it.value.isExpired(now) }
-        treatments.entries.removeIf { it.value.isExpired(now) }
+        others.entries.removeAll { it.value.isExpired(now) }
+        treatments.entries.removeAll { it.value.isExpired(now) }
         wraps.removeAll { it.isExpired(now) }
         if (roster?.isExpired(now) == true) roster = null
         if (live?.isExpired(now) == true) live = null

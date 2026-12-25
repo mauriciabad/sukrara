@@ -46,7 +46,7 @@ object BleMessages {
         val commit: String,
     )
 
-    fun event(event: SignedEvent): ByteArray = "[\"EVENT\",${event.toJson()}]".toByteArray()
+    fun event(event: SignedEvent): ByteArray = "[\"EVENT\",${event.toJson()}]".encodeToByteArray()
 
     fun hello(nonce: String, id: String?): ByteArray =
         message(
@@ -126,7 +126,7 @@ object BleMessages {
         buildJsonArray {
             add(JsonPrimitive(type))
             add(body)
-        }.toString().toByteArray()
+        }.toString().encodeToByteArray()
 
     /** null for anything that isn't `[type, body]`. */
     fun parse(bytes: ByteArray): Message? =
@@ -203,7 +203,7 @@ object HelloProof {
 
     /** The proof as a full event: NIP-01 id over `[0,pubkey,0,21080,[],content]` (content is hex: nothing to escape). */
     private fun proofEvent(f: PublicKeyHex, content: String, sig: String): SignedEvent {
-        val id = Hex.encode(Hex.sha256("[0,\"${f.hex}\",0,$KIND,[],\"$content\"]".toByteArray()))
+        val id = Hex.encode(Hex.sha256("[0,\"${f.hex}\",0,$KIND,[],\"$content\"]".encodeToByteArray()))
         return SignedEvent(id, f.hex, 0, KIND, emptyList(), content, sig)
     }
 }

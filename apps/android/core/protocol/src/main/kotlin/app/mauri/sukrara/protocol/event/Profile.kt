@@ -7,6 +7,8 @@ import app.mauri.sukrara.protocol.Hex
 import app.mauri.sukrara.protocol.event.Payload.longOrNull
 import app.mauri.sukrara.protocol.event.Payload.obj
 import app.mauri.sukrara.protocol.event.Payload.string
+import java.lang.Character
+import java.lang.Math
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -57,13 +59,13 @@ class Avatar private constructor(val json: JsonObject) {
 
         /** The name's first character (code point), uppercased; "?" for a blank name. */
         fun initial(name: String): String =
-            name.trim().takeIf { it.isNotEmpty() }?.let { String(Character.toChars(it.codePointAt(0))).uppercase() } ?: "?"
+            name.trim().takeIf { it.isNotEmpty() }?.let { Character.toChars(Character.codePointAt(it, 0)).concatToString().uppercase() } ?: "?"
 
         /** From the wire: any object with a positive integer `v` and ≤ 512 bytes of JSON; else null. */
         fun of(e: JsonElement?): Avatar? {
             val o = e as? JsonObject ?: return null
             val v = runCatching { o.longOrNull("v") }.getOrNull() ?: return null
-            if (v <= 0 || o.toString().toByteArray().size > MAX_JSON) return null
+            if (v <= 0 || o.toString().encodeToByteArray().size > MAX_JSON) return null
             return Avatar(o)
         }
 
@@ -81,7 +83,7 @@ class Avatar private constructor(val json: JsonObject) {
 
         /** v1 `dots`: five circles from `sha256("sukrara/avatar/v1/dots:" + n)` (contracts/protocol/identity/avatar-v1.json). */
         fun v1Dots(seed: Long): List<Dot> {
-            val h = Hex.sha256("sukrara/avatar/v1/dots:$seed".toByteArray())
+            val h = Hex.sha256("sukrara/avatar/v1/dots:$seed".encodeToByteArray())
 
             fun u(i: Int) = (h[i].toInt() and 0xff) / 255.0
             return (0 until 5).map { k ->

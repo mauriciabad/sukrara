@@ -472,7 +472,7 @@ object HistoryImport {
     fun treatmentId(
         source: ImportSource,
         key: String,
-    ): String = UUID.nameUUIDFromBytes("sukrara-import|${source.id}|$key".toByteArray()).toString()
+    ): String = UUID.nameUUIDFromBytes("sukrara-import|${source.id}|$key".encodeToByteArray()).toString()
 }
 
 /**

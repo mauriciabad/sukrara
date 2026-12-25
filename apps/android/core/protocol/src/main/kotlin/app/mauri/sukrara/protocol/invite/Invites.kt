@@ -176,5 +176,5 @@ object Invites {
 
     /** The 4 digits the follower shows and the owner types: `int(sha256(F.pub_hex + token)) mod 10000`, zero-padded. */
     fun matchCode(follower: PublicKeyHex, token: String): String =
-        BigInteger(1, Hex.sha256((follower.hex + token).toByteArray())).mod(BigInteger.valueOf(10_000)).toString().padStart(4, '0')
+        BigInteger(1, Hex.sha256((follower.hex + token).encodeToByteArray())).mod(BigInteger.valueOf(10_000)).toString().padStart(4, '0')
 }

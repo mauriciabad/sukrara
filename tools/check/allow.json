@@ -207,7 +207,7 @@
       "reason": "LibreView receiver-ID sign-in: https only, fixed host api.libreview.io or api-<region>.libreview.io (region validated as 2-3 lower-case letters)"
     },
     {
-      "path": "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/transport/WebSocket.kt",
+      "path": "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/transport/OkHttpWebSockets.kt",
       "reason": "Nostr sharing: relay WebSockets to the URLs RelayPool keeps through the launch's RelayAccess: release builds wss:// only (Wire.secureRelays); a debug build's RELAYS choice may add a local ws:// test relay (cleartext permitted only to 10.0.2.2 / loopback by the debug network security config)"
     },
     {

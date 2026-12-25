@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import java.lang.Character
 import java.time.Instant
 
 /**
@@ -48,8 +49,8 @@ object TreatmentNote {
         var bytes = 0
         var end = 0
         while (end < text.length) {
-            val cp = text.codePointAt(end)
-            bytes += String(Character.toChars(cp)).toByteArray(Charsets.UTF_8).size
+            val cp = Character.codePointAt(text, end)
+            bytes += Character.toChars(cp).concatToString().encodeToByteArray().size
             if (bytes > maxBytes) break
             end += Character.charCount(cp)
         }

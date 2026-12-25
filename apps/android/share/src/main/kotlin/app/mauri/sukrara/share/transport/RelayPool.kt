@@ -12,6 +12,7 @@ import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.WireReader
 import app.mauri.sukrara.share.fromOutside
+import java.lang.Math
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -224,7 +225,7 @@ class RelayPool(
             scope.launch {
                 inbound.onSubscription { subscribe(id, filters) }.collect { m ->
                     when {
-                        m is RelayInbound.Event && m.subscription == id -> events.putIfAbsent(m.event.id, m.event)
+                        m is RelayInbound.Event && m.subscription == id -> events.getOrPut(m.event.id) { m.event }
                         m is RelayInbound.EndOfStored && m.subscription == id -> answered += m.relay
                         m is RelayInbound.Closed && m.subscription == id -> answered += m.relay
                     }

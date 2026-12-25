@@ -13,6 +13,7 @@ import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
 import app.mauri.sukrara.share.fromOutside
+import kotlin.concurrent.Volatile
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
 
@@ -175,6 +176,6 @@ class NearbyLink(
         private val random = SecureRandom()
 
         /** 16 fresh random bytes, lowercase hex (B§5). */
-        fun nonce(): String = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+        fun nonce(): String = ByteArray(16).also(random::nextBytes).toHexString()
     }
 }

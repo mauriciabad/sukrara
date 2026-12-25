@@ -197,9 +197,9 @@ class PublishReadings(private val ctx: OwnerContext) {
         val cutoff = Wire.hourOf(now) - BACKFILL_HOURS * Wire.HOUR
         readings.headMap(cutoff).clear()
         pumpRows = pumpRows.filterKeys { it >= cutoff }
-        dirty.removeIf { it < cutoff }
-        chunkSentAt.keys.removeIf { it < cutoff - Wire.HOUR }
-        chunkCreatedAt.keys.removeIf { it < cutoff - Wire.HOUR }
+        dirty.removeAll { it < cutoff }
+        chunkSentAt.keys.removeAll { it < cutoff - Wire.HOUR }
+        chunkCreatedAt.keys.removeAll { it < cutoff - Wire.HOUR }
     }
 
     companion object {

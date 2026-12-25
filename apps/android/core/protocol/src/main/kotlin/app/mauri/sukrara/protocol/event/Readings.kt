@@ -9,6 +9,7 @@ import app.mauri.sukrara.protocol.event.Payload.longOrNull
 import app.mauri.sukrara.protocol.event.Payload.numberOrNull
 import app.mauri.sukrara.protocol.event.Payload.requireV
 import app.mauri.sukrara.protocol.event.Payload.string
+import java.lang.Math
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject

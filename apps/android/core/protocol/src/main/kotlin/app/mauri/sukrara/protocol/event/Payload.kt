@@ -4,6 +4,7 @@
 package app.mauri.sukrara.protocol.event
 
 import app.mauri.sukrara.protocol.WireJson
+import java.lang.Math
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
