@@ -549,6 +549,23 @@ struct HandOverTests {
         #expect(!it.engine.alerts.contains { $0.esc != nil })
     }
 
+    /// The Live Activity's and the widgets' link says that somebody tapped them, and so does every other one.
+    @Test(arguments: [SukraraIDs.Link.panel, "https://sukrara.mauri.app/join#0123456789abcdefghijklmnopqrstuv"])
+    func aTappedLinkAnswersAVeryLow(link: String) async throws {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(48)
+        let model = AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone())
+        model.tellsOpened = { it.world.logic.opened() }
+        model.open(try #require(URL(string: link)))
+        for _ in 1...7 {
+            it.world.clock.advance(by: 60)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+        }
+        #expect(!it.engine.alerts.contains { $0.esc != nil })
+    }
+
     /// iOS had ended Sukrara, and a tap on the notification or its *Mute* starts it: that comes before the history is open.
     @Test(arguments: [true, false]) func anAnswerThatStartsTheApp(isOpened: Bool) async {
         let it = Sharer()

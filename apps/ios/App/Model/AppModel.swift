@@ -75,6 +75,8 @@ final class AppModel {
     var opensSharing = false
     /// Who asks is told outside the app too, but not the one that a page in front shows (`shown`).
     @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ shown: Set<FollowRequest.ID>) -> Void)?
+    /// A link opened Sukrara, so a person tapped: it answers a very low for the followers.
+    @ObservationIgnored var tellsOpened: (() -> Void)?
     @ObservationIgnored var asksInFront = AsksInFront()
     private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
@@ -291,8 +293,10 @@ final class AppModel {
     /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page is
     /// known: a link may have started the app.
     var openedInvite: OpenedInvite? { isReady ? opening ?? link.opened.map(OpenedInvite.found) : nil }
-    /// A link of Sukrara's was opened, maybe the one that started the app.
+    /// A link of Sukrara's was opened, maybe the one that started the app. The Live Activity's and the widgets' says no more than that
+    /// somebody tapped them.
     func open(_ url: URL) {
+        tellsOpened?()
         guard url.isInvite else { return }
         // tapped twice: its page is there, and what was typed on it stays
         if case .found(let shown)? = openedInvite, shown.link.inviteCode == url.absoluteString.inviteCode { return }

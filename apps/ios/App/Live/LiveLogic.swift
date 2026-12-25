@@ -837,8 +837,8 @@ final class LiveLogic: Logic {
         opened()
     }
 
-    /// The person opened Sukrara by a tap that iOS tells of (`PhoneAlerts.opened`), all but the icon: that answers a very low for the
-    /// followers. Nothing changes on this iPhone.
+    /// The person opened Sukrara by a tap that iOS tells of (`PhoneAlerts.opened`, `AppModel.tellsOpened`), all but the icon: that
+    /// answers a very low for the followers. Nothing changes on this iPhone.
     func opened() { tellFollowersRules(.answered(nil)) }
 
     /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything

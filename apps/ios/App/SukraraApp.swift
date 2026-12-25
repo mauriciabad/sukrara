@@ -135,12 +135,8 @@ struct RootView: View {
             case .home: HomeView()
             }
         }
-        // an invite, also the one that started the app; the Live Activity and the widgets too, whose link only says that somebody tapped
-        // them. A link is a person's tap, as one on a notification
-        .onOpenURL {
-            PhoneAlerts.shared.opened?()
-            model.open($0)
-        }
+        // an invite, also the one that started the app; the Live Activity and the widgets too
+        .onOpenURL { model.open($0) }
         // Settings may have changed what iOS allows while the app was away
         .onChange(of: phase, initial: true) {
             guard phase == .active else { return }

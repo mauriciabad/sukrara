@@ -23,7 +23,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var turnHighCheckOff: (() -> Void)?
     /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
     var openRequest: (() -> Void)?
-    /// A person's tap opened the app: on a notification, the alarm's *Open*, the Live Activity, a widget or a link.
+    /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
     var opened: (() -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
