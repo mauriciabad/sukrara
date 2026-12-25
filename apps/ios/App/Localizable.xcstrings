@@ -7086,6 +7086,276 @@
           }
         }
       }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        }
+      }
+    },
+    "Turn off all alerts?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar todas las alertas?"
+          }
+        }
+      }
+    },
+    "No low, high or no readings alert will sound until you turn alerts on again here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sonará ninguna alerta de baja, alta ni sin lecturas hasta que vuelvas a activarlas aquí."
+          }
+        }
+      }
+    },
+    "Turn off the very low alert?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar la alerta de glucosa muy baja?"
+          }
+        }
+      }
+    },
+    "Nothing will alert you when your glucose goes very low. The low alert, if on, still sounds." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando la glucosa baje mucho. La alerta de baja, si está activada, sigue sonando."
+          }
+        }
+      }
+    },
+    "By day nothing will alert you when your glucose goes very low. The low alert, if on, still sounds." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día nada te avisará cuando la glucosa baje mucho. La alerta de baja, si está activada, sigue sonando."
+          }
+        }
+      }
+    },
+    "Turn off the no readings alert?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar la alerta sin lecturas?"
+          }
+        }
+      }
+    },
+    "Turn off the no readings alert at night?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar la alerta sin lecturas de noche?"
+          }
+        }
+      }
+    },
+    "Nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
+          }
+        }
+      }
+    },
+    "By day nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
+          }
+        }
+      }
+    },
+    "At night nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth o el móvil)."
+          }
+        }
+      }
+    },
+    "Stop the very low alarm?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar la alarma de glucosa muy baja?"
+          }
+        }
+      }
+    },
+    "Stop the very low alarm at night?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar la alarma de glucosa muy baja de noche?"
+          }
+        }
+      }
+    },
+    "Stop the no readings alarm?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar la alarma sin lecturas?"
+          }
+        }
+      }
+    },
+    "Stop the no readings alarm at night?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar la alarma sin lecturas de noche?"
+          }
+        }
+      }
+    },
+    "It will come as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegará como notificación: suena una vez, y el modo silencio o Concentración la callan."
+          }
+        }
+      }
+    },
+    "By day it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día llegará como notificación: suena una vez, y el modo silencio o Concentración la callan."
+          }
+        }
+      }
+    },
+    "At night it will come as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche llegará como notificación: suena una vez, y el modo silencio o Concentración la callan."
+          }
+        }
+      }
+    },
+    "No sound for a very low?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Una muy baja sin sonido?"
+          }
+        }
+      }
+    },
+    "A very low will make no sound, by day or at night: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una muy baja no sonará, ni de día ni de noche: solo se verá."
+          }
+        }
+      }
+    },
+    "The pack is also the sound of a very low: it will make none, by day or at night, and you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete es también el sonido de una muy baja: no sonará, ni de día ni de noche, y solo se verá."
+          }
+        }
+      }
+    },
+    "Turn off Night Alerts?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar Alertas de noche?"
+          }
+        }
+      }
+    },
+    "At night nothing will alert you either when your glucose goes very low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche tampoco te avisará nada cuando la glucosa baje mucho."
+          }
+        }
+      }
+    },
+    "At night a very low will come as by day, as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche una muy baja llegará como de día, como notificación: suena una vez, y el modo silencio o Concentración la callan."
+          }
+        }
+      }
+    },
+    "Never apply" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca se aplican"
+          }
+        }
+      }
+    },
+    "In %@, from %@ to %@. It can't pass the alerts next to it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En %1$@, de %2$@ a %3$@. No puede pasar de las alertas vecinas."
+          }
+        }
+      }
+    },
+    "Its reminders go by the same hours, also while Night Alerts are off: “Sensor ended” waits until they are over." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus recordatorios siguen las mismas horas, también con Alertas de noche desactivado: «Sensor finalizado» espera a que terminen."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

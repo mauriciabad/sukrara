@@ -34,7 +34,9 @@ struct AlertView: View {
             })
         Form {
             Section {
-                Toggle(isOn: rule.on) { Text(verbatim: Words.alert(kind)) }.greyed(nightOff ?? always ?? theirs)
+                Toggle(isOn: rule.on) { Text(verbatim: Words.alert(kind)) }
+                    .asksFirst(draft) { $0 == .off(kind, atNight: isNight) }
+                    .greyed(nightOff ?? always ?? theirs)
             } footer: {
                 if let why = nightOff ?? always ?? theirs {
                     Text(why.reason)
@@ -47,12 +49,14 @@ struct AlertView: View {
             // in the evening somebody looks here for what rings tonight
             if !isNight, draft.rules.night.applies { atNight }
             LevelSection(
-                kind: kind, unit: model.look.unit, level: rule.threshold, greyed: nightOff ?? theirs ?? off)
+                kind: kind, unit: model.look.unit, room: draft.rules.room(kind, atNight: isNight),
+                level: rule.threshold, greyed: nightOff ?? theirs ?? off)
             Section {
                 Toggle(isOn: rule.alarm) {
                     Text("Ring Like an Alarm")
                     Text("In silent mode and Focus too")
                 }
+                .asksFirst(draft) { $0 == .noAlarm(kind, atNight: isNight) }
                 .greyed(off ?? sound ?? alarms)
                 Picker("Repeat", selection: rule.repeatMin) {
                     ForEach(repeats(rule.wrappedValue.repeatMin), id: \.self) { minutes in
@@ -127,12 +131,13 @@ struct AlertView: View {
 private struct LevelSection: View {
     let kind: AlertKind
     let unit: GlucoseUnit
+    let room: LevelRoom
     @Binding var level: Double
     let greyed: Greyed?
 
     var body: some View {
         NumberSection(
-            title: title, spec: AlertLimits.threshold(kind), unit: unit, unitName: unitName,
+            title: title, spec: AlertLimits.threshold(kind), unit: unit, room: room, unitName: unitName,
             shown: { Words.levelValue(kind, $0, unit) }, level: $level, greyed: greyed)
     }
 
