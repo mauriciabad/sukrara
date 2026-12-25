@@ -93,7 +93,10 @@ interface RelayTransport {
 
     fun close(id: String)
 
-    /** Sends to every relay now and again after reconnects for an hour (or until replaced by a newer version). */
+    /**
+     * Sends to every relay now and again after reconnects: for an hour, and until a relay has it when it isn't a live reading or an
+     * alert (or until a newer version replaces it, or it expires).
+     */
     fun publish(event: SignedEvent)
 
     /** The events of [which] that wait for a relay go: nothing of them is sent any more. */

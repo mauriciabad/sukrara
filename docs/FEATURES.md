@@ -6720,7 +6720,10 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   version again on start, a new epoch and weekly. Nothing is sent until the settings layer provides them.
 - **Relays**: `wss://nos.lol`, `wss://relay.primal.net`, `wss://nostr.mom`, `wss://relay.snort.social`; reconnect
   2 s doubling to 5 min (random 50–100 %), at once when the network comes back; per-relay status, never an error
-  thrown at the person. Roster and backup are refreshed every 6 days. A relay that sends a message over 1 MiB, or
+  thrown at the person. Roster and backup are refreshed every 6 days. **What waits for a relay** (`RelayPool.clean`): with every new
+  connection it all goes again for an hour, and after that until one relay has it or it expires, however long the phone was offline: a
+  treatment, an *Allow*, a *Remove*, an hour's chunk. Only a live reading and an alert end after the hour, for late they would pass
+  for new. A relay that sends a message over 1 MiB, or
   more messages than the phone can handle (4096 waiting), loses its socket (status *message too big* / *too many
   messages*) and is retried with the same backoff (Android; the Mac's URLSession caps messages at 1 MiB). On both
   apps an event a relay sends for a subscription that isn't open, or that doesn't match it, is dropped unread; a relay

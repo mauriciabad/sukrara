@@ -54,7 +54,7 @@ data class Backoff(val baseSeconds: Double = 2.0, val capSeconds: Double = 300.0
 /**
  * The relay connection (mirrors the Mac `RelayPool`): one WebSocket per relay, reconnect with [Backoff] (a suspended
  * delay, never a busy loop), subscriptions and an outbox re-sent after every reconnect (gift wraps must reach relays
- * that were down; a newer live / addressable event replaces the older one), NIP-42 AUTH as [authKey] when a relay
+ * that were down; a newer live / addressable event replaces the older one; how long: [clean]), NIP-42 AUTH as [authKey] when a relay
  * closes a REQ or answers an EVENT with `auth-required` (PROTOCOL-v2 "Relay answers"). All state lives on one serial
  * dispatcher. Events are not deduped here, but an event for a subscription that isn't open or doesn't match its filter
  * is dropped before anyone verifies it, and a relay sending more than [EVENT_BURST] events at once or
@@ -105,7 +105,15 @@ class RelayPool(
 
     private val connections = mutableMapOf<String, Connection>()
     private val subscriptions = linkedMapOf<String, List<RelayFilter>>()
-    private val outbox = linkedMapOf<String, Pair<SignedEvent, Long>>()
+    private val outbox = linkedMapOf<String, Waiting>()
+
+    /** An event published [at] (epoch s), sent again with every connection until [clean] lets it go. */
+    private class Waiting(val event: SignedEvent, val at: Long) {
+        val ends = event.expiration
+
+        /** A relay keeps it ([RelayOk.kept]). */
+        var taken = false
+    }
 
     private val _inbound = MutableSharedFlow<RelayInbound>(extraBufferCapacity = INBOUND_BUFFER)
     override val inbound: SharedFlow<RelayInbound> = _inbound.asSharedFlow()
@@ -202,10 +210,10 @@ class RelayPool(
     override fun publish(event: SignedEvent) {
         scope.launch {
             val now = nowSeconds()
-            outbox.entries.removeAll { now - it.value.second > OUTBOX_SECONDS }
+            clean(now)
             val key = outboxKey(event)
             outbox.remove(key)
-            outbox[key] = event to now
+            outbox[key] = Waiting(event, now)
             revive()
             connections.values.forEach { if (it.open && it.askedAt == 0L) it.askedAt = now }
             broadcast(eventMessage(event))
@@ -213,8 +221,18 @@ class RelayPool(
     }
 
     override fun forget(which: (SignedEvent) -> Boolean) {
-        scope.launch { outbox.values.removeAll { (event, _) -> which(event) } }
+        scope.launch { outbox.values.removeAll { which(it.event) } }
     }
+
+    /**
+     * What isn't sent any more: after [OUTBOX_SECONDS] what a relay has, and a live reading or an alert, which must never come late
+     * as if it were of now; and whatever has expired. All else waits for a relay however long the phone is offline: a dose, an
+     * *Allow*, the new key after a *Remove*. Nothing else would send them again before the next start.
+     */
+    private fun clean(now: Long) =
+        outbox.values.removeAll {
+            it.ends?.let { ends -> ends <= now } == true || (now - it.at > OUTBOX_SECONDS && (it.taken || it.event.kind in OF_NOW))
+        }
 
     override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult {
         val id = "q-" + UUID.randomUUID().toString().take(8)
@@ -390,6 +408,7 @@ class RelayPool(
                     if (ok.accepted) resend(socket)
                     return true
                 }
+                if (ok.kept) outbox.values.find { it.event.id == ok.eventId }?.taken = true
                 // NIP-42 on a write: AUTH (once per connection), then the outbox goes again on this socket
                 if (ok.authRequired && authKey() != null) {
                     connection.authPending = true
@@ -423,8 +442,9 @@ class RelayPool(
     }
 
     private fun resend(socket: RelaySocket) {
+        clean(nowSeconds())
         subscriptions.forEach { (id, filters) -> socket.send(req(id, filters)) }
-        outbox.values.forEach { (ev, _) -> socket.send(eventMessage(ev)) }
+        outbox.values.forEach { socket.send(eventMessage(it.event)) }
     }
 
     /** To every open socket; one that fails is closed, and its next connection gets everything ([resend]). */
@@ -451,6 +471,9 @@ class RelayPool(
     internal companion object {
         private const val KIND_AUTH = 22242
         private const val OUTBOX_SECONDS = 3600L
+
+        /** What is only worth something at once ([clean]). */
+        private val OF_NOW = setOf(Wire.KIND_LIVE, Wire.KIND_ALERT)
         private const val INBOUND_BUFFER = 1024
 
         /** A connection whose handling failed (not its relay: that is [backoff]'s) starts over after this, then slower. */
