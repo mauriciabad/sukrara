@@ -43,7 +43,7 @@ def run():
     before = pull('before'); f1 = kept('before', before)
     n1 = [rows(before, 'sukrara.db', 'select count(*) from ' + t)[0][0] for t in ('readings', 'treatments')]
     mute = open(f1['de files/state/alert_state.json']).read() if 'de files/state/alert_state.json' in f1 else ''
-    until = re.search(r'"mute[^{}]*\{[^{}]*high[^{}]*\}|"high"[^}]*', mute)
+    until = re.search(r'"high":\{"until":\d+', mute)
     say('   before: %d files, %d readings, %d treatments; mute: %s' % (len(f1), *n1, until and until[0][:200]))
     lib.check('the old version really has it all', n1[0] > 1400 and n1[1] >= 30 and until and any('pump.db' in k for k in f1), (n1, mute[:300]))
 
@@ -90,7 +90,7 @@ def run():
     start = LOG.wait(r'Sukrara\.monitor.*start \(', down + 5, 120)
     check('monitoring starts before the unlock', start and 'LockedBoot' in start[1], start and start[1][-120:])
     s = '\n'.join(bench('LOCKED', 'LOCKED end')); check('before the unlock: the level 82 and the sensor\'s secret can be read', 'unlocked=false low=82.0' in s and 'sensor=' + PASSWORD in s, s)
-    seen, ring, end = {}, None, clk() + 900
+    seen, ring, end, shots = {}, None, clk() + 900, 0
     while clk() < end:
         for c, ti, tx in records():
             v = re.search(r'\b(\d{2,3})\b', ti + ' ' + tx)
@@ -98,6 +98,7 @@ def run():
         r = LOG.since(r'RingtonePlayer.*play|own ring \d+: heard', down + 5)
         if r and not ring: ring = r[0]; say('   ring: ' + ring[1][-150:]); picture('ring-locked')
         if ring and clk() > ring[0] + 9: break
+        if not ring and shots < 3 and clk() > start[0] + 70 * (shots + 1): shots += 1; sh('input keyevent 224'); time.sleep(1); picture('locked-%d' % shots)
         time.sleep(4)
     say('   notifications before the unlock: ' + ' | '.join('%s %s %s, %s' % (clock(t), *k) for k, t in seen.items()))
     af, now = flinger(), records()

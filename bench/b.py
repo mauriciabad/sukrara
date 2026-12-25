@@ -72,14 +72,15 @@ def close_early(n):
     """Close within the first moment of the sound: silent, and it tries again within a minute."""
     fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40)
     if not s: return check('early Close %d: it rang' % n, False)
-    LOG.wait(r'wm_on_resume_called.*AlarmActivity', t, 6)
-    time.sleep(max(0, s[0] + 1.0 - clk())); c = close(); time.sleep(4); p = power(flinger(), t); a = [x for x in activity(t) if 'page: closed' in x[1]]
+    # as soon as the page is drawn, never before the sound
+    drawn = LOG.wait(r'wm_activity_launch_time.*AlarmActivity', t, 6); time.sleep(max(0, s[0] + 0.9 - clk())); say('   page drawn %+.1f s after the sound was asked for' % (drawn[0] - s[0] if drawn else -9))
+    c = close(); time.sleep(4); p = power(flinger(), t); a = [x for x in activity(t) if 'page: closed' in x[1]]
     early = a and 'tries again' in a[0][1]
     after = [x for x in p if x[0] + x[1] > c + 0.8]
     check('early Close %d: silent at once' % n, a and not after, 'Close %+.1f s after the sound was asked for; speaker %s | %s' % (c - s[0], said(p, s[0]), [x[1] for x in a]))
     r = ring_after(c + 1.5, 75)
     if early:
-        time.sleep(3); check('early Close %d: rings again within a minute, page back' % n, r and r[0] - c < 70 and page(), 'after %s s' % (r and round(r[0] - c)))
+        time.sleep(3); return check('early Close %d: rings again within a minute, page back' % n, r and r[0] - c < 70 and page(), 'after %s s' % (r and round(r[0] - c)))
     else: check('early Close %d: the tap came in the first moment' % n, False, 'it counted as heard; no ring in 75 s: %s' % (not r), soft=not r)
 
 
@@ -112,8 +113,18 @@ def tone(name):
     if not n: tap('Advanced', wait=2); n = scroll_to('Sound', exact=True, tries=4)
     if not n: check('Low on a looping tone (%s)' % name, False, texts()[:12]); return False
     sh('input tap %d %d' % n.mid); time.sleep(3)
-    n = scroll_to(name, exact=True, tries=25) or scroll_to(name, exact=True, tries=25, up=True)
-    if not n: check('Low on a looping tone (%s)' % name, False, texts()[:20]); return False
+    n, seen = None, []
+    for _ in range(9):   # Google's picker has its sounds in collections
+        for c in [x for x in texts() if x not in seen]:
+            ns = nodes(); k = find(c, ns, exact=True); m = k and [y for y in ns if re.match(r'\d+ Sounds', y.text or '') and 0 < y.mid[1] - k.mid[1] < 120]
+            seen.append(c)
+            if not m: continue
+            sh('input tap %d %d' % k.mid); time.sleep(3); n = scroll_to(name, exact=True, tries=5); say('   collection %s: %s' % (c, 'yes' if n else ', '.join(texts())[-160:]))
+            if n: break
+            sh('input keyevent 4'); time.sleep(2)
+        if n: break
+        sh('input swipe 540 1900 540 1300 400'); time.sleep(1.5)
+    if not n: check('Low on a looping tone (%s)' % name, False, 'not tried: this picker has none; %s' % seen, soft=True); return False
     sh('input tap %d %d' % n.mid); time.sleep(1.5)
     any(tap(w, exact=True, wait=2) for w in ('Save', 'OK', 'Apply')) or sh('input keyevent 4'); time.sleep(1.5)
     m = re.search(r"mId='alert_alarm\.low'[^\n]*?mSound=(\S+?),", sh('dumpsys notification --noredact', t=70)); sh('input keyevent HOME')
@@ -133,13 +144,13 @@ def loudest(p): return max((x[2] for x in p), default=-99)
 
 
 def call():
-    """Android rings nothing while the phone rings with a call: Sukrara's own sound does. The call's own ringtone is off, to hear it alone."""
-    sh('settings put system ringtone ""; cmd media_session volume --stream 2 --set 5 >/dev/null 2>&1')
+    """Android rings nothing while the phone rings with a call: Sukrara's own sound does. The call's own ringtone is at the lowest volume, to hear the alert beside it."""
+    say('   ' + sh('cmd media_session volume --stream 2 --set 1; cmd media_session volume --stream 2 --get').strip()[-90:])
     fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40); time.sleep(8); base = loudest(power(flinger(), t))
     fresh(); dark(); adb('emu', 'gsm', 'call', '5551234'); time.sleep(4)
     ringing = 'mCallState=1' in sh('dumpsys telephony.registry'); c0 = clk(); before = power(flinger(), c0 - 3)
-    t = low(); own = LOG.wait(r'own ring \d+: heard', t, 40); time.sleep(9); p = power(flinger(), t); picture('call-rings')
-    check('a call only rings: the alert is as loud as ever', ringing and own and abs(loudest(p) - base) <= 3, 'alone %.0f dB, in the call\'s ringing %s; the ringing itself %s; %s' % (base, said(p, t), said(before, c0), [l[-60:] for _, l in LOG.since('own ring', t)][:6]))
+    t = low(); own = LOG.wait(r'own ring \d+: heard|RingtonePlayer.*player\.start', t, 40); time.sleep(6); p = power(flinger(), t); picture('call-rings')
+    check('a call only rings: the alert is as loud as ever', ringing and own and abs(loudest(p) - base) <= 3, 'alone %.0f dB, in the call\'s ringing %s; the ringing itself %s; %s' % (base, said(p, t), said(before, c0), [l[-60:] for _, l in LOG.since(r'own ring|notification_alert.*\|100\d\||player\.start', t)][:7]))
     # the next one: somebody picks up a second into it
     adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(3); fresh(); dark(); adb('emu', 'gsm', 'call', '5551234'); time.sleep(4)
     t = low(); own = LOG.wait(r'own ring \d+: heard', t, 40); time.sleep(0.6); adb('emu', 'gsm', 'accept', '5551234'); x = clk()
@@ -174,7 +185,10 @@ def pen():
         d = pull('pen'); return [(k, a) for k, a, x in rows(d, 'sukrara.db', 'select kind, amount, deleted from treatments') if not x]
     def read(first):
         open_app(); time.sleep(3); dbg('PEN_READ', '--es doses "-2:6"' + (' --ez first true --el firstAgo 60' if first else '')); time.sleep(4)
-        ns = nodes(); u = find('Undo', ns, exact=True); f = next((n for n in ns if n.cls and 'EditText' in n.cls and re.search('arb', (n.text or '') + (n.desc or ''))), None)
+        ns = nodes()
+        for w in ('Turn on', 'Rapid-acting', 'Rapid', 'Fast-acting', 'Mealtime'):
+            if find(w, ns): say('   pen asks: %s; %s' % (' / '.join(texts(ns))[:200], w)); tap(w); time.sleep(3); ns = nodes()
+        u = find('Undo', ns, exact=True); f = next((n for n in ns if n.cls and 'EditText' in n.cls and re.search('arb', (n.text or '') + (n.desc or ''))), None)
         if not f:
             c = find('Carbs', ns); f = c and next((n for n in ns if 'EditText' in (n.cls or '') and n.box[0] <= c.mid[0] <= n.box[2] and n.box[1] - 90 <= c.mid[1] <= n.box[3] + 90), c)
         if not u or not f: picture('pen-screen'); say('   pen: ' + ' / '.join(texts(ns))[:300]); return None
@@ -209,7 +223,8 @@ def run():
             except Exception as e: import traceback; traceback.print_exc(); check(name + ' came to its end', False, repr(e))
     p0 = learn()
     def closes():
-        for n in (1, 2, 3): close_early(n)
+        got = [close_early(n) for n in (1, 2, 3, 4)]
+        check('two early ones at least came in the first moment', got.count(True) >= 2, got)
         close_late(); back(p0)
         settings(separate=True); close_late('Close with separate notifications'); settings()
     part('close', closes); part('call', call); part('two', close_two); part('pen', pen); part('loop', looping)

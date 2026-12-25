@@ -62,6 +62,7 @@ jobs:
       matrix:
         include:
           - { name: A, run: 'python3 bench/a.py apks/old.apk apks/new.apk' }
+          - { name: A-control, run: 'python3 bench/a.py apks/old.apk apks/old.apk' }
           - { name: A-fault, run: 'python3 bench/a.py apks/old.apk apks/fault.apk update' }
           - { name: B-close, run: 'python3 bench/b.py apks/new.apk close' }
           - { name: B-rest, run: 'python3 bench/b.py apks/new.apk two,pen,call,loop' }

@@ -55,7 +55,7 @@ class Log(threading.Thread):
                 t = ts(l)
                 if not t or t < last - 0.001: continue
                 f.write(l)
-                if not re.search(r'[Ss]ukrara|RingtonePlayer|notification_|wm_|FATAL|user_', l): continue
+                if not re.search(r'[Ss]ukrara|RingtonePlayer|notification_|wm_|FATAL|user_|viewroot_draw_event.*Alarm', l): continue
                 with self.cv: self.lines.append((t, l.rstrip())); self.cv.notify_all()
             f.flush(); time.sleep(1)
 
@@ -267,7 +267,10 @@ def rows(d, db, sql):
 
 
 # ---- what the speaker gave, by Android's own mixer (as on the bench of #372, b8.py)
-def flinger(): return sh('dumpsys -t 50 media.audio_flinger', t=70)
+def flinger():
+    af = sh('dumpsys -t 50 media.audio_flinger', t=70)
+    with open('%s/flinger-%s.txt' % (OUT, time.strftime('%H%M%S', time.gmtime(clk()))), 'w') as f: f.write(af)
+    return af
 
 
 def power(af, since, until=1e12, loud=-60.0, gap=0.7):
