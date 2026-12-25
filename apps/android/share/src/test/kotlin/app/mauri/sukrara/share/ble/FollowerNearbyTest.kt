@@ -178,7 +178,14 @@ class FollowerNearbyTest {
             val rang = inputs.flatMap { rules.handle(it, NOW) }.filterIsInstance<AlertEffect.Fire>().map { it.firing.kind }
             assertEquals(emptyList<AlertKind>(), rang)
             assertEquals(NOW, received.first().maxOf { it.t.epochSecond })
-            assertTrue("the hours too", received.flatten().map { Wire.hourOf(it.t.epochSecond) }.toSet().size >= 25)
+            assertTrue(
+                "the hours too",
+                received
+                    .flatten()
+                    .map { Wire.hourOf(it.t.epochSecond) }
+                    .toSet()
+                    .size >= 25,
+            )
         }
 
     @Test fun anotherWearersPhoneIsLeftAndStatusFollowsTheLink() =

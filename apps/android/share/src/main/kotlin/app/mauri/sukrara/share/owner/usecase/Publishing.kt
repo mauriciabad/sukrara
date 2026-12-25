@@ -23,7 +23,8 @@ import java.util.TreeSet
  * value is corrected under its time; hour chunks for
  * every hour that changed — earlier hours at once, the current hour at most every [chunkEvery] (the upload interval,
  * [CHUNK_EVERY] by default) — with `created_at`
- * strictly increasing per hour, and the later the newer the hour ([flush]). Keeps the last [BACKFILL_HOURS] in memory (what a new follower or a rotation gets).
+ * strictly increasing per hour, and the later the newer the hour ([flush]). Keeps the last [BACKFILL_HOURS] in memory (what
+ * a new follower or a rotation gets).
  * An **imported** reading newer than the source's own last one waits ([held]): on a follower's device it would end or put
  * off *No data* while the source is silent (contracts/alerts/SPEC.md §1 "Imported readings", #324).
  * The wearer's sensor (PROTOCOL-v2 "Sensor life") rides on every live event; a **reading-less live event** carries it

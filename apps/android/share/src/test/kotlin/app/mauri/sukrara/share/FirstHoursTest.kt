@@ -62,7 +62,7 @@ import org.junit.Test
 import java.io.File
 import java.time.Instant
 
-/** A follower's own rules, given what its hub gives them: the start of its source, then the newest reading of all. [rang]: every alert, in order. */
+/** A follower's own rules, given what its hub gives them: its source's start, then the newest reading of all. [rang]: the alerts, in order. */
 private class Rules(private val now: Long) {
     val rang = mutableListOf<AlertKind>()
     val got = mutableListOf<Reading>()
