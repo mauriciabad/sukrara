@@ -183,7 +183,7 @@ struct HandOverTests {
         }
         await it.world.tell(.treatments(LogFacts(entries: gone)))
         #expect(it.engine.lines == ["gone my site 3.0", "gone my site 20.0"])
-        #expect(it.world.seen.log.entries.allSatisfy(\.del))
+        #expect(it.world.seen.log.entries.filter { !$0.del }.isEmpty)
         #expect(await it.engine.log.changed(in: "my site", since: .distantPast).map(\.author) == [nil, nil])
     }
 
