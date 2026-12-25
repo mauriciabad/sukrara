@@ -28,12 +28,13 @@ final class Live {
             // relay of this computer
             logic = LiveLogic(
                 desk: desk, files: files, notifier: SilentNotifier(), outside: nil,
-                shares: places.madeUpRelay.flatMap { Self.sharing(files, places.secrets, over: $0) },
+                shares: Self.sharing(files, places.secrets, isMadeUp: true, relay: places.madeUpRelay),
                 hold: { ThisApp.time.take($0) })
             model = AppModel(logic: logic, phone: ThisPhone())
         } else {
             logic = Self.ringing(
-                desk: desk, files: files, outside: OutsideTheApp.shared, shares: Self.sharing(files, places.secrets))
+                desk: desk, files: files, outside: OutsideTheApp.shared,
+                shares: Self.sharing(files, places.secrets, isMadeUp: false))
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
         }
@@ -61,22 +62,20 @@ final class Live {
         return logic
     }
 
-    /// Who sends one's own glucose to followers: Android's engine, over the real relays, or only over `madeUp` when the glucose is
-    /// made up. nil = this build has no Kotlin (docs/DEVELOPMENT.md): the row stays greyed.
+    /// Who sends one's own glucose to followers: Android's engine, over the relays that `SharingRelays` allows. nil = nobody: the row
+    /// stays greyed, as in a build without Kotlin (docs/DEVELOPMENT.md).
     private static func sharing(
-        _ files: LiveFiles, _ secrets: any SecretStoring, over madeUp: URL? = nil
+        _ files: LiveFiles, _ secrets: any SecretStoring, isMadeUp: Bool, relay: URL? = nil
     ) -> (engine: LiveShare.Engine, secrets: any SecretStoring)? {
         #if canImport(SukraraKotlin)
-            #if targetEnvironment(simulator)
-                // whatever gives glucose on a simulator is made up, also by the real app's own way: no real relay, ever
-                guard let madeUp = madeUp ?? simulatedRelay else { return nil }
-            #endif
+            let relays = SharingRelays.of(
+                isMadeUp: isMadeUp, relay: relay, isSimulator: isSimulator, port: relayOfThisComputer)
+            guard relays != .none else { return nil }
             let line = Logger(subsystem: SukraraIDs.appBundleID, category: "sharing")
             return (
                 { log, telling in
                     KotlinSharing(
-                        log: log, secrets: secrets, handled: files.sharingHandled,
-                        testRelays: madeUp.map { [$0.absoluteString] },
+                        log: log, secrets: secrets, handled: files.sharingHandled, testRelays: relays.instead,
                         failed: { line.error("survived \($0, privacy: .public)") }, telling: telling)
                 }, secrets
             )
@@ -85,17 +84,22 @@ final class Live {
         #endif
     }
 
-    #if targetEnvironment(simulator)
-        /// `-relay 7447`, in a debug build: tools/relay on this computer.
-        private static var simulatedRelay: URL? {
-            #if DEBUG
-                let port = UserDefaults.standard.string(forKey: "relay")  // settings-ok: said at the start, never kept
-                return port.flatMap(Int.init).flatMap { URL(string: "ws://127.0.0.1:\($0)") }
-            #else
-                return nil
-            #endif
-        }
-    #endif
+    private static var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+            true
+        #else
+            false
+        #endif
+    }
+
+    /// `-relay 7447`, in a debug build on a simulator: tools/relay on this computer.
+    private static var relayOfThisComputer: String? {
+        #if DEBUG && targetEnvironment(simulator)
+            UserDefaults.standard.string(forKey: "relay")  // settings-ok: said at the start, never kept
+        #else
+            nil
+        #endif
+    }
 
     /// The alerts' answers reach the rules, and *Treatment* on one of them opens the form.
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
@@ -114,9 +118,9 @@ final class Live {
         static func example(every seconds: Double) -> AppModel {
             let home = URL.temporaryDirectory.appending(path: "example", directoryHint: .isDirectory)
             let files = LiveFiles(paths: SukraraPaths(home: home))
-            var shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?
+            let shares = sharing(
+                files, KeychainStore(service: "\(SukraraIDs.keychainService).example"), isMadeUp: true)
             #if targetEnvironment(simulator)
-                shares = sharing(files, KeychainStore(service: "\(SukraraIDs.keychainService).example"))
                 // `-rings 1`: to try the alerts themselves, never on a person's iPhone
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(

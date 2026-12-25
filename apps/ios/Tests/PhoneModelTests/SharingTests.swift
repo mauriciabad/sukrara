@@ -19,6 +19,25 @@ struct SharingTests {
         scene.facts(isYours: isYours, now: now)
     }
 
+    // MARK: Where it may go out
+
+    /// What is made up, and whatever a simulator reads, never reaches a real relay: only one of this computer, or none.
+    @Test func nothingMadeUpReachesARealRelay() {
+        let here = URL(string: "ws://127.0.0.1:7447")!
+        #expect(SharingRelays.of(isMadeUp: false, relay: nil, isSimulator: false, port: nil) == .real)
+        for (isMadeUp, isSimulator) in [(true, false), (false, true), (true, true)] {
+            func of(_ relay: URL?, _ port: String?) -> SharingRelays {
+                .of(isMadeUp: isMadeUp, relay: relay, isSimulator: isSimulator, port: port)
+            }
+            #expect(of(nil, nil) == .none)
+            #expect(of(nil, "7447") == .only(here))
+            #expect(of(here, nil) == .only(here))
+            for no in ["", "wss://relay.example", "70000", "7447.relay.example"] { #expect(of(nil, no) == .none) }
+        }
+        #expect(SharingRelays.real.instead == nil && SharingRelays.none.instead == [])
+        #expect(SharingRelays.only(here).instead == ["ws://127.0.0.1:7447"])
+    }
+
     // MARK: Which page, and what stops a change
 
     @Test func everyStateHasItsPage() {
