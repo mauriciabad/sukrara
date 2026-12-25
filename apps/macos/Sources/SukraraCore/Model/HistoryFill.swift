@@ -140,10 +140,11 @@ public enum HistoryFill {
     }
 
     /// `m` with a read-back of everything got back to `t` (rounded up to the second: the second holding it is read
-    /// again).
+    /// again). Further back than before, the failures on the way are forgotten: they weren't in a row.
     public static func reached(_ m: FillMemory, _ t: Date) -> FillMemory {
         var out = m
         out.wholeTo = ceil(t.timeIntervalSince1970)
+        if out.wholeTo < m.wholeTo { out.failures = 0 }
         return out
     }
 

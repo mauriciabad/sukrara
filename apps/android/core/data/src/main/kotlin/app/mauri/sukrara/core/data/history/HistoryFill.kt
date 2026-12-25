@@ -173,11 +173,17 @@ object HistoryFill {
                 memory.wholeTo.takeIf { it > 0 } ?: (now - LIVE).epochSecond,
         )
 
-    /** [memory] with a read-back of everything got back to [t] (rounded up: the second holding it is read again). */
+    /**
+     * [memory] with a read-back of everything got back to [t] (rounded up: the second holding it is read again). Further back than
+     * before, the failures on the way are forgotten: they weren't in a row.
+     */
     fun reached(
         memory: FillMemory,
         t: Instant,
-    ): FillMemory = memory.copy(wholeTo = Math.floorDiv(t.toEpochMilli() + 999, 1000L))
+    ): FillMemory {
+        val to = Math.floorDiv(t.toEpochMilli() + 999, 1000L)
+        return memory.copy(wholeTo = to, failures = if (to < memory.wholeTo) 0 else memory.failures)
+    }
 
     /** [memory] after a read-back of everything reached the source's first reading. */
     fun wholeDone(memory: FillMemory): FillMemory = memory.copy(whole = true, wholeTo = 0, failures = 0)

@@ -307,6 +307,8 @@ class IntegrationsModule(
     pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> = emptyFlow(),
     /** false = a change of whose glucose isn't finished: the stores still hold the person's before (#402). */
     settled: Flow<Boolean> = flowOf(true),
+    /** false = the phone's storage refuses what comes now (full, failing). */
+    stores: suspend () -> Boolean = { true },
 ) {
     /** Your glucose read first-hand here: what uploads and outputs may send (docs/44 keying). */
     val wearer: Flow<Boolean> = role.map { it?.owner == true }
@@ -380,6 +382,7 @@ class IntegrationsModule(
             lowLimit = lowLimit,
             movePump = movePump,
             settled = { settled.first() },
+            stores = stores,
         )
 
     /** The LibreLinkUp source's account (apart from THE LibreView account) and *Connect*. */

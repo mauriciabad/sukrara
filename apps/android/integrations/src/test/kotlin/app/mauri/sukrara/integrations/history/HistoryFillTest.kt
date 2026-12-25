@@ -187,6 +187,12 @@ class HistoryFillTest {
         assertEquals(1_700_000_000L, HistoryFill.reached(FillMemory("s"), Instant.ofEpochMilli(1_700_000_000_000)).wholeTo)
         val done = HistoryFill.wholeDone(m.copy(failures = 2))
         assertEquals(FillMemory("s", whole = true), done)
+        // its failures are forgotten once it got further, never by a start where it was
+        val failed = m.copy(failures = 2)
+        val at = Instant.ofEpochSecond(m.wholeTo)
+        assertEquals(2, HistoryFill.reached(failed, at).failures)
+        assertEquals(0, HistoryFill.reached(failed, at.minusSeconds(60)).failures)
+        assertEquals(2, HistoryFill.reached(failed.copy(wholeTo = 0), at).failures)
     }
 
     @Test
