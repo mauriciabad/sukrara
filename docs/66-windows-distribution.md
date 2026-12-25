@@ -267,24 +267,34 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   settings and sign-ins come along, and this one starts with Windows if that one did. No: the other one's window opens.
 - **Opened for the first time where the other was used**, it asks *Bring your history along?*
 - What comes is a copy, whole or not at all. It takes the place of what this version had from before: what was used last is what a person expects.
-- **Both start with Windows**: the one used last watches, whichever Windows started first. Nobody is asked, and no window opens.
+- **Both start with Windows**: the one used last watches, whichever Windows started first. Nobody is asked, no window opens, and nothing comes over: what it has is the newer.
 - Settings › General says that the other is installed too, with *Installed apps…*.
 
 ### With the first installed package, before anything else
 
-A PC with Windows' developer mode on; made-up data; two builds, 1.1.0.0 and a higher one. `Add-AppxPackage -ForceApplicationShutdown` closes a running app as the Store does.
+A PC with Windows' developer mode on, the package registered from a folder (`Add-AppxPackage -Register`, unsigned), several builds one version up each, one of them without `UpdateWhileInUse`.
+`-ForceApplicationShutdown` closes a running app as the Store does; that the Store does nothing else is **not confirmed**. In this order: each decides whether the next is worth trying.
 
-1. **A notice scheduled before an update is still there after it, and shows.** If not, the notice needs another way (a background task of the package that Windows starts
-   after an update, [`ServicingComplete`](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.background.systemtriggertype), or at a time), and the Store's version waits.
-2. An update while it runs: refused, Sukrara goes on (event 638, *Force update deferred by package: true*). With the widgets' program alone: refused too; after its window
-   was closed: not. The same without `defer`: what it hears, how long it takes, whether it is opened again.
-3. A notification with its picture, its sound, *Mute* with a length, the ×, a click with Sukrara closed; scheduled ones with Sukrara ended; in *Do not disturb*, very low.
-4. Start with Windows on and off, turned off in the Task Manager and on again. (No restart of that PC: its list says it.)
-5. The logic starts from the package's folder, writes, and ends with the app, by quit and by force. A crash: open again, still the package's.
-6. Both versions: the questions, the copy, the sign-ins after it; `sukrara:` with both installed.
-7. The camera, Bluetooth, MiniMed's sign-in page, the taskbar button's list.
-8. The widgets: does the resting card arrive after `Deactivate`, and is it the one that shows when the board opens? Does the board say `Activate` right after one is added?
-   End `Sukrara.Widget.exe` with the board open: what stays, for how long? And after its window was closed for an update, does the board start it again? (QA.md Q39 has the rest.)
+**A build of its own for it, where somebody uses Sukrara on that PC.** Nothing moves a release's names: the package would find that person's history and ask to bring it along, take their
+Sukrara's place, or show a made-up glucose beside theirs. So the trial's build has a package name, a data folder, a notification name, a `Run` value and a link scheme of its own, and theirs stays
+open the whole time. It puts no glucose on the taskbar, where theirs is; everything it shows says that it is made up; and it is silent in itself (muting the PC would mute their alarms too).
+Its logic is a test build, which asks only servers of that PC. The rest is the Store's: the manifest, the programs, the code.
+
+| | What | How it is seen | Wanted |
+|---|---|---|---|
+| a | **A scheduled notification outlives an update** | Silent ones scheduled under the package's name before two updates, and one after them as the control; Windows' list of those that wait after each, and of those that came. No Sukrara, nothing on the screen | All come. If only the control does, the notice needs another way (a background task of the package that Windows starts after an update, [`ServicingComplete`](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.background.systemtriggertype), or at a time), and **the Store's version waits** |
+| b | **Start with Windows after an update** | `StartupTask.State` asked from inside the package, and Windows' own key, before and after two updates; the same after the person's *off* on Windows' page | On stays on, the person's *off* stays off |
+| c | **`UpdateWhileInUse` = `defer` holds with Sukrara running** | An update, a forced one of each kind, with Sukrara watching: the same process, the same version, event 638 of `AppXDeploymentServer/Operational` with its last value true. Then with the widgets' program alone, and after its window was closed. Then a version without `defer`: what Sukrara hears, whether the notice is left, whether and when Windows opens it again, and that the notice goes once it watches | Refused as long as one of its programs runs. Without `defer`: the notice, always |
+| d | **Notifications** | A very low with its picture, *Mute* with a length, the ×, a click with Sukrara closed, *It may have stopped* with Sukrara ended, the update that matters, a crash (open again, still the package's). **By day, with somebody there:** sounds, *Do not disturb*, a real click, the question of (e) as the message box it is | As the website's version |
+| e | **From one version to the other and back** | Two made-up histories, never a real one; who runs a logic, looked at five times a second from outside; every row, setting and sign-in compared; the answer *No*; both started as at a sign-in; ended by force | Nothing lost, never two that watch, never none for longer than a start takes |
+| f | **The widgets on the real board** | Added from the board's own list; how fast the glucose replaces *Getting your glucose…*; a new reading with the board open; `Sukrara.Widget.exe` ended with the board open: what stays, for how long; the board closed and opened: which card shows first | The resting card has no number. (QA.md Q39 has the rest) |
+
+**Known of b without a restart** (this PC, Windows 11 26300, 2026-12-25): Windows keeps the state in `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<family>\<task>`,
+under the package's family, which has no version in it. WhatsApp and Spotify, which this PC's deployment log shows updated in December, are on there (`State` 2). No page of Microsoft's says so. **Only a real restart shows** that
+Windows then starts the updated one: event 201 of `AppModel-Runtime/Admin` names the version it started.
+
+Then, by hand: the logic ends with the app by *Quit* and by force; `sukrara:` with both installed; the camera, Bluetooth, MiniMed's sign-in page, the taskbar button's list; Narrator on a widget and a click on
+one; whether the board starts the widgets' program again after its window was closed for an update.
 
 Only the Store itself shows the rest: that it finds the update, its version, and *Update* after *Close and update*. So the first submission goes to a
 [private audience](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options), and a second one updates it.
