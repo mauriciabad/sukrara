@@ -411,7 +411,10 @@ class DexcomAccountTest {
                 p.sees("that it has to be signed in to") { it.state == "signedOut" && it.account == null }
                 p.noDataCounts(true)
                 assertNull(p.signIn("made-up"))
-                p.account().waits?.let { assertNull(p.pick(it.id, same = true)) }
+                // the other one's history may be opening still, behind `ready`: then the window asks anew
+                p.account().waits?.let { w ->
+                    assertTrue("still changing", within(20) { p.pick(w.id, same = true).also { assertTrue("$it", it == null || it == "changed") } == null })
+                }
                 p.sees("it live") { it.state == "live" }
                 assertEquals(id, p.account().reads)
             }
