@@ -226,9 +226,15 @@ data class AlertUiState(
     /**
      * What this phone's watches say on the wrist (contracts/alerts/SPEC.md §1 "On the wrist", #248): the [firingKinds]
      * whose own notification is up on this phone (posted, or its stand-in; not swiped or tapped away, #195) and rang
-     * while the phone was locked, with no unlock since (an unlock = the person saw it). The runtime decides it.
+     * while the phone was locked, with no unlock since (an unlock = the person saw it), also while nobody has heard it on
+     * the phone. The runtime decides it.
      */
     val wristKinds: Set<String> = emptySet(),
+    /**
+     * How often each of the [wristKinds] has rung again because nobody had heard it on the phone (none: never): one more, and
+     * the watch says it anew, as it does an alert that comes (#377).
+     */
+    val wristAgain: Map<String, Int> = emptyMap(),
     val status: CardStatus = CardStatus.None,
     val treatmentQuiet: TreatmentQuiet = TreatmentQuiet(),
     val mutedUntil: Instant? = null,

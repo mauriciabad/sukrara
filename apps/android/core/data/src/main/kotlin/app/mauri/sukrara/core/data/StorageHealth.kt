@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
-import android.database.sqlite.SQLiteFullException
+import androidx.sqlite.SQLiteException
 import app.mauri.sukrara.core.model.StorageTrouble
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +31,7 @@ class StorageHealth(
         store: String,
         error: Throwable,
     ) {
-        val full = error is SQLiteFullException || hasNoSpace(error) || runCatching { free() < LOW }.getOrDefault(false)
+        val full = isFull(error) || hasNoSpace(error) || runCatching { free() < LOW }.getOrDefault(false)
         failing.update { it + (store to if (full) StorageTrouble.Full else StorageTrouble.Failing) }
     }
 
@@ -44,6 +44,11 @@ class StorageHealth(
         /** The free space around [dir], which may not exist yet. */
         fun freeAt(dir: () -> File): () -> Long =
             { generateSequence(dir()) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace ?: Long.MAX_VALUE }
+
+        /** SQLITE_FULL (13): Android's own exception for it, or the bundled SQLite's code in the message (a desktop). */
+        private fun isFull(error: Throwable): Boolean =
+            error is SQLiteException &&
+                (error.javaClass.simpleName == "SQLiteFullException" || error.message?.startsWith("Error code: 13,") == true)
 
         private fun hasNoSpace(error: Throwable): Boolean =
             generateSequence(error) { it.cause?.takeIf { c -> c !== it } }

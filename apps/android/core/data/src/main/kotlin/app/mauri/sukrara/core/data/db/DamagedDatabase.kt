@@ -35,6 +35,8 @@ class DamagedDatabase<T : RoomDatabase>(
     private val corruption: CorruptionLog,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    /** Copies what a damaged file still holds ([app.mauri.sukrara.core.data.StoragePlace.salvage]). */
+    private val salvage: suspend (File, RoomDatabase, List<String>, () -> Set<String>?) -> Int,
     /** Rows are back: how many (the log, who shows stored days). */
     private val broughtBack: (Int) -> Unit,
 ) {
@@ -56,13 +58,13 @@ class DamagedDatabase<T : RoomDatabase>(
      * For one opened database ([LiveDatabase]'s build): its file is set aside once, however many of its readers run into
      * the same damage. By the second one a new database has the name already.
      */
-    fun opener(): QuarantiningOpenHelperFactory {
+    fun opener(): (File) -> Boolean {
         var done = false
-        return QuarantiningOpenHelperFactory({ db ->
+        return { db ->
             synchronized(lock) {
                 done || setAside(db).also { done = true }
             }
-        })
+        }
     }
 
     /** Moves the damaged [db] aside (which needs no space); false when it can't be moved. */
@@ -106,6 +108,9 @@ class DamagedDatabase<T : RoomDatabase>(
             }
         }
 
+    /** Another history has the database's name from here on: nothing more of this one's copies comes back until it is open again ([goOn]). */
+    fun leave() = synchronized(lock) { owed = emptyMap() }
+
     /** With [lock]: brings back what [kept] still holds until it is done (a full phone can't take the rows now). */
     private fun bringBack(kept: File) {
         if (!running.add(kept)) return
@@ -113,7 +118,7 @@ class DamagedDatabase<T : RoomDatabase>(
         scope.keep("salvage of ${file().name}") {
             // once the reader that found the damage let go of the old file
             delay(AFTER_MS)
-            val rows = DatabaseSalvage.into(kept, live.now.openHelper.writableDatabase, tables) { owed[kept] }
+            val rows = salvage(kept, live.now, tables) { owed[kept] }
             synchronized(lock) {
                 running -= kept
                 if (kept !in owed) return@keep

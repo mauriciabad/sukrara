@@ -17,6 +17,12 @@ sealed interface AlertInput {
     /** The timer ([AlertEffect.Schedule]) or any re-check. */
     data object Tick : AlertInput
 
+    /**
+     * A device whose source must be asked slept [seconds] until now (SPEC §1): given before anything else after it. A phone that
+     * reads its own sensor never gives it.
+     */
+    data class Slept(val seconds: Long) : AlertInput
+
     /** The treatment log changed (logged, edited, deleted; deleted ones already left out). */
     data class Treatments(val doses: Doses) : AlertInput
 
@@ -98,6 +104,8 @@ class AlertMachine(
     newId: () -> String = AlertEngine::randomId,
     /** The local time zone of this device: the night window is read in it (SPEC §1 "Night alerts"). */
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    /** This device's source has to be asked (SPEC §1 "A source that must be asked"): the time it was off is time slept. */
+    private val asks: Boolean = false,
 ) {
     var settings: AlertSettings = settings
         private set
@@ -199,6 +207,12 @@ class AlertMachine(
         log(logged, now)
         local.seed(seed?.notAfter(now))
         shared?.seed(seed?.notAfter(now))
+        val closed = if (asks && state != null) now - state.lastNow + movedBack else 0
+        if (closed > Asking.CLOSED_S) {
+            local.slept(closed, localSettings(now), now)
+        } else if (closed > 0 && state?.local?.asking == null) {
+            local.slept(closed, localSettings(now), now, early = 0)
+        }
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
         // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
         val again = shown.map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
@@ -265,6 +279,21 @@ class AlertMachine(
             doses = known,
         )
 
+    /**
+     * When no data rings next if nothing new comes: these rules, run ahead on a copy, so with the night, the mutes and a sleep's
+     * wait. For whoever has to ring when this process no longer can. null = not within [AHEAD_S].
+     */
+    fun noDataRingsAt(now: Long): Long? {
+        val ahead = AlertMachine(role, settings, logged, { "" }, zone)
+        var effects = ahead.start(snapshot(), null, local.sensor, now)
+        var t = now
+        while (effects.none { it is AlertEffect.Fire && !it.silent && it.firing.kind == AlertKind.NO_DATA }) {
+            t = effects.firstNotNullOfOrNull { (it as? AlertEffect.Schedule)?.at }?.takeIf { it <= now + AHEAD_S } ?: return null
+            effects = ahead.handle(AlertInput.Tick, t)
+        }
+        return t
+    }
+
     /** The treatment log is [d] at [now]. */
     private fun log(d: Doses, now: Long) {
         logged = d
@@ -317,6 +346,11 @@ class AlertMachine(
 
             AlertInput.Tick -> {
                 out += mirrorReading(local.last, now)
+            }
+
+            is AlertInput.Slept -> {
+                shared?.slept(input.seconds, settings, now)
+                local.slept(input.seconds, localSettings(now), now)
             }
 
             is AlertInput.Treatments -> {
@@ -589,4 +623,9 @@ class AlertMachine(
                 escalationDue()?.takeIf { it > now },
             ).minOrNull(),
         )
+
+    private companion object {
+        /** How far [noDataRingsAt] looks: past any night, mute with an end or wait of the rules (s). */
+        const val AHEAD_S = 3 * 86_400L
+    }
 }

@@ -399,5 +399,6 @@
     <string name="alarm_also">También: %1$s</string>
     <string name="alarm_mute">Silenciar</string>
     <string name="alarm_close">Cerrar</string>
+    <string name="alarm_close_does">parar el sonido y dejar la alerta activa</string>
     <string name="alarm_open_app">Abrir Sukrara</string>
 </resources>

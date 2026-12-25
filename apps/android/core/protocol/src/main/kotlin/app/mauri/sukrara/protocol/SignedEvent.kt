@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /**
  * A NIP-01 event as it travels over relays and Bluetooth. Engines and transports pass this, never library types. Its
@@ -34,15 +36,27 @@ data class SignedEvent(
     companion object {
         /** null for anything that isn't an event object. */
         fun parse(json: String): SignedEvent? = runCatching { WireJson.decodeFromString(serializer(), json) }.getOrNull()
+
+        /**
+         * The event that part of a message from outside ([WireReader]) is, read from the element itself, never turned into
+         * text first; null for anything that isn't an event object.
+         */
+        fun of(json: JsonElement?): SignedEvent? =
+            json?.let { WireReader.orNull { WireJson.decodeFromJsonElement(serializer(), it) } }
     }
 }
 
 /** An event before signing: what [NostrCrypto.sign] turns into a [SignedEvent]. */
 data class UnsignedEvent(val kind: Int, val content: String, val tags: List<List<String>>, val createdAt: Long)
 
-/** The JSON settings every codec uses: compact output, unknown keys ignored on input. */
+/**
+ * The JSON settings every codec uses: compact output, unknown keys ignored on input, nothing deeper than
+ * [WireReader.MAX_DEPTH] read (also what a gift wrap holds: anybody can send one).
+ */
+@OptIn(ExperimentalSerializationApi::class) // maxNestingDepth
 internal val WireJson =
     Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        maxNestingDepth = WireReader.MAX_DEPTH
     }

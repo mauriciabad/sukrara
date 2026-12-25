@@ -1,0 +1,60 @@
+# Sukrara: a computer that sleeps AND a wearer whose Dexcom app still shows the same number. PROPOSALS, never run: `same number` is of
+# branch dexcom-app-notification-ci (14b483c2a, #230), `asks` / `sleep` / `answers` of windows-logic (sleep.txt). They are for whoever
+# puts the sleep rules on top of that branch: the four places in AlertEngine where taking both sides of a conflict isn't enough. New
+# expectations need the owner's OK. Minutes by arithmetic, with the default rules (No data 20 min, one more while the number repeats,
+# a ring at 45 + 1; 2 minutes awake to ask the source).
+
+# 1. "No data is up" counts the silent notice too, not only a No data that rang: waking takes nothing away and shows nothing twice.
+scenario The silent notice is up when it goes to sleep: it stays up, and its ring comes on time
+asks
+shows
+0 readings every 5, glucose 112
+1 sensor off, same number 90
+21 => show Same number
+25 answers off, sleep 10
+46 => No glucose data
+end 50
+
+# 2. A sleep starts the wait also when the ring at 45 fell due in it: at 20 min nothing was left to fall due, the notice was up.
+scenario The ring at 45 min fell due while it slept: 2 minutes for the source first
+asks
+shows
+0 readings every 5, glucose 112
+1 sensor off, same number 90
+21 => show Same number
+25 answers off, sleep 35
+62 => No glucose data
+end 70
+
+scenario The ring at 45 min fell due while it slept, and a reading is there a minute after waking
+asks
+shows
+0 readings every 5, glucose 112
+1 sensor off, same number 90
+21 => show Same number
+25 answers off, sleep 35
+61 sensor on, glucose 110, answers on => clear no_data
+end 64
+
+# 3. The ring at 45 never comes before the wait is over.
+scenario It wakes a minute before the ring at 45 min: that waits for the source too
+asks
+shows
+0 readings every 5, glucose 112
+1 sensor off, same number 90
+21 => show Same number
+25 answers off, sleep 20
+47 => No glucose data
+end 50
+
+# 4. The 45 min count from the last reading, also where No data's 20 count from the source's word that the sensor ended (a computer's
+# own rule, sleep.txt 8): the word is no reading, so the ring is at 46 and never at 51.
+scenario The source said that the sensor ended, then nothing, and the number still shows
+asks
+shows
+0 readings every 5, glucose 112
+1 sensor ended, sensor off, same number 90
+5 sensor said, answers off
+26 => show Same number
+46 => No glucose data
+end 52

@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -190,9 +191,11 @@ class FakeAlarm : AlertAlarm {
 }
 
 /** One phone's alert runtime over in-memory stores that outlive it (a "process death" = a new [runtime()]). */
-class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L))) {
+class AlertRig(
+    val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L)),
+    val record: StateStore<AlertRecord> = InMemoryStateStore(AlertRecord()),
+) {
     val settingsRepo = InMemorySettingsRepository()
-    val record = InMemoryStateStore(AlertRecord())
 
     /** The pump in use when *Alert sources* is answered. */
     var pump = "miniMed"
@@ -219,6 +222,9 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     /** Whether the phone is locked (the runtime reads it at every ring, #248); it starts so, in a pocket. */
     var locked = true
 
+    /** Runs as the runtime asks that: a ring is decided by then, and not posted yet. */
+    var asksLocked: () -> Unit = {}
+
     /** The diagnostic log's lines. */
     val logged = mutableListOf<String>()
 
@@ -236,6 +242,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         alarmCalls: AndroidCalls = AndroidCalls.Direct,
         alarm: AlertAlarm = this.alarm,
         events: AlertEventSink = AlertEventSink { },
+        asked: SourceAsked? = null,
         ringsHold: (String, Long) -> Boolean = { _, _ -> true },
     ) = AlertRuntime(
         store,
@@ -249,7 +256,10 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         lockedBoot = { lockedBoot = it },
         elapsed = { elapsed },
         zone = { zone },
-        locked = { locked },
+        locked = {
+            asksLocked()
+            locked
+        },
         highCheckPresenter = highCheck,
         log = {
             logged += it
@@ -262,6 +272,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         ringsHold = ringsHold,
         calls = calls,
         alarmCalls = alarmCalls,
+        asked = asked,
     )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)

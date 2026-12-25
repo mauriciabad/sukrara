@@ -12,6 +12,7 @@ import app.mauri.sukrara.protocol.ble.BleFraming
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
 
@@ -102,11 +103,14 @@ class NearbyLink(
     /** A notification on TX. */
     fun received(frame: ByteArray): List<Effect> {
         val whole = reassembler.add(frame) ?: return emptyList()
+        return fromOutside("nearby message") { read(whole) }.orEmpty()
+    }
+
+    private fun read(whole: ByteArray): List<Effect> {
         val message = BleMessages.parse(whole) ?: return emptyList()
         return when (message.type) {
             "EVENT" -> {
-                val ev = (message.body as? JsonObject)?.let { SignedEvent.parse(it.toString()) }
-                listOfNotNull(ev?.let { Effect.Event(it) })
+                listOfNotNull(SignedEvent.of(message.body)?.let { Effect.Event(it) })
             }
 
             "INFO" -> {

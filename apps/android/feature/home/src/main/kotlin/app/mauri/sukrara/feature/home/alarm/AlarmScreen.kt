@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -82,8 +83,8 @@ class AlarmActions(
 
 /**
  * An alarm's page over the lock screen (#368), for somebody who just woke up: which alert, the glucose card, and the two
- * things that answer it, *Treatment* and *Mute*, as buttons too big to miss with a shaking hand. *Close* and back leave the
- * alert as it is, on the notification behind; *Open Sukrara* asks for the unlock. Nothing else: whoever holds the locked
+ * things that answer it, *Treatment* and *Mute*, as buttons too big to miss with a shaking hand. *Close* stops the sound (TalkBack says
+ * so) and leaves the alert as it is, on the notification behind; *Open Sukrara* asks for the unlock. Nothing else: whoever holds the locked
  * phone sees and does here only what its notification already offers there; with *Glucose on the lock screen* off and the
  * phone [locked], that is the alert's name and the buttons, without the card or whose it is. On a short screen (landscape) the buttons stand
  * beside the card; with large text the words and the card scroll and the buttons stay.
@@ -274,7 +275,8 @@ private fun Buttons(
             }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Small(R.string.alarm_close, actions.close)
+            // over or quiet, nothing sounds and there is no alert to leave
+            Small(R.string.alarm_close, actions.close, does = R.string.alarm_close_does.takeUnless { page.done })
             Small(R.string.alarm_open_app, actions.openApp)
         }
     }
@@ -284,8 +286,12 @@ private fun Buttons(
 private fun Small(
     label: Int,
     onClick: () -> Unit,
+    /** What a double tap does, for TalkBack, where the label alone doesn't say it. */
+    does: Int? = null,
 ) {
-    TextButton(onClick, Modifier.heightIn(min = 56.dp)) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
+    val said = does?.let { stringResource(it) }
+    val semantics = if (said == null) Modifier else Modifier.semantics { onClick(said, null) }
+    TextButton(onClick, semantics.heightIn(min = 56.dp)) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
 }
 
 @Composable

@@ -5,6 +5,8 @@ package app.mauri.sukrara.share.transport
 
 import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
+import app.mauri.sukrara.protocol.testing.OutsideMessages
+import app.mauri.sukrara.protocol.testing.OutsideMessages.onAPhonesThread
 import app.mauri.sukrara.share.OwnerFixtures.crypto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -472,6 +474,30 @@ class RelayPoolTest {
             runCurrent()
             assertEquals(listOf(ours.id), inbound.map { it.event.id })
             p.close()
+        }
+
+    /** The longest message a relay may send, all of it one inside the other: dropped, and the next one is read. */
+    @Test fun aDamagedMessageIsDroppedAndTheRelayStays() =
+        onAPhonesThread {
+            runTest {
+                val p = pool()
+                val inbound = mutableListOf<RelayInbound.Event>()
+                backgroundScope.launch { p.inbound.collect { if (it is RelayInbound.Event) inbound += it } }
+                p.start()
+                p.subscribe("own", listOf(RelayFilter(kinds = listOf(Wire.KIND_DATA), authors = listOf(identity.public.hex))))
+                runCurrent()
+                val ours = crypto.sign(identity, UnsignedEvent(Wire.KIND_DATA, "x", listOf(listOf("d", "z")), 1_000))
+                val room = RelayPool.MAX_MESSAGE_CHARS - "[\"EVENT\",\"own\",]".length
+                for (arrays in listOf(false, true)) {
+                    sockets[0].onEvent(SocketEvent.Message("[\"EVENT\",\"own\",${OutsideMessages.deep(ours, room, arrays)}]"))
+                }
+                sockets[0].onEvent(SocketEvent.Message("[\"EVENT\",\"own\",${ours.toJson()}]"))
+                runCurrent()
+                assertEquals(listOf(ours), inbound.map { it.event })
+                assertFalse(sockets[0].cancelled)
+                assertEquals(1, sockets.size)
+                p.close()
+            }
         }
 
     @Test fun aRelaySendingMoreEventsThanItsBudgetLosesItsSocket() =
