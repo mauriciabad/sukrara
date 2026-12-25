@@ -384,6 +384,10 @@
     <string name="banner_crash_text">Funciona de nuevo desde las %1$s. Un informe ayuda a arreglarlo.</string>
     <!-- the tip of Graph and metrics (#303) -->
     <string name="banner_guide_action">Ver ejemplos</string>
+    <!-- the tip after a car was connected once (#366) -->
+    <string name="banner_car_title">La glucosa en tu coche</string>
+    <string name="banner_car_text">En la portada de tu música, con Android Auto</string>
+    <string name="banner_car_action">Configurar</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>

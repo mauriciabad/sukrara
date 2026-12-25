@@ -6,6 +6,7 @@ package app.mauri.sukrara.share.follower
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
+import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.R
 
@@ -46,6 +47,7 @@ class FollowerNotifications(
                 .setContentText(body)
                 .setStyle(Notification.BigTextStyle().bigText(body))
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            it.putExtra(NavTargets.EXTRA_BY_PERSON, true)
             builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
         }
         return builder

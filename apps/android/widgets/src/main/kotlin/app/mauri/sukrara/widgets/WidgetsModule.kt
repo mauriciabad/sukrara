@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import android.widget.RemoteViews
@@ -33,10 +34,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -61,6 +65,8 @@ class WidgetsModule(
     olderHistory: Flow<List<GlucosePoint>> = flowOf(emptyList()),
     /** The pump hub's state (docs/54 G7): every widget and the lock-screen widget draw a pump card from it. */
     pump: Flow<PumpState> = flowOf(PumpState.None),
+    /** The phone is connected to Android Auto (`:car`'s `CarState`). It says nothing of which widgets are on the car's screen. */
+    private val connected: Flow<Boolean> = flowOf(false),
 ) {
     val settings = WidgetSettingsStore(store)
 
@@ -72,7 +78,10 @@ class WidgetsModule(
     /** The lock-screen widget's ids, as last read (the redraw alarm runs while one is hosted too). */
     @Volatile private var lockIds: Set<Int> = emptySet()
 
-    private val redrawAlarm = WidgetRedrawAlarm(context) { lockIds.isNotEmpty() }
+    /** In a car (#366) somebody looks at the widgets although the phone's own screen is off. */
+    private val inCar = MutableStateFlow(false)
+
+    private val redrawAlarm = WidgetRedrawAlarm(context, lockHosted = { lockIds.isNotEmpty() }, inCar = { inCar.value })
 
     val updater =
         WidgetUpdater(
@@ -83,7 +92,7 @@ class WidgetsModule(
             config = graphConfig,
             placements = settings.placements,
             stored = storedHistory,
-            freshnessTicks = freshnessTicks,
+            freshnessTicks = merge(freshnessTicks, inCar.map { }),
             screenOn = screenOn(context),
             dark = { isDark(context) },
             redraw = ::redrawPlaced,
@@ -91,6 +100,7 @@ class WidgetsModule(
             lockLook = lockLook,
             older = olderHistory,
             pump = pump,
+            car = { inCar.value },
         )
 
     /**
@@ -111,6 +121,8 @@ class WidgetsModule(
     fun start() {
         scope.launch { healGlance() }
         presence.refresh()
+        // before Android 17 a car shows no widgets
+        if (Build.VERSION.SDK_INT >= CAR_WIDGETS_SDK) scope.keep("widgets in the car") { connected.collect { inCar.value = it } }
         updater.start()
         scope.keep("widgets") { settings.placements.collect { lockIds = it.lock } }
         // the picker's generated previews (Android 15+), drawn by the renderer from a sample day

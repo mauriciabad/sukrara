@@ -261,6 +261,20 @@ with it, from 12 h or on another day; `date` after 6 days), run by `FreshnessFix
 ages from the source's cadence, the redraw steps a kept picture folds into the glucose's (`PumpCard.nextChangeAt`), and
 the shape's face and the slots at each age; `FreshnessFixtureTest.pump` and the Mac's GraphTests.
 
+## The mini graph (`mini/mini.json`)
+
+The mini graph's rules, in shares of its box whatever its size (Android `MiniGraph`, on the song's cover; the Mac's
+`Spark`, in the menu bar; Sukrara Aura's own check is `../watchface/aura`, SPEC.md §6.5). Run by `MiniGraphTest`
+(Android) and `SparklineTests` (Mac). x 0 = the oldest age shown, 1 = now; y 0 = the box's top, 1 = its bottom.
+
+`box`: the glucose its height holds (`span`, mg/dL: a slope always means the same speed), the oldest age (`maxAge`, min),
+the series' `step` and how far a reading may be from it (`tolerance`, min), and the `band` past each edge that what runs
+over is squeezed into (a share: `[4, 14]`). `axis`: `[age, x]`. `squeeze`: `[y, y squeezed, strength]`. A case: `name`;
+`age` (the newest reading's, min) and `values` (mg/dL, newest first, one every `every` min, default 5; `null` = missed);
+`low`, `high` (the person's range, default 70 and 180). `expect`: `null` = nothing is drawn, or `steps` (how many, back
+from the newest reading), `missed` (the ages of those without a reading, as far back as the oldest one), `mid` (the
+glucose at the box's middle) and `points` (`[age, mg/dL, x, y squeezed, strength]`; not every one). All ± 0.0002.
+
 ## The PoC's widgets (`widgets/poc.json`)
 
 The owner (#181): "the widget was already looking good in the PoC … ensure all widgets look almost the same in many
@@ -331,12 +345,13 @@ inside the ring, at every font scale) pin instead.
   the visible readings', the Now pill (`chart.now`) only when scrolled or zoomed, treatment labels only up to
   `treatmentLabels`, and `expect` (font-independent: `chart`, `chart.pct`, `chart.y`, `chart.window`,
   `chart.markers`) on both platforms.
-- `layout/expect.json`: the shared rules' answers, exactly the ones Android's card and glyph surfaces produce,
+- `layout/expect.json`: the shared rules' answers, exactly the ones Android's card and glyph surfaces produce (but
+  not those the song's cover alone gives: the Mac has none),
   written by `CardLayoutTest` with `-Dlayout.write=true` (review the diff: it is where Android and the Mac agree;
   without it the test fails on any answer that changed, is new or is no longer rendered); the Mac checks its own
   surfaces against it and fails on an answer that isn't there.
 - Facts: `scene`, `settings`; `unit` (the glucose unit the card writes in: `mgdl` / `mmol`); `face` (the surface shows a value: a card with one, or a glyph surface), `value`
-  (`true` / `false` for cards, `glyph`), `graph`, `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
+  (`true` / `false` for cards, `glyph`), `graph` (`true` / `false`; `bare` = one without treatments, the song's cover), `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
   `rings` (`KIND:window:RANGE:marks,…|by pump / own|last / -`), `chart` (`WxH` dp), `pctWide` (chart ≥ 240 dp), `lane2`,
   `sensorShown`, `part` and `box` (the part and box the slots were laid out in).
 

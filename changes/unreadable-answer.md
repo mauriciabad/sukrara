@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **An answer Sukrara can't read no longer looks like *no one shares* or *nothing new*.** With LibreLinkUp, Nightscout and
