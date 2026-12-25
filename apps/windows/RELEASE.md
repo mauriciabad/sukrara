@@ -67,7 +67,10 @@ every source the Mac reads, and be woken by it.
       Sukrara ended from outside: 22 min after its last reading Windows itself showed *Puede que Sukrara se haya detenido* with *Abrir Sukrara* and rang for 5 s, in
       *Do not disturb* too. Java killed three times while readings came: back after 1 s and 10 s, and at the third one sound within the second and *Sukrara ha dejado
       de monitorizar* where the value was. The PC muted, its volume at zero, Sukrara muted in the mixer: the test alert says each in words, with *Abrir ajustes de
-      sonido*. Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
+      sonido*. A PC that was off for a
+      while (#406, the logic of f5032105a): a low up, Sukrara ended without a word, opened after 16 min with no newer reading: *lectura antigua,
+      hace 16 min*, the low's notification went by itself, no sound, and Windows' own notice stood until No data's time (2026-12-25, 16:28–16:47).
+      Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
@@ -102,7 +105,10 @@ every source the Mac reads, and be woken by it.
       A crash → back in 1.4 s, a second one → 10 s; ended as the Task Manager does, it stays closed. Uninstalled: only the person's data is left. The warning
       on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*. Left: a
       good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
-- [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
+- [x] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. The owner
+      keeps a copy of it outside that Mac (their word to the iOS session, 2026-12-25). `windows-release.py key --key-file …` on that Mac, 2026-12-25 (the iOS
+      session, at 60d59abe6): "this Mac's update key is the one Sukrara for Windows has", asked with the very file the owner copied. The keychain's own wasn't asked:
+      sign with `--key-file`, or ask it once before. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
       Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
       nothing; 0.1.0 became 0.2.0 in 5 s; a 0.3.0 that ends as it opens left the way back, which brought 0.2.0 back, and that one says that 0.3.0
@@ -152,15 +158,16 @@ every source the Mac reads, and be woken by it.
 - [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
       2026-12-25: all of them, up to 013858203: `git diff origin/next windows-app -- apps/android apps/macos contracts/alerts` is empty.
-- [ ] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
-      The first half is written (2026-12-25): the release commit's own run on GitHub builds the files, the owner's Mac fetches, signs and publishes them
-      (docs/66 › A release). Left: *R* reads it, a trial of the job with the logic in it, and the merge.
+- [x] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
+      On `next` since 229e9e33b (2026-12-25; every check green in run 51782807820 but one impatient test, cured and seen green seven times in
+      51789753223), `unreleased` in apps.json until the owner's word: the release commit's own run on GitHub
+      builds the files, the owner's Mac fetches, signs and publishes them (docs/66 › A release).
 - [ ] **The release session's look** at what was tested. *R.*
       Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
       update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a
       real install here, by its link: with no `current`, an empty one, and a new version without its program, Sukrara was open again within 8 s each
       time, whole. Before `windows-app` goes on `next`, *R* wants the logic's green run and the release's trial with the logic in it (5: size,
-      minutes, arm64). A second copy of the update key is the *Owner's* (3).
+      minutes, arm64). A second copy of the update key: the owner keeps one since 2026-12-25 (3).
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
 - [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
 

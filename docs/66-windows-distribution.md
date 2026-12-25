@@ -222,9 +222,9 @@ a PC of our own · `package --logic <zip>` · the owner uploads both files; the 
 
 ## For the owner
 
-1. **The update key** is made (2026-12-25, on the owner's Mac, keychain account `sukrara-windows`); its public half is in `UpdateKey.cs`. Before
-   the first release: compare it once with what `generate_keys --account sukrara-windows -p` prints there. Whoever has the other half can change every
-   installed Sukrara. *It is the same / it isn't.*
+1. **The update key** is made (2026-12-25, on the owner's Mac, keychain account `sukrara-windows`); its public half is in `UpdateKey.cs`. The owner
+   keeps a copy of it outside that Mac, and it is the one the app has (`windows-release.py key`, 2026-12-25). Whoever has the other half can
+   change every installed Sukrara.
 2. **The licence's permission** for Microsoft's WinUI parts (GPL-3.0, section 7): the owner said yes, 2026-12-25. It is
    [LICENSE-EXCEPTION.md](../apps/windows/LICENSE-EXCEPTION.md); whoever knows such things may still look at it. The words are
    the GNU project's own model ([its FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs), kept by
