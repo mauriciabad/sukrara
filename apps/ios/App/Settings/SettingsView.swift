@@ -58,18 +58,6 @@ private struct SettingsRows: View {
     }
 }
 
-extension View {
-    /// A greyed row says what it needs under itself too, not dimmed.
-    fileprivate func greyedRow(_ why: Greyed, says needs: LocalizedStringResource) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            opacity(0.45)
-            Text(needs).font(.subheadline).padding(.leading, 46)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .greyed(why)
-    }
-}
-
 private struct SettingsRowLabel: View {
     let row: SettingsRow
 

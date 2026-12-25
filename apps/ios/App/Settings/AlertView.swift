@@ -73,7 +73,8 @@ struct AlertView: View {
     }
 }
 
-/// The level: a checkmarked list; *Custom* turns into a field, its limits are in the footer.
+/// The level: a checkmarked list; *Custom* turns into a field. What is typed is kept when the person is done with it, and
+/// a number that isn't a level of this alert says so in the footer.
 private struct LevelSection: View {
     let kind: AlertKind
     let unit: GlucoseUnit
@@ -86,14 +87,13 @@ private struct LevelSection: View {
     private enum Pick: Hashable { case preset(Double), custom }
 
     var body: some View {
-        let spec = AlertLimits.threshold(kind)
         Section {
             if let greyed {
-                LabeledContent(title) { Text(verbatim: text(level)) }.greyed(greyed)
+                LabeledContent(title) { Text(verbatim: Words.levelValue(kind, level, unit)) }.greyed(greyed)
             } else {
                 Picker(selection: pick) {
                     ForEach(presets, id: \.self) { preset in
-                        Text(verbatim: text(preset)).tag(Pick.preset(preset))
+                        Text(verbatim: Words.levelValue(kind, preset, unit)).tag(Pick.preset(preset))
                     }
                     Text("Custom").tag(Pick.custom)
                 } label: {
@@ -102,29 +102,72 @@ private struct LevelSection: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
                 if isShowingField {
-                    TextField(text(level), text: $typed)
-                        .keyboardType(spec.inUnit(unit).decimals == 0 ? .numberPad : .decimalPad)
-                        .focused($isTyping)
+                    LabeledContent {
+                        Text(verbatim: unitName)
+                    } label: {
+                        TextField(text(level), text: $typed)
+                            .keyboardType(spec.inUnit(unit).decimals == 0 ? .numberPad : .decimalPad)
+                            .focused($isTyping)
+                            .onSubmit(keep)
+                            .accessibilityLabel(title)
+                            // the number pad has no key of its own to say so
+                            .toolbar {
+                                if isTyping {
+                                    ToolbarItemGroup(placement: .keyboard) {
+                                        Spacer()
+                                        Button("Done") { isTyping = false }.fontWeight(.semibold)
+                                    }
+                                }
+                            }
+                            .onDisappear(perform: keep)
+                    }
                 }
             }
         } header: {
             if greyed == nil { Text(title) }
         } footer: {
-            Text("In \(unitName), from \(number(spec.min)) to \(number(spec.max)).")
+            if isWrong {
+                Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
+                    .foregroundStyle(.low)
+            } else {
+                Text("In \(unitName), from \(limits.min) to \(limits.max).")
+            }
         }
-        .onChange(of: typed) {
-            // kept as soon as it is a level this alert accepts
-            if let value = spec.inUnit(unit).parse(typed) { level = spec.stored(value, unit) }
-        }
+        .onAppear { typed = text(level) }
+        .onChange(of: isTyping) { if !isTyping { keep() } }
+        // another one is in force: picked above, the wearer's, or this one couldn't be kept
+        .onChange(of: level) { if !isTyping { typed = text(level) } }
+        .onChange(of: unit) { typed = text(level) }
+    }
+
+    private var spec: NumberSpec { AlertLimits.threshold(kind) }
+
+    /// The least and the most, as they can be typed in this unit.
+    private var limits: (min: String, max: String) {
+        let shown = spec.inUnit(unit)
+        return (Words.localNumber(shown.text(shown.min)), Words.localNumber(shown.text(shown.max)))
+    }
+
+    /// The level that is typed; nil = not one of this alert's.
+    private var value: Double? {
+        var entry = TypedLevel(kind, unit, level: level)
+        entry.text = typed
+        return entry.value
+    }
+
+    /// Said once the person is done, not while a number is half typed.
+    private var isWrong: Bool { greyed == nil && isShowingField && !isTyping && !typed.isEmpty && value == nil }
+
+    private func keep() {
+        if typed.isEmpty { typed = text(level) }
+        guard greyed == nil, isShowingField, let value, value != level else { return }
+        level = value
     }
 
     private var isShowingField: Bool { isCustom || !presets.contains(level) }
 
     /// Round numbers of the unit, as the stored mg/dL.
-    private var presets: [Double] {
-        let spec = AlertLimits.threshold(kind)
-        return spec.inUnit(unit).presets.map { spec.stored($0, unit) }
-    }
+    private var presets: [Double] { spec.inUnit(unit).presets.map { spec.stored($0, unit) } }
 
     private var pick: Binding<Pick> {
         Binding(
@@ -133,18 +176,18 @@ private struct LevelSection: View {
                 switch new {
                 case .preset(let value):
                     isCustom = false
+                    isTyping = false
                     level = value
+                    typed = text(value)
                 case .custom:
-                    typed = number(level)
+                    typed = text(level)
                     isCustom = true
                     isTyping = true
                 }
             })
     }
 
-    private func number(_ value: Double) -> String { Words.localNumber(AlertLimits.threshold(kind).text(value, unit)) }
-
-    private func text(_ value: Double) -> String { kind == .noData ? Durations.text(Int(value)) : number(value) }
+    private func text(_ value: Double) -> String { TypedLevel.text(kind, unit, value) }
 
     private var unitName: String {
         switch kind {

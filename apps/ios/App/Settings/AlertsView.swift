@@ -58,7 +58,7 @@ private struct AlertsList: View {
             if model.isFollowing {
                 Section {
                     Picker("Settings From", selection: $draft.rules.source) {
-                        Text(verbatim: Words.person(model.glucose.name)).tag(AlertSource.wearer)
+                        Text(verbatim: Words.person(model.followed)).tag(AlertSource.wearer)
                         Text("This iPhone").tag(AlertSource.own)
                     }
                 } footer: {
@@ -138,12 +138,17 @@ struct ReliabilityView: View {
             Section {
                 PermissionRow(permission: .notifications, state: model.phone.notifications)
                 PermissionRow(permission: .alarms, state: model.phone.alarms)
+                if model.source.readsSensor { PermissionRow(permission: .bluetooth, state: model.phone.bluetooth) }
             } footer: {
                 Text("Sukrara sees it by itself when you come back.")
             }
             Section {
                 Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    // notifications have a page of their own; everything else is one page up
+                    let page =
+                        model.phone.notifications == .denied
+                        ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString
+                    if let url = URL(string: page) { openURL(url) }
                 }
             }
         }

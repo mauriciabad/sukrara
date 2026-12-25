@@ -122,21 +122,21 @@ struct SettingsFacts: Equatable {
 
     init(_ model: AppModel) {
         alertsAreOn = model.alerts.rules.on
-        canRing = model.phone.notifications == .allowed && model.phone.alarms == .allowed
+        canRing = model.phone.hasEverything(readsSensor: model.source.readsSensor)
         source = model.source
         name = model.glucose.name
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     var sourceLine: LocalizedStringResource {
-        if source.person == .theirs { return "Following \(Words.person(name))" }
+        if source.person == .theirs { return "Following \(Words.person(Followed(whose: .theirs, name: name)))" }
         return switch source.kind {
         case .sensor: "Sukrara reads your sensor"
         case .libreLinkUp: "LibreLinkUp"
         case .dexcomShare: "Dexcom Share"
         case .careLink: "MiniMed CareLink"
         case .nightscout: "Nightscout"
-        case .sukrara: "Another Sukrara"
+        case .sukrara: "Your other phone"
         case nil: "Not chosen yet"
         }
     }
