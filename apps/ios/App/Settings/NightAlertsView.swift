@@ -4,6 +4,7 @@
 import SukraraAlerts
 import SukraraCore
 import SwiftUI
+import UIKit
 
 /// Settings › Alerts › Night Alerts, read in the evening: from when to when, what rings then and how, and what keeps quiet
 /// by itself. With them off the night is as the day, and the page says so.
@@ -105,7 +106,6 @@ private struct TimeRow: View {
     let draft: AlertsDraft
     let greyed: Greyed?
     @State private var isOpen = false
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let time = Words.time(ofDay: draft.rules.night[keyPath: at])
@@ -119,8 +119,11 @@ private struct TimeRow: View {
         .onChange(of: isOpen) { if !isOpen { draft.closeWheel() } }
         // greyed while it was open, it is gone
         .onChange(of: greyed == nil) { isOpen = false }
-        // somebody turns it and puts the iPhone away: iOS may end the app before it is closed
-        .onChange(of: phase) { if phase == .background { draft.closeWheel() } }
+        // somebody turns it and puts the iPhone away: iOS may end the app before it is closed. A row of a list isn't drawn anew in
+        // the background, so `scenePhase` says nothing here
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            draft.closeWheel()
+        }
     }
 
     private func row(_ time: String) -> some View {
