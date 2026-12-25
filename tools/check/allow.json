@@ -155,9 +155,9 @@
       "reason": "Mac Juggluco on this network (opt-in switch, off by default; Settings says it is plain http): built only from a LanAddress that isPrivate (10/8, 172.16/12, 192.168/16), never a public address or a name"
     },
     {
-      "path": "apps/macos/Sources/SukraraApp/Launch/DevOnline.swift",
-      "contains": "url.scheme == \"http\", [\"127.0.0.1\", \"localhost\"]",
-      "reason": "debug builds only (#if DEBUG), a dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE): LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
+      "path": "apps/macos/Sources/SukraraShare/LoopbackHTTP.swift",
+      "contains": "url.scheme == \"http\"",
+      "reason": "debug builds only (#if DEBUG), a Mac dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE) or an iPhone debug build started with -fakeServers: LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
     },
     {
       "path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/LaunchPlan.kt",
@@ -390,7 +390,7 @@
   },
   "queries": {
     "package:com.google.android.calendar": "open the sensor-end event in Google Calendar (:monitor, :app, :feature:settings)",
-    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone)",
+    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone); the glucose on the music's cover in the car, and the widgets follow each reading while they may be on the car's screen (#366; :car AndroidCarLink)",
     "package:tk.glucodata": "Juggluco: pens through Juggluco, Settings › Sensor's Open Juggluco and Juggluco's own icon on its rows (:pen, :feature:settings, :core:designsystem AppIcons)",
     "package:com.eveningoutpost.dexdrip": "xDrip+'s own icon on the xDrip+ server row when it is installed (:core:designsystem AppIcons)",
     "package:com.google.android.healthconnect.controller": "Health Connect's own icon on its row (Google's builds; :core:designsystem AppIcons)",
@@ -406,6 +406,8 @@
     "intent:com.librelink.app.ThirdPartyIntegration.GLUCOSE_READING": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.SENSOR_ACTIVATE": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:glucodata.Minute": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
+    "intent:android.intent.action.MEDIA_BUTTON": "the music apps' own receivers for media keys, which Sukrara's session in the car names so that the headphones' play button still finds them after an alert (#366; :car SessionWatch)",
+    "intent:android.media.browse.MediaBrowserService": "the music apps, only to say by its name whose card in the car has the glucose (#366; :car CarModule)",
     "intent:android.support.customtabs.action.CustomTabsService": "CareLink's sign-in in the browser's Auth Tab: the browser that can open one (docs/51 D5; :integrations CareLinkSignInActivity)",
     "package:com.freestylelibre3.app": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",
     "package:com.freestylelibre3.app.us": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",

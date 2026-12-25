@@ -12,6 +12,10 @@ protocol Desk: AnyObject {
     func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void)
     /// iOS woke the app or it came to the front: look now.
     func look()
+    /// A wake in the background: looks, and comes back when something new came or the time is over.
+    func refresh(within seconds: Double) async
+    /// iOS is about to put the app to sleep.
+    func rest() async
 
     // as in `Logic`
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
@@ -24,4 +28,7 @@ protocol Desk: AnyObject {
 
     /// Entries for a log the source keeps (the followed person's, a site's). nil = the log is this iPhone's: the hub's.
     func log(_ entries: [Treatment]) async -> Answer?
+
+    /// The accounts and sites, for the sign-in pages (`Logic.accounts`).
+    var accounts: any Accounts { get }
 }

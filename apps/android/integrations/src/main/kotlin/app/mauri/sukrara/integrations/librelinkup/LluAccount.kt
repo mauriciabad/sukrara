@@ -223,7 +223,9 @@ class LluAccount(
     /** The people the account follows (GET /llu/connections), or the call's outcome when it failed. */
     suspend fun people(session: LluSession.Ready): Pair<List<LluPerson>?, LluCall> {
         val r = call(session) { api.get(LibreLinkUp.CONNECTIONS, it.region, it.token, it.accountId) }
-        return (if (r.outcome == LluCallOutcome.Ok) r.body?.let(LibreLinkUp::people) else null) to r
+        if (r.outcome != LluCallOutcome.Ok) return null to r
+        val people = r.body?.let(LibreLinkUp::people) ?: return null to LluCall(LluCallOutcome.Server)
+        return people to r
     }
 
     /**

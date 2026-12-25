@@ -16,11 +16,11 @@ import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.KotlinBaseExtension
 
-/** SDK levels of every Android module: newest API generation only. */
+/** SDK levels of every Android module: built against the newest, installable from Android 13 (#371). */
 object Sdk {
     const val COMPILE = 37
     const val TARGET = 37
-    const val MIN = 36
+    const val MIN = 33
 }
 
 /** Every module compiles and tests on JDK 21 (Robolectric needs it); no auto-download (gradle.properties). */

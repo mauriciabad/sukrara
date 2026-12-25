@@ -503,7 +503,7 @@ public actor CareLinkSource: CareLinkSourcing {
         guard let url = URL(string: a.region.careLink + "/links/patients") else { return .stopped }
         let (r, body) = await call(a, gen: generation) { CareLinkApi.get(url, access: $0) }
         guard r == .ok else { return Self.result(r) }
-        let patients = CareLink.patients(body)
+        guard let patients = CareLink.patients(body) else { return Self.result(.changed) }
         linksChecked = clock.now
         var p = CareLink.pick(patients, saved: saved)
         if p.why == .gone { p = CareLink.pick(patients, saved: nil) }
@@ -646,7 +646,7 @@ public actor CareLinkSource: CareLinkSourcing {
         var s = history.log
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
-        t.o = .mac
+        t.o = .here
         let before = s.entries[t.id]
         s.entries[t.id] = t
         // in memory first: another write meanwhile goes on from this one

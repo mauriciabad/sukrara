@@ -53,7 +53,7 @@ import java.io.File
  * that isn't known to be the person's whose glucose shows never reaches THE pump state every surface reads.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = WhosePumpTest.Host::class)
+@Config(sdk = [33, 36], application = WhosePumpTest.Host::class)
 class WhosePumpTest {
     class Host : Application() {
         val graph by lazy { AppGraph(this) }

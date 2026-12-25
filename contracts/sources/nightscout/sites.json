@@ -82,6 +82,30 @@
    "problem": null
   },
   {
+   "input": "http://127.example.org",
+   "root": "http://127.example.org",
+   "token": null,
+   "problem": "https"
+  },
+  {
+   "input": "http://127.0.0.1.example.org",
+   "root": "http://127.0.0.1.example.org",
+   "token": null,
+   "problem": "https"
+  },
+  {
+   "input": "http://localhost.example.org",
+   "root": "http://localhost.example.org",
+   "token": null,
+   "problem": "https"
+  },
+  {
+   "input": "https://127.example.org",
+   "root": "https://127.example.org",
+   "token": null,
+   "problem": null
+  },
+  {
    "input": "https://user:pass@ns.example.org",
    "root": "https://user:pass@ns.example.org",
    "token": null,

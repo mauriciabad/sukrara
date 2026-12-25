@@ -190,7 +190,9 @@ nonisolated enum Words {
         case .wearerQuiet: String(localized: "No readings from \(person(who))")
         case .offline: String(localized: "No internet")
         case .maintenance: String(localized: "LibreView maintenance")
-        case .live, .sensorQuiet, .warmUp, .noLogic: String(localized: "No readings from the sensor")
+        case .theirSource: String(localized: "No readings from \(person(who))")
+        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .otherVersion:
+            String(localized: "No readings from the sensor")
         }
     }
 

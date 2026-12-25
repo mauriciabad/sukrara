@@ -363,6 +363,28 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
 - **A new golden module:** apply `sukrara.screenshots.goldens` and capture into `build/goldens/<name>.png` with the
   Record task type; both workflows pick it up (`recordGoldens` / `check` run in every module that has them).
 
+## Older Android versions
+
+Sukrara installs from Android 13 on (`Sdk.MIN` in `build-logic`, docs/FEATURES.md › *Older Android versions*). A call that is newer needs
+a second form: lint fails on it (`NewApi`). What lint doesn't see:
+- Java that is newer than the phone in a module without Android (`:core:model`, `:core:alerts`, `:core:protocol`), where a test runs on the
+  JDK's own (`LocalDate.ofInstant` is Android 14's; `tools/android/oldest-android.py`, in CI's `android` job);
+- behaviour that changed without a new call, as a swipe on an ongoing notification (14);
+- SQL that the phone's own SQLite is too old for (3.32 on Android 13: no `RETURNING`, for one; Robolectric brings its own).
+
+Android 16's minor versions: ask `PhoneVersion`. `Build.VERSION.SDK_INT_FULL` is itself a field of Android 16; D8 makes it safe in the
+built app, not in a unit test on 13.
+
+Tests of alerts, notifications, monitoring, MiniMed and the car's media session run on both ends: `@Config(sdk = [33, 36])`. A new one of
+those does too.
+
+**A receiver registered in code** (`registerReceiver`): with `RECEIVER_NOT_EXPORTED` it hears only the system's own process (uid 1000) and
+Sukrara. What another part of Android sends never comes, on 13 as on 16: the unlock (`ACTION_USER_PRESENT`, System UI), a notification
+channel turned off from its notification (sent in System UI's name), Bluetooth's bonds and links, NFC. Those need `RECEIVER_EXPORTED`, with
+nothing in the filter that another app may send (Android's `core/res/AndroidManifest.xml` lists the `protected-broadcast`s). Bluetooth on and
+off, the screen, Do Not Disturb, the ringer and app updates come from the system's process. Robolectric gives every receiver everything, so a
+test asks for the flag (`PhoneLockTest`).
+
 ## Strings (Android, English + Spain Spanish)
 
 Every user-visible text goes in the owning module's `src/main/res/values/strings.xml` and the same key in
@@ -423,7 +445,11 @@ words are the build's own stand-in resources under Omnipod 5's resource names, `
 loaded by name like Omnipod 5's: `--es post status|alarm`, `--es mode auto|limited|manual|nopod`, `--es iob 0.85|-`,
 `--ez activity true`, `--es alarm occlusion|expired|expired-advisory|low|exit|start|glucose|info|unknown`, `--es title`
 / `--es text` to replace the words, `--es lang en|es`, `--ei id N`, `--ez cancel true` takes post `id` down, `--ez reader true|false` turns the reader on or off (nothing posted); it logs
-`OMNIPOD hub: …`; choose Omnipod 5 in Settings › Source › *Choose pump* first). The Mac's:
+`OMNIPOD hub: …`; choose Omnipod 5 in Settings › Source › *Choose pump* first), and `CAR` (docs/58, the bench: what a
+release build takes for known of Android Auto and the car, kept over a restart of the app: `--ez on true|false` the
+*Glucose in the car* switch, `--es way apart|together` whether the card's picture and the car's own screens' go apart,
+`--es wheel unchecked|works|stays|nocover` the parked check's answer, `--es shape any|cropped|tall|whole` the form of the card's
+picture, `--ez replace true|false` whether a card that holds an old number out of sight is replaced, `--es letter A|off` the parked check's letter; it logs `CAR: …`, what counts and what the car shows). The Mac's:
 `sukrara-snap card|windows|shell|pump|flow|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44

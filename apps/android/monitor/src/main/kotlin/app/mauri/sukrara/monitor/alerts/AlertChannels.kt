@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.net.Uri
+import android.os.Build
 import androidx.core.net.toUri
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.monitor.notify.Channels
@@ -59,7 +60,7 @@ object AlertChannels {
         channel.apply {
             setSound(soundUri(ctx, kind), audioAttributes(alarm))
             enableVibration(true)
-            vibrationEffect = AlertHaptics.effect(ctx, kind)
+            vibrate(ctx, kind)
             setBypassDnd(bypassDnd)
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -73,10 +74,22 @@ object AlertChannels {
         channel.apply {
             setSound(soundUri(ctx, AlertKind.NO_DATA), audioAttributes(alarm = false))
             enableVibration(true)
-            vibrationEffect = AlertHaptics.effect(ctx, AlertKind.NO_DATA)
+            vibrate(ctx, AlertKind.NO_DATA)
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
+
+    /** [kind]'s vibration: a channel takes an effect from Android 15 on; before, the same rhythm as a plain pattern (#371). */
+    private fun NotificationChannel.vibrate(
+        ctx: Context,
+        kind: AlertKind,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            vibrationEffect = AlertHaptics.effect(ctx, kind)
+        } else {
+            vibrationPattern = AlertHaptics.pattern(kind)
+        }
+    }
 
     /** Creates the app's channels (registry, idempotent), the alert ones with [configure]. */
     fun ensure(ctx: Context) = Channels.create(ctx)
@@ -141,7 +154,11 @@ object AlertChannels {
             group = old.group
             description = old.description
             setSound(old.sound, old.audioAttributes)
-            old.vibrationEffect?.let { vibrationEffect = it } ?: old.vibrationPattern?.let { vibrationPattern = it }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && old.vibrationEffect != null) {
+                vibrationEffect = old.vibrationEffect
+            } else {
+                old.vibrationPattern?.let { vibrationPattern = it }
+            }
             enableVibration(old.shouldVibrate())
             enableLights(old.shouldShowLights())
             lightColor = old.lightColor

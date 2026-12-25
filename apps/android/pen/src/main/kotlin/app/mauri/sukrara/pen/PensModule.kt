@@ -426,7 +426,7 @@ class PensModule(
     }
 
     /**
-     * The treatment dialog's *Already logged by your pen?*: a live pen entry of the typed kind within the match window
+     * The treatment dialog's *Already logged by your pen?*: every live pen entry of the typed kind within the match window
      * of the typed time ([PenEngine.near], the PoC's rule), read from the (synced) log on any role, so a follower typing
      * into the wearer's log is warned too. Never the other insulin: long-acting typed at a rapid pen injection's time
      * (both pens at a meal) is a second injection, not this one again.
@@ -434,7 +434,7 @@ class PensModule(
     val duplicates =
         app.mauri.sukrara.core.model.PenDuplicates { kind, at ->
             val window = (settings.flow(Match).first() * 60).toLong()
-            PenEngine.near(penEntries(), kind, at, window = window)?.let {
+            PenEngine.near(penEntries(), kind, at, window = window).map {
                 app.mauri.sukrara.core.model
                     .PenNearEntry(it.id, it.a, it.t)
             }

@@ -17,6 +17,7 @@ public enum NightscoutTreatments {
         public var a: Double
         /// Epoch seconds.
         public var t: Int64
+        /// As a treatment keeps it (`Treatment.noteBytes`): the site's longer one is the same note at the next read.
         public var n: String
 
         public init(id: String, k: Treatment.Kind, a: Double, t: Int64, n: String) {
@@ -24,11 +25,11 @@ public enum NightscoutTreatments {
             self.k = k
             self.a = a
             self.t = t
-            self.n = n
+            self.n = Treatment.truncated(n)
         }
 
         func same(as t: Treatment) -> Bool {
-            k == t.k && abs(a - t.a) < 1e-6 && self.t == t.t && Treatment.truncated(n) == t.n
+            k == t.k && abs(a - t.a) < 1e-6 && self.t == t.t && n == t.n
         }
     }
 

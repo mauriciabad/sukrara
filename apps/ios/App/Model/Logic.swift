@@ -18,6 +18,7 @@ nonisolated enum Fact: Sendable {
     case alerts(AlertFacts)
     case link(LinkFacts)
     case source(SourceFacts)
+    case accounts(AccountFacts)
     case look(LookFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
@@ -73,6 +74,9 @@ protocol Logic: AnyObject {
     /// Opens iOS's scan sheet and pairs the sensor held to it.
     func scanSensor() async -> Result<ScanOutcome, Refusal>
     func signInToLibreView(email: String, password: String) async -> Answer
+
+    /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
+    var accounts: any Accounts { get }
 }
 
 /// What only iOS knows or asks.
@@ -81,4 +85,10 @@ protocol Phone: AnyObject {
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
+    /// Rings an alarm in some seconds, marked as a test, to hear it with the iPhone locked.
+    func tryAlarm() async
+}
+
+extension Phone {
+    func tryAlarm() async {}
 }

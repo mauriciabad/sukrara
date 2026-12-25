@@ -7,7 +7,8 @@ import SukraraGraph
 import SukraraShare
 
 // The sockets between the parts of the real app. `LiveLogic` (App/Live) is the one hub: it keeps what sources tell,
-// runs the alert rules over it and fills the seam (`Logic`). A source knows no rule, no store and no screen.
+// runs the alert rules over it and fills the seam (`Logic`). A source knows no rule, no store and no screen. Which source is
+// on, and the change from one to the next, is `SourceDesk`'s (App/Sources): the hub hears one stream, of one person.
 
 /// What a source tells the hub. Each case is whole: it replaces what was known of it, except `readings`, which add.
 nonisolated enum SourceNews: Sendable {
@@ -33,6 +34,8 @@ nonisolated enum SourceNews: Sendable {
     case link(LinkFacts)
     case wearer(FollowerSnapshot)
     case wearerAlert(AlertPayload)
+    /// The accounts and sites this iPhone knows, whether one is the source or not.
+    case accounts(AccountFacts)
 }
 
 /// One source of glucose, for as long as it is the chosen one. The hub never runs two at once.
@@ -44,6 +47,13 @@ protocol LiveSource: AnyObject {
     func stop() async
     /// iOS woke the app or it came to the front: look now if it isn't connected.
     func look()
+    /// New, changed or deleted entries of the log, all or none. nil = this source keeps no log of its own: the hub's.
+    /// The log comes back as `treatments`.
+    func log(_ entries: [Treatment]) async -> Answer?
+}
+
+extension LiveSource {
+    func log(_ entries: [Treatment]) async -> Answer? { nil }
 }
 
 /// A sensor this iPhone reads itself. Pairing belongs to the source; the screens ask for it through `Logic`.

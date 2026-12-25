@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.nightscout.site
 
+import app.mauri.sukrara.core.model.AnswerNumber
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.AutomaticDose
@@ -1167,7 +1168,7 @@ object NsPump {
     private fun JsonObject.num(k: String): Double? {
         val p = this[k] as? JsonPrimitive ?: return null
         if (p == JsonNull) return null
-        return (p.doubleOrNull ?: p.contentOrNull?.toDoubleOrNull())?.takeIf { it.isFinite() }
+        return AnswerNumber.sane(p.doubleOrNull ?: p.contentOrNull?.toDoubleOrNull())
     }
 
     private fun JsonObject.obj(k: String): JsonObject? = this[k] as? JsonObject
@@ -1176,7 +1177,8 @@ object NsPump {
     fun time(d: JsonObject): Long? {
         val c: JsonElement? = d["created_at"]
         (c as? JsonPrimitive)?.takeIf { it != JsonNull }?.let { p ->
-            if (p.isString) iso(p.content)?.let { return it } else p.doubleOrNull?.let { return (it / 1000).roundToLong() }
+            val t = if (p.isString) iso(p.content) else AnswerNumber.sane(p.doubleOrNull)?.let { (it / 1000).roundToLong() }
+            t?.let { return it }
         }
         d.text("eventTime")?.let(::iso)?.let { return it }
         for (k in listOf("date", "mills")) d.num(k)?.let { return (it / 1000).roundToLong() }

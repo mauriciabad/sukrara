@@ -26,7 +26,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
@@ -77,7 +76,7 @@ class WatchEntryTest {
     private suspend fun TestScope.module(
         repo: InMemoryTreatmentsRepository,
         sync: Sync,
-        pen: JsonObject?,
+        pens: List<PenNearEntry>,
     ): TreatmentsModule {
         for (s in file.getValue("stored").jsonArray.map { it.jsonObject }) {
             val at = Instant.ofEpochSecond(s.getValue("t").jsonPrimitive.long)
@@ -93,7 +92,6 @@ class WatchEntryTest {
                 )
             repo.upsertIfNewer(TreatmentRecord(t))
         }
-        val near = pen?.let { PenNearEntry("pen-1", it.getValue("a").jsonPrimitive.double, it.getValue("t").jsonPrimitive.long) }
         return TreatmentsModule(
             repo,
             sync,
@@ -102,9 +100,19 @@ class WatchEntryTest {
             InMemorySettingsRepository(),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             hints,
-            penDuplicates = PenDuplicates { k, _ -> near?.takeIf { k == "rapid" } },
+            penDuplicates = PenDuplicates { k, _ -> pens.filter { k == "rapid" } },
         )
     }
+
+    /** The watch has room for one dose: of two injections, the nearest to the typed one. */
+    @Test
+    fun ofTwoInjectionsTheWatchNamesTheNearest() =
+        runTest {
+            val far = PenNearEntry("pen-1", 5.0, now.minusSeconds(2100).epochSecond)
+            val near = PenNearEntry("pen-2", 2.0, now.minusSeconds(300).epochSecond)
+            val m = module(InMemoryTreatmentsRepository(), Sync(TreatmentWriter(key = null, throughOutbox = false)), listOf(far, near))
+            assertEquals(FromWatch.Pen(near), m.fromWatch("w1", TreatmentKind.RapidInsulin, "5", now, force = false))
+        }
 
     @Test
     fun everyCaseThePhonesPathDecides() =
@@ -125,7 +133,9 @@ class WatchEntryTest {
                 val open = phone?.get("open")?.jsonPrimitive?.booleanOrNull ?: true
                 val repo = InMemoryTreatmentsRepository()
                 val sync = Sync(if (open) TreatmentWriter(key = null, throughOutbox = false) else null)
-                val m = module(repo, sync, phone?.get("pen")?.jsonObject)
+                val pen = phone?.get("pen")?.jsonObject
+                val near = pen?.let { PenNearEntry("pen-1", it.getValue("a").jsonPrimitive.double, it.getValue("t").jsonPrimitive.long) }
+                val m = module(repo, sync, listOfNotNull(near))
                 val before = repo.between(Instant.EPOCH, now.plusSeconds(86_400)).first().size
                 val id = body.getValue("id").jsonPrimitive.content
                 val got =
@@ -263,7 +273,7 @@ class WatchEntryTest {
     fun anEntryFromTheWatchIsKeptAsTheWatchs() =
         runTest {
             val repo = InMemoryTreatmentsRepository()
-            val m = module(repo, Sync(TreatmentWriter(key = null, throughOutbox = false)), null)
+            val m = module(repo, Sync(TreatmentWriter(key = null, throughOutbox = false)), emptyList())
             val id = "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b"
             m.fromWatch(id, TreatmentKind.Carbs, "30", now, false)
             assertTrue(repo.get(id)!!.fromWatch)

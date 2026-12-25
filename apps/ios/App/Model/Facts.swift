@@ -36,11 +36,18 @@ nonisolated struct WhyFacts: Equatable, Sendable {
         case bluetoothRefused
         case warmUp
         case sensorEnded
-        /// Following: their phone, or what it reads, is quiet.
+        /// Following: their phone isn't heard.
         case wearerQuiet
+        /// Following: their phone is there and says why what it reads gives nothing (`StatusWords`).
+        case theirSource(WearerStatus)
         case offline
         /// LibreView is down for maintenance, `until` its end (nil: not known).
         case maintenance
+        /// The account or the site it comes from gives nothing.
+        case account(AccountTrouble)
+        /// Following: their Sukrara and this one are of two versions that don't understand each other; `thisApp`: this one is
+        /// the older.
+        case otherVersion(thisApp: Bool)
         /// This build has nothing that could read or follow (`UnconnectedLogic`).
         case noLogic
     }
@@ -121,6 +128,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
         case revoked
         case inviteUsed
         case inviteExpired
+        /// What this iPhone kept to follow them is damaged: it can only start again.
+        case broken
     }
 
     enum Path: Equatable, Sendable { case internet, nearby, offline }
@@ -164,6 +173,9 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
     var person: Whose?
     var kind: SourceKind?
     var pairing = Pairing.none
+    /// Chosen, and not giving glucose yet: `kind` goes on, with its alerts, until it does.
+    var next: SourceKind?
+    var nextPerson: Whose?
 
     /// This phone reads the sensor itself, so it needs Bluetooth and scans.
     var readsSensor: Bool { person == .yours && kind == .sensor }

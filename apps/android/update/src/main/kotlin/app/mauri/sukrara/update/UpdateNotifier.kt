@@ -97,7 +97,14 @@ class UpdateNotifier(
             .setGroup(ports.group)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
-            .setContentIntent(PendingIntent.getActivity(ctx, REQ_ABOUT, ports.openAbout(), PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    ctx,
+                    REQ_ABOUT,
+                    ports.openAbout(),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
 
     private fun available(release: UpdateRelease) =
         base()

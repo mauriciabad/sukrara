@@ -100,6 +100,32 @@ import Testing
         }
     }
 
+    /// A treatment keeps 100 bytes of a note. A longer one on the site, another app's or this Mac's made longer there, is taken
+    /// once; after that nothing is written, on the site or here (#384).
+    @Test func aNoteLongerThanATreatmentKeepsIsTakenOnce() async throws {
+        try await NightscoutWorld.run { w in
+            let long = String(repeating: "a", count: 101)
+            w.old.treatments += [
+                [
+                    "_id": w.old.objectId(), "eventType": "Note", "notes": long, "enteredBy": "AndroidAPS",
+                    "created_at": NightscoutTime.iso(TimeInterval(w.now)),
+                ]
+            ]
+            let note = try await w.log(Treatment(k: .note, a: 0, t: w.now, n: "run", u: w.now * 1000, o: .mac))
+            try await w.later()
+            w.old.correct(note.id, ["notes": long])
+            try await w.later()
+            let site = w.old.treatmentsJSON.withLock { $0 }
+            let here = await w.here()
+            #expect(here.map(\.n.utf8.count) == [100, 100])
+            for _ in 0..<2 {
+                try await w.later()
+                #expect(await w.here() == here)
+                #expect(w.old.treatmentsJSON.withLock { $0 } == site)
+            }
+        }
+    }
+
     /// A loop writes hundreds of documents a day: an answer as long as asked for has lost the oldest, not the site.
     @Test func anAnswerCutOffDeletesNothingItLeftOut() async throws {
         try await NightscoutWorld.run { w in

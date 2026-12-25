@@ -142,6 +142,36 @@ struct ReliabilityView: View {
             } footer: {
                 Text("Sukrara sees it by itself when you come back.")
             }
+            if model.phone.notifications == .allowed {
+                Section("In your iPhone's Settings") {
+                    ReliabilityRow(
+                        mark: "speaker.wave.2.fill", colour: .tileRed, title: "Sounds", isFine: model.phone.sounds,
+                        fine: "On: notifications sound", off: "Off: only what rings like an alarm sounds")
+                    ReliabilityRow(
+                        mark: "rectangle.topthird.inset.filled", colour: .tileRed, title: "Banners",
+                        isFine: model.phone.banners, fine: "On: alerts show over what you do",
+                        off: "Off: alerts wait in Notification Center")
+                    ReliabilityRow(
+                        mark: "moon.fill", colour: .tileOrange, title: "Time Sensitive Notifications",
+                        isFine: model.phone.throughFocus, fine: "On: a Focus lets through what rings like an alarm",
+                        off: "Off: a Focus holds back the notification of what rings like an alarm")
+                    if model.source.kind != nil, !model.source.readsSensor {
+                        // a sensor wakes Sukrara by itself; an account can't
+                        ReliabilityRow(
+                            mark: "arrow.clockwise", colour: .tileGrey, title: "Background App Refresh",
+                            isFine: model.phone.refreshes && !model.phone.lowPower,
+                            fine: "On: Sukrara looks for readings when iPhone lets it",
+                            off: model.phone.lowPower
+                                ? "Low Power Mode is on: readings come only with Sukrara open"
+                                : "Off: readings come only with Sukrara open")
+                    }
+                }
+            }
+            Section {
+                Button("Try an Alarm in 10 Seconds") { Task { await model.tryAlarm() } }
+            } footer: {
+                Text("Lock your iPhone and wait. It rings in silent mode too.")
+            }
             Section {
                 Button("Open Settings") {
                     // notifications have a page of their own; everything else is one page up
@@ -154,5 +184,30 @@ struct ReliabilityView: View {
         }
         .navigationTitle("Alert Reliability")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One of iOS's switches, on or off, and what it means for the alerts.
+private struct ReliabilityRow: View {
+    let mark: String
+    let colour: Color
+    let title: LocalizedStringKey
+    let isFine: Bool
+    let fine: LocalizedStringKey
+    let off: LocalizedStringKey
+
+    var body: some View {
+        HStack(spacing: 14) {
+            IconTile(mark: .symbol(mark), colour: colour)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(isFine ? fine : off).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            Image(systemName: isFine ? "checkmark" : "exclamationmark.triangle.fill")
+                .foregroundStyle(isFine ? .good : .caution).accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

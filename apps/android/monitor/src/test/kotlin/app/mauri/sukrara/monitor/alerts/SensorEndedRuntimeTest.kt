@@ -15,12 +15,16 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -83,6 +87,29 @@ class SensorEndedRuntimeTest {
         at(3600)
         tick()
         assertEquals(2, log.size)
+    }
+
+    /** #394: the one alarm is set again when a ring is over: what came due while it sounded isn't lost with the old one. */
+    @Test fun `it is told too when it came due while another ring took its time`() {
+        val slow =
+            object : AlertPresenter by rig.presenter {
+                override suspend fun prove(due: List<DueRing>): List<Rang> {
+                    rig.clock.advance(Duration.ofSeconds(3))
+                    return rig.presenter.prove(due)
+                }
+            }
+        runtime = rig.runtime(presenter = slow)
+        at(2400)
+        hub(SensorState.PastEnd(end, sourceStart = rig.clock.now()))
+        assertEquals(t0.epochSecond + 3301, rig.alarm.at)
+        at(3300)
+        val blocked = PumpAlarm(AlarmKind.Occlusion, "occlusion", rig.clock.now().epochSecond)
+        runBlocking { runtime.onPumpAlarms(PumpAlarmsNow(rig.clock.now().epochSecond, 3600, listOf(blocked))) }
+        assertEquals(listOf("ring pump_blocked"), rig.presenter.pumpLog)
+        assertEquals("a minute after the ring was over", t0.epochSecond + 3363, rig.alarm.at)
+        at(3363)
+        tick()
+        assertEquals(listOf("ring Ana"), log)
     }
 
     @Test fun `a source that has just started gets 15 min, and a restart never tells it twice`() {

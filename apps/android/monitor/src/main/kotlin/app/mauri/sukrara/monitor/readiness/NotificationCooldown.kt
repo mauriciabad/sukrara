@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.readiness
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import app.mauri.sukrara.core.model.UnlockedSound
@@ -36,10 +37,10 @@ object NotificationCooldown {
             Intent("android.settings.NOTIFICATION_SETTINGS"),
         )
 
-    /** On / off when Android lets this app read it; null when it doesn't (every current Android for this app). */
+    /** On / off when Android lets this app read it; null when it doesn't (every Android from 15 on); off before, which hasn't got it. */
     fun vibrateOnlyWhenUnlocked(ctx: Context): Boolean? =
         try {
-            Settings.System.getInt(ctx.contentResolver, KEY, 0) == 1
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && Settings.System.getInt(ctx.contentResolver, KEY, 0) == 1
         } catch (_: SecurityException) {
             null
         } catch (_: IllegalArgumentException) {

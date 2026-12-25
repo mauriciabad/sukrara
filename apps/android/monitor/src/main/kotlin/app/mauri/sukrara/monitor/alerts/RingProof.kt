@@ -45,6 +45,8 @@ data class DueRing(
 data class Rang(
     val by: By,
     val words: String,
+    /** [By.NOBODY], but it vibrated, which is all that comes out of this phone as it is set now ([OwnRing.VIBRATES]). */
+    val vibrated: Boolean = false,
 ) {
     enum class By {
         /** Android played it from its notification, as ever. */
@@ -100,6 +102,9 @@ enum class OwnRing {
 
     /** Over by itself, once [HEARD]. */
     ENDED,
+
+    /** Its vibration is all there is of it: Android lets no app's alarm sound now (alarm volume 0, or Do Not Disturb without alarms). */
+    VIBRATES,
 
     /** No sound of it comes out any more: Android lets none, or its player failed. It may vibrate on. */
     NONE,
@@ -431,7 +436,8 @@ class RingProof(
                     }
 
                     mine.ring.isOf(ring.due) -> {
-                        Rang(Rang.By.SUKRARA, "rang with Sukrara's own player: $said")
+                        val did = if (mine.facts.sounds) "rang with Sukrara's own player" else "vibrated by Sukrara, without sound"
+                        Rang(Rang.By.SUKRARA, "$did: $said")
                     }
 
                     else -> {
@@ -442,6 +448,10 @@ class RingProof(
 
             OwnRing.COMING -> {
                 Rang(Rang.By.NOBODY, "Sukrara's own sound isn't out yet, tries again unless it comes: $said")
+            }
+
+            OwnRing.VIBRATES -> {
+                Rang(Rang.By.NOBODY, "only vibrated, Android lets no alarm sound: $said", vibrated = true)
             }
 
             // the vibration may be all there is of it: that goes on, until it is answered
@@ -464,7 +474,7 @@ class RingProof(
             synchronized(this) {
                 if (mine.heardAt != null) return mine.now
                 if (own !== mine) return null
-                if (mine.now == OwnRing.NONE) return mine.now
+                if (mine.now == OwnRing.NONE || mine.now == OwnRing.VIBRATES) return mine.now
                 if (clock() >= until) {
                     mine.left += all
                     return mine.now

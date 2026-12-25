@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Process
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
@@ -36,9 +37,13 @@ class ListenerAccess(
     /** Every app's notification access: when the detail page isn't there. */
     fun list(): Intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(OWN_TASK)
 
-    /** Sukrara's App info: *⋮ › Allow restricted settings*. */
+    /**
+     * Sukrara's App info: *⋮ › Allow restricted settings*. On Android 13 and 14 the page looks for the block by the uid it is given
+     * (Settings' `AppInfoDashboardFragment.getUid`, an extra without a public name), and without one the menu lacks the item (#371).
+     */
     fun appInfo(): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            .putExtra("uId", Process.myUid())
             .addFlags(OWN_TASK)
 
     /**

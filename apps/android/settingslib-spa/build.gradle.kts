@@ -28,7 +28,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        minSdk = 36
+        minSdk = 33
     }
 
     // AOSP's layout (src/, res/, AndroidManifest.xml at the module root), so a diff against upstream stays a diff.

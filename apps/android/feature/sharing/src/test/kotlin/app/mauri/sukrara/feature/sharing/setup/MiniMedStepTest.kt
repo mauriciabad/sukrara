@@ -252,4 +252,14 @@ class MiniMedStepTest {
         assertEquals("Done", stateOf("Try it once"))
         compose.onNodeWithText("Open App info").assertExists()
     }
+
+    /** #371: an app installed from a file is refused in other words before Android 15. */
+    @Test
+    @Config(sdk = [33])
+    fun `on Android 13 the refusal is quoted as that Android says it`() {
+        val refused = ui(SetupStep.Sensor, access = false, restriction = AccessRestriction.Restricted)
+        compose.setContent { SetupContent(refused, SetupActions()) }
+        compose.onNodeWithText("Restricted setting”: tap OK", substring = true).assertExists()
+        compose.onNodeWithText("App was denied access", substring = true).assertDoesNotExist()
+    }
 }

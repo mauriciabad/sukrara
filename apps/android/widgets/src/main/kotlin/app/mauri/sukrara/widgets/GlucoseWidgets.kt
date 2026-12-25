@@ -7,12 +7,15 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.Icon
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -20,15 +23,18 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
@@ -44,6 +50,7 @@ import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.graph.SensorBadge
+import app.mauri.sukrara.graph.SystemColors
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.widgetCardStyle
 import kotlin.math.min
@@ -110,9 +117,9 @@ fun widgetPalette(
     ) = context.getColor(if (dark) night else light)
     return GraphPalette.of(dark).copy(
         bg = c(android.R.color.system_accent2_50, android.R.color.system_accent2_800),
-        ink = c(android.R.color.system_on_surface_light, android.R.color.system_on_surface_dark),
-        inkSoft = c(android.R.color.system_on_surface_variant_light, android.R.color.system_on_surface_variant_dark),
-        grid = c(android.R.color.system_outline_variant_light, android.R.color.system_outline_variant_dark),
+        ink = SystemColors.onSurface(context, dark),
+        inkSoft = SystemColors.onSurfaceVariant(context, dark),
+        grid = SystemColors.outlineVariant(context, dark),
     )
 }
 
@@ -131,7 +138,8 @@ fun widgetStyle(
 
 /**
  * A widget's picture, the one entry every home-screen widget draws through: the card for [kind] at [wDp] × [hDp] dp of
- * widget (margins included), drawn at the screen's density unless that would pass [SHARE_OF_LIMIT] of the limit.
+ * widget (margins included), drawn at the density of the [screen] it is on unless that would pass [SHARE_OF_LIMIT] of the
+ * limit, in the night palette when [dark].
  */
 fun renderWidget(
     context: Context,
@@ -140,11 +148,14 @@ fun renderWidget(
     hDp: Float,
     frame: WidgetFrame,
     overrides: WidgetOverrides,
+    screen: WidgetScreen = WidgetScreen.PHONE,
+    dark: Boolean = frame.dark,
 ): Bitmap {
     RoundedFont.init(context)
     val metrics = context.resources.displayMetrics
-    val density = metrics.density
-    val maxPixels = metrics.widthPixels.toFloat() * metrics.heightPixels * SHARE_OF_LIMIT
+    val density = screen.density ?: metrics.density
+    // the limit counts the phone's pixels, whatever screen the widget is on; a car's day and night pictures share it
+    val maxPixels = metrics.widthPixels.toFloat() * metrics.heightPixels * SHARE_OF_LIMIT / if (screen.car) 2 else 1
     val d = density * min(1f, sqrt(maxPixels / (wDp * density * hDp * density)))
     val pad = MARGIN_DP * d
     val bmp =
@@ -160,7 +171,7 @@ fun renderWidget(
     val style = widgetStyle(kind, frame, overrides)
     // the chart's words follow the system font size (the renderer caps it)
     val fontScale = context.resources.configuration.fontScale
-    GlucoseCard.draw(canvas, w, h, model, style, widgetPalette(context, frame.dark), d, kind.surface, CardPart.ALL, fontScale = fontScale)
+    GlucoseCard.draw(canvas, w, h, model, style, widgetPalette(context, dark), d, kind.surface, CardPart.ALL, fontScale = fontScale)
     return bmp
 }
 
@@ -249,7 +260,7 @@ abstract class CardWidget(
 }
 
 @Composable
-private fun WidgetContent(
+internal fun WidgetContent(
     kind: WidgetKind,
     frame: WidgetFrame,
     appWidgetId: Int,
@@ -259,8 +270,31 @@ private fun WidgetContent(
     val overrides = frame.placements[appWidgetId]
     // the launcher's reported size can be wrong (Pixel Launcher): draw for the measured one
     val (w, h) = frame.placements.realSize(appWidgetId, reported.width.value, reported.height.value)
-    val bitmap = remember(frame, w, h, overrides) { renderWidget(context, kind, w, h, frame, overrides) }
+    val options = LocalAppWidgetOptions.current
+    val screen = remember(options, frame) { WidgetScreen.of(context, options, frame.car) }
     val description = remember(frame, overrides) { describeCard(context, kind, frame, overrides) }
+    if (screen.car) {
+        CarContent(kind, frame, overrides, DpSize(w.dp, h.dp), screen, description)
+    } else {
+        ScreenContent(kind, frame, overrides, DpSize(w.dp, h.dp), screen, description)
+    }
+}
+
+/** On the phone, or on a monitor: in the phone's own light or dark look; a tap is [WidgetTap]. */
+@Composable
+private fun ScreenContent(
+    kind: WidgetKind,
+    frame: WidgetFrame,
+    overrides: WidgetOverrides,
+    size: DpSize,
+    screen: WidgetScreen,
+    description: String,
+) {
+    val context = LocalContext.current
+    val bitmap =
+        remember(frame, size, overrides, screen) {
+            renderWidget(context, kind, size.width.value, size.height.value, frame, overrides, screen)
+        }
     val tap = remember(frame) { WidgetTap.intent(context, widgetTap(context, frame)) }
     Box(
         GlanceModifier
@@ -277,6 +311,42 @@ private fun WidgetContent(
             modifier = GlanceModifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
         )
+    }
+}
+
+/**
+ * On a car's screen (#366): the card for the day and for the night, since only the car knows which of the two it shows. A tap
+ * does nothing: whatever it could open is on the phone, and Android Auto answers with *Try on your phone instead*, to a driver.
+ */
+@Composable
+private fun CarContent(
+    kind: WidgetKind,
+    frame: WidgetFrame,
+    overrides: WidgetOverrides,
+    size: DpSize,
+    screen: WidgetScreen,
+    description: String,
+) {
+    val context = LocalContext.current
+    val card =
+        remember(frame, size, overrides, screen, description) {
+            fun picture(dark: Boolean) =
+                Icon.createWithBitmap(renderWidget(context, kind, size.width.value, size.height.value, frame, overrides, screen, dark))
+            RemoteViews(context.packageName, R.layout.widget_car_card).apply {
+                setIcon(R.id.widget_car_card, "setImageIcon", picture(dark = false), picture(dark = true))
+                setContentDescription(R.id.widget_car_card, description)
+            }
+        }
+    val background =
+        ColorProvider(day = Color(widgetPalette(context, dark = false).bg), night = Color(widgetPalette(context, dark = true).bg))
+    Box(
+        GlanceModifier
+            .fillMaxSize()
+            .appWidgetBackground()
+            .background(background)
+            .cornerRadius(android.R.dimen.system_app_widget_background_radius),
+    ) {
+        AndroidRemoteViews(card, GlanceModifier.fillMaxSize())
     }
 }
 

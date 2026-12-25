@@ -304,6 +304,14 @@ public actor FollowerRuntime: FollowerService {
         await serially(.reconnect)
     }
 
+    /// Closes every connection and saves the state, until `reconnect()`: iOS is about to put the app to sleep, and a socket
+    /// left open would only be found dead (an iPhone; a Mac never rests).
+    public func rest() async {
+        guard !stopped, session != nil else { return }
+        await serially(.disconnect)
+        persist(force: true)
+    }
+
     private enum ConnectionChange { case connect, disconnect, reconnect }
 
     /// Runs `change` after every earlier connection change has finished.

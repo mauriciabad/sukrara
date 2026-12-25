@@ -128,6 +128,32 @@ class TreatmentLogTest {
             assertEquals(4.0, visible().single().amount, 0.0)
         }
 
+    /** #402: changed while the delete is still tried again, it would count as logged since, stay, and go to your followers as yours. */
+    @Test fun whatThePersonBeforeLeftIsReadOnlyUntilItIsDeleted() =
+        runTest {
+            val sync = FakeSync(TreatmentWriter("wearer", throughOutbox = false))
+            var leftAt: Instant? = null
+            val log = TreatmentLog(repo, sync, clock, leftAt = { leftAt }) { "id${++ids}" }
+            val (hers, deleted) =
+                log.add(listOf(NewEntry(TreatmentKind.RapidInsulin, 4.0), NewEntry(TreatmentKind.Carbs, 30.0)), null)
+            log.delete(deleted.id)
+            clock.advance(Duration.ofMinutes(1))
+            leftAt = clock.now()
+            sync.published.clear()
+
+            assertFalse(log.mayChange(hers.id))
+            assertNull(log.edit(hers.copy(amount = 5.0)))
+            assertNull(log.delete(hers.id))
+            assertFalse("an undo offered before the change", log.undo(deleted))
+            assertEquals(listOf(hers), visible())
+            assertEquals(emptyList<TreatmentRecord>(), sync.published)
+
+            // yours, logged since
+            val mine = log.add(listOf(NewEntry(TreatmentKind.RapidInsulin, 2.0)), null).single()
+            assertTrue(log.mayChange(mine.id))
+            assertEquals(mine, log.edit(mine.copy(amount = 3.0)))
+        }
+
     @Test fun aFollowerChangesOnlyItsOwnEntries() =
         runTest {
             val wearer = log(FakeSync(TreatmentWriter("wearer", false)))

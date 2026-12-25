@@ -370,6 +370,8 @@ private struct NoReadingsBlock: View {
         case .wearerQuiet: "It may be off, offline or out of battery."
         case .offline: "Readings come back by themselves once there is a connection."
         case .maintenance: "Readings come back by themselves when it is over."
+        // the sources' own words for these three come with their pages
+        case .theirSource, .account, .otherVersion: "Readings come back by themselves once there is a connection."
         case .live, .sensorQuiet, .warmUp, .noLogic: "Keep the phone near it. It reconnects by itself."
         }
     }

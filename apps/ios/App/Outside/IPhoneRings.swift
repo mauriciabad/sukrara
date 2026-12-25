@@ -35,7 +35,8 @@ final class IPhoneRings: SystemRings {
 
     func alarms() -> [UUID: Bool]? {
         guard let alarms = try? AlarmManager.shared.alarms else { return nil }
-        return Dictionary(alarms.map { ($0.id, $0.state == .alerting) }) { $1 }
+        return Dictionary(
+            alarms.filter { $0.id != PhoneAlerts.tryID }.map { ($0.id, $0.state == .alerting) }) { $1 }
     }
 
     func setAlarm(_ alarm: AlarmToSet) async throws {

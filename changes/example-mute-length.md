@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **The example in Settings mutes as long as you set**: the example graph's rapid insulin always drew a 2 h mute. Now

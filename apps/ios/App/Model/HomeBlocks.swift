@@ -18,7 +18,7 @@ nonisolated enum HomePage: Equatable, Sendable {
         guard isReady else { return .starting }
         return switch link.state {
         case .requested(let code): .waiting(name: link.name, code: code)
-        case .declined, .revoked, .inviteUsed, .inviteExpired: .ended(link.state, name: link.name)
+        case .declined, .revoked, .inviteUsed, .inviteExpired, .broken: .ended(link.state, name: link.name)
         case .none, .following: .glucose
         }
     }
@@ -122,7 +122,9 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .noLogic: break
         case .bluetoothRefused:
             blocks.append(.noReadings(.bluetoothRefused, canMute: canMuteNoReadings(alerts, muteAll, now)))
-        case .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance:
+        case .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance,
+            .theirSource, .account,
+            .otherVersion:
             blocks.append(.noReadings(why.state, canMute: canMuteNoReadings(alerts, muteAll, now)))
         }
 

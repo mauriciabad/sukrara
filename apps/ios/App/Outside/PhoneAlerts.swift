@@ -16,6 +16,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     private let rings = IPhoneRings()
     private var center: PhoneCenter?
     private weak var alerts: AlertController?
+    private var sounds: SoundLibrary?
     /// Answers that came before the rules were there.
     private var early: [(AlertController) -> Void] = []
     /// The person logged a set change from the unexplained-high question, or turned that question off.
@@ -34,7 +35,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             return { app.endBackgroundTask(id) }
         }
         self.center = center
-        let sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: paths) }
+        sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: paths) }
         sounds?.sync(settings())
         // an alert that rings like an alarm goes through a Focus: the person chose it with those words
         let notifier = Notifier(
@@ -63,6 +64,28 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         await rings.refresh()
         alerts?.tick()
     }
+
+    /// An alarm of nothing, by the way a real one goes: it says *Test*, and without permission a notification says it.
+    func tryAlarm(in seconds: TimeInterval) async {
+        let title = AlertText.preferred().testTitle(
+            Notifier.testFiring(.veryLow, threshold: AlertRule.defaults(.veryLow).threshold, at: .now))
+        let sound = sounds?.install("\(AlertSettings().soundPack(for: .veryLow))_\(AlertKind.veryLow.rawValue)_1")
+        let alarm = AlarmToSet(id: Self.tryID, at: .now.addingTimeInterval(seconds), title: title, sound: sound)
+        rings.endAlarm(Self.tryID)
+        if rings.alarmsAllowed, (try? await rings.setAlarm(alarm)) != nil { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = L10n.t("This is how this alert looks and sounds. Nothing was muted or logged.")
+        content.sound = sound.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
+        content.interruptionLevel = rings.timeSensitiveAllowed ? .timeSensitive : .active
+        _ = await rings.add(
+            UNNotificationRequest(
+                identifier: "test", content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)))
+    }
+
+    /// Always the same one: tried twice, it rings once. The center leaves it alone.
+    nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
 
     func alarmAnswered() async {
         center?.alarmAnswered()

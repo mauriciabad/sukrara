@@ -9,7 +9,9 @@
   "400 or more or with no number = 401 (what it sends there isn't seen yet); else 0 or none = skipped; LO / HI stay numbers here (the hub flags",
   "them). 'sensor': the first of data.activeSensors[0].sensor and data.connection.sensor with a serial and a start",
   "('sn', 'a' epoch s): a new serial is a new sensor; its life uses contracts/sensor/life.json's defaults (warm-up,",
-  "wear), as LibreLinkUp doesn't say how long it lasts. 'name' = the connection's first and last name."
+  "wear), as LibreLinkUp doesn't say how long it lasts. 'name' = the connection's first and last name. 'expect' null =",
+  "it can't be read ('data' is no object, or none of its rows has a time and a number): health 'server', never an answer",
+  "without readings. A number of 1e15 or more, in any answer, is none."
  ],
  "now": 1795003200,
  "cases": [
@@ -1136,6 +1138,150 @@
     "readings": [],
     "sensor": null,
     "name": ""
+   }
+  },
+  {
+   "name": "a list where the data should be: it can't be read, which isn't that there are no readings",
+   "body": {
+    "status": 0,
+    "data": [
+     {
+      "FactoryTimestamp": "11/18/2026 11:59:00 AM",
+      "Timestamp": "11/18/2026 12:59:00 PM",
+      "type": 1,
+      "ValueInMgPerDl": 112,
+      "MeasurementColor": 1,
+      "GlucoseUnits": 1,
+      "Value": 112,
+      "isHigh": false,
+      "isLow": false,
+      "TrendArrow": 3
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "name": "readings without a time: none can be read",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {
+      "firstName": "Alex",
+      "glucoseMeasurement": {
+       "ValueInMgPerDl": 120
+      }
+     },
+     "graphData": [
+      {
+       "ValueInMgPerDl": 100
+      },
+      {
+       "ValueInMgPerDl": 101
+      }
+     ]
+    }
+   },
+   "expect": null
+  },
+  {
+   "name": "a reading of nothing is read, and is no glucose",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {},
+     "graphData": [
+      {
+       "FactoryTimestamp": "11/18/2026 11:55:00 AM",
+       "Timestamp": "11/18/2026 12:55:00 PM",
+       "type": 0,
+       "ValueInMgPerDl": 0,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 0,
+       "isHigh": false,
+       "isLow": false
+      }
+     ]
+    }
+   },
+   "expect": {
+    "readings": [],
+    "sensor": null,
+    "name": ""
+   }
+  },
+  {
+   "name": "a glucose, an arrow and a sensor's start no number can be: as if they weren't there",
+   "body": {
+    "status": 0,
+    "data": {
+     "connection": {
+      "id": "c-1",
+      "patientId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+      "firstName": "Alex",
+      "lastName": "Example",
+      "sensor": {
+       "deviceId": "",
+       "sn": "0D00ABC123",
+       "a": 1e+300,
+       "w": 60,
+       "pt": 4
+      },
+      "glucoseMeasurement": {
+       "FactoryTimestamp": "11/18/2026 11:59:00 AM",
+       "Timestamp": "11/18/2026 12:59:00 PM",
+       "type": 1,
+       "ValueInMgPerDl": 1e+300,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 1e+300,
+       "isHigh": false,
+       "isLow": false,
+       "TrendArrow": 1e+300
+      }
+     },
+     "graphData": [
+      {
+       "FactoryTimestamp": "11/18/2026 11:50:00 AM",
+       "Timestamp": "11/18/2026 12:50:00 PM",
+       "type": 0,
+       "ValueInMgPerDl": 107,
+       "MeasurementColor": 1,
+       "GlucoseUnits": 1,
+       "Value": 107,
+       "isHigh": false,
+       "isLow": false
+      }
+     ],
+     "activeSensors": [
+      {
+       "sensor": {
+        "deviceId": "",
+        "sn": "0D00ABC123",
+        "a": 1e+300,
+        "w": 60,
+        "pt": 4
+       },
+       "device": {
+        "did": "synthetic-device",
+        "dtid": 40068
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "readings": [
+     [
+      1795002600,
+      107,
+      "librelinkup-graph",
+      null
+     ]
+    ],
+    "sensor": null,
+    "name": "Alex Example"
    }
   }
  ]

@@ -94,10 +94,7 @@ object NotificationCard {
     fun surface(
         context: Context,
         dark: Boolean,
-    ): Int =
-        context.getColor(
-            if (dark) android.R.color.system_surface_container_high_dark else android.R.color.system_surface_container_high_light,
-        )
+    ): Int = SystemColors.surfaceContainerHigh(context, dark)
 
     /** The notification for [model] as the settings picture it, [wDp] wide; [coloured] = *Coloured background*. */
     fun picture(
@@ -145,7 +142,7 @@ object NotificationCard {
         val surface = surface(context, dark)
         // on the range colour the header is drawn in the light palette with black / white ink; on the system's colour in the theme's
         val headerPalette = if (bg != null) GraphPalette.LIGHT else GraphPalette.of(dark)
-        val disc = context.getColor(android.R.color.system_surface_container_high_light)
+        val disc = SystemColors.surfaceContainerHigh(context, dark = false)
         val style =
             notificationCardStyle(
                 config,
