@@ -174,6 +174,8 @@ else bad "network security config: base cleartext '${nsc_base:-?}', cleartext ho
 # answers only a probe in progress with a 1×1 transparent PNG and takes no writes), and AAPS's pump broadcast receiver
 # (AAPS sends it by package and holds no permission Sukrara could ask; it takes it only while AAPS is installed, reads
 # only typed pump extras, range-checked, and only draws the pump: docs/54 I3).
+# .car.CarCoverProvider hands Android Auto the covers with the glucose (docs/58): a media session can't grant an address, and Android
+# Auto holds no permission Sukrara could ask. It is read-only, answers no other caller, and is empty while no car is connected.
 # .help.SharePicture is Sukrara in Android's share sheet for a picture, .help.AppInfoSettings is App info's "Additional
 # settings in the app" (#312): whoever opens them holds no permission Sukrara could ask. They open a page the person sees:
 # the first takes one picture by its content:// address, shows it to be covered, and nothing is sent without the person.
@@ -187,6 +189,7 @@ app.mauri.sukrara.widgets.LockWidgetReceiver
 app.mauri.sukrara.widgets.WidgetConfigActivity
 app.mauri.sukrara.widgets.ProbeProvider
 app.mauri.sukrara.integrations.aaps.AapsReceiver
+app.mauri.sukrara.car.CarCoverProvider
 app.mauri.sukrara.help.AppInfoSettings
 app.mauri.sukrara.help.SharePicture
 io.github.libxposed.service.XposedProvider'

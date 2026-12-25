@@ -390,7 +390,7 @@
   },
   "queries": {
     "package:com.google.android.calendar": "open the sensor-end event in Google Calendar (:monitor, :app, :feature:settings)",
-    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone)",
+    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone); the glucose on the music's cover in the car, and the widgets follow each reading while they may be on the car's screen (#366; :car AndroidCarLink)",
     "package:tk.glucodata": "Juggluco: pens through Juggluco, Settings › Sensor's Open Juggluco and Juggluco's own icon on its rows (:pen, :feature:settings, :core:designsystem AppIcons)",
     "package:com.eveningoutpost.dexdrip": "xDrip+'s own icon on the xDrip+ server row when it is installed (:core:designsystem AppIcons)",
     "package:com.google.android.healthconnect.controller": "Health Connect's own icon on its row (Google's builds; :core:designsystem AppIcons)",
@@ -406,6 +406,8 @@
     "intent:com.librelink.app.ThirdPartyIntegration.GLUCOSE_READING": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.SENSOR_ACTIVATE": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:glucodata.Minute": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
+    "intent:android.intent.action.MEDIA_BUTTON": "the music apps' own receivers for media keys, which Sukrara's session in the car names so that the headphones' play button still finds them after an alert (#366; :car SessionWatch)",
+    "intent:android.media.browse.MediaBrowserService": "the music apps, only to say by its name whose card in the car has the glucose (#366; :car CarModule)",
     "intent:android.support.customtabs.action.CustomTabsService": "CareLink's sign-in in the browser's Auth Tab: the browser that can open one (docs/51 D5; :integrations CareLinkSignInActivity)",
     "package:com.freestylelibre3.app": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",
     "package:com.freestylelibre3.app.us": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",

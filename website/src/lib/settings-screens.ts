@@ -280,6 +280,11 @@ export const SETTINGS_SCREENS = {
 		['Alert reliability', 'Everything alerts need from the phone, each with its state: two are missing, in red. Below, Do Not Disturb, the sound while the phone is unlocked and a test alert.'],
 		['Fiabilidad de las alertas', 'Todo lo que las alertas necesitan del móvil, cada cosa con su estado: faltan dos, en rojo. Debajo, No molestar, el sonido con el teléfono desbloqueado y una alerta de prueba.'],
 	),
+	setCar: page(
+		'android-auto',
+		['Android Auto', 'Glucose in the car on, with its access; the cover as Android Auto draws it, its size on the cover, the five looks, and Sukrara’s card, off.'],
+		['Android Auto', 'Glucosa en el coche activada, con su acceso; la portada como la dibuja Android Auto, su tamaño en la portada, los cinco aspectos y la Tarjeta de Sukrara, desactivada.'],
+	),
 	setFiles: page(
 		'import-export',
 		['Import and export', 'Export, import or reset the settings, as a file with no glucose, keys or accounts.'],

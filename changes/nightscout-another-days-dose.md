@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 ---
 - **Nightscout: a dose given another day's time on your site stays in Sukrara.** It disappeared at the next reading. One put back

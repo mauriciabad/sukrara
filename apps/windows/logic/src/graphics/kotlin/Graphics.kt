@@ -133,13 +133,14 @@ class Paint(flags: Int = 0) {
     var textAlign = Align.LEFT
     var typeface: Typeface? = null
     var letterSpacing = 0f
+    var textScaleX = 1f
     var blendMode: BlendMode? = null
     var xfermode: PorterDuffXfermode? = null
     var pathEffect: PathEffect? = null
     var shader: Shader? = null
     fun set(o: Paint) {
         color = o.color; style = o.style; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; strokeJoin = o.strokeJoin
-        textSize = o.textSize; textAlign = o.textAlign; typeface = o.typeface; letterSpacing = o.letterSpacing
+        textSize = o.textSize; textAlign = o.textAlign; typeface = o.typeface; letterSpacing = o.letterSpacing; textScaleX = o.textScaleX
         blendMode = o.blendMode; xfermode = o.xfermode; pathEffect = o.pathEffect; shader = o.shader; strokeMiter = o.strokeMiter
     }
     internal fun sk() = SkPaint().also { p ->
@@ -155,7 +156,7 @@ class Paint(flags: Int = 0) {
     var isStrikeThruText = false
     fun measureText(s: String, a: Int, b: Int) = measureText(s.substring(a, b))
     fun getFillPath(p: Path, out: Path): Boolean { out.put(org.jetbrains.skia.PathUtils.fillPathWithPaint(p.sk(), sk())); return true }
-    internal fun font() = Font((typeface ?: Typeface.DEFAULT).sk, textSize).apply { isSubpixel = true; edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS }
+    internal fun font() = Font((typeface ?: Typeface.DEFAULT).sk, textSize).apply { scaleX = textScaleX; isSubpixel = true; edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS }
     fun measureText(s: String) = font().measureTextWidth(s)
     fun ascent() = font().metrics.ascent
     fun descent() = font().metrics.descent
