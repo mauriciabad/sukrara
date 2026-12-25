@@ -1,0 +1,895 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import Network
+import SukraraCore
+import SukraraShare
+
+/// What is kept of the choice of a source, for the next start.
+nonisolated struct SourceChoice: Codable, Equatable, Sendable {
+    struct Read: Codable, Equatable, Sendable {
+        var person: Whose
+        var kind: SourceKind
+        /// Whom it reads there: LibreLinkUp's person, the Dexcom account, the site's address; "" where the source knows.
+        var of = ""
+    }
+
+    /// The source in use, with its alerts.
+    var current: Read?
+    /// Chosen, and not giving glucose yet.
+    var next: Read?
+    /// LibreLinkUp's person and Dexcom's account as last picked.
+    var picks: [String: String] = [:]
+    /// Nightscout's address, while one is signed in to.
+    var site: String?
+    /// The wearer whose history the follower holds (`KeptHistory`'s key), for when the Keychain can't be read.
+    var follows: String?
+    /// Following is over, and the wearer may not have been told yet: the app ended in between.
+    var isLeaving = false
+    /// How far the pairing of this iPhone's own sensor is.
+    var pairing = SourceFacts.Pairing.none
+}
+
+/// THE one place that knows where the glucose comes from: which source is on, the change from one to the next, the
+/// accounts and the follower. The hub hears one stream (`SourceNews`), always of one person. The rule of a change: the
+/// source in use goes on, with its alerts, until the new one gives glucose, or until it is silent itself.
+final class SourceDesk: Desk, Accounts {
+    /// A source that runs: in use, or waiting to be.
+    private final class Running {
+        let read: SourceChoice.Read
+        let source: any LiveSource
+        var newest: Date?
+        /// Stopped, maybe before it began.
+        var isOver = false
+        /// What it said while it waits, for the moment it takes over.
+        var waiting: [SourceNews] = []
+
+        init(_ read: SourceChoice.Read, _ source: any LiveSource) {
+            self.read = read
+            self.source = source
+        }
+
+        func stop() async {
+            isOver = true
+            await source.stop()
+        }
+    }
+
+    private let places: SourcePlaces
+    private let clock: any TimeSource
+    private let sensor: (any SensorSource)?
+    private let file: URL
+    private let libreLinkUp: LibreLinkUpSource
+    private let dexcomShare: DexcomShareSource
+    private let follower: FollowerRuntime
+
+    private var tell: ((SourceNews) -> Void)?
+    private var newest: (String) async -> Date? = { _ in nil }
+    private var choice = SourceChoice()
+    /// The files can be read: not before the phone was unlocked once since it started.
+    private(set) var isOpen = false
+    private var opening: Task<Void, Never>?
+    private var current: Running?
+    private var next: Running?
+    private var nightscout: NightscoutSnapshot = .off
+    private var nightscoutFeed: Task<Void, Never>?
+    private var llu = LibreLinkUpSnapshot.off
+    private var dexcom = DexcomShareSnapshot.off
+    private var follow = FollowerSnapshot.empty
+    private var followIsKnown = false
+    private var kept: [KeptPerson] = []
+    private var feeds: [Task<Void, Never>] = []
+    /// The changes of the source, one after the other.
+    private var changes: Task<Void, Never>?
+    private let monitor = NWPathMonitor()
+    private(set) var isOnline = true
+    /// The invites looked up in this run, by their link.
+    private var invites: [String: Invite] = [:]
+    private var openedInvite: InviteFacts?
+    private var told: (source: SourceFacts?, accounts: AccountFacts?, link: LinkFacts?) = (nil, nil, nil)
+
+    init(places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = SystemClock()) {
+        self.places = places
+        self.sensor = sensor
+        self.clock = clock
+        let support = places.paths.appSupport
+        file = support.appending(path: "source.json", directoryHint: .notDirectory)
+        libreLinkUp = .files(
+            directory: support.appending(path: "librelinkup", directoryHint: .isDirectory), kept: places.paths.kept,
+            secrets: places.secrets, http: places.libreLinkUp, status: places.libreViewStatus)
+        dexcomShare = .files(
+            directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory), kept: places.paths.kept,
+            secrets: places.secrets, http: places.dexcomShare)
+        follower = FollowerRuntime(
+            secrets: places.secrets, stores: .files(places.paths, clock: clock), crypto: NostrSDKCrypto(), clock: clock,
+            me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays)
+    }
+
+    /// iOS gives no app the phone's own name: what the wearer sees until the person types theirs.
+    private static var phoneName: String { "iPhone" }
+
+    // MARK: Starting
+
+    func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
+        self.newest = newest
+        self.tell = tell
+        opening = Task { await open() }
+    }
+
+    var accounts: any Accounts { self }
+
+    /// Reads the choice and starts what it says. Before the phone's first unlock nothing can be read: then nothing is
+    /// started either, for an unreadable file looks like an empty one, and `look` tries again.
+    private func open() async {
+        guard !isOpen, tell != nil else { return }
+        switch Self.read(file) {
+        case .unreadable: return
+        case .none:
+            // a first start: the Keychain outlives a deleted app, and what it still has is nobody's any more
+            for account in [
+                MacSettings.libreLinkUpSecretAccount, MacSettings.dexcomShareSecretAccount,
+                MacSettings.nightscoutSecretAccount,
+            ] {
+                try? places.secrets.delete(account: account)
+            }
+            choice = SourceChoice(isLeaving: true)
+        case .some(let kept): choice = kept
+        }
+        isOpen = true
+        listen()
+        await follower.start()
+        followIsKnown = true
+        if choice.isLeaving {
+            await follower.unfollow(keepHistory: true)
+            choice.isLeaving = false
+            choice.follows = nil
+        }
+        try? save()
+        tellSource()
+        if let read = choice.current, let source = source(read) {
+            run(Running(read, source))
+        } else {
+            tell?(.history(nil))
+        }
+        if let read = choice.next, let source = source(read) { wait(Running(read, source)) }
+        listKept()
+        tellAll()
+    }
+
+    enum Kept { case none, unreadable, some(SourceChoice) }
+
+    static func read(_ file: URL) -> Kept {
+        do {
+            let data = try Data(contentsOf: file)
+            // damaged: nothing is chosen, and the accounts stay
+            return .some((try? JSONDecoder().decode(SourceChoice.self, from: data)) ?? SourceChoice())
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return .none
+        } catch {
+            return .unreadable
+        }
+    }
+
+    private func save() throws { try StoreFiles.write(JSONEncoder().encode(choice), to: file) }
+
+    /// Changes the choice on the disk first; false = it couldn't be kept, and nothing changed.
+    private func change(_ edit: (inout SourceChoice) -> Void) -> Bool {
+        let before = choice
+        edit(&choice)
+        do { try save() } catch {
+            choice = before
+            return false
+        }
+        return true
+    }
+
+    private func listen() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            let isOnline = path.status == .satisfied
+            Task { @MainActor in self?.network(isOnline) }
+        }
+        monitor.start(queue: DispatchQueue(label: "app.mauri.sukrara.network"))
+        feeds = [
+            Task { [weak self, libreLinkUp] in
+                for await snapshot in await libreLinkUp.snapshots() {
+                    self?.llu = snapshot
+                    self?.tellAccounts()
+                }
+            },
+            Task { [weak self, dexcomShare] in
+                for await snapshot in await dexcomShare.snapshots() {
+                    self?.dexcom = snapshot
+                    self?.tellAccounts()
+                }
+            },
+            Task { [weak self, follower] in
+                for await snapshot in await follower.snapshots() { self?.take(snapshot) }
+            },
+            Task { [weak self] in
+                // this iPhone's clock was moved
+                for await _ in NotificationCenter.default.notifications(named: .NSSystemClockDidChange).map({ _ in }) {
+                    await self?.timeChanged()
+                }
+            },
+            Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    self?.minute()
+                }
+            },
+        ]
+    }
+
+    /// Ends everything (the app does not; tests do).
+    func end() async {
+        tell = nil
+        monitor.cancel()
+        feeds.forEach { $0.cancel() }
+        nightscoutFeed?.cancel()
+        await current?.stop()
+        await next?.stop()
+        await follower.stop()
+    }
+
+    // MARK: The phone's own life
+
+    /// iOS woke the app, or it came to the front: every connection is looked at again.
+    func look() {
+        guard isOpen else {
+            let before = opening
+            opening = Task {
+                await before?.value
+                await open()
+            }
+            return
+        }
+        current?.source.look()
+        next?.source.look()
+        Task { [follower] in await follower.reconnect() }
+    }
+
+    /// iOS is about to put the app to sleep: the relays are let go of cleanly. The accounts have nothing open.
+    func rest() async { await follower.rest() }
+
+    /// A wake in the background, about 25 s: asks and waits until something new came or the time is over.
+    func refresh(within seconds: Double = 20) async {
+        await opening?.value
+        look()
+        await opening?.value
+        let before = current?.newest
+        let end = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < end, !Task.isCancelled, current != nil, current?.newest == before {
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        // what comes with the glucose: alerts of the wearer, treatments
+        try? await Task.sleep(for: .seconds(1))
+    }
+
+    private func network(_ isOnline: Bool) {
+        let isBack = isOnline && !self.isOnline
+        self.isOnline = isOnline
+        let nightscout = [current, next].compactMap { ($0?.source as? NightscoutLive)?.source }
+        Task { [libreLinkUp, dexcomShare, follower] in
+            await libreLinkUp.network(online: isOnline)
+            await dexcomShare.network(online: isOnline)
+            for site in nightscout { await site.network(online: isOnline) }
+            if isBack { await follower.reconnect() }
+        }
+        minute()
+    }
+
+    private func timeChanged() async {
+        await libreLinkUp.timeChanged()
+        await dexcomShare.timeChanged()
+        for running in [current, next] { await (running?.source as? NightscoutLive)?.source.timeChanged() }
+        await follower.reconnect()
+    }
+
+    /// What changes with time alone.
+    private func minute() {
+        if current?.read.kind == .sukrara { current?.source.look() }
+        takeOverIfReady()
+        tellAccounts()
+        tellLink()
+    }
+
+    // MARK: Choosing
+
+    var facts: SourceFacts {
+        SourceFacts(
+            person: choice.current?.person, kind: choice.current?.kind, pairing: choice.pairing, next: choice.next?.kind,
+            nextPerson: choice.next?.person)
+    }
+
+    /// Reads `kind` from now on; with another source in use, as soon as `kind` gives glucose.
+    func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
+        guard isOpen else { return .failure(.notStored) }
+        if kind == .dexcomShare, dexcom.pending != nil {
+            // each account has a history of its own: this one never goes on with another's
+            let identity = dexcom.account
+            await dexcomShare.adopt(same: false)
+            choice.picks[SourceKind.dexcomShare.rawValue] = identity
+        }
+        var read = SourceChoice.Read(person: person, kind: kind)
+        switch kind {
+        case .sensor: if sensor == nil { return .failure(.noLogic) }
+        case .careLink: return .failure(.noLogic)
+        case .sukrara: if !isLinked { return .failure(.notAllowed) }
+        case .libreLinkUp, .dexcomShare: read.of = choice.picks[kind.rawValue] ?? ""
+        case .nightscout: read.of = choice.site ?? ""
+        }
+        if [.libreLinkUp, .dexcomShare, .nightscout].contains(kind), read.of.isEmpty { return .failure(.notAllowed) }
+        return await pick(read)
+    }
+
+    private func pick(_ read: SourceChoice.Read) async -> Answer {
+        if read == choice.current {
+            guard change({ $0.next = nil }) else { return .failure(.notStored) }
+            await drop()
+            tellAll()
+            return .success(())
+        }
+        if let now = choice.current, now.kind == read.kind, now.of == read.of {
+            // the same glucose, and only whose it is was said anew
+            guard change({ $0.current = read }) else { return .failure(.notStored) }
+            tellAll()
+            return .success(())
+        }
+        // one service reads one person at a time: its other one can't go on meanwhile
+        let replaces = choice.current == nil || (choice.current?.kind == read.kind && read.kind != .nightscout)
+        guard
+            change({
+                if replaces {
+                    ($0.current, $0.next) = (read, nil)
+                } else {
+                    $0.next = read
+                }
+            })
+        else { return .failure(.notStored) }
+        guard let source = source(read) else { return .failure(.noLogic) }
+        await drop()
+        let new = Running(read, source)
+        if replaces {
+            let old = current
+            current = nil
+            await old?.stop()
+            tellSource()
+            run(new)
+        } else {
+            wait(new)
+            tellSource()
+            takeOverIfReady()
+        }
+        listKept()
+        tellAll()
+        return .success(())
+    }
+
+    /// The one that waited isn't wanted.
+    private func drop() async {
+        let old = next
+        next = nil
+        await old?.stop()
+    }
+
+    private func source(_ read: SourceChoice.Read) -> (any LiveSource)? {
+        switch read.kind {
+        case .sensor: return sensor
+        case .careLink: return nil
+        case .libreLinkUp: return AccountSource.libreLinkUp(libreLinkUp, patient: read.of, clock: clock)
+        case .dexcomShare: return AccountSource.dexcomShare(dexcomShare, account: read.of, clock: clock)
+        case .sukrara:
+            return FollowLive(
+                follower, clock: clock, known: { [weak self] in self?.choice.follows },
+                isOnline: { [weak self] in self?.isOnline ?? true })
+        case .nightscout:
+            let site = NightscoutSource.files(kept: places.paths.kept, http: places.nightscout)
+            let secrets = places.secrets
+            let root = read.of
+            return NightscoutLive(site, root: root, clock: clock) { SourceDesk.config(root, secrets) }
+        }
+    }
+
+    nonisolated private static func config(_ root: String, _ secrets: any SecretStoring) -> NightscoutConfig {
+        do {
+            let token = try secrets.read(account: MacSettings.nightscoutSecretAccount)
+            return NightscoutConfig(site: root, secret: token.map { String(decoding: $0, as: UTF8.self) } ?? "")
+        } catch {
+            return NightscoutConfig(site: root, secret: "", unreadable: true)
+        }
+    }
+
+    private static let ownSensor = "sensor-own"
+
+    /// The history a source reads, known before it says so; nil = it says so itself.
+    private func history(_ read: SourceChoice.Read) -> String? {
+        switch read.kind {
+        case .sensor: choice.pairing == .paired ? Self.ownSensor : nil
+        case .libreLinkUp: KeptHistory.id(.libreLinkUp, read.of)
+        case .dexcomShare: KeptHistory.id(.dexcomShare, read.of)
+        case .nightscout: KeptHistory.id(.nightscout, read.of)
+        // before their yes it is nobody's
+        case .sukrara:
+            follow.link.isFollowing || follow.keychainUnreadable
+                ? (follow.identity ?? choice.follows).map { KeptHistory.id(.sukrara, $0) } : nil
+        case .careLink: nil
+        }
+    }
+
+    /// In use from now on.
+    private func run(_ running: Running) {
+        current = running
+        begin(running)
+    }
+
+    private func wait(_ running: Running) {
+        next = running
+        begin(running)
+    }
+
+    private func begin(_ running: Running) {
+        let id = history(running.read)
+        // whose it is, before the first answer: *No data* counts from here
+        hear(.history(id), from: running)
+        Task { [weak self] in
+            let since = await id.asyncFlatMap { await self?.newest($0) }
+            guard let self, !running.isOver else { return }
+            running.source.start(since: since) { [weak self, weak running] news in
+                guard let self, let running else { return }
+                hear(news, from: running)
+            }
+        }
+        if running.read.kind == .nightscout, let site = (running.source as? NightscoutLive)?.source {
+            nightscoutFeed?.cancel()
+            nightscoutFeed = Task { [weak self] in
+                for await snapshot in await site.snapshots() {
+                    guard !Task.isCancelled else { return }
+                    self?.nightscout = snapshot
+                    self?.tellAccounts()
+                }
+            }
+            let isOnline = isOnline
+            Task { await site.network(online: isOnline) }
+        }
+    }
+
+    private func hear(_ news: SourceNews, from running: Running) {
+        if case .readings(let readings) = news, let newest = readings.map(\.t).max() {
+            running.newest = max(running.newest ?? newest, newest)
+        }
+        if running === current {
+            tell?(news)
+        } else if running === next {
+            // another person: nothing said before is about them
+            if case .history = news { running.waiting = [] }
+            running.waiting.append(news)
+        } else {
+            return
+        }
+        takeOverIfReady()
+    }
+
+    /// Whether the one that waits may take over: it gives glucose, or the one in use gives none anyway.
+    nonisolated static func takesOver(old: Date?, new: Date?, now: Date) -> Bool {
+        func gives(_ newest: Date?) -> Bool {
+            newest.map { now.timeIntervalSince($0) <= SourceHealth.silentAfter } ?? false
+        }
+        return gives(new) || !gives(old)
+    }
+
+    private func takeOverIfReady() {
+        guard let next, let old = current,
+            // a request to follow has nobody yet: until they answer, whatever is there goes on
+            next.read.kind != .sukrara || follow.link.isFollowing,
+            // no sensor is paired yet: silence isn't a reason to leave a source that may come back
+            next.read.kind != .sensor || choice.pairing == .paired,
+            Self.takesOver(old: old.newest, new: next.newest, now: clock.now),
+            change({ ($0.current, $0.next) = (next.read, nil) })
+        else { return }
+        self.next = nil
+        current = next
+        let leaves = old.read.kind == .sukrara
+        if leaves { _ = change { $0.isLeaving = true } }
+        tellSource()
+        for news in next.waiting { tell?(news) }
+        next.waiting = []
+        Task { [weak self] in
+            await old.stop()
+            if leaves { await self?.leave(keepHistory: true) }
+            self?.listKept()
+            self?.tellAll()
+        }
+    }
+
+    /// No source from now on.
+    private func none() async -> Answer {
+        guard change({ ($0.current, $0.next) = (nil, nil) }) else { return .failure(.notStored) }
+        await drop()
+        let old = current
+        current = nil
+        await old?.stop()
+        tellSource()
+        tell?(.history(nil))
+        return .success(())
+    }
+
+    // MARK: This iPhone's own sensor
+
+    func scanSensor() async -> Result<ScanOutcome, Refusal> {
+        guard let sensor else { return .failure(.noLogic) }
+        let result = await sensor.scan()
+        if case .success(let outcome) = result { paired(outcome == .paired ? .paired : .libreAppHasIt) }
+        return result
+    }
+
+    func signInToLibreView(email: String, password: String) async -> Answer {
+        guard let sensor else { return .failure(.noLogic) }
+        let answer = await sensor.signInToLibreView(email: email, password: password)
+        if case .success = answer { paired(.signedIn) }
+        return answer
+    }
+
+    /// Once `paired` it stays so: a later scan only answers.
+    private func paired(_ pairing: SourceFacts.Pairing) {
+        guard choice.pairing != .paired, choice.pairing != pairing, change({ $0.pairing = pairing }) else { return }
+        tellSource()
+        guard pairing == .paired else { return }
+        for running in [current, next] {
+            if let running, running.read.kind == .sensor { hear(.history(Self.ownSensor), from: running) }
+        }
+    }
+
+    // MARK: Following
+
+    private var isLinked: Bool {
+        switch follow.link {
+        case .notFollowing, .joining: false
+        default: true
+        }
+    }
+
+    private func take(_ snapshot: FollowerSnapshot) {
+        follow = snapshot
+        if let identity = snapshot.identity, identity != choice.follows { _ = change { $0.follows = identity } }
+        // following, and nothing says so (the file was damaged): they are never dropped without a word
+        if isOpen, followIsKnown, snapshot.link.isFollowing, !choice.isLeaving, choice.current?.kind != .sukrara,
+            choice.next?.kind != .sukrara
+        {
+            Task { _ = await pick(SourceChoice.Read(person: .theirs, kind: .sukrara)) }
+        }
+        tellLink()
+        takeOverIfReady()
+    }
+
+    /// Only reads the invite: nobody hears of it.
+    func lookUp(invite text: String) async -> Result<InviteFacts, Refusal> {
+        guard isOpen else { return .failure(.notStored) }
+        do {
+            let invite = try await follower.lookUp(link: Self.link(in: text))
+            let facts = InviteFacts(
+                link: text, by: Profile.shownName(invite.profile?.name) ?? String(localized: "Someone"))
+            invites[text] = invite
+            return .success(facts)
+        } catch {
+            return .failure(Self.refusal(error))
+        }
+    }
+
+    /// The invite in what was pasted: a link alone, or a message with one.
+    nonisolated static func link(in text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).map(String.init).first { InviteLink.parse($0) != nil } ?? text
+    }
+
+    /// A link that was opened: looked up, and kept until it is answered.
+    func open(invite text: String) async -> Answer {
+        switch await lookUp(invite: text) {
+        case .success(let invite):
+            openedInvite = invite
+            tellLink()
+            return .success(())
+        case .failure(let why): return .failure(why)
+        }
+    }
+
+    func forgetInvite() async {
+        openedInvite = nil
+        tellLink()
+    }
+
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer {
+        guard isOpen else { return .failure(.notStored) }
+        if invites[invite.link] == nil {
+            // iOS ended the app since it was looked up
+            if case .failure(let why) = await lookUp(invite: invite.link) { return .failure(why) }
+        }
+        guard let found = invites[invite.link] else { return .failure(.notAnInvite) }
+        await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: nil)
+        do { try await follower.join(invite: found) } catch { return .failure(Self.refusal(error)) }
+        openedInvite = nil
+        invites = [:]
+        _ = change { $0.follows = found.identity }
+        let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: found.identity))
+        // asked, and this iPhone couldn't keep that it is the source: better not asked at all
+        if case .failure = answer { await follower.unfollow(keepHistory: false) }
+        return answer
+    }
+
+    /// Also takes back a request, and forgets one that ended without a yes.
+    func stopFollowing() async -> Answer {
+        let had = follow.link.isFollowing
+        guard change({ $0.isLeaving = true }) else { return .failure(.notStored) }
+        if choice.current?.kind == .sukrara {
+            // another one waits: it is the source now
+            let other = choice.next
+            if case .failure(let why) = await none() { return .failure(why) }
+            await leave(keepHistory: had)
+            if let other { return await pick(other) }
+        } else {
+            if choice.next?.kind == .sukrara {
+                _ = change { $0.next = nil }
+                await drop()
+            }
+            await leave(keepHistory: had)
+        }
+        listKept()
+        tellAll()
+        return .success(())
+    }
+
+    /// Tells the wearer; what came from them stays in the list of what is kept, or goes.
+    private func leave(keepHistory: Bool) async {
+        await follower.unfollow(keepHistory: keepHistory)
+        _ = change { ($0.isLeaving, $0.follows) = (false, nil) }
+    }
+
+    nonisolated private static func refusal(_ error: FollowerJoinError) -> Refusal {
+        switch error {
+        case .invalidLink, .fingerprintMismatch: .notAnInvite
+        case .notFound, .expired: .expired
+        case .offline: .offline
+        case .updateToJoin, .inviterUpdates: .version
+        case .alreadyFollowing: .following
+        case .cancelled: .cancelled
+        case .keychain, .keyFailed: .notStored
+        }
+    }
+
+    // MARK: The log
+
+    /// nil = the source keeps none: the hub's own is the log.
+    func log(_ entries: [Treatment]) async -> Answer? { await current?.source.log(entries) }
+
+    // MARK: Accounts
+
+    func signIn(_ login: SourceLogin) async -> Result<SignedIn, SignInTrouble> {
+        guard isOpen else { return .failure(.notStored) }
+        switch login {
+        case .libreLinkUp(let email, let password):
+            return signedIn(await libreLinkUp.connect(email: email, password: password))
+        case .dexcomShare(let region, let name, let password):
+            return signedIn(await dexcomShare.connect(region: region, name: name, password: password))
+        case .nightscout(let address, let token): return await signIn(site: address, token: token)
+        }
+    }
+
+    func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> {
+        switch kind {
+        case .libreLinkUp: signedIn(await libreLinkUp.recheck(saved: choice.picks[kind.rawValue]))
+        case .dexcomShare: signedIn(await dexcomShare.check())
+        case .sensor, .careLink, .nightscout, .sukrara: .failure(.noLogic)
+        }
+    }
+
+    private func signedIn(_ answer: LluConnectResult) -> Result<SignedIn, SignInTrouble> {
+        switch answer {
+        case .connected(let people, let picked):
+            if let picked {
+                guard change({ $0.picks[SourceKind.libreLinkUp.rawValue] = picked }) else { return .failure(.notStored) }
+                return .success(.ready)
+            }
+            return .success(.choose(people.map { Account.Person(id: $0.id, name: $0.name.orNil) }))
+        case .badCredentials: return .failure(.refused(again: false))
+        case .terms: return .failure(.terms)
+        case .rateLimited: return .failure(.busy)
+        case .noOne: return .failure(.nobodyShares)
+        case .unreachable: return .failure(.unreachable)
+        case .offline: return .failure(.offline)
+        case .stopped: return .failure(.stopped)
+        case .maintenance: return .failure(.maintenance)
+        }
+    }
+
+    private func signedIn(_ answer: DexcomShareResult?) -> Result<SignedIn, SignInTrouble> {
+        switch answer {
+        case .connected(let identity, let glucose, _):
+            guard change({ $0.picks[SourceKind.dexcomShare.rawValue] = identity }) else { return .failure(.notStored) }
+            return .success(glucose ? .ready : .noGlucose)
+        case .refused(let again): return .failure(.refused(again: again))
+        case .locked(let until): return .failure(.locked(until: until))
+        case .rateLimited: return .failure(.busy)
+        case .unreachable: return .failure(.unreachable)
+        case .offline: return .failure(.offline)
+        case .stopped: return .failure(.stopped)
+        case nil: return .failure(.cancelled)
+        }
+    }
+
+    /// Asks the site once, with nothing kept: a wrong address or token never takes the place of what works.
+    private func signIn(site typed: String, token: String) async -> Result<SignedIn, SignInTrouble> {
+        let site = NightscoutSite.parse(typed)
+        switch site.problem {
+        case .url: return .failure(.notAnAddress)
+        case .https: return .failure(.notSecure)
+        case nil: break
+        }
+        guard places.allowsLoopback || site.url?.scheme == "https" else { return .failure(.notSecure) }
+        let token = (token.trimmingCharacters(in: .whitespacesAndNewlines).orNil ?? site.token) ?? ""
+        let trial = FileManager.default.temporaryDirectory.appending(
+            path: "nightscout-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let source = NightscoutSource.files(kept: trial, http: places.nightscout)
+        await source.network(online: isOnline)
+        // treatments aren't sent by a try
+        await source.set(NightscoutConfig(site: site.root, secret: token, treatments: false))
+        var answer: NightscoutSnapshot?
+        for await snapshot in await source.snapshots() where snapshot.outcome != nil {
+            answer = snapshot
+            break
+        }
+        await source.set(nil)
+        try? FileManager.default.removeItem(at: trial)
+        guard !Task.isCancelled else { return .failure(.cancelled) }
+        switch answer?.outcome {
+        case .ok: break
+        case .refused: return .failure(.refused(again: false))
+        case .notFound: return .failure(.notNightscout)
+        case .rateLimited: return .failure(.busy)
+        case .network: return .failure(isOnline ? .unreachable : .offline)
+        case .server, .terms, .notShared, .retired, .maintenance, nil: return .failure(.unreachable)
+        }
+        do {
+            if token.isEmpty {
+                try places.secrets.delete(account: MacSettings.nightscoutSecretAccount)
+            } else {
+                try places.secrets.write(Data(token.utf8), account: MacSettings.nightscoutSecretAccount)
+            }
+        } catch { return .failure(.notStored) }
+        guard change({ $0.site = site.root }) else { return .failure(.notStored) }
+        // the same site with another token, already read: it is asked with that one now
+        for running in [current, next] where running?.read.of == site.root { running?.source.look() }
+        tellAccounts()
+        return .success(answer?.readings.isEmpty == false ? .ready : .noGlucose)
+    }
+
+    func read(_ person: Account.Person, from kind: SourceKind) async -> Answer {
+        guard kind == .libreLinkUp, change({ $0.picks[kind.rawValue] = person.id }) else { return .failure(.notStored) }
+        return .success(())
+    }
+
+    func retry(_ kind: SourceKind) {
+        Task { [libreLinkUp, dexcomShare, follower] in
+            switch kind {
+            case .libreLinkUp: await libreLinkUp.retry(byPerson: true)
+            case .dexcomShare: await dexcomShare.retry(byPerson: true)
+            case .sukrara: await follower.reconnect()
+            case .nightscout, .sensor, .careLink: break
+            }
+        }
+        if kind == .nightscout || kind == .sensor {
+            for running in [current, next] where running?.read.kind == kind { running?.source.look() }
+        }
+    }
+
+    func signOut(_ kind: SourceKind) async -> Answer {
+        if choice.current?.kind == kind {
+            let other = choice.next.flatMap { $0.kind == kind ? nil : $0 }
+            if case .failure(let why) = await none() { return .failure(why) }
+            if let other { _ = await pick(other) }
+        } else if choice.next?.kind == kind {
+            _ = await keepCurrent()
+        }
+        _ = change {
+            $0.picks[kind.rawValue] = nil
+            if kind == .nightscout { $0.site = nil }
+        }
+        switch kind {
+        case .libreLinkUp: await libreLinkUp.signOut()
+        case .dexcomShare: await dexcomShare.signOut()
+        case .nightscout:
+            try? places.secrets.delete(account: MacSettings.nightscoutSecretAccount)
+            nightscoutFeed?.cancel()
+            nightscout = .off
+        case .sensor, .careLink, .sukrara: break
+        }
+        listKept()
+        tellAll()
+        return .success(())
+    }
+
+    func keepCurrent() async -> Answer {
+        let isRequest = choice.next?.kind == .sukrara
+        guard change({ $0.next = nil }) else { return .failure(.notStored) }
+        await drop()
+        if isRequest { await leave(keepHistory: false) }
+        tellAll()
+        return .success(())
+    }
+
+    // MARK: What is kept of people no longer read
+
+    private func listKept() {
+        let used = Set([choice.current, choice.next].compactMap { $0.flatMap(history) })
+        kept = KeptHistory.notShown(with: used, in: places.paths.kept).compactMap { info in
+            let kind: SourceKind? =
+                switch info.kind {
+                case .libreLinkUp: .libreLinkUp
+                case .dexcomShare: .dexcomShare
+                case .nightscout: .nightscout
+                case .sukrara: .sukrara
+                case .miniMed, .lanJuggluco, nil: nil
+                }
+            return kind.map {
+                KeptPerson(
+                    id: info.id, kind: $0, name: info.name?.orNil,
+                    since: Date(timeIntervalSince1970: TimeInterval(info.keptAt)))
+            }
+        }
+        tellAccounts()
+    }
+
+    func delete(_ kept: KeptPerson) async {
+        listKept()
+        // it may be read again since the question was asked
+        guard self.kept.contains(where: { $0.id == kept.id }) else { return }
+        KeptHistory.delete(kept.id, in: places.paths.kept)
+        await libreLinkUp.deleted(kept.id)
+        await dexcomShare.deleted(kept.id)
+        listKept()
+    }
+
+    // MARK: Telling
+
+    private func tellAll() {
+        tellSource()
+        tellAccounts()
+        tellLink()
+    }
+
+    private func tellSource() {
+        guard told.source != facts else { return }
+        told.source = facts
+        tell?(.source(facts))
+    }
+
+    private func tellAccounts() {
+        guard isOpen else { return }
+        let now = clock.now
+        var known: [SourceKind: Account] = [:]
+        known[.libreLinkUp] = llu.account(at: now)
+        known[.dexcomShare] = dexcom.account(at: now)
+        if let site = choice.site { known[.nightscout] = nightscout.account(site: site, at: now) }
+        let accounts = AccountFacts(known: known, kept: kept)
+        guard told.accounts != accounts else { return }
+        told.accounts = accounts
+        tell?(.accounts(accounts))
+    }
+
+    private func tellLink() {
+        guard isOpen, followIsKnown else { return }
+        var link = follow.linkFacts(at: clock.now, me: follow.me?.name, opened: openedInvite)
+        // its last goodbye is under way
+        if choice.isLeaving { link.state = .none }
+        if !isOnline { link.path = .offline }
+        guard told.link != link else { return }
+        told.link = link
+        tell?(.link(link))
+    }
+}
+
+nonisolated extension Optional where Wrapped: Sendable {
+    /// `flatMap` with a question that takes a moment.
+    fileprivate func asyncFlatMap<T>(_ ask: (Wrapped) async -> T?) async -> T? {
+        guard let self else { return nil }
+        return await ask(self)
+    }
+}

@@ -101,7 +101,7 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look: break
+        case .pump, .look, .accounts: break
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
         case .link(let it): link = it
@@ -122,6 +122,9 @@ final class HandDesk: Desk {
         self.newest = newest
     }
     func look() { looked += 1 }
+    func refresh(within seconds: Double) async {}
+    func rest() async {}
+    let accounts: any Accounts = NoAccounts()
     func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {
         tell(.source(SourceFacts(person: person, kind: kind)))
         return .success(())

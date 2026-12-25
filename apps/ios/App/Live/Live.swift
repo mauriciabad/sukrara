@@ -16,7 +16,7 @@ final class Live {
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
         if files.isLocked { exit(0) }
-        logic = LiveLogic(desk: NoDesk(), files: files, notifier: SilentNotifier(), outside: nil)
+        logic = LiveLogic(desk: SourceDesk(places: .atLaunch, sensor: nil), files: files, notifier: SilentNotifier(), outside: nil)
         model = AppModel(logic: logic, phone: UnconnectedPhone())
     }
 

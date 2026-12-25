@@ -71,6 +71,10 @@ nonisolated struct LiveFiles: Sendable {
         FileManager.default.fileExists(atPath: sourceFile.path) && (try? Data(contentsOf: sourceFile)) == nil
     }
 
+    func loadSource() -> KeptSource {
+        (try? Data(contentsOf: sourceFile)).flatMap { try? JSONDecoder().decode(KeptSource.self, from: $0) } ?? KeptSource()
+    }
+
     func loadAlertSettings() -> AlertSettings {
         (try? Data(contentsOf: alertSettings)).map(AlertSettings.decode) ?? AlertSettings()
     }
