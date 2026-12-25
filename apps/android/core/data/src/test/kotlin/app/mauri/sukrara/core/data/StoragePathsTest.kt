@@ -119,6 +119,10 @@ class StoragePathsTest {
 
             data.ready()
 
-            assertEquals(kept, data.corruption.files.value.associate { it.quarantinedTo!!.canonicalPath to (it.kind to it.store) })
+            assertEquals(
+                kept,
+                data.corruption.files.value
+                    .associate { it.quarantinedTo!!.canonicalPath to (it.kind to it.store) },
+            )
         }
 }
