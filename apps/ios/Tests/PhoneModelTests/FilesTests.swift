@@ -172,7 +172,12 @@ struct FilesTests {
                 if minute == 2 { _ = await world.logic.mute(.high, minutes: 45) }
             case .treated:
                 await world.reading(230)
-                if minute == 5 { _ = await world.logic.log([world.entry(.rapid, 4)]) }
+                if minute == 5 {
+                    var dose = world.entry(.rapid, 4)
+                    // the same dose with and without the import: its id is in what the card says of the mute
+                    dose.id = "dose"
+                    _ = await world.logic.log([dose])
+                }
             }
             if let what {
                 let desk = try #require(world.logic.fileDesk)
