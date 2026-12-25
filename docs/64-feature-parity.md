@@ -18,14 +18,14 @@
 - Replayed over the last 100 commits: 2 questions about new things, both right; 5 about the other app, 3 fair and 2 pointless.
 
 ```
-$ python3 tools/features/features.py
+$ python3 tools/features/features.py        # 2026-12-25
               has  finish  build  decide  on purpose
-Android        98       0      3       0           0   of 101
-Mac            61       1      2       6          31   of 101
-iPhone          0       0     99       0           2   of 101, being built
-Windows         0       0     64      37           0   of 101, being built
+Android        99       0      3       0           0   of 102
+Mac            61       1      2       6          32   of 102
+iPhone         28      25     40       2           7   of 102, being built
+Windows         0       0     64      38           0   of 102, being built
 Garmin         18       2      2       0           0   of 22
-Apple Watch     0       0     22       0           0   of 22, being built
+Apple Watch     0       0     20       0           2   of 22, being built
 ```
 
 *To decide* on a platform being built = the one it is measured against (`like`: iPhone ↔ Android, Windows ↔ Mac, Apple Watch ↔ Garmin)
@@ -159,7 +159,11 @@ With the registry:
    the trailer `Registry-fix`.
 3. `changes/README.md` and `docs/DEVELOPMENT.md` › *Change files*: `features` and `not-<platform>`. `contracts/README.md`: a row for the registry.
 
-With the first iPhone code (platform ids as in the registry: `iphone`, `applewatch`, `windows`):
+With the first iPhone code (platform ids as in the registry: `iphone`, `applewatch`, `windows`). **4 to 10 are done for the iPhone**
+(2026-12-25), and differ in three things: an `iphone` place in `settings.json` means that a person can set it there, and what has none
+needs no reason of its own (its feature says it), so `only` stays between Android and the Mac; platforms in `surfaces.json` may share one
+renderer; `parity.json` › `shared` names the Mac files that the iPhone app is built from too, and nothing was renamed to `swift`. 11 is
+the owner's. The Apple Watch has none of it yet.
 
 4. `apps.json`: entries with `paths`; then their ids in the registry's `apps`. Until then nothing can say the iPhone has a feature.
 5. `settings.json`: a place per platform (`"iphone": {"store", "key"}`). `check_settings` and `gen.py` know only `android`, `mac`, `garmin`, and "on
@@ -188,4 +192,4 @@ With the first iPhone code (platform ids as in the registry: `iphone`, `applewat
 ## Not tried
 
 A real branch with several agents adding lines at once: one line per feature keeps conflicts small, but two new lines at the same
-place will conflict. The iPhone's side is empty, so its rules have run only in self-tests.
+place will conflict.
