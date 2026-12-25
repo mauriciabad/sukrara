@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Doses
+import app.mauri.sukrara.alerts.Episode
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.ScenarioDevice
 import app.mauri.sukrara.alerts.SensorWindow
@@ -33,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.lang.reflect.Modifier
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.TreeMap
@@ -61,7 +63,19 @@ class AlertRestartEveryStepTest {
         fun processStarts() {
             val before = held.value
             held.value = if (file.exists()) SukraraJson.decodeFromString(AlertRecord.serializer(), file.readText()) else AlertRecord()
-            assertEquals("what the file brings back", before, held.value)
+            assertEquals("what the file brings back", allOf(before), allOf(held.value))
+        }
+
+        /** Every field of [record]: an [Episode] has no text of its own, so its fields are read one by one. */
+        private fun allOf(record: AlertRecord): String {
+            val memories = listOfNotNull(record.machine?.local, record.machine?.shared)
+            val episodes =
+                memories.flatMap { it.episodes.values }.map { e ->
+                    Episode::class.java.declaredFields
+                        .filterNot { Modifier.isStatic(it.modifiers) }
+                        .associate { f -> f.name to f.apply { isAccessible = true }.get(e) }
+                }
+            return record.toString().replace(Regex("""[\w.]+Episode@\w+"""), "…") + episodes
         }
     }
 

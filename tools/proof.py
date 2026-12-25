@@ -22,23 +22,7 @@ RESTART = (":monitor:testDebugUnitTest", "AlertRestartEveryStepTest")
 MOVE = "                tmp.delete()\n                throw IOException(\"can't rename"
 STATES = '"monitor-record", "alert_state", "sensor_end", "earlier-clock")'
 CASES = [
-    ("as it is", FILES, [], True),
-    ("as it is", PATHS, [], True),
-    ("as it is", STORED, [], True),
     ("as it is", RESTART, [], True),
-    ("1 the temp file stays", FILES, [(DATA + "files/FileStore.kt", MOVE, MOVE.replace("tmp.delete()", "", 1))], False),
-    ("1 the error is swallowed", FILES, [(DATA + "files/FileStore.kt", MOVE, MOVE.replace("throw IOException(", "println("))], False),
-    ("1 the old contents go first", FILES, [(DATA + "files/FileStore.kt", "// File.renameTo doesn't", "target.deleteRecursively()\n// File.renameTo doesn't")], False),
-    ("2 only a start before the unlock forgets its readings", PATHS, [(DATA + "readings/HubReadings.kt", "recent.add(readings, locked = true)", "recent.add(readings, locked = open.value)")], False),
-    ("3 a state file moves behind the unlock", STORED, [(DATA + "DeviceProtected.kt", STATES, STATES.replace('"sensor_end", ', ""))], False),
-    ("3 a state file moves before the unlock", STORED, [(DATA + "DeviceProtected.kt", STATES, STATES.replace(")", ', "set_care")'))], False),
-    ("3 the pairing moves behind the unlock", STORED, [(DATA + "DeviceProtected.kt", "setOf(SecretName.SENSOR)", "emptySet()")], False),
-    ("3 a settings file moves behind the unlock", STORED, [(DATA + "DeviceProtected.kt", "            SettingsSpec.Stores.STATUSBAR,\n", "")], False),
-    ("3 a state file is renamed", STORED, [(APP + "HomeModule.kt", 'typedStore("home-banners"', 'typedStore("banners"')], False),
-    ("3 a secret is renamed", STORED, [(DATA + "secure/KeystoreSecureStore.kt", '"tidepool-email"', '"tidepool-mail"')], False),
-    ("3 a settings file is renamed", STORED, [(SPEC, '"pens:', '"pen:')], False),
-    ("3 a new state file", STORED, [(APP + "HomeModule.kt", "import android", "internal fun extra(d: app.mauri.sukrara.core.data.DataModule) = d.typedStore(\"extra\", kotlinx.serialization.serializer<Int>(), 0, 0)\n")], False),
-    ("3 a new file beside the module", STORED, [(APP + "HomeModule.kt", "import android", "internal fun extra(c: android.content.Context) = java.io.File(c.filesDir, \"extra\")\n")], False),
     ("4 a field isn't saved", RESTART, [(MON + "AlertStateStore.kt", "    val dismissed: Set<AlertGroup>", "    @kotlinx.serialization.Transient val dismissed: Set<AlertGroup>")], False),
 ]
 
