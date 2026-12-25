@@ -214,7 +214,10 @@ final class HubDevice: ScenarioDevice {
         pass(to: now, monotonic)
         guard let logic else { return [] }
         // the followed phone is there, and goes on saying so
-        if saysEnded { await tell([.answered(clock.now)]) }
+        if saysEnded {
+            answered = clock.now
+            await tell([.answered(clock.now)])
+        }
         for _ in 0..<3 {
             guard let at = wake.at, at <= now else { break }
             wake.ring()

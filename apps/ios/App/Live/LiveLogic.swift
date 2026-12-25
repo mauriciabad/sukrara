@@ -257,13 +257,9 @@ final class LiveLogic: Logic {
         await keepLog { $0.readsSince = begun }
         // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
         // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
-        // (one past its end before that: No data would show for a moment. Not once a reading came more than a day past it: that
-        // end is disproved, SPEC §1, and a No data that rings stays)
-        if let sensor, sensor.isOver(at: now),
-            readings.newest.map({ $0.t.timeIntervalSince1970 <= sensor.end + 86_400 }) ?? true
-        {
-            tellSensor()
-        }
+        // (one past its end before that: No data would show for a moment. Not once another sensor has disproved that end, SPEC
+        // §1: a No data that rings stays)
+        if let sensor, sensor.isOver(at: now), !isDisproved(sensor) { tellSensor() }
         alerts.sourceStarted(id)
         applyPerson()
         applyLog()
@@ -390,6 +386,13 @@ final class LiveLogic: Logic {
         }
     }
 
+    /// Readings have shown that another sensor is on (`SensorEndedNotice.disproves`).
+    private func isDisproved(_ sensor: SensorInfo) -> Bool {
+        alerts.sensorEnded.disproves(
+            SensorEndNow(end: sensor.end.isFinite ? Int64(sensor.end) : nil, start: Int64(sensor.start), id: String(Int64(sensor.start))),
+            latest: readings.newest.map { Int64($0.t.timeIntervalSince1970) })
+    }
+
     /// *Sensor ended* is for who doesn't read the sensor (SPEC §10): never on the iPhone that does.
     private func applySensorEnd() {
         guard history != nil, state.source.kind != .sensor else { return }
@@ -405,7 +408,7 @@ final class LiveLogic: Logic {
         alerts.sensorEnd(
             known.map {
                 SensorEndNow(
-                    end: Int64($0.end), endedAt: $0.endedAt.map { Int64($0) },
+                    end: $0.end.isFinite ? Int64($0.end) : nil, endedAt: $0.endedAt.map { Int64($0) },
                     sourceStart: readsSince.map { Int64($0.timeIntervalSince1970) }, start: Int64($0.start),
                     id: String(Int64($0.start)), saidAt: said, dated: state.source.kind != .nightscout)
             })

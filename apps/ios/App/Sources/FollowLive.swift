@@ -18,6 +18,8 @@ final class FollowLive: LiveSource {
     private var heard: Heard?
     private var told: FollowerSnapshot?
     private var since: Date?
+    /// What their pump said before it is known whose it is: another history ends the alerts of the one before.
+    private var early: PumpAlarmsNow?
     private var pump: PumpFeedTask?
     private var tasks: [Task<Void, Never>] = []
 
@@ -37,7 +39,7 @@ final class FollowLive: LiveSource {
         self.since = since
         let feed = PumpFeedTask(glucose: PumpGlucose(source: .sukrara), clock: clock) { tell(.pump($0)) }
         pump = feed
-        feed.run { [follower] feed in
+        feed.run { [weak self, follower] feed in
             var info: PumpSourceInfo?
             for await message in await follower.pump() {
                 guard !Task.isCancelled else { return }
@@ -45,13 +47,15 @@ final class FollowLive: LiveSource {
                 switch message {
                 case .source(let source, let update):
                     info = source
-                    if let now = PumpAlarmsNow.of(update, info: source) { tell(.pumpAlarms(now)) }
+                    if let now = PumpAlarmsNow.of(update, info: source) { self?.hear(now) }
                 case .update(let update):
-                    if let info, let now = PumpAlarmsNow.of(update, info: info) { tell(.pumpAlarms(now)) }
+                    if let info, let now = PumpAlarmsNow.of(update, info: info) { self?.hear(now) }
                 case .detach:
                     info = nil
-                    tell(.pumpAlarms(.noPump))
-                case .forget: info = nil
+                    self?.hear(.noPump)
+                case .forget:
+                    info = nil
+                    self?.early = nil
                 }
             }
         }
@@ -78,6 +82,11 @@ final class FollowLive: LiveSource {
         ]
     }
 
+    private func hear(_ alarms: PumpAlarmsNow) {
+        guard heard != nil else { return early = alarms }
+        tell?(.pumpAlarms(alarms))
+    }
+
     private func take(_ snapshot: FollowerSnapshot) async {
         last = snapshot
         guard let new = snapshot.heard(known: known(), at: clock.now, online: isOnline()) else { return }
@@ -91,6 +100,10 @@ final class FollowLive: LiveSource {
         for item in news {
             tell?(item)
             if case .history = item, !kept.isEmpty { tell?(.readings(kept)) }
+        }
+        if let alarms = early {
+            early = nil
+            tell?(.pumpAlarms(alarms))
         }
         if told != snapshot {
             told = snapshot

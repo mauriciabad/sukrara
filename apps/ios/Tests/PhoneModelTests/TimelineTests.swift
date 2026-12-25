@@ -31,7 +31,10 @@ import Testing
         return nil
     }
 
-    nonisolated static let played = Scenario.all().filter { needs($0) == nil }
+    /// `TIMELINE=<words>` in the environment plays only those that have them in their file or title.
+    nonisolated static let played = Scenario.all().filter {
+        needs($0) == nil && $0.description.contains(ProcessInfo.processInfo.environment["TIMELINE"] ?? "")
+    }
 
     /// Printed by name: a timeline that isn't played is nobody's secret.
     @Test func theOnesLeftOut() {
@@ -43,8 +46,7 @@ import Testing
     private func run(_ sc: Scenario, restarts: Bool) async throws {
         let trends = Self.trends(sc)
         let diffs = try await runScenario(sc) { HubDevice($0, $1, at: $2, trends: trends, restarts: restarts) }
-        if restarts, Self.waitsAnew.contains(where: sc.title.hasPrefix) { return }
-        #expect((restarts ? Self.withoutLateEnds(diffs) : diffs) == (restarts ? Self.goneSooner[sc.title] : nil) ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        #expect(diffs == (restarts ? Self.goneSooner[sc.title] : nil) ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 
     /// The *Trend arrow* of a timeline, from each of its moments on.

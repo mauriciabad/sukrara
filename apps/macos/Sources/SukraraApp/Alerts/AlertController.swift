@@ -109,7 +109,7 @@ final class AlertController {
     @ObservationIgnored private var pumpAlerts = PumpAlerts()
     @ObservationIgnored private var pumpFollowing = false
     /// SPEC §10: *Sensor ended* on this Mac, and what its source last said of the sensor's end (nil = nothing now).
-    @ObservationIgnored private var sensorEnded = SensorEndedNotice()
+    @ObservationIgnored private(set) var sensorEnded = SensorEndedNotice()
     @ObservationIgnored private var sensorEnd: SensorEndNow?
     /// The sensor's life as the source says it, and as last given to the rules: with whether its end is disproved.
     @ObservationIgnored private var window: SensorWindow?

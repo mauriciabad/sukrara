@@ -142,6 +142,8 @@ final class SourceDesk: Desk, Accounts {
         if sensor?.isPaired == true { choice.pairing = .paired }
         listen()
         await follower.start()
+        // before anything is told: a follow that isn't known yet looked like nobody's, and the alerts about them started anew
+        await readFollow()
         followIsKnown = true
         if choice.isLeaving {
             await follower.unfollow(keepHistory: true)
@@ -671,6 +673,11 @@ final class SourceDesk: Desk, Accounts {
         await follower.unfollow(keepHistory: keepHistory)
         _ = change { ($0.isLeaving, $0.follows) = (false, nil) }
         // how it stands now is told before the answer
+        await readFollow()
+    }
+
+    /// How following stands now: the snapshots of `listen` come when they come.
+    private func readFollow() async {
         for await snapshot in await follower.snapshots() {
             take(snapshot)
             break

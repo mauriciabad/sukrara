@@ -357,7 +357,8 @@ import Testing
         #expect(await said(desk.choose(.theirs, .nightscout)) == .yes)
         #expect(await told.until { $0.history != mine && !$0.readings.isEmpty && $0.log.entries.count == 2 })
         #expect(told.log.entries.first { $0.k == .carbs }?.a == 30)
-        #expect(told.accounts.kept.map(\.id) == [mine])
+        // (listed once the one before has let go of its files)
+        #expect(await told.until { $0.accounts.kept.map(\.id) == [mine] })
 
         #expect(await said(desk.signOut(.nightscout)) == .yes)
         #expect(told.source == SourceFacts() && told.history == nil && told.pump == nil)
@@ -392,7 +393,8 @@ import Testing
         desk.retry(.dexcomShare)
         #expect(await told.until { $0.source.kind == .dexcomShare && !$0.readings.isEmpty })
         #expect(told.history != before && told.source.next == nil)
-        #expect(told.accounts.kept.map(\.id) == [before])
+        // (listed once the one before has let go of its files)
+        #expect(await told.until { $0.accounts.kept.map(\.id) == [before] })
         // the account before is still there for a way back
         #expect(told.accounts[.libreLinkUp] != nil)
         await desk.end()
