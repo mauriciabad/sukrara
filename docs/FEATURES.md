@@ -6033,7 +6033,8 @@ past the other app's event; blocks again if it's still running) or *Help*.
   *Over Bluetooth nearby*: the main switch *Share over Bluetooth nearby* (es *Compartir por Bluetooth cerca*) with the
   line under it, the fix row, *Pair nearby* and *Nearby devices*; `NearbyPage`, `NearbyPageTest`; the row is a warning
   row while Bluetooth is off or the permission is missing). Its line says what holds: *2 devices connected nearby*, *On · no
-  follower device nearby*, *On once someone follows you* (the phone advertises only while it has a follower, B§3),
+  follower device nearby*, *On once someone follows you* (the phone advertises only while it has a follower, B§3, or
+  pairs with one, below),
   *Bluetooth is off* (row *Turn on Bluetooth* → Android's Bluetooth settings), *Needs the Nearby devices permission*
   (row *Allow Nearby devices* → the permission dialog for Bluetooth advertise + connect), *This phone can't share over
   Bluetooth*, or off: *Off. Followers get readings over the internet.* (*Off. Followers get no new readings.* while
@@ -6104,7 +6105,8 @@ past the other app's event; blocks again if it's still running) or *Help*.
   carries the follower's nonce `n`; one without claims nothing), after 10 minutes, with the switch (*Stop*), when *Over
   Bluetooth nearby* is turned off or when sharing stops or the app restarts; each drops the unclaimed invite (a restore
   keeps an invite nearby). The request that claims it gets the wearer's nonce at once (`pair`, over the relays and
-  Bluetooth), so both phones show the same **6-digit pairing code** (`021 472`; a numeric comparison as in Bluetooth LE
+  Bluetooth; the phone goes on advertising and serving while a request waits for the wearer's answer, so the code comes
+  without internet too, also to the first follower), so both phones show the same **6-digit pairing code** (`021 472`; a numeric comparison as in Bluetooth LE
   Secure Connections pairing: a phone in the middle can't make the two codes match). The approve dialog says anyone in
   Bluetooth range can ask and shows the code big (*Allow only if their screen shows this same code*; TalkBack reads it
   digit by digit); its notification has no Allow (*Open Sukrara and check that their phone shows the same code*).
@@ -6146,7 +6148,9 @@ by itself as it comes into or out of range, stays paired nearby until *Remove*; 
 the Bluetooth line follows the link by itself; Bluetooth off → *Turn on Bluetooth*; permission missing → *Allow Nearby
 devices*; *Stop following* ends Bluetooth with the relays. *Pair nearby* open → its switch (*Stop*), or it closes by
 itself (first request, 10 minutes); the request it brings → the approve dialog with the pairing code (*Later*, *Deny*,
-*Allow* once their phone shows the same code). *Find phones nearby* → *Stop looking*, a phone (asks to follow →
+*Allow* once their phone shows the same code). With nobody following yet the phone stays there over Bluetooth for that
+request until it is answered or withdrawn, or its 10 minutes are over, whichever comes first (`Host.wanted`); once it is
+allowed it stays because somebody follows. *Find phones nearby* → *Stop looking*, a phone (asks to follow →
 *Asking Ana's phone…* → the code with *Same code* (→ waiting for Ana's Allow, then following) / *Different code* (→ the
 join ends with the reason, back to the link and the list); *Continue* leaves the join step meanwhile and the Following
 page shows the same card; *Stop following* ends it in every state), Bluetooth off / permission missing → the same fix

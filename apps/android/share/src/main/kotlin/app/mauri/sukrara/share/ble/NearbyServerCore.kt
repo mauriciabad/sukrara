@@ -39,6 +39,15 @@ class NearbyServerCore(
 
         /** *Pair nearby* while open and unexpired: INFO then carries `i`, `relays` and `pair` (B§7.3). */
         fun pairing(): BleMessages.Pairing? = null
+
+        /**
+         * A request with the *Pair nearby* invite waits for the wearer's answer. The offer is closed by then, but the
+         * phone that asked still has to get the code both people compare, maybe over Bluetooth alone.
+         */
+        fun answerDue(): Boolean = false
+
+        /** Whether the server is there at all (B§3): somebody follows, *Pair nearby* is open or its request waits. */
+        fun wanted(): Boolean = sid() != null && (followers().isNotEmpty() || pairing() != null || answerDue())
     }
 
     sealed interface Effect {
