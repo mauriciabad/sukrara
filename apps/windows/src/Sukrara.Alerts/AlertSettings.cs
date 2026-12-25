@@ -178,9 +178,11 @@ public static class RingPresets
 public enum AlertRing { Alarm, Notification, Silent }
 
 /// <summary>What an alert's page says of its night under <i>Like an alarm</i> (SPEC §1 "The first night"): <c>Too</c> =
-/// <i>At night too</i>, the night was never set here, so what is chosen by day goes for it as well; the others = <i>At night:
+/// <i>At night too</i>, the night was never set here, so what is chosen by day goes for it as well;
+/// <c>TooNotification</c> = <i>At night too: a notification</i>, the same with the alarm off, for <i>too</i> alone could be
+/// read as if it rang then; the others = <i>At night:
 /// like an alarm</i>, <i>a notification</i> or <i>off</i>, the night has its own, whatever is chosen by day.</summary>
-public enum AtNight { Too, Alarm, Notification, Off }
+public enum AtNight { Too, TooNotification, Alarm, Notification, Off }
 
 /// <summary>The alert settings: SPEC §3 JSON, the same keys on every app, and the shape the wearer mirrors to
 /// followers. </summary>
@@ -264,7 +266,7 @@ public sealed record AlertSettings
         if (!On || !Night.On || Night.From == Night.To) return null;
         var rule = Night[kind];
         if (!rule.On) return AtNight.Off;
-        if (!setHere && this[kind].On) return AtNight.Too;
+        if (!setHere && this[kind].On) return rule.Alarm ? AtNight.Too : AtNight.TooNotification;
         return rule.Alarm ? AtNight.Alarm : AtNight.Notification;
     }
 

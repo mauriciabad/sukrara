@@ -562,7 +562,8 @@ To bring a reminder back later. Never for a glucose alert.
 
 **Night alerts** · Alertas de noche:
 Alert levels and sounds of their own for the hours you sleep.
-An alert's page by day says how it comes then: *At night too* · *También de noche* when it goes by the day, else *At night: a
+An alert's page by day says how it comes then: *At night too* · *También de noche* when it goes by the day (*: a
+notification* · *: una notificación* added while it isn't like an alarm), else *At night: a
 notification* · *De noche: una notificación*, *like an alarm* · *como una alarma* or *off* · *desactivada*.
 
 **Answer** · Responder:

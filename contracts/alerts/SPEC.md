@@ -272,8 +272,9 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   whether it is in the wearer's night (their settings aren't here, the phone is locked after a restart) waits with it, and
   until then its rules run as if it was done.
   *The alert's page by day says it*, in a line under *like an alarm* while night alerts are on, which leads to the alert's page at
-  night (`first-night.json` `says`): **At night too** while the night follows the day here, so whoever takes the alarm off by day
-  sees that the night loses it as well; else what the night has of its own: **At night: like an alarm**, **a notification** or
+  night (`first-night.json` `says`): **At night too** while the night follows the day here, and **At night too: a notification** once the alarm
+  is off (*too* alone, under a switch that is off, could be read as if it did ring then), so whoever takes it off by day sees
+  that the night loses it as well; else what the night has of its own: **At night: like an alarm**, **a notification** or
   **off**. It is also how a follower whose night an update stored learns that it no longer follows the day.
 - **Showing an alert** (#195; the owner, 2026-11-14: "after some minutes the glucose value is wrong, because it
   always fluctuates … when should the notification be removed? … multiple notifications remove the previous one or

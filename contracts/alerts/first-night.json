@@ -5,7 +5,7 @@
     "theirs: a follower with 'Their settings': the wearer's settings. none = its own settings are in use.",
     "steps, in order, each stored and read back: start (the app starts), turn (Night alerts on / off), day / night (a change to an alert's rule by day / at night), hours, theirs (the wearer changed theirs).",
     "set: whether the night is stored as made here. night: this device's own night, or as it would begin. inUse: a follower's night in force. Only the fields given are compared.",
-    "says: the line under 'Like an alarm' on an alert's page by day. too = 'At night too' (it follows the day here); alarm / notification / off = 'At night: like an alarm' / 'a notification' / 'off'; none = no line."
+    "says: the line under 'Like an alarm' on an alert's page by day. too = 'At night too', too_notification = 'At night too: a notification' (it follows the day here, like an alarm or not); alarm / notification / off = 'At night: like an alarm' / 'a notification' / 'off'; none = no line."
   ],
   "cases": [
     {
@@ -104,7 +104,7 @@
       "steps": [{"start": true}],
       "set": false,
       "inUse": {"low": {"on": true, "mgdl": 85, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "very_low": {"on": true, "alarm": false}, "extremely_high": {"alarm": true}, "no_data": {"on": false}},
-      "says": {"low": "too", "very_low": "too", "extremely_high": "too", "high": "off", "no_data": "off"}
+      "says": {"low": "too", "very_low": "too_notification", "extremely_high": "too", "high": "off", "no_data": "off"}
     },
     {
       "name": "Also when the wearer turns it on later, and when it is chosen here after that",
@@ -222,7 +222,7 @@
       "steps": [{"start": true}],
       "set": false,
       "inUse": {"high": {"on": true, "alarm": false}, "very_low": {"on": true, "alarm": true}},
-      "says": {"high": "notification", "very_low": "alarm", "low": "too"}
+      "says": {"high": "notification", "very_low": "alarm", "low": "too_notification"}
     },
     {
       "name": "A night that ends when it starts never comes: nothing is said of it",

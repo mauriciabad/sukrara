@@ -613,6 +613,7 @@ static class AlertDetails
     internal static string Line(AtNight night) => night switch
     {
         AtNight.Too => L10n.T("At night too"),
+        AtNight.TooNotification => L10n.T("At night too: a notification"),
         AtNight.Alarm => L10n.T("At night: like an alarm"),
         AtNight.Notification => L10n.T("At night: a notification"),
         _ => L10n.T("At night: off"),

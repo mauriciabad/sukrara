@@ -16,5 +16,5 @@ not-garmin: the watch shows the phone's alerts, whose rules these are
 - **Not if *Very low*, *Extremely high* or *No data* was quieter on your device by day when you updated.** So that no night gets quieter by
   the update, it then stores a night of your own: those three as loud as before, the rest as by day at that moment. That night stays as it
   is when you change the day: *Low* made to ring like an alarm later is still a notification at night, until you change it there too (#405).
-- **Every alert's page says how it comes at night**, right under *Like an alarm* while night alerts are on: *At night too*, or *At night: a
-  notification*. From there you change the night (#405).
+- **Every alert's page says how it comes at night**, right under *Like an alarm* while night alerts are on: *At night too* while it goes by the day, or *At
+  night: a notification*. From there you change the night (#405).

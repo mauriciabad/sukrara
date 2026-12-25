@@ -122,7 +122,7 @@ public class AlertsPaneTests
             .SingleOrDefault(r => r.Id == "at-night");
         Assert.Equal("At night too", Line(AlertKind.VeryLow)?.Title);
         model.Alerts.Update(a => a.With(AlertKind.VeryLow, a[AlertKind.VeryLow] with { Alarm = false }));
-        Assert.Equal("At night too", Line(AlertKind.VeryLow)?.Title);
+        Assert.Equal("At night too: a notification", Line(AlertKind.VeryLow)?.Title);
         Assert.False(model.ShownAlerts.Night[AlertKind.VeryLow].Alarm);
         Line(AlertKind.VeryLow)!.Open();
         Assert.Equal(new SettingsPage.AtNight(AlertKind.VeryLow), model.Pages[^1]);

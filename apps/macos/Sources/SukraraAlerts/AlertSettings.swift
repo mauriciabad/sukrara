@@ -221,6 +221,8 @@ public enum AlertRing: Sendable { case alarm, notification, silent }
 public enum AtNight: String, Sendable {
     /// *At night too*: the night was never set here, so what is chosen by day goes for it as well.
     case too
+    /// *At night too: a notification*: the same with the alarm off, for *too* alone could be read as if it rang then.
+    case tooNotification = "too_notification"
     /// *At night: like an alarm*, *a notification* or *off*: the night has its own, whatever is chosen by day.
     case alarm, notification, off
 }
@@ -317,7 +319,7 @@ public struct AlertSettings: Equatable, Sendable {
         guard on, night.on, night.from != night.to else { return nil }
         let rule = night[kind]
         guard rule.on else { return .off }
-        if !setHere, self[kind].on { return .too }
+        if !setHere, self[kind].on { return rule.alarm ? .too : .tooNotification }
         return rule.alarm ? .alarm : .notification
     }
 

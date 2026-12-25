@@ -217,7 +217,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   never set a night here hears what is their own (*like an alarm*, *No data*) at night as by day here: until #405 a *Low* that rings like
   an alarm by day was an ordinary notification in the wearer's night. After an update nobody hears less at night than before, and nothing
   turned off for the night comes back. **An alert's page by day says how it comes at night**, right under *Like an alarm* while night alerts
-  are on, and leads to its page there: *At night too* (es *También de noche*) while the night follows the day here, or *At night: like an
+  are on, and leads to its page there: *At night too* (es *También de noche*) while the night follows the day here (with the alarm off *At night too: a
+  notification*, es *También de noche: una notificación*), or *At night: like an
   alarm* / *a notification* / *off* (es *De noche: como una alarma* / *una notificación* / *desactivada*). So whoever takes the alarm off a
   very low by day, or sets it for a low, sees whether the night goes with it. Automatic mute, the waits near an alert level,
   the notification buttons and the sounds are the same day and night. The rules switch at the window's edges (the

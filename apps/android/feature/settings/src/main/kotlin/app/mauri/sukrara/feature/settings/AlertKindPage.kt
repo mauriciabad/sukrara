@@ -80,6 +80,7 @@ private fun AtNightRow(
     val line =
         when (ui.settings.atNight(kind, ui.nightSetHere)) {
             AtNight.TOO -> R.string.st_at_night_too
+            AtNight.TOO_NOTIFICATION -> R.string.st_at_night_too_notification
             AtNight.ALARM -> R.string.st_at_night_alarm
             AtNight.NOTIFICATION -> R.string.st_at_night_notification
             AtNight.OFF -> R.string.st_at_night_off

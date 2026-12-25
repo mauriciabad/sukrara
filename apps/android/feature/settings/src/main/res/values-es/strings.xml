@@ -76,6 +76,7 @@
     <string name="st_night_as_day">Empiezan como una copia de tus alertas de día. Cambia lo que deba ser distinto de noche.</string>
     <!-- una línea bajo «Como una alarma» en la página de día de una alerta, con las alertas de noche activadas -->
     <string name="st_at_night_too">También de noche</string>
+    <string name="st_at_night_too_notification">También de noche: una notificación</string>
     <string name="st_at_night_alarm">De noche: como una alarma</string>
     <string name="st_at_night_notification">De noche: una notificación</string>
     <string name="st_at_night_off">De noche: desactivada</string>

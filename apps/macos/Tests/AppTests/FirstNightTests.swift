@@ -114,7 +114,8 @@ import Testing
         let new = try model(AlertSettings().encoded())
         #expect(AtNight.of(.veryLow, new)?.line == "At night too")
         new.alerts.update { $0[.veryLow].alarm = false }
-        #expect(AtNight.of(.veryLow, new)?.line == "At night too" && !new.shownAlerts.night[.veryLow].alarm)
+        #expect(
+            AtNight.of(.veryLow, new)?.line == "At night too: a notification" && !new.shownAlerts.night[.veryLow].alarm)
         new.alerts.update { $0.changeNight(.veryLow) { $0.alarm = true } }
         #expect(AtNight.of(.veryLow, new)?.line == "At night: like an alarm")
         let updated = try model(Self.before)

@@ -708,6 +708,7 @@ extension AtNight {
     var line: String {
         switch self {
         case .too: L10n.t("At night too")
+        case .tooNotification: L10n.t("At night too: a notification")
         case .alarm: L10n.t("At night: like an alarm")
         case .notification: L10n.t("At night: a notification")
         case .off: L10n.t("At night: off")

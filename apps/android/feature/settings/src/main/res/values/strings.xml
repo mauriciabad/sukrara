@@ -76,6 +76,7 @@
     <string name="st_night_as_day">Starts as a copy of your alerts by day. Change what should be different at night.</string>
     <!-- one line under "Like an alarm" on an alert's page by day, while night alerts are on: how it comes at night -->
     <string name="st_at_night_too">At night too</string>
+    <string name="st_at_night_too_notification">At night too: a notification</string>
     <string name="st_at_night_alarm">At night: like an alarm</string>
     <string name="st_at_night_notification">At night: a notification</string>
     <string name="st_at_night_off">At night: off</string>

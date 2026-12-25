@@ -24229,6 +24229,22 @@
         }
       }
     },
+    "At night too: a notification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night too: a notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También de noche: una notificación"
+          }
+        }
+      }
+    },
     "At the bottom left: how long until the sensor ends." : {
       "localizations" : {
         "en" : {

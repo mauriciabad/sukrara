@@ -167,6 +167,9 @@ enum class AtNight {
     /** *At night too*: the night was never set here, so what is chosen by day goes for it as well. */
     TOO,
 
+    /** *At night too: a notification*: the same with the alarm off, for *too* alone could be read as if it rang then. */
+    TOO_NOTIFICATION,
+
     /** *At night: like an alarm*, *a notification* or *off*: the night has its own, whatever is chosen by day. */
     ALARM,
     NOTIFICATION,
@@ -267,7 +270,7 @@ data class AlertSettings(
         val rule = night.rule(kind)
         return when {
             !rule.on -> AtNight.OFF
-            !setHere && rule(kind).on -> AtNight.TOO
+            !setHere && rule(kind).on -> if (rule.alarm) AtNight.TOO else AtNight.TOO_NOTIFICATION
             rule.alarm -> AtNight.ALARM
             else -> AtNight.NOTIFICATION
         }

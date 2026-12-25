@@ -66,7 +66,12 @@ public sealed class FirstNightTests
             var alert = AlertKind.FromRawValue(kind) ?? throw new InvalidDataException($"unknown alert {kind}");
             Assert.Equal(
                 c.Child("says").String(kind),
-                used.AtNightOf(alert, own.Night.IsSet)?.ToString().ToLowerInvariant() ?? "none");
+                used.AtNightOf(alert, own.Night.IsSet) switch
+                {
+                    null => "none",
+                    AtNight.TooNotification => "too_notification",
+                    { } night => night.ToString().ToLowerInvariant(),
+                });
         }
     }
 
