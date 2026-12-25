@@ -900,7 +900,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   the time from the click.
 - **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
   hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted, also after the PC
-  was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; to be confirmed by the owner): once it rang,
+  was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once it rang,
   *Sukrara may have stopped* doesn't wait any more until Sukrara monitors again. Shown without a sound, that one stays, and rings after the mute.
 - **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 

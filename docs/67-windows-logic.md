@@ -66,7 +66,7 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | | What happens |
 |---|---|
 | The logic ends, no `beat` for 15 s **awake**, or a `ran` older than 90 s awake | The window ends it whole and starts it again: after 1 s, 10 s, 1 min, 5 min in a row (`RestartRule`) |
-| Three times in 10 min | The window rings itself: *Sukrara stopped monitoring*, and goes on trying. **One failure rings once** (Sukrara must not annoy; to be confirmed by the owner): once this rang, the notice left with Windows is taken away until the logic is `ready` again. Only shown, because every alert is muted for a while, the notice stays, for its moment is after the mute. Whether something was read, and until when everything is muted, the window keeps on its disk (`LogicLast`): the PC may be started again with a logic that can't start |
+| Three times in 10 min | The window rings itself: *Sukrara stopped monitoring*, and goes on trying. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once this rang, the notice left with Windows is taken away until the logic is `ready` again. Only shown, because every alert is muted for a while, the notice stays, for its moment is after the mute. Whether something was read, and until when everything is muted, the window keeps on its disk (`LogicLast`): the PC may be started again with a logic that can't start |
 | The window dies | The job object ends the logic; `Sukrara.Restart` opens Sukrara again |
 | Both, or the PC's files are broken | The notice left with Windows shows: *Sukrara may have stopped* |
 | A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
