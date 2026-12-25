@@ -2,6 +2,6 @@
   "tasks": {
     "test": "deno test --allow-read --allow-env --allow-net=127.0.0.1 --allow-run=deno test"
   },
-  "fmt": { "lineWidth": 120 },
+  "fmt": { "lineWidth": 120, "exclude": ["README.md"] },
   "lint": { "rules": { "exclude": ["no-import-prefix"] } }
 }
