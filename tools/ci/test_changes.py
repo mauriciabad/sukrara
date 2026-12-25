@@ -25,6 +25,7 @@ DIFFS = {
     "contracts": ["contracts/alerts/SPEC.md"],
     "iphone": ["apps/ios/App/Home/HomeView.swift"],
     "mac": ["apps/macos/Sources/App.swift"],
+    "windows": ["apps/windows/src/Sukrara.Graph/Chart.cs"],
     "website": ["website/src/content/docs/android.mdx", ".github/workflows/website.yml"],
     "garmin": ["apps/garmin/aura/source/AuraView.mc"],
 }
@@ -33,6 +34,7 @@ DIFFS = {
 class Groups(unittest.TestCase):
     def test_groups(self):
         none = {name: False for name in changes.GROUPS}
+        logic = {"windows-logic": True}
         restarts = {"iphone-restarts": True}
         self.assertEqual(changes.groups(["CHANGELOG.md", "README.md"]), none)
         self.assertEqual(changes.groups(DIFFS["docs"]), dict(none, website=True))  # the site publishes docs/
@@ -42,19 +44,34 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(["tools/check/check.py"]), dict(none, android=True))
         self.assertEqual(changes.groups(DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["contracts"]),
-                         dict(none, android=True, mac=True, iphone=True, website=True, garmin=True, **restarts))
+                         dict(none, android=True, mac=True, iphone=True, windows=True, website=True, garmin=True, **logic, **restarts))
         self.assertEqual(changes.groups(DIFFS["mac"]), dict(none, mac=True, website=True))
         self.assertEqual(changes.groups(DIFFS["iphone"]), dict(none, iphone=True, website=True))
         # the Mac's Swift that the iPhone app is built from, and nothing else of the Mac's
         self.assertEqual(changes.groups(["apps/macos/Sources/SukraraGraph/Ink.swift"]), dict(none, mac=True, iphone=True, website=True))
         self.assertEqual(changes.groups(["apps/macos/Sources/SukraraApp/Panel/PanelView.swift"]), dict(none, mac=True, website=True))
         self.assertEqual(changes.groups(["contracts/watchface/aura/cases.json"]),
-                         dict(none, android=True, mac=True, website=True, garmin=True))
+                         dict(none, android=True, mac=True, windows=True, website=True, garmin=True, **logic))
         # what a restart could change
         self.assertEqual(changes.groups(["apps/ios/App/Live/LiveLogic.swift"]), dict(none, iphone=True, website=True, **restarts))
         self.assertEqual(changes.groups(["apps/ios/App/Sources/SourceDesk.swift", "apps/ios/Tests/PhoneModelTests/WordsTests.swift"]),
                          dict(none, iphone=True, website=True))
         self.assertEqual(changes.groups(["apps/ios/Config/Version.xcconfig", "apps/ios/CHANGELOG.md"]), none)
+        self.assertEqual(changes.groups(DIFFS["windows"]), dict(none, windows=True, website=True, **logic))
+        # its logic is Android's own files; what only Android's screens have isn't in it
+        self.assertEqual(changes.groups(["apps/windows/logic/src/main/kotlin/Logic.kt"]), dict(none, website=True, **logic))
+        self.assertEqual(changes.groups(["apps/android/monitor/src/main/kotlin/A.kt"]),
+                         dict(none, android=True, website=True, **logic))
+        self.assertEqual(changes.groups(["apps/android/feature/home/src/main/kotlin/A.kt"]), dict(none, android=True, website=True))
+        # whom its walk of the sources asks (Android's group has all of tools/)
+        self.assertEqual(changes.groups(["tools/dexcom-share-fake/fake.py"]), dict(none, android=True, **logic))
+        # a new version of it is built by the release commit's own run
+        self.assertEqual(changes.groups(["apps/windows/VERSION", "apps/windows/CHANGELOG.md"]),
+                         dict(none, windows=True, **{"windows-release": True}, **logic))
+        self.assertEqual(changes.groups(["apps/windows/twins.json"]), dict(none, website=True))  # the rules job reads it
+        # the Mac's texts are the Windows app's too
+        self.assertEqual(changes.groups(["apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings"]),
+                         dict(none, mac=True, windows=True, website=True))
         self.assertEqual(changes.groups(DIFFS["notes"] + DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["website"]), dict(none, website=True))
         # App Links name the release key: the site checks it
@@ -68,7 +85,7 @@ class Groups(unittest.TestCase):
         # the reference renderer: the face's tests and the site's playground draw with it
         self.assertEqual(changes.groups(["tools/watchface/aura.js"]), dict(none, android=True, website=True, garmin=True))
         self.assertEqual(changes.groups([".github/actions/garmin/action.yml"]), dict(none, garmin=True))
-        self.assertEqual(changes.groups([".github/actions/gradle/save/action.yml"]), dict(none, android=True))
+        self.assertEqual(changes.groups([".github/actions/gradle/save/action.yml"]), dict(none, android=True, **logic))
         self.assertEqual(changes.groups(["VERSIONS.md", ""]), none)  # a file prefix matches only itself
         # the Connect IQ upload's test: its script, what that uses, its job's recipe; not the rest of the release tools
         self.assertEqual(changes.groups(["tools/release/garmin-upload.py.lock"]),
@@ -92,7 +109,7 @@ class Groups(unittest.TestCase):
     def test_the_garmin_upload_group_has_every_module_its_script_and_test_import(self):
         modules, seen = {}, set()
         for path in glob.glob(os.path.join(ROOT, "tools/*/*.py")):
-            modules.setdefault(os.path.basename(path)[:-3], []).append(os.path.relpath(path, ROOT))
+            modules.setdefault(os.path.basename(path)[:-3], []).append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
         todo = ["tools/release/garmin-upload.py", "tools/release/test_garmin_upload.py"]
         while todo:
             path = todo.pop()

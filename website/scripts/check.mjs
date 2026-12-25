@@ -7,13 +7,14 @@
  *   - an internal link or picture that leads nowhere: every href / src of every page must be a file of the build,
  *     with a trailing slash for pages (trailingSlash: 'always'), and its #anchor must be an id on that page;
  *   - a page the apps open that the site doesn't have: every https://sukrara.mauri.app/… URL written in the apps'
- *     code (Android Kotlin, also as "$SITE_URL/…", Mac Swift and its bundle files, the Garmin apps' Monkey C: the watch
- *     app's setup link) must exist, with its #anchor
- *     (an invite's #code excepted). GitHub Pages redirects /privacy to /privacy/, so an app's URL may leave the
- *     slash out;
+ *     code (Android Kotlin, also as "$SITE_URL/…", Mac Swift and its bundle files, Windows C#, the Garmin apps' Monkey C:
+ *     the watch app's setup link) must exist, with its #anchor (an invite's #code excepted), and the anchor on the page's
+ *     Spanish version too, where a browser in Spanish is offered to go. GitHub Pages redirects /privacy to /privacy/, so an
+ *     app's URL may leave the slash out;
  *   - docs/GARMIN-FACES.md's sample face differing from apps/garmin/sample's source (which CI compiles);
  *   - the files other systems read: App Links (assetlinks.json with Sukrara's release key, tools/release/android-cert.sha256),
- *     universal links (apple-app-site-association for /join), the Mac update feed (appcast.xml), the Garmin watch
+ *     universal links (apple-app-site-association for /join), the update feeds: the Mac's (appcast.xml), with a release, and
+ *     Windows' (appcast-windows.xml), which has none until its first one; the Garmin watch
  *     payload's JSON Schema at its $id (schemas/watch-payload.json), the sitemap, the 404;
  *   - a link to another site, in the page's language, that this site has in that language: a Spanish page links the
  *     Spanish store pages and Spanish Homebrew, an English page the English ones (LOCALIZED below; add a site there
@@ -120,6 +121,7 @@ const appFiles = [
 	...sources(join(ROOT, 'apps/android'), /\/src\/main\/.*\.(kt|xml)$/),
 	...sources(join(ROOT, 'apps/macos/Sources'), /\.swift$/),
 	...sources(join(ROOT, 'apps/macos/Bundle'), /\.(plist|in|entitlements)$/),
+	...sources(join(ROOT, 'apps/windows/src'), /\.cs$/),
 	...sources(join(ROOT, 'apps/garmin'), /\/source\/.*\.mc$/),
 ];
 const appUrls = new Map();
@@ -131,7 +133,11 @@ for (const file of appFiles) {
 	}
 }
 for (const [path, file] of appUrls) {
-	checkLink(`${file} → `, SITE + path, { lenient: true, anchors: !path.startsWith('/join') });
+	const anchors = !path.startsWith('/join');
+	checkLink(`${file} → `, SITE + path, { lenient: true, anchors });
+	if (anchors && path.includes('#') && served('/es' + path.split('#')[0], true)) {
+		checkLink(`${file} → `, `${SITE}/es${path}`, { lenient: true });
+	}
 }
 
 // The Garmin developer page's sample face is the one CI builds (apps/garmin/sample), so the page's example compiles.
@@ -161,6 +167,17 @@ const joins = aasa?.applinks?.details?.some((d) => d.components?.some((c) => c['
 if (aasa && !joins) fail('.well-known/apple-app-site-association: /join isn’t a universal link');
 const appcast = existsSync(join(DIST, 'appcast.xml')) ? readFileSync(join(DIST, 'appcast.xml'), 'utf8') : '';
 if (!/<rss[\s\S]*<item>[\s\S]*<\/rss>\s*$/.test(appcast)) fail('appcast.xml: missing or without a release');
+// Windows' feed: a channel, empty until the first release, then an item per version and processor, each signed (the app
+// takes an empty one as "nothing new", and refuses the whole feed for one item it can't read: UpdateFeed.cs).
+const windowsFeed = existsSync(join(DIST, 'appcast-windows.xml')) ? readFileSync(join(DIST, 'appcast-windows.xml'), 'utf8') : '';
+if (!/<rss[\s\S]*<channel>[\s\S]*<\/channel>\s*<\/rss>\s*$/.test(windowsFeed)) fail('appcast-windows.xml: missing or not a feed');
+for (const [item] of windowsFeed.matchAll(/<item>[\s\S]*?<\/item>/g)) {
+	const title = item.match(/<title>(.*?)<\/title>/)?.[1] ?? 'an item';
+	if (!/<sparkle:shortVersionString>\d+\.\d+\.\d+</.test(item)) fail(`appcast-windows.xml: ${title} has no version`);
+	if (!/url="https:\/\/github\.com\/[^"]+\.nupkg" length="[1-9]\d*"/.test(item)) fail(`appcast-windows.xml: ${title} has no package`);
+	if (!/sparkle:os="windows-(?:x64|arm64)"/.test(item)) fail(`appcast-windows.xml: ${title} doesn’t say its processor`);
+	if (!/sparkle:edSignature="[A-Za-z0-9+/]{86}=="/.test(item)) fail(`appcast-windows.xml: ${title} isn’t signed`);
+}
 // The Garmin watch payload's schema, at the URL its $id names (developers validate against it).
 const schema = json('schemas/watch-payload.json');
 if (schema && schema.$id !== `${SITE}/schemas/watch-payload.json`) {
@@ -188,4 +205,4 @@ if (problems.length) {
 	console.error(`\n${problems.length} problem(s) in website/dist`);
 	process.exit(1);
 }
-console.log(`✓ ${pages.size} pages, ${count} links, ${appUrls.size} app URLs, App Links, universal links and the update feed`);
+console.log(`✓ ${pages.size} pages, ${count} links, ${appUrls.size} app URLs, App Links, universal links and the update feeds`);

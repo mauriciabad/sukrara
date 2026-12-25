@@ -1,6 +1,6 @@
 # Project rules (Sukrara)
 
-Rules every session follows in this repo. Sukrara is a set of apps under [`apps/`](apps) (Android, Mac, …), every
+Rules every session follows in this repo. Sukrara is a set of apps under [`apps/`](apps) (Android, Mac, Windows, …), every
 one tested against the shared [`contracts/`](contracts) (specs, schemas, fixtures). The research PoC and its
 investigations are **frozen** under [`poc/`](poc): buildable, never edited, and checked only for
 secrets, large files and Java. The know-how (setup, devices, signing, install, strings) is in
@@ -130,6 +130,10 @@ sections your change touches.
   number format; whether followers mirror it from the wearer). App code takes every stored key from the generated
   `SettingsSpec` (`python3 tools/settings/gen.py` after a schema change); number settings use the one number input
   (Android `NumberDialog`, Mac `NumberSettingRow`). *(check `settings`; `SettingsSchemaTest` on every app in CI)*
+- **Windows is the Mac's twin.** The Windows app does everything the Mac app does, and the two never drift apart: a C#
+  file per Mac file ([`apps/windows/PORTING.md`](apps/windows/PORTING.md)), listed in `apps/windows/twins.json`. A change
+  to a Mac file that has a twin changes the twin in the same change; a new Mac file is listed with its twin, as `pending`
+  with its feature, or as the Mac's alone with the reason. *(check `twins`; `Parity-skip: windows: <reason>`)*
 - **Protocols and specs** (`contracts/protocol/PROTOCOL-*.md`, `contracts/alerts/SPEC.md`, `contracts/treatments`,
   `contracts/export`): a change lands with every implementation. *(parity groups `protocol-v2`, `identity`,
   `alert-spec`, `treatments`, `export`)*

@@ -611,8 +611,8 @@ What rings *like an alarm* goes through both.
 _Avoid_: mute switch, ringer · interruptor de silencio, timbre
 
 **Widget** · Widget:
-What a person adds to the home screen, the lock screen or the Mac's desktop. It's a place: it shows the overview or a
-part of it. The app's home page, the notification and the Mac's panel aren't widgets.
+What a person adds to the home screen, the lock screen, the Mac's desktop or Windows' Widgets board (*panel de widgets*). It's a place:
+it shows the overview or a part of it. The app's home page, the notification and the Mac's panel aren't widgets.
 
 **Glucose notification** · Notificación de glucosa:
 The notification that stays on the phone with the glucose and the graph.
@@ -648,6 +648,19 @@ _Avoid_: player, media app · reproductor
 The Mac's bar with the glucose in it, and the window that opens from it. A page of settings isn't a panel: it has a name,
 *Settings › Alerts*.
 _Avoid_: tray, popover, pane · barra de menú, panel Alertas
+
+**Taskbar** · Barra de tareas, **Icon** · Icono:
+Windows' bar, and Sukrara's small picture beside the clock. **Glucose on the taskbar** · Glucosa en la barra de tareas is
+the glucose, its arrow and its small line written on the bar itself.
+_Avoid_: tray, notification area, system tray · bandeja, área de notificación
+
+**Floating glucose** · Glucosa flotante:
+The same glucose over the other windows, wherever the person leaves it.
+_Avoid_: capsule, widget, overlay · cápsula, superposición
+
+**Do not disturb** · No molestar:
+Windows' own quiet time, by the name Windows gives it. On a Mac it is a *Focus*.
+_Avoid_: quiet hours, focus assist, silent mode · horas de silencio, asistente de concentración
 
 **Pill** · Píldora:
 The coloured shape behind the glucose in the menu bar.

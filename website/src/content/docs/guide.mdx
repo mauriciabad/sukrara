@@ -4,9 +4,10 @@ pagefind: true
 ---
 
 import CardGuide from '../../components/CardGuide.astro';
+import OnWindows from '../../components/OnWindows.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
 {guide.tip.en} The app itself draws them, from made-up readings. The same
-page is in the apps: Android's **Settings › Guides › Graph and metrics**, the Mac's **Help › Graph and Metrics**.
+page is in the apps: Android's **Settings › Guides › Graph and metrics**, the Mac's **Help › Graph and Metrics**. <OnWindows>On Windows, **Guides** in Sukrara’s window.</OnWindows>
 
 <CardGuide />

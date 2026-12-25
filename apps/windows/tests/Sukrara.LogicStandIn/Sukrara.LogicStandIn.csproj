@@ -1,0 +1,17 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A program that stands in for the logic at the other end of the pipe (docs/67): it plays a script, or runs the C#
+       alert rules over a test's timelines. Debug builds only: what it says is made up. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <!-- a test starts it many times: soon ready is worth more than fast later -->
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Sukrara.App/Sukrara.App.csproj" />
+  </ItemGroup>
+</Project>

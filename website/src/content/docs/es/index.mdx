@@ -1,6 +1,6 @@
 ---
 title: Tu azúcar, ahora
-description: La glucosa de tu sensor y tu bomba de insulina, en directo en la barra de estado, los widgets, la pantalla de bloqueo y las notificaciones. Alarmas discretas. Compartida con familia y amigos, cifrada de extremo a extremo. Android y Mac, gratis y de código abierto.
+description: La glucosa de tu sensor y tu bomba de insulina, en directo en la barra de estado, los widgets, la pantalla de bloqueo y las notificaciones. Alarmas discretas. Compartida con familia y amigos, cifrada de extremo a extremo. En tu móvil y tu ordenador, gratis y de código abierto.
 template: splash
 editUrl: false
 lastUpdated: false
@@ -14,6 +14,10 @@ hero:
     - text: Descargar para Mac
       link: /es/mac/#descarga
       variant: secondary
+    # shown once it is out (components/overrides/Hero.astro)
+    - text: Descargar para Windows
+      link: /es/windows/#descarga
+      variant: secondary
 ---
 
 import { LinkButton } from '@astrojs/starlight/components';
@@ -26,6 +30,7 @@ import Split from '../../../components/landing/Split.astro';
 import Tile from '../../../components/landing/Tile.astro';
 import Tiles from '../../../components/landing/Tiles.astro';
 import Works from '../../../components/landing/Works.astro';
+import OnWindows from '../../../components/OnWindows.astro';
 import Screenshot from '../../../components/Screenshot.astro';
 import FaceTour from '../../../components/face-playground/FaceTour.astro';
 
@@ -35,6 +40,9 @@ import FaceTour from '../../../components/face-playground/FaceTour.astro';
     <Tile shot="statusBar" title="Barra de estado" width={1080} crop>Un chip de actualización en directo desde Android 16, o en cualquier sitio con configuración avanzada.</Tile>
     <Tile shot="lockscreen" title="Pantalla de bloqueo" width={360}>Sin desbloquear ni tocar el móvil.</Tile>
     <Tile shot="macPanel" title="Barra de menús del Mac" width={230} href="/es/mac/">Con las mismas alarmas, y widgets.</Tile>
+    <OnWindows>
+      <Tile shot="winPanel" title="Barra de tareas de Windows" width={230} href="/es/windows/">Con las mismas alarmas, o flotando sobre tus ventanas.</Tile>
+    </OnWindows>
   </Tiles>
 </Section>
 
@@ -66,7 +74,7 @@ import FaceTour from '../../../components/face-playground/FaceTour.astro';
   <Split>
     - Una NovoPen Echo® Plus apunta sus dosis, y distingue el purgado.
     - Desde la notificación, un widget o los Ajustes rápidos.
-    - Desde tu Mac, o el móvil de quien te sigue.
+    - Desde tu ordenador, o el móvil de quien te sigue.
     <div slot="aside"><Screenshot name="lockTreatment" width={340} /></div>
   </Split>
 </Section>

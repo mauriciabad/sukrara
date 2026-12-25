@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What Windows is told of the Microsoft Store's version (docs/66, "The package"). The build writes the version (../VERSION)
+     and the Windows App SDK's own entries; the widgets are the code's (SukraraWidgetBundle.cs): WidgetPackageTests compares. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 com rescap">
+  <!-- Name and Publisher are the ones the Store gives the app (Partner Center › Product identity). These aren't: with them
+       tools/release/windows-release.py makes a package only to look at -->
+  <Identity Name="Sukrara.NotInTheStoreYet" Publisher="CN=NotInTheStoreYet" Version="0.0.0.0" />
+  <Properties>
+    <DisplayName>Sukrara</DisplayName>
+    <PublisherDisplayName>Maurici Abad</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="es-ES" />
+  </Resources>
+  <Applications>
+    <Application Id="Sukrara" Executable="Sukrara.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Sukrara" Description="ms-resource:Description" BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- invites, and what the taskbar button's list offers: the link as one argument (LaunchPlan.LinkIn) -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="sukrara" Parameters="&quot;%1&quot;" />
+        </uap3:Extension>
+        <!-- the widgets' program: Windows starts it, and nobody else (Sukrara.Widget/Program.cs) -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Sukrara.Widget.exe" Arguments="-WidgetBoard" DisplayName="Sukrara">
+              <com:Class Id="15e9c463-15ef-43de-a285-905f1d6641f5" DisplayName="Sukrara" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Sukrara" Id="SukraraWidgets" PublicFolder="Public">
+            <uap3:Properties>
+              <WidgetProvider>
+                <ProviderIcons>
+                  <Icon Path="Assets\StoreLogo.png" />
+                </ProviderIcons>
+                <Activation>
+                  <CreateInstance ClassId="15e9c463-15ef-43de-a285-905f1d6641f5" />
+                </Activation>
+                <!-- no small size: Windows also puts that one on the lock screen (WidgetSize) -->
+                <Definitions>
+                  <Definition Id="combined" DisplayName="ms-resource:CombinedName" Description="ms-resource:CombinedDescription">
+                    <Capabilities>
+                      <Capability><Size Name="medium" /></Capability>
+                      <Capability><Size Name="large" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\combined-light.png" DisplayAltText="ms-resource:CombinedDescription" /></Screenshots>
+                      <DarkMode>
+                        <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                        <Screenshots><Screenshot Path="Assets\combined-dark.png" DisplayAltText="ms-resource:CombinedDescription" /></Screenshots>
+                      </DarkMode>
+                    </ThemeResources>
+                  </Definition>
+                  <Definition Id="value" DisplayName="ms-resource:ValueName" Description="ms-resource:ValueDescription">
+                    <Capabilities>
+                      <Capability><Size Name="medium" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\value-light.png" DisplayAltText="ms-resource:ValueDescription" /></Screenshots>
+                      <DarkMode>
+                        <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                        <Screenshots><Screenshot Path="Assets\value-dark.png" DisplayAltText="ms-resource:ValueDescription" /></Screenshots>
+                      </DarkMode>
+                    </ThemeResources>
+                  </Definition>
+                  <Definition Id="graph" DisplayName="ms-resource:GraphName" Description="ms-resource:GraphDescription">
+                    <Capabilities>
+                      <Capability><Size Name="medium" /></Capability>
+                      <Capability><Size Name="large" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\graph-light.png" DisplayAltText="ms-resource:GraphDescription" /></Screenshots>
+                      <DarkMode>
+                        <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                        <Screenshots><Screenshot Path="Assets\graph-dark.png" DisplayAltText="ms-resource:GraphDescription" /></Screenshots>
+                      </DarkMode>
+                    </ThemeResources>
+                  </Definition>
+                </Definitions>
+              </WidgetProvider>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

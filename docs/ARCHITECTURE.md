@@ -11,6 +11,7 @@ How the Sukrara apps are built. The rules are in
 | `apps/android/` | the Android app (Gradle root: own `settings.gradle.kts`, wrapper, `build-logic/`) |
 | `apps/ios/` | the iPhone app, in development (`Sukrara.xcodeproj`, `App/`, `Widget/`, `Shared/`, `Sensor/`, `Tests/`), on the Mac app's packages |
 | `apps/macos/` | the Mac app (SwiftPM root: `Package.swift`, `Sources/`, `Tests/`, `Bundle/`) |
+| `apps/windows/` | the Windows app (.NET solution: `Sukrara.slnx`, `src/`, `tests/`), a twin of the Mac app file by file ([PORTING.md](../apps/windows/PORTING.md)) |
 | `contracts/` | what every app agrees on and is tested against: alert spec + scenarios, graph fixtures + surface registry, settings schema, protocols + vectors, treatment / export / pen fixtures ([README](../contracts/README.md)) |
 | `assets/brand/` | icons and brand art for the apps and the docs |
 | `poc/` | the frozen research PoC and its investigations; buildable, never changed |
@@ -405,6 +406,52 @@ debug build's network security config adds cleartext to `10.0.2.2`). The local t
 
 Test fixtures: `Contracts.url("alerts/scenarios")` (`SukraraTesting`) resolves `SUKRARA_CONTRACTS` or walks up from
 the test source to `contracts/`.
+
+## Windows (`apps/windows`)
+
+One .NET 10 solution (C# 14, Windows 10 1809 and later, x64 and arm64). It is to do everything the Mac app does, so it
+is built as the Mac app's twin: a project per Mac package, a C# file per Swift file with the same names in the same
+order. How to write and change a twin: [`PORTING.md`](../apps/windows/PORTING.md); what is still missing:
+[`PARITY.md`](../apps/windows/PARITY.md), generated from `twins.json`, which the check `twins` holds both apps to.
+
+```
+Sukrara (exe, WinUI 3) ─► Sukrara.App ─► Sukrara.Core, Sukrara.Graph, Sukrara.Alerts, Sukrara.Share
+logic (Java, Android's Kotlin) ◄─ a line of JSON a message, over its input and output (docs/67) ─► Sukrara.App/Logic
+Sukrara.Widget (exe, in the package only) ─► Sukrara.App; from the running Sukrara, over a pipe, what the widgets show
+Tests: Sukrara.{Core,Graph,Alerts,App}.Tests ─► Sukrara.Testing (Contracts, fixtures)
+```
+
+- **The logic** (`apps/windows/logic`, [docs/67](67-windows-logic.md)) reads the sources, follows the phone, keeps the readings, the
+  treatments and the passwords, and decides when something rings. Its Gradle build compiles Android's own files again (`:core:model`,
+  `:core:alerts`, `:core:protocol`, `:core:data`, `:core:graph`, `:share`, and picked files of the other modules), without Android; a
+  desktop file stands in for each that needs it. It ships beside `Sukrara.exe` with a Java of its own, which only it uses.
+- `Sukrara.Core`, `Sukrara.Graph` and `Sukrara.Alerts` know nothing of Windows' UI and are plain `net10.0`.
+- `Sukrara.App` is the app without its windows (launch gate, model, tray icon, texts): no WinUI, so the tests run it as
+  it is. `Sukrara` holds only the windows. It is unpackaged and self-contained: it runs from its folder.
+- **Drawing** (`Sukrara.Graph/Drawing`): `Canvas`, `DrawPath`, `Rect`, `Color` and `DrawFont` have CoreGraphics' names
+  and rules (the current path, transparency layers, arcs, blend modes) over [SkiaSharp](https://github.com/mono/SkiaSharp),
+  so the card's code is the Mac's line by line and one change is made the same way twice. `DrawingTests` pins each rule.
+  Texts are shaped with HarfBuzz. The numbers are Google Sans Flex with round ends, as on Android; the
+  words are Segoe UI; the tray icon's digits are drawn for its few pixels (`TrayPicture`).
+- **Texts** (`L10n`): keyed by their English. A text the Mac has too comes from the Mac's String Catalog, embedded at
+  build time, so it is written and translated once; `Resources/Strings.json` has only what Windows alone says.
+- **Settings**: a row of the schema is kept in the Mac's place of it unless it has its own `windows`, so a new Mac setting
+  is a Windows one by itself (`tools/settings/gen.py`, `SettingsSpec.cs`).
+- **Tray icon** (`TrayIcon`): Win32's `Shell_NotifyIcon`, which WinUI has no counterpart for. It draws itself again when
+  Explorer restarts and when the taskbar's size, scale or colour changes. The picture is made at its real pixels.
+- **One at a time** (`SingleInstance`): a second launch asks the running one for its window and leaves once its UI thread has
+  answered. No answer in 5 s (60 s while it is starting): the person is asked whether to end it, with its own programs
+  (`WholeProgram`), and open anew. One that is quitting is waited for; one that quits for an update is left to it.
+- **Widgets** (`Sukrara.App/Widget`): what they show, when, and the pipe; `WidgetBoard` is the interface to Windows' board, which only
+  `Sukrara.Widget.exe` implements. The website's version has neither the program nor the feed (`Service.WidgetFeed`).
+- **An installer that closes the apps in its way** (Restart Manager): Sukrara saves, ends by itself, and Windows opens it
+  again when the installer asks (`RegisterApplicationRestart`). After a crash that is the helper's work
+  (`Sukrara.Restart`), and after a restart of the PC the startup app's.
+
+**Launch gate** (`Launch/LaunchMode.cs`, the Mac's rules, `LaunchModeTests`): the installed app keeps its data in
+`%LOCALAPPDATA%\Sukrara`. A dev build (a debug build, or one inside a git checkout) starts only with `SUKRARA_DEV=1`,
+offline, with its data in `SUKRARA_DEV_HOME` or `%LOCALAPPDATA%\Sukrara.dev`; `SUKRARA_FIXTURE=1` gives a debug build a
+made-up wearer. Any argument is refused.
 
 ## Mac share (`apps/macos/Sources/SukraraShare`)
 

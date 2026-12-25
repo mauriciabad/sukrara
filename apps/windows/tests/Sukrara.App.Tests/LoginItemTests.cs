@@ -1,0 +1,110 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+namespace Sukrara.App.Tests;
+
+/// <summary><i>Start with Windows</i> over a made-up list of startup apps, never the PC's own.</summary>
+public class LoginItemTests
+{
+    sealed class FakeLogin : LoginService
+    {
+        public LoginItem.Status Status { get; set; }
+        /// <summary>What Windows says once Sukrara is registered, and once it isn't.</summary>
+        public LoginItem.Status Registered { get; set; } = LoginItem.Status.On;
+        public LoginItem.Status Unregistered { get; set; } = LoginItem.Status.Off;
+        public Exception? Refuses { get; set; }
+
+        public void Register() => Take(Registered);
+        public void Unregister() => Take(Unregistered);
+
+        void Take(LoginItem.Status next)
+        {
+            Status = next;
+            if (Refuses != null) throw Refuses;
+        }
+    }
+
+    [Fact]
+    public void TheSwitchFollowsWindows()
+    {
+        var windows = new FakeLogin();
+        var item = new LoginItem(windows);
+        Assert.False(item.IsOn);
+        item.Set(true);
+        Assert.Equal((LoginItem.Status.On, null, false), (item.State, item.LastError, item.OffersStartupApps));
+        item.Set(false);
+        Assert.Equal(LoginItem.Status.Off, item.State);
+        // the person switched it off in Windows' own list once: registering doesn't bring it back, and the row says
+        // where
+        windows.Registered = LoginItem.Status.NeedsApproval;
+        item.Set(true);
+        Assert.Equal((LoginItem.Status.NeedsApproval, true, true), (item.State, item.IsOn, item.OffersStartupApps));
+    }
+
+    [Fact]
+    public void ARefusedChangeSaysWhyAndTheSwitchShowsHowItIs()
+    {
+        var windows = new FakeLogin
+        {
+            Refuses = new UnauthorizedAccessException("not here"),
+            Registered = LoginItem.Status.Off,
+        };
+        var item = new LoginItem(windows);
+        item.Set(true);
+        Assert.Equal((LoginItem.Status.Off, "not here", true), (item.State, item.LastError, item.OffersStartupApps));
+        item.Refresh(); // back from Windows' settings: the reason stays on screen
+        Assert.NotNull(item.LastError);
+        (windows.Refuses, windows.Registered) = (null, LoginItem.Status.On);
+        item.Set(true);
+        Assert.Equal((LoginItem.Status.On, null), (item.State, item.LastError));
+        (windows.Refuses, windows.Unregistered) = (new IOException("busy"), LoginItem.Status.On);
+        item.Set(false);
+        Assert.Equal((LoginItem.Status.On, "busy"), (item.State, item.LastError));
+    }
+
+    [Fact]
+    public void AnErrorAlthoughItWasDoneIsNone()
+    {
+        var item = new LoginItem(new FakeLogin { Refuses = new IOException("late") });
+        item.Set(true);
+        Assert.Equal((LoginItem.Status.On, null), (item.State, item.LastError));
+    }
+
+    [Fact]
+    public void AChangeThatDoesntTakeSaysSo()
+    {
+        var item = new LoginItem(new FakeLogin { Registered = LoginItem.Status.Off });
+        item.Set(true);
+        Assert.False(item.IsOn);
+        Assert.Equal(L10n.T("Windows didn't change its startup apps. Try again."), item.LastError);
+    }
+
+    [Fact]
+    public void ItTellsOnlyWhatChanged()
+    {
+        var windows = new FakeLogin();
+        var item = new LoginItem(windows);
+        var told = 0;
+        item.Changed += () => told++;
+        item.Refresh();
+        Assert.Equal(0, told);
+        windows.Status = LoginItem.Status.On; // switched on in Windows
+        item.Refresh();
+        Assert.Equal(1, told);
+    }
+
+    [Theory]
+    [InlineData(null, null, 0)]
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", null, 1)]
+    [InlineData(@"""c:\apps\sukrara\sukrara.exe""", 0x02, 1)]
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", 0x06, 1)]
+    // switched off in the Task Manager, or in Windows' settings
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", 0x03, 2)]
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", 0x07, 2)]
+    // another copy would start, not this one
+    [InlineData(@"""D:\Old\Sukrara.exe""", 0x02, 0)]
+    public void WindowsListIsReadAsWindowsDoes(string? command, int? approved, int status) =>
+        Assert.Equal(
+            (LoginItem.Status)status,
+            new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Of(command, approved is { } b ? [(byte)b, 0, 0, 0] : null));
+}

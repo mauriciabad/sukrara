@@ -28,8 +28,8 @@ const lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
 const items = pages?.map((name) => {
 	const { page } = SCREENS[name] as Screen;
 	if (!page) throw new Error(`<Gallery pages>: ${name} has no page name (lib/screens.ts)`);
-	// A Mac's window, wider than a phone's page
-	return { name, page: page[lang], wide: name.startsWith('mac') };
+	// A Mac's or a PC's window, wider than a phone's page
+	return { name, page: page[lang], wide: /^(mac|win)/.test(name) };
 });
 ---
 

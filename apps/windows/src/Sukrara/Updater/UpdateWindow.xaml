@@ -1,0 +1,31 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Window x:Class="Sukrara.Desktop.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Sukrara.Desktop"
+        Title="Sukrara">
+  <Window.SystemBackdrop>
+    <MicaBackdrop />
+  </Window.SystemBackdrop>
+  <Grid x:Name="Root" Padding="24" RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <TextBlock x:Name="Heading" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap"
+               AutomationProperties.HeadingLevel="Level1" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock x:Name="Says" Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource BodyTextBlockStyle}"
+               AutomationProperties.LiveSetting="Polite" />
+    <ProgressBar x:Name="Progress" Grid.Row="2" Margin="0,16,0,0" Maximum="1"
+                 AutomationProperties.LabeledBy="{Binding ElementName=Heading}" />
+    <ScrollViewer x:Name="NotesPart" Grid.Row="3" Margin="0,16,0,0" Padding="16,12"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+      <StackPanel Spacing="12">
+        <RichTextBlock x:Name="Notes" TextWrapping="Wrap" />
+        <HyperlinkButton x:Name="Page" Padding="0" Content="{l:T Key='Everything in this version'}" />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel x:Name="Buttons" Grid.Row="4" Margin="0,20,0,0" Orientation="Horizontal" Spacing="8"
+                HorizontalAlignment="Right" />
+  </Grid>
+</Window>

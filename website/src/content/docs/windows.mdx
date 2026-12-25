@@ -1,0 +1,152 @@
+---
+title: Sukrara for Windows
+description: Your glucose and insulin pump on the Windows taskbar, or floating over your other windows, with the phone's alarms, treatments and glucose report. Follows Sukrara for Android over the internet. Windows 10 and 11, free.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Download from '../../components/Download.astro';
+import Gallery from '../../components/Gallery.astro';
+import OnWindows from '../../components/OnWindows.astro';
+import VersionBefore from '../../components/VersionBefore.astro';
+import WindowsSources from '../../components/WindowsSources.astro';
+
+Your glucose on the taskbar, beside the clock, with the same alarms as the phone. It follows a phone with
+[Sukrara for Android](/android/): yours, or the person you look after.
+
+<OnWindows>
+  <p slot="before"><strong>Sukrara for Windows isn’t out yet.</strong> This page says what it will do and how you will get it. Until then you can follow someone on an [Android phone](/android/) or [a Mac](/mac/).</p>
+</OnWindows>
+
+<Gallery shots={[['winPanel', 300], ['winHome', 460]]} />
+
+## Get it
+
+<Download app="windows" />
+
+<Steps>
+
+1. Download the installer. Most PCs have an Intel or AMD processor; if yours has an ARM one, take that one. Windows says
+   which in **Settings › System › About**.
+2. Compare its checksum, then open it. [Windows will warn you](#windows-will-warn-you).
+3. Open Sukrara and paste the invite link of the phone you want to follow.
+4. Confirm your alert levels and choose where you want to see your glucose.
+
+</Steps>
+
+### Windows will warn you
+
+Sukrara is made by one person and isn't signed with a paid certificate, so Windows doesn't know who made it. It says
+*Windows protected your PC*. To install it, press **More info**, check that the name is `Sukrara-…-Setup.exe`, and then
+**Run anyway**.
+
+That warning is there for a reason. Go past it only for a file you took from this page, and only after comparing it: open
+PowerShell in your Downloads folder, write `Get-FileHash .\Sukrara-*-Setup.exe`, and compare all of what it answers with the
+checksum under the download button. If one character is different, delete the file. Updates after that are checked by
+Sukrara itself.
+
+On some PCs *Smart App Control* blocks it with no such button: Sukrara can't be installed there. We don't recommend turning
+that protection off.
+
+## What it does
+
+- Your glucose, its arrow and the last 3 hours on the taskbar. Or floating over your other windows, in three sizes. Or
+  only Sukrara's icon.
+- One click opens the panel: your glucose, the graph and your treatments. The window has it all larger.
+- It looks and sounds like the phone, with the same alerts. A very low stays on screen and rings until you answer.
+- Add insulin, carbs and notes to the wearer's log, if they allow it.
+- A glucose report over 1 to 90 days, with a CSV export.
+- [Your insulin pump](/pumps/): the one your phone shows.
+- Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
+
+<WindowsSources />
+
+<Gallery shots={[['winTreatment', 380], ['winReport', 380]]} />
+
+## What it can't do
+
+- **Alert you while the PC sleeps or is off.** Nothing rings then. Keep your phone's alerts on, and don't let the PC sleep
+  if you count on it at night.
+- **Ring on a muted PC.** Its alerts are as loud as the PC is.
+- **Follow a phone without internet.** The Mac can, over Bluetooth.
+- **Widgets.** The Windows widgets board has none of Sukrara's.
+
+## If Sukrara stops
+
+It opens again by itself after a crash. If it can't, Windows shows *Sukrara may have stopped* a little after the *No data*
+alert would have rung. It doesn't if you turned that alert off, or closed Sukrara with **Quit Sukrara**.
+
+## Settings
+
+Laid out as on the phone and the Mac, with a page for the taskbar.
+
+<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />
+
+[See the settings gallery, with the phone’s and the Mac’s too](/gallery/)
+
+## Requirements
+
+- Windows 10 (version 1809 or newer) or Windows 11, 64-bit, with an Intel, AMD or ARM processor.
+- A phone with [Sukrara for Android](/android/) to follow, and internet.
+
+## Versions
+
+Sukrara looks for a new version once a day and asks you before it restarts to install it (**Settings › General ›
+Updates**). It checks each update's signature first. Restarting takes a few seconds, without alerts: do it while you're at
+the PC, to see that it comes back.
+
+If this PC's Sukrara and the phone's don't read the same version, the panel says which one to update.
+
+{/* The app opens /windows/#back from its notice after an update: the same anchor in the Spanish page. */}
+<span id="back"></span>
+
+### Going back to the version before
+
+If an update doesn't open, press **Go back** in the notice, or install the version before from here. If Go back does
+nothing, install Sukrara again: your data is still there. Check your alerts first. Until then this PC gives none: keep
+your phone's on.
+
+It may not understand what the newer one stored. Some settings can be their defaults again, the treatment list can start
+empty, and you may have to sign in or follow again.
+
+<VersionBefore />
+
+## Questions
+
+<details>
+<summary>Do I need an account or a cloud service?</summary>
+
+No. It follows a phone with Sukrara for Android directly, over Nostr relays from anywhere, end-to-end encrypted.
+
+</details>
+
+<details>
+<summary>I can't see my glucose on the taskbar. Where is it?</summary>
+
+It hides over a full screen, and when you choose **Hide for 1 h** or **Hide until tomorrow**: right-click Sukrara's icon ›
+**Show glucose again**. Windows puts new icons behind the **^**, beside the clock: drag Sukrara's from there onto the taskbar.
+
+</details>
+
+<details>
+<summary>Can I hide it while I share my screen?</summary>
+
+Yes: right-click the glucose › **Hide for 1 h**. It comes back by itself, and alerts go on.
+
+</details>
+
+<details>
+<summary>Do alerts ring during Do not disturb?</summary>
+
+The ones set to ring like an alarm, very low and extremely high at first. For the others, turn on **Settings › Alerts ›
+Sukrara alerts during Do not disturb** (it needs Windows 11). **Send test alert**, on an alert's page, lets you hear one on
+your PC and says what would hold it back.
+
+</details>
+
+<details>
+<summary>How do I remove it?</summary>
+
+Uninstall Sukrara in Windows' settings, under **Apps**. It asks whether to delete your readings, settings and passwords
+too. If you don't answer, they stay on the PC, in the folder `%LOCALAPPDATA%\Sukrara`, in case you install it again.
+
+</details>

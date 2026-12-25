@@ -1,6 +1,6 @@
 ---
 title: Sigue la glucosa de alguien
-description: Una invitación para seguir la glucosa de alguien con Sukrara. Ábrela con Sukrara en tu móvil o tu Mac; esa persona aprueba cada solicitud.
+description: Una invitación para seguir la glucosa de alguien con Sukrara. Ábrela con Sukrara en tu móvil o tu ordenador; esa persona aprueba cada solicitud.
 template: splash
 editUrl: false
 lastUpdated: false
@@ -8,6 +8,7 @@ pagefind: false
 ---
 
 import Invite from '../../../components/Invite.astro';
+import OnWindows from '../../../components/OnWindows.astro';
 
 <Invite open="Abrir en Sukrara" copy="Copiar el enlace" copied="Copiado">
   **Alguien quiere compartir su glucosa contigo.** Abre esta invitación con Sukrara: te muestra quién te invita y te
@@ -24,6 +25,13 @@ Sukrara** aquí arriba. ¿Aún no tienes la app? [Consíguela](/es/android/#desc
 Haz clic en **Abrir en Sukrara** aquí arriba: Sukrara te muestra quién te invita, con **Seguir** y **Cancelar**. O elige
 **Seguir a alguien…** en el panel de Sukrara en la barra de menús y pega o suelta el enlace.
 [Consigue Sukrara para Mac](/es/mac/#descarga).
+
+## Con Sukrara para Windows
+
+<OnWindows>
+  <p slot="before">Aún no ha salido. [Qué hará](/es/windows/).</p>
+  <p>Haz clic en **Abrir en Sukrara** aquí arriba: Sukrara te muestra quién te invita y pregunta antes de seguir. O copia el enlace y pégalo en **Ajustes › Fuente**. [Consigue Sukrara para Windows](/es/windows/#descarga).</p>
+</OnWindows>
 
 ## ¿Es seguro?
 

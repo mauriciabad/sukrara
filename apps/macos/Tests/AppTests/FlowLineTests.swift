@@ -17,7 +17,7 @@ import Testing
 
     /// Everything a Mac can be told, so no state meets a word the catalog lacks.
     private static let maps: [FlowPicture] = {
-        var out = FlowList.allCases.filter { $0 != .sensor }.map { FlowMap.list($0) }
+        var out = FlowList.allCases.map { FlowMap.list($0) }
         let links = FlowLink.allCases.flatMap { l in [[l: FlowNow.broken], [l: .waiting]] }
         for source in [nil] + FlowSource.allCases where source != .sensor && source != .phoneApp && source != .dexcomApp
         {

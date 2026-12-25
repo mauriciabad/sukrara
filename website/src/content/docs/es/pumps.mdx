@@ -1,6 +1,6 @@
 ---
 title: Bombas de insulina
-description: "Sukrara muestra tu bomba de insulina junto a tu glucosa en Android, Mac y Garmin: MiniMed 780G, cualquier bomba que maneje AAPS, Loop o Trio, y Omnipod 5 a partir de las notificaciones de su app. Lee la bomba, nunca la controla."
+description: "Sukrara muestra tu bomba de insulina junto a tu glucosa en tu móvil, tu ordenador y tu reloj Garmin: MiniMed 780G, cualquier bomba que maneje AAPS, Loop o Trio, y Omnipod 5 a partir de las notificaciones de su app. Lee la bomba, nunca la controla."
 head:
   - tag: title
     content: "Bombas de insulina compatibles con Sukrara: MiniMed 780G, AAPS, Loop, Omnipod 5"
@@ -8,6 +8,7 @@ head:
 
 import PumpList from '../../../components/PumpList.astro';
 import Gallery from '../../../components/Gallery.astro';
+import OnWindows from '../../../components/OnWindows.astro';
 
 Sukrara muestra tu bomba de insulina junto a tu glucosa: su insulina activa y lo que está haciendo. Solo lee la bomba.
 Nunca la controla.
@@ -22,6 +23,7 @@ Nunca la controla.
       pump: 'MiniMed 780G',
       through: 'CareLink, con tu cuenta o la de un cuidador',
       on: 'Android, Mac',
+      windows: 'careLink',
       when: 'Cada 5 minutos más o menos, a veces más tarde',
       note: 'Con MiniMed Mobile en el mismo móvil Android, tu glucosa y tu insulina activa llegan también sin internet.',
       tried: 'Probada con una bomba real, en Android',
@@ -37,6 +39,7 @@ Nunca la controla.
       pump: 'Cualquier bomba que maneje Loop, Trio, AAPS u OpenAPS',
       through: 'Tu sitio de Nightscout, si tu glucosa también viene de él',
       on: 'Android, Mac',
+      windows: 'nightscout',
       when: 'Tan a menudo como la reciba tu sitio',
       note: 'Es la manera de ver una Omnipod DASH o Eros.',
     },
@@ -44,13 +47,15 @@ Nunca la controla.
       pump: 'Medtrum TouchCare Nano',
       through: 'Una cuenta de seguidor de EasyView',
       on: 'Android, Mac',
+      windows: 'easyView',
       when: 'Cada 2 minutos',
       note: 'La cuenta sigue a alguien, así que Sukrara pregunta de quién es la bomba antes de mostrarla.',
     },
     {
       pump: 'Tandem t:slim X2 y Mobi',
       through: 'Tandem Source, o un sitio de Nightscout que llene tconnectsync',
-      on: 'Android; Mac con Nightscout',
+      on: 'Android; con Nightscout, Mac',
+      windows: 'nightscout',
       when: 'Solo historial, con horas de retraso',
       note: 'Sin insulina activa. Las condiciones de Tandem no permiten otras apps, así que podría bloquear tu cuenta.',
     },
@@ -65,10 +70,15 @@ Nunca la controla.
       pump: 'Historial de Omnipod 5',
       through: 'Un sitio de Nightscout que llene Glooko',
       on: 'Android, Mac',
+      windows: 'nightscout',
       when: 'Solo historial, con 40 minutos de retraso o más',
     },
   ]}
 />
+
+<OnWindows>
+  <p>Un PC con Windows que sigue a un móvil muestra la bomba que muestra ese móvil.</p>
+</OnWindows>
 
 ¿Otra bomba, o CamAPS FX? Aún no: [di cuál usas](https://github.com/mauriciabad/sukrara/issues).
 
@@ -78,7 +88,7 @@ ya**: con una bomba podía cerrarse en cada inicio, y entonces no suena ninguna 
 
 ## Qué verás
 
-- **La insulina activa** junto a tu glucosa, y su gráfica bajo la de glucosa: en la app, los widgets y el Mac. El número
+- **La insulina activa** junto a tu glucosa, y su gráfica bajo la de glucosa: en la app, los widgets, <OnWindows>Windows </OnWindows>y el Mac. El número
   también se ve en la notificación y en tu [reloj Garmin](/es/garmin/).
 - **Lo que hace la bomba**: el modo automático, un objetivo temporal, la insulina suspendida o detenida.
 - **Lo que queda**: los días del equipo de infusión, el reservorio y la batería de la bomba.

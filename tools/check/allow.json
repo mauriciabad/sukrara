@@ -13,7 +13,11 @@
     ".yml",
     ".yaml",
     ".mc",
-    ".jungle"
+    ".jungle",
+    ".cs",
+    ".csproj",
+    ".props",
+    ".xaml"
   ],
   "header_exempt": [
     "*.gradle.kts",
@@ -69,6 +73,11 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--llu\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--dexcom\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "let server = Here(", "reason": "debug builds only: a phone of a dev run's made-up home network, answered by this PC; without a server here it isn't there (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara/Updater/UpdateFeed.cs", "contains": "XNamespace sparkle = \"http://", "reason": "the name of the feed's XML namespace, never opened: the feed itself is https only (UpdateFeedTests)"},
+    {"path": "apps/windows/src/Sukrara.Core/Nightscout/NightscoutSite.cs", "contains": "scheme == \"http\" && !IsLoopback(host)", "reason": "NightscoutSite.swift's twin: reads the address typed and refuses http:// except to this PC (localhost or a real loopback address, never a name); opens nothing"},
     {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "loopbackServer(\"http://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: LibreLinkUp's and Dexcom Share's calls go to tools/'s made-up servers on this computer; loopbackServer refuses any other host"},
     {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "LoopbackRelay(url: URL(string: \"ws://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: the made-up relay (tools/relay/wearer.py) on this computer, behind the same loopbackServer guard"},
     {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
@@ -159,6 +168,11 @@
       "reason": "Mac Juggluco on this network (opt-in switch, off by default; Settings says it is plain http): built only from a LanAddress that isPrivate (10/8, 172.16/12, 192.168/16), never a public address or a name"
     },
     {
+      "path": "apps/windows/logic/src/main/kotlin/lan/LanAddress.kt",
+      "contains": "val url get() = \"http://$host:$port\"",
+      "reason": "Juggluco on this network, on a computer (docs/67; the person looks for a phone and chooses it, and its page says that it is plain http): built only from a LanAddress, which can't be made of anything but an IPv4 address written as four numbers in 10/8, 172.16/12 or 192.168/16, never a public address, a name or this computer (LanRulesTest)"
+    },
+    {
       "path": "apps/macos/Sources/SukraraShare/LoopbackHTTP.swift",
       "contains": "url.scheme == \"http\"",
       "reason": "debug builds only (#if DEBUG), a Mac dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE) or an iPhone debug build started with -fakeServers: LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
@@ -170,6 +184,12 @@
     }
   ],
   "network_ok": [
+    {"path": "apps/windows/src/Sukrara/Settings/SignInWindow.cs", "reason": "THE window of a service's own sign-in page (MiniMed's, docs/67 'Medtronic's own page'), in Windows' WebView2: opens the one https address the logic gives when the person presses Sign in to CareLink…; any page that isn't https is stopped (data: only in debug builds, the made-up page), nothing of it is read or kept"},
+    {"path": "apps/windows/src/Sukrara.Share/Http.cs", "reason": "THE Windows app's one HTTP client (URLSession's twin) for every source: https with Windows' own certificate check, no redirect followed, no cookie kept; plain http only for a request that says AllowCleartext (HttpTests), which only Juggluco on this network and Nightscout on this PC may; tests use fakes or a loopback server"},
+    {
+      "path": "apps/windows/logic/src/main/kotlin/lan/LanHttp.kt",
+      "reason": "THE client of Juggluco on this network on a computer (docs/67), also under Android's JugglucoSource there: each of its sockets connects only to a LanAddress (a written home-network IPv4 address), whatever the URL says; no redirect followed, no name looked up, no proxy of the system asked, no TLS, no cookie; an answer has a largest size; nothing listens. The API secret goes only to a phone that refused without it. In a test build the home network is made up (TestServers.MadeUpHome): servers of this computer behind home addresses, and nothing else (LanRulesTest, OnThisNetworkTest)"
+    },
     {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "reason": "debug builds only (#if DEBUG): the made-up sensor's scan is answered by tools of this computer, at the address the debug run names"},
     {"path": "apps/ios/Sensor/Sources/SukraraSensor/AppCredential.swift", "reason": "the Libre 3's public app credential, fetched once from the fixed https addresses of AppCredential.addresses, without cookies or anything of the person's; other bytes than the known ones are thrown away"},
     {
@@ -302,12 +322,17 @@
   ],
   "greyed_ok": [
     {"path": "apps/ios/App/Home/GraphTouch.swift", "contains": "scroller.panGestureRecognizer.isEnabled =", "reason": "off and on at once ends the swipe a second finger turned into a zoom: a gesture, no control"},
+    {"path": "apps/windows/src/Sukrara.App/Alerts/SystemSoundOutput.cs", "contains": "mine.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which must not pause an alert's sound"},
+    {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "if (secret != null) secret.IsEnabled = !value;", "reason": "a password while its form is being sent (a PasswordBox has no read-only): the form's button says One moment… beside it"},
+    {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "item.IsEnabled = false;", "reason": "a menu's line: its reason stands in the menu itself, at the line's right edge (KeyboardAcceleratorTextOverride), and Narrator reads it (HelpText)"},
+    {"path": "apps/windows/src/Sukrara.App/System/WindowsVoice.cs", "contains": "player.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which aren't for a spoken glucose"},
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
   "sensor_rate_ok": {
+    "apps/windows/src/Sukrara.Core/Model/Reading.cs": "the model: the stored field (Reading.swift's twin)",
     "apps/ios/Sensor/Sources/SukraraSensor/Libre3Driver.swift": "an input: the Libre 3's own rate, read from its message (Libre3Driver.kt's place on the iPhone)",
     "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/Reading.kt": "the model: the stored field and LO / HI normalising (a flag has no rate)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/db/Repositories.kt": "storage: the history keeps the sensor's own rate",
@@ -319,6 +344,7 @@
     "apps/macos/Sources/SukraraCore/Model/Reading.swift": "the model: the stored field (Codable key rate) and LO / HI normalising",
     "apps/macos/Sources/SukraraCore/Stores/ReadingsFileStore.swift": "storage: readings.csv keeps the sensor's own rate",
     "apps/macos/Sources/SukraraCore/Export/GlucoseCsv.swift": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
+    "apps/windows/src/Sukrara.Core/Export/GlucoseCsv.cs": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
     "apps/macos/Sources/SukraraShare/Lan/JugglucoApi.swift": "an input: Juggluco's rate is the sensor's own",
     "apps/macos/Sources/SukraraCore/Nightscout/NightscoutEntries.swift": "an input: a Nightscout entry's 5-minute delta / 5 is its uploader's rate (contracts/sources/nightscout/entries.json)",
     "apps/macos/Sources/SukraraCore/LibreLinkUp/LibreLinkUp.swift": "an input: LibreLinkUp's TrendArrow as the live reading's rate (contracts/sources/librelinkup/graph.json)",
@@ -330,6 +356,8 @@
     "apps/macos/Sources/SukraraApp/Windows/WindowSnapshots.swift": "synthetic snapshot readings, built with a sensor rate"
   },
   "trend_annotate_ok": {
+    "apps/windows/src/Sukrara.App/Launch/FixtureModel.cs": "a debug build's made-up person (#if DEBUG): its readings are annotated as the one place would, and never leave the run",
+    "apps/windows/src/Sukrara/Alerts/AlertTryout.cs": "a dev run's real notifications of made-up alerts (#if DEBUG, docs/QA.md): its readings are annotated as the one place would",
     "apps/ios/App/Live/Readings.swift": "THE one place on the iPhone: the hub's readings, worked out as they come in, before the card, the log and the alerts read them",
     "apps/android/widgets/src/main/kotlin/app/mauri/sukrara/widgets/WidgetPreview.kt": "the widget picker's made-up sample day: never stored, so it never passes through TrendReadings; without it the picker shows the no-trend ring (#315)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt": "THE one place on Android: every read of the readings repository",

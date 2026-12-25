@@ -853,6 +853,269 @@
       }
     ]
   },
+  "windows": {
+    "enum": "apps/windows/src/Sukrara.Graph/CardSurface.cs",
+    "owners": [
+      "apps/windows/src/Sukrara.Graph/*"
+    ],
+    "sources": [
+      "apps/windows/src/*.cs"
+    ],
+    "tests": [
+      "apps/windows/tests/*.cs",
+      "apps/windows/src/Sukrara.Snap/*.cs"
+    ],
+    "api": {
+      "PumpPreview": [
+        "Image",
+        "Card",
+        "Columns",
+        "Tile",
+        "Icon",
+        "Stretch",
+        "ExampleIob",
+        "ExampleRate",
+        "ExamplePeak"
+      ],
+      "GlucoseCard": [
+        "Draw",
+        "Image",
+        "WidgetImage",
+        "WidgetBackground",
+        "Face",
+        "AccessibilityLabel",
+        "NoValueText",
+        "YRange",
+        "Range",
+        "TrendImage",
+        "Sparkline",
+        "SparkSize",
+        "NoReadingsSymbol",
+        "OverflowRoom",
+        "ChartSpan",
+        "TreatmentBadge",
+        "SpokenReading",
+        "PumpGlance",
+        "PictureOf"
+      ],
+      "SensorBadge": [
+        "Look",
+        "Look",
+        "Flag"
+      ],
+      "StatusBadge": [
+        "Look",
+        "Look"
+      ],
+      "Slots": [],
+      "TreatmentMarks": [
+        "Color",
+        "OnColor",
+        "Amount",
+        "Duration"
+      ],
+      "TirRing": [],
+      "Ink": [
+        "Font",
+        "Draw",
+        "Width",
+        "Bounds"
+      ],
+      "TextModel": [],
+      "Freshness": [
+        "TimeText",
+        "NextChange",
+        "NextChangeAt",
+        "ValueText",
+        "WithStale",
+        "Fresh"
+      ],
+      "Guide": [
+        "Image",
+        "Size",
+        "Sections",
+        "Items",
+        "Item",
+        "Part",
+        "Section",
+        "Now",
+        "Ground",
+        "SlotsWidth"
+      ],
+      "ExampleCard": [
+        "Image",
+        "Describe",
+        "Fits",
+        "Badge",
+        "Marks",
+        "Iob",
+        "Rate",
+        "Peak",
+        "Picture",
+        "Moment",
+        "Quiet"
+      ]
+    },
+    "value_text_ok": [
+      {
+        "path": "apps/windows/src/Sukrara.App/Alerts/AlertText.cs",
+        "why": "no data's last value and the sensor's LO / HI bounds in the alert's words; log lines (the value itself comes from GlucoseCard.Face, surface alert-notification)"
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "menubar-card",
+        "kind": "card",
+        "entry": "PanelWindow, HomePage → CardView → PanelCard (GlucoseCard.PictureOf)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            340,
+            196
+          ]
+        ],
+        "size": "the panel's card; on Home the same card as large as the window lets it",
+        "files": [
+          "apps/windows/src/Sukrara.App/Panel/PanelCard.cs",
+          "apps/windows/src/Sukrara/CardView.xaml.cs"
+        ]
+      },
+      {
+        "id": "menubar-title",
+        "kind": "glyph",
+        "entry": "AppModel.Look → MenubarTitle, TrayTitle",
+        "what": "the glucose on the taskbar or floating (MenubarPicture: value, arrow and sparkline, as the Mac's menu bar item), and the notification area's icon (TrayPicture: the value with its trend as marks above or below, 16 pixels at 100 %)",
+        "files": [
+          "apps/windows/src/Sukrara.App/AppModel.Shown.cs",
+          "apps/windows/src/Sukrara.App/StatusItem/MenubarTitle.cs",
+          "apps/windows/src/Sukrara.App/StatusItem/MenubarPicture.cs",
+          "apps/windows/src/Sukrara.App/Tray/TrayTitle.cs",
+          "apps/windows/src/Sukrara.App/Tray/TrayPicture.cs"
+        ]
+      },
+      {
+        "id": "alert-notification",
+        "kind": "glyph",
+        "entry": "AlertText.Body",
+        "what": "an alert notification's body, as the Mac's: the newest reading's value and arrow, its time once late; updated without sound while the alert is up",
+        "files": [
+          "apps/windows/src/Sukrara.App/Alerts/AlertText.cs"
+        ]
+      },
+      {
+        "id": "trend-preview",
+        "kind": "glyph",
+        "entry": "TrendPreview.Look",
+        "what": "Settings › Readings › Trend arrow's live preview, as the Mac's: the newest value and its arrow as the card shows them, and where the trend came from",
+        "files": [
+          "apps/windows/src/Sukrara.App/Windows/Settings/TrendArrowSection.cs"
+        ]
+      },
+      {
+        "id": "guide",
+        "kind": "card",
+        "entry": "GuidesPage (Guide.Image)",
+        "parts": [
+          "value",
+          "slots",
+          "graph"
+        ],
+        "sizes": [
+          [
+            328,
+            132
+          ]
+        ],
+        "size": "the Guides page's pictures (contracts/guide), as the Mac's Graph and Metrics window",
+        "files": [
+          "apps/windows/src/Sukrara/Guides/GuidesPage.xaml.cs",
+          "apps/windows/src/Sukrara.App/Windows/Settings/SettingsPreview.cs"
+        ]
+      },
+      {
+        "id": "settings-example",
+        "kind": "card",
+        "entry": "RowPicture.Example (ExampleCard.Image)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            340,
+            196
+          ]
+        ],
+        "size": "the settings pages' preview, as the Mac's",
+        "files": [
+          "apps/windows/src/Sukrara.App/Windows/Settings/SettingsPreview.cs"
+        ]
+      },
+      {
+        "id": "widget-value",
+        "kind": "card",
+        "entry": "WidgetEntryView.Card (GlucoseCard.WidgetImage)",
+        "parts": [
+          "all"
+        ],
+        "size": "Windows' Widgets board, medium: the picture inside its margins, less the room around the card",
+        "sizes": [
+          [
+            244,
+            184
+          ]
+        ],
+        "files": [
+          "apps/windows/src/Sukrara.App/Widget/WidgetEntryView.cs"
+        ]
+      },
+      {
+        "id": "widget-graph",
+        "kind": "card",
+        "entry": "WidgetEntryView.Card (GlucoseCard.WidgetImage)",
+        "parts": [
+          "all"
+        ],
+        "size": "Windows' Widgets board, medium and large: the picture inside its margins, less the room around the card",
+        "sizes": [
+          [
+            244,
+            184
+          ],
+          [
+            244,
+            340
+          ]
+        ],
+        "files": [
+          "apps/windows/src/Sukrara.App/Widget/WidgetEntryView.cs"
+        ]
+      },
+      {
+        "id": "widget-combined",
+        "kind": "card",
+        "entry": "WidgetEntryView.Card (GlucoseCard.WidgetImage)",
+        "parts": [
+          "all"
+        ],
+        "size": "Windows' Widgets board, medium and large: the picture inside its margins, less the room around the card",
+        "sizes": [
+          [
+            244,
+            184
+          ],
+          [
+            244,
+            340
+          ]
+        ],
+        "files": [
+          "apps/windows/src/Sukrara.App/Widget/WidgetEntryView.cs"
+        ]
+      }
+    ]
+  },
   "garmin": {
     "about": "The Garmin apps (apps/garmin: the face, the watch app's glance and view, the data field): their own renderers (Monkey C), drawn from the spec and reference in contracts/watchface, not from GlucoseCard. A face takes Sukrara's decisions (bands, trend, pill, sensor state) from the phone and applies the freshness steps itself (contracts/graph/freshness), so it is registered like every surface that shows the value. tools/check card-surface: every registered file and test exists, and only the registered files lay out or draw the face (AuraModel / AuraDraw).",
     "surfaces": [

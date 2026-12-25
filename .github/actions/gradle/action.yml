@@ -31,6 +31,8 @@ runs:
       with:
         distribution: temurin
         java-version: '21'
+        # one that isn't in GitHub's image is downloaded: never without its makers' signature
+        verify-signature: true
     # The same paths in save/action.yml: they are part of a cache's identity. The keys here never match one exactly
     # (except the build cache when a job runs again), the prefixes find the newest.
     - name: What earlier runs downloaded
