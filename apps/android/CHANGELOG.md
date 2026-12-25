@@ -4,6 +4,25 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.28.3 — 2026-12-25
+
+- **Alerts are right when Sukrara starts again after a while**, for example after an update or a restart. If *Mute all*, or a mute of
+  low alerts alone, ended meanwhile and you are still low, the low rings: before, it could come back without a sound and ring only at
+  its next repeat, or never with repeats off. And an old low no longer stays on the screen when its glucose is over 15 minutes old. A
+  low or a high that already rang comes back without a sound, also with repeats off (#406).
+- **Android Auto: your glucose comes to the front also when the car connects before the music plays.** Until now the music app's own card
+  stayed in front for the whole drive, and Sukrara's was a swipe away (#403).
+- **Android Auto: previous and next on Sukrara's card with Spotify**, and with other apps whose own buttons can't be shown there. It had 10 seconds
+  back and forward instead, which are gone there (#403).
+- **Android Auto: a song whose cover comes a moment later waits for it**, up to 4 seconds. A dark picture went out first, and a car can keep that on
+  the screen behind the wheel for the whole song (#403).
+- **A widget one row tall always has its graph**: at its smallest, or once something was logged, the graph's place stayed empty.
+  In a narrow one the glucose is a little larger, and *No reading since…*, *Warming up* and *Sensor ended* have the whole widget:
+  they stood small under a ring, or cut by the graph.
+- **Following: the person you follow is no longer said to need an update of Sukrara when they have it.** After Sukrara started, treatments
+  from before their update could still arrive and bring the notice back, for a minute or for as long as their phone was silent, also in the
+  title of a *No data* alert. Now only what their phone sent last counts (#408).
+
 ## 0.28.2 — 2026-12-25
 
 - ***Close* on an alarm's page over the lock screen stops the sound and the vibration.** They went on until then, for 10 seconds with some of

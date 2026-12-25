@@ -64,6 +64,12 @@ class CarDecisionsTest {
         assertFalse(Play.OWN.active)
     }
 
+    @Test fun `said again, it is where it is by then`() {
+        assertEquals(playing.copy(positionMs = 3_500, atMs = 7_500), playing.saidAt(7_500))
+        val paused = playing.copy(state = PlaybackState.STATE_PAUSED, speed = 0f)
+        assertEquals("what is paused stays there", paused.copy(atMs = 7_500), paused.saidAt(7_500))
+    }
+
     @Test fun `a player that ends is paused where it was`() {
         assertEquals(paused.copy(positionMs = 4_000, atMs = 8_000), playing.paused(8_000))
         assertEquals("one that stood still doesn't move", paused.copy(atMs = 8_000), paused.paused(8_000))

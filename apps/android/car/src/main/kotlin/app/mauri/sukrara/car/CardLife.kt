@@ -49,15 +49,17 @@ internal class CardLife(
         return if (there || ended == null) 0 else (ended + REST_MS - nowMs()).coerceAtLeast(0)
     }
 
-    /** The card there is, also out of its goodbye, else a new one; the rest as [CardSession.open] has it. */
+    /** The card there is, also out of its goodbye, else a new one; the rest as [CardSession.open] has it. @return there was one. */
     fun open(
         keys: PendingIntent?,
         remote: MusicRemote,
-    ) {
+    ): Boolean {
         goodbye?.cancel()
         emptying?.cancel()
+        val was = there
         there = true
         session.open(keys, remote)
+        return was
     }
 
     fun post(play: Play) {
@@ -71,6 +73,11 @@ internal class CardLife(
     ) {
         this.song = song
         session.post(song, pictures)
+    }
+
+    /** [CardSession.listAgain], while there is a card. */
+    fun listAgain() {
+        if (there) session.listAgain()
     }
 
     /**
