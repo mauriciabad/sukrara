@@ -99,7 +99,8 @@ struct FollowEndedView: View {
         case .declined: "\(who) didn't allow this phone"
         case .inviteUsed: "Another device used this invite"
         case .inviteExpired: "This invite is too old"
-        case .revoked, .none, .requested, .following, .broken: "\(who) stopped sharing with this phone"
+        case .broken: "Following stopped on this iPhone"
+        case .revoked, .none, .requested, .following: "\(who) stopped sharing with this phone"
         }
     }
 }

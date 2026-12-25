@@ -70,6 +70,8 @@ nonisolated enum AccountTrouble: Hashable, Sendable {
     /// This iPhone's clock is behind by minutes: the new readings would look fresh for too long, so they are dropped.
     case clockBehind(minutes: Int)
 
+    var isClock: Bool { if case .clockBehind = self { true } else { false } }
+
     /// Only the person can end it, on the account's page.
     var needsPerson: Bool {
         switch self {

@@ -105,7 +105,7 @@ private struct SettingsDestination: View {
         case .alerts: AlertsView()
         case .reliability: ReliabilityView()
         case .profile: NotYetView(title: "How You Appear")
-        case .source: NotYetView(title: "Source")
+        case .source: SourceView()
         case .readings: NotYetView(title: "Readings")
         case .graph: NotYetView(title: "Graph")
         case .metrics: NotYetView(title: "Metrics")

@@ -474,7 +474,10 @@ final class LiveLogic: Logic {
     private func tellGlucose() { tell(.glucose(glucose)) }
 
     private var glucose: GlucoseFacts {
-        GlucoseFacts(whose: state.source.person ?? .yours, name: link.name ?? history?.files.log.name)
+        // a request that waits beside another source has a name too: it isn't whose glucose this is
+        GlucoseFacts(
+            whose: state.source.person ?? .yours,
+            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name)
     }
 
     private func tellLog() {

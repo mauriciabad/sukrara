@@ -27,6 +27,7 @@ struct StartView: View {
                         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $path)
                         case .scanCode(let whose): ScanCodePage(whose: whose, path: $path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
+                        case .account(let kind, let whose): AccountPage(kind: kind, whose: whose, chosen: goOn)
                         case .silentLow: SilentLowPage { path.append(.permissions) }
                         case .permissions: PermissionsPage(refused: { path.append(.permissionsOff) }, goOn: settled)
                         case .permissionsOff: PermissionsOffPage(goOn: settled)
@@ -181,20 +182,7 @@ private struct WhosePage: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                 .listRowBackground(Color.clear)
             }
-            Section {
-                NavigationLink(value: StartStep.whereFrom) {
-                    ChoiceLabel(title: "Yours", line: "From your sensor, or an account that has it") {
-                        Image(systemName: "person.fill").font(.title2).foregroundStyle(Color.accentColor)
-                            .frame(width: 40)
-                    }
-                }
-                NavigationLink(value: StartStep.followSomeone(.theirs)) {
-                    ChoiceLabel(title: "Someone else's", line: "Someone you care for, from their Sukrara") {
-                        Image(systemName: "person.2.fill").font(.title2).foregroundStyle(Color.accentColor)
-                            .frame(width: 40)
-                    }
-                }
-            }
+            Section { WhoseRows() }
             Section {
             } footer: {
                 Text(
@@ -205,5 +193,23 @@ private struct WhosePage: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// Yours, or someone else's: in the first start and where the source is changed.
+struct WhoseRows: View {
+    var body: some View {
+        NavigationLink(value: StartStep.whereFrom) {
+            ChoiceLabel(title: "Yours", line: "From your sensor, or an account that has it") {
+                Image(systemName: "person.fill").font(.title2).foregroundStyle(Color.accentColor)
+                    .frame(width: 40)
+            }
+        }
+        NavigationLink(value: StartStep.followSomeone(.theirs)) {
+            ChoiceLabel(title: "Someone else's", line: "Someone you care for, from their Sukrara") {
+                Image(systemName: "person.2.fill").font(.title2).foregroundStyle(Color.accentColor)
+                    .frame(width: 40)
+            }
+        }
     }
 }

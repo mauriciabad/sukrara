@@ -14,8 +14,10 @@ nonisolated enum HomePage: Equatable, Sendable {
     case ended(LinkFacts.State, name: String?)
     case glucose
 
-    static func of(isReady: Bool, link: LinkFacts) -> HomePage {
+    static func of(isReady: Bool, link: LinkFacts, source: SourceFacts = SourceFacts()) -> HomePage {
         guard isReady else { return .starting }
+        // a request beside another source: its glucose goes on, and Settings › Source has the request
+        if let kind = source.kind, kind != .sukrara { return .glucose }
         return switch link.state {
         case .requested(let code): .waiting(name: link.name, code: code)
         case .declined, .revoked, .inviteUsed, .inviteExpired, .broken: .ended(link.state, name: link.name)
@@ -122,7 +124,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .noLogic: break
         case .bluetoothRefused:
             blocks.append(.noReadings(.bluetoothRefused, canMute: canMuteNoReadings(alerts, muteAll, now)))
-        case .sensorQuiet, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance, .theirSource, .account,
+        case .sensorQuiet, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance, .account, .theirSource,
             .otherVersion:
             blocks.append(.noReadings(why.state, canMute: canMuteNoReadings(alerts, muteAll, now)))
         }

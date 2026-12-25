@@ -48,6 +48,8 @@ nonisolated enum StartStep: Hashable, Sendable {
     case followSomeone(Whose)
     case scanCode(Whose)
     case follow(InviteFacts, Whose)
+    /// The account or site whose glucose it is.
+    case account(SourceKind, Whose)
     case silentLow
     case permissions
     case permissionsOff

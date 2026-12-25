@@ -10,6 +10,8 @@ import SwiftUI
 struct FollowSomeonePage: View {
     let whose: Whose
     @Binding var path: [StartStep]
+    /// The first start asks here for every way to someone else's glucose.
+    var showsAccounts = true
     @Environment(AppModel.self) private var model
     @State private var picture: PhotosPickerItem?
     @State private var work = PageWork()
@@ -43,6 +45,11 @@ struct FollowSomeonePage: View {
             }
             if work.isRunning {
                 Section { ProgressView("Looking up the invite…") }
+            }
+            if whose == .theirs, showsAccounts {
+                Section("Without Sukrara on Their Phone") {
+                    AccountRows { StartStep.account($0, .theirs) }
+                }
             }
         } buttons: {
             EmptyView()
