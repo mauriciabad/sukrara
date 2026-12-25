@@ -1032,7 +1032,11 @@ class OwnerEngine(
         val active = now.activeFollowers().mapTo(HashSet()) { it.key }
         val gone = before.activeFollowers().map { it.key }.filterTo(HashSet()) { it !in active }
         if (gone.isEmpty()) return
-        val device = before.device(ctx.crypto).public.hex.takeIf { active.isEmpty() }
+        val device =
+            before
+                .device(ctx.crypto)
+                .public.hex
+                .takeIf { active.isEmpty() }
         forgetWaiting { it.pubkey == device || (it.kind == Wire.KIND_WRAP && it.tag("p") in gone) }
     }
 

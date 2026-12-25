@@ -550,7 +550,8 @@ class IntegrationsModule(
             libreViewLogin,
             role,
             // a debug build's fake LibreLinkUp serves LibreView's app API too (tools/librelinkup-probe/fake.py)
-            libreLinkUpServer?.let { (scheme, host) -> LibreViewClient.fake(OkHttpCalls(http), scheme, host) } ?: LibreViewClient(OkHttpCalls(http)),
+            libreLinkUpServer?.let { (scheme, host) -> LibreViewClient.fake(OkHttpCalls(http), scheme, host) }
+                ?: LibreViewClient(OkHttpCalls(http)),
             clock,
             dispatchers.io,
             log,
