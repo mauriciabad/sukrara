@@ -473,7 +473,7 @@
                 },
                 "old": {
                   "$ref": "#/$defs/time",
-                  "description": "when the phone says the glucose turns old: from this second it is struck through, without its trend"
+                  "description": "when the phone says the glucose turns old: from this second it is struck through, without its trend. An older Sukrara for Android leaves it out: then t + 301"
                 }
               }
             }
@@ -751,7 +751,7 @@
                 },
                 "old": {
                   "$ref": "#/$defs/time",
-                  "description": "when the phone says the glucose turns old: from this second it is struck through, without its trend"
+                  "description": "when the phone says the glucose turns old: from this second it is struck through, without its trend. An older Sukrara for Android leaves it out: then t + 301"
                 }
               }
             }
@@ -1303,7 +1303,7 @@
                 },
                 "old": {
                   "$ref": "#/$defs/time",
-                  "description": "when the phone says the glucose turns old: from this second it is struck through, without its trend"
+                  "description": "when the phone says the glucose turns old: from this second it is struck through, without its trend. An older Sukrara for Android leaves it out: then t + 301"
                 }
               }
             }

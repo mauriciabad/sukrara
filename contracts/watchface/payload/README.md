@@ -170,7 +170,8 @@ other faces use as the barrel:
 - **Freshness** from `age` with Sukrara's steps (`../../graph/freshness/freshness.json`): late from 91 s, struck from
   `g.old` (`now + skew ≥ g.old`), no value from 20 min; a value is never shown as current from when it was *received*.
   Only the phone knows how often its source sends and how late, so no app decides the strike by an age of its own
-  (`SukraraFace.oldAt`, #418); a payload of another version is read for its `t` and `v` alone, and is struck at 5 min.
+  (`SukraraFace.oldAt`, #418). One without `old` is struck at 5 min: an older phone's of the same version, or a payload
+  of another version, read for its `t` and `v` alone.
   Everything that takes a glucose as current asks the same: the trend, `ring`, the complications' value, the activity's
   record, an ended sensor's last value.
 - `glucose`: `g.v`, or `LO` / `HI` under 40 / over 400; `trend` = a `rate` is there; `double` = `|band| = 3`.

@@ -5698,7 +5698,7 @@ ages by itself from its own time with the phone away.
 - **It never gives way to the watch's own face** (#365): its pictures leave a third of the watch's graphics memory free
   even when one look follows another at once, and a part of the phone's message that is broken is left out by itself, the
   glucose stays. A frame that still can't be drawn is replaced by a plain one, the time and the value in the watch's own
-  fonts (the value only up to 5 min old, with its age from 90 s; none in private; always-on moves it against burn-in as
+  fonts (the value only until it is old, with its age from 90 s; none in private; always-on moves it against burn-in as
   the face), and the next frame is the face again.
 
 **From the phone** (docs/43).

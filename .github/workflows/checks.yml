@@ -35,8 +35,8 @@ concurrency:
 # apps/garmin/aura/manifest.xml (the Descent there runs every case).
 env:
   AURA_GATE_CASES: >-
-    glucose-in-range,glucose-lo,glucose-hi,glucose-no-readings,glucose-old,alerts-very-low,
-    alerts-extremely-high,alerts-muted-low,sensor-ended,sensor-phone-lost,modes-private,modes-spanish,
+    glucose-in-range,glucose-lo,glucose-hi,glucose-no-readings,glucose-late-slow-source,glucose-old,
+    alerts-very-low,alerts-extremely-high,alerts-muted-low,sensor-ended,sensor-phone-lost,modes-private,modes-spanish,
     dial-grain-ideal,dial-contours-ideal,dial-waterline-ideal,dial-lasers-ideal,dial-glow-ideal,
     dial-black-ideal,dial-map-ideal,aod-alerts-very-low,aod-glucose-hi
 

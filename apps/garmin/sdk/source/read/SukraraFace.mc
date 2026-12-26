@@ -175,7 +175,8 @@ module SukraraFace {
 
     // When the glucose [g] (the payload's `g`) turns old, on the phone's clock: from this second it is struck through.
     // Sukrara decides it (`old`), by how often the source sends and how late: 5 minutes with one a minute, up to 8 with
-    // one every 5 minutes. A payload of another version is read for its glucose alone, without it: 5 minutes.
+    // one every 5 minutes. 5 minutes without it: an older Sukrara on the phone sends none (the same version), and a
+    // payload of another version is read for its glucose alone.
     function oldAt(g as Dictionary<String, Object?>) as Number {
         var old = g.get("old");
         return old instanceof Number ? old : (g.get("t") as Number) + STRUCK_S + 1;

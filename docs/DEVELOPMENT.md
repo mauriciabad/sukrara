@@ -320,7 +320,7 @@ screen sits at `simulator.json`'s display location plus the 26 px menu bar (`imp
 
 **Two sets of cases.** `garmin_test.py run` over every case (about 130) takes 1–2 h: heavy dial cases make monkeydo
 lose the simulator, and the harness restarts it. So the `garmin` job, which `gate` needs (30-minute timeout), runs a
-fixed set of 21 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, old, very low, extremely high,
+fixed set of 22 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, not old yet with a source every 5 minutes, old, very low, extremely high,
 muted, sensor ended, phone lost), one case per dial, always-on, private and Spanish. It checks their numbers against
 `expect.json`, the battery label against every row, and each case's picture; it also builds the store package, which
 compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min)

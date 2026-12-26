@@ -128,7 +128,7 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 | `sent` | the phone's clock when it answered: the clock skew (below), and which payload is newer |
 | `unit` | `mgdl` or `mmol`: how the person reads glucose |
 | `bands` | the person's own limits in mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]`; in range is `low`…`high` |
-| `g` | the newest reading, or `null`: `t` its time, `v` mg/dL (`39` = LO, `401` = HI), `rate` mg/dL per minute, `band` the trend −3…3 (±3 = a doubled arrow), `deg` the arrow's rotation in degrees (negative = up); `rate`, `band`, `deg` are `null` without a trend; `old` when it turns old: from this second strike it through and drop its trend. Sukrara decides it by how often the person's source sends (5 minutes after `t` with one a minute, up to 8 with one every 5) |
+| `g` | the newest reading, or `null`: `t` its time, `v` mg/dL (`39` = LO, `401` = HI), `rate` mg/dL per minute, `band` the trend −3…3 (±3 = a doubled arrow), `deg` the arrow's rotation in degrees (negative = up); `rate`, `band`, `deg` are `null` without a trend; `old` when it turns old: from this second strike it through and drop its trend. Sukrara decides it by how often the person's source sends (5 minutes after `t` with one a minute, up to 8 with one every 5). An older Sukrara for Android (version 7 too) leaves `old` out: then take `t + 301` |
 | `hist` | the 36 readings before `g`, one per 5 minutes, oldest first, packed as a character each (a change of up to 44 mg/dL from the one before, `}` no reading in that slot, `~` and two more a reading of its own: the payload README's *hist*); SukraraFace reads it into `history` |
 | `st` | what Sukrara asks now, or `null`: `needed` (treat a `low` / `high`), `taken` (treated, quiet until `until`), `paused` (that side muted until `until`), `muted` (all alerts muted until `until`); `until` −1 = no end |
 | `last` | the last treatment as Sukrara's card shows it, or `null`; it ends at `until`, then `next` follows (same shape). Amounts exactly as dosed (`1.725`: a pump's 0.025 u steps). With a pump, as the card's pump card: never rapid insulin (the pump's active insulin covers it), the meal's carbs in its place |
@@ -145,7 +145,7 @@ Sukrara's glucose keeps them too (SukraraFace keeps the ones about time, units a
   never once when the payload arrived: `skew = max(0, sent − now)` when it arrives (the watch clock behind the
   phone's), then `age = max(0, now + skew − g.t)`. Sukrara's steps
   ([`contracts/graph/freshness/freshness.json`](../contracts/graph/freshness/freshness.json)): up to 90 s current;
-  from 91 s show the reading's time beside it; **from `g.old` (`now + skew ≥ g.old`) struck through and grey, without the
+  from 91 s show the reading's time beside it; **from `g.old` (`now + skew ≥ g.old`; `g.t + 301` when there is none) struck through and grey, without the
   trend**; from 20 minutes no value, only *No reading since* and its time; from 3 hours no chart.
 - **The units.** `v` is mg/dL whatever the person reads; with `unit` `mmol` show `v ÷ 18.0182` with one decimal.
   `39` and `401` are the sensor's limits: show `LO` and `HI`, never the number, and no trend.
