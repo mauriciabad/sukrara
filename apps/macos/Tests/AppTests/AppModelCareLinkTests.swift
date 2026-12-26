@@ -207,4 +207,17 @@ import Testing
         choose.patients = [.init(username: "a", name: "A"), .init(username: "b", name: "B")]
         #expect(AppModel.careLinkWait(choose, now: now) == .careLink(.choose))
     }
+
+    /// Answers with glucose that speak for no treatment: after one more nothing can be missing that another source would have, after two it can.
+    @Test func answersWithoutTreatmentsEndWhatIsKnown() {
+        let upload = Date(timeIntervalSince1970: 1_800_000_000)
+        let spoken = upload.addingTimeInterval(-86_400)...upload.addingTimeInterval(300)
+        func log(_ minutes: Double) -> AssistantFacts.Log {
+            let at = upload.addingTimeInterval(minutes * 60)
+            return AppModel.careLinkLog(spoken, newest: at, now: at.addingTimeInterval(30))
+        }
+        let from = spoken.lowerBound.timeIntervalSince1970
+        #expect(log(0) == .arrives(from: from, read: true) && log(5) == .arrives(from: from, read: true))
+        #expect(log(10) == .arrives(from: from, read: false) && log(15) == .arrives(from: from, read: false))
+    }
 }

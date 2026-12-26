@@ -946,7 +946,7 @@ public actor FollowerRuntime: FollowerService {
 
     private var hasReadTreatments: Bool {
         let listed = Set(Relays.valid(relayURLs).map { URL(string: $0)?.host() ?? $0 }).count
-        return session?.state.status == .active && logRead.isWhole(of: listed)
+        return session?.state.status == .active && logRead.isWhole(of: listed, now: now)
     }
 
     /// What `event` says of how much of the stored treatments is here.
@@ -962,7 +962,11 @@ public actor FollowerRuntime: FollowerService {
         if group == Wire.treatmentsC(sid: sid) {
             var isNearby = false
             if case .nearby = way { isNearby = true }
-            if verdict == .ignored("unknown-epoch") || verdict == .rejected("version") {
+            let entry = event.tag("d") ?? event.id
+            if isKnown { logRead.isKnown(entry) }
+            if verdict == .rejected("version") {
+                logRead.isOfAnotherVersion(entry, sentAt: event.createdAt)
+            } else if verdict == .ignored("unknown-epoch") {
                 logRead.cantRead(event.id, sentAt: event.createdAt, now: now, nearby: isNearby)
             } else if isKnown, case .relay(let relay, let subscription) = way, subscription == treatmentsAskedAs {
                 logRead.treatment(event.id, from: relay)

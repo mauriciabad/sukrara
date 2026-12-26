@@ -1031,20 +1031,22 @@ public final class AppModel {
         case .sukrara: return .arrives(read: lastSnapshot?.treatmentsRead == true)
         case nil: return .arrives(read: true)
         case .miniMed:
-            guard let spoken = careLinkSnapshot.treatmentsRead else {
-                return .arrives(from: clock.now.timeIntervalSince1970, read: true)
-            }
-            // an answer with glucose that speaks for no treatment: two in a row, and something may be missing
-            let newest = careLinkSnapshot.readings.last?.t ?? spoken.upperBound
-            return .arrives(
-                from: spoken.lowerBound.timeIntervalSince1970,
-                read: newest.timeIntervalSince(spoken.upperBound) < 600)
+            return Self.careLinkLog(
+                careLinkSnapshot.treatmentsRead, newest: careLinkSnapshot.readings.last?.t, now: clock.now)
         case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
         case .nightscout:
             guard nightscoutConfig?.treatments == true else { return .here }
             let read = nightscoutSnapshot.treatmentsRead
             return .site(read.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
         }
+    }
+
+    /// MiniMed's: from when its answers speak for the treatments (`spoken`, to 5 min after CareLink last heard of the pump). A reading after
+    /// its end came with an answer that spoke for none, the second in a row: what was given since isn't known.
+    static func careLinkLog(_ spoken: ClosedRange<Date>?, newest: Date?, now: Date) -> AssistantFacts.Log {
+        guard let spoken else { return .arrives(from: now.timeIntervalSince1970, read: true) }
+        return .arrives(
+            from: spoken.lowerBound.timeIntervalSince1970, read: newest.map { $0 <= spoken.upperBound } ?? true)
     }
 
     /// Where the history shown is kept: its own folder and those it goes on from.

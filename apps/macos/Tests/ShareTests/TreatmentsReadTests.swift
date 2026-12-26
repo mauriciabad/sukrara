@@ -31,6 +31,8 @@ import Testing
                 case (let relay, "treatment"): read.treatment("t", from: relay)
                 case (let relay, "end"): read.ended(relay)
                 case (let relay, "lost"): read.lost(relay)
+                case (_, "other"): read.isOfAnotherVersion("y", sentAt: 100)
+                case (_, "readable"): read.isKnown("y")
                 case (_, "unreadable"): read.cantRead("x", sentAt: 100, now: 100, nearby: false)
                 default: Issue.record("\(step)?")
                 }
@@ -72,8 +74,9 @@ import Testing
             }
         }
 
-        /// `writers`: whether the roster held already lets the other follower add.
-        init(writers: Bool = true) throws {
+        /// `writers`: whether the roster held already lets the other follower add; `relays`: where the wearer sends to, nil = the one
+        /// relay of the fixture's roster.
+        init(writers: Bool = true, relays: [String]? = nil) throws {
             let fixture = loadJSON("protocol/sync/other-version.json")
             let keys = fixture["keys"] as! [String: [String: String]]
             var state = FollowerState(
@@ -92,7 +95,7 @@ import Testing
             #expect(
                 reader.receive(try #require(told["roster-1"]), now: fixture["now"] as! Int).verdict
                     == .accepted("roster"))
-            state.relays = reader.state.relays
+            state.relays = relays ?? reader.state.relays
             let secrets = InMemorySecretStore()
             secrets.write(try state.encoded(), account: KeychainStore.followerAccount)
             let h = RuntimeHarness(now: fixture["now"] as! Int, secrets: secrets)
@@ -133,7 +136,7 @@ import Testing
     }
 
     @Test func theFollowerSaysWhenTheyAreAllHere() async throws {
-        let f = try Following()
+        let f = try Following(relays: Wire.defaultRelays)
         await f.runtime.start()
         // the glucose is here, a relay that has nothing has ended
         f.gives("live-readable", "a", as: "live")
@@ -182,7 +185,7 @@ import Testing
 
     /// One of another version can't be read the second time either: after sleep the same dose comes again, and it is still missing.
     @Test func anotherVersionStaysUnread() async throws {
-        let f = try Following()
+        let f = try Following(relays: Wire.defaultRelays)
         await f.runtime.start()
         func all() async {
             for relay in ["a", "b"] { f.gives("writer-older", relay) }
@@ -201,7 +204,7 @@ import Testing
 
     /// The relay ends the question by itself after all came: what is logged from then on isn't given.
     @Test func aQuestionTheRelayEnded() async throws {
-        let f = try Following()
+        let f = try Following(relays: Wire.defaultRelays)
         await f.runtime.start()
         f.givesAll("a", "b")
         #expect(await eventually { await f.isRead() })

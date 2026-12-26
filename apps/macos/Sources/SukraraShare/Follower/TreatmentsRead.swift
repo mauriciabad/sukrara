@@ -26,11 +26,15 @@ struct TreatmentsRead: Equatable, Sendable {
 
     private var relays: [String: Relay] = [:]
     private var nearby = Nearby.none
-    /// Treatments that came and can't be read: their key is on its way, or they are of another version. By event id.
+    /// Treatments that came and can't be read: their key is on its way. By event id.
     private var unread: Set<String> = [], unreadNearby: Set<String> = []
+    /// Those of another version, by their place in the log, with when they were sent. The wearer's phone can't read them either and leaves
+    /// them out, so they count beside it too, until the same entry comes readable; also through sleep, for the phone may be all there is then.
+    private var otherVersion: [String: Int] = [:]
 
     /// `listed`: how many relays the wearer's Sukrara sends to.
-    func isWhole(of listed: Int) -> Bool {
+    func isWhole(of listed: Int, now: Int = 0) -> Bool {
+        guard !otherVersion.values.contains(where: { $0 > now - Self.reach }) else { return false }
         if nearby == .whole, unreadNearby.isEmpty { return true }
         guard unread.isEmpty else { return false }
         // where one gave treatments, one without any has lost them
@@ -87,6 +91,14 @@ struct TreatmentsRead: Equatable, Sendable {
 
     // MARK: a treatment that can't be read
 
+    mutating func isOfAnotherVersion(_ entry: String, sentAt: Int) {
+        otherVersion[entry] = max(sentAt, otherVersion[entry] ?? 0)
+    }
+
+    /// `entry` came readable.
+    mutating func isKnown(_ entry: String) { otherVersion[entry] = nil }
+
+    /// Its key isn't here yet.
     mutating func cantRead(_ id: String, sentAt: Int, now: Int, nearby: Bool) {
         guard sentAt > now - Self.reach else { return }
         if nearby { unreadNearby.insert(id) } else { unread.insert(id) }

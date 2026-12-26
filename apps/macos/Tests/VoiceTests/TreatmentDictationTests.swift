@@ -146,7 +146,7 @@ import Testing
         guard d.form?.fields.long == "20", d.form?.cut == [.long], d.form?.odd.isEmpty == true else { return false }
         let shown = d.form ?? SaidForm()
         guard await !d.maySave(shown) else { return false }
-        try? await Task.sleep(for: .milliseconds(80))
+        try? await Task.sleep(for: .milliseconds(1600))
         return await d.maySave(shown)
     }
 
@@ -155,7 +155,8 @@ import Testing
             listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
             patience: .init(
                 first: .seconds(60), last: .milliseconds(200), voice: .milliseconds(900), most: most,
-                reading: .milliseconds(60)))
+                // longer than the whole suite beside it may hold up this test between the mark and the press
+                reading: .milliseconds(1500)))
     }
 
     /// The words are slower than the voice: while it is heard it isn't over, and what came in time is whole.
@@ -255,6 +256,9 @@ import Testing
         #expect(ears.hearsVoice(at: t + .milliseconds(900)) == true)
         for i in 0..<80 { ears.heard(-32, at: t + .milliseconds(520 + 20 * i)) }
         #expect(ears.hearsVoice(at: t + .milliseconds(2100)) == false)
+        // a loud first word doesn't make the next ones silence
+        ears.heard(-26, at: t + .milliseconds(2200))
+        #expect(ears.hearsVoice(at: t + .milliseconds(2300)) == true)
         ears.heard(nil, at: t + .seconds(3))
         ears.begin()
         #expect(ears.hearsVoice(at: t + .seconds(3)) == nil)

@@ -24,7 +24,7 @@ nonisolated final class Loudness: Sendable {
         sentence.withLock { s in
             s.low = min(s.low, loud)
             s.high = max(s.high, loud)
-            if s.high - s.low >= Self.apart, loud >= (s.low + s.high) / 2 { s.voiceAt = time }
+            if s.high - s.low >= Self.apart, loud >= s.low + (s.high - s.low) / 3 { s.voiceAt = time }
         }
     }
 
