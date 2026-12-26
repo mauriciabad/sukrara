@@ -2865,7 +2865,10 @@ sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Aut
       Homebrew* sit under theirs. Homebrew's copies the command and shows it with "Copied. Paste it into Terminal…";
       pasted into Terminal, it installs Sukrara.
 - [ ] Pictures arrive as JPEG XL in Chrome 155+, Firefox 158+ and Safari (DevTools › Network › Type `jxl`), as AVIF
-      in a browser without it, never WebP; no card, crown or widget is cut at its edge.
+      in a browser without it, never WebP but for the Pebble banners; no card, crown or widget is cut at its edge.
+- [ ] `/pebble/`, also with a round and a black and white watch picked: the day runs on both faces while it is in sight, its button
+      stops it and the slider moves it; a dose and a low play with their steps, never two things at once; with reduced motion
+      nothing moves until its button is pressed. At ~360 px the words over the three banners are easy to read. In Safari and Firefox too.
 - [ ] Features: every tile visible, four across on a wide window, icon beside the words at ~400 px; a tile with the
       picture mark opens its picture centred (Escape, × or a click outside closes it, focus back on the tile); each
       home section's *See all* lands on its group; every tile still matches the README's "What it does".
