@@ -347,8 +347,6 @@ class ZonedDateTime internal constructor(private val local: LocalDateTime, val z
 
     /** Seconds east of Greenwich. */
     val offsetSeconds: Int get() = zone.offset(at).toInt()
-
-    companion object
 }
 
 /** A moment written with its offset, in ISO 8601: `2026-01-02T03:04:05.678+01:00`. */

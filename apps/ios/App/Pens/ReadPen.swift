@@ -34,7 +34,7 @@ private struct ReadsPen: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @State private var scanner = PenTagReader()
-    @State private var read: PenRead?
+    @State private var brought: PenRead?
     @State private var end: PenScanEnd?
 
     func body(content: Content) -> some View {
@@ -47,13 +47,13 @@ private struct ReadsPen: ViewModifier {
             }
             .sheet(
                 isPresented: Binding {
-                    read != nil
+                    brought != nil
                 } set: {
-                    if !$0 { read = nil }
+                    if !$0 { brought = nil }
                 }
             ) {
-                if let read {
-                    PenReadView(read: read, carbs: carbs, saved: saved)
+                if let brought {
+                    PenReadView(read: brought, carbs: carbs, saved: saved)
                 }
             }
             .alert(
@@ -73,10 +73,10 @@ private struct ReadsPen: ViewModifier {
     }
 
     private func scan() {
-        guard read == nil, let hub = model.doors.pens.hub else { return }
+        guard brought == nil, let hub = model.doors.pens.hub else { return }
         Task {
             switch await hub.scan(by: scanner) {
-            case .success(let now): read = now
+            case .success(let now): brought = now
             case .failure(.closed): break
             case .failure(let why): end = why
             }
