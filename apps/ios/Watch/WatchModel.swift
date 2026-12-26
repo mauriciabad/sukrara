@@ -113,7 +113,7 @@ final class WatchModel {
     /// Why the entry `id` can't be changed; nil = it can.
     func lock(_ id: String) -> String? {
         if post.box.isWaitingDose(id) { return nil }
-        if !canLog { return WatchWords.why(message?.log?.no ?? .noSource) }
+        if !canLog { return WatchWords.whyNot(message?.log?.no ?? .noSource) }
         return message?.log?.fixed.contains(id) ?? false
             ? String(localized: "Someone else logged it, or it comes from your pump or Nightscout. Change it there")
             : nil

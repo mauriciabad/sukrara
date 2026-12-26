@@ -60,7 +60,7 @@ struct LogSheet: View {
                         text: String(localized: "Your watch couldn't keep it. Try again, or do it on your iPhone"))
                 case .entry(let id): EntryPage(id: id) { step = $0 }
                 default:
-                    if let why = WatchWords.why(model.message?.log.map(\.no) ?? .noSource) {
+                    if let why = WatchWords.whyNot(model.message?.log.map(\.no) ?? .noSource) {
                         WhyNot(title: "You can't log here", text: why)
                     } else {
                         log

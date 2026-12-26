@@ -74,7 +74,7 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
     /// Once the session is active, or after some seconds without.
     private func ready() async {
         if WCSession.default.activationState == .activated { return }
-        await withCheckedContinuation { done in
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             let once = Once(done)
             lock.withLock { waiting.append(once) }
             queue.asyncAfter(deadline: .now() + Self.start) { once.say(()) }

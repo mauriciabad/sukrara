@@ -41,7 +41,7 @@ enum WatchWords {
     }
 
     /// Why nothing can be logged; nil = it can.
-    static func why(_ no: WatchLogging.No?) -> String? {
+    static func whyNot(_ no: WatchLogging.No?) -> String? {
         switch no {
         case .notAllowed(let name?)?: String(localized: "\(name) doesn't let you add or change treatments")
         case .notAllowed(nil)?: String(localized: "You can't add or change treatments in this log")
@@ -53,8 +53,8 @@ enum WatchWords {
     static func why(_ refusal: WatchSaid.Refusal) -> String {
         switch refusal {
         case .otherLog: String(localized: "Your iPhone shows another person's log now")
-        case .notAllowed(let name): why(.notAllowed(name: name)) ?? ""
-        case .noSource: why(.noSource) ?? ""
+        case .notAllowed(let name): whyNot(.notAllowed(name: name)) ?? ""
+        case .noSource: whyNot(.noSource) ?? ""
         case .notPossible: String(localized: "This amount or time can't be logged")
         case .changed: String(localized: "It was changed or deleted since, and stays as it is now")
         case .tooLate: String(localized: "It reached your iPhone too late")

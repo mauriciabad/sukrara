@@ -25,7 +25,7 @@ final class AlertController: WKUserNotificationHostingController<AlertLook> {
     }
 }
 
-extension WristNote {
+nonisolated extension WristNote {
     init(_ notification: UNNotification) {
         let content = notification.request.content
         self.init(title: content.title, body: content.body, info: content.userInfo, at: notification.date)
