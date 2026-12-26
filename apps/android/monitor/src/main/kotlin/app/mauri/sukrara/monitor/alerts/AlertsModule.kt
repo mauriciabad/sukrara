@@ -44,7 +44,6 @@ import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
-import app.mauri.sukrara.monitor.notify.RingAhead
 import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.notify.WarmupCarrier
 import app.mauri.sukrara.monitor.pumpcare.AndroidSetCarePresenter
@@ -215,7 +214,6 @@ class AlertsModule(
                     ?.staleS
             },
             onLockScreen = { lockScreenNow.value == true },
-            ahead = RingAhead.shared,
         )
 
     /** Settings' sound preview and *Send a test alert*. */

@@ -46,7 +46,6 @@ import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
-import app.mauri.sukrara.monitor.notify.RingAhead
 import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import kotlinx.coroutines.delay
@@ -102,8 +101,6 @@ class AlertNotifier(
     private val watchReads: () -> Boolean = { WatchReaders.on(ctx) },
     /** Runs a block after a delay (ms): a note that has to take its alert off the watch a moment later ([showMuted]). */
     private val later: (Long, () -> Unit) -> Unit = { ms, run -> Handler(Looper.getMainLooper()).postDelayed(run, ms) },
-    /** Told before a ring is asked of Android: the microphone gives way (#200). */
-    private val ahead: RingAhead? = null,
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -386,8 +383,6 @@ class AlertNotifier(
     }
 
     override suspend fun awake() {
-        // first of all: what listens needs a moment to let go of the phone's sound, and the call below may take one too
-        ahead?.begins()
         rings?.awake()
     }
 
@@ -452,7 +447,6 @@ class AlertNotifier(
      * own sound (#183).
      */
     fun showTest(kind: AlertKind, settings: AlertSettings, ownSound: Boolean = true) {
-        ahead?.begins()
         val alarm = settings.rule(kind).alarm
         val n =
             base(kind, alarm, silent = false)

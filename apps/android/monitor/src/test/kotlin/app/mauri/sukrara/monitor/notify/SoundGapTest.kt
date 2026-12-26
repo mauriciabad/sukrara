@@ -15,10 +15,7 @@ class SoundGapTest {
     private var now = 50_000L
     private val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
     private val posts = mutableListOf<Pair<String, Long>>()
-
-    /** When the microphone was told to give way ([RingAhead]), and how many posts there were by then. */
-    private val told = mutableListOf<Pair<Long, Int>>()
-    private val gap = SoundGap({ now }, { delay, run -> scheduled += (now + delay) to run }, { told += now to posts.size })
+    private val gap = SoundGap({ now }) { delay, run -> scheduled += (now + delay) to run }
 
     private fun info(
         name: String,
@@ -114,23 +111,6 @@ class SoundGapTest {
         info("reminder")
         advance(SoundGap.GAP_MS)
         assertEquals(listOf("reminder" to 10_000L + SoundGap.GAP_MS), posts)
-    }
-
-    /** *Monitoring stopped*, a sensor reminder: Sukrara plays no sound of its own for one that Android leaves out (#200). */
-    @Test fun `the microphone is told right before a notice that sounds, never for one that doesn't nor for one taken back`() {
-        info("countdown", sounds = false)
-        gap.postNow(2, sounds = false) { posts += "quiet notice" to now }
-        info("taken back", id = 3)
-        gap.cancel(3)
-        advance(5_000)
-        assertEquals(emptyList<Pair<Long, Int>>(), told)
-        posts.clear()
-        info("sensor ends soon")
-        gap.alertRang() // it waits for the alert's second
-        advance(5_000)
-        gap.postNow(2, sounds = true) { posts += "monitoring stopped" to now }
-        assertEquals(listOf("sensor ends soon", "monitoring stopped"), posts.map { it.first })
-        assertEquals(posts.mapIndexed { before, post -> post.second to before }, told)
     }
 
     @Test fun `different notifications wait on their own`() {
