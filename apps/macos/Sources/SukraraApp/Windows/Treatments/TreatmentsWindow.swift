@@ -372,7 +372,7 @@ public struct AddTreatmentView: View {
                 cards(q)
             } else {
                 // the amounts keep their room under the set, so the window keeps its size between the sides
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .bottom, spacing: 8) {
                     amount(.rapid, typed(\.rapid, .rapid))
                     amount(.long, typed(\.long, .long))
                     amount(.carbs, typed(\.carbs, .carbs))
@@ -551,13 +551,23 @@ public struct AddTreatmentView: View {
     private func amount(_ k: Treatment.Kind, _ text: Binding<String>) -> some View {
         let invalid = TreatmentForm.parse(text.wrappedValue, grams: k == .carbs) == .invalid
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                kindLabel(k)
-                if let own = times[k] {
-                    Text(verbatim: "· \(WhenButton.inside(own, now: now()))")
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                        .transition(.opacity)
+            if let own = times[k] {
+                let time = Text(verbatim: WhenButton.inside(own, now: now())).font(.callout).foregroundStyle(.secondary)
+                // all of it, or it would be saved unread: on a line of its own where it doesn't fit beside the name
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 4) {
+                        kindLabel(k)
+                        Text(verbatim: "·").font(.callout).foregroundStyle(.secondary)
+                        time.lineLimit(1)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        kindLabel(k)
+                        time.fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .transition(.opacity)
+            } else {
+                kindLabel(k)
             }
             AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus)
         }
