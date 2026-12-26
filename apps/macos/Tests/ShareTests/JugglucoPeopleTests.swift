@@ -34,7 +34,8 @@ import Testing
         let (kept, clock) = (kept, clock)
         return JugglucoLanSource(
             http: http ?? phones.http, open: { .files($0, in: kept, clock: clock) }, kept: kept,
-            people: JSONFileStore(url: dir.appending(path: "reads.json")), clock: clock, interfaces: { Self.mac },
+            people: JSONFileStore(url: dir.appending(path: "reads.json"), clock: clock), clock: clock,
+            interfaces: { Self.mac },
             // the first tries again come at once, so a phone that left is looked for anew
             sleep: { if $0 >= 30 { try await Task.sleep(for: .seconds(3600)) } }, pause: { _ in })
     }

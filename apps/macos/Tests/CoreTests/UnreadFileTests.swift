@@ -139,6 +139,8 @@ import Testing
         try await store.merge([reading(30, 101)])
         try lock(file("readings.csv"))
         try await store.merge([reading(10, 103)])
+        // the new file has the old one's permissions
+        try lock(file("readings.csv"), false)
         #expect(try await values(ReadingsFileStore(directory: folder, clock: clock)) == [101, 103])
     }
 
@@ -149,8 +151,9 @@ import Testing
         }
         let store = ReadingsFileStore(directory: folder, clock: clock)
         try await store.merge([of(0, 201), of(1, 202), reading(5, 100)])
-        let name = try #require(try FileManager.default.contentsOfDirectory(atPath: store.months.path).first)
-        let month = store.months.appending(path: name, directoryHint: .notDirectory)
+        let months = folder.appending(path: ReadingsFileStore.monthsFolder, directoryHint: .isDirectory)
+        let name = try #require(try FileManager.default.contentsOfDirectory(atPath: months.path).first)
+        let month = months.appending(path: name, directoryHint: .notDirectory)
         try lock(month)
         let before = try bytes(month)
         try await store.merge([of(2, 203)])
@@ -387,7 +390,7 @@ import Testing
     @Test func aPumpsOldDayReplacedMeanwhile() async throws {
         let first = PumpFileStore(directory: folder, clock: clock)
         let t = Int64(Self.start.timeIntervalSince1970 - 90 * 86_400)
-        try await first.store(Self.pump, PumpUpdate(doses: [AutoDose(t: t, units: 1, bolus: false)]))
+        try await first.store(Self.pump, PumpUpdate(doses: [AutoDose(t: t, units: 1, bolus: true)]))
         _ = try await PumpFileStore(directory: folder, clock: clock).attached()
         let months = file("pump-months")
         let url = months.appending(
@@ -396,7 +399,7 @@ import Testing
         try await PumpFileStore(directory: folder, clock: clock).store(
             Self.pump,
             PumpUpdate(
-                doses: [AutoDose(t: t + 60, units: 2, bolus: false)], covers: PumpSpan(from: t - 3600, to: t + 3600)))
+                doses: [AutoDose(t: t + 60, units: 2, bolus: true)], covers: PumpSpan(from: t - 3600, to: t + 3600)))
         try lock(url, false)
         let rows = try await PumpFileStore(directory: folder, clock: clock).rows("a")
         #expect(rows?.doses.map(\.units) == [2])

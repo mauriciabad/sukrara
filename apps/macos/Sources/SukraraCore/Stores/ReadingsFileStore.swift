@@ -181,9 +181,10 @@ public actor ReadingsFileStore: ReadingsStoring {
         let appendable = corrected.isEmpty && !unsaved && (open.last.map { added[0].t > $0.t } ?? false)
         cache = nil  // the only copy: appending copies no month of readings
         open.append(contentsOf: added)
-        if held != nil {
+        if var now = held {
             cache = Self.ordered(open)
-            held?.newer = Self.ordered(corrected + added + (held?.newer ?? []))
+            now.newer = Self.ordered(corrected + added + now.newer)
+            held = now
             try writeStandIn()
         } else if appendable {
             cache = open
