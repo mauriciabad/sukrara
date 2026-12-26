@@ -144,6 +144,8 @@
     <string name="voice_here_download">Your voice stays on the phone. The language is downloaded once.</string>
     <string name="voice_here_coming">Downloading the language, only on Wi-Fi.</string>
     <string name="voice_here_not">This phone can\'t understand this language by itself</string>
+    <!-- a speech service that has no name; %1$s = its package -->
+    <string name="voice_other_app">Another app on this phone (%1$s)</string>
     <string name="voice_service_about">The sound of your voice is sent to %1$s, which turns it into words.</string>
     <string name="voice_service_keeps">%1$s turns your voice into words. It has no access to the internet.</string>
     <string name="voice_listen">Speak</string>

@@ -65,7 +65,18 @@ internal class PhoneEars(
                 ?.packageName
         val app = (all.firstOrNull { it.serviceInfo.packageName == chosen } ?: return null).serviceInfo.applicationInfo
         val pm = context.packageManager
-        val name = if (app.packageName.startsWith("com.google.")) "Google" else pm.getApplicationLabel(app).toString()
+        val label = runCatching { pm.getApplicationLabel(app).toString().trim() }.getOrDefault("")
+        val name =
+            when {
+                app.packageName in GOOGLE -> GOOGLES_NAME
+
+                // without a name of its own, or with Google's: it is still said that it is another app, and which
+                label.isEmpty() || label == app.packageName || label.equals(GOOGLES_NAME, ignoreCase = true) -> {
+                    context.getString(R.string.voice_other_app, app.packageName)
+                }
+
+                else -> label
+            }
         val keeps = pm.checkPermission(Manifest.permission.INTERNET, app.packageName) != PackageManager.PERMISSION_GRANTED
         return VoiceService(name, keeps, app.packageName)
     }
@@ -264,6 +275,10 @@ internal class PhoneEars(
     internal companion object {
         /** `Settings.Secure.VOICE_RECOGNITION_SERVICE`, which the SDK hides. */
         private const val CHOSEN = "voice_recognition_service"
+
+        /** Google's apps with a recogniser, by the name people know it by. */
+        private val GOOGLE = setOf("com.google.android.tts", "com.google.android.googlequicksearchbox")
+        private const val GOOGLES_NAME = "Google"
         private const val ASK_MS = 3_000L
         private const val AGAIN_MS = 300L
 

@@ -574,7 +574,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   - ***On this phone***: Android's recogniser on the device. *Your voice stays on the phone. Works without the internet.* It says itself what it knows of a language: ready;
     to be downloaded once (the button is *Download*, and Android's own dialog asks); on its way (*only on Wi-Fi*); or not at all, then
     greyed with *This phone can't understand this language by itself*. Proposed first wherever it can.
-  - **The recogniser the phone uses for every app**, by its name: *Google* for Google's, else the app's own. *The sound of your voice is sent to
+  - **The recogniser the phone uses for every app**, by its name: *Google* for Google's own, else the app's; one without a name is
+    *Another app on this phone*, with its package. *The sound of your voice is sent to
     Google, which turns it into words*; one that may not use the internet says that instead. Catalan needs it: the recogniser on the phone
     doesn't have it.
   - Sukrara never changes who hears by itself: if the phone no longer has the language, or its speech service is another app than the one the person said

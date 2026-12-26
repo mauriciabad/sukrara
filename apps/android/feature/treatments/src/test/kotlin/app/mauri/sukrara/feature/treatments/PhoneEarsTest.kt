@@ -3,16 +3,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.treatments
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Looper
+import android.provider.Settings
+import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -155,5 +162,47 @@ class PhoneEarsTest {
                 triggerOnError(SpeechRecognizer.ERROR_NETWORK)
             }
         assertEquals(Heard.Said(listOf("lenta 22")), whole.last())
+    }
+
+    /** The phone has the speech service [app] with this [label], and uses it for every app. */
+    private fun chooses(
+        app: String,
+        label: String?,
+    ) {
+        val pm = shadowOf(ctx.packageManager)
+        val component = ComponentName(app, "$app.Recognition")
+        pm.installPackage(
+            PackageInfo().apply {
+                packageName = app
+                applicationInfo =
+                    ApplicationInfo().apply {
+                        packageName = app
+                        nonLocalizedLabel = label
+                    }
+            },
+        )
+        pm.addServiceIfNotPresent(component)
+        pm.addIntentFilterForService(component, IntentFilter(RecognitionService.SERVICE_INTERFACE))
+        Settings.Secure.putString(ctx.contentResolver, "voice_recognition_service", component.flattenToString())
+    }
+
+    private fun service() = runBlocking { ears.offer("ca-ES") }.service
+
+    /** Who hears is said before it is used, whatever Android knows of it: never nothing, and *Google* only for Google's. */
+    @Test fun `whoever hears has a name, and only Google is called Google`() {
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false)
+        assertNull(service())
+        chooses("com.google.android.tts", "Speech Recognition and Synthesis from Google")
+        assertEquals("Google", service()?.name)
+        chooses("org.futo.voiceinput", "FUTO Voice Input")
+        assertEquals("FUTO Voice Input", service()?.name)
+        val unnamed = mapOf("org.without.name" to null, "org.with.blanks" to "  ", "org.pretends" to "google", "com.google.pretends" to "Google")
+        for ((app, label) in unnamed) {
+            chooses(app, label)
+            assertEquals("Another app on this phone ($app)", service()?.name)
+        }
+        // gone from the phone since: nobody is offered, so the options open and nothing hears
+        shadowOf(ctx.packageManager).removePackage("com.google.pretends")
+        assertNull(service())
     }
 }

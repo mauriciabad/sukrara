@@ -140,6 +140,8 @@
     <string name="voice_here_download">Tu voz no sale del móvil. El idioma se descarga una vez.</string>
     <string name="voice_here_coming">Descargando el idioma, solo con wifi.</string>
     <string name="voice_here_not">Este móvil no entiende este idioma por sí solo</string>
+    <!-- a speech service that has no name; %1$s = its package -->
+    <string name="voice_other_app">Otra app de este móvil (%1$s)</string>
     <string name="voice_service_about">El sonido de tu voz se envía a %1$s, que lo convierte en palabras.</string>
     <string name="voice_service_keeps">%1$s convierte tu voz en palabras. No tiene acceso a internet.</string>
     <string name="voice_listen">Hablar</string>
