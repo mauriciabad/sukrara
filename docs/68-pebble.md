@@ -2,14 +2,14 @@
 
 Issue #201. Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
 Android 2, the whole store catalogue, and a bench on the seven emulated watches with synthetic values. **Nothing was
-tried on a real watch.** Nothing is built in Sukrara yet.
+tried on a real watch.** The first release is being built since 2026-12-26 ([decided](#decided)).
 
 **Marks:** **C** read in the docs or the source · **P** proven on the bench · **R** reported by someone · **?** unknown.
 
 ## In half a page
 
-- **Our own app and watch face come first, the plugin second.** Pebble's new plugins do put glucose on faces others made,
-  but most of those faces can't tell that a value is old. On our own screens Sukrara strikes it as everywhere else.
+- **An app, a watch face and a plugin, all in the first release.** The plugin puts glucose on faces others made, but most of
+  those can't tell that a value is old. On our own screens Sukrara strikes it as everywhere else.
 - **Sukrara on the phone talks to the watch directly**, through PebbleKit Android 2: no server, no account, no internet
   permission for our app or face. It works in Pebble's own app and in Gravel (its build without Google services, on F-Droid).
 - **Alerts: more control than on Garmin.** The phone can open our app on the watch, which vibrates its own pattern,
@@ -27,17 +27,20 @@ tried on a real watch.** Nothing is built in Sukrara yet.
 
 *The bench's screens (synthetic data). They prove the platform; they are not a design.*
 
-## Decisions for the owner
+## Decided
 
-| | Question | Options | Recommended |
-|---|---|---|---|
-| **P1** | What is built first? | **a** a simple face and a one-page app together · **b** the whole app, as on Garmin · **c** the plugin | **a**: the number always in view needs a face (only the open app or face gets data), an answer to an alert needs the app, and both sit on the same shared code. The whole app follows on what the first test teaches |
-| **P2** | How does an alert reach the wrist, unless the person says otherwise? | **a** as a notification, or by our face when it is open; *Open Sukrara on the watch* is an option · **b** the phone always opens our app | **a**: it closes nothing and rings no more than the phone does. **b** is stronger; as an option it is one switch away |
-| **P3** | Are Sukrara's own notifications fixed for Pebble now, in the next Android version? | **a** now · **b** with the watch app | **a**: it helps every Pebble at once, needs no watch software, and P2a stands on it |
+By the owner, 2026-12-26:
 
-Not asked, because they follow: **every watch** (the owner, 2026-12-26: "should also work for other pebble,s including
-round ones"), **C**, and the plugin's names from those already in use. Writing to the plugins' makers or to Core Devices is
-the owner's to decide once ours works.
+| | Question | Decided |
+|---|---|---|
+| **P1** | What is in the first release? | "i want the full thing on the first release, including the plugin": the whole app with Garmin's feature set, the face, the plugin. (Recommended was a simple face and a one-page app first.) |
+| **P2** | How does an alert reach the wrist, unless the person says otherwise? | As a notification, or by our face when it is open. *The phone opens our app* is an option: it closes whatever was open |
+| **P3** | Are Sukrara's own notifications fixed for Pebble now? | Yes, in the next Android version (#417) |
+| **P4** | The store | Published once it is ready, and CI publishes the updates by itself if possible |
+| **P5** | The look | The owner sees it before approving it. Everything that doesn't depend on the look goes on meanwhile |
+
+They follow: **every watch** ("should also work for other pebble,s including round ones"), **C**, and the plugin's names from
+those already in use. Writing to the plugins' makers or to Core Devices is the owner's to decide once ours works.
 
 ## The link
 
@@ -182,12 +185,17 @@ small text would look foreign; the freshness steps, the person's limits, words b
 
 ## Plan
 
-1. **Sukrara for Android** (P3): the four points above.
-2. **Ground**: the generator, the packer, the link, the C rules with their tests; the glucose's own "turns old" time in the next payload version, Garmin's fault cured with it.
-3. **Design** with the owner: the face and the one-page app, for a rectangle and a circle, with and without colour.
-4. **First test**: both on every watch, given as `.pbw` files on a GitHub pre-release with their SHA-256. The Pebble app opens such a file without a store, an account or a cable; the next version is opened over it by hand.
-5. **The whole app**: chart, numbers, the list, logging, mute, the sensor's end on the timeline.
-6. **The plugin**, then the store (free, no review **C**), README, FEATURES.md, QA.md, the website.
+All of it is the first release; the steps say what waits for what.
+
+1. **Sukrara for Android** (#417): the four points above. On its own, in the next Android version.
+2. **The time a glucose turns old** in the watch payload (#418), for Garmin and Pebble.
+3. **Ground**: the generator, the packer, the C rules with entries, undo and mutes, their tests and checks.
+4. **Link**: PebbleKit Android 2 in Sukrara, its settings page, alerts on the wrist.
+5. **Design**: the face, the whole app and the phone's page, for a rectangle and a circle, with and without colour. The owner approves it; steps 3, 4 and 7 don't wait for it.
+6. **Screens**: the app (chart, numbers, the list, logging, mute, alert) and the face, drawn from the approved design.
+7. **Plugin**, on the same generated rules.
+8. **First test on a wrist** with a `.pbw` file, before the store: the Pebble app opens such a file without a store, an account or a cable.
+9. **Store and CI**: listings, publishing from CI, README, FEATURES.md, QA.md, the website.
 
 Proposed layout: `apps/pebble/{app,face,plugin,shared,gen,test,tools}`, the phone's side beside Garmin's in `:integrations`, a side `pebble` in the parity group `watchface-link`.
 
