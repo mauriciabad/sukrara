@@ -293,14 +293,19 @@ static class AlertsRangesPane
         var rows = new List<SettingsRow>
         {
             new SwitchRow(
-                L10n.T("Let Sukrara through"), status is FocusStatus.Through or FocusStatus.TurnedOff,
-                on => host.Model.Choose(on, WindowsSettings.ThroughFocus))
+                L10n.T("Let Sukrara through"),
+                status is FocusStatus.Through or FocusStatus.NotAsked or FocusStatus.TurnedOff, host.LetThrough)
             {
                 Detail = status.Detail,
                 Greyed = Greyed.Unless(status != FocusStatus.Unavailable, L10n.T("Needs Windows 11")),
                 Settings = ["alerts.throughFocus"],
             },
         };
+        if (status == FocusStatus.NotAsked)
+            rows.Add(new NoticeRow(new NoticeContent(status.Statement)
+            {
+                Buttons = [new(L10n.T("Ask me again"), () => host.LetThrough(true)), OpenNotificationSettings(host)],
+            }));
         if (status == FocusStatus.TurnedOff)
             rows.Add(new NoticeRow(new NoticeContent(status.Statement) { Buttons = [OpenNotificationSettings(host)] }));
         return new SettingsSection([.. rows]) { Title = L10n.T("Do not disturb") };

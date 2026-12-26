@@ -44,6 +44,9 @@ sealed record NotificationPermission(bool Off, ValueSet<string> Down)
 enum TimeSensitive
 {
     On,
+    /// <summary>Windows hasn't asked the person yet, or got no answer: it asks at the first important one, and holds it back until
+    /// they allow it.</summary>
+    NotAsked,
     /// <summary>The person turned important notifications off for Sukrara (Windows' settings).</summary>
     TurnedOff,
     /// <summary>Windows 10 doesn't have them.</summary>
@@ -61,7 +64,12 @@ static class TimeSensitives
         /// for Sukrara; null = nothing yet (it asks the person at the first important one).</summary>
         internal static TimeSensitive Of(int build, bool? allowed) =>
             build < FirstBuild ? TimeSensitive.Unavailable
-            : allowed == false ? TimeSensitive.TurnedOff : TimeSensitive.On;
+            : allowed switch
+            {
+                true => TimeSensitive.On,
+                false => TimeSensitive.TurnedOff,
+                null => TimeSensitive.NotAsked,
+            };
     }
 }
 
@@ -93,6 +101,8 @@ enum FocusStatus
     Respected,
     /// <summary>Let through: they are important notifications.</summary>
     Through,
+    /// <summary>Let through, but the person hasn't answered Windows yet: they still wait.</summary>
+    NotAsked,
     /// <summary>Let through, but important notifications are off for Sukrara in Windows: they still wait.</summary>
     TurnedOff,
     /// <summary>Windows 10: allowing Sukrara in Focus assist's list is the only way.</summary>
@@ -107,6 +117,7 @@ static class FocusStatuses
         {
             TimeSensitive.Unavailable => FocusStatus.Unavailable,
             TimeSensitive.TurnedOff => through ? FocusStatus.TurnedOff : FocusStatus.Respected,
+            TimeSensitive.NotAsked => through ? FocusStatus.NotAsked : FocusStatus.Respected,
             _ => through ? FocusStatus.Through : FocusStatus.Respected,
         };
     }
@@ -127,7 +138,9 @@ static class FocusStatuses
             FocusStatus.Respected => L10n.T(
                 "While Do not disturb is on, Windows shows alarms and holds Sukrara's other alerts back, without sound."),
             FocusStatus.Through => L10n.T(
-                "All of Sukrara's alerts are important notifications: they come through once you allow it, when Windows asks."),
+                "All of Sukrara's alerts are important notifications, which Do not disturb lets through."),
+            FocusStatus.NotAsked => L10n.T(
+                "Windows asks you whether Sukrara may show important notifications. Until you allow it, Do not disturb holds its other alerts back."),
             FocusStatus.TurnedOff => L10n.T(
                 "Important notifications are off for Sukrara, so Do not disturb still holds its other alerts back. Turn them on in Sukrara's notification settings."),
             _ => L10n.T(
