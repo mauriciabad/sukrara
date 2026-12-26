@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -106,7 +107,12 @@ class OpenScreensTest {
     }
 
     @After
-    fun uninstall() = Thread.setDefaultUncaughtExceptionHandler(before)
+    fun uninstall() {
+        Thread.setDefaultUncaughtExceptionHandler(before)
+        // coroutines-test keeps each failure that no scope took, these on purpose too, and fails the next runTest for it, whichever class
+        // has that: this one takes them
+        runCatching { runTest { } }
+    }
 
     /** A second of the main thread, where everything but [Fails.EffectInBackground]'s failure itself happens. */
     private fun settle() = repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
