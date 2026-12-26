@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
+import app.mauri.sukrara.core.model.WatchApps
 
 /**
  * Whether this phone's notifications may go to another watch too, which would miss what is for the phone only: an app that reads
@@ -15,9 +16,7 @@ import android.provider.Settings
 internal object OtherWatches {
     fun on(context: Context): Boolean =
         runCatching {
-            readers(context).any { p ->
-                READERS.any(p::startsWith)
-            } || BRIDGES.any { installed(context, it) }
+            readers(context).any(OTHERS::contains) || WatchApps.BRIDGES.any { installed(context, it) }
         }.getOrDefault(true)
 
     /** Whether the app [pkg] reads this phone's notifications (*notification access*). */
@@ -38,8 +37,6 @@ internal object OtherWatches {
         pkg: String,
     ) = runCatching { context.packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0)) }.isSuccess
 
-    /** Gadgetbridge and its builds; Bangle.js's. */
-    private val READERS = listOf("nodomain.freeyourgadget.gadgetbridge", "com.espruino.gadgetbridge")
-    private val BRIDGES =
-        listOf("com.google.android.wearable.app", "com.google.android.apps.wear.companion", "com.samsung.android.app.watchmanager")
+    /** Those that read the notifications for a watch of their own: all but the Pebble apps the link speaks with. */
+    private val OTHERS = WatchApps.READERS - PebblePhoneApp.entries.map { it.pkg }.toSet()
 }

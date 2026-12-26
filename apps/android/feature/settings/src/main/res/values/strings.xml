@@ -121,6 +121,7 @@
     <string name="st_alerts_separate_pebble">On by itself while your Pebble gets the alerts</string>
     <string name="st_notification_settings">Notification settings</string>
     <string name="st_alerts_separate">Separate alert notifications</string>
+    <string name="st_alerts_separate_keywords">watch, smartwatch, Wear OS, Galaxy Watch, Pebble, Gravel, Gadgetbridge</string>
     <string name="st_alerts_separate_on">Each alert is also its own notification, apart from the glucose one. Watches and other connected devices get only these</string>
     <string name="st_alerts_separate_off">Alerts ring in the glucose notification. Watches and other connected devices don\'t get it</string>
     <string name="st_alerts_separate_suggested">A watch app is on this phone: turn this on so your watch gets the alerts</string>

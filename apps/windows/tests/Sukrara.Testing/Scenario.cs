@@ -46,10 +46,14 @@ public sealed record Scenario(
     /// <summary>Every scenario the C# engine runs, in file order: all but <see cref="KotlinsAlone"/>'s.</summary>
     public static IEnumerable<Scenario> All() => InTheContracts().Where(s => !KotlinsAlone.Timelines.Contains(s.Title));
 
-    /// <summary>Every scenario of every file.</summary>
+    /// <summary>Every scenario of every file that a PC can have.</summary>
     public static IEnumerable<Scenario> InTheContracts() =>
         System.IO.Directory.GetFiles(Directory, "*.txt").OrderBy(f => f, StringComparer.Ordinal)
-            .SelectMany(f => Parse(Path.GetFileName(f), System.IO.File.ReadAllText(f)));
+            .SelectMany(f => Parse(Path.GetFileName(f), System.IO.File.ReadAllText(f))).Where(s => !s.IsAPhones);
+
+    /// <summary>Somebody scans the sensor that the device reads itself: a PC reads none, and nothing there tells the rules of a scan
+    /// (docs/67 "Tests").</summary>
+    bool IsAPhones => Lines.Any(l => l.Events.Contains("sensor scanned"));
 
     public static string[] Words(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 

@@ -9,6 +9,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
@@ -50,6 +52,7 @@ import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -97,8 +100,18 @@ class AlertNotifier(
     private val locked: () -> Boolean = { PhoneLock.now(ctx) },
     /** Sukrara's own app on a watch that also gets the notifications: it says a ring there, or the notification does. */
     private val wrist: WristRings = WristRings.None,
+    /** Whether an app that reads every notification puts them on a watch now ([WatchReaders], docs/36 §15). */
+    private val watchReads: () -> Boolean = { WatchReaders.on(ctx) },
+    /** Runs a block after a delay (ms): a note that has to take its alert off the watch a moment later ([showMuted]). */
+    private val later: (Long, () -> Unit) -> Unit = { ms, run -> Handler(Looper.getMainLooper()).postDelayed(run, ms) },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
+
+    /** The newest time a ring for such a watch said (ms), null: not known in this process yet ([lastSaid]). */
+    @Volatile private var saidWhen: Long? = null
+
+    /** The muted notes, by id, whose alert Android didn't let go yet ([showMuted]); any other post there ends the wait. */
+    private val holding = ConcurrentHashMap<Int, Notification>()
 
     /** The app's words now, read once per post: a language change renames the next alert at once. */
     private fun words(): AlertWords = AlertWords.of(ctx, AlertWords.Ids + AlertCopy.Ids, strict = true)
@@ -149,13 +162,14 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
+        if (!silent && watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
         if (onPage && !silent) {
             b.quietForTheEye(now)
         } else if (part.alarm && !silent && nm.fullScreenAllowed) {
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
         if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
-        post(kind.group, b.build().alsoOnWatch(kind, silent), part.channel)
+        post(kind.group, b.build().alsoOnWatch(kind, silent), part.channel, silent)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang()
     }
@@ -338,7 +352,7 @@ class AlertNotifier(
         who?.let(b::setSubText)
         if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
         if (!silent) expect(kind.group.wire, channel, kind, alarm)
-        post(kind.group, b.build().alsoOnWatch(kind, silent), channel)
+        post(kind.group, b.build().alsoOnWatch(kind, silent), channel, silent)
         if (!silent) runCatching { rang() }
     }
 
@@ -366,6 +380,8 @@ class AlertNotifier(
                 .build()
         // Monitoring problems' own sound: Sukrara plays it where Android doesn't
         if (!silent) expect(group.wire, Channels.STATUS, kind, alarm = false)
+        holding.remove(idOf(group))
+        forWatch(idOf(group), n, silent)
         nm.notify(idOf(group), n)
     }
 
@@ -390,7 +406,37 @@ class AlertNotifier(
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(((until - now) * 1000).coerceAtLeast(1_000))
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        post(group, b.build(), part.channel)
+        val n = b.build()
+        if (!watchReads()) return post(group, n, part.channel, silent = true)
+        // the alert was answered: it leaves the watch, and a mute is no news to buzz about (the note stays on the phone)
+        val held = replied(group)
+        clearSlot(group)
+        post(group, n, part.channel, silent = true)
+        if (held) leaveWatch(idOf(group), n, part.channel)
+    }
+
+    /**
+     * Whether a length was just picked on [group]'s notification. From Android 15 the system doesn't let an app take such a one away
+     * until it was posted again (`FLAG_LIFETIME_EXTENDED_BY_DIRECT_REPLY`, hidden; `NotificationManagerService.cancelNotificationWithTag`).
+     */
+    private fun replied(group: AlertGroup): Boolean =
+        runCatching { nm.activeNotifications.any { it.id == idOf(group) && it.notification.flags and REPLIED != 0 } }.getOrDefault(false)
+
+    /** Now that [note] took the place of an alert that Android held, the alert is taken off the watch and the note put back. */
+    private fun leaveWatch(
+        id: Int,
+        note: Notification,
+        channelId: String,
+    ) {
+        holding[id] = note
+        later(REPOSTED_MS) {
+            if (holding.remove(id, note)) {
+                runCatching {
+                    NotificationGroups.cancel(ctx, id, NotificationGroups.Group.ALERTS)
+                    NotificationGroups.postAlert(ctx, id, note, channelId)
+                }
+            }
+        }
     }
 
     /**
@@ -415,7 +461,7 @@ class AlertNotifier(
                 .build()
         val channel = AlertChannels.id(ctx, kind, alarm)
         if (ownSound) expect(DueRing.TEST, channel, kind, alarm)
-        post(NotificationIds.ALERT_TEST, n, channel)
+        post(NotificationIds.ALERT_TEST, n, channel, silent = false)
         rang()
     }
 
@@ -450,7 +496,7 @@ class AlertNotifier(
                 .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
         if (!silent) expect(kind.wire, Channels.ALERT_PUMP, AlertKind.NO_DATA, alarm = false)
-        post(NotificationIds.pumpAlert(kind.ordinal), b.build(), Channels.ALERT_PUMP)
+        post(NotificationIds.pumpAlert(kind.ordinal), b.build(), Channels.ALERT_PUMP, silent)
         if (!silent) runCatching { rang() }
     }
 
@@ -497,7 +543,7 @@ class AlertNotifier(
         who?.let(b::setSubText)
         if (loud && !quiet && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(null, title), true)
         if (!quiet) expect(DueRing.SENSOR_ENDED, channel, AlertKind.NO_DATA, loud)
-        post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
+        post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel, quiet)
         if (!quiet) runCatching { rang() }
     }
 
@@ -524,12 +570,18 @@ class AlertNotifier(
 
     /** [group]'s separate notification goes (a stand-in once the alert itself shows); a sound playing goes on. */
     fun clearSlot(group: AlertGroup) {
+        holding.remove(idOf(group))
         NotificationGroups.cancel(ctx, idOf(group), NotificationGroups.Group.ALERTS)
     }
 
     @Volatile private var channelsReady = false
 
-    private fun post(group: AlertGroup, n: Notification, channelId: String) = post(idOf(group), n, channelId)
+    private fun post(
+        group: AlertGroup,
+        n: Notification,
+        channelId: String,
+        silent: Boolean,
+    ) = post(idOf(group), n, channelId, silent)
 
     /** The channels exist before the first alert of this process (also created by AlertsModule.attach). */
     private fun ready() {
@@ -562,14 +614,62 @@ class AlertNotifier(
                 .setFullScreenIntent(null, false)
                 .build()
         n.flags = n.flags and Notification.FLAG_LOCAL_ONLY.inv()
+        holding.remove(id)
+        // not by [post]: what goes without sound is for the phone only there ([forWatch])
         NotificationGroups.postAlert(ctx, id, n, up.channelId)
         return true
     }
 
-    private fun post(id: Int, n: Notification, channelId: String) {
+    private fun post(
+        id: Int,
+        n: Notification,
+        channelId: String,
+        silent: Boolean,
+    ) {
         ready()
+        holding.remove(id)
+        forWatch(id, n, silent)
         NotificationGroups.postAlert(ctx, id, n, channelId)
     }
+
+    /**
+     * One buzz on the watch for each ring of the phone (#417, docs/36 §15), where the watch's app reads the notifications by rules of
+     * its own ([watchReads]; everywhere else nothing changes). Such an app takes every changed text for a new notification and one
+     * that says the same for no news, without a look at whether Android sounded. So:
+     * - what is posted without sound (the value now, *Remind less*, a milder kind) is for this phone only
+     *   ([Notification.FLAG_LOCAL_ONLY]), and the watch keeps what it got with the ring;
+     * - what rings is a new notification, the last one taken away first: a low that is still 62 buzzes again with its repeat, and
+     *   the watch never has two of the same alert.
+     *
+     * Gadgetbridge takes only a notification whose time is later than the last one's: a repeat on the same reading, or a second
+     * alert on it, says it a millisecond later. One of an older time, as a pump alarm that began before the last alert or the reading that
+     * ends no data, does too, and then the phone shows no time for it rather than a wrong one; the next post without sound has its own
+     * again. One that shows none anyway says an old one on purpose ([quietForTheEye]). Nothing that fails here stops the post itself.
+     */
+    private fun forWatch(
+        id: Int,
+        n: Notification,
+        silent: Boolean,
+    ) {
+        if (!watchReads()) return
+        val said = saidWhen ?: lastSaid().also { saidWhen = it }
+        if (silent) {
+            n.flags = n.flags or Notification.FLAG_LOCAL_ONLY
+            n.extras.putLong(SAID, said)
+            return
+        }
+        runCatching { NotificationGroups.cancel(ctx, id, NotificationGroups.Group.ALERTS) }
+        val same = n.`when` / 1000 == said / 1000
+        if (same || (n.`when` < said && n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))) {
+            if (!same) n.extras.putBoolean(Notification.EXTRA_SHOW_WHEN, false)
+            n.`when` = said + 1
+        }
+        n.extras.putLong(SAID, maxOf(said, n.`when`).also { saidWhen = it })
+    }
+
+    /** [saidWhen] of the process before this one, as what is still up carries it; 0: nothing does. */
+    private fun lastSaid(): Long =
+        runCatching { nm.activeNotifications.maxOfOrNull { it.notification.extras.getLong(SAID) } }.getOrNull() ?: 0L
 
     private fun base(
         kind: AlertKind,
@@ -717,6 +817,15 @@ class AlertNotifier(
         fun idOf(group: AlertGroup): Int = NotificationIds.ALERTS_BASE + group.ordinal
 
         const val TEST_TIMEOUT_MS = 2 * 60_000L
+
+        /** [saidWhen] on each post, for the app's next process: Android may end this one while an alert is up. */
+        private const val SAID = "app.mauri.sukrara.said"
+
+        /** Android's `Notification.FLAG_LIFETIME_EXTENDED_BY_DIRECT_REPLY` ([replied]). */
+        internal const val REPLIED = 0x00010000
+
+        /** After this Android has taken a post in: it may wait 200 ms for what else reads it (`DELAY_FOR_ASSISTANT_TIME`). */
+        private const val REPOSTED_MS = 1_000L
 
         /** Older than the day after which System UI brings no notification down ([quietForTheEye]). */
         const val TOO_OLD_TO_COME_DOWN_S = 25 * 3600L

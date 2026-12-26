@@ -72,7 +72,7 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | Three times in 10 min | The window rings itself: *Sukrara stopped monitoring*, and goes on trying. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once this rang, the notice left with Windows is taken away until the logic is `ready` again. Only shown, because every alert is muted for a while, the notice stays, for its moment is after the mute. Whether something was read, and until when everything is muted, the window keeps on its disk (`LogicLast`): the PC may be started again with a logic that can't start |
 | The window dies | The job object ends the logic; `Sukrara.Restart` opens Sukrara again |
 | Both, or the PC's files are broken | The notice left with Windows shows: *Sukrara may have stopped* |
-| A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
+| A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person. Of a history (`readings`, `pump`) every row that can still be read comes back behind the start, a page's rows at a time. Another program that has the file open, or a part of it locked, says nothing of its rows: it is tried again after 2 s, then more slowly, and at each start until it is done. A part that can't be read five times in a run is stepped over, as the disk may be broken there. A version outside 1 to 999 is damage too. A damaged inner page costs what is below it, and with the first one SQLite reads nothing; the file stays |
 | A database is of another version of Sukrara | Each version keeps its own file: the other's is put aside under its version (`sukrara.db.seen-v4`), and the one this version had left comes back. `damaged` with `by`: `anew` (there was none: a new history begins) or `back`. The window says it. Nothing is converted |
 
 **A ring counts as rung only once it was heard**, and only then goes to the disk. Saved before, a crash in between would lose the
@@ -462,7 +462,8 @@ counts as asleep, for this process stood still too.
 
 **Tested** (`tests/Sukrara.App.Tests/Logic*Tests.cs`, the logic a real program at the other end of a real pipe, `tests/Sukrara.LogicStandIn`): every message; the
 guard's cases; all the timelines the C# rules know once, a sample with the rules started anew after each instant, and three with the process
-killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
+killed after each. The timelines in which somebody scans a sensor (`sensor scanned`, #416) are a phone's and aren't played here: a PC reads
+none, and no message tells its rules of a scan. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
 logic for it: a program, or the folder that has `logic\` in it.
 
 **Once beside the app on a real PC** (2026-12-25; x64, 8 GB, Windows 11; the Kotlin's build of 8a0cea97a, no source, no server but this PC): it is

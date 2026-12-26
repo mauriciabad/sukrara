@@ -38,8 +38,8 @@ internal val Context.alertsModuleNow: AlertsModule?
     get() = (applicationContext as? AlertsHost)?.alertsNow
 
 /**
- * The alert's buttons (non-exported; immutable PendingIntents except the direct reply's): *Mute* (a chip like "1h" or
- * a typed length), *Remind less*, *Remind as usual*, *Unmute*, and the swipe's tidy-up (of the glucose notification
+ * The alert's buttons (non-exported; immutable PendingIntents except the direct reply's): *Mute* (a chip like "1h", a
+ * typed length, or a watch's own *Mute 30 min*), *Remind less*, *Remind as usual*, *Unmute*, and the swipe's tidy-up (of the glucose notification
  * carrying the alert, or of a separate alert). They work from the lock screen without opening the app. A reply that isn't a length in range changes
  * nothing and shows the notification again, which also takes the reply's spinner away.
  */
@@ -51,8 +51,7 @@ class AlertActionReceiver : BroadcastReceiver() {
             val runtime = module.runtime
             when (intent.action) {
                 MUTE -> {
-                    val typed = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TYPED)?.toString()
-                    val minutes = typed?.let(Durations::parse)?.takeIf { it > 0 && AlertLimits.ACTION_MUTE.valid(it.toDouble()) }
+                    val minutes = minutes(intent)
                     if (minutes != null) runtime.mute(kind, minutes) else runtime.reshow(kind)
                 }
 
@@ -98,6 +97,13 @@ class AlertActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        /** *Mute*'s length: the button's own (a watch's *Mute 30 min*), else the one picked or typed; null: none that counts. */
+        internal fun minutes(intent: Intent): Int? {
+            val named = intent.getIntExtra(MINUTES, 0).takeIf { intent.hasExtra(MINUTES) }
+            val minutes = named ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TYPED)?.let { Durations.parse(it.toString()) }
+            return minutes?.takeIf { it > 0 && AlertLimits.ACTION_MUTE.valid(it.toDouble()) }
+        }
+
         const val MUTE = "app.mauri.sukrara.alert.MUTE"
         const val REMIND_LESS = "app.mauri.sukrara.alert.REMIND_LESS"
         const val REMIND_AS_USUAL = "app.mauri.sukrara.alert.REMIND_AS_USUAL"
@@ -117,6 +123,9 @@ class AlertActionReceiver : BroadcastReceiver() {
         /** The swiped notification was the glucose notification carrying the alert (docs/36), not a separate alert. */
         const val GLUCOSE = "glucose"
         const val TYPED = "minutes"
+
+        /** The length a button names itself (min). */
+        const val MINUTES = "muteMin"
     }
 }
 

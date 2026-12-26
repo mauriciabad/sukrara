@@ -91,7 +91,7 @@ final class AlertController {
     @ObservationIgnored private(set) var anew: Date?
     /// The newest reading judged, with the source's own time: the engine's moves back with this Mac's clock (#353, #355).
     @ObservationIgnored private var heard: GlucoseSample?
-    /// `heard` as it was when Sukrara ended, for the source that goes on (`knew`).
+    /// `heard` as it was when Sukrara ended, for the source that goes on, or what was kept of the one that starts (`knew`).
     @ObservationIgnored private var heardBefore: GlucoseSample?
     /// How long the Mac had slept in all at the last input (nil = not known).
     @ObservationIgnored private var asleep: TimeInterval?
@@ -230,6 +230,8 @@ final class AlertController {
 
     /// The settings with the rules in force now, the night's in its hours (SPEC §1 "Night alerts"): what an alert up now repeats by.
     private var rulesNow: AlertSettings { settings.at(clock.now, in: zone()) }
+    /// How long the source is silent before no data rings, by the rules in force now (s); never with it turned off.
+    var noDataAfter: TimeInterval { rulesNow[.noData].on ? rulesNow[.noData].threshold * 60 : .infinity }
 
     /// The settings an alert rings with here: her *Alert sources* only on her own glucose; following someone else every
     /// alert rings as the rules decide (SPEC §2 "Alert sources"), and so with an answer that no longer holds (`ringsHold`).
@@ -262,7 +264,8 @@ final class AlertController {
     /// `GraphReading.stale`: the source's cadence and delay; nil = 5 min), which only the shown value's look reads.
     /// `answered`: the source said it in this run; false = it may be the one stored from before (a follow's, shown before
     /// the wearer is heard). One this Mac had judged before it opened rings nothing again: only no data counts from it (#353).
-    func reading(_ r: Reading, stale: TimeInterval? = nil, answered: Bool = true) {
+    /// `mayCome`: `AlertInput.kept`.
+    func reading(_ r: Reading, stale: TimeInterval? = nil, answered: Bool = true, mayCome: Bool = false) {
         // still on its way from a follow or source that ended: it can't arm no data again (#128)
         if let fence, r.t <= fence { return }
         noteClock()
@@ -280,7 +283,7 @@ final class AlertController {
         }
         if !answered, let kept = engine.kept, knew(said) {
             newest = max(newest ?? kept.at, kept.at)
-            handle(.kept(kept))
+            handle(.kept(kept, mayCome: mayCome))
             refreshValues()
             return
         }
@@ -352,6 +355,8 @@ final class AlertController {
         var last = before?.last
         if last == nil, !delivered, let kept {
             last = GlucoseSample(kept)
+            // told again it is no news (`knew`)
+            heardBefore = last
             // one of before this device's clock was set back is as old as the source
             last?.at = min(kept.t, clock.now)
         }
@@ -361,6 +366,10 @@ final class AlertController {
         handle(.source(since: since, last: last, closed: closed))
         return delivered
     }
+
+    /// The person scanned this iPhone's own sensor again, or another one in its place: a new start of the same person's source
+    /// (`AlertInput.sourceAnew`). A Mac never does.
+    func sourceStartsAnew() { handle(.sourceAnew) }
 
     /// The source in use has answered with a reading or a sensor: what it says of its sensor is now's.
     func sourceAnswered() {

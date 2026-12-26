@@ -827,6 +827,16 @@ class AppGraph(
             jugglucoSensors =
                 data.typedStore("juggluco-sensors", JugglucoTurns.serializer(), JugglucoTurns(), whenCorrupt = JugglucoTurns()),
             wakes = wakes,
+            // the pairing is saved: a storage that refuses this must not stop it
+            scanned = {
+                try {
+                    monitor.hubImpl.sensorScanned()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    data.diagLog.log("monitor", "the scan isn't noted: ${e.javaClass.simpleName}")
+                }
+            },
             diag = { data.diagLog.log("sensor", it) },
         )
     }

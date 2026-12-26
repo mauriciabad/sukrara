@@ -17,7 +17,10 @@ final class MadeUpIOS: SystemRings {
         var at: Date
     }
     /// Everything that sounded, in order: `kind` by which way.
-    var sounded: [String] = []
+    var sounded: [String] = [] {
+        didSet { if sounded.count > oldValue.count { soundedAt.append(clock.now) } }
+    }
+    private(set) var soundedAt: [Date] = []
     var delivered: [String: UNNotificationContent] = [:]
     var toCome: [String: Waiting] = [:]
     var alarmsToCome: [UUID: AlarmToSet] = [:]
@@ -34,9 +37,13 @@ final class MadeUpIOS: SystemRings {
     /// Questions of these kinds never get an answer; what was asked isn't done.
     var silent: Set<Question> = []
     nonisolated enum Question: CaseIterable { case add, waiting, alarm }
+    /// What it answers is heard a turn of the main thread later, as the real one's is. It has done by then what it was asked.
+    var answersLater = false
     let clock: FakeClock
 
     init(_ clock: FakeClock) { self.clock = clock }
+
+    private func later() async { if answersLater { await Task.yield() } }
 
     private var hanging: [CheckedContinuation<Void, Never>] = []
     private func hang(_ question: Question) async {
@@ -76,8 +83,18 @@ final class MadeUpIOS: SystemRings {
         pass()
     }
 
-    func add(_ request: UNNotificationRequest) async -> (any Error)? {
+    func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
         await hang(.add)
+        let answers = requests.map { take($0) }
+        // on a thread of iOS's own: before Sukrara hears of it
+        if !old.isEmpty, answers.allSatisfy({ $0 == nil }) {
+            removeWaiting(old)
+            removeDelivered(old)
+        }
+        await later()
+        return answers
+    }
+    private func take(_ request: UNNotificationRequest) -> (any Error)? {
         if refusesNotifications { return Refused() }
         work()
         if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
@@ -89,9 +106,15 @@ final class MadeUpIOS: SystemRings {
         }
         return nil
     }
+    func addAtTheEnd(_ request: UNNotificationRequest) {
+        let seconds = (request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval ?? 0
+        toCome[request.identifier] = Waiting(request: request, at: clock.now.addingTimeInterval(seconds))
+    }
     func waiting() async -> [UNNotificationRequest] {
         await hang(.waiting)
-        return toCome.values.map(\.request)
+        let now = toCome.values.map(\.request)
+        await later()
+        return now
     }
     func removeWaiting(_ ids: [String]) {
         asked.append("remove")
@@ -104,6 +127,13 @@ final class MadeUpIOS: SystemRings {
     struct Refused: Error {}
     func setAlarm(_ alarm: AlarmToSet) async throws {
         await hang(.alarm)
+        do { try take(alarm) } catch {
+            await later()
+            throw error
+        }
+        await later()
+    }
+    private func take(_ alarm: AlarmToSet) throws {
         guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
         work()
         // AlarmKit: "Cannot schedule an alarm with a fixed date in the past"; as good as past, it may never ring
@@ -224,6 +254,31 @@ private final class KeptState: AlertStateStoring {
         // the next one is planned as ever
         p.sleep(60 * 60)
         #expect(!p.ios.ringing.isEmpty)
+    }
+
+    /// Away from the screen every step Sukrara takes may wait for seconds (a very low came 15 seconds after its reading on a busy
+    /// Mac's simulator, or not at all before iOS stopped the app): the alert is with iOS in the turn that decides it. Also right after
+    /// a plan was asked for, and when a low is up, which goes for it.
+    @Test(arguments: [110, 65], [true, false])
+    func iOSHasAnAlertBeforeAnythingElseIsDone(before: Int, byAlarm: Bool) async {
+        let p = await Pocket()
+        p.ios.alarmsAllowed = byAlarm
+        await p.read(before)
+        p.sleep(60)
+        p.ios.sounded = []
+        p.alerts.tick()
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        if byAlarm {
+            #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        } else {
+            #expect(p.ios.sounded == ["notification Very low"] && p.shown == ["Very low"])
+        }
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(p.ios.sounded == [byAlarm ? "alarm Very low" : "notification Very low"])
+        #expect(p.shown == ["Very low"])
+        // and what rings if nothing new comes is planned as ever
+        #expect(p.ios.toCome.values.contains { $0.request.content.title == "Very low" })
     }
 
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {

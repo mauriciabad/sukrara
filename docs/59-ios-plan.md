@@ -1,6 +1,8 @@
 # 59 — Sukrara on iPhone and Apple Watch: the plan
 
-*Second version, 2026-12-24 evening, after an independent review and the owner's answers. Nothing of it is on `next`. The reasons and links are in
+**Where the app stands today: [`apps/ios/README.md`](../apps/ios/README.md) and [#425](https://github.com/mauriciabad/sukrara/issues/425).** This is the plan it began with.
+
+*Second version, 2026-12-24 evening, after an independent review and the owner's answers. Nothing of it was on `next` then. The reasons and links are in
 [60 sensors](60-apple-sensors.md), [61 places](61-apple-surfaces.md), [62 background, alerts, followers, publishing](62-apple-background.md),
 [63 shared code](63-shared-code.md), [64 feature parity](64-feature-parity.md). This page says what is built, in which order, and when a step is done.
 Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they join the repo with F1).*

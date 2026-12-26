@@ -425,6 +425,15 @@ jobs:
       - name: The logic's own tests, a third of them
         working-directory: apps/windows/logic
         run: ./gradlew --continue test -Ppart=${{ matrix.part }}/3
+      # what the tests print and what the logic wrote down (all of it made up): without it a red run that never comes again says little
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: windows-logic-tests-${{ matrix.part }}
+          path: |
+            apps/windows/logic/build/reports/tests
+            apps/windows/logic/build/test-results
+          retention-days: 7
 
   # A new version of the Windows app: the files people download, built from the release commit by its own run, because no
   # Mac can build them. Nothing is signed here: release.py fetches them, signs them on the owner's Mac and publishes them.
