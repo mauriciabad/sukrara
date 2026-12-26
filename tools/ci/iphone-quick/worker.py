@@ -27,7 +27,7 @@ APP = os.environ["GITHUB_WORKSPACE"] + "/app"  # the checkout that is looked at
 RUN = os.environ["GITHUB_RUN_ID"]
 TEMP = os.environ["RUNNER_TEMP"]
 NOTHING = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's empty tree
-IDLE, OLD = 6 * 60, 150 * 60
+IDLE, OLD = 12 * 60, 150 * 60
 pushing = threading.Lock()
 # GitHub's key, for git here alone: the branch's own build scripts never see it, nor does it stand in an address that an error could tell
 SECRET = {k: os.environ.pop(k) for k in ("GH_TOKEN", "ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL")}
@@ -172,7 +172,7 @@ def main():
         asks = refs("refs/quick/ask/*")
         for ref, sha in sorted(asks or []):
             q = Question(ref, sha)
-            if q.what in os.environ["TAKES"] and q.take(ref):
+            if q.what in os.environ.get("TAKES", "tests pictures") and q.take(ref):
                 try:
                     shooting = work(q, shooting)
                 except Exception as e:  # the next question isn't to blame

@@ -3,18 +3,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The iPhone app's fast answer while it is being written: does a branch compile, do its near tests pass, what do these pages look like. It
 # decides nothing: Checks does. Each run is a Mac that stays up as long as somebody asks, everything compiled and the simulator started
-# (tools/ci/iphone-quick/worker.py; how one asks: docs/DEVELOPMENT.md, iPhone). Three at most, one per place. GitHub gives us five Macs at a time.
+# (tools/ci/iphone-quick/worker.py; how one asks: docs/DEVELOPMENT.md, iPhone). Two at most, one for tests and one for
+# pictures: GitHub has few Macs with Xcode 27, and every other check needs them too.
 # It lives on the branch `ios-quick` and is started there: no other branch needs anything of it.
 name: iPhone quick
-run-name: "iPhone quick, ${{ inputs.kind }}, place ${{ inputs.place }}"
+run-name: "iPhone quick, ${{ inputs.kind }}, for ${{ inputs.place }}"
 on:
   workflow_dispatch:
     inputs:
-      place:
+      place: # what this Mac answers; one of each at a time
         type: choice
-        options: ["1", "2", "3"]
+        options: [tests, pictures]
         required: true
-      kind: # xcode-27 machines are few; macos-26 ones come at once, but their Xcode 26 can't read the app's project
+      kind: # xcode-27 machines are few; Xcode 26 on macos-26 can't read the app's project, so tests at most
         type: choice
         options: [xcode-27, macos-26]
         default: xcode-27
@@ -32,7 +33,7 @@ jobs:
     timeout-minutes: 180
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ inputs.kind == 'macos-26' && '26.6' || '27.1' }}.app/Contents/Developer
-      TAKES: ${{ inputs.kind == 'macos-26' && 'tests' || 'tests pictures' }}
+      TAKES: ${{ inputs.place }}
       NSUnbufferedIO: "YES"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
