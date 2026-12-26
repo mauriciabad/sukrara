@@ -105,6 +105,17 @@ import Testing
         func enter() async throws { try await key("\r", 36) }
         func tab() async throws { try await key("\t", 48) }
 
+        /// The window grew from `height` and is done with it: a click in that moment misses what it was for.
+        func hasGrown(from height: CGFloat) async throws -> Bool {
+            guard try await becomes({ window.frame.height > height }) else { return false }
+            var last = CGFloat.zero
+            while window.frame.height != last {
+                last = window.frame.height
+                try await settle()
+            }
+            return true
+        }
+
         /// `clickTime` beside the switch, which is a row too.
         func unfold() async throws {
             try await clickTime()
@@ -829,9 +840,11 @@ import Testing
                 focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
                 cancel: { got.cancelled += 1 }))
         defer { host.close() }
+        let height = host.window.frame.height
         voice.type("45 gramos ahora y 5 de rápida hace 20 minutos", in: SaidForm())
         #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "45" } })
         if let button {
+            #expect(try await host.hasGrown(from: height))
             try await host.clickTime()
             #expect(try await host.becomes { host.rows.count == 2 })
             // for all: another time, or *Now*, which it already was for the carbs
