@@ -18,6 +18,7 @@ cd apps/ios
 how=(--disable-index-store)
 swift build --build-tests "${how[@]}" >> "$log" 2>&1; built=$?
 b=$SECONDS
+grep -c -E "SwiftCompile normal|Compiling|^SwiftEmitModule" "$log" | sed 's/$/ lines of compiling/'; du -sh .build 2>/dev/null
 if [ "$built" != 0 ]; then
   say "FAIL doesn't compile ($(mins "$b"))"
   python3 "$here/short.py" build "$log" | tee -a "$out/result.txt"; exit 1

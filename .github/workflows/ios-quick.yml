@@ -30,6 +30,10 @@ on:
         description: With Android's sharing engine
         type: boolean
         default: false
+      keep:
+        description: Keep what it compiled for the runs after it, unless there is one for this state of the Mac's Swift
+        type: boolean
+        default: false
       id:
         description: Who asked
         default: by hand
@@ -45,6 +49,7 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
   NSUnbufferedIO: "YES"
+  KEPT: xcode-27.1-1 # another number throws away what was kept
 jobs:
   tests:
     if: inputs.what == 'tests'
@@ -62,6 +67,14 @@ jobs:
         with:
           path: ~/Library/Caches/org.swift.swiftpm
           key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      # what another run compiled: whatever is the same in this commit isn't compiled again
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: apps/ios/.build
+          key: ios-quick-tests-${{ env.KEPT }}-${{ hashFiles('apps/macos/Sources/**', 'apps/macos/Tests/SukraraTesting/**', 'apps/ios/Package.resolved') }}
+          restore-keys: ios-quick-tests-${{ env.KEPT }}-
+      - run: python3 .quick/tools/ci/ios-quick/same-times.py
       - name: Tests
         env:
           FILTER: ${{ inputs.filter }}
@@ -74,6 +87,11 @@ jobs:
           path: ${{ runner.temp }}/out
           retention-days: 2
           overwrite: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.keep && steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: apps/ios/.build
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
   pictures:
     if: inputs.what == 'pictures'
     runs-on: xcode-27
@@ -90,6 +108,14 @@ jobs:
         with:
           path: ~/Library/Caches/org.swift.swiftpm
           key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      # what another run compiled: whatever is the same in this commit isn't compiled again
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: ~/quick-app
+          key: ios-quick-app-${{ env.KEPT }}-${{ hashFiles('apps/macos/Sources/**', 'apps/macos/Tests/SukraraTesting/**', 'apps/ios/Package.resolved') }}
+          restore-keys: ios-quick-app-${{ env.KEPT }}-
+      - run: python3 .quick/tools/ci/ios-quick/same-times.py
       - name: The app and its pages
         env:
           PAGES: ${{ inputs.pages }}
@@ -102,3 +128,8 @@ jobs:
           path: ${{ runner.temp }}/out
           retention-days: 2
           overwrite: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.keep && steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: ~/quick-app
+          key: ${{ steps.compiled.outputs.cache-primary-key }}

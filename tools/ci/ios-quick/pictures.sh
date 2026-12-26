@@ -15,15 +15,16 @@ id=$(python3 "$here/shots.py" simulator)
 # without a JDK the app's Kotlin phase goes on without sharing: minutes less, and scenes make it up anyway
 [ -n "${KOTLIN:-}" ] && export JAVA_HOME=$JAVA_HOME_21_arm64 || unset JAVA_HOME JAVA_HOME_21_arm64
 xcodebuild -project apps/ios/Sukrara.xcodeproj -scheme iPhone -configuration Debug -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath "$RUNNER_TEMP/app" -skipMacroValidation ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+  -derivedDataPath "$HOME/quick-app" -skipMacroValidation ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
   COMPILER_INDEX_STORE_ENABLE=NO SWIFT_EMIT_LOC_STRINGS=NO -showBuildTimingSummary build >> "$log" 2>&1; built=$?
 b=$SECONDS
+grep -c -E "SwiftCompile normal|Compiling|^SwiftEmitModule" "$log" | sed 's/$/ lines of compiling/'; du -sh "$HOME/quick-app" 2>/dev/null
 if [ "$built" != 0 ]; then
   say "FAIL the app doesn't build ($(mins "$b"))"
   python3 "$here/short.py" build "$log" | tee -a "$out/result.txt"; exit 1
 fi
 [ "$PAGES" = build ] && { say "PASS the app builds ($(mins "$b")); no page asked"; exit 0; }
-app="$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/Sukrara.app"
+app="$HOME/quick-app/Build/Products/Debug-iphonesimulator/Sukrara.app"
 python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow >> "$log" 2>&1
 xcrun simctl bootstatus "$id" -b >> "$log" 2>&1
 "$here/quiet-app.sh" "$app" "$id" >> "$log" 2>&1 || { say "FAIL the app wasn't silenced and installed"; tail -5 "$log" | tee -a "$out/result.txt"; exit 1; }
