@@ -39,6 +39,7 @@ import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * The microphone in the real dialog (#200): **what was said is never saved without the person seeing it**. Nothing that can be
@@ -206,7 +207,8 @@ class VoiceDialogTest {
             listen()
             ears.hear(Heard.Ready)
             compose.waitForIdle()
-            app.ringAhead.value = true
+            // an alert says it from a thread of its own
+            thread { app.ringAhead.value = true }.join()
             val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
             while (ears.tookSound.get() == 0 && System.nanoTime() < until) Thread.sleep(5)
             assertEquals(1, ears.tookSound.get())
