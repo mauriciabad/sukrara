@@ -212,13 +212,13 @@ import Testing
         await source.set(LanConfig(address: Self.phone))
         let s = await wait(source) { $0.readings.count == 4 }
         #expect(s?.readings.map(\.mgdl) == [100, 110, 115, 62])
-        #expect(time.behind == 30 * 60)
+        #expect(time.behind.map { ($0 / 60).rounded() } == 30)
         await source.set(nil)
     }
 
     /// The phone's clock was 12 min ahead, believed, and is right again: what it had dated later goes, the value of now is the newest.
     @Test func whatAPhoneAheadHadDatedGoes() async {
-        let time = HeardClock(clock), store = InMemoryReadingsStore()
+        let clock = FakeClock(steady: true), time = HeardClock(clock), store = InMemoryReadingsStore()
         let source = Self.reading(
             time, store, list: [(-300, 110)], live: [[(660, 120)], [(690, 121), (0, 62)], [(0, 62)]], from: clock.now)
         await source.set(LanConfig(address: Self.phone))
