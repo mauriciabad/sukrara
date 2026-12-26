@@ -19,6 +19,7 @@ typedef enum { MOVE_NONE, MOVE_UP, MOVE_DOWN, MOVE_IN, MOVE_OUT } Move; // where
 #define UNDO_MS 10000
 #define SAID_MS 3000
 #define GUARD_MS 1000 // no button counts so soon after a screen came by itself
+#define LEFT_MS 60000 // a choice nobody goes on with ends: three presses of one button, minutes apart, must not log a dose
 #define SAME_KIND_S 900
 
 enum { ROW_ALERT, ROW_PEN, ROW_LOST, ROW_WAITS, ROW_KIND, ROW_MUTED, ROW_LESS, ROW_USUAL, ROW_MUTE_ALL };
@@ -35,9 +36,10 @@ typedef struct {
   Move move;        // how the shown one came
   uint32_t since;   // when, ms
   uint32_t guard;   // no button counts for this long after it, ms
+  uint32_t pressed; // when a button last counted, ms
   uint8_t hours, period;
   bool phones; // they have been the phone's own
-  int8_t sel, rest, pen; // the chosen rows
+  int8_t sel, rest, pen; // the chosen rows; pen: -1 = none yet
   Row on;          // the chosen one of the list: rows above it come and go by themselves, and the phone changes their order
   // the amount
   uint8_t kind;
@@ -50,7 +52,7 @@ typedef struct {
   // the answers: what goes, waits or is done
   SkItem it;
   uint8_t said;    // DONE, LOST: SK_SAID_…; SK_NOTHING: there was no room for it in the outbox
-  bool gone;       // DONE: taken back before it went out
+  bool gone;       // DONE: taken back before it went out; with SK_SAID_PEN: skipped, the pen has it
   // the mute
   uint8_t side, length;
   bool muted;
@@ -89,3 +91,4 @@ int st_newest_lost(void); // among what wasn't done: a dose before a mute; -1 = 
 const SkItem *st_lost(int i); // as the item it was, until the next call
 int st_length(void); // minutes, 0 = until unmuted
 uint8_t st_alert_kind(void); // SK_RING_K_…: what the alert screen is about, the level before the trend
+uint8_t st_alert_side(void); // SK_MUTE_SIDE_…: of that alert, not of the value (their limits are settings apart); all = no readings

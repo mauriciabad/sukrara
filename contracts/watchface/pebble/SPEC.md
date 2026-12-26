@@ -16,7 +16,7 @@ Words come from [`GLOSSARY.md`](../../../GLOSSARY.md), so *Repeat less*, *graph*
 2. **Never an old value as current**: struck, grey, a hollow ring for the arrow, and its age in words. 20 min without a reading: no value.
 3. **What isn't known isn't drawn.** No line, no land and no arrow where there was no reading: not for a new sensor, not after the last reading, not for LO and HI (no trend).
 4. **A range is said three times**, each enough by itself: its word, its shape (§8), its colour. Nothing takes the word away, a mute included.
-5. **Buttons first.** Every action has a button. Touch (Time 2, Round 2) only repeats what the button beside it does.
+5. **Buttons first.** Every action has a button. Touch (Time 2, Round 2) only repeats what a press of the button beside it does: it never holds, so it never logs.
 6. **One thing per screen**, words in the watch's own font (Gothic), 18 px and up on the large screens. Atkinson for glucose and amounts.
 7. **Every buzz leaves its reason on the screen** until the alert ends or is answered.
 8. **Done looks done only when it is.** A tick and the kind's full colour, *Muted* and *Undone* wait for the phone's answer. Until then the screen is plain and says what is true.
@@ -38,7 +38,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 | **Sending** | what goes, on a plain screen | – | – | Now; it goes on |
 | **Logged** | the entry; the mute it brought | – | undo, 10 s, counted down | Now |
 | **Not logged yet** | the entry with its time; what makes it go | – | undo, as long as it waits | Now; it keeps waiting |
-| **Your pen logged it** | the pen's dose and time | rows | *Same dose, skip it* / *Another dose, log it* | not logged |
+| **Your pen logged it** | the pen's dose and time | Up: the first row, Down: the second; neither is chosen at first | the chosen one: *Same dose, skip it* (then *Not logged* and what the pen logged, 3 s) / *Another dose, log it*; nothing without a choice | not logged |
 | **Mute** | the side, how long and until when; what is easily forgotten: *Very low too* (lows, all alerts), *Very high too* | longer / shorter: 15, 30 min, 1, 2 h, *Until I unmute* (all alerts only) | mute; once muted: unmute | keeps it as it is; from an alert: the alert |
 | **Alert** | the bell and the reason, the value, the arrow, 2 h of graph, the trend's word | log carbs (low side) or rapid insulin (high side) / **opens Mute for this side at 30 min** | the rest: repeat less (or as usual), the other insulin, mute all | leaves it; the alert stays on the phone |
 | **Repeat less** | which side, and *Until you are back in range* | – | undo, 10 s | Now |
@@ -47,11 +47,13 @@ height, carries the icon of what Select does (the system's own sign on notificat
 - **The amount starts at the first usual one**, else the last one logged.
 - **The hold** fills the screen with the kind's colour from Select's side, and only then shows a tick. The amount stays whole all the while: in two colours, what the
   fill has reached changes places, black and white. Letting go drains it; a notification over the app cancels it. Full: *Sending*, plain again.
+- **A choice nobody goes on with ends**: a minute without a press on the list or the amount, and the glucose is back (or the alert it began at), the half-chosen dose gone. An alert's own time doesn't count: the minute begins anew when Back shows the dose again.
 - **One press never mutes a low.** In Pebble's own notifications Down reads on, so people press it half asleep, and an app the phone has just opened gets a press meant for something else.
-  No button counts in the first second after the app opened by itself.
+  No button counts in the first second after the app opened by itself, nor after any screen that came by itself: *Logged* brings Select's *Undo* at a moment nobody can foresee.
 - **Any button ends an alert's vibration**, and does what it always does.
+- **An alert always says why it rings**: the value's range, or the alert's own name when the value is in range (a low alert at 80 with the range from 70). What Up opens, and its mark, go by the alert too, never by the value.
 - **A phone that takes no entries** (`log` null): the three kinds stay in the list, greyed, with *This phone can't add treatments*; the cursor starts at the first row that works.
-- **Our line in the watch's app list**: a dose that waits (*4.5u not logged yet*); else the last value, the trend's word and the reading's time (*112, steady. 14:35*), written when the app closes, with an end at
+- **Our line in the watch's app list**: a dose that waits (*4.5u not logged yet*, or *4.5u may be logged*, which ends after a day); else the last value, the trend's word and the reading's time (*112, steady. 14:35*), written when the app closes, with an end at
   the moment the value turns old. After it: no line.
 
 ### What waits for the phone
@@ -69,7 +71,8 @@ now or the next time it is opened, and never by itself after Back (the outbox ho
 
 Near the phone, what lacks the key that signs it says *Waiting for your phone* instead: nothing on the watch sends it, and the phone asks about a dose once the key is there.
 They come after 10 s without an answer, or at once with the phone out of reach. After Back the dose stands on *Now*, first in the list and in the watch's app list.
-Two or more: *2 not logged yet*, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
+What went out without an answer may be done: a dose is *May be logged* (*4.5u may be logged* on *Now*, in the list and in the app list), a mute *May be muted* without a word on what rings, both with *Waiting for your phone*. Only what never went out, or was refused, is *not yet*.
+Two or more: *2 not logged yet*, or *2 may be logged* once one of them went out, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
 The face is an app of its own and can't see it.
 
 ### Different from the drawing
@@ -146,6 +149,7 @@ The watch never names a screen or a setting of the phone.
 - **No setting on the watch.** What the phone's page offers is designed with that page.
 - **A new reading moves in**: Hills' sun climbs from the reading before it, Tilt's seam swings from its lean, a little past the place and back, in 420 ms. By day only: at night nobody looks, and every frame costs battery.
 - **An old value is struck at its second**, not at the next minute: the face sets a timer for it.
+- **A watch clock that goes back** (more than 90 s) takes the glucose away within a minute, on the faces and in the app: nobody knows its age. *Waiting for your phone* stands there until the phone's next message.
 - **Night look**: §6. Times follow the watch's 12 / 24 h.
 
 ## 6. Light and dark

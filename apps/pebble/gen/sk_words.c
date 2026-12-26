@@ -144,7 +144,10 @@ static const char *const s_words[][2] = {
     {"Rising", "Subiendo"},
     {"Steady", "Estable"},
     {"Not changed yet", "Aún sin cambiar"},
-    {"%s may be logged", "%s quizá registrada"},
+    {"%s may be logged", "%s ¿registrada?"},
+    {"%d may be logged", "%d ¿registradas?"},
+    {"May be logged", "Quizá registrada"},
+    {"May be muted", "Quizá silenciadas"},
 #endif
 };
 bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), "es", 2); }

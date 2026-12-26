@@ -201,7 +201,8 @@ static void clicks(void *context) {
 }
 
 #ifdef PBL_TOUCH
-// a finger at the right edge is the button beside it, as long as it stays there: slid away, it is neither a press nor a hold
+// a finger at the right edge is a press of the button beside it, when it leaves there: slid away it is none. It never holds, so it never
+// logs: a palm or water rests there too
 static bool beside(const TouchEvent *e, int zone, int slack) {
   return e->x >= W - BAR - 8 - slack && e->y >= zone * H / 3 - slack && e->y < (zone + 1) * H / 3 + slack;
 }
@@ -212,15 +213,10 @@ static void touched(const TouchEvent *e, void *context) {
     for (int i = 0; i < 3 && !e->non_navigational; i++) {
       if (beside(e, i, 0)) zone = i;
     }
-    if (zone == 1) select_down(NULL, NULL);
   } else if (e->type == TouchEvent_PositionUpdate) {
-    if (zone < 0 || beside(e, zone, 12)) return;
-    zone = -1;
-    lets_go();
+    if (zone >= 0 && !beside(e, zone, 12)) zone = -1;
   } else {
-    if (zone == 1) select_up(NULL, NULL);
-    if (zone == 0) press(UP);
-    if (zone == 2) press(DOWN);
+    if (zone >= 0) press(zone); // UP, SELECT, DOWN
     zone = -1;
   }
 }
@@ -230,30 +226,19 @@ static void focus(bool in) {
   if (!in) lets_go();
 }
 
-// ---- our line in the watch's list of apps: a dose that waits, else the glucose until it turns old
-static char s_glance[48];
-static time_t s_glance_ends;
-static void glance_slice(AppGlanceReloadSession *session, size_t most, void *context) {
-  if (most < 1 || !s_glance[0]) return;
+// ---- our line in the watch's list of apps
+static const char *s_line;
+static int32_t s_line_ends;
+static void line_slice(AppGlanceReloadSession *session, size_t most, void *context) {
+  if (most < 1 || !s_line[0]) return;
   app_glance_add_slice(session, (AppGlanceSlice){
-                                    .layout = {.icon = APP_GLANCE_SLICE_DEFAULT_ICON, .subtitle_template_string = s_glance},
-                                    .expiration_time = s_glance_ends,
+                                    .layout = {.icon = APP_GLANCE_SLICE_DEFAULT_ICON, .subtitle_template_string = s_line},
+                                    .expiration_time = s_line_ends ? s_line_ends : APP_GLANCE_SLICE_NO_EXPIRATION,
                                 });
 }
 static void glance(void) {
-  const SkOutbox *o = pb_outbox();
-  const SkG *g = &pb_data()->payload.g;
-  view_update();
-  s_glance[0] = 0;
-  s_glance_ends = APP_GLANCE_SLICE_NO_EXPIRATION;
-  if ((o->n || o->lost_n) && view.foot_n) {
-    snprintf(s_glance, sizeof s_glance, "%s", view.foot[0].t);
-  } else if (view.value && !view.v.old) {
-    const char *trend = !view.r.arrow ? NULL : view.r.band < 0 ? T(FALLING) : view.r.band > 0 ? T(RISING) : T(STEADY);
-    snprintf(s_glance, sizeof s_glance, "%s%s%s. %s", view.v.text, trend ? ", " : "", trend ? trend : "", clock_text(g->t - pb_data()->skew));
-    s_glance_ends = (g->old != SK_NIL && g->old > g->t ? g->old : g->t + SK_OLD_S) - pb_data()->skew;
-  }
-  app_glance_reload(glance_slice, NULL);
+  s_line = app_line(&s_line_ends);
+  app_glance_reload(line_slice, NULL);
 }
 #else
 static void up(ClickRecognizerRef r, void *x) {

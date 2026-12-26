@@ -45,6 +45,9 @@ static void says(const char *what, const char *text) {
     case AMOUNT:
       screen_amount();
       break;
+    case ALERT:
+      screen_alert();
+      break;
     default:
       screen_answer();
   }
@@ -87,6 +90,7 @@ static void lists(const uint8_t *id) {
   snprintf(h, sizeof h, "%02x%02x%02x%02x", id[0], id[1], id[2], id[3]);
   if (at) memcpy(at, h, 8);
   payload(NULL);
+  runs(GUARD_MS);
 }
 static void opens(bool by_phone) {
   pb_link_close();
@@ -100,7 +104,7 @@ static void answers(uint8_t said) {
   uint8_t b[26] = {SK_VERSION, said};
   memcpy(b + 2, st.it.id, 16);
   watch_gets((WatchPart[]){{SK_KEY_ANSWER, b, sizeof b}}, 1);
-  runs(50);
+  runs(GUARD_MS + 50); // what comes by itself counts no button before
 }
 static void presses(const char *keys) { // U S D B; L = Select held until it logs
   for (; *keys; keys++) {
@@ -193,7 +197,8 @@ static void holds(void) {
     logs_nothing("nor a moment later");
     st_hold(false);
     runs(1000);
-    logs_nothing("let go before its time: no dose");
+    is("let go before its time: no dose", pb_outbox()->n, 0); // an hour forward it is also long since anybody pressed
+    at_the_amount();
     st_hold(true);
     runs(600);
     watch_clock += sets[i].s;
@@ -218,7 +223,7 @@ static void holds(void) {
   st_let_go();
   runs(3000);
   logs_nothing("the button never came up: no dose");
-  is("no hold runs on", st_wants(), 0);
+  is("no hold runs on", st_held(), 0);
   st_hold(false);
   is("its late end is no press", st.when, false);
   presses("S");
@@ -233,13 +238,50 @@ static void holds(void) {
   payload(NULL);
 }
 
+// A choice nobody goes on with ends, so presses minutes apart never add up to a dose
+static void left_alone(void) {
+  at_the_amount();
+  presses("U");
+  runs(LEFT_MS - 5000);
+  ON("most of a minute: still there", AMOUNT);
+  presses("U");
+  runs(LEFT_MS - 5000);
+  ON("each press begins it anew", AMOUNT);
+  int32_t a = st.tenths;
+  st_rang(1 << SK_RING_K_LOW);
+  runs(5 * LEFT_MS);
+  ON("an alert stays", ALERT);
+  presses("B");
+  runs(LEFT_MS - 5000);
+  is("its own time doesn't count: the dose under it is as it was", st_top() == AMOUNT && st.tenths == a, true);
+  runs(6000);
+  ON("then it goes, to the glucose", NOW);
+  presses("L");
+  runs(1000);
+  is("and holding Select there logs nothing", pb_outbox()->n, 0);
+  presses("S");
+  runs(LEFT_MS + 1100);
+  ON("the list too", NOW);
+  st_rang(1 << SK_RING_K_LOW);
+  runs(1100);
+  presses("U");
+  runs(LEFT_MS + 1100);
+  ON("one that began at an alert goes back to it", ALERT);
+  presses("S");
+  ON("the rest of it", REST);
+  runs(LEFT_MS + 1100);
+  ON("as well", ALERT);
+  st.kinds = 0;
+  presses("B");
+}
+
 // The answer is lost and the next payload has the dose: what stands on the screen turns into what is true, by itself.
 static void lost_answers(void) {
   watch_empty();
   opens(false);
   payload(NULL);
   logs(SK_ENTRY_K_RAPID);
-  runs(ANSWER_WITHIN_MS + 500);
+  runs(ANSWER_WITHIN_MS + 1500);
   ON("no answer: not logged yet", WAITS);
   lists(st.it.id);
   is("the phone's list has it: logged", st_top() == DONE && st.said == SK_SAID_KNOWN && !st.gone && pb_outbox()->n == 0, true);
@@ -257,7 +299,7 @@ static void lost_answers(void) {
   is("listed before those ten seconds are over: logged too", st_top() == DONE && st.said == SK_SAID_KNOWN, true);
   presses("B");
   logs(SK_ENTRY_K_CARBS);
-  runs(ANSWER_WITHIN_MS + 500);
+  runs(ANSWER_WITHIN_MS + 1500);
   payload(NULL);
   ON("a list without it says nothing", WAITS);
   presses("S");
@@ -460,6 +502,48 @@ static void true_words(void) {
     presses("B");
   }
 
+  // it went out and nobody heard the answer: the phone may have it, and nothing says that it hasn't
+  int32_t end;
+  watch_empty();
+  watch_goes(false);
+  opens(false);
+  payload(NULL);
+  logs(SK_ENTRY_K_CARBS);
+  presses("BB");
+  says("sent, on the glucose", "g may be logged");
+  is("and in the watch's list of apps", strstr(app_line(&end), "g may be logged") != NULL, true);
+  is("for a day", end - watch_clock > 86000 && end - watch_clock <= 86400, true);
+  presses("S");
+  says("in the list", "g may be logged");
+  presses("B");
+  runs(ANSWER_WITHIN_MS);
+  presses("S");
+  walks_to(0);
+  presses("S");
+  runs(ANSWER_WITHIN_MS + 1500);
+  ON("its screen", WAITS);
+  says("the same", "|May be logged");
+  says("and it isn't the distance", "Waiting for your phone");
+  presses("B");
+  logs(SK_ENTRY_K_CARBS);
+  presses("B");
+  says("two of them", "2 may be logged");
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("SS");
+  runs(ANSWER_WITHIN_MS + 1500);
+  says("a mute too", "|May be muted|All|Waiting for your phone");
+  watch_empty();
+  watch_goes(true);
+  opens(false);
+  payload(NULL);
+  is("a glucose in the list of apps has its end", app_line(&end)[0] && end > watch_clock && end <= watch_clock + 1200, true);
+  pb_send_entry(SK_ENTRY_K_CARBS, 50, watch_clock);
+  is("what never went out stays there", !strcmp(app_line(&end), "5g not logged yet") && !end, true);
+
   // the key that signs a dose hasn't come, with the phone right there
   watch_empty();
   watch_goes(false);
@@ -487,9 +571,9 @@ static void true_words(void) {
   for (int stored = 0; stored < 2; stored++) {
     logs(SK_ENTRY_K_CARBS);
     if (stored) answers(SK_SAID_STORED);
-    runs(stored ? 50 : ANSWER_WITHIN_MS + 500);
+    runs(stored ? 50 : ANSWER_WITHIN_MS + 1500);
     presses("S");
-    runs(ANSWER_WITHIN_MS + 500);
+    runs(ANSWER_WITHIN_MS + 1500);
     says("an undo that waits", "Not undone yet");
     says("and the dose", stored ? "is still logged" : "may be logged");
     answers(SK_SAID_DONE);
@@ -504,6 +588,63 @@ static void true_words(void) {
   ON("the rest of the alert", REST);
   says("grey has its reason", "This phone can't add treatments");
   watch_empty();
+}
+
+// An alert's limits are settings of their own: it says why it rings, and what Up opens, also for a glucose that is in range
+static void alerts_in_range(void) {
+  static const struct {
+    int16_t v;
+    uint8_t kind;
+    const char *why;
+    int mark, opens;
+  } rings[] = {{78, SK_RING_K_LOW, "|Low", CARBS, SK_ENTRY_K_CARBS},    {75, SK_RING_K_VERY_LOW, "|Very low", CARBS, SK_ENTRY_K_CARBS},
+               {178, SK_RING_K_HIGH, "|High", RAPID, SK_ENTRY_K_RAPID}, {62, SK_RING_K_LOW, "|Low", CARBS, SK_ENTRY_K_CARBS},
+               {190, SK_RING_K_FALLING_FAST, "|Falling fast", CARBS, SK_ENTRY_K_CARBS}, {110, SK_RING_K_NO_DATA, "|No readings", -1, -1}};
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  for (unsigned i = 0; i < sizeof rings / sizeof *rings; i++) {
+    ((PbData *)pb_data())->payload.g.v = rings[i].v;
+    st_rang(1 << rings[i].kind);
+    runs(1100);
+    watch_mark = -1;
+    says("why it rings", rings[i].why);
+    is("the mark beside Up", watch_mark, rings[i].mark);
+    presses("U");
+    is("is what Up opens", st_top() == AMOUNT ? st.kind : -1, rings[i].opens);
+    presses(st_top() == AMOUNT ? "BB" : "B");
+    st.kinds = 0;
+  }
+}
+
+// What the phone's answer brings comes at a moment nobody can foresee: a press meant for what stood there before does nothing to it
+static void by_itself(void) {
+  static const struct {
+    uint8_t said, to;
+  } comes[] = {{SK_SAID_STORED, DONE}, {SK_SAID_PEN, PEN}};
+  for (int i = 0; i < 2; i++) {
+    watch_empty();
+    opens(false);
+    payload(NULL);
+    logs(SK_ENTRY_K_CARBS);
+    uint8_t b[26] = {SK_VERSION, comes[i].said};
+    memcpy(b + 2, st.it.id, 16);
+    watch_gets((WatchPart[]){{SK_KEY_ANSWER, b, sizeof b}}, 1);
+    runs(50);
+    presses("S");
+    runs(GUARD_MS - 200);
+    presses("DS");
+    ON("a press in its first second changes nothing", comes[i].to);
+    runs(200);
+  }
+  presses("SS");
+  is("Select alone answers nothing", st_top() == PEN && pb_outbox()->n == 1, true);
+  presses("US");
+  is("the same dose: this one isn't logged", st_top() == DONE && pb_outbox()->n == 0, true);
+  says("and it says so", "|Not logged");
+  says("with the reason", "Your pen logged");
+  runs(SAID_MS + 100);
+  ON("then the glucose", NOW);
 }
 
 // The first Pebble: every button ends what vibrates, and does its own thing
@@ -644,7 +785,7 @@ int main(void) {
   presses("L");
   ON("held: it goes", SENDING);
   const SkItem *it = &pb_outbox()->items[0];
-  is("as chosen", it->k == k && it->at == st.it.at && watch_clock - it->at - 600 < 3, true);
+  is("as chosen", it->k == k && it->at == st.it.at && abs(watch_clock - it->at - 600) < 3, true);
   answers(SK_SAID_STORED);
   ON("the phone has it", DONE);
   presses("S");
@@ -660,7 +801,7 @@ int main(void) {
   presses("SL");
   runs(ANSWER_WITHIN_MS - 500);
   ON("ten seconds of patience", SENDING);
-  runs(1000);
+  runs(1600);
   ON("not logged yet", WAITS);
   presses("B");
   ON("Back", NOW);
@@ -717,8 +858,11 @@ int main(void) {
   opens(false);
   payload(NULL);
   holds();
+  left_alone();
   lost_answers();
   not_done_is_said();
+  alerts_in_range();
+  by_itself();
   one_page();
   whatever_is_missing();
   true_words();
@@ -821,14 +965,14 @@ int main(void) {
                  {"the phone's question", SK_SAID_PEN, PEN}};
     for (int u = 0; u < 3; u++) {
       logs(SK_ENTRY_K_RAPID);
-      runs(ANSWER_WITHIN_MS + 500);
+      runs(ANSWER_WITHIN_MS + 1500);
       st_rang(ring[0]);
       answers(under[u].said);
       ON("the alert stays", ALERT);
       runs(1100);
       presses("B");
       is(under[u].what, st_top(), under[u].to);
-      presses(under[u].to == PEN ? "S" : "B");
+      presses(under[u].to == PEN ? "USB" : "B");
       is("and nothing is left", st_top() == NOW && pb_outbox()->n == 0 && pb_outbox()->lost_n == 0, true);
     }
 
@@ -856,6 +1000,21 @@ int main(void) {
     payload(NULL);
     is("over while a dose is on its way: the app stays for its answer", st_top() == SENDING && !st.exit, true);
     answers(SK_SAID_STORED);
+    memcpy(s_p, rings, s_n = rings_n);
+
+    // the phone ends the alert that came over a hold: the hold has ended with it
+    opens(false);
+    presses("S");
+    chooses(ROW_KIND);
+    presses("S");
+    st_hold(true);
+    runs(100);
+    payload(ring);
+    memcpy(s_p, calm, s_n = calm_n);
+    payload(NULL);
+    ON("over: the amount again", AMOUNT);
+    runs(HOLD_MS);
+    is("and its hold logs nothing", pb_outbox()->n, 0);
     memcpy(s_p, rings, s_n = rings_n);
 
     opens(true);

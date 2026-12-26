@@ -71,6 +71,7 @@ static void changed(void) {
   s_read_at = g->on ? g->t : SK_NIL;
   s_was = s_face.state == FACE_VALUE && !s_face.value.old ? s_face.value.deg : 0;
   show();
+  if (!s_frame) s_moved = FACE_STILL;
   if (!newer || s_face.night || s_face.state != FACE_VALUE || s_face.value.old || s_frame) return;
   s_started = ms();
   frame(NULL);

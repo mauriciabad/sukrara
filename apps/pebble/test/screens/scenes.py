@@ -237,7 +237,7 @@ def app():
     out += [App("list-low", Step(0, "S"), **LOW), App("list-muted", Step(0, "SDDD"), st=ALL_MUTED), App("list-lowsmuted", Step(0, "SDDD"), st=muted_lows),
             App("list-waits", *logs(), Step(1000, "BS"), far=True, **HIGH), App("list-waits-es", *logs(), Step(1000, "BS"), far=True, es=True, **HIGH),
             App("list-off", Step(0, "S"), log=False), App("list-off-es", Step(0, "S"), log=False, es=True),
-            App("list-less", Step(1100, "BSDDDD"), relaxed=True, **low), App("list-less-es", Step(1100, "BSDDDD"), relaxed=True, es=True, **low),
+            App("list-less", Step(1100, "BSDDD"), relaxed=True, **low), App("list-less-es", Step(1100, "BSDDD"), relaxed=True, es=True, **low),
             App("list-es", Step(0, "S"), es=True), App("list-es-3", Step(0, "SDDD"), es=True), App("list-night", Step(0, "S"), night=True)]
     out += [App("amount-rapid", Step(0, "SS")), App("amount-long", Step(0, "SDS")), App("amount-carbs", Step(0, "SDDS")),
             App("amount-when", Step(0, "SSSDDD")), App("amount-twice", Step(0, "SS"), treatments=[(3, RAPID, 4.5)]), App("amount-es", Step(0, "SS"), es=True),
@@ -250,20 +250,24 @@ def app():
     out += [App("sending-%d" % i, *logs(), Step(HELD + 300 * i)) for i in (1, 2)]
     out += [App("logged-rapid", *logs(), Step(1000, said=STORED), Step(4000)), App("logged-carbs", *logs(0, "SDDS"), Step(1000, said=STORED), Step(4000)),
             App("logged-long", *logs(0, "SDS"), Step(1000, said=STORED), Step(4000)), App("logged-es", *logs(), Step(1000, said=STORED), Step(4000), es=True),
-            App("undo-5", *logs(), Step(1000, said=STORED), Step(10500)), App("undone", *logs(), Step(1000, said=STORED), Step(1200, "S"), done(1300), Step(1600)),
+            App("undo-5", *logs(), Step(1000, said=STORED), Step(10500)), App("undone", *logs(), Step(1000, said=STORED), Step(2100, "S"), done(1300), Step(1600)),
             App("logged-over", *logs(), Step(1000, said=STORED), Step(11200))]
+    out += [App("now-sent", *logs(), Step(1000, "B")), App("now-sent-es", *logs(), Step(1000, "B"), es=True), App("list-sent-es", *logs(), Step(1000, "BS"), es=True),
+            App("queued-late-es", *logs(), Step(12000), es=True), App("queued-mute-late", Step(0, "SDDDSS"), Step(12000))]
     out += [App("queued", *logs(), far=True), App("queued-es", *logs(), far=True, es=True), App("queued-late", *logs(), Step(11000)),
-            App("queued-undo", *logs(), Step(1000, said=STORED), Step(1200, "S", far=True)),
+            App("queued-undo", *logs(), Step(1000, said=STORED), Step(2100, "S", far=True)),
             App("queued-mute", Step(1100, "DS"), far=True, **low), App("queued-mute-es", Step(1100, "DS"), far=True, es=True, **low),
             App("lost", *logs(), Step(1000, said=OFF)), App("lost-es", *logs(), Step(1000, said=OFF), es=True),
-            App("pen", *logs(), Step(1000, said=PEN)), App("pen-es", *logs(), Step(1000, said=PEN), es=True), App("pen-other", *logs(), Step(1000, said=PEN), Step(1500, "D"))]
+            App("pen", *logs(), Step(1000, said=PEN)), App("pen-es", *logs(), Step(1000, said=PEN), es=True), App("pen-other", *logs(), Step(1000, said=PEN), Step(2100, "D")),
+            App("pen-skipped", *logs(), Step(1000, said=PEN), Step(2100, "US")), App("pen-skipped-es", *logs(), Step(1000, said=PEN), Step(2100, "US"), es=True)]
     out += [App("mute", Step(0, "SDDDS")), App("mute-es", Step(0, "SDDDS"), es=True), App("mute-forever", Step(0, "SDDDSUUU")),
             App("mute-forever-es", Step(0, "SDDDSUUU"), es=True), App("mute-lows", Step(1100, "D"), **low), App("mute-lows-es", Step(1100, "D"), es=True, **low),
             App("mute-highs", Step(1100, "D"), **high), App("sending-mute", Step(1100, "DS"), Step(1400), **low), App("mute-lows-on", Step(1100, "DS"), done(1300), **low),
             App("mute-on", Step(0, "SDDDSS"), done(300)), App("mute-on-night", Step(0, "SDDDSS"), done(300), night=True),
             App("unmuted", Step(0, "SDDDSS"), done(300), Step(600), st=ALL_MUTED), App("unmuted-lows", Step(0, "SDDDSS"), done(300), Step(600), st=muted_lows)]
     out += [App("alert-low-flash", announce=(["low"], 1), **low), App("alert-low", Step(1100), announce=(["low"], 1), **low),
-            App("alert-verylow", Step(1100), rings=["very_low"], announce=(["very_low"], 7), **VERY_LOW)]
+            App("alert-verylow", Step(1100), rings=["very_low"], announce=(["very_low"], 7), **VERY_LOW),
+            App("alert-back", Step(1100), rings=["low"], v=78, deg=0, kind="low", treatments=BEFORE)]
     out += [App("alert-" + n, **x) for n, x in (
         ("high", high),
         ("veryhigh", dict(rings=["very_high"], **VERY_HIGH)), ("xh", dict(rings=["extremely_high"], **EXTREME)), ("fall", dict(rings=["falling_fast"], **FALLING)),
@@ -281,7 +285,7 @@ def app():
             App("less-waits", Step(1100, "SS"), far=True, **low), App("less-waits-es", Step(1100, "SS"), far=True, es=True, **low),
             App("list-less-waits-es", Step(1100, "SS"), Step(1200, "BS"), far=True, es=True, **low),
             App("less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), es=True, **low),
-            App("undo-unsure", *logs(), Step(11000, "S"), Step(21500)), App("undo-unsure-es", *logs(), Step(11000, "S"), Step(21500), es=True),
+            App("undo-unsure", *logs(), Step(11500), Step(12500, "S"), Step(23500)), App("undo-unsure-es", *logs(), Step(11500), Step(12500, "S"), Step(23500), es=True),
             App("setup-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", **nothing)), far=True),
             App("setup-waits-es", *logs(), Step(1000, "B"), Step(1100, then=App("", es=True, **nothing)), far=True, es=True),
             App("update-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", version=0)), far=True)]

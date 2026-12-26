@@ -25,12 +25,10 @@ static uint8_t s_failed;           // questions in a row that didn't get through
 const PbData *pb_data(void) { return &s_data; }
 
 // Takes [b] (its own memory, given away), the payload that arrived or was kept with [skew]; false = not one, freed
-static bool take(uint8_t *b, uint16_t n, int32_t skew) {
+static bool take(uint8_t *b, uint16_t n, int32_t skew, int32_t now) {
   SkRead how = sk_read(b, n, s_profile, &s_data.payload);
   if (how == SK_BAD) {
-    free(b);
-    // the decoder cleared the payload: the kept message is read again
-    if (s_message) sk_read(s_message, s_size, s_profile, &s_data.payload);
+    free(b); // only a kept one, as the app opens: what arrives has been read once
     return false;
   }
   free(s_message);
@@ -38,6 +36,7 @@ static bool take(uint8_t *b, uint16_t n, int32_t skew) {
   s_size = n;
   s_data.any = true;
   s_data.skew = skew;
+  s_data.clock = now;
   s_data.version = s_data.payload.v;
   return true;
 }
@@ -86,7 +85,7 @@ static void received(DictionaryIterator *it, void *context) {
   }
   memcpy(b, t->value->data, t->length);
   int32_t skew = sk_skew(sent, now);
-  if (!take(b, t->length, skew)) return;
+  if (!take(b, t->length, skew, now)) return;
 #if SK_PROFILES & 2
   if (s_profile == SK_PROFILE_APP) pb_send_payload(&s_data.payload, s_data.payload.v == SK_VERSION ? SK_OK : SK_OTHER);
 #endif
@@ -155,6 +154,12 @@ void pb_link_ask(void) {
 void pb_link_on_ring(void (*rang)(uint8_t kinds)) { s_rang = rang; }
 
 void pb_link_tick(int32_t now) {
+  // the clock was set back: nobody knows how old the kept payload is, and it would look new for as long
+  if (now + SK_LATE_S < s_data.clock) {
+    s_data.any = false;
+    pb_store_payload(NULL, 0, 0); // nor when the clock comes there again
+  }
+  s_data.clock = now;
   if (!s_data.any || !s_data.payload.g.on || now + s_data.skew - s_data.payload.g.t > SK_LATE_S) pb_link_ask();
 #if SK_PROFILES & 2
   if (s_profile == SK_PROFILE_APP) pb_send_tick();
@@ -167,9 +172,10 @@ void pb_link_open(uint8_t profile, void (*changed)(void)) {
   int32_t skew;
   uint16_t n = pb_store_size();
   uint8_t *b = n ? malloc(n) : NULL;
+  int32_t now = time(NULL);
   // one kept from a time the watch hasn't reached: its clock went back (an empty battery), and the age can't be known
-  if (b && pb_load_payload(b, n, &skew) && sent_of(b) - skew - (int32_t)time(NULL) <= SK_LATE_S) {
-    take(b, n, skew);
+  if (b && pb_load_payload(b, n, &skew) && sent_of(b) - skew - now <= SK_LATE_S) {
+    take(b, n, skew, now);
   } else {
     free(b);
   }

@@ -57,8 +57,10 @@ extern uint8_t g_dots;
 const char *clock_text(int32_t t);             // of the watch's clock
 const char *amount_text(uint8_t kind, int32_t milli); // "4.5u", "30g"
 const char *item_amount(const SkItem *it);
-const char *not_done(const SkItem *it, bool yet); // "Not muted yet"
+bool maybe(const SkItem *it); // it went out and no answer came: the phone may have done it
+const char *not_done(const SkItem *it, bool yet); // "Not muted yet", "May be muted"
 const char *not_done_row(const SkItem *it, bool yet); // the same where a dose says which: "4.5u not logged yet"
+const char *app_line(int32_t *ends); // in the watch's list of apps
 const char *with(const char *format, const char *s); // one %s
 const char *with_n(const char *format, int n);       // one %d, maybe with a %%
 const char *ago_text(int32_t minutes, bool ago);

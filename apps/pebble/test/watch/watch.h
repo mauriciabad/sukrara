@@ -6,6 +6,7 @@
 #include <pebble.h>
 
 extern int watch_asked, watch_buzzes; // requests that went out; how often it vibrated
+extern int watch_stills;              // how often what vibrates was ended
 extern bool watch_quiet, watch_full;  // Quiet Time; a storage with no room left
 extern const char *watch_language;   // "en_US", "es_ES"
 extern bool watch_far;                // the phone is out of reach

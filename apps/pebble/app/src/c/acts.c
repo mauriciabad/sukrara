@@ -17,9 +17,12 @@ static const char *until(int32_t t) {
 }
 
 static const char *repeat(const SkItem *it) { return it->act == SK_MUTE_DO_LESS ? T(REPEAT_LESS) : T(REPEAT_AS_USUAL); }
-static const char *alert_word(void) {
-  uint8_t k = st_alert_kind();
-  return !view.value || k == SK_RING_K_NO_DATA ? T(NO_READINGS) : k == SK_RING_K_FALLING_FAST ? T(FALLING_FAST) : k == SK_RING_K_RISING_FAST ? T(RISING_FAST) : level_word(view.v.level, true);
+static const char *alert_word(void) { // why it rings: the value's range, or the alert's own name for a value that is still in range
+  static const uint8_t words[] = {[SK_RING_K_VERY_LOW] = SK_W_VERY_LOW, [SK_RING_K_LOW] = SK_W_LOW, [SK_RING_K_HIGH] = SK_W_HIGH,
+                                  [SK_RING_K_VERY_HIGH] = SK_W_VERY_HIGH, [SK_RING_K_EXTREMELY_HIGH] = SK_W_EXTREMELY_HIGH_SHORT,
+                                  [SK_RING_K_FALLING_FAST] = SK_W_FALLING_FAST, [SK_RING_K_RISING_FAST] = SK_W_RISING_FAST, [SK_RING_K_NO_DATA] = SK_W_NO_READINGS};
+  uint8_t k = view.value ? st_alert_kind() : SK_RING_K_NO_DATA;
+  return k <= SK_RING_K_EXTREMELY_HIGH && view.v.level ? level_word(view.v.level, true) : sk_word(words[k]);
 }
 
 // ---- the list and the rest of an alert
@@ -169,11 +172,15 @@ void screen_rest(void) {
   rows(n, st.rest);
 }
 
-void screen_pen(void) {
+static const char *pens(void) {
   static char b[48];
   char amount[SK_WORD + 2];
   strcpy(amount, amount_text(st.it.k, st.it.pen_a));
   snprintf(b, sizeof b, ROUND && !BIG ? T(YOUR_PEN_LOGGED_S_AT_S_SHORT) : T(YOUR_PEN_LOGGED_S_AT_S), amount, clock_text(st.it.pen_t));
+  return b;
+}
+
+void screen_pen(void) {
   int h = ROUND ? (BIG ? 46 : 34) : BIG ? 54 : 42, top = ROUND ? CY - (BIG ? 14 : 12) : H - 2 * h;
   int font = ROUND ? FH : UP(FT); // the same for both
   for (int i = 0; i < 2; i++) {
@@ -185,8 +192,10 @@ void screen_pen(void) {
     int y = top + i * h;
     if (chosen) rect(0, y, W, h, 0, INK);
     txt(font, t, ROUND ? CX : BIG ? 12 : 8, y + h / 2, ROUND ? AT_MIDDLE : AT_LEFT, chosen ? PAPER : INK);
+    if (!ROUND && st.pen < 0) icon(i ? I_DOWN : I_UP, W - (BIG ? 12 : 9), i ? y + h - (BIG ? 8 : 7) : y + (BIG ? 8 : 7), 9, INK, PAPER);
   }
-  para(ROUND ? (BIG ? FT : FB) : BIG ? G28B : G18B, b, CX, ROUND ? (BIG ? 38 : 26) : BIG ? 16 : 10, ROUND ? W * 64 / 100 : W - 16, AT_MIDDLE, INK);
+  if (ROUND) more(st.pen < 0, st.pen < 0); // the buttons that choose them
+  para(ROUND ? (BIG ? FT : FB) : BIG ? G28B : G18B, pens(), CX, ROUND ? (BIG ? 38 : 26) : BIG ? 16 : 10, ROUND ? W * 64 / 100 : W - 16, AT_MIDDLE, INK);
 }
 
 // ---- the amount: two fields; what Select's press does is its icon, what its hold does stands beside it
@@ -313,7 +322,7 @@ static __attribute__((noinline)) void answer(void) {
     s_a.icon = near ? I_PHONE : I_NOPHONE;
     s_a.title = not_done(it, true);
     // near and without the key that signs it, nothing they do here sends it: the phone brings that, and then has the word
-    s_a.more = !update ? (near && key ? T(WAITING_FOR_YOUR_PHONE) : T(OPEN_THIS_APP_NEAR_YOUR_PHONE_TO_SEND_IT)) : sk_update(pb_data()->version) == SK_UPDATE_APP ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
+    s_a.more = !update ? ((near && key) || (maybe(it) && it->what != SK_ASK_UNDO) ? T(WAITING_FOR_YOUR_PHONE) : T(OPEN_THIS_APP_NEAR_YOUR_PHONE_TO_SEND_IT)) : sk_update(pb_data()->version) == SK_UPDATE_APP ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
     if (it->what == SK_ASK_ENTRY) {
       snprintf(b, sizeof b, "%s, %s", kind_with(it->k, item_amount(it)), clock_text(it->at));
       s_a.what = b;
@@ -325,12 +334,19 @@ static __attribute__((noinline)) void answer(void) {
       int32_t to;
       bool muted = st_mute(&side, &to) && (side == SK_MUTE_SIDE_ALL || side == it->side); // as it is now
       if (muted && it->act == SK_MUTE_DO_MUTE) s_a.title = T(NOT_CHANGED_YET);
-      s_a.what = often ? repeat(it) : muted ? T(THEY_STAY_MUTED) : of_side(it->side, SK_W_ALL_ALERTS_STILL_RING, SK_W_LOWS_STILL_RING, SK_W_HIGHS_STILL_RING);
+      s_a.what = often ? repeat(it) : muted ? T(THEY_STAY_MUTED) : maybe(it) && !ends(it) ? of_side(it->side, SK_W_ALL, SK_W_LOWS, SK_W_HIGHS) : of_side(it->side, SK_W_ALL_ALERTS_STILL_RING, SK_W_LOWS_STILL_RING, SK_W_HIGHS_STILL_RING);
       if (!ends(it)) s_a.nub = I_UNDO;
     }
     return;
   }
   int left = 100 - (int)((st_ms() - st.since) * 100 / UNDO_MS);
+  if (st.gone && st.said == SK_SAID_PEN) {
+    s_a.icon = I_CROSS;
+    s_a.title = T(NOT_LOGGED);
+    s_a.what = kind_with(it->k, item_amount(it));
+    s_a.more = pens();
+    return;
+  }
   if (it->what == SK_ASK_ENTRY) {
     const SkUsual *u = st_usual(it->k);
     s_a.icon = I_CHECK;
@@ -487,8 +503,8 @@ void screen_alert(void) {
   s_al.beside = view.v.arrow && numw(f, view.v.text) + f.cap / 6 + al <= W - BAR - (ROUND ? 24 : BIG ? 10 : 8);
   rect(0, 0, W, H, 0, s_al.ground);
   alert_picture();
-  bool low = falling || (!rising && !s_al.none && view.v.level < 0);
-  bar(kind == SK_RING_K_NO_DATA || !st_usual(0) ? -1 : BAR_ADD + (low ? CARBS : RAPID), I_MORE, I_OFF);
+  int side = st_alert_side(); // as Up does
+  bar(side == SK_MUTE_SIDE_ALL || !st_usual(0) ? -1 : BAR_ADD + (side == SK_MUTE_SIDE_LOW ? CARBS : RAPID), I_MORE, I_OFF);
   p.icon = I_BELL;
   p.mark = -1;
   p.struck = 0;

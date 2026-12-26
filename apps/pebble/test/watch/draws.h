@@ -49,3 +49,4 @@ enum { RESOURCE_ID_A_28, RESOURCE_ID_A_36, RESOURCE_ID_A_48, RESOURCE_ID_SETUP_I
 #define gbitmap_destroy(b) (void)(b)
 
 extern char watch_said[600]; // every text drawn since the test emptied it, each after a |
+extern int watch_mark;         // the newest treatment's mark drawn in one colour, as beside a button; -1 = none since the test said so

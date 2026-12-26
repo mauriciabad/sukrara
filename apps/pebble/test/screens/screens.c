@@ -71,12 +71,12 @@ PreferredContentSize screens_size(void) { return s.flags & LARGE ? PreferredCont
 // ---- the stack: it is filled before, and what stays filled was never used ----
 
 // It ends where the app's own memory begins, but on the first Pebble, whose software keeps it elsewhere. There it is counted from
-// the app's main: ABOVE it stands what Pebble takes to start an app, as much as on the other watches ("main" in their logs). It is
+// the app's main: ABOVE it stands what Pebble takes to start an app, 72 or 88 bytes on the other watches ("main" in their logs). It is
 // filled only as far down as the test allows it to be used
 extern const uint8_t __pbl_app_info[];
 #define STACK ((PBL_DISPLAY_WIDTH >= 200 ? 4096 : 2048) - 32)
 #define FILL 0xA5C35A3Cu
-#define ABOVE 120
+#define ABOVE 88
 #define DEEP 1800
 static uintptr_t s_main;
 #ifdef PBL_PLATFORM_APLITE
@@ -198,7 +198,10 @@ void screens_timer_off(AppTimer *timer) {
 void screens_click(ButtonId b, ClickHandler f) { window_single_click_subscribe(b, f); }
 void screens_long(ButtonId b, uint16_t ms, ClickHandler f, ClickHandler up) { window_long_click_subscribe(b, ms, f, up); }
 void screens_raw(ButtonId b, ClickHandler down, ClickHandler up, void *context) { window_raw_click_subscribe(b, down, up, context); }
-static void ready(void *context) { APP_LOG(APP_LOG_LEVEL_INFO, "scene %d ready", s.scene); }
+static void ready(void *context) {
+  layer_mark_dirty(window_get_root_layer(window_stack_get_top_window())); // screens.py waits for a drawing after this
+  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d ready", s.scene);
+}
 #endif
 
 // ---- the texts: which one leaves the screen, the circle, or runs under a timeline event ----
@@ -248,7 +251,8 @@ static int s_layers;
 static __attribute__((noinline)) LayerUpdateProc begins(Layer *layer) {
   s_screen = layer_get_bounds(layer);
   s_screen.origin = GPointZero;
-  s_free = layer_get_unobstructed_bounds(layer).size.h;
+  GPoint moved = layer_get_bounds(layer).origin; // a screen that slides in: what is left of it isn't what an event leaves
+  s_free = moved.x || moved.y ? s_screen.size.h : layer_get_unobstructed_bounds(layer).size.h;
   int i = 0;
   while (s_layer[i].layer != layer) i++;
   fill();
@@ -342,7 +346,11 @@ static void received(DictionaryIterator *it, void *context) {
     s_minute(gmtime(&now), MINUTE_UNIT);
   }
   APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
-  app_timer_register(1, ready, NULL);
+#if SK_PROFILES & 2
+  app_timer_register(1, ready, NULL); // its buttons, from where the watch presses them
+#else
+  ready(NULL); // the drawing follows
+#endif
 }
 
 void screens_inbox(AppMessageInboxReceived f) {

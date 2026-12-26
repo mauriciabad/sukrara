@@ -34,6 +34,9 @@ static void hold_ends(void) {
   st.hold = HOLD_NONE;
 }
 
+static bool s_press; // a button brings what is shown now; else it came by itself, and no button counts at first
+static uint32_t guard(void) { return s_press ? 0 : GUARD_MS; }
+
 Screen st_top(void) { return st.stack[st.n - 1]; }
 
 static const SkPayload *now_(void) { return &pb_data()->payload; }
@@ -59,7 +62,7 @@ static void show(Screen s, Move m) {
   st.stack[st.n++] = s;
   st.move = m;
   st.since = st_ms();
-  st.guard = 0;
+  st.guard = guard();
   hold_ends();
 }
 
@@ -80,7 +83,7 @@ static void back(void) {
   if (st.n > 1) st.n--;
   st.move = MOVE_OUT;
   st.since = st_ms();
-  st.guard = 0;
+  st.guard = guard();
   hold_ends();
   if (st.news && browses()) unheard(false);
 }
@@ -91,7 +94,7 @@ static void home(void) {
   st.stack[0] = NOW;
   st.move = MOVE_OUT;
   st.since = st_ms();
-  st.guard = 0;
+  st.guard = guard();
   st.exit = st.by_phone;
   if (st.news) unheard(false);
 }
@@ -164,15 +167,14 @@ uint8_t st_alert_kind(void) {
   return SK_RING_K_NO_DATA;
 }
 
-// the side an alert is about; all = no readings
-static uint8_t alert_side(void) {
+uint8_t st_alert_side(void) {
   uint8_t k = st_alert_kind();
   return k == SK_RING_K_NO_DATA ? SK_MUTE_SIDE_ALL : k <= SK_RING_K_LOW || k == SK_RING_K_FALLING_FAST ? SK_MUTE_SIDE_LOW : SK_MUTE_SIDE_HIGH;
 }
 
 int st_rest(Row *rows) {
   const SkPayload *p = now_();
-  uint8_t side = alert_side();
+  uint8_t side = st_alert_side();
   int n = 0;
   for (int i = 0; i < p->ring_n && !n; i++) {
     if (p->ring[i].k != st_alert_kind()) continue;
@@ -282,7 +284,7 @@ static void goes_mute(uint8_t act, uint8_t side, uint8_t min) { goes(pb_send_mut
 
 static void asks(const SkItem *it) {
   st.it = *it;
-  st.pen = 0;
+  st.pen = -1; // neither: each answer takes two buttons
 }
 
 // what wasn't done, on the screen that says so
@@ -348,7 +350,7 @@ static void unheard(bool opening) {
   if (rings & ~st.left) {
     st.kinds = rings;
     show(ALERT, opening ? MOVE_NONE : MOVE_IN);
-    if (!opening) st.guard = GUARD_MS;
+    st.guard = GUARD_MS;
     return;
   }
   for (int i = 0; i < o->n; i++) {
@@ -419,7 +421,7 @@ static void press_mute(Button b) {
 }
 
 static void press_alert(Button b) {
-  uint8_t side = alert_side();
+  uint8_t side = st_alert_side();
   if (b == UP) {
     if (side != SK_MUTE_SIDE_ALL) amount(side == SK_MUTE_SIDE_LOW ? SK_ENTRY_K_CARBS : SK_ENTRY_K_RAPID);
   } else if (b == DOWN) {
@@ -501,13 +503,16 @@ static void select(void) {
       if (undoable()) take_back();
       break;
     case PEN: {
+      if (st.pen < 0) break;
       bool anyway = st.pen == 1;
       pb_send_pen(st.it.id, anyway);
       const SkItem *it = sk_outbox_find(pb_outbox(), st.it.id);
       if (anyway && it) {
         goes(it, 0, 0);
       } else {
-        home();
+        st.gone = true; // said: the pen has it, this one isn't logged
+        st.said = SK_SAID_PEN;
+        swap(DONE, MOVE_IN);
       }
       break;
     }
@@ -556,11 +561,12 @@ static void moves(int d) {
 static bool counts(void) {
   if (st_ms() - st.since < st.guard) return false;
   st.touched = true;
+  st.pressed = st_ms();
   pb_ring_stop();
   return true;
 }
 
-void st_press(Button b) {
+static void pressed(Button b) {
   if (!counts()) return;
   Screen s = st_top();
   if (b == BACK) {
@@ -591,6 +597,12 @@ void st_press(Button b) {
   } else {
     moves(b == UP ? -1 : 1);
   }
+}
+
+void st_press(Button b) {
+  s_press = true;
+  pressed(b);
+  s_press = false;
 }
 
 void st_long(Button b) {
@@ -662,7 +674,6 @@ void st_told(const SkNote *note) {
     }
   }
   swap(s, MOVE_IN);
-  if (s == PEN) st.guard = PRESS_MS;
 }
 
 static void drop(Screen s) {
@@ -700,6 +711,7 @@ void st_changed(void) {
     drop(ALERT);
     if (st_top() != top) { // over, or answered on the phone
       st.since = st_ms();
+      st.guard = GUARD_MS;
       st.move = MOVE_OUT;
       if (st.by_phone && st.n == 1) st.exit = true; // not from a dose being chosen or on its way
     }
@@ -713,13 +725,27 @@ void st_changed(void) {
   if (st.news && browses()) unheard(false); // the alert it waited for is over
 }
 
+// a list or an amount, that nobody goes on with
+static bool choosing(void) { return (st_top() == LIST || st_top() == AMOUNT || st_top() == REST) && !st.hold; }
+// ms until it ends. An alert's own time over it doesn't count: the minute begins anew when it is seen again
+static uint32_t left(void) {
+  uint32_t t = st_ms(), shown = t - st.since, pressed = t - st.pressed, idle = shown < pressed ? shown : pressed;
+  return idle < LEFT_MS ? LEFT_MS - idle : 0;
+}
+
 void st_time(void) {
+  if (choosing() && !left()) {
+    while (choosing()) back(); // to the glucose, or the alert it began at
+    return;
+  }
   uint32_t ms = st_ms() - st.since;
   switch (st_top()) {
     case AMOUNT:
       if (st.hold == HOLD_FULL) {
         hold_ends();
+        s_press = true; // the hold brings it
         goes(pb_send_entry(st.kind, st.tenths, time(NULL) - st.ago * 60), SK_ASK_ENTRY, 0);
+        s_press = false;
       }
       break;
     case SENDING:
@@ -747,9 +773,10 @@ void st_time(void) {
 }
 
 uint32_t st_wants(void) {
+  if (choosing()) return left() + 1;
   switch (st_top()) {
     case AMOUNT:
-      return st.hold ? 33 : 0;
+      return 33; // held
     case SENDING:
       return 300;
     case DONE:

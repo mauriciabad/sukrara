@@ -21,10 +21,13 @@ static void part(Part *p, uint8_t *n, int icon, int mark, const char *t) {
 }
 
 #if SK_PROFILES & 2
+// a refusal is an answer: what waits for a key or an update after one isn't done
+bool maybe(const SkItem *it) { return it->sent && it->wait == SK_WAIT_SEND; }
+
 // what waits for the phone, the first of the bottom line
 static bool waiting(void) {
   const SkOutbox *o = pb_outbox();
-  int doses = 0;
+  int doses = 0, unsure = 0;
   const SkItem *one = NULL;
   for (int i = 0; i < o->n; i++) {
     if (o->items[i].wait == SK_WAIT_PERSON) {
@@ -33,13 +36,14 @@ static bool waiting(void) {
     }
     if (o->items[i].what != SK_ASK_ENTRY) continue;
     doses++;
+    unsure += maybe(&o->items[i]);
     one = &o->items[i];
   }
   int lost = st_newest_lost();
   if (lost >= 0 && o->lost[lost].what == SK_ASK_ENTRY) {
     part(view.foot, &view.foot_n, -1, o->lost[lost].k, not_done_row(st_lost(lost), false));
   } else if (doses > 1) {
-    part(view.foot, &view.foot_n, I_NOPHONE, -1, with_n(T(D_NOT_LOGGED_YET), doses));
+    part(view.foot, &view.foot_n, I_NOPHONE, -1, with_n(unsure ? T(D_MAY_BE_LOGGED) : T(D_NOT_LOGGED_YET), doses));
   } else if (doses) {
     part(view.foot, &view.foot_n, -1, one->k, not_done_row(one, true));
   } else if (lost >= 0) {
@@ -118,13 +122,36 @@ const char *item_amount(const SkItem *it) {
 }
 #if SK_PROFILES & 2
 const char *not_done(const SkItem *it, bool yet) {
+  if (yet && maybe(it) && it->what == SK_ASK_ENTRY) return T(MAY_BE_LOGGED);
+  if (yet && maybe(it) && it->what == SK_ASK_MUTE && it->act == SK_MUTE_DO_MUTE) return T(MAY_BE_MUTED);
   static const uint8_t words[][2] = {{SK_W_NOT_LOGGED, SK_W_NOT_LOGGED_YET},   {SK_W_NOT_UNDONE, SK_W_NOT_UNDONE_YET}, // by SK_ASK_…, then
                                      {SK_W_NOT_MUTED, SK_W_NOT_MUTED_YET},     {SK_W_NOT_UNMUTED, SK_W_NOT_UNMUTED_YET}, // by SK_MUTE_DO_…
                                      {SK_W_NOTHING_HAS_CHANGED, SK_W_NOT_CHANGED_YET}, {SK_W_NOTHING_HAS_CHANGED, SK_W_NOT_CHANGED_YET}};
   return sk_word(words[it->what == SK_ASK_MUTE ? 2 + it->act : it->what - SK_ASK_ENTRY][yet]);
 }
 const char *not_done_row(const SkItem *it, bool yet) {
-  return it->what == SK_ASK_ENTRY ? with(yet ? T(S_NOT_LOGGED_YET) : T(S_NOT_LOGGED), item_amount(it)) : not_done(it, yet);
+  return it->what == SK_ASK_ENTRY ? with(!yet ? T(S_NOT_LOGGED) : maybe(it) ? T(S_MAY_BE_LOGGED) : T(S_NOT_LOGGED_YET), item_amount(it)) : not_done(it, yet);
+}
+
+// Our line in the watch's list of apps, written as the app closes: what waits, else the glucose until it turns old. [ends]: the watch's
+// clock, 0 = it stays. Of what went out nobody can say more until the app opens, and after a day the phone takes it no more
+const char *app_line(int32_t *ends) {
+  static char b[48];
+  const SkOutbox *o = pb_outbox();
+  const SkG *g = &pb_data()->payload.g;
+  view_update();
+  b[0] = *ends = 0;
+  if ((o->n || o->lost_n) && view.foot_n) {
+    snprintf(b, sizeof b, "%s", view.foot[0].t);
+    for (int i = 0; i < o->n && !o->lost_n; i++) {
+      if (maybe(&o->items[i]) && o->items[i].pressed + 86400 > *ends) *ends = o->items[i].pressed + 86400;
+    }
+  } else if (view.value && !view.v.old) {
+    const char *trend = !view.r.arrow ? NULL : view.r.band < 0 ? T(FALLING) : view.r.band > 0 ? T(RISING) : T(STEADY);
+    snprintf(b, sizeof b, "%s%s%s. %s", view.v.text, trend ? ", " : "", trend ? trend : "", clock_text(g->t - pb_data()->skew));
+    *ends = (g->old != SK_NIL && g->old > g->t ? g->old : g->t + SK_OLD_S) - pb_data()->skew;
+  }
+  return b;
 }
 #endif
 const char *with(const char *format, const char *s) {

@@ -13,6 +13,7 @@ typedef struct {
   SkPayload payload; // its texts point into the message kept with it
   bool any;          // there is one
   int32_t skew;      // sk_skew when it arrived
+  int32_t clock;     // the watch's own, last seen: set back, nobody knows how old the payload is
   uint8_t version;   // the version the phone last spoke: sk_update says which side to update
 } PbData;
 

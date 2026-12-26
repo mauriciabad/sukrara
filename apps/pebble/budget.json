@@ -1,5 +1,5 @@
 {
-  "about": "The memory every watch must have left for the heap once the app is loaded, bytes (tools/verify_pbw.py fails a build with less): a watch keeps an app's code, its data and its heap in one place, 24 KB on aplite, 64 on basalt, chalk, diorite and flint, 128 on emery and gabbro. The heap holds the message box (2,048 and a request; a face's 1,024), two payloads (the kept one and the one arriving: a face's are about 200 bytes), the windows and the drawing. A face takes about 2,000 of it (apps/pebble/test/screens says how much is left), so the first Pebble keeps 5,000 for one. What takes from it is decided here, not found on a wrist.",
+  "about": "The memory every watch must have left for the heap once the app is loaded, bytes (tools/verify_pbw.py fails a build with less): a watch keeps an app's code, its data and its heap in one place, 24 KB on aplite, 64 on basalt, chalk, diorite and flint, 128 on emery and gabbro. The heap holds the message box (2,048 and a request; a face's 1,024), two payloads (the kept one and the one arriving: a face's are about 200 bytes), the windows and the drawing. A face takes about 2,000 of it (apps/pebble/test/screens says how much is left), so the first Pebble keeps 5,000 for one. What takes from it is decided here, not found on a wrist. The app, measured on the watches' own software (test/screens, scene `most`: sixteen doses that wait, 64 treatments, an alert over the amount page, its payload of 1,367 bytes arriving once more): 5,296 at the fullest, which is the message box and all else 2,562 and two payloads. With two of the longest a message can carry (2,048) it is 6,660, and what Pebble itself takes for a moment while it draws was 800 at the most: 7,500 on the watches with 64 KB. The first Pebble's app has the face's payload and needs what a face does. The large watches keep what they had asked for: there it is only a sign that something has grown. A face took 2,256 at the most on any watch (the scene xh-ring, an arriving message included; GitHub, 26 December 2026): 4,000 on the first Pebble.",
   "ram": {
     "aplite": 24576,
     "basalt": 65536,
@@ -11,16 +11,16 @@
   },
   "heap": {
     "app": {
-      "aplite": 9000,
-      "basalt": 24000,
-      "chalk": 24000,
-      "diorite": 24000,
-      "flint": 24000,
+      "aplite": 5000,
+      "basalt": 7500,
+      "chalk": 7500,
+      "diorite": 7500,
+      "flint": 7500,
       "emery": 64000,
       "gabbro": 64000
     },
     "hills": {
-      "aplite": 5000,
+      "aplite": 4000,
       "basalt": 32000,
       "chalk": 32000,
       "diorite": 32000,
@@ -29,7 +29,7 @@
       "gabbro": 80000
     },
     "tilt": {
-      "aplite": 5000,
+      "aplite": 4000,
       "basalt": 32000,
       "chalk": 32000,
       "diorite": 32000,
