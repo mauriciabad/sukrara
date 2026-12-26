@@ -307,6 +307,8 @@ final class LiveLogic: Logic {
                 state.isOwn = own
                 try? await kept.save(state)
                 lookAtImports()
+                // what was read of them further back goes too, or can be reached again
+                tell(.olderReadings)
             }
             if !own {
                 endSharing()

@@ -6583,8 +6583,10 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   or a year later. The graph goes back to an import's first day at once, and no longer once it is taken out.
 - **A file that comes while something else is up** (`FileDesk.incoming`, `TakesFiles`) shows over it: a half-typed treatment is there again
   afterwards. iOS's own sheets are closed first. **An alert is never covered**: while one rings the file waits as *A file is waiting* under the
-  alert, and an open one makes room the moment an alert starts, or once something is tapped outside the app: *Treatment* or *Forget This
-  Sensor* on a notification, who asks to follow, an invite's link.
+  alert, and an open one makes room the moment an alert starts, also one that a mute held back until then, or once something is tapped outside
+  the app: *Treatment* or *Forget This Sensor* on a notification, who asks to follow, an invite's link. It waits in the first start and while a
+  request to follow does, too. What was said yes to never waits: when an alert comes with it, maybe by the file's own levels, its sheet
+  goes and the way back is in *Import and Export*.
 - **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
 - **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
@@ -6593,11 +6595,18 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 - **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
   low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
   by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
-  mutes and fewer reminders of the sensor's end. It compares what would be in force, so it holds on a **follower's** iPhone too: with *Settings From*
-  the followed person their levels, repeats and night go on and the file's wait (*Quieter Later*), but how an alert rings, whether any does and
-  all of *No Readings* are this iPhone's, and the file's from *Use* on. *Put Back* names what gets quieter by it too.
+  mutes and fewer reminders of the sensor's end, which come with alerts off too. An alert that takes the place of a milder one and is softer is
+  said as well: at 50 a low rang like an alarm, and *Very Low*, now on, is a notification. It compares what would be in force, so it holds on a
+  **follower's** iPhone too: with *Settings From* the followed person their levels, repeats and night go on and the file's wait, but how an alert
+  rings, whether any does and all of *No Readings* are this iPhone's, and the file's from *Use* on.
+- **What gets quieter only later is said too** (*Quieter Later*): once something is turned on that is off with these settings (all alerts, Night
+  Alerts, one alert), which on a follower's iPhone the followed person does without anything being touched here, and once a follower goes by this
+  iPhone's own settings. `QuieterFileTests` changes every value there is in the alerts' settings, alone, and compares what the sheet says
+  with what the rules ring; one that is added later fails it until somebody decides. *Put Back* names what gets quieter by it, now or later. Not
+  said: *No Readings* told sooner than 15 minutes after the last reading takes the place of a very low that would have repeated until then.
 - **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
-  ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`).
+  ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`); of a
+  file with all alerts off, that their phones get no low or high either.
 - **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
   for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
 - **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
@@ -6607,9 +6616,9 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 
 **States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
 *Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
-rings) → *Show* or *Don't Import*, on home and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
-the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed* →
-what was imported doesn't show, and is there again with one's own glucose.
+rings) → *Show* or *Don't Import*, on home, in the first start and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
+the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed*, or
+the same account is said to be somebody else's → what was imported doesn't show, however far back, and is there again with one's own glucose.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
