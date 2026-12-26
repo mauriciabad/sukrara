@@ -624,8 +624,8 @@ class PebbleLink(
 
     /**
      * The phone's notification, which was for the phone only, reaches the watch: seen meanwhile (unlocked, swiped), it doesn't. A watch
-     * can give a ring back before Android has its notification up (#427), so it is looked for again for a moment; a newer ring of its
-     * [place] has a way of its own.
+     * can give a ring back before Android has its notification up (#427), or while the phone rings on the glucose notification, so it is
+     * looked for again for a moment; a newer ring of its [place] has a way of its own.
      */
     private fun giveToNotification(kind: String) {
         scope?.launch(io) {
@@ -764,7 +764,7 @@ class PebbleLink(
         private const val BACK_MS = 3_000L
         private val SAME_RING: Duration = Duration.ofSeconds(2)
 
-        /** The waits before each look for a ring's notification. */
-        private val UP_MS = longArrayOf(0, 500, 1_500, 3_000)
+        /** The waits before each look for a ring's notification; the last look is after the phone's own ring (10 s), which nothing cuts. */
+        private val UP_MS = longArrayOf(0, 500, 1_500, 3_000, 6_000)
     }
 }

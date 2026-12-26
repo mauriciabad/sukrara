@@ -1407,7 +1407,7 @@ class AppGraph(
             pebbleMemory = data.typedStore("pebble", PebbleMemory.serializer(), PebbleMemory(), whenCorrupt = PebbleMemory()),
             pebblePost =
                 object : WristPost {
-                    override fun toWatch(kind: String) = AlertKind.fromWire(kind)?.let(alerts.notifier::toWatch) ?: false
+                    override fun toWatch(kind: String) = AlertKind.fromWire(kind)?.let(alerts.presenter::toWatch) ?: false
 
                     override fun quiet(kind: String) = AlertKind.fromWire(kind)?.let(alerts::quiet) ?: false
                 },

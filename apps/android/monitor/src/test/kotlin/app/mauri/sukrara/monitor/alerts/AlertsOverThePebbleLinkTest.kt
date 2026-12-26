@@ -90,6 +90,31 @@ class AlertsOverThePebbleLinkTest {
     private val phone = FakeRingPhone()
     private val notifier: AlertNotifier = AlertNotifier(ctx, RingProof(phone, clock = { 0 }), locked = { true }, wrist = wrist)
 
+    /** What the glucose notification was asked for, and when. */
+    private val onGlucose = mutableListOf<Pair<GlucoseAlertSink.Post, Instant>>()
+    private val sink =
+        object : GlucoseAlertSink {
+            override fun alert(
+                alert: GlucoseAlert?,
+                how: GlucoseAlertSink.Post,
+            ) {
+                onGlucose += how to clock.now()
+            }
+
+            override fun showing() = true
+        }
+
+    /** As `AlertsModule` makes it: the alerts are notifications of their own from when the link says that they go to a Pebble. */
+    private val presenter =
+        GlucoseAlertPresenter(
+            notifier,
+            sink,
+            watch = { ::link.isInitialized && link.state.value.alerts },
+            clock = { clock.now().toEpochMilli() },
+            canFullScreen = { false },
+            onPage = { false },
+        )
+
     /** Gravel with one watch, where Sukrara's face is open. */
     private class Face : PebblePort {
         var answer = PebbleSent.Taken
@@ -163,7 +188,7 @@ class AlertsOverThePebbleLinkTest {
                 memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Hills.id to PACKED))),
                 post =
                     object : WristPost {
-                        override fun toWatch(kind: String) = notifier.toWatch(AlertKind.fromWire(kind)!!)
+                        override fun toWatch(kind: String) = presenter.toWatch(AlertKind.fromWire(kind)!!)
 
                         override fun quiet(kind: String) = notifier.quiet(AlertKind.fromWire(kind)!!, alarm = false)
                     },
@@ -176,35 +201,24 @@ class AlertsOverThePebbleLinkTest {
 
     /**
      * Android had ended Sukrara and the alarm for *No data* starts it: the phone rings on the glucose notification, before the link runs.
-     * Then the link says that the alerts go to a Pebble, and the alert becomes a notification of its own, without a sound.
+     * The service comes even later, so nobody shows the alert again when the link says that the alerts go to a Pebble.
      */
     private suspend fun TestScope.noDataStartsSukrara(link: suspend () -> Unit) {
-        val onGlucose = mutableListOf<GlucoseAlertSink.Post>()
-        val sink =
-            object : GlucoseAlertSink {
-                override fun alert(
-                    alert: GlucoseAlert?,
-                    how: GlucoseAlertSink.Post,
-                ) {
-                    onGlucose += how
-                }
-
-                override fun showing() = true
-            }
-        var own = false
-        val presenter = GlucoseAlertPresenter(notifier, sink, watch = { own }, canFullScreen = { false }, onPage = { false })
-        val now = clock.now().epochSecond
-
-        fun show(silent: Boolean) = presenter.show(firingOf(AlertKind.NO_DATA, 0, now), AlertSettings(), silent, null, 0, now)
-        show(silent = false)
-        assertEquals("the phone rings at once", listOf(GlucoseAlertSink.Post.RING), onGlucose)
+        val rang = clock.now()
+        presenter.show(
+            firingOf(AlertKind.NO_DATA, 0, rang.epochSecond),
+            AlertSettings(),
+            silent = false,
+            who = null,
+            relaxedMin = 0,
+            now = rang.epochSecond,
+        )
+        assertEquals("the phone rings at once", listOf(GlucoseAlertSink.Post.RING to rang), onGlucose)
         glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf("no_data")))
-        wait(2)
         link()
-        own = true
-        show(silent = true)
         wait(30)
-        assertEquals("nor does it ring again", 1, onGlucose.count { it == GlucoseAlertSink.Post.RING })
+        assertEquals("nor does it ring again", 1, onGlucose.count { it.first == GlucoseAlertSink.Post.RING })
+        assertEquals("nothing cuts its sound", emptyList<Any>(), onGlucose.drop(1).filter { it.second < rang.plusSeconds(10) })
     }
 
     @Test fun `no data that starts Sukrara reaches the face, once`() =
