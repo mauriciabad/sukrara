@@ -16,12 +16,12 @@ enum class VoiceLanguage(
     val label: String,
     /** What the texts tell the person to say, in this language whatever the app's is. */
     val sentence: Int,
-    /** What makes a number alone an amount, for the rules. */
-    val units: String,
+    /** The words that make a number an amount, for the rules. */
+    val rapid: String,
 ) {
-    Spanish("es", "es-ES", "Español", R.string.voice_sentence_es, "unidades"),
-    Catalan("ca", "ca-ES", "Català", R.string.voice_sentence_ca, "unitats"),
-    English("en", "en-US", "English", R.string.voice_sentence_en, "units"),
+    Spanish("es", "es-ES", "Español", R.string.voice_sentence_es, "de rápida"),
+    Catalan("ca", "ca-ES", "Català", R.string.voice_sentence_ca, "de ràpida"),
+    English("en", "en-US", "English", R.string.voice_sentence_en, "rapid"),
     ;
 
     /** What the recogniser is asked for: this phone's own variety when the person has one (`es-MX`). */

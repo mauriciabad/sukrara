@@ -597,10 +597,11 @@ fun TreatmentDialogContent(
                 val label = whenLabel(active, zone, clock, CardWords.of(LocalContext.current.resources))
                 val later = !open && active.later(clock, zone)
                 val chip: @Composable (Boolean) -> Unit = { arrow ->
-                    WhenChip(label, arrow, open, later, Modifier.justMoved(speaks)) {
+                    val tap = {
                         haptics.tick()
                         if (open) fold(false) else unfold()
                     }
+                    WhenChip(label, arrow, open, later, tap, Modifier.justMoved(speaks))
                 }
                 if (options) {
                     // a page of its own: its name, and nothing of the form's
@@ -633,7 +634,7 @@ fun TreatmentDialogContent(
                         val (words, why) = voiceGo(speaks)
                         DialogActions(why, lock, null, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words, ring = false)
                     } else {
-                        DialogActions(greyed, lock, onOpenApp, onCancel, save)
+                        DialogActions(greyed, lock, onOpenApp, onCancel, save, saves = Modifier.pressed(speaks))
                     }
                 }
             },
@@ -921,6 +922,8 @@ private fun DialogActions(
     saveWord: String = stringResource(R.string.treatment_save),
     /** The countdown shows on *Cancel*; it stands still behind the microphone's options. */
     ring: Boolean = true,
+    /** Around *Save*, greyed or not. */
+    saves: Modifier = Modifier,
 ) {
     Box {
         DialogActionRow(
@@ -937,7 +940,7 @@ private fun DialogActions(
         ) {
             CountdownCancel(lock.takeIf { ring }, cancelWord, onCancel)
             Spacer(Modifier.width(8.dp))
-            Greyable(greyed) { usable ->
+            Greyable(greyed, saves) { usable ->
                 Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
                     Text(saveWord)
                 }

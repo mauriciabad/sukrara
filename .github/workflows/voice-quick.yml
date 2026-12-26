@@ -22,7 +22,7 @@ jobs:
         continue-on-error: true
         working-directory: apps/android
         run: |
-          ./gradlew --no-daemon --continue :feature:treatments:spotlessApply :monitor:spotlessApply :app:spotlessApply
+          ./gradlew --no-daemon --continue :feature:treatments:spotlessApply :monitor:spotlessApply :app:spotlessApply :core:model:spotlessApply || true
           git diff > format.patch; wc -l format.patch
       - name: Tests
         working-directory: apps/android
@@ -31,6 +31,10 @@ jobs:
         if: always()
         working-directory: apps/android
         run: ./gradlew --no-daemon --continue :monitor:testDebugUnitTest
+      - name: Keep the results
+        if: always()
+        working-directory: apps/android
+        run: mkdir -p results && cp -R feature/treatments/build/test-results/testDebugUnitTest results/treatments; cp -R core/model/build/test-results/test results/model; cp -R monitor/build/test-results/testDebugUnitTest results/monitor; true
       - name: Pictures
         if: always()
         working-directory: apps/android
@@ -44,7 +48,5 @@ jobs:
           path: |
             apps/android/format.patch
             apps/android/feature/treatments/build/outputs/roborazzi/voice*.png
-            apps/android/feature/treatments/build/test-results/**/*.xml
-            apps/android/monitor/build/test-results/**/*Listens*.xml
-            apps/android/monitor/build/test-results/**/*SoundGap*.xml
+            apps/android/results/**/*.xml
           if-no-files-found: ignore

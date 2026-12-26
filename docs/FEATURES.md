@@ -556,7 +556,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   wasn't said stays, the note too. **A sentence is understood whole or fills in nothing**: the form stays as it was and says why, with an example. While
   the person speaks only the words come and go: the fields fill in once, when the sentence is over.
 - **Nothing said is ever saved by itself**: *Save* is a press, on amounts in sight. For 0.5 s after the form fills in it only ticks,
-  for a finger already on its way, and again when a form with a spoken amount comes back into sight (after a pump user's *Set*). An amount
+  for a finger already on its way, also for one that lay on it since before and lifts later; and again when a form with a spoken amount comes back into sight (after a pump user's *Set*). An amount
   that was never in sight (a small phone, large text), said now, before the phone was turned or in a kept draft, is scrolled into sight by the first press; the
   next one saves. While it listens *Save* is greyed (*Stop the microphone first*): what is being said would be lost and look logged. A sentence that ends with
   *guárdalo*, or says nothing else, is answered: *Not saved yet. Press Save.*

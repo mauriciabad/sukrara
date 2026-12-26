@@ -11,6 +11,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +46,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -64,6 +70,7 @@ import app.mauri.sukrara.designsystem.dialog.DialogRadio
 import app.mauri.sukrara.designsystem.field.highContrast
 import app.mauri.sukrara.designsystem.form.ButtonChoice
 import app.mauri.sukrara.designsystem.form.ChoiceButtons
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -287,38 +294,55 @@ internal fun Modifier.justFilled(
     bring: BringIntoViewRequester,
 ): Modifier {
     val result = voice?.result
-    // seen too when its own time goes: the time button has set one for all
-    val own = form.own[kind]
-    var had by remember { mutableStateOf(own) }
-    val tint =
-        tint(result, own) {
-            val went = had != null && own == null
-            had = own
-            went || result?.put?.contains(kind) == true
-        }
-    // the label is at the top and the amount at the bottom: seen is nearly all of it
+    // gone from the dialog (the calendar, a pump user's *Set*) it isn't in sight
+    DisposableEffect(voice, kind) { onDispose { voice?.sees(kind, false) } }
     return bringIntoViewRequester(bring)
-        .onVisibilityChanged(minFractionVisible = SEEN) { voice?.sees(kind, it) }
-        .tinted(tint, OutlinedTextFieldDefaults.roundedShape)
+        .onGloballyPositioned {
+            // what the scrolling, the buttons and the keyboard leave of it. The amount is at the bottom, so nearly all counts
+            voice?.sees(kind, it.boundsInRoot().height >= it.size.height * SEEN)
+        }.tinted(tint(result, result?.put?.contains(kind) == true, form.own[kind]), OutlinedTextFieldDefaults.roundedShape)
 }
 
 /** The same over the time button when the sentence moved it: a lost *ahora* must not pass for now. */
 @Composable
-internal fun Modifier.justMoved(voice: VoiceInput?): Modifier {
-    val result = voice?.result
-    return tinted(tint(result) { result?.moved == true }, CircleShape)
-}
+internal fun Modifier.justMoved(voice: VoiceInput?): Modifier =
+    tinted(tint(voice?.result, voice?.result?.moved == true, null), CircleShape)
 
-/** Runs once for each change of [keys] that [shows]; nothing moves with reduced motion. */
+/** Tells [VoiceInput.press] of the finger on *Save*: also while that is greyed, for it would press it as it lifts. */
+internal fun Modifier.pressed(voice: VoiceInput?): Modifier =
+    if (voice == null) {
+        this
+    } else {
+        pointerInput(voice) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                try {
+                    voice.press(true)
+                    // the last pass: the button has had the finger's end by then
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                    } while (event.changes.any { it.pressed })
+                } finally {
+                    voice.press(false)
+                }
+            }
+        }
+    }
+
+/** Runs for each sentence that [changed] the place, and as its [own] time goes: the time button has set one for all. */
 @Composable
 private fun tint(
-    vararg keys: Any?,
-    shows: () -> Boolean,
+    result: VoiceResult?,
+    changed: Boolean,
+    own: Moment?,
 ): Animatable<Float, AnimationVector1D> {
     val reduced = LocalReducedMotion.current
     val tint = remember { Animatable(0f) }
-    LaunchedEffect(*keys) {
-        if (!shows() || reduced) return@LaunchedEffect
+    var had by remember { mutableStateOf(own) }
+    LaunchedEffect(result, own) {
+        val went = had != null && own == null
+        had = own
+        if (reduced || !(went || changed)) return@LaunchedEffect
         tint.snapTo(TINT)
         tint.animateTo(0f, tween(TINT_MS))
     }

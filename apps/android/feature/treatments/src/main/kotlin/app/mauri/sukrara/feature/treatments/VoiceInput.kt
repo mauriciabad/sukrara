@@ -173,8 +173,12 @@ class VoiceInput(
      * saved, or the second of two quick taps on the other side's *Save* would save it.
      */
     fun shown() {
-        if (filledAt == null || form().amounts().isEmpty()) return
+        if (filledAt != null && form().amounts().isNotEmpty()) filled()
+    }
+
+    private fun filled() {
         filledAt = now()
+        early = pressing
         refilled()
     }
 
@@ -205,8 +209,20 @@ class VoiceInput(
         return kind
     }
 
-    /** What was said is in the form since less than [SEEN_MS]: nobody has seen it yet, so *Save* does nothing. */
-    fun unseen(): Boolean = filledAt?.let { Duration.between(it, now()).toMillis() in 0 until SEEN_MS } == true
+    /** A finger is on *Save*, and it came down before what it would save could be seen. */
+    private var pressing = false
+    private var early = false
+
+    /** A finger comes down on *Save*, greyed or not ([down]), or has left it. */
+    fun press(down: Boolean) {
+        pressing = down
+        early = down && isNew()
+    }
+
+    /** What was said is in the form since less than [SEEN_MS], or since the finger lies on *Save*: nobody said yes to it, so it does nothing. */
+    fun unseen(): Boolean = early || isNew()
+
+    private fun isNew() = filledAt?.let { Duration.between(it, now()).toMillis() in 0 until SEEN_MS } == true
 
     /** The sentence is whole, only its reading is left: it goes in whatever comes. */
     private var whole = false
@@ -444,10 +460,7 @@ class VoiceInput(
                         moved = form().moment != time,
                         unsaved = form().entries?.isNotEmpty() == true && SaveOrder.isIn(read),
                     )
-                if (read.changed) {
-                    filledAt = now()
-                    refilled()
-                }
+                if (read.changed) filled()
                 stopped(filled = read.changed)
             }
 
@@ -495,7 +508,7 @@ class VoiceInput(
 
         // *5* and *cinco* are the same amount; any other word is its letters
         fun meaning(word: String): Any =
-            TreatmentSentence.read("$word ${language.units}", language.id, at).treatments.singleOrNull()?.amount ?: word.lowercase()
+            TreatmentSentence.read("$word ${language.rapid}", language.id, at).treatments.singleOrNull()?.amount ?: word.lowercase()
         val heard = first.words.pieces()
         val stuck = heard.size - unclear.words.pieces().size
         val all = heard.map(::meaning)

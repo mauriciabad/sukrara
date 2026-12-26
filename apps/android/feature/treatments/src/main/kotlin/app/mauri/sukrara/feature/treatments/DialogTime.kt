@@ -79,8 +79,8 @@ internal fun WhenChip(
     arrow: Boolean,
     open: Boolean,
     later: Boolean,
-    modifier: Modifier = Modifier,
     onTap: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val reduced = LocalReducedMotion.current
     val spoken = stringResource(R.string.treatment_when_a11y, label)
