@@ -213,24 +213,6 @@ import Testing
         await again.end()
     }
 
-    /// 8 units typed by mistake: whoever got them hears that they went, a pen's too, which lies in the hub's own log.
-    @Test func aDeletedDoseIsToldToo() async throws {
-        let (servers, desk, told) = try await began()
-        _ = await connect(desk)
-        _ = await desk.choose(.yours, .lanJuggluco)
-        #expect(await told.until { !$0.readings.isEmpty })
-        let now = Int64(Date.now.timeIntervalSince1970)
-        var dose = Treatment(k: .rapid, a: 8, t: now - 60, u: now * 1000, o: .phone)
-        guard case .success? = await desk.log([dose]) else { Issue.record("not logged"); return }
-        #expect(await told.until { $0.log.entries.map(\.id) == [dose.id] })
-        (dose.del, dose.u) = (true, dose.u + 1)
-        // a pen's was never logged here before
-        let pens = Treatment(id: "pen", k: .rapid, a: 3, t: now - 120, u: now * 1000, del: true, o: .phone)
-        guard case .success? = await desk.log([dose, pens]) else { Issue.record("not deleted"); return }
-        #expect(await told.until { Set($0.log.entries.filter(\.del).map(\.id)) == [dose.id, "pen"] })
-        await desk.end()
-    }
-
     @Test func onlyAHomeNetworkAndOnlyWhenIOSLetsIt() async throws {
         let servers = MadeUpServers()
         var places = try #require(

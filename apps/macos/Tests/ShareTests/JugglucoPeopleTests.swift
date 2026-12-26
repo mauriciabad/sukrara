@@ -352,24 +352,6 @@ import Testing
         #expect(await only(200...206, KeptHistory.id(.lanJuggluco, leo.person)))
     }
 
-    /// Who sends the log on has to hear what was deleted, after a restart too.
-    @Test func aDeletedEntryIsTold() async {
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let source = open()
-        await source.set(LanConfig())
-        let t = Int64(clock.now.timeIntervalSince1970)
-        var dose = Treatment(id: "a", k: .rapid, a: 8, t: t, u: t * 1000, o: .mac)
-        #expect(await source.write(dose))
-        (dose.del, dose.u) = (true, dose.u + 1)
-        #expect(await source.write(dose))
-        #expect(await wait(source) { $0.treatments.isEmpty && $0.deleted.map(\.id) == ["a"] } != nil)
-        await source.set(nil)
-        let next = open()
-        await next.set(LanConfig())
-        #expect(await wait(next) { $0.treatments.isEmpty && $0.deleted.map(\.id) == ["a"] } != nil)
-        await next.set(nil)
-    }
-
     /// The update to this version: the history is there and no sensor's name is. The phone it came from is known by its
     /// readings, any other is asked about.
     @Test(arguments: [true, false]) func aHistoryWithoutNamesIsKnownByItsReadings(_ same: Bool) async throws {

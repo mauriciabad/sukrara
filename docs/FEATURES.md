@@ -6436,7 +6436,6 @@ Juggluco tried, and iOS's question neither (the simulator has none).
 - **Someone else's stays theirs** (`SourceChoice.jugglucoIs`): with *Someone Else* the source is *theirs* before a word of it is read, so followers,
   Nightscout, Tidepool, LibreView and Apple Health get nothing more; the question says so. *Mine* again (*Change Source*) reads the Juggluco that was just found, in its own
   history: nothing that was read of the one is ever in the other's.
-- **What is logged here can be deleted everywhere**: a deleted entry goes to followers and uploads as deleted (`LanSnapshot.deleted`), a pen's too.
 
 **States and exits**: *Not connected* → *Connect*, or back. *Not found*, *refuses the API secret*, *not an address on your
 network* → an alert says what helps, the page stays. *May not use the local network* → *Open Settings*. *Works*, *Late*, *Nothing new

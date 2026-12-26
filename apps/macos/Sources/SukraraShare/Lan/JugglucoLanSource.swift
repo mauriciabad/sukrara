@@ -1116,9 +1116,9 @@ public actor JugglucoLanSource: LanSourcing {
         guard !secret.isEmpty, !locked.isEmpty else { return (nil, locked.first, denied) }
         let asked = locked.filter { !headers(secret, to: $0).isEmpty }
         guard !asked.isEmpty else { return (nil, locked.first, false) }
-        let secret = JugglucoApi.headers(secret: secret)
-        let retried = await probe(asked, headers: secret)
-        for base in retried.locked { refused(secret, at: base) }
+        let carried = JugglucoApi.headers(secret: secret)
+        let retried = await probe(asked, headers: carried)
+        for base in retried.locked { refused(carried, at: base) }
         return (retried.hit, retried.locked.first ?? locked.first, false)
     }
 
