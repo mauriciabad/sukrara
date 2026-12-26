@@ -24,11 +24,13 @@ module Outbox {
     const UNDO = "http://127.0.0.1:17582/sukrara/undo";
     const MAX = 24;
     const SENT_SHOWN_S = 600;
-    // THE LATE RULE (SPEC §13.1, open with the owner): true = an entry or mute waits for the phone however long it is
-    // away (the outbox sends it when the phone is back); false = one not sent within NEVER_LATE_S is dropped and the
-    // person told "Not sent, nothing saved".
+    // THE LATE RULE (SPEC §13.1): true = an entry waits for the phone however long it is away (the outbox sends it when
+    // the phone is back); false = one not sent within NEVER_LATE_S is dropped and the person told "Not sent, nothing saved".
     const SEND_LATE = true;
     const NEVER_LATE_S = 120;
+    // What silences (Mute, Remind less) never waits longer than this, whatever SEND_LATE says: no alert is silenced by an
+    // old press. The phone holds it to the same (contracts/watchface/payload README "Mute from the watch").
+    const MUTE_LATE_S = 600;
 
     var _done as Method? = null;
     var _sending as String? = null;
@@ -155,14 +157,20 @@ module Outbox {
         save(list);
     }
 
-    // What the HMAC covers: id|k|a|t|s|f (an entry), id|do|side|min|s (a mute) or id|s (an undo), the strings exactly
+    // when the person confirmed it, on the phone's clock (`c`: a mute says it, as an old one isn't done)
+    function pressed(it as Dictionary) as String {
+        var c = it.get("c");
+        return ((c instanceof Number ? c : 0) + lead()).toString();
+    }
+
+    // What the HMAC covers: id|k|a|t|s|f (an entry), id|do|side|min|s|c (a mute) or id|s (an undo), the strings exactly
     // as sent.
     function signed(it as Dictionary, s as String) as String {
         if ("u".equals(it.get("w"))) {
             return it.get("id") + "|" + s;
         }
         if ("m".equals(it.get("w"))) {
-            return it.get("id") + "|" + it.get("do") + "|" + it.get("side") + "|" + it.get("min") + "|" + s;
+            return it.get("id") + "|" + it.get("do") + "|" + it.get("side") + "|" + it.get("min") + "|" + s + "|" + pressed(it);
         }
         return it.get("id") + "|" + it.get("k") + "|" + it.get("a") + "|" + it.get("t") + "|" + s + "|" + it.get("f");
     }
@@ -175,6 +183,9 @@ module Outbox {
         var fields = "m".equals(w) ? ["do", "side", "min"] : "u".equals(w) ? [] : ["k", "a", "t", "f"];
         for (var i = 0; i < fields.size(); i++) {
             out.put(fields[i], it.get(fields[i]));
+        }
+        if ("m".equals(w)) {
+            out.put("c", pressed(it));
         }
         out.put("mac", mac(keyHex, signed(it, s.toString())));
         return out;
@@ -214,13 +225,23 @@ module Outbox {
             + h.substring(20, 32);
     }
 
+    // how long [it] may wait for the phone, s; null = however long it is away
+    function patience(it as Dictionary) as Number? {
+        if ("mute".equals(it.get("do")) || "less".equals(it.get("do"))) {
+            return MUTE_LATE_S;
+        }
+        return SEND_LATE ? null : NEVER_LATE_S;
+    }
+
     // the next item to send at the watch time [now]: a new one (a sig waits for a new key, a pen for the person);
-    // without SEND_LATE, one confirmed more than NEVER_LATE_S ago is dropped first
+    // one that waited past its patience is dropped first
     function next(now as Number) as Dictionary? {
         var list = items();
         for (var i = 0; i < list.size(); i++) {
             var it = list[i];
-            if (!SEND_LATE && now - (it.get("c") as Number) > NEVER_LATE_S) {
+            var most = patience(it);
+            var c = it.get("c");
+            if (most != null && now - (c instanceof Number ? c : 0) > most) {
                 list.remove(it);
                 save(list);
                 tell("late", it, now);

@@ -12,7 +12,7 @@ and the glucose notification decide it (SPEC ground rule 1). Why it travels the 
 | `cases.json` | phone state → exact payload, per profile (`cases` the face, `app`, `field`); for the face also what it makes of it at a given watch time, the message order rule, versions it ignores; a payload as Garmin's own serializer writes it |
 | `entries.json` | entries from the watch: request → the phone's answer → what it stores |
 | `undos.json` | *Undo* of an entry the watch logged: request → the phone's answer → the entry its delete removes |
-| `mutes.json` | mutes from the watch: request → the phone's answer → the alert runtime's action |
+| `mutes.json` | mutes from the watch: request → the phone's answer → the alert runtime's action; `since` in it and in `entries.json` is when the phone made its key |
 | `schema.json` | the payload's JSON Schema (2020-12), one branch per profile; published at its `$id`, [sukrara.mauri.app/schemas/watch-payload.json](https://sukrara.mauri.app/schemas/watch-payload.json) (the website mounts this file) |
 
 Run by `WatchPayloadFixtureTest` (Android `:integrations`: phone → payload for every profile, through the wire format
@@ -219,7 +219,8 @@ The app logs rapid insulin, long-acting insulin and carbs with `POST http://127.
 Garmin Connect's proxy (`makeWebRequest`; before API 6.0.3 a POST can only send its params as a form or JSON body, so
 both are taken). Another app on the phone can reach 127.0.0.1 too, so **every write is signed with `key`**, which only
 Garmin Connect's push to the app's id carries (docs/47 §6); a write needs one delivered push, and an app that never got
-one has nothing to log against anyway.
+one has nothing to log against anyway. The phone makes the key once and keeps **when it made it** with it (below, *What
+waited for a key*).
 
 **Request** (`entries.json` `cases`): a JSON object (`Content-Type: application/json`) or a form
 (`application/x-www-form-urlencoded`), at most 1 KB, **every value a string**:
@@ -246,13 +247,14 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 | `kind` | `k` isn't one of the three (notes stay the phone's) | no | drops it |
 | `known` | an entry with this `id` is in the log (a retry whose answer was lost, a replay, or a different entry under a known id): `e` = the stored one `{t, k, a}`, or null when it was deleted on the phone | **never a second time**, never changed | removes it from the outbox |
 | `amount` | not a number, zero, over 100 u / 500 g, or more decimals than the phone stores (the phone's Add treatment limits, `TreatmentForm`; never rounded behind the person's back) | no | drops it |
-| `when` | `t` more than 1439 min before the phone's clock (a day) or more than 300 s after it | no | drops it, says *Not logged: too old* |
+| `when` | `t` more than 1439 min before the phone's clock (a day), before this phone made its key (below), or more than 300 s after the phone's clock | no: the phone lists it as *Not logged from your watch* | drops it, says *Not logged: too old* |
 | `off` | this phone takes no entries now (as `log` null) | no | drops it, says so |
 | `pen` | rapid or long insulin a pen entry of the same insulin already logged near `t` (the phone's *Already logged by your pen?*), `f` 0: `pen: {t, a}` | no | asks the person; *Log anyway* sends it again with `f` = 1 (a new `s` and `mac`), *Cancel* drops it |
 | `stored` | everything else: stored exactly as the phone's own Add treatment stores it (the same log, sync, quiet rules and uploads); `e` = `{t, k, a}` (`t` no later than the phone's clock) | yes | removes it from the outbox, says *Logged* |
 
 A request that isn't one (another path: 404; another method: 405; over 1 KB: 413; no parseable body or a field
-missing: 400 with `{r: bad}`) stores nothing.
+missing: 400 with `{r: bad}`) stores nothing. What the phone couldn't do (its storage failed, no time) is a 503 without an
+answer: the watch keeps the write and sends it again.
 
 **The outbox** (the watch): an entry goes into storage when the person confirms it, with its id; it leaves only on
 `stored` / `known` or a drop above, **or when a payload's `tx.i` has its id's first 8 characters** (an answer lost after the phone stored it).
@@ -264,6 +266,31 @@ negative one), or from a `clock` answer's `now`.
 **What follows**: the next payload (pushed at once: the entry changes it) has the entry in `tx` with its id, in `last`
 when the card's rule picks it, in `log` (`last`, `usual`; `order` as the phone's facts now say), and the alert
 runtime's quiet in `st` / `ring`.
+
+### What waited for a key
+
+The outbox sends all it holds as soon as a push brings a key. A phone near its watch used to have none (#429: from the
+app's first version, 22 November 2026, to the phone version that fixed it), and another phone, or one restored, makes a new
+one. What the watch kept from **before the phone made its key** didn't wait for the phone to be near; it waited, for weeks
+perhaps, for something that never came. The person has seen that it wasn't there and may have logged it again. So nothing of
+it takes effect by itself:
+
+| Waiting on the watch | The phone's answer | What the person sees |
+|---|---|---|
+| an entry taken before the key (`t`) | `when`, whatever its age | the watch: *Not logged: too old* if they are looking, else its *Waiting for the phone* goes. The phone keeps the entry and says so once, without a sound: *Not logged from your watch*, with a tap to log it at its own time |
+| an entry in the log already (a phone whose history came from the one before) | `known` | nothing: it is there |
+| an entry taken with the key made, while the phone was away | as ever: logged at its own time, up to a day | *Logged* |
+| a mute or *Remind less*, pressed before the key or more than 10 min ago | `when` (*Mute from the watch*) | the watch: *Not sent* if they are looking; the alerts go on |
+| *Undo* | as ever | it names one entry that this log has from the watch, and only takes that one back |
+
+- **Why the phone asks instead of logging it**: twice in the log is active insulin that isn't there and highs that stay
+  quiet; missing is a dose that the next one doesn't count with. Only the person knows which it is.
+- **By `t`, not by when it was confirmed**: the watch apps out there say no more. Someone who logs *30 min ago* in the first
+  half hour of the key gets *Not logged: too old* while looking at it, and the phone's list to log it from.
+- **One key per phone, so one moment for all its watches**: a second watch that comes near two days later has only what it kept
+  while it was away, which is ordinary waiting.
+- **A key damaged for good** is made anew, with a new moment; the next push brings it and what the watch signs with the old
+  one is answered `sig`, sent again with the new one, and judged by the rows above.
 
 ## Undo from the watch
 
@@ -310,11 +337,23 @@ the alert notification and home offer (`AlertControls`), never a rule of its own
 | `side` | `all` (*Mute all*), `low` or `high` (that side's alerts) |
 | `min` | for `mute`: `15`, `30`, `60`, `120`, or `0` = until turned off (`all` only: a side's mute always ends, contracts/alerts SPEC); for `unmute`, `less`, `usual`: `0` (`less` and `usual` take `low` or `high` only) |
 | `s` | when this try is sent, epoch s on the phone's clock |
-| `mac` | HMAC-SHA256 with the key over `id|do|side|min|s`, lowercase hex |
+| `c` | when the person pressed it, epoch s on the phone's clock (the watch clock then + `lead`). The watch apps from before 26 December 2026 don't send it |
+| `mac` | HMAC-SHA256 with the key over `id|do|side|min|s|c`, lowercase hex (without `c`: over the first five) |
 
 Answers (HTTP 200, `{id, r, …}`), checked in this order: `sig`, `clock` (with `now`), `id` as for entries; `action` = not
 one of the combinations above (nothing changes; the watch drops it); `known` = this action id was done in the last 10
-minutes (a retry, a replay: done once); `done` = the runtime ran it: *Mute all* for `min` minutes or until turned off,
+minutes (a retry, a replay: done once); `when` = **no alert is ever silenced by an old press** (nothing changes; the watch drops
+it and says *Not sent*):
+
+- `mute` and `less`, which silence, count for 10 minutes from `c`: a moment without the phone, one or two of the watch's
+  own tries. The watch lets them go by itself after that, so it never says *Waiting for the phone* for a mute that won't come.
+- `unmute` and `usual`, which bring alerts back, count for a day, as an entry does: who pressed *Unmute* wants to be woken,
+  also when the phone was away meanwhile.
+- None from before this phone made its key (*What waited for a key*), and none more than 300 s after the phone's clock.
+- One without `c` is answered `when` always: it was pressed now or a month ago, and nothing in it says which. **Muting from the
+  watch needs the watch app that says it**; with an older one *Mute* answers *Not sent*, and the phone's own *Mute* is there.
+
+`done` = the runtime ran it: *Mute all* for `min` minutes or until turned off,
 the side's mute for `min` minutes, *Unmute* of the side (it also ends a quiet after a treatment, as the phone's button
 does), the end of *Mute all*, or the side's *Remind less* / *Remind as usual* (its `relaxMin`).
 
@@ -345,7 +384,7 @@ What a face gets and when:
 
 A change lands with the phone and every app in the same change (parity group `watchface-link`), with `v` raised when
 an older app would misread it (CLAUDE.md: the wire formats are versioned; every app speaks the same version). A key
-an older app ignores needs no raise. Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
+an older app ignores needs no raise: a mute's `c` came to version 7 this way (#429). Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
 entries, undo and mute endpoints; the face's keys as in version 3. Version 5 (#199): the face profile is `face` (was
 `aura`) at `GET /sukrara/face` (was `/sukrara/aura`), the one profile of every watch face, Sukrara's or another's;
 its keys as in version 4. Version 6 (#255): `hist` is one string, a character per slot (*hist*), and the app's is 216

@@ -8,10 +8,13 @@ import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.SecretUnreadableException
+import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.SentLog
+import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -33,6 +36,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.net.URLEncoder
+import java.nio.ByteBuffer
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -51,13 +56,22 @@ class WatchWritesTest {
     private val undos = Json.parseToJsonElement(Contracts.file("watchface/payload/undos.json").readText()).jsonObject
     private val now = entries.getValue("now").jsonPrimitive.long
     private val clock = FakeClock(Instant.ofEpochSecond(now))
-    private val key =
+    private val bytes =
         entries
             .getValue("key")
             .jsonPrimitive.content
             .chunked(2)
             .map { it.toInt(16).toByte() }
             .toByteArray()
+
+    /** The fixtures' key as this phone keeps it, made at [since] (epoch s). */
+    private fun key(since: Long): WatchKey {
+        val secure = InMemorySecureStore()
+        runBlocking { secure.write(WatchKey.NAME, bytes + ByteBuffer.allocate(8).putLong(since).array()) }
+        return WatchKey(secure, clock)
+    }
+
+    private val made = entries.getValue("since").jsonPrimitive.long
 
     /** The phone's path as the case's answer says it ended; records what it was handed. */
     private class Port : WatchEntries {
@@ -68,6 +82,12 @@ class WatchWritesTest {
         override suspend fun add(e: WatchEntry): WatchLogged {
             got += e
             return outcome
+        }
+
+        val late = ArrayList<WatchEntry>()
+
+        override suspend fun notLogged(e: WatchEntry) {
+            late += e
         }
 
         var undone: WatchUndone = WatchUndone.Off
@@ -157,7 +177,13 @@ class WatchWritesTest {
                         WatchLogged.Off
                     }
                 }
-            val writes = WatchWrites({ key }, port, null, clock, log = { SentLog.line(it) })
+            val since =
+                c["phone"]
+                    ?.jsonObject
+                    ?.get("since")
+                    ?.jsonPrimitive
+                    ?.long ?: made
+            val writes = WatchWrites(key(since), port, null, clock, log = { SentLog.line(it) })
             val a = writes.answer(request(WatchWrites.ENTRIES, c))
             assertEquals(name, "200 OK", a.status)
             assertJson(name, answer, Json.parseToJsonElement(a.body))
@@ -170,6 +196,9 @@ class WatchWritesTest {
                 assertEquals(name, body.getValue("a").jsonPrimitive.content, e.amount)
                 assertEquals(name, body.getValue("t").jsonPrimitive.long, e.at.epochSecond)
                 assertEquals(name, body.getValue("f").jsonPrimitive.content == "1", e.force)
+                assertEquals("$name: since when this phone takes any", since, e.since.epochSecond)
+                // what the watch lets go as too old, the phone keeps
+                assertEquals(name, listOfNotNull(e.copy(at = minOf(e.at, clock.now())).takeIf { r == "when" }), port.late)
             }
         }
     }
@@ -187,7 +216,7 @@ class WatchWritesTest {
             assertEquals(name, c.getValue("signed").jsonPrimitive.content, signed)
             val port = Port()
             WatchUndone.entries.firstOrNull { it.r == r }?.let { port.undone = it }
-            val a = WatchWrites({ key }, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.UNDO, c))
+            val a = WatchWrites(key(made), port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.UNDO, c))
             assertEquals(name, "200 OK", a.status)
             assertJson(name, answer, Json.parseToJsonElement(a.body))
             if (r in setOf("sig", "clock", "id")) {
@@ -203,14 +232,30 @@ class WatchWritesTest {
     fun noKeyOnThePhoneSignsNothing() {
         val c = entries.getValue("cases").jsonArray[0].jsonObject
         val port = Port()
-        val a = WatchWrites({ null }, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.ENTRIES, c))
-        assertTrue(a.body.contains("\"r\":\"sig\""))
+        for (none in listOf(null, WatchKey(Refusing(IllegalArgumentException("unknown secret")), clock))) {
+            val a = WatchWrites(none, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.ENTRIES, c))
+            assertTrue(a.body.contains("\"r\":\"sig\""))
+        }
         assertTrue(port.got.isEmpty())
+    }
+
+    /** A full phone: no answer at all, so the watch keeps the dose; never one that lets it go. */
+    @Test
+    fun whatThePhoneCouldntStoreStaysOnTheWatch() {
+        val c = entries.getValue("cases").jsonArray[0].jsonObject
+        val lines = ArrayList<String>()
+        val full =
+            object : WatchEntries by WatchEntries.None {
+                override suspend fun add(e: WatchEntry): WatchLogged = throw IllegalStateException("disk full")
+            }
+        val a = WatchWrites(key(made), full, null, clock, log = { lines += it }).answer(request(WatchWrites.ENTRIES, c))
+        assertEquals(HttpAnswer("503 Service Unavailable", "{}"), a)
+        assertEquals(listOf("watch write failed: IllegalStateException, the watch keeps it"), lines)
     }
 
     @Test
     fun notARequestIsABadRequest() {
-        val w = WatchWrites({ key }, Port(), null, clock, log = { SentLog.line(it) })
+        val w = WatchWrites(key(made), Port(), null, clock, log = { SentLog.line(it) })
         assertEquals(
             "400 Bad Request",
             w
@@ -260,11 +305,13 @@ class WatchWritesTest {
                     calls += "unmuteAll()"
                 }
             }
-        val writes = WatchWrites({ key }, Port(), controls, clock, log = { SentLog.line(it) })
+        val since = mutes.getValue("since").jsonPrimitive.long
+        val writes = WatchWrites(key(since), Port(), controls, clock, log = { SentLog.line(it) })
         for (c in mutes.getValue("cases").jsonArray.map { it.jsonObject }) {
             val name = c.getValue("name").jsonPrimitive.content
             val body = c.getValue("body").jsonObject
-            val signed = listOf("id", "do", "side", "min", "s").joinToString("|") { body.getValue(it).jsonPrimitive.content }
+            // c last, and only where the watch says it (the builds before 26 December 2026 don't)
+            val signed = listOf("id", "do", "side", "min", "s", "c").mapNotNull { body[it]?.jsonPrimitive?.content }.joinToString("|")
             assertEquals(name, c.getValue("signed").jsonPrimitive.content, signed)
             calls.clear()
             val a = writes.answer(request(WatchWrites.MUTE, c))
@@ -279,23 +326,87 @@ class WatchWritesTest {
     fun theKeyIsMadeOnceAndKept() =
         runBlocking {
             val secure = InMemorySecureStore()
-            val k = WatchKey(secure).get()!!
+            val first = WatchKey(secure, clock)
+            val k = first.get()!!
             assertEquals(32, k.size)
-            assertTrue(k.contentEquals(WatchKey(secure).get()!!))
-            assertFalse(WatchKey(InMemorySecureStore()).get()!!.contentEquals(k))
-            assertNull(WatchKey(UnreadableStore).get())
+            assertEquals(clock.now(), first.since())
+            clock.advance(Duration.ofDays(3))
+            val restarted = WatchKey(secure, clock)
+            assertTrue(k.contentEquals(restarted.get()!!))
+            assertEquals("still when it was made", clock.now() - Duration.ofDays(3), restarted.since())
+            assertNull(restarted.error)
+            assertFalse(WatchKey(InMemorySecureStore(), clock).get()!!.contentEquals(k))
         }
 
-    /** A store whose secret exists but can't be opened: never replaced by a new key. */
-    private object UnreadableStore : app.mauri.sukrara.core.model.storage.SecureStore {
-        override suspend fun read(name: String): ByteArray = throw IllegalStateException("locked")
+    /** #429: the store refused the key's name for five weeks, and nothing said so. */
+    @Test
+    fun aKeyThatCantBeMadeOrReadSaysWhy() =
+        runBlocking {
+            val secure = Refusing(IllegalArgumentException("unknown secret"))
+            val key = WatchKey(secure, clock)
+            assertNull(key.get())
+            assertNull(key.since())
+            assertEquals("IllegalArgumentException", key.error)
+            // the store works again: made then
+            secure.why = null
+            assertEquals(32, key.get()!!.size)
+            assertNull(key.error)
+        }
+
+    @Test
+    fun aBusyStoreKeepsItsKeyAndADamagedOneGetsANewOne() =
+        runBlocking {
+            val secure = Refusing(null)
+            val first = WatchKey(secure, clock).get()!!
+            clock.advance(Duration.ofDays(1))
+            // the Keystore is busy: no key for now, and never a new one over it
+            secure.why = SecretUnreadableException(WatchKey.NAME, transient = true, cause = null)
+            val restarted = WatchKey(secure, clock)
+            assertNull(restarted.get())
+            assertEquals("SecretUnreadableException", restarted.error)
+            assertEquals(1, secure.written)
+            secure.why = null
+            assertTrue(first.contentEquals(restarted.get()!!))
+            // it will never open again: a new one from now on, so what waited for the old one isn't taken
+            secure.why = SecretUnreadableException(WatchKey.NAME, transient = false, cause = null)
+            val damaged = WatchKey(secure, clock)
+            assertFalse(first.contentEquals(damaged.get()!!))
+            assertEquals(clock.now(), damaged.since())
+        }
+
+    @Test
+    fun aClockThatWasAheadWhenTheKeyWasMadeRefusesNothingLater() =
+        runBlocking {
+            val secure = InMemorySecureStore()
+            val right = clock.now()
+            clock.advance(Duration.ofDays(365))
+            val key = WatchKey(secure, clock)
+            val k = key.get()!!
+            clock.instant = right
+            assertEquals("the same process", right, key.since())
+            assertTrue("the same key", k.contentEquals(key.get()!!))
+            assertEquals("and after a restart", right, WatchKey(secure, clock).since())
+        }
+
+    /** A store in memory whose reads end in [why], and whose writes do unless it is a secret that can't be read. */
+    private class Refusing(
+        var why: Exception?,
+    ) : SecureStore {
+        private val kept = InMemorySecureStore()
+        var written = 0
+
+        override suspend fun read(name: String): ByteArray? = why?.let { throw it } ?: kept.read(name)
 
         override suspend fun write(
             name: String,
             bytes: ByteArray,
-        ) = error("must not write")
+        ) {
+            why?.takeIf { it !is SecretUnreadableException }?.let { throw it }
+            written++
+            kept.write(name, bytes)
+        }
 
-        override suspend fun delete(name: String) = Unit
+        override suspend fun delete(name: String) = kept.delete(name)
     }
 
     /** Same JSON, numbers by value. */

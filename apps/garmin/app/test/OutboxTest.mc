@@ -15,7 +15,10 @@ module OutboxCases {
         if (!body.hasKey("k") && !body.hasKey("do")) {
             return {"w" => "u", "id" => body.get("id"), "st" => "new", "c" => WriteCases.NOW}; // an undo
         }
-        var it = {"w" => mute ? "m" : "e", "id" => body.get("id"), "st" => "new", "c" => WriteCases.NOW};
+        // a mute's c is sent (the watch's clock is the phone's here); an entry's only says when it was confirmed
+        var c = body.get("c");
+        var it = {"w" => mute ? "m" : "e", "id" => body.get("id"), "st" => "new",
+            "c" => c instanceof String ? c.toNumber() : WriteCases.NOW};
         var fields = mute ? ["do", "side", "min"] : ["k", "a", "t", "f"];
         for (var i = 0; i < fields.size(); i++) {
             it.put(fields[i], body.get(fields[i]));
@@ -68,6 +71,10 @@ function outboxSignsEveryCase(logger as Logger) as Boolean {
         var body = c.get("body") as Dictionary;
         // a write of another version (or of the builds before writes said one) is another app's, not this one's
         if (!SukraraFace.VERSION.toString().equals(body.get("v"))) {
+            continue;
+        }
+        // nor is a mute that doesn't say when it was pressed (the builds before 26 December 2026)
+        if (body.hasKey("do") && !body.hasKey("c")) {
             continue;
         }
         var it = OutboxCases.item(body, all[i][1] as Boolean);
@@ -133,7 +140,7 @@ function outboxEveryAnswer(logger as Logger) as Boolean {
         Test.assertMessage(Outbox.answer(it.get("id"), 200, c.get("answer"), now), gone[i] + ": goes on");
         Test.assertEqualMessage(Outbox.items().size(), 0, gone[i] + ": leaves the outbox");
     }
-    var mgone = ["done", "known", "action", "id"];
+    var mgone = ["done", "known", "action", "id", "when"];
     for (var i = 0; i < mgone.size(); i++) {
         var c = OutboxCases.answered(m, mgone[i]);
         var it = OutboxCases.item(c.get("body") as Dictionary, true);
@@ -300,6 +307,30 @@ function outboxUndo(logger as Logger) as Boolean {
     Test.assertEqualMessage(next.get("id"), entry.get("id"), "by the entry's id");
     var sent = Outbox.params(next, now, WriteCases.KEY);
     Test.assertEqualMessage(sent.size(), 4, "v, id, s, mac");
+    Outbox.reset();
+    return true;
+}
+
+// what silences doesn't wait: 10 min without the phone and it leaves the outbox unsent, whatever build put it there;
+// an entry and what brings alerts back wait on
+(:test)
+function outboxNoOldMute(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var acts = ["mute", "less", "unmute", "usual"];
+    for (var i = 0; i < acts.size(); i++) {
+        var it = Outbox.mute(acts[i], "low", i == 0 ? 30 : 0);
+        it.put("c", now - 600);
+        OutboxCases.start(it);
+        Test.assertMessage(Outbox.next(now) != null, acts[i] + " after 10 min: goes");
+        var late = Outbox.next(now + 1);
+        var silences = i < 2;
+        Test.assertMessage((late == null) == silences, acts[i] + " a second later");
+        Test.assertEqualMessage(Outbox.items().size(), silences ? 0 : 1, acts[i] + " a second later: in the outbox");
+    }
+    var old = Outbox.entry("rapid", 4.5, now - 3600);
+    old.put("c", now - 3600);
+    OutboxCases.start(old);
+    Test.assertMessage(Outbox.next(now) != null, "an entry of an hour ago: goes");
     Outbox.reset();
     return true;
 }

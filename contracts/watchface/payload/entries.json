@@ -1,6 +1,7 @@
 {
-  "about": "Writes from the watch (README 'Entries from the watch'): each case is a POST to /sukrara/entries ('body', every value a string; 'encoding' json = an application/json body, form = application/x-www-form-urlencoded) at the phone's clock 'now', with the signing key 'key' (hex) on the phone and 'stored' already in its log; 'phone' says what else the phone has (a pen entry near it, whether it takes entries: default yes, no pen). 'signed' = the exact text the HMAC-SHA256 covers; 'answer' = the JSON the phone answers (HTTP 200); 'stores' = the one entry it adds to the log, or null (nothing). Run by WatchWritesTest (Android :integrations, the endpoint) and WatchEntryTest (:feature:treatments, the phone's entry path). Every body has 'v' = the watch app's payload version, not signed (none = 5); another version is answered r: v with the phone's, nothing else read (README 'Versions').",
+  "about": "Writes from the watch (README 'Entries from the watch'): each case is a POST to /sukrara/entries ('body', every value a string; 'encoding' json = an application/json body, form = application/x-www-form-urlencoded) at the phone's clock 'now', with the signing key 'key' (hex) on the phone and 'stored' already in its log; 'since' = when the phone made that key; 'phone' says what else the phone has (a pen entry near it, whether it takes entries, another 'since': default yes, no pen, the file's). 'signed' = the exact text the HMAC-SHA256 covers; 'answer' = the JSON the phone answers (HTTP 200); 'stores' = the one entry it adds to the log, or null (nothing). Run by WatchWritesTest (Android :integrations, the endpoint) and WatchEntryTest (:feature:treatments, the phone's entry path). Every body has 'v' = the watch app's payload version, not signed (none = 5); another version is answered r: v with the phone's, nothing else read (README 'Versions').",
   "now": 1794823776,
+  "since": 1792231776,
   "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
   "stored": [
     {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": 3.0, "t": 1794823476},
@@ -185,6 +186,42 @@
       "answer": {"id": "a3e42612-d537-4c5f-94b5-8091a2b3c4d5", "r": "off"},
       "stores": null,
       "phone": {"open": false}
+    },
+    {
+      "name": "rapid insulin of an hour ago, from before this phone had its key: not logged (the phone tells the person; it may be on the phone already)",
+      "encoding": "json",
+      "body": {"v": "7", "id": "1b7e4c2d-5a6f-4b8c-9d0e-1f2a3b4c5d6e", "k": "rapid", "a": "4.5", "t": "1794820176", "s": "1794823776", "f": "0", "mac": "9a76c291120a9f0edfed9f96a2441bc7f23bb55e7c8e224323667d8b165d64cf"},
+      "signed": "1b7e4c2d-5a6f-4b8c-9d0e-1f2a3b4c5d6e|rapid|4.5|1794820176|1794823776|0",
+      "answer": {"id": "1b7e4c2d-5a6f-4b8c-9d0e-1f2a3b4c5d6e", "r": "when"},
+      "stores": null,
+      "phone": {"since": 1794823176}
+    },
+    {
+      "name": "the second this phone made its key: stored",
+      "encoding": "json",
+      "body": {"v": "7", "id": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f", "k": "carbs", "a": "30", "t": "1794823176", "s": "1794823776", "f": "0", "mac": "5a18b5ca2530b2c100d73782639afdf8680ee2ea029cc5351e55a1736f03440f"},
+      "signed": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f|carbs|30|1794823176|1794823776|0",
+      "answer": {"id": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f", "r": "stored", "e": {"t": 1794823176, "k": "carbs", "a": 30.0}},
+      "stores": {"id": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f", "k": "carbs", "a": 30.0, "t": 1794823176},
+      "phone": {"since": 1794823176}
+    },
+    {
+      "name": "taken with the key long on the phone, and the phone away for 40 min: stored at its own time",
+      "encoding": "json",
+      "body": {"v": "7", "id": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80", "k": "rapid", "a": "2.5", "t": "1794821376", "s": "1794823776", "f": "0", "mac": "7818107e1e525093482e61d050323cc99eddda7e135569094206c0ed6201e515"},
+      "signed": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80|rapid|2.5|1794821376|1794823776|0",
+      "answer": {"id": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80", "r": "stored", "e": {"t": 1794821376, "k": "rapid", "a": 2.5}},
+      "stores": {"id": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80", "k": "rapid", "a": 2.5, "t": 1794821376},
+      "phone": {"since": 1794820176}
+    },
+    {
+      "name": "in the log already, from before this phone had its key (its history came from the phone before): known, not one too old",
+      "encoding": "json",
+      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "3.0", "t": "1794823476", "s": "1794823776", "f": "0", "mac": "1029cd8e8c668df9c83d9dcbd252f634b5bfdc084e3fa0f4303d304d448d5ae3"},
+      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|3.0|1794823476|1794823776|0",
+      "answer": {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "r": "known", "e": {"t": 1794823476, "k": "rapid", "a": 3.0}},
+      "stores": null,
+      "phone": {"since": 1794823716}
     },
     {
       "name": "a newer watch app (version 8): nothing read or stored, the phone answers with its own version; the watch keeps it and says to update Sukrara on the phone",

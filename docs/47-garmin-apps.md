@@ -476,3 +476,31 @@ Discarded, and why:
   phone (the owner's decision above). A phone put away unanswered is told again by the alert's next repeat.
 - **A resume putting the alert on the wrist, or taking it off**: a restart isn't a notification; the wrist stays as it
   was.
+
+**The watch's writes had never arrived** (#429, 26 December 2026). From the app's first version (22 November) the secure store refused the
+signing key's name, which wasn't in its list, and `WatchKey` swallowed it: every push went without a key, so every entry, *Undo* and mute
+stayed on the watch as *Waiting for the phone*. Found by reading, while the same code was used for another watch. The tests had a store
+that takes any name, and `SecretNamesTest` compared the list with one written by hand, which lacked it too.
+
+Added:
+- The name; a test that reads every secret's name from the code (each call on a `SecureStore`), so a list can't lack one
+  again; and one over the phone's real store, link and log (`WatchSignsTest`).
+- **When the key was made**, kept with it. The outbox sends all it holds the moment a key comes, so the cure alone would have
+  logged a day's doses the person may have logged again on the phone, and turned weeks-old mutes on at the moment of the
+  update. An entry from before the key is answered `when` (the watch says *Not logged: too old*) and listed on the phone, to
+  log with a tap: payload README "What waited for a key".
+- **A mute says when it was pressed** (`c`, signed): nothing in one from the watch apps before says whether it is a second or a
+  month old, so those are answered `when` (*Not sent*). *Mute* and *Remind less* count for 10 minutes, *Unmute* and *Remind as
+  usual* for a day.
+- A key that can't be had is said in the log and on the Garmin page; a phone that couldn't store an entry gives no answer, so
+  the watch keeps it (it was answered *the phone takes no entries now*, which let the dose go).
+
+Discarded, and why:
+- **Taking a mute from the watch apps out there when it comes alone or some time after the key**: they send the oldest first
+  and say nothing about time or about which watch it is, so a second watch out of a drawer would mute the alerts with an old
+  press. No rule about when a mute arrives can tell, only the watch can.
+- **Logging what waited, with a notification and *Undo***: until the person reads it, a dose may count twice.
+- **Another answer than `when` for it**: `off` (*the phone takes no entries now*) and `known` (*Logged*) would be untrue, and
+  `sig` would leave it on the watch for good.
+- **A key per watch**, to know when each first got it: what a watch kept while it was away is ordinary waiting.
+- **Changing the store to refuse nothing**: the list is what keeps every secret documented and in the right storage area.

@@ -110,11 +110,9 @@ import app.mauri.sukrara.feature.sharing.setup.summary
 import app.mauri.sukrara.feature.treatments.AndroidDraftNotice
 import app.mauri.sukrara.feature.treatments.DialogPen
 import app.mauri.sukrara.feature.treatments.DraftNotificationPorts
-import app.mauri.sukrara.feature.treatments.FromWatch
 import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.feature.treatments.TreatmentDraft
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
-import app.mauri.sukrara.feature.treatments.UndoFromWatch
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
@@ -129,11 +127,6 @@ import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.garmin.ConnectIq
 import app.mauri.sukrara.integrations.garmin.GarminWatches
-import app.mauri.sukrara.integrations.garmin.WatchEntries
-import app.mauri.sukrara.integrations.garmin.WatchEntry
-import app.mauri.sukrara.integrations.garmin.WatchLogged
-import app.mauri.sukrara.integrations.garmin.WatchQuiet
-import app.mauri.sukrara.integrations.garmin.WatchUndone
 import app.mauri.sukrara.integrations.healthconnect.HcState
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.LastImport
@@ -1233,7 +1226,7 @@ class AppGraph(
     }
 
     /** Uploads, the local xDrip+ server and export (each off until switched on in Settings › Share with apps). */
-    val integrations by lazy {
+    val integrations: IntegrationsModule by lazy {
         IntegrationsModule(
             context = app,
             settings = data.settings,
@@ -1388,37 +1381,9 @@ class AppGraph(
             maintenanceAhead = { w -> MaintenanceNotice.post(app, w.start, w.end) },
             // Sukrara on the watch logs through the phone's own Add treatment (the treatments module is built later)
             watchEntries =
-                object : WatchEntries {
-                    override val open: Flow<Boolean> = flow { emitAll(treatments.canAddFlow) }
-
-                    override suspend fun add(e: WatchEntry): WatchLogged =
-                        when (val r = treatments.fromWatch(e.id, e.kind, e.amount, e.at, e.force)) {
-                            is FromWatch.Stored -> WatchLogged.Stored(r.treatment)
-                            is FromWatch.Known -> WatchLogged.Known(r.treatment)
-                            is FromWatch.Pen -> WatchLogged.Pen(r.entry.t, r.entry.units)
-                            FromWatch.Amount -> WatchLogged.Amount
-                            FromWatch.When -> WatchLogged.When
-                            FromWatch.Off -> WatchLogged.Off
-                        }
-
-                    // the watch's Undo: the phone's own delete, only for an entry the watch logged
-                    override suspend fun undo(id: String): WatchUndone =
-                        when (treatments.undoFromWatch(id)) {
-                            UndoFromWatch.Done -> WatchUndone.Done
-                            UndoFromWatch.Gone -> WatchUndone.Gone
-                            UndoFromWatch.Unknown -> WatchUndone.Unknown
-                            UndoFromWatch.Foreign -> WatchUndone.Foreign
-                            UndoFromWatch.Off -> WatchUndone.Off
-                        }
-
-                    // THE kinds' order from the same facts as the phone's Add treatment (the watch's log list)
-                    override suspend fun facts() = treatments.kindFacts()
-
-                    // the Add treatment's quiet line, from the same rules (the watch's hold and Logged screens)
-                    override suspend fun quiet() =
-                        treatments.hints.quiet
-                            .first()
-                            .let { WatchQuiet(it.afterInsulinMin, it.afterCarbsMin) }
+                WatchTreatments({ treatments }) { e ->
+                    val kept = integrations.watchSettings
+                    if (kept?.keep(e) == true) NotLoggedNotice.show(app, kept.notLogged.first(), clock.now())
                 },
             // and mutes through the alert runtime's own actions, the ones `st` reports
             alertControls =
@@ -2579,7 +2544,17 @@ class AppGraph(
             must("sign-ins") { integrations.load(scope) }
             // a change of whose glucose that Android cut: the history of the person before goes before anything more is read
             step("person before") { sources.goOn() }
-            step("integrations") { integrations.start(scope) }
+            step("integrations") {
+                integrations.start(scope)
+                // nothing left on the Garmin page's list: its notification has nothing to open
+                scope.keep("not logged from the watch") {
+                    integrations.watchSettings
+                        ?.notLogged
+                        ?.map { it.isEmpty() }
+                        ?.distinctUntilChanged()
+                        ?.collect { if (it) NotLoggedNotice.cancel(app) }
+                }
+            }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)
             step("minimed pump") {

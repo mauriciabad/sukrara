@@ -298,7 +298,7 @@ class IntegrationsModule(
     /** A LibreView maintenance window of the LibreLinkUp account's region begins in an hour: the app's heads-up. */
     maintenanceAhead: (MaintenanceWindow) -> Unit = {},
     /** The phone's own treatment entry, for entries from Sukrara on the watch (the treatments module's). */
-    watchEntries: WatchEntries = WatchEntries.None,
+    private val watchEntries: WatchEntries = WatchEntries.None,
     /** The alert runtime's actions, for mutes from Sukrara on the watch. */
     alertControls: AlertControls? = null,
     /** Each watch's own display settings for Sukrara on the watch (`apps.garmin.watch`). */
@@ -601,6 +601,9 @@ class IntegrationsModule(
     /** The app's settings Sukrara on a watch follows where it has no value of its own (the watch's settings page). */
     val watchAppConfig: Flow<app.mauri.sukrara.graph.GraphConfig> = GraphSettings.config(settings)
 
+    /** What Sukrara on a watch signs with: one instance, or two would each make a key of their own the first time. */
+    private val watchKey = WatchKey(secure, clock)
+
     /** Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback (docs/43, docs/47). */
     val aura =
         GarminLink(
@@ -614,7 +617,7 @@ class IntegrationsModule(
             log,
             sensor = sensor,
             entries = watchEntries,
-            key = WatchKey(secure),
+            key = watchKey,
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
@@ -874,7 +877,7 @@ class IntegrationsModule(
         get() = viewModelFactory { initializer { BroadcastsViewModel(broadcasts, installedApps, wearer, dispatchers.io) } }
 
     val garminViewModels: ViewModelProvider.Factory
-        get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings) } }
+        get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings, watchEntries) } }
 
     val xdripViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { XdripViewModel(xdrip, context, dispatchers.io) } }

@@ -1719,6 +1719,18 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] Waiting for your phone: a fresh install with no payload (Simulation › Delete app storage, no fake phone): the
       glance and the app say *Waiting for your phone*, START opens nothing but *Open on phone* (→ *Look at your phone*,
       5 s), the Log complication opens the same page; start `fake_phone.py`: page 1 replaces it within seconds.
+- [ ] **What you log and mute reaches the phone** (#429; a real phone and watch, `adb logcat -s Sukrara.Garmin` beside them). Until
+      this was fixed it never had, and only a real pair shows it:
+      - before the update, on the watch: log 1 g of carbs and press *Mute alerts › Until I unmute*; both say *Waiting for the phone*.
+      - Update the phone alone, and don't touch the watch: within a minute of the next reading the log says *watch entry: When* and
+        *watch mute all: doesn't say when it was pressed, not done*; the watch's *Waiting for the phone* goes; **no alert is muted**
+        (home, the watch's pill); *Not logged from your watch* is up without a sound, and its tap opens the Garmin page with the carbs
+        and their time. *Log* → in home's list at that time, once.
+      - Log 1 g of carbs on the watch: *Logged*, and in home's list within seconds; *Undo* takes it away on both. With the phone's
+        Bluetooth off for 15 minutes: *Saved on the watch*, then logged at its own time.
+      - *Mute alerts* with the watch app from before: *Not sent*. With the new one: *Alerts muted*, the phone's pill too; *Unmute*
+        ends it. With the phone's Bluetooth off: *Waiting for the phone*; 15 minutes later on again: nothing is muted.
+      - Restart the phone, unlock it, log again: *Logged* (the same key).
 - [ ] The app's alert: with the app open, a payload whose `ring` gains a kind (`fake_phone.py --app-case 1`): the
       alert screen comes up with the backlight and a vibration (Simulation shows it), no Garmin notification as well;
       *Treatment* opens the amount on carbs (lows) / rapid (highs); *Remind less* → done with Undo, the button turns to

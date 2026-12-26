@@ -9,7 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.LockedStorageException
 import app.mauri.sukrara.core.data.diag.CrashRecord
-import app.mauri.sukrara.core.data.secure.SecretBox
 import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.schemaStores
@@ -95,7 +94,7 @@ class StoredFilesTest {
     @Test
     fun `every place that asks for a folder is listed`() {
         val found =
-            code().flatMap { (file, lines) ->
+            appCode().flatMap { (file, lines) ->
                 FOLDER
                     .findAll(lines.joinToString("\n"))
                     .groupingBy { it.value }
@@ -138,7 +137,7 @@ class StoredFilesTest {
 
     /** The name in every `typedStore("…")` of the app's code; anything else done with it can't be read here, so it fails. */
     private fun stateNames(): Set<String> =
-        code()
+        appCode()
             .flatMap { (file, lines) ->
                 val text = lines.joinToString("\n")
                 Regex("""(?<!fun <T> )\btypedStore\b""").findAll(text).map {
@@ -146,22 +145,6 @@ class StoredFilesTest {
                     requireNotNull(name) { "${file.name}: typedStore without its name written there" }.groupValues[1]
                 }
             }.toSet()
-
-    /** The app's own code without its comments: every module's and flavor's, but nothing of the debug build or the tests. */
-    private fun code(): List<Pair<File, List<String>>> {
-        val root = File(System.getProperty("user.dir")).parentFile!!
-        val found =
-            root
-                .walkTopDown()
-                .onEnter { dir ->
-                    dir.name !in setOf("build", "build-logic", ".gradle") &&
-                        !(dir.parentFile.name == "src" && Regex("debug|test.*|androidTest").matches(dir.name))
-                }.filter { it.extension == "kt" }
-                .map { f -> f to f.readLines().filterNot { l -> COMMENT.any { l.trimStart().startsWith(it) } } }
-                .toList()
-        check(found.any { it.first.name == "AppGraph.kt" } && found.any { it.first.name == "DataModule.kt" }) { "no code in $root" }
-        return found
-    }
 
     private suspend fun (suspend () -> Unit).worksNow(): Boolean =
         try {
@@ -192,21 +175,6 @@ class StoredFilesTest {
     private fun Set<String>.others() = filterNot { f -> STORES.any(f::startsWith) }.toSortedSet()
 
     private fun Set<String>.lines() = joinToString("\n")
-
-    /** The Keystore isn't there in a test, and what a secret's file has inside doesn't matter here. */
-    private object OpenBox : SecretBox {
-        override fun seal(
-            alias: String,
-            plaintext: ByteArray,
-            aad: ByteArray,
-        ) = plaintext
-
-        override fun open(
-            alias: String,
-            sealed: ByteArray,
-            aad: ByteArray,
-        ) = sealed
-    }
 
     private companion object {
         val STORES = listOf("datastore/", "files/secure/", "files/state/")
@@ -246,6 +214,7 @@ class StoredFilesTest {
                 "files/secure/careLinkSource.bin",
                 "files/secure/dexcomShareSource.bin",
                 "files/secure/easyViewPump.bin",
+                "files/secure/garmin-watch-key.bin",
                 "files/secure/identity.follower.bin",
                 "files/secure/identity.owner.bin",
                 "files/secure/juggluco.bin",
@@ -297,8 +266,6 @@ class StoredFilesTest {
                 "files/diag/",
                 "files/support/",
             )
-
-        val COMMENT = listOf("//", "*", "/*", "import ")
 
         /** What gives code a folder, a database or a file of its own. */
         val FOLDER =

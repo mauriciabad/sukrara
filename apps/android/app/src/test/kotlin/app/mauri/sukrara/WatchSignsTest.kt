@@ -1,0 +1,302 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara
+
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.data.DataModule
+import app.mauri.sukrara.core.model.AlertControls
+import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.KindFacts
+import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
+import app.mauri.sukrara.core.testing.InMemorySettingsRepository
+import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.core.testing.SentLog
+import app.mauri.sukrara.core.testing.TestDispatchers
+import app.mauri.sukrara.feature.treatments.AlertHints
+import app.mauri.sukrara.feature.treatments.LocalTreatmentSync
+import app.mauri.sukrara.feature.treatments.QuietRules
+import app.mauri.sukrara.feature.treatments.TreatmentsModule
+import app.mauri.sukrara.integrations.garmin.ConnectIqPort
+import app.mauri.sukrara.integrations.garmin.GarminApp
+import app.mauri.sukrara.integrations.garmin.GarminLink
+import app.mauri.sukrara.integrations.garmin.IqDevice
+import app.mauri.sukrara.integrations.garmin.IqSend
+import app.mauri.sukrara.integrations.garmin.NotLogged
+import app.mauri.sukrara.integrations.garmin.WatchKey
+import app.mauri.sukrara.integrations.garmin.WatchLogged
+import app.mauri.sukrara.integrations.garmin.WatchPayload
+import app.mauri.sukrara.integrations.garmin.WatchWrites
+import app.mauri.sukrara.integrations.localserver.HttpRequest
+import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.NotificationIds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * What a person logs and mutes on the watch, all the way through the phone's own store and log (#429: the store refused the
+ * key's name, the refusal was swallowed, and every test had a store that takes any name). The phone makes its key, the push
+ * carries it, what the watch signs with it is taken once, and what had waited on the watch since before it isn't.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class WatchSignsTest {
+    @get:Rule
+    val sentLog = SentLog()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** The phone's Sukrara was just updated to the version that makes the key. */
+    private val clock = FakeClock(Instant.parse("2026-12-26T10:00:00Z"))
+    private val log = InMemoryTreatmentsRepository()
+    private val late = mutableListOf<NotLogged>()
+    private val alarms = mutableListOf<String>()
+    private val watch = Watch()
+
+    /** A watch with today's Sukrara app: it signs with the key of the last push. */
+    private class Watch : ConnectIqPort {
+        var key: String? = null
+
+        override fun installed() = true
+
+        override suspend fun devices() = listOf(IqDevice(7, "Venu 3", true))
+
+        override suspend fun appVersion(
+            device: IqDevice,
+            app: String,
+        ): Int? = if (app == GarminApp.App.id) 1 else null
+
+        override suspend fun send(
+            device: IqDevice,
+            app: String,
+            message: ByteArray,
+        ): IqSend {
+            Regex("[0-9a-f]{64}").find(message.decodeToString())?.let { key = it.value }
+            return IqSend.Delivered
+        }
+    }
+
+    private val controls =
+        object : AlertControls {
+            override suspend fun mute(
+                kind: String,
+                minutes: Int,
+            ) {
+                alarms += "$kind muted for $minutes min"
+            }
+
+            override suspend fun unmute(kind: String) {
+                alarms += "$kind back"
+            }
+
+            override suspend fun remindLess(kind: String) {
+                alarms += "$kind less often"
+            }
+
+            override suspend fun remindAsUsual(kind: String) {
+                alarms += "$kind as usual"
+            }
+
+            override suspend fun muteAll(minutes: Int?) {
+                alarms += "all muted for ${minutes ?: "good"}"
+            }
+
+            override suspend fun unmuteAll() {
+                alarms += "all back"
+            }
+        }
+
+    private fun TestScope.store() =
+        DataModule(
+            context,
+            "test",
+            TestDispatchers(UnconfinedTestDispatcher(testScheduler)),
+            clock,
+            secretBox = OpenBox,
+            userUnlocked = { true },
+        ).secureStore
+
+    private fun TestScope.entries(): WatchTreatments {
+        val hints =
+            object : AlertHints {
+                override fun kindFacts() = KindFacts.NONE
+
+                override val quiet = flowOf(QuietRules.NONE)
+            }
+        val treatments =
+            TreatmentsModule(
+                log,
+                LocalTreatmentSync(),
+                clock,
+                MutableStateFlow(GlucoseState.Initial.copy(spec = SourceSpec.YourSensor)),
+                InMemorySettingsRepository(),
+                CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+                hints,
+            )
+        return WatchTreatments({ treatments }) { late += it }
+    }
+
+    private fun TestScope.link(entries: WatchTreatments) =
+        GarminLink(
+            InMemorySettingsRepository(),
+            MutableStateFlow(GlucoseState.Initial.copy(spec = SourceSpec.YourSensor)),
+            log,
+            InMemoryReadingsRepository(),
+            watch,
+            clock,
+            StandardTestDispatcher(testScheduler),
+            { SentLog.line(it) },
+            fetchPort = 0,
+            entries = entries,
+            key = WatchKey(store(), clock),
+            alerts = controls,
+        ).also {
+            it.start(backgroundScope)
+            advanceTimeBy(GarminLink.SETTLE_MS + 1)
+            runCurrent()
+        }
+
+    /** What the phone answers to [fields], signed as the watch signs them. */
+    private fun GarminLink.write(
+        path: String,
+        vararg fields: Pair<String, String>,
+    ): String {
+        val key = checkNotNull(watch.key) { "no push brought the watch a key" }
+        val bytes = key.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val body = fields.toMap() + ("mac" to WatchWrites.sign(bytes, fields.map { it.second })) + ("v" to "${WatchPayload.VERSION}")
+        val json = JsonObject(body.mapValues { JsonPrimitive(it.value) }).toString()
+        val a = writes.answer(HttpRequest("POST", path, emptyMap(), mapOf("content-type" to "application/json"), body = json))
+        assertEquals("200 OK", a.status)
+        return Json
+            .parseToJsonElement(a.body)
+            .jsonObject
+            .getValue("r")
+            .jsonPrimitive.content
+    }
+
+    private val now get() = clock.now().epochSecond
+
+    private fun GarminLink.rapid(
+        id: String,
+        units: String,
+        at: Long,
+    ) = write(WatchWrites.ENTRIES, "id" to id, "k" to "rapid", "a" to units, "t" to "$at", "s" to "$now", "f" to "0")
+
+    private fun GarminLink.mute(
+        id: String,
+        side: String,
+        minutes: String,
+        pressed: Long?,
+    ) = write(
+        WatchWrites.MUTE,
+        *listOfNotNull(
+            "id" to id,
+            "do" to "mute",
+            "side" to side,
+            "min" to minutes,
+            "s" to "$now",
+            pressed?.let { "c" to "$it" },
+        ).toTypedArray(),
+    )
+
+    @Test
+    fun `what waited on the watch since before the key is refused and told, what comes after is taken once`() =
+        runTest {
+            val entries = entries()
+            val link = link(entries)
+            // the day of the update: the watch sends all it kept
+            assertEquals("when", link.rapid(OLD_DOSE, "4.5", now - 3600))
+            assertEquals("a mute of today's watch app says no time", "when", link.mute(uuid(1), "all", "0", pressed = null))
+            assertEquals("when", link.mute(uuid(2), "all", "0", pressed = now - 4 * 86_400))
+            assertEquals("no dose came in by itself", 0, stored().size)
+            assertEquals("no alert went quiet", emptyList<String>(), alarms)
+            assertEquals(listOf(NotLogged(OLD_DOSE, "rapid", "4.5", now - 3600)), late)
+
+            // from then on
+            clock.advance(Duration.ofMinutes(20))
+            assertEquals("stored", link.rapid(uuid(3), "2", now - 60))
+            assertEquals("the answer was lost, so it comes again", "known", link.rapid(uuid(3), "2", now - 60))
+            assertEquals("the phone was away for 15 min", "stored", link.rapid(uuid(4), "1", now - 900))
+            assertEquals("done", link.mute(uuid(5), "low", "30", pressed = now - 2))
+            assertEquals(listOf(1.0, 2.0), stored().map { it.amount })
+            assertEquals(listOf("low muted for 30 min"), alarms)
+
+            // the person says on the phone that the first one belongs in the log: at its own time, once
+            val e = checkNotNull(late.single().entry())
+            assertTrue(entries.add(e) is WatchLogged.Stored)
+            assertTrue(entries.add(e) is WatchLogged.Known)
+            assertEquals(listOf(4.5, 1.0, 2.0), stored().map { it.amount })
+            assertTrue(stored().all { it.kind == TreatmentKind.RapidInsulin })
+            link.stop()
+        }
+
+    @Test
+    fun `the watch keeps its key over a restart of the phone`() =
+        runTest {
+            link(entries()).stop()
+            val first = watch.key
+            watch.key = null
+            clock.advance(Duration.ofDays(2))
+            val link = link(entries())
+            assertEquals(first, watch.key)
+            // a phone that was off for the night: ordinary waiting
+            assertEquals("stored", link.rapid(uuid(6), "3", now - 8 * 3600))
+            link.stop()
+        }
+
+    @Test
+    fun `the notification says what wasn't logged, and nothing of it on the lock screen`() {
+        Channels.create(context)
+        val two = listOf(NotLogged(OLD_DOSE, "rapid", "4.5", now), NotLogged(uuid(1), "carbs", "30", now - 60))
+        NotLoggedNotice.show(context, two, clock.now())
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val n = checkNotNull(shadowOf(nm).getNotification(NotificationIds.WATCH_NOT_LOGGED))
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(text, "4.5u rapid insulin" in text && "30g carbs" in text)
+        assertEquals("Not logged from your watch", n.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertNull(n.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
+        NotLoggedNotice.cancel(context)
+        assertNull(shadowOf(nm).getNotification(NotificationIds.WATCH_NOT_LOGGED))
+    }
+
+    private suspend fun stored() = log.since(Instant.EPOCH).first()
+
+    private fun uuid(n: Int) = "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7$n"
+
+    private companion object {
+        const val OLD_DOSE = "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c"
+    }
+}

@@ -192,6 +192,9 @@ watch never decides it (payload `log.order`).
   as usual* (shown only when it would slow anything; the interval under the buttons once relaxed), *Mute*. Very low and
   extremely high: the whole screen in the band's colour, everything white (Aura's very-low block); otherwise a 10 px
   ring in the colour. Treatment opens the amount on that kind with the usual amounts.
+- **An old press never silences** (#429; payload README *Mute from the watch*): *Mute* and *Remind less* wait 10 minutes at most for
+  a phone out of reach (*Waiting for the phone*), then they leave the outbox and the alerts go on; *Unmute* and *Remind as usual*
+  wait on, as entries do. The phone holds the watch to it.
 - **Remind less** (`S.remindDone`): "Lows: remind less · Reminders every 30 min", *Undo* 10 s.
 - Copy is informational (Garmin's store rule): it says what is happening, never promises more.
 
@@ -287,7 +290,8 @@ when it is unlinked, its data is lost, or (the state) when it ends; old data is 
 
 Decided (the owner, 2026-11-22):
 1. **Logging with the phone out of reach**: the watch keeps the entry with its own time and sends it when the phone is
-   back (`S.logQueued`, "Waiting for the phone"); the phone's same-kind check runs when it arrives.
+   back (`S.logQueued`, "Waiting for the phone"); the phone's same-kind check runs when it arrives. That is for what is logged:
+   a mute doesn't wait (§7).
 2. **Two buzzes**: Sukrara's own alert on the watch (with its buttons); the Garmin page tells the person to switch
    Sukrara off in Garmin Connect's notifications. Watches without `showNotification` (API 5.0: Venu 2 family, Venu
    Sq 2, D2 Air X10) keep Garmin Connect's forwarded one.

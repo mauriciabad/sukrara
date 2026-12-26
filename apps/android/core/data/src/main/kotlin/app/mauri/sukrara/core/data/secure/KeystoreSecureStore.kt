@@ -66,6 +66,9 @@ object SecretName {
     /** The Medtrum pump source's EasyView follower account (schema `pump.easyViewSecret`): email, password, cookie. */
     const val EASY_VIEW_PUMP = "easyViewPump"
 
+    /** What Sukrara on a watch signs its entries and mutes with (`:integrations` WatchKey). */
+    const val WATCH_KEY = "garmin-watch-key"
+
     val ALL =
         setOf(
             IDENTITY_OWNER,
@@ -85,6 +88,7 @@ object SecretName {
             LIBREVIEW_ACCOUNT,
             SENSOR,
             JUGGLUCO,
+            WATCH_KEY,
         )
 
     fun alias(name: String) = "sukrara.$name"

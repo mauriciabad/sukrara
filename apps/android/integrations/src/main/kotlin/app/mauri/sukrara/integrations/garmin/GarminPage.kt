@@ -435,6 +435,8 @@ data class GarminUi(
     /** Each watch's own settings for the watch app (a watch not listed follows the app), and its name when they were set. */
     val own: Map<Long, WatchDisplay> = emptyMap(),
     val ownNames: Map<Long, String> = emptyMap(),
+    /** What a watch sent too late to be logged ([NotLogged]), until the person logs it or removes it. */
+    val notLogged: List<NotLogged> = emptyList(),
 )
 
 class GarminViewModel(
@@ -442,14 +444,17 @@ class GarminViewModel(
     xdrip: XdripServer,
     context: Context,
     io: CoroutineDispatcher,
-    watches: WatchSettingsStore? = null,
+    private val watches: WatchSettingsStore? = null,
+    /** The phone's own treatment entry: what is logged after all goes through it. */
+    private val entries: WatchEntries = WatchEntries.None,
 ) : ViewModel() {
     private val app = context.applicationContext
     private val readers = MutableStateFlow<List<ServerReader>>(emptyList())
     private val own = watches?.displays ?: flowOf(emptyMap())
     private val names = watches?.names ?: flowOf(emptyMap())
+    private val late = watches?.notLogged ?: flowOf(emptyList())
     val ui: StateFlow<GarminUi> =
-        combine(combine(link.state, xdrip.state, readers, ::Triple), own, names) { (l, x, r), o, n -> GarminUi(l, x, r, o, n) }
+        combine(combine(link.state, xdrip.state, readers, ::Triple), own, names, late) { (l, x, r), o, n, e -> GarminUi(l, x, r, o, n, e) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarminUi(link.state.value))
 
     init {
@@ -461,6 +466,19 @@ class GarminViewModel(
     }
 
     fun sendNow() = link.sendNow()
+
+    /** The person says [e] belongs in the log: stored as the watch sent it, and it leaves the list once it is there. */
+    fun log(e: NotLogged) {
+        viewModelScope.launch {
+            // refused or not stored: its row stays
+            val done = e.entry()?.let { runCatching { entries.add(it) }.getOrNull() }
+            if (done is WatchLogged.Stored || done is WatchLogged.Known) watches?.forget(e.id)
+        }
+    }
+
+    fun removeNotLogged() {
+        viewModelScope.launch { watches?.forget(null) }
+    }
 
     /** Garmin Connect, where the watch's connection and Bluetooth are fixed; false when it can't be opened. */
     fun openGarminConnect(): Boolean {
@@ -500,6 +518,9 @@ class GarminActions(
     val openStore: (GarminApp) -> Unit = {},
     /** Sukrara's own update on this phone: the GitHub version's updater, or Sukrara's Google Play listing. */
     val updateSukrara: () -> Unit = {},
+    /** *Not logged from your watch*: logs one after all, and lets them all go. */
+    val log: (NotLogged) -> Unit = {},
+    val removeNotLogged: () -> Unit = {},
 )
 
 @Composable
@@ -525,6 +546,8 @@ fun GarminPage(
             openWatch,
             { viewModel.openStore(it) },
             updateSukrara,
+            viewModel::log,
+            viewModel::removeNotLogged,
         ),
         modifier,
     )
@@ -547,7 +570,7 @@ private const val TICK_MS = 30_000L
 
 /**
  * Settings › Share with apps › *Garmin*, built like a stock device page: the main switch for Sukrara's own link (on by
- * default) with what stops it under it; the actions as stock action buttons (*Send now*, *Open Garmin Connect*, or *Get
+ * default) with what stops it under it; *Not logged from your watch* while there is any ([NotLoggedGroup]); the actions as stock action buttons (*Send now*, *Open Garmin Connect*, or *Get
  * Garmin Connect*); *Watches* (every watch Garmin Connect knows, by its own name, one line each: connected or not, the
  * reading it has as a clock time, what goes wrong); *Sukrara on your watch* (the watch app and the data field: each on
  * a watch or not, and whether it asks this phone); *Watch faces* (each of Sukrara's faces, the same way); *Connect IQ
@@ -578,6 +601,7 @@ fun GarminContent(
             },
     )
     UpdateNotice(status as? GarminStatus.Outdated, actions)
+    NotLoggedGroup(ui.notLogged, now, actions.log, actions.removeNotLogged)
     if (s.on) {
         if (s.garminConnect) {
             // always enabled: SPA draws a disabled button's label at full contrast, and a send with no watch near does no harm
@@ -659,11 +683,14 @@ fun GarminContent(
                             val text = appText(app, AppLine.on(app, w, s, now), now)
                             val icon = app.iconRes.takeIf { icons }
                             if (app == GarminApp.App) {
+                                // without a key nothing logged or muted there is taken: said where the app is, with the way out
+                                val keyless = if (s.keyless) stringResource(R.string.in_garmin_app_keyless) else null
                                 NavigationRow(
                                     stringResource(app.nameRes),
                                     { actions.openWatch(w.id, w.name) },
-                                    summary = listOfNotNull(text, ownText(ui.own[w.id])).joinToString("\n"),
+                                    summary = listOfNotNull(keyless, text, ownText(ui.own[w.id])).joinToString("\n"),
                                     icon = icon,
+                                    warning = s.keyless,
                                 )
                             } else {
                                 InfoRow(stringResource(app.nameRes), summary = text, icon = icon)
