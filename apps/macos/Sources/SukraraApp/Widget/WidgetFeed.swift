@@ -93,7 +93,7 @@ public final class WidgetFeed {
 
     /// `file`: the snapshot file (default: the App Group container from Info.plist `SukraraAppGroup`).
     public init(
-        file: URL? = WidgetFeed.appGroupFile(), clock: any TimeSource = SystemClock(),
+        file: URL? = WidgetFeed.appGroupFile(), clock: any TimeSource = HeardClock.shared,
         reload: @escaping Reloader = { kinds in kinds.forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) } }
     ) {
         self.file = file

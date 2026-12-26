@@ -96,7 +96,7 @@ class WidgetsModule(
             screenOn = screenOn(context),
             dark = { isDark(context) },
             redraw = ::redrawPlaced,
-            nextRedraw = redrawAlarm::set,
+            nextRedraw = { at -> redrawAlarm.set(at?.let(clock::here)) },
             lockLook = lockLook,
             older = olderHistory,
             pump = pump,

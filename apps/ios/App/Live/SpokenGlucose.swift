@@ -10,9 +10,9 @@ extension AppModel {
         let data = card(at: now)
         var said = GlucoseCard.accessibilityLabel(
             data, unit: look.unit, surface: .menubarTitle, config: look.config)
-        // with this iPhone's clock behind the newest readings are left out, and one that is old would be called new: no value then
+        // the value is right all the same (`HeardClock`); the iPhone's clock isn't
         if case .account(let trouble) = why.state, trouble.isClock {
-            said = Words.title(trouble, source.kind) + ". " + Words.line(trouble, source.kind)
+            said += ". " + Words.title(trouble, source.kind) + ". " + Words.line(trouble, source.kind)
         }
         guard isFollowing, let name = glucose.name else { return said }
         return "\(name): \(said)"

@@ -1162,7 +1162,8 @@ private fun reasonText(
         }
 
         is NoDataReason.ClockBehind -> {
-            stringResource(R.string.reason_clock_title) to stringResource(R.string.reason_clock_body, spanText(reason.ahead.toMinutes()))
+            val body = if (reason.dropped) R.string.reason_clock_body else R.string.reason_clock_right_body
+            stringResource(R.string.reason_clock_title) to stringResource(body, spanText(reason.ahead.toMinutes()))
         }
 
         is NoDataReason.WarmingUp -> {

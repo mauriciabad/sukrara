@@ -172,7 +172,7 @@ sealed partial class LogicModel
     /// <summary>What the cards are made of changed, or the time did.</summary>
     void Redraw()
     {
-        now = clock.Now;
+        now = clock.Now.AddSeconds(states.Why?.ClockPut ?? 0);
         (card, panel) = (null, null);
         Touch();
     }

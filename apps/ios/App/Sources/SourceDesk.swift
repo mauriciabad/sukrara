@@ -110,7 +110,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     private var openedLink: UUID?
     private var told: (source: SourceFacts?, accounts: AccountFacts?, link: LinkFacts?) = (nil, nil, nil)
 
-    init(places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = SystemClock()) {
+    init(places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = PhoneClock()) {
         self.places = places
         self.sensor = sensor
         self.clock = clock

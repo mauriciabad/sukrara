@@ -148,6 +148,15 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   say *Take insulin*. What else no device can tell is listed in SPEC §1. The log, the graph, what is shared, uploaded and exported
   keep their times. A time zone or daylight saving changes nothing.
   *States and exits*: none of its own: the pill and *Active now* count down to the rules' end, with *Alert me anyway* as ever.
+- **A clock that is behind changes neither the glucose nor the alerts of a followed person, an account or a site** (#396, every app; SPEC
+  §1 "The clock behind", `contracts/sources/clock.json`, `HeardClock`). Set back by more than 5 minutes, every new reading was left out as
+  one from the future, while the last one, dated after now, went on as new for as long as the clock had gone back; *No data* counted only
+  from then. Now the readings say what time it is: they are taken in, keep their age on every surface, and ring. The card, the panel or
+  Home says that this device's clock is behind, by how much, and opens its date settings; the times shown are the right ones, not the
+  clock's. After a start with the clock behind, the last reading is struck through until the source is heard. Known limits: MiniMed's
+  CareLink still leaves its readings out and says so; a Garmin watch goes by its own clock; without a server's time (following over
+  Bluetooth alone) a wearer's clock that is ahead passes for this one behind. States and exits: the clock behind → the reason with *Date &
+  time settings* → set right, the reason goes at once.
 - **A new reading counts at once after the phone's clock is set back** (#355, Android): by hand, or a wrong network time
   put right. A reading stored before would stay the newest until the clock caught up, and a new one, a low too, reached
   neither the alerts, the card, the widgets, the glucose notification nor the followers (only *No data* rang). Now the

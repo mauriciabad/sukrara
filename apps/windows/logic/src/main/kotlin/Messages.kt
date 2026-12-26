@@ -407,6 +407,8 @@ data class Why(
     val until: Long? = null,
     /** By how many min the clock is behind the readings. */
     val clockBehind: Long? = null,
+    /** By how many s the clock is put right with the readings' time (#396): the card's now is the PC's plus these. */
+    val clockPut: Long? = null,
     /** Which app is the one to update: `this` | `wearer`. */
     val update: String? = null,
     val wearer: String? = null,

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.HeardClock
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
@@ -96,7 +97,8 @@ class RealTime(
     private val log: (String) -> Unit = System.err::println,
     watch: Boolean = true,
 ) : Moment {
-    override val clock = SystemClock
+    /** The PC's, put right by the readings (#396). */
+    override val clock: Clock = HeardClock(SystemClock, ::elapsedMs)
     private var seen = counter()
     private var seenWall = wall()
     private var missing = 0L

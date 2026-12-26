@@ -145,7 +145,7 @@ class MonitorModule(
      */
     val olderHistory: Flow<List<GlucosePoint>> = storedReads.map { it.older }.distinctUntilChanged()
 
-    val notification = LiveNotification(context, { hubImpl.state.value })
+    val notification = LiveNotification(context, { hubImpl.state.value }, clock = clock)
 
     private val alarms = AndroidAlarms(context)
 

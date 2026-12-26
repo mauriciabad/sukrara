@@ -22,6 +22,7 @@ import android.text.style.StrikethroughSpan
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
@@ -134,6 +135,7 @@ class LiveNotification(
     private val serviceRunning: () -> Boolean = { MonitoringService.isRunning },
     /** Whether the phone is locked or its screen off: with *Glucose on the lock screen* off it shows no value then. */
     private val locked: () -> Boolean = { PhoneLock.now(context) },
+    private val clock: Clock = app.mauri.sukrara.core.model.SystemClock,
 ) : GlucoseAlertSink,
     WarmupCarrier {
     private val nm = context.getSystemService(NotificationManager::class.java)
@@ -237,7 +239,7 @@ class LiveNotification(
         alert: GlucoseAlert?,
         how: GlucoseAlertSink.Post,
     ) {
-        val now = Instant.now()
+        val now = clock.now()
         val shown = last
         val content = shown?.content ?: fallbackContent(now)
         val frame = shown?.frame
@@ -292,7 +294,7 @@ class LiveNotification(
 
     private fun again() {
         val shown = last ?: return
-        post(shown.content, Instant.now(), shown.frame, force = true)
+        post(shown.content, clock.now(), shown.frame, force = true)
     }
 
     private fun lockedNow() = runCatching(locked).getOrDefault(true)
@@ -301,7 +303,7 @@ class LiveNotification(
     private fun windowEnded() {
         if (SystemClock.elapsedRealtime() < ringUntil) return
         val shown = last
-        runCatching { notifyNow(shown?.content ?: fallbackContent(Instant.now()), Instant.now(), shown?.frame, Mode.UPDATE) }
+        runCatching { notifyNow(shown?.content ?: fallbackContent(clock.now()), clock.now(), shown?.frame, Mode.UPDATE) }
             .onFailure { Log.w(TAG, "window end post failed: ${it.javaClass.simpleName}") }
     }
 
@@ -849,7 +851,7 @@ class LiveNotification(
         alert: GlucoseAlert?,
         unit: GlucoseUnit,
     ): String {
-        content.readingAt?.let { return Freshness.timeText(it.epochSecond, Instant.now().epochSecond) }
+        content.readingAt?.let { return Freshness.timeText(it.epochSecond, clock.now().epochSecond) }
         val words = CardWords.of(context.resources)
         val trend = words.trendLabel(look.band.takeIf { look.trend == TrendMark.ARROW })
         val rate = look.rate?.takeIf { look.trend == TrendMark.ARROW }

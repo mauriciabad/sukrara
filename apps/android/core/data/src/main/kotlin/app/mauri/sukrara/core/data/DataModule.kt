@@ -158,7 +158,7 @@ class DataModule(
      */
     val unlocked: StateFlow<Boolean> = historyOpen.asStateFlow()
 
-    val http: OkHttpClient by lazy { Http.client(appVersion) }
+    val http: OkHttpClient by lazy { Http.client(appVersion, clock::served) }
 
     val diagLog: DiagLog by lazy {
         DiagLog({ File(credentialFiles, DiagLog.DIR) }, clock, dispatchers.io, scope, writable = userUnlocked)

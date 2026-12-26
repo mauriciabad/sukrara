@@ -58,7 +58,7 @@ public abstract record NoDataReason
     /// <summary>This PC's clock is behind the readings by <paramref name="Minutes"/>, so the new ones are dropped:
     /// they'd look fresh for too long (Android's <i>Phone clock is behind</i>, #50, #353). Shown even while the last
     /// value shows. </summary>
-    public sealed record ClockBehind(int Minutes) : NoDataReason;
+    public sealed record ClockBehind(int Minutes, bool Right = false) : NoDataReason;
 
     /// <summary>Why Juggluco gives no reading (<c>LanState</c> in words the widget can carry).</summary>
     public abstract record JugglucoWait

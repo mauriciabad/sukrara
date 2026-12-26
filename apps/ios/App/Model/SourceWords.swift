@@ -90,7 +90,7 @@ nonisolated extension Words {
         case (.clockBehind(let minutes), _):
             String(
                 localized:
-                    "Readings come \(Durations.text(minutes)) ahead of its time, so Sukrara can't show them. In Settings › General › Date & Time, turn on Set Automatically."
+                    "It is \(Durations.text(minutes)) behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. In Settings › General › Date & Time, turn on Set Automatically."
             )
         case (.juggluco(let trouble), _): line(trouble)
         }

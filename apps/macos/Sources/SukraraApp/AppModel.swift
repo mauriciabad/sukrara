@@ -1705,7 +1705,10 @@ public final class AppModel {
         // quitting switches every source off: that ends nothing, the next run goes on from what was saved
         guard !stopping else { return }
         let now = awaited
-        if let counted, now?.another(than: counted) ?? true { alerts?.resetMonitoring() }
+        if let counted, now?.another(than: counted) ?? true {
+            alerts?.resetMonitoring()
+            clock.forget()  // what the last source said of the time
+        }
         counted = now
         guard let now else { return }
         alerts?.sourceStarted(now.id)
@@ -2071,7 +2074,8 @@ public final class AppModel {
             + " settings \(widgetSettings) reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
         widget.update(
             WidgetSnapshot(
-                writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason),
+                writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason,
+                put: clock.put),
             shown: .init(value: (look.text ?? "—") + pumpShown.value, state: state))
     }
 
@@ -2085,7 +2089,11 @@ public final class AppModel {
         // the kept history the identity continues stays where it has a reading (its last 24 hours here)
         let cutoff = clock.now.addingTimeInterval(-86_400)
         let keptDay = continued.lastIndex { $0.t < cutoff }.map { Array(continued[($0 + 1)...]) } ?? continued
-        let sorted = LinkRules.continuing(kept: keptDay, current: new.sorted { $0.t < $1.t })
+        // after a start with this Mac's clock behind, nothing says how old the last reading is until the source is heard
+        if let newest = new.map(\.t).max() { clock.stored(newest) }
+        // one dated after now is never the newest: it would look fresh until its time comes
+        let latest = clock.now.addingTimeInterval(SourceClock.tolerance)
+        let sorted = LinkRules.continuing(kept: keptDay, current: new.filter { $0.t <= latest }.sorted { $0.t < $1.t })
         // readings leaving the last 24 hours join the history, so its span stays whole while the panel stays shut
         if historySource != .none, let first = sorted.first?.t {
             let after = history.last?.t ?? .distantPast
@@ -2462,7 +2470,8 @@ public final class AppModel {
         // over the last value too: nothing new can be read, or what is new is dropped and the last value's age reads wrong
         if let trouble = sourceTrouble { return trouble }
         guard readings.isEmpty else {
-            guard look.state == .noReadings else { return nil }
+            // the value is right, this Mac's clock isn't
+            guard look.state == .noReadings else { return clock.behind.map { .clockBehind(minutes: Int($0 / 60)) } }
             if followMonitoring { return .wearer(wearerQuiet) }
             if nightscoutMonitoring { return Self.nightscoutWait(nightscoutSnapshot, now: clock.now) }
             if libreLinkUpMonitoring { return Self.libreLinkUpWait(libreLinkUpSnapshot, now: clock.now) }

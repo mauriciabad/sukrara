@@ -24,7 +24,7 @@ enum SourceTrouble {
 
     static func clock(minutes: Int) -> String {
         L10n.t(
-            "Readings arrive \(Durations.text(minutes)) ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic."
+            "It is \(Durations.text(minutes)) behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. Set the date and time to automatic."
         )
     }
 

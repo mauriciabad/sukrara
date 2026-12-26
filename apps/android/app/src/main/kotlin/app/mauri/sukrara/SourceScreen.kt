@@ -336,7 +336,7 @@ private fun FollowService(
 ) {
     val from by graph.followerSettings.state.collectAsStateWithLifecycle(null)
     FollowingPage(
-        viewModel = viewModel(factory = FollowingViewModel.factory(graph.setup.follower, graph.link)),
+        viewModel = viewModel(factory = FollowingViewModel.factory(graph.setup.follower, graph.link, graph.clock)),
         onJoinAgain = { openStep(SetupStep.Join) },
         onLeft = onLeftStream,
         embedded = true,

@@ -38,7 +38,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.mauri.sukrara.core.designsystem.R as DsR
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Link
+import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
@@ -65,13 +68,12 @@ import app.mauri.sukrara.share.ble.AndroidNearbyCentral
 import app.mauri.sukrara.share.ble.NearbyStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.launch
-import java.time.Instant
-import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The Following page's view model: the follower state and Stop following (the leave questions, then the leave). */
 class FollowingViewModel(
     private val follower: FollowerSharing,
     private val link: LinkPort = LinkPort.None,
+    val clock: Clock = SystemClock,
 ) : ViewModel() {
     val state = follower.state
     val nearby = follower.nearby
@@ -92,7 +94,8 @@ class FollowingViewModel(
         fun factory(
             follower: FollowerSharing,
             link: LinkPort = LinkPort.None,
-        ) = viewModelFactory { initializer { FollowingViewModel(follower, link) } }
+            clock: Clock = SystemClock,
+        ) = viewModelFactory { initializer { FollowingViewModel(follower, link, clock) } }
     }
 }
 
@@ -266,7 +269,7 @@ fun FollowingContent(
                                 } else {
                                     stringResource(
                                         R.string.sh_following_last_heard,
-                                        agoText(heard, Instant.now()),
+                                        agoText(heard, viewModel.clock.now()),
                                     )
                                 },
                                 style = MaterialTheme.typography.bodyLarge,

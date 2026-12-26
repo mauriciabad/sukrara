@@ -5,6 +5,8 @@ package app.mauri.sukrara.monitor.hub
 
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CardStatus
+import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.HeardClock
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.Person
@@ -19,6 +21,8 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -36,8 +40,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Duration
-import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GlucoseHubTest {
@@ -69,7 +71,7 @@ class GlucoseHubTest {
         source: SourceId = SourceId.Libre3,
     ) = Reading(clock.now() - Duration.ofMinutes(agoMin), mgdl, 0.5, source)
 
-    private fun TestScope.hub(): GlucoseHubImpl {
+    private fun TestScope.hub(clock: Clock = this@GlucoseHubTest.clock): GlucoseHubImpl {
         val dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler))
         return GlucoseHubImpl(
             CoroutineScope(backgroundScope.coroutineContext + dispatchers.dispatcher),
@@ -283,6 +285,60 @@ class GlucoseHubTest {
                 hub.state.value.latest
                     ?.mgdl,
             )
+        }
+
+    @Test
+    fun `reading a site with the phone's clock set back, every reading is as old as it is and a new one is taken in (#396)`() =
+        runTest {
+            role.value = SourceSpec.of(Person.Theirs, SourceKind.Nightscout)
+            var ms = 0L
+            val time = HeardClock(clock) { ms }
+
+            fun pass(min: Long) {
+                clock.advance(Duration.ofMinutes(min))
+                ms += min * 60_000
+            }
+            val hub = hub(time)
+            val source = FakeSource()
+            backgroundScope.launch { hub.attach(source) }
+            runCurrent()
+            val t0 = clock.now()
+
+            suspend fun reads(mgdl: Int, min: Long) {
+                source.emitted.emit(listOf(Reading(t0 + Duration.ofMinutes(min), mgdl, null, SourceId.Nightscout)))
+                runCurrent()
+            }
+
+            fun age() = Duration.between(hub.state.value.latest?.t, time.now()).toMinutes()
+            reads(120, 0)
+            pass(1)
+            clock.advance(Duration.ofMinutes(-30))
+            hub.onClockChanged()
+            runCurrent()
+            assertEquals(1, age())
+            assertEquals(false, hub.state.value.clockBehind?.dropped)
+            pass(4)
+            assertEquals("no newer one: it grows old", 5, age())
+            reads(62, 5)
+            assertEquals("a low is taken in", 62 to 0L, hub.state.value.latest?.mgdl to age())
+            assertEquals(Duration.ofMinutes(30), hub.state.value.clockBehind?.ahead)
+
+            // set right again
+            clock.advance(Duration.ofMinutes(30))
+            hub.onClockChanged()
+            assertNull(hub.state.value.clockBehind)
+            assertEquals(0, age())
+        }
+
+    @Test
+    fun `started with the phone's clock behind, the last reading stored is never one of now (#396)`() =
+        runTest {
+            role.value = SourceSpec.of(Person.Theirs, SourceKind.Nightscout)
+            repo.upsert(listOf(Reading(clock.now() + Duration.ofMinutes(25), 120, null, SourceId.Nightscout)))
+            val time = HeardClock(clock) { 0 }
+            val hub = hub(time)
+            runCurrent()
+            assertEquals(10, Duration.between(hub.state.value.latest?.t, time.now()).toMinutes())
         }
 
     @Test

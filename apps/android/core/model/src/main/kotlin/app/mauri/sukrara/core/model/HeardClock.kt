@@ -1,0 +1,144 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.core.model
+
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * This device's time, put right by the readings that come from elsewhere (#396; contracts/sources/clock.json, the Mac's
+ * `HeardClock`): **it can't be earlier than a reading was when it came, plus the time that has passed since**, measured on the
+ * clock that never jumps ([elapsed]). So with this device's clock behind, a reading keeps the age it has, a new one is taken in as
+ * what it is, and the alert rules see no jump. With the clock right (or ahead) it is the device's own, to the millisecond.
+ *
+ * Only a source that brings its own times says anything ([heard]): another Sukrara, an account, a site. What this phone stamps
+ * itself (its sensor, an app on it) goes by its clock, whatever that says; a change of source forgets what was heard ([forget]).
+ */
+class HeardClock(
+    private val device: Clock,
+    /** The clock that never jumps, in ms; null = unknown (it then goes by the device's own). */
+    private val elapsed: () -> Long?,
+) : Clock {
+    /** It was [at] when this device's clock said [here] and the one that never jumps [ms]. */
+    private class Mark(
+        val at: Instant,
+        val here: Instant,
+        val ms: Long?,
+        /** A stored reading's time alone: how old it is by now nobody knows. */
+        val guess: Boolean = false,
+    )
+
+    @Volatile private var mark: Mark? = null
+
+    /** A time earlier than [mark]'s, heard once: the next one decides. */
+    @Volatile private var doubt: Mark? = null
+
+    /** The last answer of a server, by its own time. */
+    @Volatile private var server: Mark? = null
+
+    override val zone get() = device.zone
+
+    override fun now(): Instant = now(device.now())
+
+    private fun now(here: Instant): Instant = mark?.by(here)?.takeIf { it > here + TOLERANCE } ?: here
+
+    override val behind: Duration?
+        get() {
+            val here = device.now()
+            if (server?.by(here)?.let { near(it, here) } == true) return null // the other one is ahead
+            return Duration.between(here, now(here)).takeIf { it > TOLD && mark?.guess == false }
+        }
+
+    override fun here(at: Instant): Instant = device.now().let { at.minus(Duration.between(it, now(it))) }
+
+    override fun served(at: Instant) {
+        server = mark(at)
+    }
+
+    override fun heard(
+        at: Instant,
+        live: Boolean,
+    ) {
+        val here = device.now()
+        val now = now(here)
+        val server = if (live) null else server?.by(here)
+        val was = mark
+        when {
+            // a server says that this device's clock is right, whatever a reading does
+            server != null && near(server, here) -> {
+                set(here)
+            }
+
+            // ahead of what a server says too: one entry with a wrong date, an uploader whose clock is fast
+            server != null && at > server + TOLD -> {
+                return
+            }
+
+            at > now + TOLERANCE || (was?.guess == true && now != here) -> {
+                set(if (server != null) maxOf(at, server) else at)
+            }
+
+            // nothing is known better than that this device's clock is right
+            now == here -> {
+                if (near(at, here)) set(here) else if (was == null || at > was.by(here)) set(at)
+            }
+
+            near(at, now) || (server != null && near(server, now)) -> {
+                set(now)
+            }
+
+            // earlier than it should be: late, or the clock that was ahead is right again
+            else -> {
+                val before = doubt
+                val again = before != null && at > before.at && Duration.between(before.by(here), at).abs() <= AGREES
+                if (again && (live || at > here - TOLD)) set(at) else doubt = mark(at)
+            }
+        }
+    }
+
+    override fun stored(newest: Instant) {
+        val here = device.now()
+        if (mark == null && newest > here + TOLERANCE && newest < here + KEPT) mark = Mark(newest + UNKNOWN_AGE, here, elapsed(), guess = true)
+    }
+
+    override fun forget() {
+        mark = null
+        doubt = null
+    }
+
+    private fun set(at: Instant) {
+        mark = mark(at)
+        doubt = null
+    }
+
+    private fun mark(at: Instant) = Mark(at, device.now(), elapsed())
+
+    /** What time it is by this mark, with this device's clock at [now]. */
+    private fun Mark.by(now: Instant): Instant {
+        val passed = ms?.let { was -> elapsed()?.minus(was)?.takeIf { it >= 0 } } ?: Duration.between(here, now).toMillis().coerceAtLeast(0)
+        return at.plusMillis(passed)
+    }
+
+    private fun near(
+        a: Instant,
+        b: Instant,
+    ) = Duration.between(a, b).abs() <= TOLERANCE
+
+    companion object {
+        /** Two right clocks differ by less (the alert rules' `CLOCK_BACK_TOLERANCE_S`). */
+        val TOLERANCE: Duration = Duration.ofMinutes(1)
+
+        /** Behind by more than this the person is told. */
+        val TOLD: Duration = Duration.ofMinutes(5)
+
+        /** Two times heard one after the other are of one clock: as far apart as the time that passed between them. */
+        val AGREES: Duration = Duration.ofSeconds(30)
+
+        /** A stored reading dated after now, at a start: nobody knows how old it is. As old as this: struck through, never a value of now. */
+        val UNKNOWN_AGE: Duration = Duration.ofMinutes(10)
+
+        /** One dated further ahead than this says nothing about the clock. */
+        val KEPT: Duration = Duration.ofDays(2)
+    }
+}

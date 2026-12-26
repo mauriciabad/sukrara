@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 import SukraraShare
+import SukraraTesting
 import Testing
 
 /// The follower acceptance rules: the OGS 27-step scenario (every verdict + the final state) and the cases it lacks.
@@ -182,6 +184,26 @@ import Testing
         #expect(outcome.verdict == .rejected("reading-in-future"))
         #expect(outcome.deltas.isEmpty)
         #expect(follower.state.sensorCreatedAt == -1)
+    }
+
+    /// This Mac's clock half an hour behind: the wearer's phone says what time it is, so its readings aren't from the future (#396).
+    @Test func aReadingIsTakenInWithThisMacsClockBehind() throws {
+        let device = FakeClock(Date(timeIntervalSince1970: TimeInterval(v.now - 1800)), steady: true)
+        let clock = HeardClock(device)
+        var follower = try session()
+        follower.clock = clock
+        func now() -> Int { Int(clock.now.timeIntervalSince1970) }
+        _ = follower.receive(v.event("key-1"), now: now())
+        _ = follower.receive(v.event("roster-1"), now: now())
+        let body = "{\"v\":5,\"t\":\(v.now - 5),\"sgv\":60,\"r\":null,\"dev\":\"x\"}"
+        let content = try crypto.nip44Encrypt(body, from: v.secret("D"), to: v.pub("G1"))
+        let event = try crypto.sign(
+            kind: Wire.kindLive, content: content, tags: [["gk", Wire.gk(groupPublicKey: v.pub("G1"))]],
+            createdAt: v.now, with: v.secret("D"))
+        #expect(follower.receive(event, now: now()).verdict == .accepted("live"))
+        device.advance(by: 600)
+        #expect(now() == v.now + 600)
+        #expect(clock.behind == 1800)
     }
 
     @Test func chunkFromTheFutureIsRefused() throws {

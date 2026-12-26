@@ -22,7 +22,11 @@ static class SourceTrouble
 
     public static string LostWhy => L10n.T("It is missing from this PC or damaged. Sign in again.");
 
-    public static string Clock(int minutes) => L10n.F(
+    /// <param name="right">The logic puts the clock right with the readings' time (#396): nothing is dropped.</param>
+    public static string Clock(int minutes, bool right = false) => right
+        ? L10n.F(
+            $"It is {Durations.Text(minutes)} behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. Set the date and time to automatic.")
+        : L10n.F(
         $"Readings arrive {Durations.Text(minutes)} ahead of this PC's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic.");
 
     /// <summary>What is wrong, from what the source of <paramref name="service"/> says; null = nothing on this PC.
@@ -46,8 +50,8 @@ static class SourceTrouble
         AccountUnreadable(var service) => (Secrets(service), trouble.TroubleGlyph!, true),
         AccountRefused(var service) => (Refused(service) + ". " + RefusedWhy, trouble.TroubleGlyph!, true),
         AccountLost(var service) => (Lost(service) + ". " + LostWhy, trouble.TroubleGlyph!, false),
-        ClockBehind(var minutes) =>
-            (L10n.T("This PC's clock is behind") + ". " + Clock(minutes), trouble.TroubleGlyph!, false),
+        ClockBehind(var minutes, var right) =>
+            (L10n.T("This PC's clock is behind") + ". " + Clock(minutes, right), trouble.TroubleGlyph!, false),
         _ => null,
     };
 
@@ -152,9 +156,9 @@ sealed record NoDataText(string Title, string? Body = null, string? Action = nul
                 return new(SourceTrouble.Refused(service), SourceTrouble.RefusedWhy, L10n.T("Try again"));
             case AccountLost(var service):
                 return new(SourceTrouble.Lost(service), SourceTrouble.LostWhy, L10n.T("Sign in again…"));
-            case ClockBehind(var minutes):
+            case ClockBehind(var minutes, var right):
                 return new(
-                    L10n.T("This PC's clock is behind"), SourceTrouble.Clock(minutes),
+                    L10n.T("This PC's clock is behind"), SourceTrouble.Clock(minutes, right),
                     L10n.T("Date and time settings…"));
             case UpdateToFollow { ThisApp: true }:
                 return new(

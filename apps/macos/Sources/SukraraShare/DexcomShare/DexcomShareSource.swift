@@ -525,7 +525,12 @@ public actor DexcomShareSource: DexcomShareSourcing {
     }
 
     public func timeChanged() async {
-        guard current.clockBehind != nil, let clockSeen else { return }
+        guard current.clockBehind != nil else { return }
+        guard let clockSeen else {
+            var s = current
+            s.clockBehind = clock.behind
+            return publish(s)
+        }
         var s = current
         s.clockBehind = clockSeen.left(now: clock.now, monotonic: clock.monotonic)
         guard s.clockBehind != current.clockBehind else { return }
@@ -633,6 +638,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
         do {
             let a = try await http.send(request)
             serviceAhead = NightscoutApi.ahead(a.headers, now: clock.now)
+            if let serviceAhead { clock.served(clock.now.addingTimeInterval(serviceAhead)) }
             return DexcomShare.answer(
                 call, code: a.status, body: a.body, retryAfter: NightscoutApi.retryAfter(a.headers, now: clock.now))
         } catch {
@@ -836,6 +842,11 @@ public actor DexcomShareSource: DexcomShareSourcing {
 
     /// Whether this Mac's clock is behind, from the newest date in an answer and the service's own time.
     private func clockBehind(newest: Date?) -> TimeInterval? {
+        // put right by what this source says: its readings are taken in all the same (`HeardClock`)
+        if let behind = clock.behind {
+            clockSeen = nil
+            return behind
+        }
         let now = clock.now
         let behind = SourceClock.behind(ahead: serviceAhead, newest: newest, now: now)
         clockSeen = behind.map { SourceClock.Seen(behind: $0, now: now, monotonic: clock.monotonic) }
@@ -945,6 +956,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
     /// New readings into `account`'s store, a reading sent again never twice (two uploads of one are seconds apart).
     private func add(_ readings: [Reading], to account: String) async {
         guard let store = histories[account]?.readings else { return }
+        if account == config?.account, let newest = readings.map(\.t).max() { clock.heard(newest, live: false) }
         let latest = clock.now.addingTimeInterval(Self.ahead)
         let batch = readings.filter { $0.t <= latest }.map(GlucoseRange.normalised)
         guard let first = batch.first else { return }

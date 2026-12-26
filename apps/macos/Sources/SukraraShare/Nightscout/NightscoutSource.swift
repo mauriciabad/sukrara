@@ -349,7 +349,12 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     public func timeChanged() async {
-        guard current.clockBehind != nil, let clockSeen else { return }
+        guard current.clockBehind != nil else { return }
+        guard let clockSeen else {
+            var s = current
+            s.clockBehind = clock.behind
+            return publish(s)
+        }
         var s = current
         s.clockBehind = clockSeen.left(now: clock.now, monotonic: clock.monotonic)
         guard s.clockBehind != current.clockBehind else { return }
@@ -593,9 +598,11 @@ public actor NightscoutSource: NightscoutSourcing {
         guard let json = try? JSONSerialization.jsonObject(with: body),
             let entries = NightscoutEntries.parse(json, device: s.device)
         else { throw Failure(outcome: .server) }
+        if let newest = entries.map(\.t).max() { clock.heard(Date(timeIntervalSince1970: newest), live: false) }
+        let latest = max(now, clock.now).timeIntervalSince1970 + 60
         let readings = entries.compactMap { e -> Reading? in
             // a clock ahead of this Mac's: dropped (no reading from the future); LO / HI as the flags
-            guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= now.timeIntervalSince1970 + 60 else { return nil }
+            guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= latest else { return nil }
             return GlucoseRange.normalised(e.reading)
         }
         // another site meanwhile: these may be another person's
@@ -625,6 +632,11 @@ public actor NightscoutSource: NightscoutSourcing {
 
     /// Whether this Mac's clock is behind, from the newest date in an answer and the service's own time.
     private func clockBehind(newest: Date?) -> TimeInterval? {
+        // put right by what this source says: its readings are taken in all the same (`HeardClock`)
+        if let behind = clock.behind {
+            clockSeen = nil
+            return behind
+        }
         let now = clock.now
         let behind = SourceClock.behind(ahead: serviceAhead, newest: newest, now: now)
         clockSeen = behind.map { SourceClock.Seen(behind: $0, now: now, monotonic: clock.monotonic) }
@@ -876,6 +888,7 @@ public actor NightscoutSource: NightscoutSourcing {
         do {
             let answer = try await http.send(r)
             serviceAhead = NightscoutApi.ahead(answer.headers, now: clock.now)
+            if let serviceAhead { clock.served(clock.now.addingTimeInterval(serviceAhead)) }
             return answer
         } catch is CancellationError {
             throw CancellationError()

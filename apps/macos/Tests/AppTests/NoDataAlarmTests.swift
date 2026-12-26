@@ -924,6 +924,46 @@ import Testing
 
     // MARK: this Mac's clock
 
+    /// The clock set back half an hour while a source is read (#396): what is new is taken in, a low rings, and the person is told.
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare])
+    func aLowRingsWithTheClockSetBack(_ source: Source) async {
+        let w = World(source, putRight: true)
+        await w.working()
+        w.now.set { $0.behind = 30 * 60 }
+        w.clock.set(forward: -30 * 60)
+        w.model.systemTimeChanged()
+        w.clock.advance(by: 360)
+        w.now.set { $0.mgdl = 55 }
+        w.ask()
+        await w.until { w.model.readings.last?.mgdl == 55 && !w.notifier.posts.isEmpty }
+        #expect(w.model.readings.last?.mgdl == 55)
+        #expect(w.notifier.posts.count == 1)
+        #expect(w.model.noDataReason == .clockBehind(minutes: 30))
+        // set right: nothing more to say
+        w.now.set { $0.behind = 0 }
+        w.clock.set(forward: 30 * 60)
+        w.clock.advance(by: 60)
+        w.ask()
+        await w.until { w.model.noDataReason == nil }
+        #expect(w.model.noDataReason == nil)
+    }
+
+    /// The clock set back and nothing new comes any more: the value turns old and No data rings when they would have.
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare], [12, 30])
+    func theLastReadingKeepsItsAgeWithTheClockSetBack(_ source: Source, back: Int) async {
+        var rang: [[Int]] = []
+        for off in [0, back] {
+            let w = World(source, putRight: true)
+            await w.working()
+            w.clock.set(forward: TimeInterval(-off * 60))
+            w.model.systemTimeChanged()
+            rang.append(w.pass(45))
+            w.model.systemTimeChanged()
+            #expect(w.model.look.state == .noReadings)
+        }
+        #expect(!rang[0].isEmpty && rang[0] == rang[1])
+    }
+
     /// A clock more than 5 minutes behind: the new readings are dropped, and it is the clock that is named, not a phone.
     @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare])
     func aClockBehindIsNamed(_ source: Source) async {

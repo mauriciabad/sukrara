@@ -28,6 +28,7 @@
   "Dexcom Share settings…": "Ajustes de Dexcom Share…",
   "CareLink settings…": "Ajustes de CareLink…",
   "Can't read your %@ account saved on this PC. Retrying…": "No se puede leer tu cuenta de %@ guardada en este PC. Reintentando…",
+  "It is %@ behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. Set the date and time to automatic.": "Va %@ por detrás de las lecturas. Sukrara se guía por la hora de las lecturas, así que la glucosa y las alertas son correctas. Pon la fecha y la hora en automático.",
   "Readings arrive %@ ahead of this PC's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic.": "Las lecturas llegan %@ por delante de la hora de este PC, así que Sukrara no puede mostrarlas y las alertas pueden decir que no hay datos. Pon la fecha y la hora en automático.",
   "They removed this PC from their followers. %@": "Quitó este PC de sus seguidores. %@",
   "Sukrara won't start with Windows": "Sukrara no se abrirá con Windows",

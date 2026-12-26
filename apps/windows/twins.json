@@ -206,6 +206,7 @@
     "SukraraCore/Model/AnswerNumber.swift": {"none": "a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)"},
     "SukraraCore/Model/FollowerRecords.swift": "Sukrara.Core/Model/FollowerRecords.cs",
     "SukraraCore/Model/GlucoseUnit.swift": "Sukrara.Core/Model/GlucoseUnit.cs",
+    "SukraraCore/Model/HeardClock.swift": {"none": "the logic's: Android's Kotlin has it (docs/67); the card adds what the logic says (Why.ClockPut)"},
     "SukraraCore/Model/HistoryFill.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraCore/Model/LinkProblem.swift": "Sukrara.Core/Model/LinkProblem.cs",
     "SukraraCore/Model/LinkRules.swift": "Sukrara.Core/Model/LinkRules.cs",

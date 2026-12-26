@@ -40,7 +40,7 @@ object WearerStatus {
         val st =
             when {
                 state.service is ServiceState.Stopped -> "monitoringStopped"
-                state.clockBehind != null -> "clockBehind"
+                state.clockBehind?.dropped == true -> "clockBehind"
                 state.sensor == SensorState.Ended -> "ended"
                 maintenance && spec.online -> "maintenance"
                 state.sensor is SensorState.WarmingUp -> "warmingUp"

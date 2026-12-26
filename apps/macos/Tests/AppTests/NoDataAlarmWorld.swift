@@ -101,7 +101,13 @@ import Testing
         func set(_ change: @Sendable (inout Now) -> Void) { box.withLock { change(&$0) } }
     }
 
-    init(_ source: Source) { self.source = source }
+    /// What the app takes for the time: the Mac's clock, put right by the readings as in the app (`HeardClock`, #396) or as it is.
+    let time: any TimeSource
+
+    init(_ source: Source, putRight: Bool = false) {
+        self.source = source
+        time = putRight ? HeardClock(clock) : clock
+    }
 
     deinit { try? FileManager.default.removeItem(at: dir) }
 
@@ -112,7 +118,7 @@ import Testing
         let kept = dir.appending(path: "kept")
         let sleep: @Sendable (Double) async throws -> Void = { _ in try await Task.sleep(for: .seconds(3600)) }
         alerts = AlertController(
-            settings: AlertSettings(), clock: clock, store: self.kept, notifier: notifier, wake: wake)
+            settings: AlertSettings(), clock: time, store: self.kept, notifier: notifier, wake: wake)
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         var lan: (any LanSourcing)?
         var nightscout: (any NightscoutSourcing)?
@@ -122,21 +128,21 @@ import Testing
         switch source {
         case .libreLinkUp:
             libreLinkUp = LibreLinkUpSource(
-                http: libreLinkUpHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
+                http: libreLinkUpHTTP(), directory: dir, kept: kept, secrets: secrets, clock: time, sleep: sleep)
         case .nightscout:
-            nightscout = NightscoutSource(http: nightscoutHTTP(), kept: kept, clock: clock, sleep: sleep)
+            nightscout = NightscoutSource(http: nightscoutHTTP(), kept: kept, clock: time, sleep: sleep)
         case .careLink:
             careLink = CareLinkSource(
-                http: careLinkHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
+                http: careLinkHTTP(), directory: dir, kept: kept, secrets: secrets, clock: time, sleep: sleep)
         case .juggluco:
-            lan = JugglucoLanSource(http: lanHTTP(), store: live, clock: clock, interfaces: { [] }, sleep: sleep)
+            lan = JugglucoLanSource(http: lanHTTP(), store: live, clock: time, interfaces: { [] }, sleep: sleep)
         case .dexcomShare:
             dexcomShare = DexcomShareSource(
-                http: dexcomShareHTTP(), directory: dir, kept: kept, secrets: secrets, clock: clock, sleep: sleep)
+                http: dexcomShareHTTP(), directory: dir, kept: kept, secrets: secrets, clock: time, sleep: sleep)
             if let start = now.value.sensorStart { settings.set(Double(start), for: MacSettings.manualStart) }
         }
         model = AppModel(
-            plan: plan, clock: clock, alerts: alerts, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp,
+            plan: plan, clock: time, alerts: alerts, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp,
             dexcomShare: dexcomShare, careLink: careLink, kept: kept)
         if source == .dexcomShare { model.sensorLifeSettings = SensorLifeSettings(store: settings) }
         if setUp { pick() }
@@ -282,7 +288,7 @@ import Testing
         for m in 1...minutes {
             let before = rings
             clock.advance(by: 60)
-            if let at = wake.at, at <= clock.now { alerts.tick() }
+            if let at = wake.at, at <= time.now { alerts.tick() }
             if rings > before { rang.append(m) }
         }
         return rang

@@ -398,7 +398,12 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public func timeChanged() async {
-        guard current.clockBehind != nil, let clockSeen else { return }
+        guard current.clockBehind != nil else { return }
+        guard let clockSeen else {
+            var s = current
+            s.clockBehind = clock.behind
+            return publish(s)
+        }
         var s = current
         s.clockBehind = clockSeen.left(now: clock.now, monotonic: clock.monotonic)
         guard s.clockBehind != current.clockBehind else { return }
@@ -695,8 +700,10 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         let known = current.readings.last?.t
         // the whole 12 hours at the first call and after a gap, else only what's new (old graph points don't change)
         let from = known.flatMap { now.timeIntervalSince($0) > Self.gap ? nil : $0.addingTimeInterval(-Self.overlap) }
+        if let newest = g.readings.map(\.reading.t).max() { clock.heard(newest, live: false) }
+        let latest = max(now, clock.now).addingTimeInterval(Self.ahead)
         let batch = g.readings.filter { p in
-            p.reading.t > (from ?? .distantPast) && p.reading.t <= now.addingTimeInterval(Self.ahead)
+            p.reading.t > (from ?? .distantPast) && p.reading.t <= latest
         }
         let liveBatch = batch.filter(\.live).map { GlucoseRange.normalised($0.reading) }
         let graphBatch = batch.filter { !$0.live }.map { GlucoseRange.normalised($0.reading) }
@@ -731,6 +738,11 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
 
     /// Whether this Mac's clock is behind, from the newest date in an answer and the service's own time.
     private func clockBehind(newest: Date?) -> TimeInterval? {
+        // put right by what this source says: its readings are taken in all the same (`HeardClock`)
+        if let behind = clock.behind {
+            clockSeen = nil
+            return behind
+        }
         let now = clock.now
         let behind = SourceClock.behind(ahead: serviceAhead, newest: newest, now: now)
         clockSeen = behind.map { SourceClock.Seen(behind: $0, now: now, monotonic: clock.monotonic) }
@@ -1056,6 +1068,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         do {
             let a = try await http.send(request)
             serviceAhead = NightscoutApi.ahead(a.headers, now: clock.now)
+            if let serviceAhead { clock.served(clock.now.addingTimeInterval(serviceAhead)) }
             return LibreLinkUp.parseCall(
                 code: a.status, body: a.body, retryAfter: NightscoutApi.retryAfter(a.headers, now: clock.now))
         } catch {

@@ -1,0 +1,49 @@
+{
+ "_about": [
+  "This device's clock, put right by the readings that come from elsewhere (#396; alerts/SPEC.md §1 'The clock'): it can't be",
+  "earlier than a reading was when it came, plus the time that has passed since on the clock that never jumps. One rule, run by",
+  "Android and Windows (core/model HeardClock.kt) and by the Mac and the iPhone (SukraraCore HeardClock.swift).",
+  "All times in minutes. A step: m = the clock that never jumps, which is also the right time; clock = how far this device's clock is",
+  "off from then on (-30 = half an hour behind; stays until the next one). What happens, in this order: forget (another source),",
+  "stored (the newest reading kept from before the start), served (a server's own time in its answer), heard (the newest reading",
+  "of an answer), live (the wearer's phone says its time).",
+  "Expected: now = what time Sukrara takes it to be, behind = how many minutes the person is told that this clock is behind (absent = nothing)."
+ ],
+ "cases": [
+  {"name": "The clock is right: nothing changes, not by a second", "steps": [
+   {"m": 0, "clock": 0, "live": 0, "now": 0}, {"m": 1, "live": 0.9, "now": 1}, {"m": 2, "heard": 0, "now": 2}, {"m": 60, "now": 60}]},
+  {"name": "Following, the clock set back 30 min: the last reading keeps its age, the next one is one of now", "steps": [
+   {"m": 0, "clock": 0, "live": 0, "now": 0}, {"m": 1, "clock": -30, "now": 1, "behind": 30},
+   {"m": 5, "live": 5, "now": 5, "behind": 30}, {"m": 20, "now": 20, "behind": 30}]},
+  {"name": "Following, the clock set back 12 min and nothing comes any more: the time goes on", "steps": [
+   {"m": 0, "clock": 0, "live": 0, "now": 0}, {"m": 1, "clock": -12, "now": 1, "behind": 12}, {"m": 40, "now": 40, "behind": 12}]},
+  {"name": "Put right again: its own time from then on", "steps": [
+   {"m": 0, "clock": 0, "live": 0, "now": 0}, {"m": 1, "clock": -30, "now": 1, "behind": 30}, {"m": 9, "clock": 0, "now": 9},
+   {"m": 10, "live": 10, "now": 10}]},
+  {"name": "Behind from the start: right with the first word of the wearer's phone", "steps": [
+   {"m": 0, "clock": -30, "now": -30}, {"m": 1, "live": 1, "now": 1, "behind": 30}, {"m": 6, "now": 6, "behind": 30}]},
+  {"name": "Behind by 3 min: put right too, nobody is bothered", "steps": [
+   {"m": 0, "clock": -3, "live": 0, "now": 0}, {"m": 8, "now": 8}]},
+  {"name": "A correction of half a minute is none", "steps": [
+   {"m": 0, "clock": 0, "live": 0, "now": 0}, {"m": 1, "clock": -0.5, "now": 0.5}]},
+  {"name": "The clock an hour ahead, then right: never held in the future", "steps": [
+   {"m": 0, "clock": 60, "live": 0, "now": 60}, {"m": 5, "live": 5, "now": 65}, {"m": 6, "clock": 0, "now": 6}, {"m": 7, "live": 7, "now": 7}]},
+  {"name": "An account, the clock set back: the service's own time counts, not only the reading's", "steps": [
+   {"m": 0, "clock": 0, "served": 0, "heard": -2, "now": 0}, {"m": 1, "clock": -30, "now": 1, "behind": 30},
+   {"m": 5, "served": 5, "heard": 3, "now": 5, "behind": 30}, {"m": 6, "clock": 0, "served": 6, "heard": 3, "now": 6}]},
+  {"name": "A site with an entry dated tomorrow: this clock is right, and stays so", "steps": [
+   {"m": 0, "clock": 0, "served": 0, "heard": 1440, "now": 0}, {"m": 5, "served": 5, "heard": 1440, "now": 5}]},
+  {"name": "A site whose own clock is 10 min fast: its readings say that this one is right", "steps": [
+   {"m": 0, "clock": 0, "served": 10, "heard": 0, "now": 0}, {"m": 5, "served": 15, "heard": 5, "now": 5}]},
+  {"name": "The wearer's clock is 30 min ahead: their readings keep their age here too, and nobody here is told to change a clock", "steps": [
+   {"m": 0, "clock": 0, "served": 0, "live": 30, "now": 30}, {"m": 4, "served": 4, "live": 34, "now": 34}, {"m": 9, "served": 9, "now": 39}]},
+  {"name": "The wearer's clock ahead, then right: two readings, and it is right here too", "steps": [
+   {"m": 0, "clock": 0, "live": 30, "now": 30, "behind": 30}, {"m": 5, "live": 5, "now": 35, "behind": 30}, {"m": 6, "live": 6, "now": 6}]},
+  {"name": "A late word of the wearer's phone changes nothing", "steps": [
+   {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 9, "live": 2, "now": 9, "behind": 30}, {"m": 10, "live": 10, "now": 10, "behind": 30}]},
+  {"name": "Started again with the clock behind: how old the last reading is nobody knows, so it is never new", "steps": [
+   {"m": 0, "clock": -30, "stored": -5, "now": 5}, {"m": 3, "now": 8}, {"m": 4, "live": 4, "now": 4, "behind": 30}]},
+  {"name": "Another source: what the last one said counts no more", "steps": [
+   {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 1, "forget": true, "now": -29}]}
+ ]
+}

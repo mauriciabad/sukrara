@@ -7234,12 +7234,12 @@
         }
       }
     },
-    "Readings come %@ ahead of its time, so Sukrara can't show them. In Settings › General › Date & Time, turn on Set Automatically." : {
+    "It is %@ behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. In Settings › General › Date & Time, turn on Set Automatically." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las lecturas llegan %@ por delante de su hora y Sukrara no puede mostrarlas. En Ajustes › General › Fecha y hora, activa Ajuste automático."
+            "value" : "Va %@ por detrás de las lecturas. Sukrara se guía por la hora de las lecturas, así que la glucosa y las alertas son correctas. En Ajustes › General › Fecha y hora, activa Ajuste automático."
           }
         }
       }

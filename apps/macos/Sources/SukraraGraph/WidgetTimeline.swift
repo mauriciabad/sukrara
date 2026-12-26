@@ -33,8 +33,9 @@ public enum WidgetTimeline {
     /// ascending, `most` in all (an iPhone gives a widget 30 MB for all its pictures). Without a snapshot only `now` (the
     /// "Open Sukrara" state, which nothing ages).
     public static func dates(_ snapshot: WidgetSnapshot?, now: Date, most: Int = maxEntries) -> [Date] {
-        let t0 = now.timeIntervalSince1970
         guard let snapshot else { return [now] }
+        let put = snapshot.put ?? 0
+        let t0 = now.timeIntervalSince1970 + put
         let data = snapshot.data
         var changes: [TimeInterval] = []
 
@@ -79,7 +80,7 @@ public enum WidgetTimeline {
 
         let future = Set(changes.filter { $0 > t0 && $0 <= t0 + horizon }).sorted()
             .prefix(max(min(most, maxEntries), 2) - 1)
-        return [now] + future.map { Date(timeIntervalSince1970: $0) }
+        return [now] + future.map { Date(timeIntervalSince1970: $0 - put) }
     }
 
     /// When WidgetKit should ask for a new timeline: just after the last entry (nothing changes after it on its own),
@@ -103,7 +104,7 @@ extension WidgetSnapshot {
     /// The card data as it looks at `date`: the same readings, aged to the entry's time.
     public func data(at date: Date) -> CardData {
         var d = data
-        d.now = date.timeIntervalSince1970
+        d.now = date.timeIntervalSince1970 + (put ?? 0)
         return d
     }
 }

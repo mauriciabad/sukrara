@@ -263,6 +263,7 @@ public actor FollowerRuntime: FollowerService {
         do {
             let state = try FollowerState.decode(data)
             session = try FollowerSession(state: state, crypto: crypto)
+            session?.clock = clock
             persisted = state
             persistedAt = clock.now
             // the newest pump event kept: the source (and the rows the hub stored for it) is back before the relays

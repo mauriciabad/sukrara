@@ -176,6 +176,24 @@ class AcceptanceRulesTest {
         assertEquals("rejected:wrap-not-from-identity", m.feed(forged, v.now).code)
     }
 
+    /** This phone's clock half an hour behind: the wearer's says what time it is, so its readings aren't from the future (#396). */
+    @Test fun aReadingIsTakenInWithThisPhonesClockBehind() {
+        val m = joined()
+        val told = mutableListOf<Pair<Long, Boolean>>()
+        val follower =
+            StreamFollower(crypto, m.follower.state) { at, live ->
+                told += at to live
+                at
+            }
+        val low = factory.live(d, g1.public, LivePayload(WireReading(v.now - 5, 60, null), null), v.now)
+        assertEquals("accepted:live", follower.onEvent(low, v.now - 1800).code)
+        assertEquals(listOf(v.now to true), told)
+        // a stranger's word counts for nothing
+        val stranger = factory.live(v.key("X"), g1.public, LivePayload(WireReading(v.now, 60, null), null), v.now + 9)
+        follower.onEvent(stranger, v.now - 1800)
+        assertEquals(1, told.size)
+    }
+
     @Test fun readingsFromTheFutureAreRejected() {
         val m = joined()
         val future = factory.live(d, g1.public, LivePayload(WireReading(v.now + 301, 120, null), null), v.now)

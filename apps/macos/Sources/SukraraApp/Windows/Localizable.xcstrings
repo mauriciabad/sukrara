@@ -27829,18 +27829,18 @@
         }
       }
     },
-    "Readings arrive %@ ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic." : {
+    "It is %@ behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. Set the date and time to automatic." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readings arrive %@ ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic."
+            "value" : "It is %@ behind the readings. Sukrara goes by their time, so the glucose and the alerts are right. Set the date and time to automatic."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las lecturas llegan %@ por delante de la hora de este Mac, así que Sukrara no puede mostrarlas y las alertas pueden decir que no hay datos. Pon la fecha y la hora en automático."
+            "value" : "Va %@ por detrás de las lecturas. Sukrara se guía por la hora de las lecturas, así que la glucosa y las alertas son correctas. Pon la fecha y la hora en automático."
           }
         }
       }

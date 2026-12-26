@@ -201,7 +201,15 @@ sealed interface Item {
  * (`poc/spec/reference/ogs/follower.py`) plus the settings rule. Pure and single-threaded: the follower engine owns one
  * instance and calls it from one coroutine.
  */
-class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
+class StreamFollower(
+    private val crypto: NostrCrypto,
+    initial: FollowerState,
+    /**
+     * A device of the wearer's says that it was `at` (epoch s) as it sent something, `live` = just now: with this device's clock
+     * behind, what comes isn't from the future (#396). Answers what time it is then; null = as [onEvent] was told.
+     */
+    private val heard: (at: Long, live: Boolean) -> Long? = { _, _ -> null },
+) {
     var state: FollowerState = initial
         private set
 
@@ -292,12 +300,13 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
         }
     }
 
-    private fun onStreamEvent(ev: SignedEvent, now: Long): FollowResult {
+    private fun onStreamEvent(ev: SignedEvent, told: Long): FollowResult {
         if (state.status == FollowStatus.Revoked) return FollowResult.Ignored("revoked")
         val gk = ev.tag("gk") ?: return FollowResult.Ignored("no-gk")
         val author = ev.pubkey
         val epoch = state.epochs[gk] ?: return unknownEpoch(ev, gk, now)
         val sid = state.sid ?: return FollowResult.Ignored("no-sid")
+        val now = if (author in state.devices) heard(ev.createdAt, ev.kind == Wire.KIND_LIVE) ?: told else told
         return when (ev.kind) {
             Wire.KIND_DATA -> {
                 onData(ev, epoch, sid, author, now)

@@ -85,6 +85,17 @@ as far away as they were, measured exactly on a clock that never jumps (Android 
 dated after now counts as taken now. A clock set forward moves none of these: what came due alerts at once (scenarios
 `other.txt`).
 
+**The clock behind, with readings from elsewhere** (#396; another Sukrara, an account, a site, whose readings bring their own
+times). It can't be earlier than a reading was when it came, plus the time that has passed since on the clock that never jumps: over a
+minute behind that, a device takes this for the time (`HeardClock`, `contracts/sources/clock.json`; the rules get it as their `now`, so
+they see no jump). So the last reading is as old as it is, *No data* rings when it would have, and a low that comes rings. What says the
+time: the wearer's phone, by when it sent something; an account or a site, by its newest reading together with the `Date` of its server
+(a server that says this clock is right, or an entry dated later than the server's own time, changes nothing). A wearer's clock that was
+ahead and is right again counts from the second reading in a row. Over 5 minutes behind the person is told, with the way to the setting,
+over the value too. Not known: how old a stored reading dated after now is when Sukrara starts; it counts as 10 minutes old until the
+source is heard, so it is never a value of now. A device's own sensor, or an app on the phone, goes by the device's clock as above, and
+so does CareLink (its readings are still left out while the clock is behind; it says so). A time zone or summer time changes no moment.
+
 **An alert never names a glucose other than the one it rings for**, whatever a clock did (#385): this device's, or the phone's that
 stamps the readings, set back, ahead, or right again. It names the reading it was decided on, and a newer one only once one has
 come since (*Its value is now's*, below): by its time alone, a reading from before the change passes for newer. (Android still goes

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.hub
 
+import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Clock
@@ -147,6 +148,8 @@ class GlucoseHubImpl(
             launch {
                 combine(spec, record.data, ::Pair).collect { (r, rec) ->
                     val startedAt = rec.startedAtEpochMs?.let(Instant::ofEpochMilli)
+                    // what the last source said of the time is no word of this one's
+                    if (state.value.spec.let { it != null && it != r }) clock.forget()
                     mutableState.update {
                         named(it.copy(spec = r, monitoringStartedAt = startedAt, startedAnew = startedAt != null && rec.anew))
                     }
@@ -340,7 +343,10 @@ class GlucoseHubImpl(
      * The phone's clock or its zone changed: what a clock set back leaves out goes from the state at once ([readings]), not
      * only with the next reading (#355).
      */
-    suspend fun onClockChanged() = readings.clockChanged()
+    suspend fun onClockChanged() {
+        readings.clockChanged()
+        noteClock(null, null, clock.now())
+    }
 
     fun setService(service: ServiceState) = mutableState.update { it.copy(service = service) }
 
@@ -371,8 +377,9 @@ class GlucoseHubImpl(
     }
 
     private suspend fun accept(batch: List<Reading>) {
+        hears(batch)
         val now = clock.now()
-        // a reading stamped ahead of the phone's clock would look fresh for too long (and the same reading delivered
+        // with this phone's clock behind, [clock] goes by the readings (#396); one stamped ahead of that too would look fresh for too long (and the same reading delivered
         // again can't be stored under a substitute time): dropped; the missing data then shows and alarms as no data,
         // and home says the phone's clock is behind (#50); every LO / HI is stored as the flag (39 / 401, no rate)
         // whichever source sent which raw number
@@ -439,6 +446,22 @@ class GlucoseHubImpl(
     }
 
     /**
+     * An account's or a site's newest reading says what time it is at least ([Clock.heard]); another Sukrara's messages say it
+     * themselves. Not where this phone's clock stamps readings of the same source too (MiniMed's notification beside CareLink).
+     */
+    private fun hears(batch: List<Reading>) {
+        val s = state.value
+        val spec = s.spec ?: return
+        val mine = spec.kind.readings(spec.person)
+        val of = batch.filter { it.source in mine }
+        if ((of + s.recent.filter { it.source in mine }).any { EarlierClock.stampedHere(it.source) }) return
+        of.filter { it.source in SourceId.Online }.maxOfOrNull { it.t }?.let { clock.heard(it) }
+    }
+
+    /** [GlucoseState.clockBehind] is [clock]'s word: the readings are taken in all the same. */
+    private var corrected = false
+
+    /**
      * The clock state after a batch whose newest dropped reading is [dropped] and newest accepted one [accepted]: behind
      * while the newest reading heard is a dropped one; an accepted reading at least as new (the clock was set right)
      * clears it, an older one (backfill) doesn't.
@@ -448,9 +471,20 @@ class GlucoseHubImpl(
         accepted: Instant?,
         now: Instant,
     ) {
+        val by = clock.behind
+        val was = corrected
+        corrected = by != null
         mutableState.update { s ->
-            val behind = s.clockBehind
+            val behind = s.clockBehind.takeUnless { was }
             when {
+                by != null -> {
+                    s.copy(clockBehind = ClockBehind(accepted ?: s.latest?.t ?: now, by, dropped = false))
+                }
+
+                was && dropped == null -> {
+                    s.copy(clockBehind = null)
+                }
+
                 dropped != null && (behind == null || dropped >= behind.readingAt) -> {
                     s.copy(clockBehind = ClockBehind(dropped, Duration.between(now, dropped)))
                 }
@@ -488,9 +522,14 @@ class GlucoseHubImpl(
         sourceSensor.value = sensor
     }
 
-    private fun applyWindow(stored: List<Reading>) {
-        val from = clock.now() - WINDOW
-        val recent = stored.filter { !it.t.isBefore(from) }
+    private suspend fun applyWindow(stored: List<Reading>) {
+        // after a start with the clock behind, nothing says how old the last reading is until the source is heard
+        val mine = (state.value.spec ?: spec.first())?.let { it.kind.readings(it.person) }.orEmpty()
+        stored.lastOrNull { it.source in mine }?.takeUnless { EarlierClock.stampedHere(it.source) }?.let { clock.stored(it.t) }
+        val now = clock.now()
+        val from = now - WINDOW
+        // a reading dated after now is never the newest: it would look fresh until its time comes
+        val recent = stored.filter { !it.t.isBefore(from) && (EarlierClock.stampedHere(it.source) || !it.t.isAfter(now + FUTURE_TOLERANCE)) }
         mutableState.update { it.copy(latest = recent.lastOrNull(), recent = recent) }
     }
 

@@ -33,6 +33,7 @@ import app.mauri.sukrara.core.model.AppUpdates
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.DispatcherProvider
+import app.mauri.sukrara.core.model.HeardClock
 import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.LinkPath
@@ -281,7 +282,8 @@ import java.time.Instant
 class AppGraph(
     val app: Application,
     val dispatchers: DispatcherProvider = DefaultDispatchers,
-    val clock: Clock = SystemClock,
+    /** This phone's, put right by the readings that come from elsewhere (#396). */
+    val clock: Clock = HeardClock(SystemClock, android.os.SystemClock::elapsedRealtime),
     /** The phone was unlocked since it started (credential-encrypted storage is readable). */
     private val userUnlocked: () -> Boolean = { app.userUnlocked },
 ) : SharingDeps {

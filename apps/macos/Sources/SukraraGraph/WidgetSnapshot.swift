@@ -26,9 +26,13 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
     /// place says nothing.
     public var name: String?
 
+    /// The app put this device's clock right by so many seconds, with the readings' time (`HeardClock`, #396): the widget's now
+    /// is the clock's plus these. nil = the clock is right.
+    public var put: TimeInterval?
+
     public init(
         writtenAt: TimeInterval, data: CardData, config: GraphConfig, unit: GlucoseUnit, reason: NoDataReason? = nil,
-        name: String? = nil
+        name: String? = nil, put: TimeInterval = 0
     ) {
         self.v = Self.version
         self.writtenAt = writtenAt
@@ -37,6 +41,7 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
         self.unit = unit
         self.reason = reason
         self.name = name
+        self.put = put > 0 ? put : nil
     }
 
     public func encoded() throws -> Data {

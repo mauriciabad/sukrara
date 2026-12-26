@@ -126,10 +126,10 @@ sealed interface NoDataReason {
     }
 
     /**
-     * The phone's clock is behind the readings by [ahead], so the new ones are dropped (#50): they'd look fresh for too
-     * long. Set the date and time right (automatic); the next reading clears it.
+     * The phone's clock is behind the readings by [ahead]; [dropped]: so the new ones are (#50), else Sukrara goes by the
+     * readings' time and they show as they are (#396). Set the date and time right (automatic).
      */
-    data class ClockBehind(val ahead: Duration) : NoDataReason {
+    data class ClockBehind(val ahead: Duration, val dropped: Boolean = true) : NoDataReason {
         override val action = HomeAction.OpenDateSettings
     }
 
@@ -344,7 +344,7 @@ sealed interface NoDataReason {
                 }
 
                 // even while the last value shows: every new reading is being dropped, and its age reads wrong
-                clock != null -> {
+                clock?.dropped == true -> {
                     ClockBehind(clock.ahead)
                 }
 
@@ -364,6 +364,11 @@ sealed interface NoDataReason {
                 }
 
                 // signed out by hand: said at once too, the last value staying on the card
+                // the value is right, the phone's clock isn't
+                valueShown && clock != null -> {
+                    ClockBehind(clock.ahead, dropped = false)
+                }
+
                 valueShown -> {
                     notConnected
                 }

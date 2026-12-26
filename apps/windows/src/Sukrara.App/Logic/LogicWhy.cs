@@ -20,7 +20,7 @@ static class LogicWhy
     public static NoDataReason? Of(
         FromLogic.Why why, SourceKind? chosen, LogicSource? source, LinkState link, long? heard)
     {
-        if (why.ClockBehind is > 0 and var minutes) return new ClockBehind(minutes);
+        if (why.ClockBehind is > 0 and var minutes) return new ClockBehind(minutes, why.ClockPut is > 0);
         if (why.Update != null) return new UpdateToFollow(ThisApp: why.Update == "this");
         var word = why.Problem ?? why.State;
         if (chosen is null or SourceKind.Sukrara) return OfLink(why, word, link, chosen == null, heard);

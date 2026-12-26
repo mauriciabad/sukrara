@@ -85,6 +85,9 @@ public struct FollowerSession: Sendable {
     private var said: [Int: (at: Int, sgv: Int)] = [:]
     private static let saidKept = 1440
     private var seenClock = 0
+    /// Told what time a device of the wearer's says it is: with this Mac's clock behind, what comes isn't from the future
+    /// (#396). nil = `now` alone counts.
+    public var clock: (any TimeSource)?
     private let seenLimit: Int
     private var rekeyAskedAt: [String: Int] = [:]
     /// d tag → created_at of our last treatment event (strictly increasing per d).
@@ -271,6 +274,12 @@ public struct FollowerSession: Sendable {
         }
     }
 
+    private func heard(_ event: SignedEvent) -> Int? {
+        guard let clock, state.devices.contains(event.pubkey) else { return nil }
+        clock.heard(Date(timeIntervalSince1970: TimeInterval(event.createdAt)), live: event.kind == Wire.kindLive)
+        return Int(clock.now.timeIntervalSince1970)
+    }
+
     private mutating func judge(_ event: SignedEvent, now: Int) -> Outcome {
         if seen[event.id] != nil {
             seenClock += 1
@@ -285,6 +294,7 @@ public struct FollowerSession: Sendable {
         guard let gk = event.tag("gk") else { return Outcome(.ignored("no-gk")) }
         guard let (n, g) = epochKeys[gk] else { return unknownEpoch(event, gk: gk, now: now) }
         guard let sid = state.sid else { return Outcome(.ignored("no-sid")) }
+        let now = heard(event) ?? now
         do throws(PayloadError) {
             switch event.kind {
             case Wire.kindData: return try receiveData(event, epoch: n, key: g, sid: sid, now: now)

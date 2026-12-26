@@ -31,12 +31,13 @@ abstract partial record FromLogic
     /// <c>live</c> = there is nothing to say.</param>
     /// <param name="Problem">What is wrong with it, when more is known.</param>
     /// <param name="ClockBehind">Minutes this PC's clock is behind the readings.</param>
+    /// <param name="ClockPut">Seconds the logic puts this PC's clock right by, with the readings' time: the card's now is that.</param>
     /// <param name="Update">Whose Sukrara must update to go on: <c>this</c> or <c>wearer</c>.</param>
     /// <param name="Theirs">Which side of the followed person is quiet: <c>phone</c>, or their source
     /// (contracts/sources/status.json).</param>
     public sealed record Why(
         string State, string? Problem, long? Since, long? Until, int? ClockBehind, string? Update,
-        [property: JsonPropertyName("wearer")] string? Theirs)
+        [property: JsonPropertyName("wearer")] string? Theirs, long? ClockPut = null)
         : FromLogic;
 
     /// <summary>More of the history, oldest first. <paramref name="History"/>: another number = what came before no longer

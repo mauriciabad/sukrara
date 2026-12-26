@@ -153,7 +153,7 @@ final class AppServices: ServiceStarting {
             var controller: AlertController?
             let defaults = self.defaults
             let notifier = Notifier(
-                center: posting, sounds: sounds, clock: SystemClock(),
+                center: posting, sounds: sounds, clock: HeardClock.shared,
                 unit: { DefaultsSettingsStore(defaults: defaults).unit },
                 throughFocus: { DefaultsSettingsStore(defaults: defaults).value(MacSettings.throughFocus) }
             ) {
@@ -163,7 +163,7 @@ final class AppServices: ServiceStarting {
             // an alert macOS refused: the panel says so until one of its group is posted
             notifier.onFailedSteps = { controller?.failedSteps = $0 }
             controller = AlertController(
-                settings: settings, clock: SystemClock(), store: AlertStateFile(paths: plan.data.paths),
+                settings: settings, clock: HeardClock.shared, store: AlertStateFile(paths: plan.data.paths),
                 notifier: notifier, wake: TaskWake())
             alerts = controller
             let answers = AlertAnswers(
@@ -185,7 +185,7 @@ final class AppServices: ServiceStarting {
                 plan.services.ble ? { @Sendable identity in NearbyCentral(identity: identity, crypto: crypto) } : nil
             follower = FollowerRuntime(
                 secrets: secrets,
-                stores: .files(plan.data.paths, clock: SystemClock()), crypto: crypto, clock: SystemClock(),
+                stores: .files(plan.data.paths, clock: HeardClock.shared), crypto: crypto, clock: HeardClock.shared,
                 me: Profile(name: Host.current().localizedName ?? "Mac", avatar: nil),
                 makeRelays: { relays, key in RelayPool(relays: relays, authKey: key, crypto: crypto) },
                 makeNearby: nearby)
@@ -235,7 +235,7 @@ final class AppServices: ServiceStarting {
 
     /// The app's model over what this run started: the follower runtime (the fixture follower in a fixture run), the
     /// alert engine, the updater, the login item and the widget feed.
-    func model(clock: any TimeSource = SystemClock()) -> AppModel {
+    func model(clock: any TimeSource = HeardClock.shared) -> AppModel {
         var follower: (any FollowerService)? = follower
         var nightscout: (any NightscoutSourcing)? = nightscout
         var libreLinkUp: (any LibreLinkUpSourcing)? = libreLinkUp

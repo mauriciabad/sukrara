@@ -80,13 +80,15 @@ data class GlucoseState(
 }
 
 /**
- * The phone's clock is behind the readings: the newest reading came stamped [ahead] of this phone's time, further than
- * the hub accepts, so it was dropped (and the next ones will be, until the clock is right). [readingAt] = that reading's
- * time; the next reading the hub accepts that is at least as new clears it.
+ * The phone's clock is behind the readings by [ahead]. They are taken in all the same, as old as they are ([HeardClock], #396);
+ * [dropped]: not so, the newest reading came stamped further ahead than the hub accepts and was dropped (and the next ones will
+ * be, until the clock is right). [readingAt] = the newest reading's time; the next one the hub accepts that is at least as new
+ * clears a dropped one.
  */
 data class ClockBehind(
     val readingAt: Instant,
     val ahead: Duration,
+    val dropped: Boolean = true,
 )
 
 /** The wearer's sensor as the person needs to see it. */

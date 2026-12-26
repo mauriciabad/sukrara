@@ -303,6 +303,13 @@ class FollowerEngine(
 
     private fun now() = clock.now().epochSecond
 
+    /** The wearer's phone stamps what it sends: with this phone's clock behind, the time goes by that one ([clock]). */
+    private fun streamOf(state: FollowerState) =
+        StreamFollower(crypto, state) { at, live ->
+            clock.heard(Instant.ofEpochSecond(at), live)
+            now()
+        }
+
     private fun randomBytes(n: Int) = ByteArray(n).also(secureRandom::nextBytes)
 
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(serial) { lock.withLock { block() } }
@@ -353,7 +360,7 @@ class FollowerEngine(
 
     private fun adopt(r: FollowerRecord) {
         record = r
-        follower = StreamFollower(crypto, r.stream)
+        follower = streamOf(r.stream)
         persistedAt = now()
         latestSettings.value = r.settings
         _sensor.value = sensorState(r)
@@ -1099,7 +1106,7 @@ class FollowerEngine(
                             stored = true
                         } finally {
                             // a full phone: never heard, so the relay's or the wearer's next copy of it is taken (#324)
-                            if (!stored) follower = StreamFollower(crypto, before)
+                            if (!stored) follower = streamOf(before)
                         }
                     }
 
@@ -1232,7 +1239,7 @@ class FollowerEngine(
                 }.keys
         if (gone.isEmpty()) return
         val stream = s.copy(held = s.held - gone)
-        follower = StreamFollower(crypto, stream)
+        follower = streamOf(stream)
         commit(r.copy(stream = stream), force = true)
     }
 

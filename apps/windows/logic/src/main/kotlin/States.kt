@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import java.time.Duration
 import java.time.Instant
 
 /** What the sources beside LibreLinkUp say of themselves, each made where it is read. */
@@ -82,7 +83,11 @@ class States(
             logic.pump,
             combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, setUps, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, logic.miniMed.someoneElse, ::glucoseOf),
-            combine(logic.hub.state, logic.miniMed.clockBehind, minutes) { s, behind, _ -> whyOf(s, logic.moment.clock.now(), behind) },
+            combine(logic.hub.state, logic.miniMed.clockBehind, minutes) { s, behind, _ ->
+                val now = logic.moment.clock.now()
+                val put = Duration.between(logic.moment.clock.here(now), now).seconds
+                whyOf(s, now, behind).copy(clockPut = put.takeIf { it > 0 })
+            },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.hub.state, logic.sensorDates, ::sensorOf),
             logic.logbook.state,

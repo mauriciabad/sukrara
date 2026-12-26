@@ -5,6 +5,7 @@ package app.mauri.sukrara.core.data.net
 
 import okhttp3.OkHttpClient
 import java.time.Duration
+import java.time.Instant
 
 /**
  * The app's one HTTP client (connection pool and dispatcher shared by every integration). No logging interceptor:
@@ -17,7 +18,11 @@ object Http {
 
     fun userAgent(appVersion: String) = "Sukrara/$appVersion"
 
-    fun client(appVersion: String): OkHttpClient {
+    /** [served]: every server's own time as it answers ([app.mauri.sukrara.core.model.Clock.served]). */
+    fun client(
+        appVersion: String,
+        served: (Instant) -> Unit = {},
+    ): OkHttpClient {
         val agent = userAgent(appVersion)
         return OkHttpClient
             .Builder()
@@ -25,13 +30,14 @@ object Http {
             .readTimeout(READ_TIMEOUT)
             .callTimeout(CALL_TIMEOUT)
             .addInterceptor { chain ->
-                chain.proceed(
-                    chain
-                        .request()
-                        .newBuilder()
-                        .header("User-Agent", agent)
-                        .build(),
-                )
+                chain
+                    .proceed(
+                        chain
+                            .request()
+                            .newBuilder()
+                            .header("User-Agent", agent)
+                            .build(),
+                    ).also { a -> if (a.request.isHttps) a.headers.getInstant("Date")?.let(served) }
             }.build()
     }
 }

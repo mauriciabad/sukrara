@@ -8,9 +8,15 @@ import Synchronization
 /// The iPhone's time. How long the iPhone slept says nothing here: what counts is whether Sukrara heard its source
 /// (`ListeningClock`).
 nonisolated struct PhoneClock: TimeSource {
-    private let system = SystemClock()
+    private let system = HeardClock.shared
     var now: Date { system.now }
     var monotonic: TimeInterval? { system.monotonic }
+    var behind: TimeInterval? { system.behind }
+    var put: TimeInterval { system.put }
+    func heard(_ at: Date, live: Bool) { system.heard(at, live: live) }
+    func served(_ at: Date) { system.served(at) }
+    func stored(_ newest: Date) { system.stored(newest) }
+    func forget() { system.forget() }
 }
 
 /// The time as the alert rules read it: the time in which nobody could hear the source counts as a Mac's asleep does
@@ -34,6 +40,12 @@ nonisolated final class ListeningClock: TimeSource {
 
     var now: Date { clock.now }
     var monotonic: TimeInterval? { clock.monotonic }
+    var behind: TimeInterval? { clock.behind }
+    var put: TimeInterval { clock.put }
+    func heard(_ at: Date, live: Bool) { clock.heard(at, live: live) }
+    func served(_ at: Date) { clock.served(at) }
+    func stored(_ newest: Date) { clock.stored(newest) }
+    func forget() { clock.forget() }
     var asleep: TimeInterval? {
         let t = Self.steady(clock)
         return (clock.asleep ?? 0) + unheard.withLock { $0.before + ($0.since.map { max(0, t - $0) } ?? 0) }

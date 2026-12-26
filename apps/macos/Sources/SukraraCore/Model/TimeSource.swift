@@ -11,11 +11,29 @@ public protocol TimeSource: Sendable {
     var monotonic: TimeInterval? { get }
     /// How long the Mac has slept in all since it started, in seconds (nil = not known).
     var asleep: TimeInterval? { get }
+    /// How far this device's clock is behind the readings' (over 5 min: the person is told); nil = it isn't (`HeardClock`).
+    var behind: TimeInterval? { get }
+    /// How much later than this device's clock `now` is (s; 0 = it is the clock's): for what goes by that clock alone, a widget.
+    var put: TimeInterval { get }
+    /// A reading taken `at` came from elsewhere, the newest of its answer; `live` = its phone said so at that very moment.
+    func heard(_ at: Date, live: Bool)
+    /// A server answered, `at` by its own clock (its `Date`).
+    func served(_ at: Date)
+    /// The `newest` reading stored that came from elsewhere, before anything was heard.
+    func stored(_ newest: Date)
+    /// Another source: what the last one said counts no more.
+    func forget()
 }
 
 extension TimeSource {
     public var monotonic: TimeInterval? { nil }
     public var asleep: TimeInterval? { nil }
+    public var behind: TimeInterval? { nil }
+    public var put: TimeInterval { 0 }
+    public func heard(_ at: Date, live: Bool) {}
+    public func served(_ at: Date) {}
+    public func stored(_ newest: Date) {}
+    public func forget() {}
 }
 
 /// Wall-clock time.

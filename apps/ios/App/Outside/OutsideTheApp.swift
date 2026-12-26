@@ -104,7 +104,7 @@ final class OutsideTheApp: Outside {
         guard let card = facts.card, hasGlucose(facts) else { return nil }
         return WidgetSnapshot(
             writtenAt: card.now, data: card, config: facts.look.config, unit: facts.look.unit,
-            name: facts.glucose.whose == .theirs ? facts.glucose.name : nil
+            name: facts.glucose.whose == .theirs ? facts.glucose.name : nil, put: HeardClock.shared.put
         ).light()
     }
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -14,6 +15,27 @@ interface Clock {
     fun now(): Instant
 
     val zone: ZoneId
+
+    /** How far this device's clock is behind the readings' (over 5 min: the person is told); null = it isn't ([HeardClock]). */
+    val behind: Duration? get() = null
+
+    /** [at] as this device's own clock would tell it: for what goes by that clock alone (a system alarm, another process). */
+    fun here(at: Instant): Instant = at
+
+    /** A reading taken [at] came from elsewhere, the newest of its answer; [live] = its phone said so at that very moment ([HeardClock]). */
+    fun heard(
+        at: Instant,
+        live: Boolean = false,
+    ) = Unit
+
+    /** A server answered, [at] by its own clock (its `Date`). */
+    fun served(at: Instant) = Unit
+
+    /** The [newest] reading stored that came from elsewhere, before anything was heard. */
+    fun stored(newest: Instant) = Unit
+
+    /** Another source: what the last one said counts no more. */
+    fun forget() = Unit
 }
 
 /** The device clock and its current time zone. */
