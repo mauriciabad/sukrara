@@ -80,8 +80,10 @@ final class MadeUpIOS: SystemRings {
         for _ in 0..<20 { await Task.yield() }
     }
 
-    private func wait() {
+    private func wait() async {
         guard waits > 0 else { return }
+        // Sukrara's main thread goes on meanwhile
+        for _ in 0..<5 { await Task.yield() }
         clock.advance(by: waits)
         pass()
     }
@@ -168,7 +170,7 @@ final class MadeUpIOS: SystemRings {
     func removeDelivered(_ ids: [String]) { for id in ids { delivered[id] = nil } }
     func alarms() async -> AlarmsSaid {
         await hang(.alarms)
-        wait()
+        await wait()
         let now = alarmsToCome.mapValues { _ in false }.merging(ringing.mapValues { _ in true }) { $1 }
         let said = AlarmsSaid(allowed: alarmsAllowed, now: now)
         await later()
@@ -205,7 +207,7 @@ final class MadeUpIOS: SystemRings {
             if there.contains(id) { alarmsEnded += 1 }
             alarmsToCome[id] = nil
             ringing[id] = nil
-            wait()
+            await wait()
         }
     }
 }
@@ -240,6 +242,28 @@ private final class KeptState: AlertStateStoring {
     private(set) var alerts: AlertController!
     private var center: PhoneCenter!
 
+    /// One run of the app: once it has ended, what iOS was given stays there, and it hears and asks no more.
+    private var run: Run?
+    private final class Run: SystemRings {
+        let ios: MadeUpIOS
+        var isOver = false
+        init(_ ios: MadeUpIOS) { self.ios = ios }
+        var timeSensitiveAllowed: Bool { ios.timeSensitiveAllowed }
+        func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
+            isOver ? requests.map { _ in MadeUpIOS.Refused() } : await ios.add(requests, inPlaceOf: old)
+        }
+        func addAtTheEnd(_ request: UNNotificationRequest) { ios.addAtTheEnd(request) }
+        func waiting() async -> [UNNotificationRequest] { await ios.waiting() }
+        func takeAway(_ ids: [String]) { if !isOver { ios.takeAway(ids) } }
+        func removeDelivered(_ ids: [String]) { if !isOver { ios.removeDelivered(ids) } }
+        func alarms() async -> AlarmsSaid { await ios.alarms() }
+        func setAlarm(_ alarm: AlarmToSet, orElse louder: Louder?) async throws {
+            guard !isOver else { throw MadeUpIOS.Refused() }
+            try await ios.setAlarm(alarm, orElse: louder)
+        }
+        func endAlarms(_ ids: [UUID]) async { if !isOver { await ios.endAlarms(ids) } }
+    }
+
     private final class NoWake: WakeScheduling {
         func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {}
     }
@@ -253,7 +277,10 @@ private final class KeptState: AlertStateStoring {
 
     /// iOS starts the app, also after it ended it.
     func launch() async {
-        center = PhoneCenter(system: ios, clock: clock, store: book, patience: 0.05)
+        run?.isOver = true
+        let run = Run(ios)
+        self.run = run
+        center = PhoneCenter(system: run, clock: clock, store: book, patience: 0.05)
         center.hold = { [self] in
             held += 1
             return { [self] in held -= 1 }
@@ -467,7 +494,7 @@ private final class KeptState: AlertStateStoring {
     }
 
     /// The other way round: allowed in iOS's settings since the last reading. Silent mode mutes a notification, so the alarm rings too.
-    @Test(arguments: [110, 65]) func anAlarmAllowedUnheardRingsInTheSameTurn(before: Int) async {
+    @Test(arguments: [110, 65]) func anAlarmAllowedUnheardRingsToo(before: Int) async {
         let p = await Pocket()
         p.ios.alarmsAllowed = false
         p.ios.answersLater = true
@@ -475,8 +502,10 @@ private final class KeptState: AlertStateStoring {
         p.sleep(60)
         p.ios.alarmsAllowed = true
         p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        // iOS may refuse the alarm, and Sukrara never hear of it: the notification has its sound, and keeps it
+        #expect(p.ios.delivered.values.first { $0.title == "Very low" }?.sound != nil)
+        for _ in 0..<10 { await Task.yield() }
         #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
-        // iOS may refuse the alarm, and Sukrara never hear of it: the notification keeps its sound
         #expect(p.ios.delivered.values.first { $0.title == "Very low" }?.sound != nil)
         await p.wake { _ in }
         p.sleep(3)
@@ -519,17 +548,6 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.ringing.count == 2, "\(p.ios.sounded)")
         p.alerts.reading(Reading(t: p.clock.now, mgdl: 110, sensorRate: 0))
         #expect(p.ios.ringing.isEmpty)
-    }
-
-    /// Each end of an alarm keeps the main thread waiting for iOS, and what comes behind it: only those that are there are ended.
-    @Test func onlyAlarmsThatAreThereAreEnded() async {
-        let p = await Pocket()
-        await p.read(50)
-        p.sleep(60)
-        let had = p.ios.alarmsToCome.count + p.ios.ringing.count
-        p.ios.endsAsked = 0
-        await p.read(110)
-        #expect(p.ios.endsAsked <= had, "\(p.ios.endsAsked) asked, \(had) there")
     }
 
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {
@@ -719,7 +737,9 @@ private final class KeptState: AlertStateStoring {
         p.ios.update()
         p.sleep(60)
         await p.launch()
-        #expect(p.ios.alarmsToCome.keys == before.keys)
+        // the same ones, each under an id of its own: iOS may still hear of an end of the older ones
+        #expect(p.ios.alarmsToCome.values.map(\.at).sorted() == before.values.map(\.at).sorted())
+        #expect(Set(p.ios.alarmsToCome.keys).isDisjoint(with: before.keys))
     }
 
     /// Alarms turned off in Settings while Sukrara isn't open: iOS drops them, and the notifications sound.

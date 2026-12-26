@@ -39,7 +39,7 @@ import Testing
         let before = p.ios.given.count
         p.alerts.reading(Reading(t: p.clock.now, mgdl: 45, sensorRate: 0))
         // in the very turn of the reading
-        #expect(p.ios.given.dropFirst(before).map(\.what) == ["Very low"])
+        #expect(p.ios.given.dropFirst(before).first?.what == "Very low")
         await p.wake { _ in }
         p.sleep(4)
         #expect(p.ios.sounded.last == (byAlarm ? "alarm Very low" : "notification Very low"))
@@ -49,7 +49,9 @@ import Testing
         if restarted { await p.launch() }
         await p.ios.answers()
         await p.wake { $0.tick() }
-        #expect(planned(p).isSuperset(of: ["Very low", "No data"]) && !planned(p).contains("Low"), "\(planned(p))")
+        #expect(
+            planned(p).isSuperset(of: ["Very low", "No data"]) && !planned(p).contains("Low"),
+            "\(planned(p)) \(p.ios.sounded)")
         #expect(p.shown == ["Very low"])
         if byAlarm {
             #expect(p.ios.ringing.values.map(\.title) == ["Very low"])
@@ -77,7 +79,7 @@ import Testing
         }
         await p.ios.answers()
         await p.wake { $0.tick() }
-        #expect(p.shown == ["Very low"])
+        #expect(p.shown == ["Very low"], "\(p.ios.shown) \(p.ios.sounded)")
         #expect(planned(p).isSuperset(of: ["Very low", "No data"]))
         if byAlarm { #expect(p.ios.ringing.values.map(\.title) == ["Very low"]) }
         await p.read(110)

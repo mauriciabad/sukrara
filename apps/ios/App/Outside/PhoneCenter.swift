@@ -252,6 +252,7 @@ final class PhoneCenter: NotificationPosting {
         }
         guard let now = said.now else { return nil }
         there = Set(now.keys).union(took.keys)
+        late.subtract(now.keys)
         return now
     }
 
@@ -320,7 +321,9 @@ final class PhoneCenter: NotificationPosting {
         // one planned anew since has taken the place of the older one in iOS
         let notes = now.notes.filter { book.planned[$0] == nil }
         if !notes.isEmpty { system.takeAway(notes) }
-        end(now.alarms)
+        // and those that iOS never said it took: an end may have come there before them
+        let known = Set(book.planned.values.compactMap(\.alarmID) + [book.alarm?.id].compactMap { $0 })
+        end(now.alarms + late.filter { !known.contains($0) && !now.alarms.contains($0) })
     }
 
     /// Handed over in this turn. Nothing waits for it but the time in the background.
@@ -661,7 +664,7 @@ final class PhoneCenter: NotificationPosting {
                     alarm = new
                     newAlarms.append((note, new))
                 }
-            } else if let id = alarm {
+            } else if let id = alarm, !late.contains(id) {
                 // its notification sounds: it did beside the alarm too
                 goes(alarms: [id])
                 alarm = nil
