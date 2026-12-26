@@ -197,7 +197,7 @@ class PumpFuzzTest {
         val failures = LinkedHashMap<String, Int>()
         Survived.note = { what, e -> failures.merge("$what: $e", 1, Int::plus) }
         for (seed in 0 until 600) {
-            val began = System.nanoTime()
+            val began = processorTime()
             val m = Make(seed, now, wild = seed % 2 == 1)
             val step = m.r.nextLong(60, 900)
             val readings = List(m.r.nextInt(300)) { GlucosePoint(now - it * step, m.r.nextInt(39, 402), null) }.reversed()
@@ -239,8 +239,8 @@ class PumpFuzzTest {
                 }
                 A11y.card(model, st, surface)
                 bmp.recycle()
-                val ms = (System.nanoTime() - began) / 1_000_000
-                if (seed > 0 && ms > SLOW_MS) failures.merge("seed $seed took $ms ms", 1, Int::plus)
+                val ms = (processorTime() - began) / 1_000_000
+                if (seed > 0 && ms > SLOW_MS) failures.merge("seed $seed took $ms ms of processor", 1, Int::plus)
             } catch (e: Throwable) {
                 val at = e.stackTrace.firstOrNull { it.className.startsWith("app.mauri") && "Fuzz" !in it.className }
                 failures.merge("$e at $at (wild ${seed % 2 == 1})", 1, Int::plus)
@@ -252,6 +252,15 @@ class PumpFuzzTest {
 
     private companion object {
         /** A card draws in a few ms; a second and more is a walk over time that nothing bounds. */
-        const val SLOW_MS = 5_000L
+        const val SLOW_MS = 2_000L
+
+        /**
+         * What this thread has had of the processor (ns). The clock on the wall also counts a machine that stands still: two cards
+         * of 10 ms "took" 5 and 6 s on one of GitHub's (2026-12-26). Java's own, which Android's classes don't have.
+         */
+        fun processorTime(): Long {
+            val threads = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+            return Class.forName("java.lang.management.ThreadMXBean").getMethod("getCurrentThreadCpuTime").invoke(threads) as Long
+        }
     }
 }
