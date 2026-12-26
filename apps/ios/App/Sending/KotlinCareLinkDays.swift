@@ -10,7 +10,7 @@
 
     /// `CareLinkDays` by Android's own fill (`CareLinkFill`): which days, when, how often, one report at a time.
     final class KotlinCareLinkDays: CareLinkDays {
-        nonisolated private let fill: CareLinkFill
+        private let fill: CareLinkFill
 
         init(
             _ place: FillPlace, version: String, clock: any TimeSource, pace: Double = 1,
@@ -34,7 +34,7 @@
     }
 
     /// The source's session: Kotlin hears whether it is open, never a token.
-    private nonisolated final class Door: NSObject, CareLinkDoor {
+    private nonisolated final class Door: NSObject, SukraraKotlin.CareLinkDoor {
         private let place: FillPlace
 
         init(_ place: FillPlace) { self.place = place }
