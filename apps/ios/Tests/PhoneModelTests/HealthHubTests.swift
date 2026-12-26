@@ -50,6 +50,8 @@ struct HealthHubTests {
     ]) func nothingOfAnybodyElseNorFromAnotherPhone(_ source: SourceFacts) async {
         await begin()
         await world.reading(120)
+        // Health is written beside the readings
+        await settled()
         await world.tell([.source(source), .history("them")])
         world.clock.advance(by: 300)
         await world.reading(60)

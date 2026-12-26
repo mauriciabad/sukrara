@@ -89,7 +89,8 @@ struct SendingTests {
         await world.reading(200)
         #expect(nightscout.open == OpenGlucose(id: "ana", whose: .theirs, kind: .sukrara))
         #expect(await values("me").isEmpty)
-        #expect(await values("theirs/ana") == [200])
+        let theirs = await values("theirs/ana")
+        #expect(theirs == [200])
         #expect(await values("ana").isEmpty, "never as one's own")
         // one's own again: what waited is there
         await world.tell([.source(.init(person: .yours, kind: .dexcomShare)), .history("dex")])

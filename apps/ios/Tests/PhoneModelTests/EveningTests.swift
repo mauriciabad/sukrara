@@ -65,6 +65,7 @@ final class Evening {
             desk: desk, files: files, notifier: notifier, outside: nil, clock: clock, wake: HandWake(),
             zone: { [unowned self] in zone }, changes: changes)
         made = logic
+        logic.partsPatience = 60
         logic.alerts.plansAhead = true
         let seen = seen
         logic.start { seen.take($0) }

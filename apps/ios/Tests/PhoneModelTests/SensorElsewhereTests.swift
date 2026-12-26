@@ -48,6 +48,7 @@ import UserNotifications
             logic = LiveLogic(
                 desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
                 clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! })
+            logic.partsPatience = 60
             logic.alerts.plansAhead = true
             logic.start { _ in }
             await logic.settled()

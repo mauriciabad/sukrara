@@ -253,7 +253,7 @@ import Testing
         #expect(p.engine.told.last == .reads(p.sensor()))
         await p.world.tell([.source(theirApp), .history("llu.a")])
         #expect(p.engine.told.last == .none(another: false))
-        #expect(p.world.held.open == 0)
+        #expect(p.world.held.open(for: "libreview") == 0)
     }
 
     /// Something logged goes at once, on the disk by then; only the open history's own log is ever read.
@@ -273,12 +273,13 @@ import Testing
         #expect(p.engine.told.filter { $0 == .logged }.count == 1, "a reading changes nothing in the log")
         let histories = try #require(p.engine.histories)
         #expect(p.engine.history == "me")
-        #expect(await histories.entries(in: "me", since: .distantPast).map(\.entry.treatment.a) == [4, 6])
+        let amounts = await histories.entries(in: "me", since: .distantPast).map(\.entry.treatment.a)
+        #expect(amounts == [4, 6])
         #expect(await histories.entries(in: "somebody", since: .distantPast).isEmpty)
         await p.world.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
         await p.world.tell(.history("theirs"))
         #expect(await histories.entries(in: "me", since: .distantPast).isEmpty)
-        #expect(p.world.held.open == 0)
+        #expect(p.world.held.open(for: "libreview") == 0)
     }
 
     // MARK: What only the sensor has

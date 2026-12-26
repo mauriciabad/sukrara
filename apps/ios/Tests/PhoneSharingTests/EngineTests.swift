@@ -215,6 +215,8 @@ struct OverARelayTests {
 
         // every reading again
         #expect(await phone.sharing.set(every: 0).isDone)
+        // the engine hears it beside its readings: the next one is a minute away, never the same moment
+        try await Task.sleep(for: .seconds(1))
         phone.sharing.readings(glucose.one(22), from: "libre3", of: "mine", whole: false)
         try await until("the newest") { await berta.values(since: glucose.start).last == glucose.values(22).last }
         await berta.runtime.stop()

@@ -54,11 +54,13 @@ final class LiveWorld {
         _ cloud: MadeUpCloud
     ) -> LiveLogic {
         let files = LiveFiles(paths: SukraraPaths(home: home))
-        return LiveLogic(
+        let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside,
             clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files), cloud: cloud,
             uploads: uploads(files),
             hold: { held.take(for: $0) }, followersWake: { followersWake }, pumpRules: SimplePumpRules())
+        logic.partsPatience = 60
+        return logic
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.

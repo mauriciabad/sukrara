@@ -48,6 +48,7 @@ struct SensorChoicesTests {
         await world.tell(.sensor(sensor))
         #expect(await world.logic.parts.settings.set { $0.set(wear: 14 * 1440, for: .libreLinkUp) }.isDone)
         await world.logic.parts.settings.wentAway()
+        await world.logic.settled()
         world.endAndMakeAgain()
         await world.start(SourceFacts(person: .yours, kind: .libreLinkUp), "account")
         #expect(world.seen.sensorEnd == sensor.start + 14 * day)

@@ -80,9 +80,9 @@ final class MadeUpServers {
 
     func port(_ server: Server) -> Int { ports[server.rawValue] ?? 1 }
 
-    /// Changes what it answers from now on.
-    @discardableResult func set(_ server: Server, _ query: String) async throws -> [String: Any] {
-        let url = URL(string: "http://127.0.0.1:\(port(server))/_fake?\(query)")!
+    /// Changes what it answers from now on; `phone`: which of Juggluco's phones.
+    @discardableResult func set(_ server: Server, _ query: String, of phone: Int = 0) async throws -> [String: Any] {
+        let url = URL(string: "http://127.0.0.1:\(port(server) + phone)/_fake?\(query)")!
         let data = try await URLSession.shared.data(from: url).0
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }

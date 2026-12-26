@@ -110,6 +110,8 @@ final class LiveLogic: Logic {
     private var readingsToCome = 0
     /// What rings later isn't planned again yet (`holdPlan`).
     private var isPlanHeld = false
+    /// How long the source waits for the parts to begin. More in a test: there hundreds share one thread, and a slow Mac is no part that hangs.
+    var partsPatience: TimeInterval = 2
     private var beat: Task<Void, Never>?
     /// Where iOS says that the clock or the time zone was changed.
     private let changes: NotificationCenter
@@ -245,7 +247,7 @@ final class LiveLogic: Logic {
         // the page and its glucose wait neither for the desk nor for iOS
         if state.source.kind != nil { ready() }
         // one that hangs doesn't keep the sensor unread: it hears later what it missed
-        _ = await atMost(2) { [parts] in await parts.begin() }
+        _ = await atMost(partsPatience) { [parts] in await parts.begin() }
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
             guard let self else { return }
             if case .readings = news { readingsToCome += 1 }

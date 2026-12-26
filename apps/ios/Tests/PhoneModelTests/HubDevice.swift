@@ -92,6 +92,7 @@ final class HubDevice: ScenarioDevice {
         let logic = LiveLogic(
             desk: desk, files: files, notifier: post, outside: nil, clock: clock, wake: wake, zone: zone)
         self.logic = logic
+        logic.partsPatience = 60
         // as the app does (`PhoneAlerts.answers`): what rings if nothing new comes is with iOS
         logic.alerts.plansAhead = true
         // her *Alert sources* are about a pump that Sukrara can't read, whose data never stops

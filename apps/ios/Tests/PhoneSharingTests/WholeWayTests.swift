@@ -150,7 +150,10 @@ struct WholeWayTests {
         try await phone.lets(berta)
         let t = Int64(Date().timeIntervalSince1970) - 30
         var pump = PumpState()
-        pump.source = CareLinkPumpMap.info
+        // as the account's: a follower takes no pump whose id doesn't say that the wearer answered for it
+        var info = CareLinkPumpMap.info
+        info.id = PumpPerson.id(info.id, "ana@example.org/ana")
+        pump.source = info
         pump.status = PumpStatus(
             t: t, model: "minimed_780g", algorithm: .pump, automation: PumpAutomation(state: .automatic, t: t),
             iob: PumpIob(units: 2.4, counts: .bolus, t: t), insulin: PumpInsulin(units: 112, t: t),

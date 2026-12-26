@@ -15,9 +15,11 @@ import Testing
         SignedIn, SignInTrouble
     > { await desk.signIn(.juggluco(address: address, secret: secret)) }
 
-    private func began() async throws -> (servers: MadeUpServers, desk: SourceDesk, told: Told) {
+    /// Leo's phone is on the same network, and looking for *a* Juggluco takes whichever answers first: `alone`, he isn't at home.
+    private func began(alone: Bool = true) async throws -> (servers: MadeUpServers, desk: SourceDesk, told: Told) {
         let servers = MadeUpServers()
         try await servers.start(.juggluco)
+        if alone { try await servers.set(.juggluco, "silent=1", of: 1) }
         let (desk, told) = (servers.desk(), Told())
         desk.begin(told)
         _ = await told.until { !$0.histories.isEmpty }
@@ -30,7 +32,8 @@ import Testing
         let (servers, desk, told) = try await began()
         // nobody connected it yet
         #expect(!isYes(await desk.choose(.yours, .lanJuggluco)))
-        #expect(await connect(desk) == .success(.ready))
+        let answer = await connect(desk)
+        #expect(answer == .success(.ready))
         #expect(told.source.kind == nil && told.readings.isEmpty)
         #expect(isYes(await desk.choose(.yours, .lanJuggluco)))
         #expect(await told.until { $0.readings.count > 100 && $0.accounts[.lanJuggluco]?.juggluco?.host != nil })
@@ -64,7 +67,8 @@ import Testing
     /// and for a pen's dose, which is in the hub's own log until then.
     @Test func whatIsDeletedIsToldAsDeleted() async throws {
         let (_, desk, told) = try await began()
-        #expect(await connect(desk) == .success(.ready))
+        let answer = await connect(desk)
+        #expect(answer == .success(.ready))
         #expect(isYes(await desk.choose(.yours, .lanJuggluco)))
         #expect(await told.until { !$0.readings.isEmpty })
         let now = Int64(Date.now.timeIntervalSince1970)
@@ -84,7 +88,8 @@ import Testing
     @Test func itsSecretIsAskedForAndKept() async throws {
         let (servers, desk, told) = try await began()
         try await servers.set(.juggluco, "secret=pancake")
-        #expect(await connect(desk) == .failure(.juggluco(.secret)))
+        let without = await connect(desk)
+        #expect(without == .failure(.juggluco(.secret)))
         #expect(await connect(desk, "", "waffle") == .failure(.juggluco(.secret)))
         // one that isn't right never takes the place of anything
         #expect(try servers.secrets.read(account: MacSettings.jugglucoSecretAccount) == nil)
@@ -127,7 +132,7 @@ import Testing
 
     /// Two people's Juggluco: the readings of one never go on with the other's.
     @Test func anotherPersonsIsReadOnlyOnceItIsSaidWhoseItIs() async throws {
-        let (servers, desk, told) = try await began()
+        let (servers, desk, told) = try await began(alone: false)
         _ = await connect(desk, "192.168.1.23")
         _ = await desk.choose(.theirs, .lanJuggluco)
         #expect(await told.until { !$0.readings.isEmpty })
@@ -155,6 +160,7 @@ import Testing
             desk: desk, files: files, notifier: Rings(), outside: nil, clock: SystemClock(), wake: HandWake(),
             zone: { .gmt }, shares: engines.shares(files), cloud: MadeUpCloud(), uploads: nil,
             hold: { _ in {} }, followersWake: { HandWake() }, pumpRules: SimplePumpRules())
+        logic.partsPatience = 60
         logic.start { seen.take($0) }
         await logic.settled()
         func until(_ what: () -> Bool) async -> Bool {

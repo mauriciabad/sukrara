@@ -62,6 +62,7 @@ private final class LockedPhone {
         logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: nil, clock: clock, wake: wake, zone: { utc })
         made = logic
+        logic.partsPatience = 60
         logic.alerts.plansAhead = true
         logic.start { _ in }
     }
