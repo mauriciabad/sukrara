@@ -560,7 +560,7 @@ public struct AddTreatmentView: View {
                 HStack(spacing: 4) {
                     kindLabel(k)
                     if odd {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+                        Image(systemName: Notice<EmptyView>.Tone.warning.symbol).font(.caption).foregroundStyle(.orange)
                             .accessibilityHidden(true)
                     }
                 }

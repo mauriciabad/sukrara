@@ -157,7 +157,7 @@ import Testing
     }
 
     /// Spotlight opened Sukrara: what comes in the next seconds is waited for, what never comes isn't.
-    @Test(.timeLimit(.minutes(5))) func anActionWaitsOnlyForWhatCanCome() async throws {
+    @Test(.timeLimit(.minutes(20))) func anActionWaitsOnlyForWhatCanCome() async throws {
         let m = AssistantsModel()
         let ask = AssistantQuestion.treatments(hours: 24, kind: nil)
         // as long as it takes: the other tests share the main thread

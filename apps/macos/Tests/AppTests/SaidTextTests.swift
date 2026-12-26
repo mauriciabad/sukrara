@@ -61,7 +61,7 @@ import Testing
                 listener: SyntheticListener(), language: language, numbers: Locale(identifier: "en_US"))
             let data = try Data(contentsOf: Contracts.url("assistants/sentences/\(language).json"))
             let places = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let closing = try #require((places["places"] as? [String: String])?["closing"])
+            let closing = try #require((places["places"] as? [String: Any])?["closing"] as? String)
             for words in closing.components(separatedBy: " | ") {
                 voice.type("\(sentence[language] ?? ""), \(words).", in: SaidForm())
                 #expect(voice.form?.fields == .init(rapid: "4", long: "18"), "\(words)")
