@@ -146,7 +146,7 @@ final class QuickLog {
             guard case .value(let amount) = TreatmentForm.parse(number, grams: kept == .carbs) else {
                 let isTooMuch = Double(number.replacing(",", with: ".")).map { $0 > 1 } ?? false
                 return .unclear(
-                    isTooMuch ? QuickWords.why(Unclear(why: .limit, words: number)) : QuickWords.onlyANumber(kind))
+                    isTooMuch ? QuickWords.why(.limit, number) : QuickWords.onlyANumber(kind))
             }
             return .understood([dose(kept, amount, at: now)])
         }
@@ -164,20 +164,21 @@ final class QuickLog {
     /// Only with `readsSentences`.
     private func sentence(_ text: String, _ language: String) -> Reading {
         let said = TreatmentSentence.read(text, language: language, now: clock.now, usual: usual)
-        func unclear(_ why: Unclear) -> Reading { .unclear(QuickWords.why(why)) }
         // what a correction would replace isn't settled yet: it is said again, whole
-        if said.corrects { return unclear(Unclear(why: .correction)) }
+        if said.corrects { return .unclear(QuickWords.why(.correction)) }
         // an odd amount is asked about like every other, and named in the question
-        if let why = said.unclear, why.why != .odd { return unclear(why) }
+        if let unclear = said.unclear, unclear.why != .odd {
+            return .unclear(QuickWords.why(unclear.why, unclear.words))
+        }
         let now = self.now
         var doses: [Dose] = []
         for one in said.treatments {
             guard let at = TreatmentForm.When(one.time ?? .now).resolve(now: now) else {
-                return unclear(Unclear(why: .time))
+                return .unclear(QuickWords.why(.time))
             }
             doses.append(Dose(kind: one.kind, amount: one.amount, at: at, odd: one.odd?.rawValue))
         }
-        return doses.isEmpty ? unclear(Unclear(why: .nothing)) : .understood(doses)
+        return doses.isEmpty ? .unclear(QuickWords.why(.nothing)) : .understood(doses)
     }
 
     /// `text` when it is a number and nothing else, as the form's fields take one: digits and one comma or point.

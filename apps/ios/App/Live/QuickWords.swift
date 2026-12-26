@@ -66,9 +66,8 @@ nonisolated enum QuickWords {
     }
 
     /// Why nothing was understood, about the person's own words.
-    static func why(_ unclear: Unclear) -> String {
-        let words = unclear.words
-        return switch unclear.why {
+    static func why(_ why: Why, _ words: String = "") -> String {
+        switch why {
         case .nothing: t(.siri("No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"))
         case .question: t(.siri("That sounds like a question. Say what you took"))
         case .denied: t(.siri("There was a “no” in it. Say only what you took"))
