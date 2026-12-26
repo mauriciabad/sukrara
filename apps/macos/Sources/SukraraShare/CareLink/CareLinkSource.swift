@@ -74,6 +74,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var treatments: [Treatment]
     /// The pump's manual boluses and meals (read-only, D4), oldest first.
     public var fromPump: [CareLinkTreatment]
+    /// From when to when CareLink's answers spoke for them without a hole (`CareLinkState.spokenFor`); nil = not yet.
+    public var treatmentsRead: ClosedRange<Date>?
     public var lastAnswer: Date?
     /// The sensor CareLink says (its end and state; nil = unknown).
     public var sensor: CareLinkSensor?
@@ -562,6 +564,7 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.name = ""
             snap.treatments = []
             snap.fromPump = []
+            snap.treatmentsRead = nil
             snap.sensor = nil
             snap.readings = []
             current = snap
@@ -806,6 +809,15 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.sensor = log.sensor
         snap.treatments = log.live
         snap.fromPump = log.pumpEntries
+        snap.treatmentsRead = read(log)
+    }
+
+    private static func read(_ log: CareLinkState) -> ClosedRange<Date>? {
+        log.spokenFor.map {
+            Date(
+                timeIntervalSince1970: TimeInterval($0.lowerBound))...Date(
+                    timeIntervalSince1970: TimeInterval($0.upperBound))
+        }
     }
 
     /// `whose` history: open already in this run, else its folder's.
@@ -944,6 +956,7 @@ public actor CareLinkSource: CareLinkSourcing {
             if let sensor = d.sensor { s.sensor = sensor }
             // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
             s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
+            s.spoke(for: d.covers, upload: d.lastUpload)
             // the pump's data for the hub; her boluses' details point at the treatments the log keeps
             let (u, memory) = CareLinkPumpMap.update(d, memory: s.pumpMemory ?? CareLinkPumpMemory())
             s.pumpMemory = memory
@@ -973,6 +986,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.readings = day
         snap.sensor = s.sensor
         snap.fromPump = s.pumpEntries
+        snap.treatmentsRead = Self.read(s)
         snap.name = s.name
         snap.outcome = .ok
         snap.online = true
