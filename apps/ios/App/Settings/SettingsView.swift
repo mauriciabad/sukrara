@@ -6,7 +6,12 @@ import SwiftUI
 /// Settings' first page, pushed from home: iOS's grouped list with its search at the bottom.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var search = ""
+    @State private var search: String
+    @State private var isSearching: Bool
+
+    init(search: String = "", isSearching: Bool = false) {
+        (_search, _isSearching) = (State(initialValue: search), State(initialValue: isSearching))
+    }
 
     var body: some View {
         let groups = SettingsRow.groups(SettingsFacts(model), AllPlaces.settings(model))
@@ -34,8 +39,48 @@ struct SettingsView: View {
         .overlay { if !search.isEmpty, here.isEmpty, later.isEmpty { ContentUnavailableView.search(text: search) } }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $search)
+        .searchable(text: $search, isPresented: $isSearching)
+        .searchSuggestions { if search.isEmpty { RecentSearches(search: $search) } }
+        // a search counts once it led somewhere: to a page, or to what it shows
+        .onSubmit(of: .search) { remember(here + later) }
+        .onDisappear { remember(here + later) }
         .navigationDestination(for: SettingsPage.self) { SettingsDestination(page: $0) }
+    }
+}
+
+extension SettingsView {
+    private func remember(_ found: [SettingsRow.Found]) {
+        if !found.isEmpty { model.doors.settings.searched(search) }
+    }
+}
+
+/// What was looked for before, while nothing is typed yet.
+private struct RecentSearches: View {
+    @Binding var search: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let door = model.doors.settings
+        if !door.kept.searches.isEmpty {
+            Section {
+                ForEach(door.kept.searches, id: \.self) { one in
+                    Button {
+                        search = one
+                    } label: {
+                        Label {
+                            Text(verbatim: one)
+                        } icon: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+                Button(.settings("Clear"), role: .destructive) { withAnimation { door.forgetSearches() } }
+                    .accessibilityLabel(Text(.settings("Clear Recent Searches")))
+            } header: {
+                Text(.settings("Recent Searches"))
+            }
+        }
     }
 }
 

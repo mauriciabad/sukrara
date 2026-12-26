@@ -38,7 +38,11 @@ enum AllPlaces {
     ]
 
     static func settings(_ model: AppModel) -> [SettingsRow] { all.flatMap { $0.settings(model) } }
-    static func finds(_ page: SettingsPage) -> [LocalizedStringResource] { all.flatMap { $0.finds[page] ?? [] } }
+    /// One of each: two packages may name the same row.
+    static func finds(_ page: SettingsPage) -> [LocalizedStringResource] {
+        var known: Set<String> = []
+        return all.flatMap { $0.finds[page] ?? [] }.filter { known.insert($0.key).inserted }
+    }
     static func home(_ model: AppModel, now: Date) -> [HomeCard] { all.flatMap { $0.home(model, now: now) } }
     static func start(_ model: AppModel) -> [StartPlace] { all.flatMap { $0.start(model) } }
     #if DEBUG
