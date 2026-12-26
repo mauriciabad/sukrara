@@ -283,6 +283,16 @@ class GlucoseAlertPresenter(
     }
 
     /**
+     * Sukrara's app on the watch didn't say [kind] after all: its notification goes there ([AlertNotifier.toWatch]). What rang on the
+     * glucose notification, which no watch gets, before this phone knew that the alerts go to a watch becomes a notification of its own
+     * first ([recheck]), but never while anything rings: that would cut its sound. False until then: whoever asks looks again.
+     */
+    fun toWatch(kind: AlertKind): Boolean {
+        synchronized(this) { if (!rings() && fullScreen.isEmpty()) onWatch() }
+        return separate.toWatch(kind)
+    }
+
+    /**
      * *Separate alert notifications* now; when it changed, what was up moves to the other side (the glucose notification drops
      * its alert; the separate notifications go): the runtime shows them again from its own state on its next pass.
      */

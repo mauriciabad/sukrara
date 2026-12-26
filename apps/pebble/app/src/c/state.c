@@ -481,7 +481,7 @@ static void selected(void) {
       break;
     case LIST:
       n = st_rows(rows);
-      if (st.sel < n) open_row(&rows[st.sel]);
+      if (st.sel >= 0 && st.sel < n) open_row(&rows[st.sel]); // -1: its last row has left
       break;
     case REST:
       n = st_rest(rows);
@@ -725,8 +725,13 @@ void st_changed(void) {
   if (st.news && browses()) unheard(false); // the alert it waited for is over
 }
 
-// a list or an amount, that nobody goes on with
-static bool choosing(void) { return (st_top() == LIST || st_top() == AMOUNT || st_top() == REST) && !st.hold; }
+// a list, an amount or how long to mute, that nobody goes on with
+static bool choosing(void) {
+  Screen s = st_top();
+  return (s == LIST || s == AMOUNT || s == REST || (s == MUTE && !st.muted)) && !st.hold;
+}
+// the phone's question stays, but not half an answer to it
+static bool answering(void) { return st_top() == PEN && st.pen >= 0; }
 // ms until it ends. An alert's own time over it doesn't count: the minute begins anew when it is seen again
 static uint32_t left(void) {
   uint32_t t = st_ms(), shown = t - st.since, pressed = t - st.pressed, idle = shown < pressed ? shown : pressed;
@@ -734,7 +739,8 @@ static uint32_t left(void) {
 }
 
 void st_time(void) {
-  if (choosing() && !left()) {
+  if ((choosing() || answering()) && !left()) {
+    if (answering()) st.pen = -1;
     while (choosing()) back(); // to the glucose, or the alert it began at
     return;
   }
@@ -773,7 +779,7 @@ void st_time(void) {
 }
 
 uint32_t st_wants(void) {
-  if (choosing()) return left() + 1;
+  if (choosing() || answering()) return left() + 1;
   switch (st_top()) {
     case AMOUNT:
       return 33; // held

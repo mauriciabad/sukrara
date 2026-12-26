@@ -176,8 +176,18 @@ class WatchKey(
         /** [cameAt] when it was made. */
         val whose: Long,
     ) {
-        /** From before then nothing a watch kept is this person's, the second of the change included. */
-        val another: Instant? get() = since.plusSeconds(1).takeIf { whose != 0L }
+        /**
+         * The change of person, its second included: nothing a watch took before then is this person's. Not [since], which can be days
+         * later (the key is made when a watch first asks for it), only never after it: the phone's clock may have been ahead.
+         */
+        val another: Instant?
+            get() =
+                Instant
+                    .ofEpochMilli(whose)
+                    .truncatedTo(ChronoUnit.SECONDS)
+                    .plusSeconds(1)
+                    .coerceAtMost(since.plusSeconds(1))
+                    .takeIf { whose != 0L }
 
         fun bytes(): ByteArray =
             key +
@@ -203,9 +213,9 @@ class WatchKey(
      * none, another phone, one restored), not for the phone to be near: it isn't taken (contracts/watchface/payload README
      * "What waited for a key"). For what the watch doesn't say so of itself: a mute, and an entry of the watch apps before.
      */
-    suspend fun since(): Instant? = kept()?.let { it.another ?: it.since }
+    suspend fun since(): Instant? = kept()?.let { if (it.whose == 0L) it.since else it.since.plusSeconds(1) }
 
-    /** [since], if that was for another person than the one whose glucose this phone showed before; null = it never changed. */
+    /** When the person came whose glucose this phone shows: an entry from before then isn't theirs; null = it never changed. */
     suspend fun another(): Instant? = kept()?.another
 
     private suspend fun kept(): Kept? =

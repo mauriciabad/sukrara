@@ -89,10 +89,64 @@ static void select_for(uint32_t ms) {
   s_select_up(NULL, NULL);
   watch_runs(50);
 }
+static void phone_stored(void) {
+  uint8_t b[19] = {SK_VERSION, SK_SAID_STORED};
+  memcpy(b + 2, st.it.id, 16);
+  watch_gets((WatchPart[]){{SK_KEY_ANSWER, b, sizeof b}}, 1);
+}
 static void to_the_amount(void) {
   select_for(50);
   select_for(50);
   is("at the amount", st_top(), AMOUNT);
+}
+
+// A finger that holds Select may lie on the glass beside it: it presses by the button alone, whenever it came and whichever it leaves first.
+static void one_finger_on_both(void) {
+  to_the_amount();
+  finger(TouchEvent_Touchdown, W - 4);
+  select_for(50);
+  finger(TouchEvent_Liftoff, W - 4);
+  is("Select pressed with the finger on the glass too counts once", st.when, true);
+  press(BACK);
+  press(BACK);
+  for (int i = 0; i < 4; i++) {
+    bool before = i & 1, glass_first = i & 2;
+    watch_goes(true);
+    to_the_amount();
+    if (before) finger(TouchEvent_Touchdown, W - 4);
+    s_select_down(NULL, NULL);
+    watch_runs(HOLD_MS + 100);
+    if (!before) finger(TouchEvent_Touchdown, W - 4);
+    is("held out of reach: the dose waits", st_top() == WAITS && pb_outbox()->n == 1, true);
+    if (glass_first) finger(TouchEvent_Liftoff, W - 4);
+    s_select_up(NULL, NULL);
+    if (!glass_first) finger(TouchEvent_Liftoff, W - 4);
+    is("and still does when the finger lets go", st_top() == WAITS && pb_outbox()->n == 1, true);
+    finger(TouchEvent_Touchdown, W - 4);
+    finger(TouchEvent_Liftoff, W - 4);
+    is("a finger that comes then takes it back", st_top() == DONE && st.gone && pb_outbox()->n == 0, true);
+    watch_goes(false);
+    watch_runs(SAID_MS + 2 * GUARD_MS);
+  }
+  to_the_amount();
+  finger(TouchEvent_Touchdown, W - 4);
+  s_select_down(NULL, NULL);
+  watch_runs(HOLD_MS + 100);
+  phone_stored();
+  watch_runs(1200);
+  s_select_up(NULL, NULL);
+  finger(TouchEvent_Liftoff, W - 4);
+  is("Logged comes with the finger still there: nothing takes it back", st_top() == DONE && pb_outbox()->n == 0, true);
+  press(BACK);
+  watch_runs(50);
+
+  finger(TouchEvent_Touchdown, W - 4);
+  rang(1 << SK_RING_K_LOW);
+  watch_runs(GUARD_MS + 100);
+  finger(TouchEvent_Liftoff, W - 4);
+  is("nor does a finger from before an alert press anything on it", st_top(), ALERT);
+  press(BACK);
+  is("at the glucose again", st_top(), NOW);
 }
 
 static void app_event_loop(void) { // what the person does between the app's start and its end
@@ -123,12 +177,11 @@ static void app_event_loop(void) { // what the person does between the app's sta
 
   watch_runs(LEFT_MS + 1000);
   is("left alone, it goes back to the glucose by itself", st_top(), NOW);
+  one_finger_on_both();
   to_the_amount();
   select_for(HOLD_MS + 100);
   is("the button held logs", pb_outbox()->n == 1 && st_top() == SENDING, true);
-  uint8_t stored[19] = {SK_VERSION, SK_SAID_STORED};
-  memcpy(stored + 2, st.it.id, 16);
-  watch_gets((WatchPart[]){{SK_KEY_ANSWER, stored, sizeof stored}}, 1);
+  phone_stored();
 }
 
 int main(void) {

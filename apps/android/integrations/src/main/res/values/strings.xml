@@ -181,7 +181,7 @@
     <string name="in_pebble_access_allow">Allow</string>
     <string name="in_pebble_alerts_group">Alerts</string>
     <string name="in_pebble_alerts">Alerts on the watch</string>
-    <string name="in_pebble_alerts_summary">Those that ring with this phone locked. In the watch\'s Quiet Time they show without vibrating</string>
+    <string name="in_pebble_alerts_summary">Those that ring with this phone locked, on silent too. They show without vibrating if its Do Not Disturb silences them, and in the watch\'s Quiet Time</string>
     <string name="in_pebble_opens">Open Sukrara for an alert</string>
     <string name="in_pebble_opens_summary">Shows it with its buttons. Closes what is open on the watch</string>
     <string name="in_pebble_ring_group">While Sukrara is open on the watch</string>

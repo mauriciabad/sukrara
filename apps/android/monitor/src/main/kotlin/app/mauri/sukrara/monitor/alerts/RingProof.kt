@@ -31,6 +31,11 @@ data class RingFacts(
     val content: Int? = null,
     /** How loud the phone is, for the log. */
     val phone: String = "volume unknown",
+    /**
+     * Do Not Disturb or the alert's own channel keeps it quiet: then Sukrara on a watch is still too. Never silent mode or a volume at
+     * nothing: whoever silences the phone and wears a watch wants the alert there, where every other app's notification vibrates then.
+     */
+    val silenced: Boolean = !sounds && !vibrates,
 ) {
     internal val felt get() = sounds || vibrates
 }
@@ -254,7 +259,7 @@ class RingProof(
     /**
      * A post that rings on [channelId] follows. [line]: it is only a line on the notification that a louder alert rings by. Whether that
      * one's sound does for both is [prove]'s to say, by what became of it, never the shade's. No lock around the calls into Android: any of
-     * them may never return. True: the person keeps it [quiet] here.
+     * them may never return. True: it is [quiet].
      */
     fun expect(
         slot: String,
@@ -271,20 +276,20 @@ class RingProof(
             known[kind to alarm] = facts
             posts[kind] = Post(slot, now, late = slot in hanging)
             // one that was given up before it came this far has had its ring
-            if (slot in hanging) return !facts.felt
+            if (slot in hanging) return facts.silenced
             expected[slot] = Expected(facts, now, before, line)
             beganAt[slot] = now
             if (own?.let { it.endedAt != null && !it.cameFor(now) } == true) own = null
         }
-        return !facts.felt
+        return facts.silenced
     }
 
-    /** By the person's choices a ring on [channelId] would be neither heard nor felt now: Do Not Disturb, silent mode, the channel's own. */
+    /** Do Not Disturb or the channel's own choices would keep a ring on [channelId] quiet now ([RingFacts.silenced]). */
     fun quiet(
         channelId: String,
         kind: AlertKind,
         alarm: Boolean,
-    ): Boolean = !choices(channelId, kind, alarm).felt
+    ): Boolean = choices(channelId, kind, alarm).silenced
 
     /** A phone that can't say its settings still gets its alert, by the alert's own sound. */
     private fun choices(

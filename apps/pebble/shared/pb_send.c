@@ -104,7 +104,7 @@ uint16_t pb_send_next(uint8_t *out) {
   if (!it) return 0;
   uint16_t n = sk_outbox_request(&s_out, it, time(NULL), out);
   memcpy(s_going, it->id, sizeof s_going);
-  if (!it->sent) {
+  if (it->sent != 1) {
     sk_outbox_went(&s_out, s_going);
     pb_store_outbox(&s_out);
   }

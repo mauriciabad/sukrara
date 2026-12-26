@@ -831,8 +831,15 @@ class IntegrationsModule(
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
         libreView.leavePerson()
-        // what a watch sent too late for that person: a tap would log it as the new one's. What it sends from now on is signed with a key
-        // of theirs ([watchKey]); a write under way is waited for, so it goes with the log it went into
+        leaveWatches()
+    }
+
+    /**
+     * What a watch sent too late for the person before goes: a tap would log it as the new one's. Call it once the new one is written
+     * (what a watch sends from then on needs a key of theirs, [watchKey]) and before the log is deleted: a write under way is waited
+     * for, so it goes with the log it went into.
+     */
+    suspend fun leaveWatches() {
         watchTurn.withLock { watchSettings?.forget(null) }
     }
 

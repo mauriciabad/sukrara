@@ -689,9 +689,13 @@ class AppGraph(
         withTimeoutOrNull(OFF_CARD_MS) { monitor.pumpHub.state.first { it.source?.id != Omnipod5Pump.ID } }
     }
 
-    /** Another person's data is here from now on: what was said of a pump was of the one before, and their rows go. */
+    /**
+     * A follow is left with its history, or begins: another person's data is here from now on. What was said of a pump was of the one
+     * before, and their rows go; what a watch still has of theirs is no longer taken ([SourceRecord.cameAt]) nor offered to log.
+     */
     private suspend fun forgetPump() {
-        source.update { it.anotherShown() }
+        source.update { it.anotherShown().copy(cameAt = clock.now().toEpochMilli()) }
+        integrations.leaveWatches()
         monitor.pumpHubImpl.forget()
     }
 
@@ -1403,7 +1407,7 @@ class AppGraph(
             pebbleMemory = data.typedStore("pebble", PebbleMemory.serializer(), PebbleMemory(), whenCorrupt = PebbleMemory()),
             pebblePost =
                 object : WristPost {
-                    override fun toWatch(kind: String) = AlertKind.fromWire(kind)?.let(alerts.notifier::toWatch) ?: false
+                    override fun toWatch(kind: String) = AlertKind.fromWire(kind)?.let(alerts.presenter::toWatch) ?: false
 
                     override fun quiet(kind: String) = AlertKind.fromWire(kind)?.let(alerts::quiet) ?: false
                 },

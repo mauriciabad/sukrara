@@ -140,7 +140,7 @@ class WristRingPostTest {
         assertFalse(phoneOnly)
     }
 
-    /** By Do Not Disturb, silent mode or its channel. The person's choices are read once, for the phone's own ring and for the wrist. */
+    /** By Do Not Disturb or its channel, never by silent mode. The person's choices are read once, for the phone's own ring and for the wrist. */
     @Test
     fun aRingThePersonKeepsSilentHereIsSaidToBeQuiet() {
         val phone = FakeRingPhone()
@@ -157,15 +157,17 @@ class WristRingPostTest {
         fun rings(
             sounds: Boolean,
             vibrates: Boolean,
+            silenced: Boolean = !sounds && !vibrates,
         ) {
-            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds, vibrates).also { reads++ } }
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds, vibrates, silenced = silenced).also { reads++ } }
             n.show(low, AlertSettings(), false, null, 0, now)
         }
         rings(sounds = true, vibrates = true)
         rings(sounds = false, vibrates = true)
+        rings(sounds = false, vibrates = false, silenced = false)
         rings(sounds = false, vibrates = false)
-        assertEquals("one that only vibrates is felt", listOf(false, false, true), quiet)
-        assertEquals("the phone's ring waits for no second read", 3, reads)
+        assertEquals("one that only vibrates is felt, and one of silent mode is for the wrist", listOf(false, false, false, true), quiet)
+        assertEquals("the phone's ring waits for no second read", 4, reads)
         assertTrue("and asked later", n.quiet(AlertKind.LOW, alarm = false))
         n.showPlain(low, AlertSettings(), false, null)
         assertTrue("its plain stand-in too", quiet.last())

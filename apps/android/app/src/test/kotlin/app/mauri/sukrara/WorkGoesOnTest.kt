@@ -255,6 +255,50 @@ class WorkGoesOnTest {
             )
         }
 
+    /**
+     * #423: every way in which this phone comes to show another person's glucose. A watch's key goes by `cameAt` (`WatchKey`), what it
+     * sent too late by the list. *Follow* does what *Stop following* does here, but makes a key that no test of the app can
+     * (`FollowerEngineTest` has it). A source that is changed before it brought anything leaves nobody behind: nothing is asked then.
+     */
+    @Test
+    fun `whoever's glucose comes next, what a watch has of the person before isn't theirs`() =
+        runBlocking {
+            val graph = host.graph
+            graph.monitorReady.start()
+            graph.ready.start()
+            withTimeout(30_000) { graph.ready.await() }
+            val watches = checkNotNull(graph.integrations.watchSettings)
+            val sources = graph.setup.sources
+
+            suspend fun cameAt(): Long =
+                graph.source.data
+                    .first()
+                    .cameAt
+
+            suspend fun change(
+                how: String,
+                another: Boolean = true,
+                make: suspend () -> Unit,
+            ) {
+                watches.keep(NotLogged("a", "rapid", "4.5", Instant.now().epochSecond))
+                val before = cameAt()
+                delay(5)
+                make()
+                assertEquals("$how: another key", another, cameAt() > before)
+                assertEquals("$how: offered to log", if (another) 0 else 1, watches.notLogged.first().size)
+            }
+            sources.set(SourceSpec(Person.Theirs, SourceKind.Sukrara))
+            change("Stop following, their history kept", another = false) { graph.follower.engine.unfollow(keepHistory = true) }
+            change("Stop following") { graph.follower.engine.unfollow() }
+            change("your own") { sources.set(SourceSpec(Person.Yours, SourceKind.MiniMed)) }
+            change("another source of yours", another = false) { sources.set(SourceSpec(Person.Yours, SourceKind.LibreLinkUp)) }
+            change("someone else's") { sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)) }
+            change("another person in LibreLinkUp") { graph.sources.another(SourceKind.LibreLinkUp) }
+            change("another person in CareLink") { graph.sources.another(SourceKind.MiniMed) }
+            change("another person's site") { sources.leavePerson(SourceKind.Nightscout) }
+            change("another person's Dexcom account") { sources.leavePerson(null) }
+        }
+
     @Test
     fun `a pump that fails never stops the glucose beside it`() =
         runBlocking {
