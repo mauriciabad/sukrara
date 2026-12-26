@@ -5,7 +5,8 @@
     import SukraraCore
     import SwiftUI
 
-    /// *Import and Export* with a made-up file on its way in, for its pictures: `-example live -page importing`.
+    /// *Import and Export* with a made-up file on its way in, for its pictures: `-example live -page importing`. `-import asking`: a made-up
+    /// account that is being asked; `part`: one that was stopped; `added`: with the yes.
     struct ExampleFiles: View {
         let page: DebugPage
         @Environment(AppModel.self) private var model
@@ -20,7 +21,15 @@
             while !model.isReady { try await Task.sleep(for: .milliseconds(50)) }
             guard let desk = model.fileDesk else { return }
             switch page {
-            case .importing: desk.open(try Self.libreView())
+            case .importing:
+                guard let how = UserDefaults.standard.string(forKey: "import") else {
+                    return desk.open(try Self.libreView())
+                }
+                desk.fetch(Self.account(isAsking: how == "asking", isPart: how == "part"))
+                while how == "added" {
+                    if case .asks? = desk.incoming?.stage { return await desk.incoming?.add() ?? () }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
             case .imported:
                 await desk.look()
                 if desk.imports.isEmpty { _ = await desk.add(try await desk.read(try Self.libreView()) { _ in }) }
@@ -37,6 +46,21 @@
                 try Data("name,amount\nrent,800\n".utf8).write(to: url)
                 desk.open(url)
             default: break
+            }
+        }
+
+        /// Two months of a made-up Tidepool account; `isAsking`: still on its way back.
+        private static func account(isAsking: Bool, isPart: Bool) -> Fetching {
+            Fetching(source: .tidepool) { folder, step in
+                let now = Date.now
+                let readings = stride(from: 60 * 288, to: 12, by: -1).map { i in
+                    let t = now.addingTimeInterval(-300 * Double(i))
+                    return Reading(t: t, mgdl: Int(130 + 40 * sin(t.timeIntervalSince1970 / 9000)))
+                }
+                _ = await folder.keep(readings)
+                step(FetchStep(reached: readings.first?.t))
+                while isAsking, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+                return FetchEnd(alreadyHere: 214, tooNew: 3, skipped: 12, isStopped: isPart || isAsking)
             }
         }
 
