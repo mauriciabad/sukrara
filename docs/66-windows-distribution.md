@@ -1,6 +1,6 @@
 # 66 — Windows: how you get it, update it and remove it
 
-*2026-12-24, the package 2026-12-25, tried on a PC that night · decision paper · sources: Microsoft's developer pages and policies, the source code of Velopack, NetSparkle and
+*2026-12-24, the package 2026-12-25, tried on a PC that night and after a restart · decision paper · sources: Microsoft's developer pages and policies, the source code of Velopack, NetSparkle and
 Inno Setup, the certificate sellers' shops, all read this day · nothing was bought, signed or published · what is
 built: [In Sukrara](#in-sukrara)*
 
@@ -211,8 +211,9 @@ left:** the widgets' program ended by force *while the board is open and shows a
 Windows starts the program, with its reading's day and time under it.
 
 **Built, and seen:** `python tools/release/windows-release.py package --dry-run` makes the `.msix` of x64 and arm64, and Microsoft's own
-`makeappx` takes the manifest. The three cards were looked at as pictures. **Seen by nobody:** the widgets on a board,
-Narrator on one, the click, how fast the glucose replaces *Getting your glucose…*. (The package itself was, on one PC: [below](#with-the-first-installed-package-before-anything-else).)
+`makeappx` takes the manifest. The three cards were looked at as pictures. **Seen on a real board** (2026-12-26, on one PC,
+after a restart): *Sukrara trial* in its list, a medium card with the glucose 6 s after it was added, and the next reading on it. **Seen by nobody:** Narrator on one, the click, light and dark, the large and
+the small one, what stays when the widgets' program is ended with the board open, and which card shows first when the board opens again. ([The trial](#with-the-first-installed-package-before-anything-else).)
 
 If a card stays too long after its program ended, there is one that hides its number by itself to try: the card's language has `utcNow()`,
 and no page says whether the board knows it, or when it looks.
@@ -225,10 +226,10 @@ Store itself nobody has seen, and its own pages don't say what it does to a prog
 | | What is said, by whom | What it means here |
 |---|---|---|
 | A running app | "If your application is open when users install an update to it, the application closes" ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/desktop-to-uwp-extensions#restart-automatically-after-receiving-an-update-from-the-microsoft-store), 2026-09-28). In one PC's log: a few tries that fail because it is in use, then one that ends it by force ([PowerShell 28272](https://github.com/PowerShell/PowerShell/issues/28272), Windows 11 26H2, 2026-10-28) | At any hour, an alarm or not |
-| What it hears first | `WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_CLOSE` in each top-level window, then 30 s (the same page). `PackageCatalog.PackageUpdating` [exists](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.packagecatalog.packageupdating) (2025-11-21) and promises no time | Sukrara's tray window hears the first. **Seen**, and also that it wasn't enough: Windows sends that message, and while a thread with windows answers a sent one, it may call no other program ([`0x8001010D`](https://learn.microsoft.com/en-us/windows/win32/com/com-error-codes-3)). The notice was lost. Cured: the calls go from a thread without windows (`SystemNotificationCenter`) |
+| What it hears first | `WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_CLOSE` in each top-level window, then 30 s (the same page). `PackageCatalog.PackageUpdating` [exists](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.packagecatalog.packageupdating) (2025-11-21) and promises no time | Sukrara's tray window hears the first. **Seen**, and also that it wasn't enough: Windows sends that message, and while a thread with windows answers a sent one, it may call no other program ([`0x8001010D`](https://learn.microsoft.com/en-us/windows/win32/com/com-error-codes-3)). The notice was lost. Cured: the calls go from a thread without windows (`SystemNotificationCenter`). **Seen again, cured** (2026-12-26): the notice waited, and went once Sukrara watched |
 | A program with no window | Hears nothing and is ended after about 33 s ([WindowsAppSDK 6797](https://github.com/microsoft/WindowsAppSDK/issues/6797), measured, 2026-09-24) | The widgets' program has a hidden window now (`WidgetsWindow`) |
 | **A PC in standby** | Windows freezes the programs, updates the package all the same, and ends the frozen ones, which heard nothing (the same issue, a publisher's measurements and dumps, 2026-10-12) | The worst case: nobody watches when the PC wakes, and no notice was left. *Sukrara may have stopped* was taken away before the sleep |
-| Is it opened again? | Yes, with `RegisterApplicationRestart` (Microsoft, the first page). Others saw it work within 2 s, some also before the 60 s its page asks for ([1](https://github.com/abhee235/kuchu/pull/3), [2](https://github.com/Guck111/calm-calendar/pull/311)), and one of long standing says that it no longer does on Windows 11 26H2 ([Monitorian 819](https://github.com/emoacht/Monitorian/issues/819), 2026-12-04) | **Seen** once, after a run of 62 s: open again 2 s after the update began. Not to be counted on all the same |
+| Is it opened again? | Yes, with `RegisterApplicationRestart` (Microsoft, the first page). Others saw it work within 2 s, some also before the 60 s its page asks for ([1](https://github.com/abhee235/kuchu/pull/3), [2](https://github.com/Guck111/calm-calendar/pull/311)), and one of long standing says that it no longer does on Windows 11 26H2 ([Monitorian 819](https://github.com/emoacht/Monitorian/issues/819), 2026-12-04) | **Seen** twice, after a run of 62 s: open again 2 s after the update began. Not to be counted on all the same |
 | **`UpdateWhileInUse` = `defer`** | Windows 11 24H2 and later: the update waits "until the next time the app is restarted by the user or a system reboot", also against whoever forces it ([Microsoft](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap17-updatewhileinuse), 2026-06-17). Windows Terminal, Notepad and PowerShell have it. It also holds for a frozen program (6797). One report that Windows 11 25H2 ignores it ([410](https://github.com/MicrosoftDocs/winrt-related/issues/410), 2026-02-10), later ones that 25H2 (6797) and 26H2 (28272) do hold the update | **Chosen. Seen**: an update and both kinds of a forced one were refused (`0x80073D02`), and the same Sukrara went on |
 | Can it wait for ever? | Yes. Terminal's makers: the Store "will no longer install updates to Terminal while any part of it is running", the ones a person asks for too ([18866](https://github.com/microsoft/terminal/issues/18866), 2025-05-07). When it goes in after the app has closed: nobody says; asked of Microsoft in 6797, unanswered | **Seen**: with Sukrara closed it didn't go in by itself within 51 s, and at once when it was asked for again. The panel says that one waits, closes Sukrara for it and opens the Store's page |
 | How the app knows of one | `StoreContext.GetAppAndOptionalStorePackageUpdatesAsync`: every 30 minutes, ten times a day at most, up to some hours after the publication ([Microsoft](https://learn.microsoft.com/en-us/uwp/api/windows.services.store.storecontext.getappandoptionalstorepackageupdatesasync), 2026-10-21) | Asked once a day |
@@ -252,12 +253,12 @@ package would have to close it, wait and open it again: other projects wrote one
 ### What a package changes for the rest of the app
 
 All of it is written and has its tests. What was seen of it in an installed package is in [the table below](#with-the-first-installed-package-before-anything-else); as long as
-something is left there, `STORE_WAITS` in the release script refuses a release.
+something is left there, `STORE_WAITS` in the release script refuses a release ([what it still waits for](#what-the-release-script-still-waits-for)).
 
 | | Why it is another way | What Sukrara does |
 |---|---|---|
 | **Alerts** | A package's name, icon and what a click starts come from its manifest. Told them by the program, the Windows App SDK refuses ([its code](https://github.com/microsoft/WindowsAppSDK/blob/main/dev/AppNotifications/AppNotificationManager.cpp): `E_ILLEGAL_METHOD_CALL`), so as it was **it would have alerted nobody** | `toastNotificationActivation` and a COM class in the manifest; `NotificationActivator` tells neither. *Do not disturb* and the person's switches are read under the package's own name, `MauriciAbad.Sukrara_0sjvswt6g0p1r!Sukrara` |
-| **Start with Windows** | What a package writes to the registry [only it reads](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) (2026-10-12) | The package's [startup task](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask) (`PackageStartup`), off until the person turns it on. Turned off in the Task Manager, no program can turn it on: the switch is off, says so and opens that page |
+| **Start with Windows** | What a package writes to the registry [only it reads](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) (2026-10-12) | The package's [startup task](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask) (`PackageStartup`), off until the person turns it on. Turned off in the Task Manager, no program can turn it on: the switch is off, says so and opens that page. **It opens late**, [below](#after-a-restart) |
 | **Its data** | Windows shows a package the real `AppData`, lets it change the files that are there and keeps the new ones elsewhere (the page of the row above). A database of the website's version would be changed in one place and have its journal in another | A folder of its own, named outright: `%LOCALAPPDATA%\Packages\<family>\LocalCache\Sukrara`. [The one Windows doesn't back up to the cloud](https://learn.microsoft.com/en-us/uwp/api/windows.storage.applicationdata.localcachefolder) (2026-10-21). **Windows deletes it with the app, and doesn't ask** |
 | **Camera, Bluetooth** | Windows refuses both to a package that doesn't name them | `webcam`, `bluetooth` in the manifest. The Store's page lists them |
 | **Links, the taskbar button's list** | The manifest's; Windows doesn't let others start a package's program by its path | `sukrara:` in the manifest; the list through Windows' `JumpList` |
@@ -269,8 +270,18 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
 - **Opened by hand while the other runs**, it asks *Use this Sukrara from now on?* Yes: the other quits in order and no longer starts with Windows, its history,
   settings and sign-ins come along, and this one starts with Windows if that one did. No: the other one's window opens.
 - **Opened for the first time where the other was used**, it asks *Bring your history along?*
-- What comes is a copy, whole or not at all. It takes the place of what this version had from before: what was used last is what a person expects.
+- What comes is a copy, whole or not at all. It takes the place of what this version had from before: what was used last is what a person expects. (Where that isn't certain, it is asked: below.)
 - **Both start with Windows**: the one used last watches, whichever Windows started first. Nobody is asked, no window opens, and nothing comes over: what it has is the newer.
+  Windows starts the website's first and the Store's up to minutes later, or never where only the website's starts with it. So the website's, where the Store's was used after it, starts that one itself
+  and gives its place up once it is there. It watches until then.
+- **Each was used without the other**: a third question, *Replace this one's history?*, with *No* chosen, while the other one still watches. Until 2026-12-26 a yes to the first question put the older history
+  over the newer one, which was deleted.
+- **What the other one left with Windows** goes once this one watches, and not before: *Sukrara may have stopped* of one that was ended by force was still coming 20 minutes later, with the other one
+  watching. The website's version can take the Store's away. Whether **Windows lets a package take the website's** isn't seen: [the reference](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanager.createtoastnotifier)
+  (2026-10-21) wants an app of the same package, and [Microsoft's own account of programs that became packages](https://learn.microsoft.com/en-us/archive/blogs/tiles_and_toasts/how-to-ensure-your-toast-notifications-continue-to-work-when-converting-your-win32-app-into-a-windows-store-app-using-project-centennial)
+  (of 2016) has Windows take any name from one. Step e shows it. Refused, the log says so and the false notice comes; then a program that runs outside the package would have to do it.
+- **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is
+  updated or uninstalled. The question says so. Without this, Sukrara would have said of one that works that it isn't responding, at every sign-in, and ended it by force.
 - Settings › General says that the other is installed too, with *Installed apps…*.
 
 ### With the first installed package, before anything else
@@ -284,18 +295,36 @@ open the whole time. It puts no glucose on the taskbar, where theirs is; everyth
 Its logic is a test build, which asks only servers of that PC. The rest is the Store's: the manifest, the programs, the code.
 Started from a terminal of Windows' own: inside another package's app (Claude's), Windows keeps what is written to `AppData` and the registry for that app, and no Sukrara finds it.
 
-| | What | How it is seen | Wanted | Seen in the first night, build 26300 |
+| | What | How it is seen | Wanted | Seen, build 26300, 2026-12-25 and 26 |
 |---|---|---|---|---|
 | a | **A scheduled notification outlives an update** | Silent ones scheduled under the package's name before two updates, and one after them as the control; Windows' list of those that wait after each, and of those that came. No Sukrara, nothing on the screen | All come. If only the control does, the notice needs another way (a background task of the package that Windows starts after an update, [`ServicingComplete`](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.background.systemtriggertype), or at a time), and **the Store's version waits** | **Yes.** Three scheduled before one or two updates and the control all came at their moment; those already in the list stayed there |
-| b | **Start with Windows after an update** | `StartupTask.State` asked from inside the package, and Windows' own key, before and after two updates; the same after the person's *off* on Windows' page | On stays on, the person's *off* stays off | **On stays on**, over two updates. Left: the person's *off*, and a restart |
-| c | **`UpdateWhileInUse` = `defer` holds with Sukrara running** | An update, a forced one of each kind, with Sukrara watching: the same process, the same version, event 638 of `AppXDeploymentServer/Operational` with its last value true. Then with the widgets' program alone, and after its window was closed. Then a version without `defer`: what Sukrara hears, whether the notice is left, whether and when Windows opens it again, and that the notice goes once it watches | Refused as long as one of its programs runs. Without `defer`: the notice, always | **It holds**: a plain update and both kinds of a forced one were refused (`0x80073D02`; event 638's last value was true for the forced ones, false for the plain one). The widgets' program counts as in use too, and ends when Sukrara closes its window. With Sukrara closed the update that waited didn't go in by itself within 51 s, but at once when asked. **Without `defer`** Windows closed it and had it open again 2 s after the update began, and **the notice was missing**: Windows had refused the call (`0x8001010D`, above). Left: the notice, now that this is cured |
-| d | **Notifications** | A very low with its picture, *Mute* with a length, the ×, a click with Sukrara closed, *It may have stopped* with Sukrara ended, the update that matters, a crash (open again, still the package's). **By day, with somebody there:** sounds, *Do not disturb*, a real click, the question of (e) as the message box it is | As the website's version | A very low was there with its picture; one posted like it, silent, came to the screen in *Do not disturb* within half a second, with its picture, the list of lengths and the button. *It may have stopped* waited after Sukrara was ended by force; a click with it closed opened it from the package, and it watched again; the update that matters was said, with the words for a Store that has none. Left: *Mute*, the ×, a crash, and all that is for the day |
-| e | **From one version to the other and back** | Two made-up histories, never a real one; who runs a logic, looked at five times a second from outside; every row, setting and sign-in compared; the answer *No*; both started as at a sign-in; ended by force | Nothing lost, never two that watch, never none for longer than a start takes | From the website's version to the Store's: it asked, and the other went on meanwhile; then never both in 18 looks, and nobody for 1 s; nothing of the other one's waited with Windows. It still started with Windows, though: mostly the script's doing, and Sukrara went by what it had read earlier (it asks Windows again since). Left: that, what came along, and the rest |
-| f | **The widgets on the real board** | Added from the board's own list; how fast the glucose replaces *Getting your glucose…*; a new reading with the board open; `Sukrara.Widget.exe` ended with the board open: what stays, for how long; the board closed and opened: which card shows first | The resting card has no number. (QA.md Q39 has the rest) | **The board didn't have it in its list**, though Windows' own catalogue of such apps (`AppExtensionCatalog`) did. The board's programs had run since 22 December, and developer mode was hours old. Left: the same after a restart of the PC, and then all of it |
+| b | **Start with Windows after an update** | `StartupTask.State` asked from inside the package, and Windows' own key, before and after two updates; the same after the person's *off* on Windows' page | On stays on, the person's *off* stays off | **On stays on**, over two updates, and **after a restart Windows starts the updated version**, 171 s after the sign-in ([below](#after-a-restart)). Given its place up, Sukrara turned it off. Left: the person's *off* |
+| c | **`UpdateWhileInUse` = `defer` holds with Sukrara running** | An update, a forced one of each kind, with Sukrara watching: the same process, the same version, event 638 of `AppXDeploymentServer/Operational` with its last value true. Then with the widgets' program alone, and after its window was closed. Then a version without `defer`: what Sukrara hears, whether the notice is left, whether and when Windows opens it again, and that the notice goes once it watches | Refused as long as one of its programs runs. Without `defer`: the notice, always | **It holds**: a plain update and both kinds of a forced one were refused (`0x80073D02`; event 638's last value was true for the forced ones, false for the plain one). The widgets' program counts as in use too, and ends when Sukrara closes its window. With Sukrara closed the update that waited didn't go in by itself within 51 s, but at once when asked. **Without `defer`** Windows closed it and had it open again 2 s after the update began. The first time **the notice was missing**: Windows had refused the call (`0x8001010D`, above). Cured, it was there, for five minutes later; Sukrara watched after 5 s, and the notice went. **All of c is seen** |
+| d | **Notifications** | A very low with its picture, *Mute* with a length, the ×, a click with Sukrara closed, *It may have stopped* with Sukrara ended, the update that matters, a crash (open again, still the package's). **By day, with somebody there:** sounds, *Do not disturb*, a real click, the question of (e) as the message box it is | As the website's version | A very low came to the screen 0.6 s after it was posted, in *Do not disturb*, silent, with its picture, the list of lengths and the button. *Mute* for 30 min, told to Sukrara as Windows tells it, was answered (*Bajas silenciadas · Hasta las 3:32*) and the alert went. *It may have stopped* waited after Sukrara was ended by force; a click with it closed opened it from the package, and it watched again; the update that matters was said, with the words for a Store that has none. Left: a crash (the step's own slip, cured), whether the logic ends with a Sukrara ended by force (the step looks now), and what is for the day: the sound, the buttons and the × by hand |
+| e | **From one version to the other and back** | Two made-up histories, never a real one; who runs a logic, looked at five times a second from outside; every row, setting and sign-in compared; the answer *No*; both started as at a sign-in; ended by force | Nothing lost, never two that watch, never none for longer than a start takes | **All of it as wanted** (38dd1672c). To the Store's and back: it asked, and the other went on meanwhile; never both in 19 and 18 looks, nobody for 1 s; every row, setting and sign-in came along, also what was new on the way back; the start with Windows went from one to the other. *No* kept the one that ran, without a gap. Both started as at a sign-in: the one used last, without a question. Ended by force, its notice waited, **and went on waiting with the other one watching**: cured since, and with it what the restart showed. **So e is to be run once more**, over the cures |
+| f | **The widgets on the real board** | Added from the board's own list; how fast the glucose replaces *Getting your glucose…*; a new reading with the board open; `Sukrara.Widget.exe` ended with the board open: what stays, for how long; the board closed and opened: which card shows first | The resting card has no number. (QA.md Q39 has the rest) | The first night **the board didn't have it in its list**, though Windows' own catalogue of such apps (`AppExtensionCatalog`) did. **After a restart it does**: the board's programs had run since 22 December, before the package and before developer mode. Added from the list, its card was there with the glucose 6.4 s later, and 75 s after a new reading it showed that. UI Automation can't read a card on this build, so both were read in pictures. Left, with somebody there: `Sukrara.Widget.exe` ended with the board open, and the board closed and opened (`f-widgets.ps1 -Whole` takes the pictures) |
 
 **Known of b without a restart** (this PC, Windows 11 26300, 2026-12-25): Windows keeps the state in `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<family>\<task>`,
-under the package's family, which has no version in it. WhatsApp and Spotify, which this PC's deployment log shows updated in December, are on there (`State` 2), and so was the trial's own after both updates. No page of Microsoft's says so. **Only a real restart shows** that
-Windows then starts the updated one: event 201 of `AppModel-Runtime/Admin` names the version it started.
+under the package's family, which has no version in it. WhatsApp and Spotify, which this PC's deployment log shows updated in December, are on there (`State` 2), and so was the trial's own after both updates. No page of Microsoft's says so.
+
+#### After a restart
+
+2026-12-26, that PC, both of the trial's versions set to start with Windows, the Store's used last and updated once. From Windows' own logs (`Shell-Core/Operational` 9705 to 9708 and 62408, 62409; `AppModel-Runtime/Admin` 201):
+
+| | After the sign-in (01:52:38) |
+|---|---|
+| Windows begins with the `Run` key's programs, one after the other | 35 s |
+| the owner's own Sukrara, the website's | 62 s |
+| the trial's website version: it opens, and watches | 72 s, 81 s |
+| the `Run` key is through. Now the packages' programs, **one after the other, each only once the one before is up, 30 s at most each**: six others, two of which took those 30 s | 86 s |
+| **the Store's**, the seventh, in its updated version. It was used last, so it asks for the place | **171 s** |
+| the website's has turned its start with Windows off, as it does before it quits | by 176 s |
+
+- **Never both, never none**, as far as it was seen: the script stopped looking 4 s after the Store's had come, and closed both. That one watches after such a handover step e shows.
+- For 100 s the older one watched, by its own settings and with its own history. A person would have seen that history, and may have been alerted by a level they had changed since. Whoever opened the
+  Store's by hand in that time would have been asked, and with a yes the older history had taken the newer one's place. Both are cured ([above](#what-a-package-changes-for-the-rest-of-the-app)).
+- **The Store's version alone opens as late**: nearly three minutes here, more on a PC with more such apps. No page of Microsoft's says how long, and nothing in the manifest asks for an earlier turn. The
+  website says *about a minute*, which is so for its own version; the listing says *some minutes*. Once the Store's is out, `/windows/` › *What it can't do* has to say both.
 
 **The board's list.** The manifest was laid beside [Microsoft's page](https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widget-provider-manifest) (2026-10-27) and beside the one of Windows' own clock
 (11.2610.8.0, on that PC), whose widgets are in the list: nothing in ours was wrong by the page. What differed is the clock's way now: the name is a resource, and a `LightMode` stands beside the
@@ -313,12 +342,29 @@ the screen until somebody closes it (seen twice with the trial's name, 2026-12-2
 
 Left as it is for now. Not known: whether the question comes with *Do not disturb* off, and whether one that nobody sees (`SuppressPopup`) brings it.
 
-Then, by hand: the logic ends with the app by force; `sukrara:` with both installed; the camera, Bluetooth, MiniMed's sign-in page, the taskbar button's list; Narrator on a widget and a click on
+Then, by hand: `sukrara:` with both installed; the camera, Bluetooth, MiniMed's sign-in page, the taskbar button's list; Narrator on a widget and a click on
 one; whether the board starts the widgets' program again after its window was closed for an update.
 
 Only the Store itself shows the rest: that it finds the update, its version, and *Update* after *Close and update*. So the first submission goes to a
 [private audience](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options), and a second one updates it.
 **A product that was once public can't be private afterwards** (2026-08-28).
+
+### What the release script still waits for
+
+`STORE_WAITS` had five things. Seen in an installed package, and off the list:
+
+- **An update while Sukrara watches**: it waited, a plain one and both forced ones (c, 2026-12-25, `0x80073D02`); one without `defer` left the notice, and the notice went once Sukrara watched (c, 2026-12-26, 03:01:30 and 03:01:36).
+- **The logic**: it ran from the package's own folder (d, 03:01:45), wrote its history there, with nothing lost over three changes (e, 03:04 to 03:10), and nothing of it ran after a quit (c, 03:01:37).
+
+Still on it:
+
+| | What is missing | How |
+|---|---|---|
+| Alerts | The sound of one from the package, and *Mute* and the × pressed by a hand. (Seen: the notification, its picture, its buttons, *Mute* as Windows tells it, a click with Sukrara closed; d) | By day, with somebody there: a trial build that sounds (`build.py sound`), a very low |
+| Start with Windows | Turned off in the Task Manager: the switch says so, opens that page, and works again once it is on there. (Seen: on, off when it gives its place up, and a start by Windows after a restart) | By hand, two minutes |
+| Both versions on one PC | Step e once more, over the changes of 2026-12-26: the other one's notice, the older one that lets the newer one in, *Replace this one's history?*, the website's 0.1.0 | `run.ps1 -Only e`, 14 minutes, nobody needed |
+
+None of the three needs the Store. **So the first upload, for the private audience, waits for these and no more.**
 
 ### What goes to the Store
 
@@ -376,7 +422,7 @@ itself says its own. The texts, the reason for `runFullTrust` and the notes for 
    Juggluco's launcher icon isn't in the Windows app, which has a sign of its own.
 3. **The Microsoft Store account** is open and the name *Sukrara* is kept (2026-12-25), for three months unless something is submitted. Its identity is in
    `Package.appxmanifest`; the Store ID is `9PN0TSV57CZR`. What is left there is in [SUBMISSION.md](../apps/windows/store/SUBMISSION.md).
-4. **A PC to try the package on** before the Store: the owner's own, with developer mode on since 2026-12-25. One restart of it is left ([RELEASE.md](../apps/windows/RELEASE.md)).
+4. **A PC to try the package on** before the Store: the owner's own, with developer mode on since 2026-12-25. Its one restart is done (2026-12-26); what is left is in [RELEASE.md](../apps/windows/RELEASE.md).
 
 **If a certificate is wanted one day** (prices of 2026-12-24): [Certum, open source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html)
 49 € a year; [others](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) 150 to 300 $, EV 400 $ or

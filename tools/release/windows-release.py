@@ -718,14 +718,13 @@ def write(path, text):
 
 MANIFEST = WINDOWS + "package/Package.appxmanifest"
 STORE_PROGRAMS = PROGRAMS + ("Sukrara.Widget.exe",)
-# Written for a package (docs/66 › The package), and seen by nobody in an installed one. Until somebody has, none may reach anyone: it
-# might alert nobody and look as if it did. One goes from here once it was seen working, with where and when in docs/66.
+# Written for a package (docs/66 › The package), and not seen yet in an installed one as it is now. Until somebody has, none may reach
+# anyone: it might alert nobody and look as if it did. One goes from here once it was seen working, with where and when in docs/66 ›
+# What the release script still waits for.
 STORE_WAITS = (
-    "alerts: a notification, its sound, its buttons and its picture, and a click on one with Sukrara closed",
-    "Start with Windows: the package's startup task, on, off, and turned off in the Task Manager",
-    "an update while Sukrara watches: it waits, and the notice is still there after one that didn't",
-    "both versions on one PC: one runs, and the history comes along",
-    "the logic: it starts from the package's folder, writes, and ends with the app",
+    "alerts: the sound of one from an installed package, and its buttons and its x pressed by hand",
+    "Start with Windows turned off in the Task Manager: the switch says so and opens that page",
+    "both versions on one PC, step e of the trial over the code as it is now",
 )
 LEAST_WINDOWS = 26100  # Windows 11 24H2: from there on the Store waits for a running app that asks for it (UpdateWhileInUse)
 
