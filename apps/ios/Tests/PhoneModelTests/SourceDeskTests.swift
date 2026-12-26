@@ -144,6 +144,7 @@ import Testing
         #expect(await said(desk.read(people[1], from: .libreLinkUp)) == .yes)
         #expect(await said(desk.choose(.theirs, .libreLinkUp)) == .yes)
         #expect(await told.until { $0.name?.hasPrefix("Leo") == true && !$0.readings.isEmpty })
+        #expect(told.firstName == "Leo", "\(told.name ?? "-") \(told.firstName ?? "-")")
         #expect(told.history != ana)
         #expect(told.log.entries.isEmpty)
 
@@ -456,6 +457,7 @@ import Testing
         #expect(await desk.signIn(login) == .success(.noGlucose))
         #expect(await said(desk.choose(.yours, .dexcomShare)) == .yes)
         #expect(told.source == SourceFacts(person: .yours, kind: .libreLinkUp, next: .dexcomShare, nextPerson: .yours))
+        #expect(told.source.since == nil, "nothing was logged before the first source")
         try await Task.sleep(for: .seconds(1))
         #expect(told.history == before)
 
@@ -463,11 +465,22 @@ import Testing
         desk.retry(.dexcomShare)
         #expect(await told.until { $0.source.kind == .dexcomShare && !$0.readings.isEmpty })
         #expect(told.history != before && told.source.next == nil)
+        // what was logged before is in the other one's log, and that is still known after a start
+        let since = try #require(told.source.since)
+        #expect(abs(since.timeIntervalSinceNow) < 60)
+        #expect(await said(desk.choose(.theirs, .dexcomShare)) == .yes)
+        #expect(told.source.person == .theirs && told.source.since == since, "the same glucose")
         // (listed once the one before has let go of its files)
         #expect(await told.until { $0.accounts.kept.map(\.id) == [before] })
         // the account before is still there for a way back
         #expect(told.accounts[.libreLinkUp] != nil)
         await desk.end()
+        let again = Told()
+        let next = servers.desk()
+        next.begin(again)
+        #expect(await again.until { $0.source.kind == .dexcomShare })
+        #expect(again.source.since == since)
+        await next.end()
     }
 
     @Test func whenTheNewOneTakesOver() {
@@ -590,7 +603,7 @@ import Testing
         told.links = [.following]
         #expect(await said(desk.join(his, whose: .theirs, as: "Mum")) == .yes)
         #expect(await told.until { $0.link.of == his.of && $0.link.state == .following && !$0.readings.isEmpty })
-        #expect(told.name == "Leo" && told.source == SourceFacts(person: .theirs, kind: .sukrara))
+        #expect(told.name == "Leo" && told.source.person == .theirs && told.source.kind == .sukrara)
         #expect(told.history != ana && told.histories.dropFirst() == [ana, nil, told.history])
         // left in between: the hub would alert that Ana stopped sharing
         #expect(Array(told.links.prefix(2)) == [.following, .none])
@@ -607,7 +620,7 @@ import Testing
         _ = await told.until { !$0.histories.isEmpty }
         #expect(await said(desk.choose(.yours, .sensor)) == .yes)
         #expect(await said(desk.join(try desk.lookUp(invite: invite).get(), whose: .theirs, as: "")) == .yes)
-        #expect(told.source == SourceFacts(person: .theirs, kind: .sukrara))
+        #expect(told.source.person == .theirs && told.source.kind == .sukrara && told.source.next == nil)
         await desk.end()
     }
 

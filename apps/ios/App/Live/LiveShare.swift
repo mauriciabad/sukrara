@@ -358,6 +358,22 @@ final class LiveShare: Sharing {
     /// iOS lets the app run: whatever stopped is looked at again.
     func look() { engine.look() }
 
+    /// Whether all that followers may have logged is here: none of them may, or the relays gave all of it now. Asked at each question,
+    /// for iOS may have closed the connection meanwhile. false: they didn't, or who follows isn't known yet.
+    func added(within seconds: Double) async -> Bool {
+        let end = ContinuousClock.now + .seconds(seconds)
+        while facts.state == .starting, ContinuousClock.now < end, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        switch facts.state {
+        case .never, .notYours: return true
+        case .starting, .unreadable, .older: return false
+        case .sharing, .elsewhere:
+            guard facts.followers.contains(where: \.canAdd) else { return true }
+            return await engine.added(within: max(0, (end - .now) / .seconds(1)))
+        }
+    }
+
     /// Sukrara is in front, so the iPhone is unlocked, and what was kept can be read.
     var isInFront = false {
         didSet {

@@ -16,8 +16,8 @@ struct AskedGlucose {
     var sees: () async -> InSight = { .all }
     /// How long an answer waits for what is still to come (s): Siri gives up on an app that says nothing for about ten seconds.
     var patience: TimeInterval = 4
-    /// The language it answers in: the app's.
-    var words = CardWords.current
+    /// The language it answers in: the app's, its numbers as a voice reads them.
+    var words = CardWords.spoken
 
     enum InSight: Sendable {
         /// Unlocked, or locked with the Live Activity, which has the person's name.
@@ -33,16 +33,23 @@ struct AskedGlucose {
         let seen = await sees()
         guard seen != .nothing else { return QuickWords.unlockFirst }
         await freshen()
-        return model.spokenGlucose(named: seen == .all)
+        return model.spokenGlucose(named: seen == .all, words)
     }
 
     func answer(_ question: AssistantQuestion) async -> AssistantReply {
         let seen = await sees()
         guard seen != .nothing else { return AssistantReply(QuickWords.unlockFirst, error: true) }
-        if case .treatments = question { await freshen(log: true) } else { await freshen() }
+        var isAdded = true
+        if case .treatments = question {
+            async let followers = logic.followersLog(within: patience)
+            await freshen(log: true)
+            isAdded = await followers
+        } else {
+            await freshen()
+        }
         let readings: [Reading]
         if case .period(let period) = question { readings = await stored(period) } else { readings = [] }
-        return await Self.said(question, model.assistantFacts(readings, named: seen == .all, words))
+        return await Self.said(question, model.assistantFacts(readings, added: isAdded, named: seen == .all, words))
     }
 
     /// iOS may have started Sukrara for just this: an account or a site is asked, and a sensor that is due is waited for, a moment.
@@ -78,15 +85,17 @@ struct AskedGlucose {
 }
 
 extension AppModel {
-    /// `readings`: those of the period asked about; `named`: another person's name may be said.
-    fileprivate func assistantFacts(_ readings: [Reading], named: Bool, _ words: CardWords)
+    /// `readings`: those of the period asked about; `added`: what followers logged is all here; `named`: another person's name may be
+    /// said.
+    fileprivate func assistantFacts(_ readings: [Reading], added: Bool, named: Bool, _ words: CardWords)
         -> AssistantFacts
     {
         let night = alerts.rules.night
         return AssistantFacts(
             whose: whose(named: named), ready: isReady && glucose.history != nil, card: card(at: now),
             readings: readings,
-            treatments: treatments, log: assistantLog, config: look.config, unit: look.unit,
+            treatments: treatments, log: assistantLog, began: source.since?.timeIntervalSince1970, added: added,
+            config: look.config, unit: look.unit,
             night: (night.from, night.to),
             // one that is used and silent now too
             automaticInsulin: pump.source != nil || pumpUse.usesPump,
@@ -112,8 +121,10 @@ extension AppModel {
         case .sensor: return pumpUse.usesPump ? .here : .own
         case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
         case .careLink:
+            let read = accounts[.careLink]?.treatmentsRead
             return .arrives(
-                from: (accounts[.careLink]?.treatmentsRead?.lowerBound ?? now).timeIntervalSince1970, read: true)
+                from: (read?.lowerBound ?? now).timeIntervalSince1970, upTo: read?.upperBound.timeIntervalSince1970,
+                read: true)
         case .nightscout:
             let site = accounts[.nightscout]
             guard site?.bothWays != false else { return .here }
@@ -121,16 +132,6 @@ extension AppModel {
                 site?.treatmentsRead.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
         case .sukrara, nil: return .arrives(read: hasReadTheLog)
         }
-    }
-
-    /// Another person's glucose is never answered as if it were yours: their name, or where it comes from. A name that is an address
-    /// (someone's email) isn't told.
-    fileprivate func whose(named: Bool) -> AssistantFacts.Whose? {
-        guard isFollowing else { return nil }
-        guard named, let name = glucose.name, !AssistantAnswer.hasAddress(name) else {
-            return .source(Words.name(source.kind))
-        }
-        return .person(name)
     }
 }
 

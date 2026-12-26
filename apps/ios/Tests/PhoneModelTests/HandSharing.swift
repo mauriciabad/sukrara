@@ -20,6 +20,9 @@ final class HandSharing: SharingEngine {
     /// What a relay answers.
     var isSent = true
     var asked = 0
+    /// Whether the relays give all that followers logged, and what of it only comes then.
+    var isAdded = true
+    var adds: [(entry: SharedEntry, history: String)] = []
 
     init(_ log: any SharedLog, _ telling: @escaping (SharingFacts) -> Void) {
         (self.log, self.telling) = (log, telling)
@@ -89,6 +92,12 @@ final class HandSharing: SharingEngine {
     func sent(within seconds: Double) async -> Bool {
         asked += 1
         return isSent
+    }
+
+    func added(within seconds: Double) async -> Bool {
+        for one in adds { _ = await log.store(one.entry, in: one.history) }
+        adds = []
+        return isAdded
     }
 
     private let yes = Answer.success(())
