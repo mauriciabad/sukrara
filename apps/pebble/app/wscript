@@ -27,6 +27,8 @@ def build(ctx):
         ctx.env.append_value('CFLAGS', ['-Wextra', '-Wno-unused-parameter', '-Wno-error=format-truncation',
                                         '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS),
                                         '-I' + ctx.path.find_dir('src/c/shared').abspath(), '-I' + ctx.path.find_dir('src/c/gen').abspath()])
+        if platform == 'aplite':  # 24 KB for everything: the linker leaves out what only it can see that nobody uses
+            ctx.env.append_value('CFLAGS', ['-flto'])
         elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=elf, bin_type='app')
         binaries.append({'platform': platform, 'app_elf': elf})

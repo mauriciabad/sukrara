@@ -35,7 +35,7 @@ typedef struct {
   Part line[PARTS], foot[PARTS];
   uint8_t line_n, foot_n;
   bool out;        // out of range, and current
-  int16_t hist[220];
+  int16_t hist[SK_PROFILES & 2 ? 220 : 40];
   uint8_t hist_n;
   uint16_t rings;
 } View;
