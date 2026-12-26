@@ -271,6 +271,29 @@ private final class LockedPhone {
         #expect(p.ios.ringing.isEmpty && p.shown.isEmpty, "\(p.ios.ringing.values.map(\.title)) \(p.shown)")
     }
 
+    /// Alarms were just forbidden, and their very low comes without a reading: it sounds in the turn that tells it.
+    @Test func aFollowedPersonsAlertAloneSoundsWhenAlarmsWereForbidden() async throws {
+        var settings = AlertSettings()
+        settings.source = .wearer
+        var hers = FollowerSnapshot.empty
+        hers.wearerSettings = MirroredSettings(u: 1, json: #"{"alerts":{}}"#)
+        let p = await LockedPhone(
+            settings,
+            source: [
+                .source(SourceFacts(person: .theirs, kind: .sukrara)), .history("Ana"),
+                .link(LinkFacts(state: .following)), .wearer(hers),
+            ])
+        await p.reads(110)
+        p.still(minutes: 1)
+        (p.ios.alarmsAllowed, p.ios.sounded) = (false, [])
+        let now = Int(p.clock.now.timeIntervalSince1970)
+        let alert = try AlertPayload.decode(
+            #"{"v":\#(Wire.version),"type":"alert","id":"very_low","k":"very_low","state":"fire","at":\#(now),"t":\#(now),"sgv":50,"th":54}"#
+        )
+        await p.wakes(turns: 1, .wearerAlert(alert))
+        #expect(p.ios.sounded == ["notification Very low"], "\(p.ios.sounded)")
+    }
+
     /// iOS ended Sukrara and starts it again with a low that is up: what waits in iOS is right, and nothing of it is taken back, not
     /// even for a moment.
     @Test(arguments: [65, 50], [true, false]) func aStartTakesNothingBack(_ mgdl: Int, _ byAlarm: Bool) async {

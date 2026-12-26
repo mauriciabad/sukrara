@@ -9,7 +9,8 @@ import SukraraCore
 protocol HubPart: AnyObject {
     /// Once, before the source tells anything: reads its own files (`hub.files.store`), and waits for nothing else.
     func begin() async
-    /// Every state the screens are told, also those from before `begin`, after the rules have heard it.
+    /// Every state the screens are told, after the rules have heard it. What is told before `begin` has ended (it may take 2 s, then the
+    /// source starts without it) comes right after it, in order; `added`, `shown` and `cameToFront` too.
     func heard(_ fact: Fact)
     /// New or changed readings of the glucose that is open. Whether it may leave the iPhone: `hub.goesOut`.
     func added(_ readings: [Reading])
@@ -50,8 +51,9 @@ final class HubParts {
 
     /// Changed only by a test, before the hub starts.
     var all: [any HubPart]
-    /// Told before they had begun; nil = they have.
-    private var early: [Fact]? = []
+    private var begun: Set<ObjectIdentifier> = []
+    /// What each was told before it had begun.
+    private var missed: [ObjectIdentifier: [(any HubPart) -> Void]] = [:]
 
     init(_ hub: LiveLogic, _ doors: Doors) {
         careLink = CareLinkPart(hub, doors.careLink)
@@ -72,26 +74,35 @@ final class HubParts {
         ]
     }
 
+    /// Side by side: one that hangs keeps no other from beginning.
     func begin() async {
-        for part in all { await part.begin() }
-        let told = early ?? []
-        early = nil
-        told.forEach(heard)
+        await together(all) { [self] part in
+            await part.begin()
+            let id = ObjectIdentifier(part)
+            begun.insert(id)
+            for tell in missed.removeValue(forKey: id) ?? [] { tell(part) }
+        }
     }
 
-    func heard(_ fact: Fact) {
-        guard early == nil else { return early!.append(fact) }
-        for part in all { part.heard(fact) }
-    }
+    func heard(_ fact: Fact) { tell { $0.heard(fact) } }
+    func added(_ readings: [Reading]) { tell { $0.added(readings) } }
+    func shown(_ facts: OutsideFacts) { tell { $0.shown(facts) } }
+    func cameToFront() { tell { $0.cameToFront() } }
+    func woken() async { await together(ready) { await $0.woken() } }
+    func wentAway() async { await together(ready) { await $0.wentAway() } }
 
-    func added(_ readings: [Reading]) { for part in all { part.added(readings) } }
-    func shown(_ facts: OutsideFacts) { for part in all { part.shown(facts) } }
-    func cameToFront() { for part in all { part.cameToFront() } }
-    func woken() async { await together { await $0.woken() } }
-    func wentAway() async { await together { await $0.wentAway() } }
+    private var ready: [any HubPart] { all.filter { begun.contains(ObjectIdentifier($0)) } }
+
+    /// In order; one that hasn't begun hears it once it has.
+    private func tell(_ what: @escaping (any HubPart) -> Void) {
+        for part in all {
+            let id = ObjectIdentifier(part)
+            if begun.contains(id) { what(part) } else { missed[id, default: []].append(what) }
+        }
+    }
 
     /// iOS gives little time: nobody waits for another one.
-    private func together(_ work: @escaping (any HubPart) async -> Void) async {
-        for task in all.map({ part in Task { await work(part) } }) { await task.value }
+    private func together(_ parts: [any HubPart], _ work: @escaping (any HubPart) async -> Void) async {
+        for task in parts.map({ part in Task { await work(part) } }) { await task.value }
     }
 }
