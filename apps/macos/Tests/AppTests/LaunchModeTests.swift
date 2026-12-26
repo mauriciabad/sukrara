@@ -173,6 +173,7 @@ import Testing
         store.distribution = .appStore
         for build in [installed, downloaded, store] {
             let services = try plan(build).services
+            #expect(services.assistants)
             #expect(services.restart)
             // first: whatever fails after it is recorded and mended
             #expect(services.enabled.first == .restart)
@@ -186,6 +187,7 @@ import Testing
                 SnapshotRequest(surface: "card", outputDirectory: home), build: debugBundle, scratch: home),
         ]
         for run in offline {
+            #expect(!run.services.assistants, "never the installed app's socket")
             #expect(!run.services.restart)
             let services = AppServices(plan: run)
             run.services.start(using: services)
