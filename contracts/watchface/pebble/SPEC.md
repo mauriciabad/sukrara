@@ -33,7 +33,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 | **Graph** | the value small, the graph with its hours, treatments with amounts up to 6 h where they fit | Now / Time in range | time shown: 3, 6, 12, 24 h (starts at the phone's) | leaves the app |
 | **Time in range** | above, in, below range, each with its goal met or not | Graph / Averages | period: 24 h, 7, 14, 30 days (not saved) | leaves the app |
 | **Averages** | average glucose, GMI, variability, each with its goal | Time in range / – | the same period | leaves the app |
-| **The list** | the phone's question, what wasn't logged and what waits, first; rapid insulin, long-acting insulin, carbs in the phone's order, each with its last entry; *Lows muted*, *Highs muted* with the time left; *Repeat as usual* (*Repetir como siempre*) for a side that repeats less; *Mute all alerts*, or *All alerts muted* with the time left | rows | opens the row | Now |
+| **The list** | an alert that is still on, the phone's question, what wasn't done and what waits, first; rapid insulin, long-acting insulin, carbs in the phone's order, each with its last entry; *Lows muted*, *Highs muted* with the time left; *Repeat as usual* (*Repetir como siempre*) for a side that repeats less; *Mute all alerts*, or *All alerts muted* with the time left | rows | opens the row | Now |
 | **Amount** | the kind, the amount, the time, *Hold to log*, the mute it brings, the same kind in the last 15 min (one that waits counts) | more / less; held: the next usual amount | **pressed: the time**, with a clock as its icon, and back to the amount, with the kind's mark; **held about 0.8 s: logs it** | where it was opened from (the list, the alert), nothing logged |
 | **Sending** | what goes, on a plain screen | – | – | Now; it goes on |
 | **Logged** | the entry; the mute it brought | – | undo, 10 s, counted down | Now |
@@ -62,9 +62,12 @@ now or the next time it is opened, and never by itself after Back (the outbox ho
 | | Title | Under it |
 |---|---|---|
 | a dose | *Not logged yet* | *4.5u rapid, 14:35* · *Open this app near your phone to send it* |
-| a mute | *Not muted yet* | *Lows still ring* · the same |
-| an undo | *Not undone yet* | *4.5u is still logged* · the same |
+| a mute, or its end | *Not muted yet*, *Not unmuted yet* | *Lows still ring* or *They stay muted*, as it is now · the same |
+| another length for a mute | *Not changed yet* | *They stay muted* · the same |
+| *Repeat less*, *Repeat as usual* | *Not changed yet* | which of the two · the same |
+| an undo | *Not undone yet* | *4.5u is still logged*, or *4.5u may be logged* when the phone never answered for the dose · the same |
 
+Near the phone, what lacks the key that signs it says *Waiting for your phone* instead: nothing on the watch sends it, and the phone asks about a dose once the key is there.
 They come after 10 s without an answer, or at once with the phone out of reach. After Back the dose stands on *Now*, first in the list and in the watch's app list.
 Two or more: *2 not logged yet*, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
 The face is an app of its own and can't see it.
@@ -119,6 +122,8 @@ While Quiet Time is on, face and app show it without vibrating, unless its own o
 | No readings | 20 min without one | *since 13:05* (past 12 h with the day); the graph as far as it goes | by itself |
 | Warming up | the phone says so | *ready at 15:10*, a filling circle, no graph | by itself |
 | Sensor ended | the phone says so | *at 13:05*, or *since* the last reading when the phone doesn't say when; the graph as far as it goes | by itself |
+
+While something waits, the first three pages say that in place of their second line, and Select opens the list; on the first two it has nothing else.
 
 The watch never names a screen or a setting of the phone.
 
