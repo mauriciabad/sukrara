@@ -123,6 +123,12 @@ struct UploadsWholeWayTests {
 
     private static let own = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
 
+    /// A followed Sukrara: its readings are kept once it has said how it stands with them.
+    private static let theirs: [SourceNews] = [
+        .source(.init(person: .theirs, kind: .sukrara)), .history("ana"),
+        .link(LinkFacts(state: .following)), .wearer(.empty),
+    ]
+
     private func iphone() async throws -> (Iphone, LocalPlace, LocalPlace) {
         let nightscout = try await LocalPlace("nightscout-fake/fake.py")
         try await nightscout.change("glucose=off&pump=off")
@@ -174,7 +180,7 @@ struct UploadsWholeWayTests {
 
         // somebody else's from now on
         let had = try await site.state(NightscoutState.self).requests
-        await p.world.tell([.source(.init(person: .theirs, kind: .sukrara)), .history("ana")])
+        await p.world.tell(Self.theirs)
         await p.reads(minutesAgo: 0...2)
         try await until("iOS's time back") { p.world.held.open == 0 }
         #expect(try await site.state(NightscoutState.self).requests == had)
@@ -199,7 +205,7 @@ struct UploadsWholeWayTests {
         try await until("the readings", got: { "\(p.log.lines)" }) { (try? await glucose("wearer")) ?? 0 >= 6 }
         let own = try await glucose("wearer")
 
-        await p.world.tell([.source(.init(person: .theirs, kind: .sukrara)), .history("ana")])
+        await p.world.tell(Self.theirs)
         await p.reads(minutesAgo: 0...20)
         try await until("iOS's time back") { p.world.held.open == 0 }
         #expect(p.account.waitsForChoice(p.world.logic.state.source))

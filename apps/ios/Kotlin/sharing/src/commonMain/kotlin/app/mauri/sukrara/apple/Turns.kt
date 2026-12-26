@@ -11,7 +11,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Got
 import okhttp3.OkHttpClient
 import okhttp3.Way
@@ -43,18 +48,36 @@ internal class Turns(private val name: String) {
         todo.trySend(what)
     }
 
-    /** One answer always; then [after], without the person waiting for it. */
-    fun asks(answer: (UploadAnswer) -> Unit, after: suspend () -> Unit, what: suspend () -> UploadAnswer) =
+    /** One answer always, after [tell]; then [after], without the person waiting for it. */
+    fun asks(answer: (UploadAnswer) -> Unit, tell: suspend () -> Unit, after: suspend () -> Unit, what: suspend () -> UploadAnswer) =
         next {
             val a =
                 try {
-                    what()
+                    what().also { tell() }
                 } catch (e: Exception) {
                     Survived.report(name, e)
                     UploadAnswer.NoAnswer
                 }
             answer(a)
             after()
+        }
+}
+
+/** How it stands with an upload, told at every change, and before an answer: nobody hears *done* before what is done. */
+internal class Told<T>(scope: CoroutineScope, private val state: Flow<T>, private val tell: (T) -> Unit) {
+    private val turn = Mutex()
+    private var last: T? = null
+
+    init {
+        scope.launch { state.distinctUntilChanged().collect { now() } }
+    }
+
+    /** As it is now, never as it was when a change was heard: the two that ask could tell an older one last. */
+    suspend fun now() =
+        turn.withLock {
+            val now = state.first()
+            if (now != last) tell(now)
+            last = now
         }
 }
 

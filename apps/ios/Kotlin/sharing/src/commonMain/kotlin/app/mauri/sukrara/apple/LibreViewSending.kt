@@ -35,7 +35,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -104,7 +103,7 @@ class LibreViewSending internal constructor(
     histories: Histories,
     server: String?,
     failed: (String) -> Unit,
-    private val tell: (LibreViewNow) -> Unit,
+    tell: (LibreViewNow) -> Unit,
     private val lacks: (Int) -> Unit,
     private val clock: Clock,
 ) {
@@ -173,14 +172,16 @@ class LibreViewSending internal constructor(
             }
         }
         next { uploader.load() }
-        scope.launch {
+    }
+
+    private val told =
+        Told(
+            scope,
             combine(uploader.page, state.data, unsent.data, combine(none.data, worn, ::Pair), uploader.glucoseBehind) { p, st, u, (no, w), behind ->
                 now(p, st, w?.let { earlier(st, u, no.of(it), it) } ?: 0, behind?.epochSecond ?: 0)
-            }
-                .distinctUntilChanged()
-                .collect(tell)
-        }
-    }
+            },
+            tell,
+        )
 
     private fun next(what: suspend () -> Unit) {
         todo.trySend(what)
@@ -416,7 +417,7 @@ class LibreViewSending internal constructor(
         next {
             val a =
                 try {
-                    what()
+                    what().also { told.now() }
                 } catch (e: Exception) {
                     Survived.report("sending", e)
                     UploadAnswer.NoAnswer

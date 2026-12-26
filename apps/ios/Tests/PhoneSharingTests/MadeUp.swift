@@ -68,10 +68,13 @@ final class Spy {
 
     deinit { task?.cancel() }
 
-    /// Readings, alerts and whatever else this iPhone signs of the glucose: all but the list of followers and the backup, which
-    /// the identity signs. The first one it publishes is one of these two.
+    /// Who signs the list of followers and the backup. From the first *Allow* on the first one that goes out is one of these two; a
+    /// phone that shared before sends neither for days, so there the test says it (`Phone.identity`).
+    var identity: String?
+
+    /// Readings, alerts and whatever else this iPhone signs of the glucose: all but the list of followers and the backup.
     var glucose: Int {
-        let identity = events.first { $0.kind == 30078 }?.by
+        let identity = identity ?? events.first { $0.kind == 30078 }?.by
         return events.filter { $0.by != identity }.count
     }
 }
@@ -105,6 +108,14 @@ final class Phone {
             self?.facts = $0
         }
         if isPutBack { sharing.wasPutBack() }
+    }
+
+    /// Who signs the list of its followers, also while nothing goes out.
+    func identity() async throws -> String {
+        let kept = Mutex<String?>(nil)
+        _ = await sharing.key { _, key in kept.withLock { $0 = key } }
+        let crypto = NostrSDKCrypto()
+        return try crypto.publicKey(of: crypto.nsecDecode(try #require(kept.withLock { $0 })))
     }
 
     deinit { try? FileManager.default.removeItem(at: handled) }
