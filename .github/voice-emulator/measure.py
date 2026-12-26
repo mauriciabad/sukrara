@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 ADB = [os.path.join(os.environ["ANDROID_HOME"], "platform-tools", "adb"), "-s", "emulator-5560"]
 APP = "app.mauri.sukrara"
-FORM = f"{APP}/{APP}.feature.treatments.QuickTreatmentActivity"
+TILE = f"{APP}/{APP}.feature.treatments.TreatmentTileService"
 OUT = "measured"
 os.makedirs(OUT, exist_ok=True)
 
@@ -100,9 +100,34 @@ def debug(what):
     return sh(f"am broadcast -n {APP}/.debug.DebugReceiver -a {APP}.debug.{what}")
 
 
-def open_form(listen):
-    """The form as the icon's *Say treatment* opens it. It isn't exported, so as the app itself."""
-    return sh(f"run-as {APP} am start --user 0 -n {FORM} --ez {APP}.extra.LISTEN {'true' if listen else 'false'} 2>&1").strip()
+MIC = {}
+
+
+def open_form():
+    """The treatment form, from its Quick Settings tile."""
+    sh(f"cmd statusbar click-tile {TILE}")
+
+
+def mic(where):
+    """Where the microphone is, asked once: a screen that moves can't be read."""
+    if where not in MIC:
+        for _ in range(4):
+            seen = nodes()
+            at = next(((x, y) for t, x, y, _ in seen if t == "Say treatment"), None)
+            if at:
+                MIC[where] = at
+                break
+            say("no microphone yet:", [t for t, *_ in seen][:14])
+            open_form()
+            time.sleep(4)
+    return MIC.get(where)
+
+
+def tap_mic(where):
+    at = MIC.get(where)
+    if at:
+        sh(f"input tap {at[0]} {at[1]}")
+    return at
 
 
 def focus(since, until=None):
@@ -164,6 +189,9 @@ def players(since, until):
         n = re.search(r"new player piid:(\d+) uid/pid:(\d+)/\d+ .*?usage=(\w+)", what)
         if n:
             made[n[1]] = (n[2], n[3])
+        n = re.search(r"player piid:(\d+) new AudioAttributes:.*?usage=(\w+)", what)
+        if n:
+            made[n[1]] = (made.get(n[1], ("?",))[0], n[2])
         s = re.search(r"player piid:(\d+) .*?(?:event|state):started", what)
         if s and since <= t <= until:
             uid, usage = made.get(s[1], ("?", "?"))
@@ -178,30 +206,30 @@ def calendar(year, month, day, h, m, s):
 
 
 def uid_of(package):
-    m = re.search(r"uid:(\d+)", sh(f"pm list packages -U {package}"))
+    m = re.search(rf"package:{re.escape(package)} uid:(\d+)", sh("pm list packages -U"))
     return m[1] if m else "?"
 
 
 rows = []
 
 
-def measure(name, since, seconds=11, channel=r"\S+", raw=True):
+def measure(name, since, seconds=12, channel=r"\S+", raw=True):
     """What came of the first post that rings after [since]."""
     time.sleep(seconds)
-    until = now()
-    seen = lines(since, until)
-    alert = next(((t, x) for t, x in seen if "notification_alert" in x and APP in x), None)
-    posts = [(t, x) for t, x in seen if "notification_enqueue" in x and APP in x and re.search(r"channel=(alarm|alert|status|sensor)", x)]
+    end = now()
+    seen = lines(since, end)
+    rings = re.compile(r"notification_enqueue.*sukrara.*channel=(alarm|alert|status|sensor)(?!\S*countdown)", re.I)
+    posts = [(t, x) for t, x in seen if rings.search(x) and "GROUP_SUMMARY" not in x]
     post = next(((t, x) for t, x in posts if re.search(rf"channel={channel}", x)), None)
     dropped = next((t for t, x in seen if "shouldNotificationSoundPlay false" in x), None)
-    plays = [p for p in players(since, until) if re.search("ALARM|NOTIFICATION", p[2])]
+    plays = [p for p in players(since, end) if re.search("ALARM|NOTIFICATION", p[2])]
     say(f"\n### {name}   load {load()}")
     if raw:
         for t, x in seen:
             if INTERESTING.search(x):
-                say(f"  {t - since:7.3f}  {x[:300]}")
+                say(f"  {t - since - 4:7.3f}  {x[:260]}")
         for p in plays:
-            say(f"  {p[0] - since:7.3f}  PLAYER uid {p[1]} {p[2]} piid {p[3]}")
+            say(f"  {p[0] - since - 4:7.3f}  PLAYER uid {p[1]} {p[2]} piid {p[3]}")
     first = next((p for p in plays if post and p[0] >= post[0]), None)
     who = {uid_app: "Sukrara", uid_ui: "Android"}.get(first[1], first[1]) if first else "nobody"
     on = re.search(r"channel=(\S+)", post[1])[1] if post else "no post"
@@ -211,20 +239,103 @@ def measure(name, since, seconds=11, channel=r"\S+", raw=True):
     say("  => " + rows[-1])
 
 
+def settled(limit=90):
+    """Until the phone has nothing else to do: on a busy one everything is late."""
+    end = time.time() + limit
+    while time.time() < end and float(sh("cat /proc/loadavg").split()[0]) > 4.0:
+        time.sleep(5)
+    say("load", load())
+
+
 def quiet():
     """Back in range, the form closed, nothing up."""
-    sh("input keyevent KEYCODE_BACK; input keyevent KEYCODE_HOME")
+    sh("input keyevent KEYCODE_BACK; input keyevent KEYCODE_BACK; input keyevent KEYCODE_HOME")
     debug("SYNTHETIC --ez on true --ei level 110")
-    time.sleep(14)
+    time.sleep(8)
+    settled()
 
 
-def listening(seconds=12):
-    """Opens the form listening and waits until a recogniser has the phone's sound: when, or None."""
+def boundary(room=22):
+    """The next full minute, at least [room] s away."""
+    t = now()
+    at = (int(t) // 60 + 1) * 60
+    if at - t < room:
+        time.sleep(at - t + 1)
+        at += 60
+    return at
+
+
+def until(t):
+    time.sleep(max(0, t - now()))
+
+
+def listen(at, where="form", before=3.2):
+    """The microphone is tapped [before] s before [at]: by then a recogniser has the phone's sound."""
+    until(at - before)
     since = now()
-    say("form:", open_form(True).replace("\n", " ")[:200])
-    got = wait_for(exclusive, since, seconds)
-    say("exclusive focus:", f"{got[3]} {got[0] - since:.2f} s after the form was asked for" if got else "none; " + str(focus(since)))
-    return got
+    tap_mic(where)
+    got = wait_for(exclusive, since, before - 0.4)
+    say(f"tapped {since - at:.2f}; exclusive focus: {f'{got[2]} at {got[0] - at:.2f}' if got else 'none, ' + str(focus(since))}")
+
+
+def case(name, cycle, mic_on, where="form"):
+    """The curve that crosses a limit with its next reading, on the full minute; [mic_on]: the form listens then."""
+    at = boundary(30 if mic_on else 15)
+    debug(f"SYNTHETIC --ez on true --ei cycle {cycle}")
+    if mic_on:
+        time.sleep(5)
+        open_form()
+        time.sleep(3)
+        mic(where)
+        listen(at)
+    until(at - 0.3)
+    measure(name, at - 4)
+    picture(re.sub(r"\W+", "-", name))
+    return at
+
+
+def choose(who):
+    """Says yes to [who] in the form's options; true once it has listened."""
+    open_form()
+    time.sleep(4)
+    if not mic("form"):
+        picture("no-microphone")
+        return False
+    tap_mic("form")
+    time.sleep(4)
+    seen = nodes()
+    if not any(t == who for t, *_ in seen):
+        time.sleep(10)
+        tap("Change the language or who hears you")
+        time.sleep(3)
+        seen = nodes()
+    say(who, "in the options:", [(t[:40], e) for t, _, _, e in seen])
+    picture("options-" + who.replace(" ", ""))
+    if not tap(who, seen):
+        return False
+    time.sleep(2)
+    seen = nodes()
+    if any(t == "Download" for t, *_ in seen):
+        tap("Download", seen)
+        time.sleep(6)
+        picture("download")
+        seen = nodes()
+        say("download:", [t for t, *_ in seen])
+        tap("Download", seen)
+        for _ in range(30):
+            time.sleep(8)
+            seen = nodes()
+            if any(t == "Speak" for t, *_ in seen):
+                break
+    since = now()
+    spoke = tap("Speak", seen)
+    time.sleep(2)
+    picture("listens-" + who.replace(" ", ""))
+    time.sleep(10)
+    say("Speak tapped:", spoke, "| focus:", [(round(f[0] - since, 2), *f[1:]) for f in focus(since)])
+    for line in sh("dumpsys audio | grep -E 'rec (start|stop|update)|rec start'").splitlines()[-4:]:
+        say("  ", line[:200])
+    return spoke
 
 
 def main():
@@ -232,85 +343,76 @@ def main():
     tail = follow()
     sh("svc wifi enable; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; "
        "settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed; svc power stayon true; wm dismiss-keyguard")
-    say("abis", sh("getprop ro.product.cpu.abilist").strip(), "| sdk", sh("getprop ro.build.version.sdk").strip(), "| zone", sh("date +%Z").strip())
-    say(sh("cmd package query-services -a android.speech.RecognitionService | grep -E 'packageName|name=' | sort -u"))
+    say("sdk", sh("getprop ro.build.version.sdk").strip(), "| zone", sh("date +%Z").strip())
     say("chosen:", sh("settings get secure voice_recognition_service").strip())
-    say("volumes:", sh("dumpsys audio | grep -A6 -E 'STREAM_(ALARM|NOTIFICATION):' | grep -E 'STREAM|Current|streamVolume'"))
     say(adb("install", "-g", "-r", sys.argv[1], timeout=300).strip()[-200:])
     for p in ("POST_NOTIFICATIONS", "RECORD_AUDIO", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN"):
         sh(f"pm grant {APP} android.permission.{p}")
-    sh(f"appops set {APP} USE_FULL_SCREEN_INTENT allow; dumpsys deviceidle whitelist +{APP}")
+    sh(f"appops set {APP} USE_FULL_SCREEN_INTENT allow; dumpsys deviceidle whitelist +{APP}; cmd statusbar add-tile {TILE}")
     uid_app, uid_ui = uid_of(APP), uid_of("com.android.systemui")
     say("uids: app", uid_app, "system ui", uid_ui)
     sh(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
     time.sleep(12)
-    picture("start")
-    say(debug("SYNTHETIC --ez on true --ei level 110").strip()[-120:])
-    time.sleep(15)
-    picture("home")
-
-    # the yardstick: no microphone open
     quiet()
-    since = now()
-    debug("SYNTHETIC --ez on true --ei level 45")
-    measure("1 very low, no microphone", since)
-    picture("yardstick")
-    quiet()
+    settled(420)
 
-    # the first time: the options, who hears, Speak
-    say("form:", open_form(True)[:300])
-    time.sleep(6)
-    picture("options")
-    seen = nodes()
-    say("options:", [(t, e) for t, _, _, e in seen])
-    hears = []
+    # the yardstick: no microphone open. A low at notification volume, a very low like an alarm
+    case("low, no microphone", 112, False)
+    quiet()
+    case("very low, no microphone", 120, False)
+    quiet()
     for who in ("Google", "On this phone"):
-        if any(t == who for t, *_ in seen):
-            hears.append(who)
-    say("who can hear:", hears)
-    for who in hears:
+        if not choose(who):
+            say(who, "can't be chosen here")
+            continue
         quiet()
-        open_form(True)
-        time.sleep(4)
-        seen = nodes()
-        if not any(t == who for t, *_ in seen):
-            tap("Change the language or who hears you", seen)
-            time.sleep(2)
-            seen = nodes()
-        say(who, "tapped:", tap(who, seen))
-        time.sleep(2)
-        seen = nodes()
-        if any(t == "Download" for t, *_ in seen):
-            tap("Download", seen)
-            time.sleep(5)
-            picture("download")
-            say("download:", [t for t, *_ in nodes()])
-            tap("Download")
-            for _ in range(24):
-                time.sleep(10)
-                seen = nodes()
-                if any(t == "Speak" for t, *_ in seen):
+        case(f"low, {who} listens", 112, True)
+        quiet()
+        at = case(f"very low, {who} listens", 120, True)
+        if who == "Google":
+            # its repeat, 5 min after it rang, with the alert still up
+            for minute in (5, 6):
+                until(at + minute * 60 - 12)
+                sh("input keyevent KEYCODE_BACK; input keyevent KEYCODE_HOME")
+                open_form()
+                time.sleep(3)
+                listen(at + minute * 60)
+                measure(f"its repeat after {minute} min, {who} listens", at + minute * 60 - 4)
+                if "no post" not in rows[-1]:
                     break
-        since = now()
-        say("Speak tapped:", tap("Speak", seen))
-        time.sleep(9)
-        picture("speak-" + who.replace(" ", ""))
-        say("focus as it listened:", [(round(f[0] - since, 2), *f[1:]) for f in focus(since)])
-        for t, x in lines(since):
-            if re.search("SpeechRecogni|RecognitionService|AudioRecord|startInput|AS.RecordActivity", x):
-                say(f"  {t - since:6.2f} {x[:220]}")
-        for level, what in ((45, "very low"), (62, "low")):
             quiet()
-            if not listening():
-                say("nobody takes the exclusive focus here")
-            since = now()
-            debug(f"SYNTHETIC --ez on true --ei level {level}")
-            measure(f"2 {what}, {who} listens", since)
-            picture(f"alert-{level}-{who.replace(' ', '')}")
-    quiet()
-    since = now()
-    debug("SYNTHETIC --ez on true --ei level 62")
-    measure("1 low, no microphone", since)
+            # over the lock screen, where the alarm's page comes over the form
+            sh("input keyevent KEYCODE_SLEEP")
+            time.sleep(3)
+            sh("input keyevent KEYCODE_WAKEUP")
+            time.sleep(2)
+            open_form()
+            time.sleep(3)
+            picture("locked")
+            mic("locked")
+            t = boundary(30)
+            debug("SYNTHETIC --ez on true --ei cycle 120")
+            until(t - 7)
+            open_form()
+            listen(t, "locked")
+            say("locked:", sh("dumpsys window | grep -m1 -E 'isKeyguardShowing|mDreamingLockscreen'").strip()[:120])
+            measure(f"very low over the lock screen, {who} listens", t - 4)
+            picture("over-the-lock-screen")
+            sh("wm dismiss-keyguard")
+        quiet()
+        # a notice that isn't an alert: the sensor's end, which nobody plays when Android doesn't
+        t = now() + 60
+        debug("SYNTHETIC --ez on true --ei level 110 --ei endsInMin 1")
+        time.sleep(20)
+        open_form()
+        time.sleep(3)
+        listen(t)
+        measure(f"Sensor ended, {who} listens", t - 4, seconds=14)
+        quiet()
+    t = now() + 60
+    debug("SYNTHETIC --ez on true --ei level 110 --ei endsInMin 1")
+    until(t)
+    measure("Sensor ended, no microphone", t - 4, seconds=14)
     say("\n\n==== TABLE")
     for r in rows:
         say(r)

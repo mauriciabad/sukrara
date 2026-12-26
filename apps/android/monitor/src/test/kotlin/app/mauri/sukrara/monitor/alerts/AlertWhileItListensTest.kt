@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.AlertSource
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
@@ -100,7 +101,7 @@ class AlertWhileItListensTest {
             )
         val runtime = rig.runtime(presenter = presenter)
         runBlocking {
-            rig.store.setSettings(AlertSettings())
+            rig.store.setSettings(AlertSettings(source = AlertSource.OWN))
             val start = rig.clock.now()
             for (min in 0..40) {
                 runtime.onState(rig.followerState(rig.reading(62 + min % 3)).copy(monitoringStartedAt = start))
@@ -140,7 +141,7 @@ class AlertWhileItListensTest {
             // it asks for the time as it is said, and nobody looks here
             val order = evening(RingAhead({ 0L.also { did += AHEAD } }), separate, watch)
             val rings = order.filter { it.startsWith("ring") }
-            assertTrue("$way: the low, its repeats, the pump and the sensor", rings.size >= 4)
+            assertTrue("$way: the low, its repeats, the pump and the sensor: $rings", rings.size >= 6)
             assertTrue("$way: and the value in between", order.count { it.startsWith("show") } > 20)
             assertEquals("$way: once for each", rings.size, order.count { it == AHEAD })
             order.forEachIndexed { i, ring ->
