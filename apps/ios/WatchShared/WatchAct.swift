@@ -4,7 +4,7 @@
 import Foundation
 import SukraraCore
 
-/// What was pressed on the watch and is for the iPhone to do: treatments today, the alerts' answers later. Each has an id of its own,
+/// What was pressed on the watch and is for the iPhone to do: treatments, and the answers to its alerts. Each has an id of its own,
 /// made at the press, and the iPhone does each one once, however often and on whichever way it comes (`WatchDesk`).
 ///
 /// A new sort of act is a case of `What`, what the iPhone does for it (`WatchDesk.perform`), and `lasts` when it may not come late.
@@ -27,7 +27,7 @@ nonisolated struct WatchAct: Codable, Equatable, Identifiable, Sendable {
         var t: Int64
     }
 
-    enum What: Codable, Equatable, Sendable {
+    enum What: Codable, Hashable, Sendable {
         /// A new treatment, with the act's id as its own. `pens`: those of a pen that the person knows of, and logs it all the same.
         case log(Entry, pens: [PenDose] = [])
         /// An entry of the log, as the person saw it (`was`) and as it is to be.
@@ -35,6 +35,43 @@ nonisolated struct WatchAct: Codable, Equatable, Identifiable, Sendable {
         case delete(String, was: Entry)
         /// Takes an act back by its id. One that hasn't come yet is never done.
         case undo(String)
+        /// *Mute*, counted from the press. 0 min = until it is turned off, only for all of them.
+        case mute(Side, minutes: Int)
+        case unmute(Side)
+        case repeatLess(Side)
+        case repeatAsUsual(Side)
+        /// An alert was opened on the wrist, or answered with a treatment: the iPhone's alarm for it falls silent, and nothing else
+        /// changes. It repeats as ever.
+        case heard(Side)
+
+        /// The alerts it is about; nil = it is about the log.
+        var side: Side? {
+            switch self {
+            case .log, .edit, .delete, .undo: nil
+            case .mute(let side, _), .unmute(let side), .repeatLess(let side), .repeatAsUsual(let side),
+                .heard(let side):
+                side
+            }
+        }
+        /// Two of these about the same alerts: the later one is what holds.
+        fileprivate var topic: Int? {
+            switch self {
+            case .log, .edit, .delete, .undo: nil
+            case .mute, .unmute: 0
+            case .repeatLess, .repeatAsUsual: 1
+            case .heard: 2
+            }
+        }
+        func replaces(_ old: What) -> Bool { topic != nil && topic == old.topic && side == old.side }
+    }
+
+    /// The alerts an answer is about: a side, by the names of the rules (`AlertSide`), or all of them.
+    enum Side: String, Codable, CaseIterable, Sendable {
+        case low, high
+        case fallingFast = "falling_fast"
+        case risingFast = "rising_fast"
+        case noData = "no_data"
+        case all
     }
 
     /// UUID v4, lowercase.
@@ -49,8 +86,13 @@ nonisolated struct WatchAct: Codable, Equatable, Identifiable, Sendable {
     var lasts: TimeInterval? {
         switch what {
         case .log, .edit, .delete, .undo: nil
+        case .mute, .unmute, .repeatLess, .repeatAsUsual: Self.answers
+        // a later alarm is another one, which nobody has heard
+        case .heard: 60
         }
     }
+    /// Whoever pressed *Mute* and heard the alert ring on has looked elsewhere since: hours later a new low would be mute.
+    static let answers: TimeInterval = 600
 }
 
 /// The acts that wait on the watch, as they go to the iPhone.
@@ -86,6 +128,8 @@ nonisolated struct WatchSaid: Codable, Equatable, Sendable {
         case saved(WatchAct.Entry, isSent: Bool, quiet: Quiet?)
         /// Changed, deleted or taken back, as asked.
         case done
+        /// An answer to an alert is done, and this holds now.
+        case alerts(WatchBell)
         /// It was taken back, or deleted since: it is in no log and never will be.
         case gone
         /// Nothing saved yet: these doses of a pen could be the same one.
@@ -105,7 +149,7 @@ nonisolated struct WatchSaid: Codable, Equatable, Sendable {
         case noSource
         /// An amount or a time that can't be.
         case notPossible
-        /// The entry is another one by now.
+        /// The entry is another one by now, or these alerts were answered on the iPhone since.
         case changed
         /// It came too late to be done (`WatchAct.lasts`).
         case tooLate

@@ -250,6 +250,7 @@ struct TroublePage: View {
         case .edit: "Not changed"
         case .delete: "Not deleted"
         case .undo: "Not undone"
+        case .mute, .unmute, .repeatLess, .repeatAsUsual, .heard: "Not changed"
         }
     }
 

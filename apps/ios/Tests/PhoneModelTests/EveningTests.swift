@@ -30,6 +30,10 @@ final class Evening {
     private(set) var logic: LiveLogic!
     private(set) var seen = Seen()
     private(set) var center: PhoneCenter!
+    private(set) var notifier: Notifier!
+    /// The real screens' model in the place of `seen`.
+    private(set) var model: AppModel?
+    private let hasModel: Bool
     private var desk = HandDesk()
     private var source: [SourceNews] = []
 
@@ -38,10 +42,11 @@ final class Evening {
     init(
         _ source: [SourceNews] = [
             .source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me"),
-        ]
+        ], hasModel: Bool = false
     )
         async
     {
+        self.hasModel = hasModel
         ios = MadeUpIOS(clock)
         self.source = source
         await launch()
@@ -55,7 +60,7 @@ final class Evening {
         weak var made: LiveLogic?
         let files = LiveFiles(paths: paths)
         let kept = files.loadAlertSettings()
-        let notifier = Notifier(
+        notifier = Notifier(
             center: center, sounds: SoundLibrary(source: Self.sounds, paths: paths), text: AlertText(language: .en),
             clock: clock, throughFocus: { true }, zone: { [unowned self] in zone }
         ) { made?.alerts.ringSettings(at: $0) ?? kept }
@@ -67,8 +72,12 @@ final class Evening {
         made = logic
         logic.partsPatience = 60
         logic.alerts.plansAhead = true
-        let seen = seen
-        logic.start { seen.take($0) }
+        if hasModel {
+            model = AppModel(logic: logic, phone: UnconnectedPhone()) { [clock] in clock.now }
+        } else {
+            let seen = seen
+            logic.start { seen.take($0) }
+        }
         await settled()
         await tell(source)
     }

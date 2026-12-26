@@ -4,9 +4,11 @@
 import SwiftUI
 import WatchKit
 
-/// Sukrara on the Apple Watch: it shows what the iPhone sends. The iPhone reads, decides and rings; nothing rings from here.
+/// Sukrara on the Apple Watch: it shows what the iPhone sends, and sends back what is pressed. The iPhone reads, decides and rings; nothing
+/// rings from here.
 @main
 struct SukraraWatchApp: App {
+    @WKApplicationDelegateAdaptor private var notes: WatchNotes
     @State private var model = WatchModel.atLaunch
     @Environment(\.scenePhase) private var phase
 
@@ -30,6 +32,7 @@ struct SukraraWatchApp: App {
             await model.look()
             await Self.lookLater()
         }
+        AlertScenes()
     }
 
     private static let look = "look"

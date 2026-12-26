@@ -6,7 +6,7 @@ import SukraraGraph
 import SwiftUI
 import WatchKit
 
-/// What opens over the pages when something is logged or changed.
+/// What opens over the pages when something is logged, changed or muted.
 enum WatchSheet: Hashable, Identifiable {
     /// nil = which kind is asked first.
     case log(Treatment.Kind?)
@@ -20,6 +20,10 @@ enum WatchSheet: Hashable, Identifiable {
     case trouble(String)
     /// This watch couldn't write it down.
     case notKept
+    /// *Mute* asks how long.
+    case lengths(WatchAct.Side)
+    /// An answer to an alert was pressed: what becomes of it. nil = this watch couldn't keep it.
+    case answer(String?, WatchAct.What)
 
     var id: Self { self }
 }
@@ -109,7 +113,7 @@ private struct KindsPage: View {
             let now = TimeInterval(model.now)
             List {
                 // one that waits for an answer first, before it is logged once more
-                ForEach(model.post.box.troubles.filter { $0.act.whose == model.whose }) { item in
+                ForEach(model.post.box.logTroubles.filter { $0.act.whose == model.whose }) { item in
                     NavigationLink {
                         TroublePage(id: item.id)
                     } label: {

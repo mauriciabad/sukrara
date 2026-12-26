@@ -24,7 +24,9 @@ final class WatchModel {
     var page = WatchPage.overview
     /// The graph's own page is open.
     var looksBack = false
-    /// Logging, or an answer that is asked for, over the pages.
+    /// The bell's page is open.
+    var showsBell = false
+    /// Logging, muting, or an answer that is asked for, over the pages.
     var sheet: WatchSheet?
     /// The carbs of the last tap at a low.
     private var tapped: WatchOneTap? = UserDefaults.standard.data(forKey: WatchModel.tappedKey).flatMap {
@@ -37,6 +39,8 @@ final class WatchModel {
     }
     private static let tappedKey = "oneTap"
     @ObservationIgnored private var tappedAt = Date.distantPast
+    /// What an alert's look wants asked, once Sukrara is open.
+    @ObservationIgnored var asked: WatchSheet?
 
     @ObservationIgnored private let box: WatchBox
     @ObservationIgnored private let line: PhoneLine?
@@ -57,6 +61,7 @@ final class WatchModel {
         self.line = line
         post = WatchPost(file: WatchOutboxFile(folder: box.folder), line: line)
         post.changed = { WidgetCenter.shared.reloadAllTimelines() }
+        post.hear(message?.bell, isMessage: true)
         line.start { [weak self] news in
             Task { @MainActor [weak self] in
                 switch news {
@@ -72,12 +77,16 @@ final class WatchModel {
         init(example: WatchScene) {
             box = WatchBox(folder: nil)
             line = nil
-            post = WatchPost(example: example.box)
+            post = example.post
             tapped = example.tapped
             read = example.read
             phone = example == .away || example == .kept ? .away : .fine
+            isPicture = true
         }
     #endif
+
+    /// A made-up state for a picture: nothing in it goes on by itself.
+    @ObservationIgnored private(set) var isPicture = false
 
     var message: WatchMessage? {
         if case .message(let m) = read { m } else { nil }
@@ -116,21 +125,27 @@ final class WatchModel {
         post.delete(id, was: was, whose: whose).map { WatchStep(did: .deleted, act: $0.act, entry: was, back: $0.back) }
     }
 
-    func oneTapOffer(_ card: WidgetSnapshot, at date: Date) -> WatchOneTap.Offer {
+    func oneTapOffer(isLow: Bool, at date: Date) -> WatchOneTap.Offer {
         WatchOneTap.offer(
-            tapped, log: message?.log, isLow: card.data(at: date).alerts.status == .needed(.low), marks: marks,
+            tapped, log: message?.log, isLow: isLow, marks: marks,
             now: post.box.theirs(date))
     }
 
-    func oneTap(_ grams: Double) {
-        guard WatchForm.near(.carbs, at: TimeInterval(now), marks: marks) == nil else { return sheet = .sure(grams) }
-        guard let step = log(.init(k: .carbs, a: grams, t: now), isNow: true) else { return sheet = .notKept }
+    /// What has to be asked or said instead; nil = it is logged.
+    func oneTap(_ grams: Double) -> WatchSheet? {
+        guard WatchForm.near(.carbs, at: TimeInterval(now), marks: marks) == nil else { return .sure(grams) }
+        guard let step = log(.init(k: .carbs, a: grams, t: now), isNow: true) else { return .notKept }
         remember(step)
         WKInterfaceDevice.current().play(.success)
+        return nil
     }
+
+    /// Carbs that were logged at a low with one tap: *Undo* has them, and the iPhone's alarm falls silent. The alert goes on.
     func remember(_ step: WatchStep) {
         tappedAt = .now
         tapped = step.act.map { WatchOneTap(id: $0, a: step.entry.a, at: TimeInterval(step.entry.t)) }
+        // whoever answers a low is awake
+        hears(.low, whose: whose)
     }
 
     func undoOneTap(_ last: WatchOneTap) {

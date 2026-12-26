@@ -76,6 +76,8 @@ final class HubDevice: ScenarioDevice {
 
     // MARK: the app
 
+    private var wrist: WristNotes?
+
     private func open() async -> LiveLogic {
         let settings = settings
         let zone: () -> TimeZone = { [weak self] in self?.zone ?? Self.utc }
@@ -93,6 +95,11 @@ final class HubDevice: ScenarioDevice {
             desk: desk, files: files, notifier: post, outside: nil, clock: clock, wake: wake, zone: zone)
         self.logic = logic
         logic.partsPatience = 60
+        // what an alert carries for the watch changes nothing of when and how it rings
+        wrist = WristNotes { [weak logic] in
+            logic?.wristAlert(GlucoseFacts(history: "person"), inOneTap: true)
+        }
+        post.real.carries = wrist?.info
         // as the app does (`PhoneAlerts.answers`): what rings if nothing new comes is with iOS
         logic.alerts.plansAhead = true
         // her *Alert sources* are about a pump that Sukrara can't read, whose data never stops

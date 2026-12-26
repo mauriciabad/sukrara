@@ -20,6 +20,8 @@ nonisolated struct WatchFeed: Sendable {
         var whose = ""
         /// Whether something can be logged, and in whose log.
         var log = ""
+        /// How the alerts stand, whenever it was said.
+        var bell: WatchBell?
     }
 
     /// How the watch stands, as iOS says it.

@@ -22,6 +22,7 @@ struct RootView: View {
                     }
                     .tabViewStyle(.verticalPage)
                     .navigationDestination(isPresented: $model.looksBack) { GraphPage(card: card).asPictured() }
+                    .navigationDestination(isPresented: $model.showsBell) { BellPage(name: card.name).asPictured() }
                 } else {
                     NothingYet(
                         symbol: "drop", title: "No glucose yet",
@@ -46,8 +47,15 @@ struct RootView: View {
                 }
             }
         }
-        .sheet(item: $model.sheet) { LogSheet(sheet: $0) }
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .lengths(let side): MuteLengths(side: side)
+            case .answer(let id, let what): AnswerPage(id: id, what: what)
+            default: LogSheet(sheet: sheet)
+            }
+        }
         .onOpenURL { url in
+            model.showsBell = false
             model.looksBack = false
             model.page = .overview
             // without a word from the iPhone the page says what it waits for
