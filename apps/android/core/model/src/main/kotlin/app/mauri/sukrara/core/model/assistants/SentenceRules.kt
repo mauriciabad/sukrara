@@ -36,6 +36,7 @@ internal object SentenceRules {
     const val clockHours = 6.0
     const val clockHoursNamed = 12.0
     const val oddRapid = 40.0
+    const val oddLong = 80.0
     const val oddCarbs = 300.0
     const val oddBareInsulin = 25.0
     const val oddBareGrams = 150.0
@@ -48,16 +49,20 @@ internal object SentenceRules {
     const val oddUsualLongMore = 2.0
     val marks =
         listOf(
+            Swap("[\\s\\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]+", " "),
             Swap("’", "'"),
             Swap("·", ""),
             Swap("½", " 1/2"),
-            Swap("(\\d)[.,](\\d{3})(?!\\d)", "\$1\$2"),
+            Swap("[?¿]", " ? "),
+            Swap("[¡…«»“”]", " , "),
+            Swap("[#@<>]", " "),
+            Swap("[^ -~]+", "_"),
+            Swap("(?<![\\d.,])([1-9]\\d{0,2})[.,](\\d{3})(?!\\d)", "\$1\$2"),
             Swap("(\\d)[,'](\\d)", "\$1.\$2"),
             Swap("(\\d+) *1/2(?!\\d)", "\$1.5"),
             Swap("mg/dl", "mgdl"),
             Swap("mmol/l", "mmol"),
-            Swap("[?¿]", " ? "),
-            Swap("[.,;:!¡\\\"()…]+(?!\\d)|(?<!\\d)[.,;:!¡\\\"()…]+", " , "),
+            Swap("[.,;:!\\\"()]+(?!\\d)|(?<!\\d)[.,;:!\\\"()]+", " , "),
             Swap("(\\d)([a-z])", "\$1 \$2"),
             Swap("(?<!\\S)d'(?=[a-z])", "de "),
             Swap("(?<!\\S)l'(?=[a-z])", "la "),
@@ -65,7 +70,7 @@ internal object SentenceRules {
             Swap("-", " "),
         )
     val number =
-        "\\d+(?:\\.(?:\\d|25|75))?"
+        "\\d{1,4}(?:\\.(?:\\d|25|75))?"
     val words =
         mapOf(
             "rapid" to "novorapid novorrapid novolog humalog umalog humalok fiasp fias apidra lyumjev liumjev lumjev admelog trurapi actrapid aspart lispro glulisina",
@@ -76,6 +81,8 @@ internal object SentenceRules {
     val phrases =
         listOf(
             Phrase("rapid", "novo rapid", 0),
+            Phrase("long", "(?:{long}) #(?:100|200|300)(?=(?: ,)? #)", 0),
+            Phrase("rapid", "(?:{rapid}) #(?:100|200|300)(?=(?: ,)? #)", 0),
             Phrase("skip", "{n} (?:mgdl|mmol|mmoll|mg)", 0),
         )
     val letters =
@@ -104,6 +111,8 @@ internal object SentenceRules {
             "fix" to "!",
             "change" to "c",
             "no" to "z",
+            "never" to "Z",
+            "more" to "m",
             "about" to "~",
             "food" to "F",
             "sugar" to "S",
@@ -124,25 +133,25 @@ internal object SentenceRules {
         "1(?=[^&,TEDPV])"
     val edits =
         listOf(
-            "(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!c][zs!c,=b]*(?<from>N))(?=[GQ]|o?C)",
-            "(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N))(?![GQ]|o?C)",
-            "(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
+            "^[^N]*(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!c][zs!c,=b]*(?<from>N))(?=[GQ]|o?C|U?,?o?(?:Io?)?L)",
+            "^[^N]*(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N))(?![GQ]|o?C|U?,?o?(?:Io?)?L)",
+            "^[^N]*(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
             "(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)\$",
             "(?<=[b=])o?(?:Io?)?[RLC](?<drop>,?zo?(?:Io?)?[RLC])\$",
-            "(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!c,=b]+o?(?:Io?)?[RLC][,V]*\$)",
+            "(?<drop>z[b=]?o?(?:Io?)?[RLC][,&]?)(?=[s!,]*[=b]o?(?:Io?)?[RLC][,V]*\$)",
         )
     val correction =
-        "(?=[^N]*[zs!cb])[zs!c,&=bV]*(?:o?[RLICGQ])*[zs!c,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"
+        "(?!.*[=b]z)(?=[^N]*[zs!cb])[zs!c,&=bV]*(?:o?[RLICGQ])*[zs!c,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"
     val removes =
-        "[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&]*(?=[PVTED])|[,V]*\$)"
+        "(?:z,|[,&sV])*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&]*(?=[PVTED])|[,V]*\$)"
     val renames =
-        "(?:(?=.*[zs!b=])[,&zs!=bV]*|[!c]o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*"
+        "(?:[,&sV]*(?:z(?:[,s]+[=b]?)?|[=b]|z?,?[!s][,s]*[=b]?)|[!c]o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*"
     val tiles =
         listOf(
-            Tile("rapid", "NU?,?[of]?(?:Io?)?R"),
+            Tile("rapid", "NU?,?[of]?(?:Io?)?R(?!o?[CS](?!,?[=o]?~?N))"),
             Tile("rapid", "NU?[of]?Ro?I(?![o,]?N)"),
             Tile("rapid", "(?:Io?)?R(?:o?I)?(?:=,|[oxT,AKW]{0,5})NU?(?!U|[GQC]|o[RLIC])"),
-            Tile("long", "NU?,?[of]?(?:Io?)?L"),
+            Tile("long", "NU?,?[of]?(?:Io?)?L(?!o?[CS](?!,?[=o]?~?N))"),
             Tile("long", "NU?[of]?Lo?I(?![o,]?N)"),
             Tile("long", "(?:Io?)?L(?:o?I)?(?:=,|[oxT,AKW]{0,5})NU?(?!U|[GQC]|o[RLIC])"),
             Tile("insulin", "NU?[of]?I(?!o?[RL])"),
@@ -163,8 +172,7 @@ internal object SentenceRules {
             Tile("", "(?<=T)o(?=[RL])"),
             Tile("", "[fw]?M(?:[=bo](?=~?N(?:[GQ]|o?C)))?"),
             Tile("", "[fw]?~?[NH]?[FS](?:[ow&][FSM]|[FSM]){0,4}(?:o(?=~?No?C|~?N[GQ]o?C))?"),
-            Tile("", "(?:(?<=[EDw])|(?<=[ED],))~?[NH]?\\?{1,2}(?:[ow&]?[FSM]|[ow]\\?){0,3}(?=\$|[&,AKWowe=]|~?N(?:[GQ]|o?C))"),
-            Tile("", "[fw]?~?[NH]?[FSM]\\??(?:[ow&][FSM?]|[FSM]){0,3}(?=\$|[&,AKWowe=]|~?N(?:[GQ]|o?C))"),
+            Tile("", "[fw]?~?[NH]?[FS](?:[ow&]?[FSM]){0,3}(?:[ow]\\?(?:[ow&]?[FSM])?){1,2}(?=,?~?N(?:[GQ]|o?C))"),
             Tile("", "(?<![RLI])=(?=~?N(?:[GQ]|o?C))"),
             Tile("", "f(?=~?N(?:[GQ]|o?C))"),
             Tile("", "w(?=~?N(?:[UGQ]|o?[RLIC])|[RLCI])"),
@@ -173,16 +181,17 @@ internal object SentenceRules {
         listOf(
             Veto("question", "q|^[^TEDV]*f~?N(?:[GQ]|o?C)", "all"),
             Veto("correction", "[s!cda]|(?<!M)b", "all"),
-            Veto("denied", "z", "all"),
+            Veto("denied", "[zZ]", "all"),
             Veto("plan", "p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)", ""),
             Veto("food_weight", "NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)", ""),
             Veto("each", "Qo~?NG|N[FS?][^,&N]*[ofw]~?N(?:[GQ]|o?C)", "carbs"),
-            Veto("kind", "EN(?:U|o?[RLI])", "all"),
+            Veto("kind", "EN(?:U|o?[RLI])|mI", "all"),
             Veto("time", "Y|^[^TED]*K[^TED]*\$", ""),
         )
     val es =
         SentenceLanguage(
             rewrite = listOf(
+                Swap("(diez|veinte) y (un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)", "\$1-y-\$2"),
                 Swap("buenos dias|buenas tardes|buenas noches", "hola"),
                 Swap("un par de", "2"),
                 Swap("^ui", ""),
@@ -241,10 +250,12 @@ internal object SentenceRules {
                 Swap("(#\\d+) con #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\\S)|\$)", "\$1.5"),
             ),
             words = mapOf(
+                "more" to "otra otro otras otros mas anade agrega suma",
+                "never" to "nunca tampoco ni nada",
                 "remove" to "quita quitame quitalo quitala borra borrame borralo borrala elimina eliminalo eliminala",
                 "unit" to "unidad unidades unid uds ud u ui iu",
                 "rapid" to "rapida rapidas rapido ultrarrapida ultrarapida ultrarrapidas bolo bolos bolus prandial",
-                "long" to "lenta lentas lento basal basales",
+                "long" to "lenta lentas lento basal basales larga largas prolongada retardada nph insulatard",
                 "insulin" to "insulina insulinas correccion correctora corrector",
                 "grams" to "gramo gramos gr grs g",
                 "carbs" to "hidrato hidratos carbohidrato carbohidratos carbos hc ch",
@@ -253,29 +264,33 @@ internal object SentenceRules {
                 "take" to "pongo meto pincho chuto inyecto pon ponme ponle",
                 "had" to "tomado tome",
                 "ate" to "comido comi cenado cene desayunado desayune merendado merende almorzado almorce zampado zampe jalado papeado bebido bebi ingerido",
-                "log" to "registra registrame registrar registro apunta apuntame apuntar apuntalo anota anotame anotar guarda guardame guardar mete anade agrega apuntamelo guardalo guardamelo anotalo anotamelo registralo registramelo",
+                "log" to "registra registrame registrar registro apunta apuntame apuntar apuntalo anota anotame anotar guarda guardame guardar mete apuntamelo guardalo guardamelo anotalo anotamelo registralo registramelo",
                 "of" to "de",
-                "filler" to "la las los el lo mi mis ultima ultimo otra otro otras otros me te se le ya pues va venga vale porque ok oye eh hey hola bueno mira uf ay ai uy ah oh porfa gracias ahi asi que solo solamente tambien esta este insisto total final hijo hija nino nina peque",
+                "filler" to "la las los el lo mi mis ultima ultimo me te se le ya pues va venga vale porque ok oye eh hey hola bueno mira uf ay ai uy ah oh porfa gracias ahi asi que solo solamente tambien esta este insisto total final hijo hija nino nina peque",
                 "for" to "para",
                 "with" to "con",
                 "to" to "a por",
-                "and" to "y e mas",
+                "and" to "y e",
                 "is" to "son es",
                 "was" to "eran era fueron fue",
                 "sorry" to "perdon perdona perdone espera ups",
                 "about" to "unos unas aproximadamente",
                 "meal" to "cena comida desayuno merienda almuerzo postre cenar comer desayunar merendar almorzar tentempie",
-                "food" to "trozo trozos rebanada rebanadas porcion porciones plato vaso zumo pizza pasta macarrones arroz pan tostada tostadas galleta galletas bocata bocadillo manzana platano fruta yogur leche cocacola hamburguesa hamburguesas patatas tortilla caramelos caramelo chocolate helado tarta cerveza paella lentejas garbanzos judias ensalada sopa pure croquetas empanada empanadillas sushi kebab taco tacos huevo huevos carne pollo pescado jamon queso cafe batido refresco naranja pera uvas sandia melon mandarina fresas cereales avena croissant donut magdalena bizcocho churros palomitas gominolas miel mermelada nueces barrita gel",
+                "food" to "trozo trozos rebanada rebanadas porcion porciones plato vaso zumo pizza pasta macarrones arroz pan tostada tostadas galleta galletas bocata bocadillo manzana platano fruta yogur leche cocacola hamburguesa hamburguesas patatas tortilla caramelos caramelo chocolate helado tarta cerveza paella lentejas garbanzos judias ensalada sopa pure croquetas empanada empanadillas sushi kebab taco tacos huevo huevos carne pollo pescado jamon queso cafe batido refresco naranja pera uvas sandia melon mandarina fresas cereales avena croissant donut magdalena bizcocho churros palomitas gominolas miel mermelada nueces barrita gel coca cola",
                 "aux" to "he ha hemos",
                 "other" to "si o menos vez lugar normalmente siempre cuando como casi quiza quizas igual creo sin quedan hace registrarlo marido mujer madre padre hermano hermana abuelo abuela amigo amiga novio novia pareja perro gato dentro noche tarde mediodia proteina proteinas grasa grasas fibra alcohol peso luego despues",
                 "plan" to "voy vamos quiero necesito falta faltan poner ponerme ponerle pinchar pincharme meter meterme inyectar inyectarme manana proxima proximo siguiente",
                 "question" to "cuanto cuanta cuantos cuantas cual",
-                "other day" to "ayer anoche hora horas minuto minutos min rato ratito dia dias semana momento",
-                "no" to "no nunca tampoco ni nada",
+                "other day" to "ayer anoche hora horas minuto minutos min rato ratito dia dias semana momento lunes martes miercoles jueves viernes sabado domingo anteayer antier",
+                "no" to "no",
                 "sugar" to "glucosa azucar",
                 "half" to "medio media",
             ),
             phrases = listOf(
+                Phrase("remove", "(?:{remove}) rapido", 0),
+                Phrase("other day", "(?:(?:espera|esperar|espero|esperando|esperare) )?(?:@ |unos )?{n} (?:minutos?|min|horas?|segundos?)", 0),
+                Phrase("other day", "(?:esta|por la|de la|en la) (?:manana|tarde|noche)", 0),
+                Phrase("carbs", "(?:{carbs}|{sugar}) (?:de (?:accion|absorcion) )?(?:rapid[oa]s?|lent[oa]s?)(?!(?: ,)? #)", 0),
                 Phrase("remove all", "(?:{remove}) todo", 0),
                 Phrase("planEat", "(?:que )?(?:me |nos |ya )?(?:voy|vamos) a (?:comer|cenar|desayunar|merendar|almorzar|zampar|tomar|beber)(?:me|nos)?", 0),
                 Phrase("ago", "hace (?:unos |unas |como |casi )?(?<minutes>{n}) (?:minutos?|min)", 0),
@@ -308,7 +323,7 @@ internal object SentenceRules {
                 Phrase("skip", "en (?:el |la )?(?:brazo|pierna|barriga|muslo|culo|nalga|tripa|abdomen|cadera)(?: (?:derech[oa]|izquierd[oa]))?", 0),
                 Phrase("is", "(?:ha|han) sido(?: de)?", 0),
                 Phrase("ate", "acabo (?:de )?(?:comer|cenar|desayunar|merendar|almorzar|zampar|tomar|beber)(?:me|melo)?", 0),
-                Phrase("when", "(?:justo )?(?:antes|despues) de (?:la |el )?(?:cena|comida|desayuno|merienda|almuerzo|cenar|comer|desayunar|merendar|almorzar|dormir|acostarme|ir a dormir|irme a dormir|la cama|postre)", 0),
+                Phrase("when", "(?:justo )?(?:antes|despues) de (?:la |el )?(?:cena|comida|desayuno|merienda|almuerzo|cenar|comer|desayunar|merendar|almorzar|postre|(?<bed>dormir|acostarme|ir a dormir|irme a dormir|irme a la cama|la cama))", 0),
                 Phrase("long", "accion (?:lenta|prolongada|larga)|larga duracion|la noche(?= {n} unidades)", 0),
                 Phrase("rapid", "accion rapida", 0),
                 Phrase("carbs", "(?:hidratos|carbohidratos) de carbono", 0),
@@ -319,7 +334,7 @@ internal object SentenceRules {
     val ca =
         SentenceLanguage(
             rewrite = listOf(
-                Swap("mai he(?= (?:{took}|{had}|{ate}))", "me he"),
+                Swap("vint i (\\d)", "2\$1"),
                 Swap("bon dia|bona tarda|bona nit", "hola"),
                 Swap("m'?he", "me he"),
                 Swap("m'?ha", "me ha"),
@@ -386,10 +401,12 @@ internal object SentenceRules {
                 Swap("(#\\d+) amb #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\\S)|\$)", "\$1.5"),
             ),
             words = mapOf(
+                "more" to "altra altre altres mes afegeix suma",
+                "never" to "mai tampoc ni res",
                 "remove" to "treu treume treula esborra esborram esborrala elimina",
                 "unit" to "unitat unitats uts u ui",
                 "rapid" to "rapida rapides rapid ultrarapida bol bols bolo bolus prandial",
-                "long" to "lenta lentes lent basal basals",
+                "long" to "lenta lentes lent basal basals llarga llargues perllongada retardada nph insulatard",
                 "insulin" to "insulina insulines correccio correctora corrector",
                 "grams" to "gram grams gr g",
                 "carbs" to "hidrat hidrats carbohidrat carbohidrats carbos hc ch",
@@ -398,29 +415,33 @@ internal object SentenceRules {
                 "take" to "poso fico foto punxo injecto posa posam",
                 "had" to "pres",
                 "ate" to "menjat sopat dinat esmorzat berenat begut cruspit endrapat",
-                "log" to "registra registrar apunta apuntam apuntar anota anotam anotar guarda guardar afegeix",
+                "log" to "registra registrar apunta apuntam apuntar anota anotam anotar guarda guardar",
                 "of" to "de",
-                "filler" to "la les els el lo meva meves meu ultima ultim altra altre altres me em et li ja doncs va vinga val ok ei hey escolta hola mira ai oi uf ah oh sisplau gracies perque que nomes tambe esta ho total final fill filla nen nena",
+                "filler" to "la les els el lo meva meves meu ultima ultim me em et li ja doncs va vinga val ok ei hey escolta hola mira ai oi uf ah oh sisplau gracies perque que nomes tambe esta ho total final fill filla nen nena",
                 "for" to "per",
                 "with" to "amb",
                 "to" to "a",
-                "and" to "i mes",
+                "and" to "i",
                 "is" to "son es",
                 "was" to "eren era",
                 "sorry" to "perdo perdona espera ups",
                 "about" to "uns unes aproximadament",
                 "meal" to "sopar dinar esmorzar berenar postres postre apat",
-                "food" to "tros trossos llesca llesques porcio porcions plat got suc pizza pasta macarrons arros pa torrada torrades galeta galetes entrepa poma platan fruita iogurt llet cocacola hamburguesa hamburgueses patates truita croquetes caramels xocolata gelat pastis cervesa paella llenties cigrons mongetes amanida sopa pure empanada sushi kebab ou ous carn pollastre peix pernil formatge cafe batut refresc taronja pera raim sindria melo mandarina maduixes cereals civada croissant donut magdalena coca xurros crispetes mel melmelada nous barreta gel canelons",
+                "food" to "tros trossos llesca llesques porcio porcions plat got suc pizza pasta macarrons arros pa torrada torrades galeta galetes entrepa poma platan fruita iogurt llet cocacola hamburguesa hamburgueses patates truita croquetes caramels xocolata gelat pastis cervesa paella llenties cigrons mongetes amanida sopa pure empanada sushi kebab ou ous carn pollastre peix pernil formatge cafe batut refresc taronja pera raim sindria melo mandarina maduixes cereals civada croissant donut magdalena coca xurros crispetes mel melmelada nous barreta gel canelons cola",
                 "aux" to "he ha hem",
                 "other" to "si o menys comptes lloc normalment sempre quan com gairebe potser crec sense queden fa marit dona mare pare germa germana avi avia amic amiga xicot xicota parella gos gat nit tarda migdia mati aqui proteina proteines greix greixos fibra alcohol pes despres",
                 "plan" to "vaig vull necessito falta falten posar posarme punxar punxarme injectar injectarme ficar dema proxim proxima seguent",
                 "question" to "quant quanta quants quantes quin quina",
-                "other day" to "ahir anit hora hores minut minuts min estona dia dies setmana moment",
-                "no" to "no mai tampoc ni res",
+                "other day" to "ahir anit hora hores minut minuts min estona dia dies setmana moment dilluns dimarts dimecres dijous divendres dissabte diumenge",
+                "no" to "no",
                 "sugar" to "glucosa sucre",
                 "half" to "mig mitja",
             ),
             phrases = listOf(
+                Phrase("remove", "(?:{remove})(?: ho)? rapid", 0),
+                Phrase("other day", "(?:(?:espera|esperar|espero|esperant) )?(?:@ |uns )?{n} (?:minuts?|min|hora|hores|segons?)", 0),
+                Phrase("other day", "(?:aquest|a el|per el) mati|(?:aquesta|a la|per la) (?:tarda|nit)|aquest vespre", 0),
+                Phrase("carbs", "(?:{carbs}|{sugar}) (?:de (?:accio|absorcio) )?(?:rapids?|rapida|lents?|lenta)(?!(?: ,)? #)", 0),
                 Phrase("remove all", "(?:{remove})(?: ho)? tot", 0),
                 Phrase("planEat", "(?:que )?(?:em |me |ja )?(?:vaig|anem) a (?:menjar|sopar|dinar|esmorzar|berenar|prendre|beure)(?: me)?", 0),
                 Phrase("ago", "fa (?:uns |unes |com |gairebe )?(?<minutes>{n}) (?:minuts?|min)", 0),
@@ -456,7 +477,7 @@ internal object SentenceRules {
                 Phrase("skip", "(?:a|en) (?:el |la )?(?:brac|cama|panxa|cuixa|cul|natja|abdomen|maluc)(?: (?:dret|dreta|esquerre|esquerra))?", 0),
                 Phrase("is", "(?:ha|han) estat(?: de)?", 0),
                 Phrase("ate", "(?:acabo (?:de )?|vaig )(?:menjar|sopar|dinar|esmorzar|berenar|prendre|beure)(?: me)?", 0),
-                Phrase("when", "(?:just )?(?:abans|despres) de (?:la |el |els )?(?:sopar|dinar|esmorzar|berenar|menjar|dormir|anar a dormir|postres)", 0),
+                Phrase("when", "(?:just )?(?:abans|despres) de (?:la |el |els )?(?:sopar|dinar|esmorzar|berenar|menjar|postres|(?<bed>dormir|anar a dormir|anar me a dormir|ficar me a el llit))", 0),
                 Phrase("long", "accio (?:lenta|perllongada|prolongada|llarga)|llarga durada", 0),
                 Phrase("rapid", "accio rapida", 0),
                 Phrase("carbs", "(?:hidrats|carbohidrats) de carboni", 0),
@@ -516,19 +537,21 @@ internal object SentenceRules {
                 Swap("(\\d+):30(?= (?:(?:{unit}|{rapid}|{long}|{insulin})|of (?:{rapid}|{long}|{insulin}))(?!\\S))", "#\$1.5"),
             ),
             words = mapOf(
+                "more" to "another extra more add other",
+                "never" to "never dont didnt havent wasnt cant wont hadnt isnt arent",
                 "remove" to "remove delete cancel erase",
                 "unit" to "unit units u iu",
                 "rapid" to "rapid fast quick bolus boluses mealtime",
-                "long" to "long basal background basil",
+                "long" to "long basal background basil slow nighttime overnight nph",
                 "insulin" to "insulin correction corrections",
                 "grams" to "gram grams gr g",
                 "carbs" to "carb carbs carbohydrate carbohydrates",
                 "took" to "took taken injected bolused dosed shot jabbed did given gave corrected pumped",
                 "had" to "had having",
                 "ate" to "ate eaten drank drunk snacked eating",
-                "log" to "log record add note save enter put stick track write",
+                "log" to "log record note save enter put stick track write",
                 "of" to "of",
-                "filler" to "the my another extra i he she we just so ok okay hey hi hello please thanks thank you oh ah um uh well now then it that this down in on done because some only also me him her myself himself herself all total son daughter kid low hypo treated",
+                "filler" to "the my i he she we just so ok okay hey hi hello please thanks thank you oh ah um uh well now then it that this down in on done because some only also me him her myself himself herself all total son daughter kid low hypo treated",
                 "for" to "for",
                 "with" to "with",
                 "to" to "to at",
@@ -538,17 +561,21 @@ internal object SentenceRules {
                 "sorry" to "sorry wait actually oops whoops",
                 "about" to "about around roughly like",
                 "meal" to "dinner lunch breakfast tea snack supper brunch dessert meal",
-                "food" to "slice slices piece pieces bowl plate glass juice pizza pasta rice bread toast cookie cookies biscuit biscuits sandwich apple banana fruit yogurt milk coke burger burgers fries tacos sweets candy chocolate cake cereal beer lentils beans salad soup pie noodles potato potatoes curry sushi kebab taco egg eggs meat chicken fish ham cheese coffee smoothie soda orange pear grapes melon strawberries oats porridge croissant donut doughnut muffin popcorn honey jam nuts bar gel crisps chips pancakes pancake waffle ice cream",
+                "food" to "slice slices piece pieces bowl plate glass juice pizza pasta rice bread toast cookie cookies biscuit biscuits sandwich apple banana fruit yogurt milk coke burger burgers fries tacos sweets candy chocolate cake cereal beer lentils beans salad soup pie noodles potato potatoes curry sushi kebab taco egg eggs meat chicken fish ham cheese coffee smoothie soda orange pear grapes melon strawberries oats porridge croissant donut doughnut muffin popcorn honey jam nuts bar gel crisps chips pancakes pancake waffle ice cream coca cola",
                 "aux" to "have has",
-                "other" to "if or past less fewer instead usually normally always when almost maybe perhaps think guess without husband wife mother father mum mom dad brother sister friend partner boyfriend girlfriend dog cat while night morning afternoon evening protein fat fiber fibre alcohol weight later take",
-                "plan" to "will shall need want going gonna tomorrow tonight inject injecting taking next",
+                "other" to "if or past less fewer instead usually normally always when almost maybe perhaps think guess without husband wife mother father mum mom dad brother sister friend partner boyfriend girlfriend dog cat while night morning afternoon evening protein fat fiber fibre alcohol weight later",
+                "plan" to "will shall need want going gonna tomorrow tonight inject injecting taking next take",
                 "question" to "how what which should could would why",
-                "other day" to "yesterday ago hour hours minute minutes min mins second week day days",
-                "no" to "no not never dont didnt havent wasnt cant wont hadnt",
+                "other day" to "yesterday ago hour hours minute minutes min mins second week day days monday tuesday wednesday thursday friday saturday sunday",
+                "no" to "no not",
                 "sugar" to "glucose sugar",
                 "half" to "half",
             ),
             phrases = listOf(
+                Phrase("remove", "(?:{remove}) it (?:quick|fast)", 0),
+                Phrase("other day", "(?:wait(?:ing)? )?(?:for )?(?:about )?{n} (?:minutes?|mins?|hours?|seconds?)", 0),
+                Phrase("other day", "this (?:morning|afternoon|evening)|last night", 0),
+                Phrase("carbs", "(?:rapid|fast|quick|short|slow|long)(?: acting)? (?:{carbs}|{sugar}|sugars)(?!(?: ,)? #)", 0),
                 Phrase("remove all", "(?:{remove}|clear) (?:everything|all|all of it)", 0),
                 Phrase("ago", "(?:about |around |like )?(?:@ )?half (?:@ )?hour ago", 30),
                 Phrase("ago", "(?:about |around |like )?(?<minutes>{n}) (?:minutes?|mins?) ago", 0),
@@ -564,7 +591,7 @@ internal object SentenceRules {
                 Phrase("clock", "at (?:about |around )?quarter past (?<hours>{n}){part}", 15),
                 Phrase("clock", "at (?:about |around )?quarter to (?<hours>{n}){part}", -15),
                 Phrase("clock", "at (?:about |around )?(?<minutes>{n}) past (?<hours>{n}){part}", 0),
-                Phrase("clock", "at (?:about |around )?(?<less>{n}) to (?<hours>{n}){part}", 0),
+                Phrase("clock", "at (?:about |around )?(?<less>#(?:5|10|20|25)(?!\\S)) to (?<hours>{n}){part}", 0),
                 Phrase("clock", "at (?:about |around )?(?<hours>{h})(?: (?<minutes>{n}){free})?{part}(?! (?:units?|grams?|carbs?|of|rapid|long))", 0),
                 Phrase("skip", "(?:i am |he is |she is )?(?:@ )?{n} years?(?: old)?", 0),
                 Phrase("skip", "(?:my )?(?:son|daughter|kid|boy|girl) (?:is|who is) {n}{free}", 0),
@@ -581,7 +608,7 @@ internal object SentenceRules {
                 Phrase("question", "(?:did|have|had|do|am|can|could) i", 0),
                 Phrase("took", "put in(?= {n})", 0),
                 Phrase("skip", "in (?:the |my )?(?:left |right )?(?:arm|leg|belly|stomach|thigh|tummy|butt|hip)", 0),
-                Phrase("when", "(?:just |right )?(?:before|after) (?:dinner|lunch|breakfast|tea|supper|bed|eating|the meal|my meal|dessert)", 0),
+                Phrase("when", "(?:just |right )?(?:before|after) (?:dinner|lunch|breakfast|tea|supper|eating|the meal|my meal|dessert|(?<bed>bed|bedtime|sleep|sleeping|going to bed))|at (?<bedtime>bedtime)", 0),
                 Phrase("long", "long acting|slow acting|long lasting", 0),
                 Phrase("rapid", "(?:rapid|fast|quick|short) acting", 0),
             ),

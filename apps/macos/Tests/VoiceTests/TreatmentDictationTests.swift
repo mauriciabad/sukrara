@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
-import SukraraVoice
 import Testing
+
+@testable import SukraraVoice
 
 /// Saying a treatment into the form, with made-up words: no microphone, no sound.
 @Suite struct TreatmentDictationTests {
@@ -266,5 +267,12 @@ import Testing
         #expect(SpokenLanguage.preferred(["de-DE", "es-MX"]) == "es")
         #expect(SpokenLanguage.preferred(["de-DE"]) == "en")
         #expect(SpokenLanguage.name("ca") == "Català")
+    }
+
+    /// What Apple's Catalan recogniser writes for *m'he posat* isn't taken for "never"; only there, as the rules read *mai* right.
+    @Test func catalanThatSaysNever() {
+        #expect(SpokenLanguage.catalanAsSaid("Mai he posat 5 de ràpida") == "m'he posat 5 de ràpida")
+        #expect(SpokenLanguage.catalanAsSaid("i mai he punxat 13") == "i m'he punxat 13")
+        #expect(SpokenLanguage.catalanAsSaid("mai m'he posat 5") == "mai m'he posat 5")
     }
 }

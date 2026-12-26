@@ -1,15 +1,19 @@
 {
  "marks": [
+  ["[\\s\\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]+", " "],
   ["’", "'"],
   ["·", ""],
   ["½", " 1/2"],
-  ["(\\d)[.,](\\d{3})(?!\\d)", "$1$2"],
+  ["[?¿]", " ? "],
+  ["[¡…«»“”]", " , "],
+  ["[#@<>]", " "],
+  ["[^ -~]+", "_"],
+  ["(?<![\\d.,])([1-9]\\d{0,2})[.,](\\d{3})(?!\\d)", "$1$2"],
   ["(\\d)[,'](\\d)", "$1.$2"],
   ["(\\d+) *1/2(?!\\d)", "$1.5"],
   ["mg/dl", "mgdl"],
   ["mmol/l", "mmol"],
-  ["[?¿]", " ? "],
-  ["[.,;:!¡\\\"()…]+(?!\\d)|(?<!\\d)[.,;:!¡\\\"()…]+", " , "],
+  ["[.,;:!\\\"()]+(?!\\d)|(?<!\\d)[.,;:!\\\"()]+", " , "],
   ["(\\d)([a-z])", "$1 $2"],
   ["(?<!\\S)d'(?=[a-z])", "de "],
   ["(?<!\\S)l'(?=[a-z])", "la "],
@@ -19,7 +23,7 @@
  "after": [
   ["'", ""]
  ],
- "number": "\\d+(?:\\.(?:\\d|25|75))?",
+ "number": "\\d{1,4}(?:\\.(?:\\d|25|75))?",
  "words": {
   "rapid": "novorapid novorrapid novolog humalog umalog humalok fiasp fias apidra lyumjev liumjev lumjev admelog trurapi actrapid aspart lispro glulisina",
   "long": "lantus lantu lantos tresiba tresiva treciba toujeo tujeo tuyeo levemir abasaglar basaglar semglee glargina glargine degludec detemir",
@@ -28,26 +32,28 @@
  },
  "phrases": [
   ["rapid", "novo rapid"],
+  ["long", "(?:{long}) #(?:100|200|300)(?=(?: ,)? #)"],
+  ["rapid", "(?:{rapid}) #(?:100|200|300)(?=(?: ,)? #)"],
   ["skip", "{n} (?:mgdl|mmol|mmoll|mg)"]
  ],
- "letters": {"half": "H", "unit": "U", "rapid": "R", "long": "L", "insulin": "I", "carbs": "C", "grams": "G", "ration": "Q", "took": "T", "take": "P", "ate": "E", "had": "D", "log": "V", "of": "o", "for": "f", "with": "w", "to": "t", "and": "&", "is": "=", "was": "b", "sorry": "s", "fix": "!", "change": "c", "no": "z", "about": "~", "food": "F", "sugar": "S", "meal": "M", "aux": "x", "ago": "A", "clock": "K", "when": "W", "planEat": "e", "plan": "p", "question": "q", "other day": "Y", "other": "X", "remove": "d", "remove all": "a"},
+ "letters": {"half": "H", "unit": "U", "rapid": "R", "long": "L", "insulin": "I", "carbs": "C", "grams": "G", "ration": "Q", "took": "T", "take": "P", "ate": "E", "had": "D", "log": "V", "of": "o", "for": "f", "with": "w", "to": "t", "and": "&", "is": "=", "was": "b", "sorry": "s", "fix": "!", "change": "c", "no": "z", "never": "Z", "more": "m", "about": "~", "food": "F", "sugar": "S", "meal": "M", "aux": "x", "ago": "A", "clock": "K", "when": "W", "planEat": "e", "plan": "p", "question": "q", "other day": "Y", "other": "X", "remove": "d", "remove all": "a"},
  "article": "1(?=[^&,TEDPV])",
  "edits": [
-  "(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!c][zs!c,=b]*(?<from>N))(?=[GQ]|o?C)",
-  "(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N))(?![GQ]|o?C)",
-  "(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
+  "^[^N]*(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!c][zs!c,=b]*(?<from>N))(?=[GQ]|o?C|U?,?o?(?:Io?)?L)",
+  "^[^N]*(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N))(?![GQ]|o?C|U?,?o?(?:Io?)?L)",
+  "^[^N]*(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
   "(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)$",
   "(?<=[b=])o?(?:Io?)?[RLC](?<drop>,?zo?(?:Io?)?[RLC])$",
-  "(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!c,=b]+o?(?:Io?)?[RLC][,V]*$)"
+  "(?<drop>z[b=]?o?(?:Io?)?[RLC][,&]?)(?=[s!,]*[=b]o?(?:Io?)?[RLC][,V]*$)"
  ],
- "correction": "(?=[^N]*[zs!cb])[zs!c,&=bV]*(?:o?[RLICGQ])*[zs!c,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*",
- "removes": "[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&]*(?=[PVTED])|[,V]*$)",
- "renames": "(?:(?=.*[zs!b=])[,&zs!=bV]*|[!c]o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*",
+ "correction": "(?!.*[=b]z)(?=[^N]*[zs!cb])[zs!c,&=bV]*(?:o?[RLICGQ])*[zs!c,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*",
+ "removes": "(?:z,|[,&sV])*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&]*(?=[PVTED])|[,V]*$)",
+ "renames": "(?:[,&sV]*(?:z(?:[,s]+[=b]?)?|[=b]|z?,?[!s][,s]*[=b]?)|[!c]o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*",
  "tiles": [
-  ["rapid", "NU?,?[of]?(?:Io?)?R"],
+  ["rapid", "NU?,?[of]?(?:Io?)?R(?!o?[CS](?!,?[=o]?~?N))"],
   ["rapid", "NU?[of]?Ro?I(?![o,]?N)"],
   ["rapid", "(?:Io?)?R(?:o?I)?(?:=,|[oxT,AKW]{0,5})NU?(?!U|[GQC]|o[RLIC])"],
-  ["long", "NU?,?[of]?(?:Io?)?L"],
+  ["long", "NU?,?[of]?(?:Io?)?L(?!o?[CS](?!,?[=o]?~?N))"],
   ["long", "NU?[of]?Lo?I(?![o,]?N)"],
   ["long", "(?:Io?)?L(?:o?I)?(?:=,|[oxT,AKW]{0,5})NU?(?!U|[GQC]|o[RLIC])"],
   ["insulin", "NU?[of]?I(?!o?[RL])"],
@@ -68,8 +74,7 @@
   ["", "(?<=T)o(?=[RL])"],
   ["", "[fw]?M(?:[=bo](?=~?N(?:[GQ]|o?C)))?"],
   ["", "[fw]?~?[NH]?[FS](?:[ow&][FSM]|[FSM]){0,4}(?:o(?=~?No?C|~?N[GQ]o?C))?"],
-  ["", "(?:(?<=[EDw])|(?<=[ED],))~?[NH]?\\?{1,2}(?:[ow&]?[FSM]|[ow]\\?){0,3}(?=$|[&,AKWowe=]|~?N(?:[GQ]|o?C))"],
-  ["", "[fw]?~?[NH]?[FSM]\\??(?:[ow&][FSM?]|[FSM]){0,3}(?=$|[&,AKWowe=]|~?N(?:[GQ]|o?C))"],
+  ["", "[fw]?~?[NH]?[FS](?:[ow&]?[FSM]){0,3}(?:[ow]\\?(?:[ow&]?[FSM])?){1,2}(?=,?~?N(?:[GQ]|o?C))"],
   ["", "(?<![RLI])=(?=~?N(?:[GQ]|o?C))"],
   ["", "f(?=~?N(?:[GQ]|o?C))"],
   ["", "w(?=~?N(?:[UGQ]|o?[RLIC])|[RLCI])"]
@@ -77,16 +82,16 @@
  "vetoes": [
   ["question", "q|^[^TEDV]*f~?N(?:[GQ]|o?C)", "all"],
   ["correction", "[s!cda]|(?<!M)b", "all"],
-  ["denied", "z", "all"],
+  ["denied", "[zZ]", "all"],
   ["plan", "p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)", ""],
   ["food_weight", "NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)", ""],
   ["each", "Qo~?NG|N[FS?][^,&N]*[ofw]~?N(?:[GQ]|o?C)", "carbs"],
-  ["kind", "EN(?:U|o?[RLI])", "all"],
+  ["kind", "EN(?:U|o?[RLI])|mI", "all"],
   ["time", "Y|^[^TED]*K[^TED]*$", ""]
  ],
  "limits": {"insulin": 100, "carbs": 500, "minutesAgo": 720, "clockHours": 6, "clockHoursNamed": 12},
  "odd": {
-  "rapid": 40,
+  "rapid": 40, "long": 80,
   "carbs": 300,
   "bareInsulin": 25,
   "bareGrams": 150,

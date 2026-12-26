@@ -70,6 +70,14 @@
             return stream
         }
 
+        public nonisolated func close(then done: @escaping @Sendable () -> Void) {
+            Task { @MainActor in
+                isListening = false
+                going?.finish(throwing: SpeechError.interrupted)
+            }
+            done()
+        }
+
         public func stop() {
             guard isListening else { return }
             isListening = false

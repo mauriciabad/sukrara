@@ -130,6 +130,11 @@ private fun plain(text: String) = Normalizer.normalize(text.lowercase(Locale.ROO
 
 private val MARK_RULES = SentenceRules.marks.map { Regex(it.from) to it.to }
 private val NUMBER = Regex(SentenceRules.number)
+private val BETWEEN = Regex("[\\s\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u2060\u3000\ufeff;:!?¡¿]+|[.,](?![0-9])")
+
+/** What is no letter, digit or sign of ours, as the rules' last mark writes it. */
+private val STRANGE = Regex("[^ -~]+")
+private val LOOSE = Regex("z[=b]")
 private val ARTICLE = Regex(SentenceRules.article)
 private val EDITS = SentenceRules.edits.map(::Regex)
 private val CORRECTION = Regex(SentenceRules.correction)
@@ -254,7 +259,7 @@ private class SentenceReader(code: String) {
                     .minWithOrNull(compareBy({ it.third.range.first }, { -it.third.range.last }))
             words(text.substring(from, best?.third?.range?.first ?: text.length), out)
             val (phrase, regex, m) = best ?: break
-            letter(phrase.what)?.let { out += Token(it, time(regex, m, phrase.add), m.value, part(regex, m)) }
+            letter(phrase.what)?.let { out += Token(it, time(phrase.what, regex, m, phrase.add), m.value, part(regex, m)) }
             from = m.range.last + 1
         }
         return out
@@ -275,13 +280,15 @@ private class SentenceReader(code: String) {
     /** Null: says nothing (a filler, what the glucose was). */
     private fun letter(name: String): Char? = SentenceRules.letters[name]?.single()
 
-    private fun time(regex: Regex, m: MatchResult, add: Int): Double {
+    private fun time(what: String, regex: Regex, m: MatchResult, add: Int): Double {
         fun number(name: String): Double {
             val s = regex.group(m, name)?.value ?: return 0.0
             if (s == "@") return 1.0
             if (s[0] == '#') return s.drop(1).toDouble()
             return s.split(':', '.').let { (hours, minutes) -> hours.toDouble() + minutes.toDouble() / 60 }
         }
+        // *at 230* is a glucose
+        if (what == "clock" && (number("hours") > 24 || number("minutes") >= 60)) return Double.NaN
         return Math.round(number("hours") * 60 + number("quarters") * 15 + number("minutes") - number("less") + add).toDouble()
     }
 
@@ -301,7 +308,7 @@ private class SentenceReader(code: String) {
             }
 
     private companion object {
-        val PARTS = listOf("am", "morning", "pm", "night", "noon")
+        val PARTS = listOf("am", "morning", "pm", "night", "noon", "bed", "bedtime")
 
         /** Words of the longest number: *ciento cuarenta y cinco*. */
         const val LONGEST = 6
@@ -336,38 +343,58 @@ private class SentenceReading(
     private val letters get() = tokens.letters()
     private var unclear: Unclear? = null
 
+    /** The sentence corrects the form's amounts, or began by taking one away: what an amount without a kind then is. */
+    private var corrects = false
+    private var afterRemoving = false
+
     private fun unclear(why: Why, words: String = "") {
         if (unclear == null) unclear = Unclear(why, words)
     }
 
     fun result(): Said {
         val nothingBefore = form.isEmpty()
+        // *otras 5*, *añade 3*: on top of what is there; *la otra insulina* stays, a kind nobody named
+        val more = tokens.any { it.letter == 'm' }
+        if ("mI" !in letters) tokens = tokens.filter { it.letter != 'm' }
         EDITS.forEach(::edit)
         val removed = removed() ?: return cantTell()
         form = form.filter { it.kind !in removed }
         if (removed.isNotEmpty() && tokens.isEmpty()) return Said(emptyList(), null, true, removed)
+        afterRemoving = removed.isNotEmpty()
         if (!nothingBefore) RENAMES.matchEntire(letters)?.let { return renamed(it) }
         val amounts = CORRECTION.matches(letters)
         // *no* or *eran*, not only *perdón*, which may just as well begin something forgotten
         val denied = letters.any { it in "z!cb" }
+        // without a comma nobody knows whether *no era lenta* is *no, it was* or *it wasn't*
+        val loose = LOOSE.containsMatchIn(letters)
         if (amounts) tokens = tokens.filter { it.letter !in "zs!c=btV" }
-        val treatments = treatments(letters, amounts)
-        val corrects = amounts || removed.isNotEmpty()
-        if (corrects && nothingBefore) unclear(Why.Correction)
-        if (!corrects && isTheOthers(treatments)) unclear(Why.SameAmount)
-        if (!corrects || nothingBefore) return Said(treatments, unclearOr(treatments), corrects)
+        corrects = amounts && !nothingBefore
+        var treatments = treatments(letters, amounts)
+        if (more && treatments.any(::isHeld)) {
+            unclear(Why.Twice)
+            treatments = treatments.filterNot(::isHeld)
+        }
+        val about = amounts || removed.isNotEmpty()
+        if (about && nothingBefore) unclear(Why.Correction)
+        if (!about && isTheOthers(treatments)) unclear(Why.SameAmount)
+        if (!about || nothingBefore) return Said(treatments, unclearOr(treatments), about)
         // a correction is taken whole or not at all
         val replaced = if (amounts) replaced(treatments, denied) else emptySet()
-        if (replaced == null || unclear != null) return cantTell()
+        if (replaced == null || unclear != null || (loose && replaced.isNotEmpty())) return cantTell()
+        // *it's not 9* over 9
+        val same = treatments.all { t -> t.time == null && form.any { it.kind == t.kind && it.amount == t.amount } }
+        if (replaced.isEmpty() && removed.isEmpty() && same) return cantTell()
         return Said(treatments, unclearOr(treatments), true, removed + replaced - treatments.map { it.kind }.toSet())
     }
+
+    private fun isHeld(t: SaidTreatment) = form.any { it.kind == t.kind }
 
     private fun cantTell() = Said(emptyList(), unclear ?: Unclear(Why.Correction), true)
 
     private fun unclearOr(treatments: List<SaidTreatment>) = unclear ?: Unclear(Why.Odd).takeIf { treatments.any { it.odd != null } }
 
     private fun treatments(s: String, corrects: Boolean): List<SaidTreatment> {
-        if (s.none { it in "N1qzpY" }) {
+        if (s.none { it in "N1qzZpYda" }) {
             val strange = '?' in s
             val about = if (strange) "?" else "RLICGQ"
             unclear(
@@ -388,7 +415,7 @@ private class SentenceReading(
             if (leaves.isEmpty()) leaves = veto.leaves
         }
         val way = lay(s, corrects)
-        val doubtful = way.sure.filter { it.name in UNNAMED && mayBeAnother(it.at, s, way.gaps) }
+        val doubtful = way.sure.filter { it.name in UNNAMED && !this.corrects && mayBeAnother(it.at, s, way.gaps) }.sortedBy { it.at }
         if (doubtful.isNotEmpty()) unclear(Why.Kind, doubtful.joinToString(" ") { own(it.at..it.at) })
         if (way.gaps.isNotEmpty() || way.sure != way.maybe) {
             val left = (way.gaps + (way.maybe - way.sure).map { it.at }).sorted()
@@ -403,7 +430,7 @@ private class SentenceReading(
                 }
             unclear(why, left.joinToString(" ") { own(it..it) })
         }
-        val entries = (way.sure - doubtful).sortedBy { it.at }
+        val entries = (way.sure - doubtful.toSet()).sortedBy { it.at }
         val times = times(s, entries)
         if (leaves == "all") return emptyList()
         val found = entries.mapNotNull { treatment(it, s, times[it]) }.filter { leaves != "carbs" || it.kind != TreatmentKind.Carbs }
@@ -413,11 +440,12 @@ private class SentenceReading(
         return out
     }
 
-    /** Units without a kind are rapid, but not beside a word nobody knows (*lantis 24 units*), nor with a kind left over. */
+    /** Units without a kind are rapid, but not beside a word that says something else, with a kind left over, or before bed. */
     private fun mayBeAnother(at: Int, s: String, gaps: Set<Int>): Boolean {
-        val next = (at + 1..s.lastIndex).firstOrNull { s[it] !in "Uo," }
-        val last = (at - 1 downTo 0).firstOrNull { s[it] !in "o,=" }
-        return gaps.any { s[it] in "RL" || (s[it] == '?' && (it == next || it == last)) }
+        if (afterRemoving || tokens.any { it.letter == 'W' && it.part.startsWith("bed") }) return true
+        val next = (at + 1..s.lastIndex).firstOrNull { s[it] !in "UoI," }
+        val last = (at - 1 downTo 0).firstOrNull { s[it] !in "oI,=" }
+        return gaps.any { s[it] in "RL" || (s[it] in "?XY" && (it == next || it == last)) }
     }
 
     /** *Quita la rápida*, *borra los 9*, *quita todo*, at the start: the kinds it takes from the form; null = can't tell. */
@@ -555,18 +583,45 @@ private class SentenceReading(
         val value = tokens[e.at].value * if (e.tenfold) 10 else 1
         val kind =
             when (e.name) {
-                "long" -> TreatmentKind.LongInsulin
-                "carbs" -> TreatmentKind.Carbs
-                "before" -> form.singleOrNull()?.kind ?: return null.also { unclear(Why.Correction, own(e.at..e.at)) }
-                else -> TreatmentKind.RapidInsulin
+                "rapid" -> {
+                    TreatmentKind.RapidInsulin
+                }
+
+                "long" -> {
+                    TreatmentKind.LongInsulin
+                }
+
+                "carbs" -> {
+                    TreatmentKind.Carbs
+                }
+
+                "before" -> {
+                    form.singleOrNull()?.kind ?: return null.also { unclear(Why.Correction, own(e.at..e.at)) }
+                }
+
+                else -> {
+                    if (corrects) {
+                        insulinOfForm() ?: return null.also {
+                            unclear(
+                                Why.Correction,
+                                own(e.at..e.at),
+                            )
+                        }
+                    } else {
+                        TreatmentKind.RapidInsulin
+                    }
+                }
             }
         val said = treatment(kind, value, if (e.name == "bare") SentenceRules.oddBareInsulin else most(kind, bareGrams(e.at, s)))
         if (said == null) unclear(Why.Limit, own(e.at..e.at))
-        if (said != null && e.name in UNNAMED && isUsual(usual.long, said.amount) && !isUsual(usual.rapid, said.amount)) {
+        if (said != null && e.name in UNNAMED && !corrects && isUsual(usual.long, said.amount) && !isUsual(usual.rapid, said.amount)) {
             return null.also { unclear(Why.Kind, own(e.at..e.at)) }
         }
         return said?.copy(time = time?.let(::time))
     }
+
+    /** *No, eran 20 unidades*: of the insulin the form has. */
+    private fun insulinOfForm() = form.map { it.kind }.filter(::isInsulin).singleOrNull()
 
     /** *45 gramos*, without a word of what. */
     private fun bareGrams(at: Int, s: String) = s.getOrNull(at + 1) == 'G' && s.getOrNull(at + 2) !in setOf('C', 'o')
@@ -575,7 +630,7 @@ private class SentenceReading(
     private fun most(kind: TreatmentKind, bareGrams: Boolean = false) =
         when (kind) {
             TreatmentKind.RapidInsulin -> SentenceRules.oddRapid
-            TreatmentKind.LongInsulin -> SentenceRules.insulin
+            TreatmentKind.LongInsulin -> SentenceRules.oddLong
             else -> if (bareGrams) SentenceRules.oddBareGrams else SentenceRules.oddCarbs
         }
 
@@ -584,45 +639,39 @@ private class SentenceReading(
         val carbs = kind == TreatmentKind.Carbs
         val amount = if (carbs) floor(value + 0.5) else floor(value * 10 + 0.5) / 10
         if (amount <= 0 || value > if (carbs) SentenceRules.carbs else SentenceRules.insulin) return null
-        return SaidTreatment(kind, amount, odd = odd(kind, amount) ?: OddAmount.Far.takeIf { amount > most })
+        val much = amount > most && !isUsual(usualOf(kind), amount)
+        return SaidTreatment(kind, amount, odd = odd(kind, amount) ?: OddAmount.Far.takeIf { much })
     }
 
     private fun isUsual(known: List<Double>, amount: Double) =
         known.size >= SentenceRules.oddUsualNeeds && known.any { abs(it - amount) <= it * SentenceRules.oddUsualSame }
 
+    private fun usualOf(kind: TreatmentKind) =
+        when (kind) {
+            TreatmentKind.LongInsulin -> usual.long
+            TreatmentKind.Carbs -> usual.carbs
+            else -> usual.rapid
+        }
+
     private fun odd(kind: TreatmentKind, amount: Double): OddAmount? {
-        val long = kind == TreatmentKind.LongInsulin
-        val known =
-            if (long) {
-                usual.long
-            } else if (kind == TreatmentKind.Carbs) {
-                usual.carbs
-            } else {
-                usual.rapid
-            }
-        if (known.size < SentenceRules.oddUsualNeeds) return null
+        val known = usualOf(kind)
         val far =
-            if (long) {
+            if (kind == TreatmentKind.LongInsulin) {
                 known.all { abs(it - amount) > max(SentenceRules.oddUsualLongMore, it * SentenceRules.oddUsualLongShare) }
             } else {
                 val more = if (kind == TreatmentKind.Carbs) SentenceRules.oddUsualCarbsMore else SentenceRules.oddUsualRapidMore
-                amount > max(known.max() * SentenceRules.oddUsualTimes, known.max() + more)
+                known.none { amount <= max(it * SentenceRules.oddUsualTimes, it + more) }
             }
+        if (!far) return null
         val other =
-            if (long) {
+            if (kind == TreatmentKind.LongInsulin) {
                 usual.rapid
-            } else if (kind == TreatmentKind.RapidInsulin) {
+            } else if (isInsulin(kind)) {
                 usual.long
             } else {
                 emptyList()
             }
-        return if (!far) {
-            null
-        } else if (isUsual(other, amount)) {
-            OddAmount.OtherInsulin
-        } else {
-            OddAmount.Far
-        }
+        return if (isUsual(other, amount)) OddAmount.OtherInsulin else OddAmount.Far.takeIf { known.size >= SentenceRules.oddUsualNeeds }
     }
 
     private fun time(t: Token): SaidTime? {
@@ -633,6 +682,7 @@ private class SentenceReading(
                 .takeIf { it > 0 }
                 ?.let(SaidTime::Ago)
         }
+        if (t.value.isNaN()) return null.also { unclear(Why.Time, own(t.text)) }
         val value = t.value.toInt()
         val half = Math.floorMod(value, HALF_DAY)
         // both halves of the day unless it says which one; the latest that has been
@@ -660,8 +710,9 @@ private class SentenceReading(
 
     /** A token's words as the person wrote them, accents too. */
     private fun own(text: String): String {
-        val written = said.split(Regex("[\\s;:!?¡¿]+|[.,](?!\\d)")).associateBy { plain(it).replace(',', '.') }
-        return text.split(' ').filter { it != "@" && it != "," }.joinToString(" ") { w -> w.removePrefix("#").let { written[it] ?: it } }
+        val written = said.split(BETWEEN).associateBy { plain(it).replace(',', '.').replace(STRANGE, "_") }
+        val words = text.split(' ').filter { it != "@" && it != "," }.map { it.removePrefix("#") }
+        return words.joinToString(" ") { written[it] ?: it.replace('-', ' ') }
     }
 
     private companion object {

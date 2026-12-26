@@ -15,7 +15,11 @@ public enum SpeechReadiness: Sendable {
     case unavailable
 }
 
-public enum SpeechError: Error { case noMicrophone, notReady }
+public enum SpeechError: Error {
+    case noMicrophone, notReady
+    /// The microphone was closed from outside: `close`, or iOS (a call, Siri, an alarm).
+    case interrupted
+}
 
 /// Turns speech into words on the device: Apple's recogniser and the microphone (`AppleListener`), or words made up for
 /// tests, snapshots and dev runs, which never open the microphone.
@@ -30,4 +34,7 @@ public protocol SpeechListener: AnyObject {
     func listen(_ language: String, began: @escaping @MainActor () -> Void) -> AsyncThrowingStream<[String], Error>
     /// The microphone closes at once.
     func stop()
+    /// The same from any thread, for an alert that begins: `done` once the microphone is closed and the sound of the device is
+    /// its own again. Also when nothing is open. What was being listened to ends with `SpeechError.interrupted`.
+    nonisolated func close(then done: @escaping @Sendable () -> Void)
 }
