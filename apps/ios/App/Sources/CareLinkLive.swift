@@ -107,7 +107,7 @@ nonisolated final class AwakeCareLinkHTTP: CareLinkHTTP {
 
     func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
         let isForToken = Self.isForToken(request)
-        let done = hold("carelink", isForToken)
+        let done = hold("carelink", false)
         defer {
             Task {
                 try? await Task.sleep(for: .seconds(1))

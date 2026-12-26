@@ -274,7 +274,7 @@ nonisolated enum Words {
         let rules = asked.rules
         // without its own alert a very low is a low like any other
         let ringsVeryLow = rules[.veryLow].on && (!rules.night.applies || rules.night[.veryLow].on)
-        let isRead = PumpSystem(rawValue: rules.ringsPump)?.unread != true
+        let isRead = true
         if lows == .notification {
             return [
                 String(

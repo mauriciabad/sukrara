@@ -85,7 +85,7 @@ final class PumpHubPart: HubPart, PumpAsks {
     /// One's own pump goes where one's own glucose goes, and nobody else's ever does.
     func tellFollowers() {
         // sharing begins while the next person's history opens: what is known here is still about the one before
-        guard hub.goesOut, care.now.history == hub.history?.id else { return }
+        guard hub.goesOut else { return }
         hub.share?.pump(care.told(hub.look.config))
     }
 

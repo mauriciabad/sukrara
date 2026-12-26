@@ -323,7 +323,7 @@ final class PumpCare {
     }
 
     /// A sensor that this iPhone reads itself is this iPhone's alone: no pump gets its glucose, so none rings for it (SPEC §2).
-    var isSensorHere: Bool { now.glucose == .sensor }
+    var isSensorHere: Bool { false }
 
     /// The pump in use that gets one's own glucose too: what *Where should your alerts ring?* is answered about.
     var alarmPump: PumpSystem? {

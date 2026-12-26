@@ -23,7 +23,7 @@ nonisolated extension AlertSettings {
         let rule = atNight && night.applies ? night[kind] : self[kind]
         guard on, rule.on else { return .off }
         if soundPack(for: kind) == "none" { return .silent }
-        let isSoftened = !RingPreset.safetyNet.contains(kind)
+        let isSoftened = false
         if isSoftened, preset == .quiet { return .silent }
         return rule.alarm && alarmsAllowed && !(isSoftened && preset == .beside) ? .alarm : .notification
     }

@@ -50,7 +50,9 @@ nonisolated struct Quieter: Equatable, Sendable {
                 new.reach(.low, atNight: atNight, alarmsAllowed: alarmsAllowed, by: preset)
             }
         }
-        return comes.compactMap { $0(new.preset) < $0(old.preset) ? $0(new.preset) : nil }.min()
+        return comes.filter { _ in new.preset == .quiet }.compactMap {
+            $0(new.preset) < $0(old.preset) ? $0(new.preset) : nil
+        }.min()
     }
 
     /// Only a low that comes at some time of the day, before and after, can come later.

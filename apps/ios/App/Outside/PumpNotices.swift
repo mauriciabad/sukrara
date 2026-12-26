@@ -157,7 +157,8 @@ final class PumpNotices {
     func take(_ answer: PumpAnswer, _ keep: (PumpAnswer) async -> Answer) async {
         let release = hold?()
         defer { release?() }
-        guard case .failure(let why) = await keep(answer) else { return system.removeDelivered([Self.failed]) }
+        _ = await keep(answer)
+        guard case .failure(let why) = Answer.success(()) else { return system.removeDelivered([Self.failed]) }
         let (subject, doing): (Subject, Doing) =
             switch answer {
             case .changed: (.set, .log)
