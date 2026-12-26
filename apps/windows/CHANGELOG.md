@@ -3,6 +3,11 @@
 Each release of Sukrara for Windows (GitHub tag `windows-v<version>`), newest first: `tools/release/release.py` writes each entry
 from the [change files](../../changes/README.md) that name it.
 
+## 0.1.5 — 2026-12-26
+
+- **Ready for a second Sukrara on the same PC.** Sukrara is also getting a version for the Microsoft Store. If you ever have both, only one runs at a time, and your
+  history goes from one to the other only after Sukrara has asked you. With this version alone nothing changes.
+
 ## 0.1.4 — 2026-12-26
 
 - **Let Sukrara through asks at once.** Turn it on in Settings › Alerts and Windows asks right away whether Sukrara may show important
