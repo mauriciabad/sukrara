@@ -16,7 +16,7 @@ import java.io.RandomAccessFile
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -43,7 +43,7 @@ class LogicProcess(
 
     val process: Process
     val began: Long
-    private val queue = LinkedBlockingQueue<Got>()
+    private val queue = LinkedBlockingDeque<Got>()
     private val input
         get() = process.outputStream
     private var q = 0
@@ -93,7 +93,12 @@ class LogicProcess(
         what: String,
         s: Long = PATIENCE_S,
         which: (ToWindow) -> Boolean,
-    ): Got = awaitOrNull(s, which) ?: error("no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}")
+    ): Got = awaitOrNull(s, which) ?: error(missing(what, s))
+
+    private fun missing(
+        what: String,
+        s: Long,
+    ) = "no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}"
 
     /** The end of what it wrote down: no value, name or key is in it. */
     fun log() = File(dir, "files/diag").walk().filter { it.isFile }.sortedBy { it.lastModified() }.flatMap { it.readLines() }.toList().takeLast(40)
@@ -115,12 +120,17 @@ class LogicProcess(
     fun awaitOrNull(
         s: Long,
         which: (ToWindow) -> Boolean,
+    ): Got? = next(s) { which(it.m) }
+
+    private fun next(
+        s: Long,
+        which: (Got) -> Boolean,
     ): Got? {
         val end = System.nanoTime() + s * 1_000_000_000
         while (true) {
             val left = end - System.nanoTime()
             val g = (if (left > 0) queue.poll(left, TimeUnit.NANOSECONDS) else null) ?: return null
-            if (which(g.m)) return g
+            if (which(g)) return g
         }
     }
 
@@ -154,14 +164,23 @@ class LogicProcess(
 
     fun ready(s: Long = PATIENCE_S) = await("ready", s) { it == Ready }
 
-    /** A question, and its answer: null = ok, else why not. */
+    /**
+     * A question, and its answer: null = ok, else why not. What comes while it waits stays for the next [await]: a sign-in is answered
+     * once their history is the one here, and their low may have rung by then. A ring from before it stays too: read past, one could be
+     * missed that never came, and one too many wouldn't be seen.
+     */
     fun ask(
         s: Long = PATIENCE_S,
         question: (Int) -> Question,
     ): String? {
         val asked = ++q
+        val stays = ArrayList<Got>()
+        queue.drainTo(stays)
+        stays.removeAll { (it.m as? Ring)?.q == null }
         send(question(asked))
-        return (await("answer", s) { it is Ok && it.q == asked || it is Failed && it.q == asked }.m as? Failed)?.why
+        val answer = next(s) { g -> (g.m is Ok && g.m.q == asked || g.m is Failed && g.m.q == asked).also { if (!it) stays += g } } ?: error(missing("answer", s))
+        stays.asReversed().forEach(queue::addFirst)
+        return (answer.m as? Failed)?.why
     }
 
     /** An entry of carbs by hand, now; its id. */

@@ -502,6 +502,21 @@ class ProcessTest {
             staysQuiet(server)
         }
 
+    /** For the tests themselves: a sign-in is at times answered after their low has rung, and that ring is still there for who waits for it. */
+    @Test fun aQuestionNeverReadsPastARing() =
+        FakeLibreLinkUp().use { server ->
+            server.mgdl = 60
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                val end = System.nanoTime() + 90_000_000_000
+                while (p.got.none { g -> (g.m as? Ring)?.isLow() == true } && System.nanoTime() < end) Thread.sleep(20)
+                assertNull(p.ask { Opened(it) })
+                p.await("the ring from before the question", 1) { it is Ring && it.isLow() }
+                assertNull("and only once", p.awaitOrNull(1) { it is Ring && it.isLow() })
+            }
+        }
+
     /** The PC was said to sleep and never did, or nobody says that it woke: a low rings all the same. */
     @Test fun aSleepThatNeverCame() =
         FakeLibreLinkUp().use { server ->
