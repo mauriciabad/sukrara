@@ -560,6 +560,7 @@ extension PhoneCenter {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
         rules.tick()
         rules.perform(.reshow(side))
-        alarmAnswered(AlertNotificationIDs.notificationID(side.mainKind.group))
+        showAgain(besides: side, by: rules)
+        alarmAnswered(of: side)
     }
 }

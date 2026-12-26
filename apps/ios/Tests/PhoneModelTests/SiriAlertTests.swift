@@ -85,15 +85,41 @@ import Testing
         #expect(world.ios.sounded.count > before)
     }
 
-    /// An old notification of another alert is answered: the one that rings now isn't.
+    /// A high's notification is answered after a low took its place: the low rings on, and is there with its value and its field.
     @Test func anotherAlertsAlarmRingsOn() async {
         let world = await Evening()
         await world.set { $0[.low].alarm = true }
         await world.read(65)
         world.pass(minutes: 1)
+        let next = world.planned("Low")
+        #expect(!next.isEmpty)
         await type("4", at: .high, world)
         #expect(world.ios.ringing.values.map(\.title) == ["Low"])
-        #expect(shown(.high, world) == nil)
+        #expect(shown(.low, world)?.title == "Low")
+        #expect(shown(.low, world)?.sound == nil)
+        #expect(world.planned("Low") == next)
+        // answered itself, it ends
+        await type("nothing yet", at: .low, world)
+        #expect(world.ios.ringing.isEmpty)
+    }
+
+    /// The same for every other answer (*Mute*, *Remind Less*, a tap, swiped away): `PhoneAlerts` ends the alarm with these two.
+    @Test func anAnswerToTheHighEndsNoLowsAlarm() async {
+        let world = await Evening()
+        await world.set { $0[.low].alarm = true }
+        await world.read(65)
+        world.pass(minutes: 1)
+        for side in AlertSide.allCases where side != .low {
+            world.ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)] = nil
+            world.center.showAgain(besides: side, by: world.logic.alerts)
+            world.center.alarmAnswered(of: side)
+            await world.settled()
+            #expect(world.ios.ringing.values.map(\.title) == ["Low"], "\(side)")
+            #expect(shown(.low, world)?.title == "Low", "\(side)")
+        }
+        world.center.alarmAnswered(of: .low)
+        await world.settled()
+        #expect(world.ios.ringing.isEmpty)
     }
 
     /// Saved: that is what quiets it, for as long as the rules say, and then it is back.

@@ -243,7 +243,10 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         }
         guard let side = a.side.flatMap(AlertSide.init(rawValue:)) else { return }
         // whoever answers an alert has heard it (last: the rules first take what iOS rang meanwhile as rung)
-        defer { center?.alarmAnswered(AlertNotificationIDs.notificationID(side.mainKind.group)) }
+        defer {
+            tell { [self] in center?.showAgain(besides: side, by: $0) }
+            center?.alarmAnswered(of: side)
+        }
         if a.isSeen {
             if let firing = a.firing { tell { $0.dismissed(side, firing: firing) } }
             return
