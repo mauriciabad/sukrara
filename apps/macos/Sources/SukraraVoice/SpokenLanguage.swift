@@ -14,8 +14,9 @@ public nonisolated enum SpokenLanguage {
         system.lazy.compactMap { id in languages.first { id == $0 || id.hasPrefix($0 + "-") } }.first ?? "en"
     }
 
-    /// "Español", "Català", "English": each in its own language.
-    public static func name(_ language: String) -> String {
+    /// "Español", "Català", "English": each in its own language, for a menu; or in a sentence of `locale` ("catalán").
+    public static func name(_ language: String, in locale: Locale? = nil) -> String {
+        if let locale { return locale.localizedString(forLanguageCode: language) ?? language }
         let name = Locale(identifier: language).localizedString(forLanguageCode: language) ?? language
         return name.prefix(1).uppercased() + name.dropFirst()
     }

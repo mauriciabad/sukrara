@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
-import SukraraCore
 import SukraraTesting
 import Testing
 
 @testable import SukraraApp
+@testable import SukraraCore
 
 /// What the form says of a sentence that isn't clear: contracts/assistants/sentences/texts.json, in both languages.
 @Suite struct SaidTextTests {

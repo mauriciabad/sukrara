@@ -72,11 +72,18 @@ import Testing
         #expect(form.unclear != nil)
     }
 
+    /// The form has one time: what was said with another one stays out, and one that isn't clear changes nothing.
     @Test func oneTimeInTheForm() {
-        let form = say("Me he puesto 6 de rápida hace 20 minutos y 18 de lenta hace 10 minutos")
+        let form = say("Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos")
         #expect(form.fields == .init(rapid: "6"))
         #expect(form.when.pick == .ago(20))
-        #expect(form.otherTime.map(\.kind) == [.long])
+        #expect(form.otherTime.map(\.kind) == [.carbs])
+        let two = say(
+            "Me he puesto 6 de rápida hace 20 minutos y 18 de lenta hace 10 minutos", to: SaidForm(when: .init(.ago(5)))
+        )
+        #expect(two.fields == .init(rapid: "6", long: "18"))
+        #expect(two.when.pick == .ago(5))
+        #expect(two.unclear?.why == .time)
     }
 
     @Test func marksAnOddAmount() {

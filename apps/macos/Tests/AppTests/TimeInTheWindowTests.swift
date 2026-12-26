@@ -522,6 +522,7 @@ import Testing
         voice.start(SaidForm())
         #expect(try await host.becomes { voice.form?.fields.rapid == "4" })
         #expect(got.saved.isEmpty)
+        #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "4" } })
         try await Task.sleep(for: .milliseconds(400))
         // Return on the 4: the last words make it 40, which nobody has seen
         try await host.key("\r", 36)

@@ -61,10 +61,12 @@ public struct SaidForm: Equatable, Sendable {
         // *no, 18 de lenta* after 18 of rapid was heard: the wrong one goes, or both would be saved
         for kind in said.removes { form.set(kind, "") }
         guard let first = said.treatments.first else { return form }
+        // when it was isn't clear: the form keeps its own time, and the sentence asks to look at it
+        let unclear = said.unclear?.why == .time
         // no time said: it is the form's, unless another one of the sentence has its own
-        let timed = said.treatments.contains { $0.time != nil }
+        let timed = !unclear && said.treatments.contains { $0.time != nil }
         for treatment in said.treatments {
-            guard treatment.time == first.time else {
+            guard unclear || treatment.time == first.time else {
                 form.otherTime.append(treatment)
                 continue
             }
