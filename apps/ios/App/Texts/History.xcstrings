@@ -56,7 +56,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ activadas de nuevo"
+            "value" : "%@ reactivadas"
           }
         }
       }
@@ -290,7 +290,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todas las alertas activadas de nuevo"
+            "value" : "Todas las alertas reactivadas"
           }
         }
       }
@@ -690,7 +690,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glucosa, insulina, carbohidratos, notas y el historial de una bomba, hasta el primer día de la cuenta. Años enteros tardan unos minutos: deja Sukrara abierta. Ves lo nuevo antes de que se añada nada."
+            "value" : "Glucosa, insulina, hidratos, notas y el historial de una bomba, hasta el primer día de la cuenta. Años enteros tardan unos minutos: deja Sukrara abierta. Ves lo nuevo antes de que se añada nada."
           }
         }
       }
@@ -750,7 +750,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recordatorios del set de infusión"
+            "value" : "Recordatorios del equipo de infusión"
           }
         }
       }
@@ -840,7 +840,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fin del silencio: todas las alertas activas de nuevo"
+            "value" : "Fin del silencio: todas las alertas vuelven a sonar"
           }
         }
       }
@@ -1372,7 +1372,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Igual que antes"
+            "value" : "Lo que queda igual"
           }
         }
       }
@@ -1422,7 +1422,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los números de la bomba, del set y de la insulina al lado: aún no están en la app de iPhone."
+            "value" : "Los números de la bomba, del equipo y de la insulina al lado: aún no están en la app de iPhone."
           }
         }
       }
@@ -1592,7 +1592,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que tu bomba envió a Tandem Source: las lecturas del sensor, tus bolos y carbohidratos, la basal, los bolos automáticos, Sueño y Ejercicio, los cambios de cartucho y de equipo, y las alarmas."
+            "value" : "Lo que tu bomba envió a Tandem Source: las lecturas del sensor, tus bolos e hidratos, la basal, los bolos automáticos, Sueño y Ejercicio, los cambios de cartucho y de equipo, y las alarmas."
           }
         }
       }
