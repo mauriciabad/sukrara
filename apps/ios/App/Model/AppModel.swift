@@ -67,6 +67,8 @@ final class AppModel {
     private(set) var link = LinkFacts()
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
+    /// Which pump is used, whose it is, and why it doesn't show.
+    private(set) var pumpUse = PumpFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
     /// Who follows you; nil = this version can't share.
@@ -152,6 +154,7 @@ final class AppModel {
         case .olderReadings: graph.olderChanged()
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
+        case .pumpUse(let it): pumpUse = it
         case .treatments(let it):
             treatments = it.entries.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
             locks = it.locks
@@ -419,6 +422,8 @@ final class AppModel {
         problem(.choose, await logic.accounts.read(person, from: kind))
     }
     func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
+    /// Which pump, whose, and Medtrum's account.
+    var pumps: any Pumps { logic.pumps }
     func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
     func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }

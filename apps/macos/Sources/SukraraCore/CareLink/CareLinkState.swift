@@ -46,6 +46,9 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     /// This Mac's live entries, oldest first.
     public var live: [Treatment] { entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
 
+    /// This Mac's deleted ones, oldest first.
+    public var deleted: [Treatment] { entries.values.filter(\.del).sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
+
     /// The pump's entries, oldest first.
     public var pumpEntries: [CareLinkTreatment] {
         fromPump.values.sorted { ($0.t, $0.kind.rawValue, $0.id) < ($1.t, $1.kind.rawValue, $1.id) }

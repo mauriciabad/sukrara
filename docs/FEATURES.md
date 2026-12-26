@@ -6325,6 +6325,38 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
 longer read* (*Also Kept on This iPhone*) → shown again when that person is read, or *Delete* (asked first, for good). So are
 the readings of this iPhone's own sensor, once another source is read.
 
+## MiniMed CareLink and pumps (iPhone)
+
+`App/Sources/CareLinkLive.swift`, `App/Sources/PumpDesk.swift`, `App/Pumps`; the shared code is the Mac's
+([MiniMed as a source](#minimed-as-a-source-mac-carelink)). Tried against the made-up servers of `tools/` alone, never with a real account.
+
+- **MiniMed CareLink as the source**: *Change Source* › *MiniMed CareLink*, or *MiniMed 780G* in *Choose Pump*. The page asks only where the
+  account is from (*Outside the US* / *United States*) and opens **Medtronic's own page** in the system's sign-in sheet
+  (`ASWebAuthenticationSession`, a session of its own each time): Sukrara never sees the password. It says **CareLink keeps one
+  sign-in per login**: a login that nothing else uses, for somebody else's pump a care partner account. Several people behind it → *Whose
+  glucose?*. The glucose comes about 2 min late, with the pump's boluses and meals in the log (only the pump changes them) and the
+  pump's arrow (*Same as your pump*).
+- **iOS and the session**: each answer brings a new key and the old one used again ends the session, so the app is kept awake from the
+  question until the key is in the Keychain (`AwakeCareLinkHTTP`). Opening the app doesn't ask CareLink more than every 2 min.
+- **Settings › Source › Insulin Pump** (`PumpSection`): the pump in use with its drawing, how old its data is, or *Not shown* and why.
+- **Choose Pump** (`ChoosePumpView`): *No pump*, then by what the pump does to the glucose, as on [Android](#source-whose-glucose-and-where-it-comes-from-both-apps): *It Brings the
+  Glucose Too* (MiniMed 780G; Loop, Trio), *The Glucose Comes Separately* (Medtrum Nano; Omnipod 5 and AAPS greyed, *Only on an Android
+  phone*: iOS lets no app read another one's notifications), *Only the Glucose Arrives* (Tandem, *Pump not listed*). One that brings the
+  glucose is the pump once its account is the source. A pump whose data comes while nobody said which is the answer, once.
+- **Medtrum Nano** (`MedtrumView`): an EasyView follower account (email, password, server), whom it follows, how it does. No boluses:
+  EasyView doesn't say which were automatic.
+- **Whose pump**: an EasyView account can't say whose pump it reads, so its page asks *Is this your pump?* (*Is this Ana's pump?*) and
+  **nothing of it shows, here or in an alert, before the answer**. It holds for the person whose glucose shows: another person or account is
+  asked anew. The rule is `PumpPerson`'s, on every app.
+- **Not here yet**: the pump of this iPhone's own person isn't sent to followers.
+
+**States and exits**: *CareLink's page closed* → back, nothing kept. *Refused, no internet, no answer, not in this country* → an alert, the
+page stays. *Nobody shares yet* → what they do in MiniMed Mobile, *Try Again*. *CareLink ended the sign-in* (another device took the login) →
+*Sign In Again*. *Signed in* → *Sign Out* (asked first; the readings stay). *The glucose came with the pump* and another pump is chosen →
+*Choose Its Source*: nothing changes until that one gives glucose. *Whose pump, not said* → the two answers; *said* → *Change*. *EasyView in
+trouble* → *Sign In Again* or *Try Again*; *Sign Out* (asked first). An EasyView account left behind by another pump keeps its row under
+*Insulin Pump*.
+
 ## Following (iPhone)
 
 Someone else's Sukrara, or your own on another phone (`FollowLive`), over the internet only. Tested with a made-up phone and

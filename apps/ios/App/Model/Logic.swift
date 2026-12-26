@@ -17,6 +17,8 @@ nonisolated enum Fact: Sendable {
     case sensor(SensorInfo?)
     /// The pump as the shared code keeps it; `.none` = no pump.
     case pump(PumpState)
+    /// Which pump is used, whose it is, and why it doesn't show.
+    case pumpUse(PumpFacts)
     case treatments(LogFacts)
     case alerts(AlertFacts)
     case link(LinkFacts)
@@ -102,6 +104,8 @@ protocol Logic: AnyObject {
 
     /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
     var accounts: any Accounts { get }
+    /// Which pump is used, whose it is, and Medtrum's account.
+    var pumps: any Pumps { get }
     /// Your own glucose, for those who follow you.
     var sharing: any Sharing { get }
     /// The history and the settings as files; nil = this logic has none.

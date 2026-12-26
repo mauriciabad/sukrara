@@ -29,6 +29,8 @@
             return ScriptedSharing(who.facts(isYours: isYours, now: .now)) { [weak self] in self?.tell($0) }
         }()
         var sharing: any Sharing { scripted ?? NoSharing() }
+        private lazy var scriptedPumps = ScriptedPumps { [weak self] in self?.tell($0) }
+        var pumps: any Pumps { scriptedPumps }
 
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell
@@ -46,6 +48,11 @@
             tell(.link(facts.link))
             tell(.source(facts.source))
             tell(.accounts(facts.accounts))
+            if let (source, accounts) = scriptedPumps.source {
+                tell(.source(source))
+                tell(.accounts(accounts))
+            }
+            tell(.pumpUse(scriptedPumps.facts))
             tell(.look(facts.look))
             tell(.sensorEnd(facts.sensorEnd))
             if let scripted { tell(.sharing(scripted.facts)) }

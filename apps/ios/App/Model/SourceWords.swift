@@ -64,7 +64,8 @@ nonisolated extension Words {
 
     /// What it means and what helps.
     static func line(_ trouble: AccountTrouble, _ kind: SourceKind?) -> String {
-        switch (trouble, kind) {
+        if kind == .careLink, let line = careLinkLine(trouble) { return line }
+        return switch (trouble, kind) {
         case (.silent(never: true), .libreLinkUp): String(localized: "The Libre app sends it once its sensor runs.")
         case (.silent(never: true), .dexcomShare):
             String(localized: "In the Dexcom app, check that Share is on and has a follower.")
@@ -104,6 +105,7 @@ nonisolated extension Words {
 
     static func text(_ trouble: SignInTrouble, _ kind: SourceKind, now: Date) -> String {
         let name = name(kind)
+        if kind == .careLink, let text = careLinkText(trouble) { return text }
         switch trouble {
         case .refused(let again):
             switch kind {
@@ -136,7 +138,7 @@ nonisolated extension Words {
             return String(localized: "Only addresses with https:// work: the token would travel unprotected.")
         case .notNightscout: return String(localized: "There is no Nightscout at this address.")
         case .notStored: return String(localized: "This iPhone couldn't keep it. Try again.")
-        case .cancelled, .noLogic: return String(localized: "Something went wrong. Try again.")
+        case .otherRegion, .cancelled, .noLogic: return String(localized: "Something went wrong. Try again.")
         }
     }
 

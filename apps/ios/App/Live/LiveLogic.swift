@@ -255,6 +255,7 @@ final class LiveLogic: Logic {
         case .pump(let now):
             pump = now
             tell(.pump(pump))
+        case .pumpUse(let now): tell(.pumpUse(now))
         case .pumpAlarms(let now):
             alerts.setPumpFollowing(state.source.isLinked)
             alerts.pumpAlarms(now)
@@ -513,8 +514,18 @@ final class LiveLogic: Logic {
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
         shareSettings()
         let before = theirLook
+        let isPump = readsPump
         theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirSettings) : nil
-        if theirLook != before { lookChanged() }
+        theirLook?.pumpArrows = isPump
+        let isSame = ownLook.config.pumpArrows == isPump
+        ownLook.config.pumpArrows = isPump
+        if theirLook != before || !isSame { lookChanged() }
+    }
+
+    /// The readings are a pump's, which sends its own arrow: here, or on the followed phone (*Same as your pump*).
+    private var readsPump: Bool {
+        PumpArrows.of(
+            miniMed: state.source.kind == .careLink, wearer: state.source.isLinked ? wearer?.wearerStatus?.src : nil)
     }
 
     private var theirSettings: WearerSettings? {
@@ -884,6 +895,7 @@ final class LiveLogic: Logic {
     // MARK: whose glucose, and from where
 
     var accounts: any Accounts { desk.accounts }
+    var pumps: any Pumps { desk.pumps }
 
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { await told(desk.choose(person, kind)) }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { await told(desk.lookUp(invite: invite)) }

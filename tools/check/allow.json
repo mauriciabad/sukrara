@@ -176,7 +176,7 @@
     {
       "path": "apps/macos/Sources/SukraraShare/LoopbackHTTP.swift",
       "contains": "url.scheme == \"http\"",
-      "reason": "debug builds only (#if DEBUG), a Mac dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE) or an iPhone debug build started with -fakeServers: LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
+      "reason": "debug builds only (#if DEBUG), a Mac dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE) or an iPhone debug build started with -fakeServers: LibreLinkUp's calls go to tools/librelinkup-probe/fake.py, Dexcom Share's to tools/dexcom-share-fake/fake.py, CareLink's to tools/carelink-probe/fake.py and EasyView's to tools/easyview-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
     },
     {
       "path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/LaunchPlan.kt",
@@ -185,6 +185,7 @@
     }
   ],
   "network_ok": [
+    {"path": "apps/macos/Sources/SukraraShare/LoopbackHTTP.swift", "reason": "debug builds only (#if DEBUG): EasyView's two calls go to tools/easyview-fake/fake.py on this computer's loopback (loopbackServer: 127.0.0.1 / localhost, nothing else) for an iPhone debug build started with -fakeServers and the iPhone's tests; the URL's host is replaced before it is opened, and only EasyView's own hosts are taken"},
     {"path": "apps/windows/src/Sukrara/Settings/SignInWindow.cs", "reason": "THE window of a service's own sign-in page (MiniMed's, docs/67 'Medtronic's own page'), in Windows' WebView2: opens the one https address the logic gives when the person presses Sign in to CareLink…; any page that isn't https is stopped (data: only in debug builds, the made-up page), nothing of it is read or kept"},
     {"path": "apps/windows/src/Sukrara.Share/Http.cs", "reason": "THE Windows app's one HTTP client (URLSession's twin) for every source: https with Windows' own certificate check, no redirect followed, no cookie kept; plain http only for a request that says AllowCleartext (HttpTests), which only Juggluco on this network and Nightscout on this PC may; tests use fakes or a loopback server"},
     {

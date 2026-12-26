@@ -38,7 +38,7 @@ let package = Package(
                 "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
-                "Debug/ExampleDesk.swift",
+                "Debug/ExampleDesk.swift", "Debug/ScriptedPumps.swift",
             ],
             // what `canImport` said is compiled in: another flag has it asked again
             swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN")] : [])),
