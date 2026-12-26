@@ -47,6 +47,8 @@ for (const [v, unit, language, want] of U.value) if (language === 'en') is(`${v}
 // the script as the Pebble app starts it: fresh for every request
 const manifest = JSON.parse(text('plugin/package.json')).pebble.plugin, declared = manifest.sources[0].properties;
 is('its category and item', [manifest.sources[0].category, manifest.sources[0].items], ['health', ['glucose']]);
+// the kinds SDK 4.44's build takes (sdk_helpers.py PLUGIN_PERMISSION_KINDS): the guide has a fourth, 'dangerous', and the build stops at it
+is('the SDK takes its permission', manifest.definesPermissions.filter((p) => !['exfiltrating', 'read', 'write'].includes(p.kind)), []);
 is('a face has to ask', manifest.sources[0].callerPermissions, manifest.definesPermissions.map((p) => p.name));
 const SHAPE = {
   shortText: (x) => typeof x.text === 'string' && [...x.text].length <= 14, longText: (x) => typeof x.text === 'string',

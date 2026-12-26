@@ -27,7 +27,7 @@
         {
           "name": "ReadGlucose",
           "label": "Read your glucose",
-          "kind": "dangerous"
+          "kind": "read"
         }
       ],
       "sources": [

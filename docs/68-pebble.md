@@ -189,7 +189,12 @@ Points 2 to 4 are read in the source; how often it really buzzes has to be seen 
   (`112 14:35`), and its page says plainly that other faces may keep an old value.
 - **Names**: three glucose plugins exist and disagree, `health/glucose` (two) and `glucose/reading` (one). **Take `health/glucose`**, which four
   faces read by name: the number in mg/dL with its `unit`, the text in the person's unit. The bench used the other name; one word to change.
-- **Our own permission** guards it, of the kind `dangerous`: the Pebble app then asks the person for every face. With the kind `read`, one that can't go online would read it unasked **C**.
+- **Our own permission** guards it, of the kind `read` **C**: the Pebble app asks the person about a face that can send data off the phone, when it is installed or first reads. One that can't shows the glucose unasked,
+  which stays on the phone and the watch; the plugin's page says so. In the Pebble app's settings a person can have every app ask, or none. The other kinds:
+  - `dangerous`, asked about always, whatever those settings: **what we would like**. The guide and the phone app (since 1.16.0.4) have it, but SDK 4.44's build stops at it. Written into the finished file it would work on the phone; whether
+    the store takes such a file isn't known, so not done. To be changed the day the SDK takes it.
+  - `write`: asked about for every face, but it says of ours that it changes the person's data, which is false.
+  - `exfiltrating`: the same, and every face that holds it then counts as one that sends data away, so it is asked about all it reads.
 - **Link**: a local server of its own in Sukrara, so it needs the Pebble app's network permission. Pebble plans PebbleKit for plugins; it
   would then use the same link as our app.
 
