@@ -49,7 +49,7 @@ and an **answer inside Sukrara's own notification**, typed or dictated, on Wear 
   [European Commission](https://digital-markets-act.ec.europa.eu/businesses-portal/interoperability/alphabet-specification-proceedings-interoperability-ai-services_en)).
   ChatGPT or Claude could then ask Sukrara on the phone, if they build it. It doesn't make Gemini admit us.
 - **Gemini**: "currently limited to selected production-ready apps in supported categories"
-  (**C**, [Android, November](https://developer.android.com/blog/posts/android-intelligence-system-in-app-agents-ads)). Health isn't among the published ones, though the same page recommends this way for
+  (**C**, [Android, November](https://developer.android.com/blog/posts/android-intelligence-system-in-app-agents-ads)). Health isn't among the published ones, but the application form has *Healthcare*, and the page recommends this way for
   "end-to-end encryption or sensitive local device data".
 - **Siri AI**: in the EU on the Mac and Vision Pro only, no date for the iPhone (**C**,
   [Apple, December](https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/)).
@@ -126,7 +126,7 @@ From what people report and what went wrong elsewhere ([evidence](evidence/69-as
 
 1. **Asking and logging are two switches**, off until turned on. Each says who hears it.
 2. **The answer says the range and the age**, and whose glucose it is when it isn't your own. Once Sukrara itself shows no value, an assistant gets an error *without a number*: models misreported unusable data 45 % of the time when the tool said *ok*, 0 % when it said *error* (**C**, [study](https://arxiv.org/abs/2609.14758)).
-3. **Never a dose, a ratio or "take insulin".** The spoken sentence says *Ponte insulina* when high: assistants get it without that part. EU guidance counts software that recommends insulin doses as a medical device (**C**, MDCG 2019-11).
+3. **No dose, no ratio, no "take insulin", as Sukrara is today.** The owner may want dose advice one day; it would come with its own decision, for what follows here. The spoken sentence says *Ponte insulina* when high: assistants get it without that part. EU guidance counts software that recommends insulin doses as a medical device (**C**, MDCG 2019-11).
 4. **Save each thing as it is said**, then say back whose it is, the kind, the amount and what goes quiet: *"Guardado: 9 de rápida. Altas en silencio hasta las 15:32"*.
 5. **When it quiets alerts is the person's choice** (Q2).
 6. **Ask only when it doesn't fit this person**: far over their usual, or the amount of their other insulin. Unanswered, it stays in the list as *to check*, quiets nothing and goes nowhere else until someone keeps, changes or deletes it. That is a new state, to be designed.
@@ -163,7 +163,7 @@ By the owner, 2026-12-26. The work and its state: #200.
 | **Q2** | When does a spoken treatment quiet alerts? | **An option. By default as any other treatment: at once.** (Recommended was: only what began with a press on one's own phone or watch.) It is needed from the first assistant that logs without a press on *Save*, and needs an alert scenario. The other choice: only once the person has tapped the notice |
 | **Q3** | An outside language model for free wording? | Yes: an option, off, on the person's own account, after a prototype |
 | **Q4** | Anything of ours on the internet? | **Open, to be researched further**: a proxy that takes encrypted requests, passes them on over Nostr and brings the answer back; or services that already offer Nostr over plain web requests; with a way to host it oneself, or decentralised |
-| **Q5** | Apply for Google's preview? | Yes |
+| **Q5** | Apply for Google's preview? | Yes. **Applied 2026-12-26**, as *Healthcare*, for the Gemini app through Android MCP. It is a waiting list: Google writes only to those it selects, and to everybody when the door opens |
 | **Q6** | Alerts on a home speaker? | Not ready-made, it would annoy. **What people need to automate it themselves**, as an option |
 
 ## In Sukrara

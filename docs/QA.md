@@ -224,7 +224,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       with its arrow, never *138 …*; a decimal that can't fit a third drops a ring instead.
 - [ ] Settings › Alerts › *Separate alert notifications* (its icon a bell with a plus): on →
       a separate alert beside the glucose notification (ids 1000+), which carries no alert; its summary suggests it with
-      a watch app installed. Real watch (when one is paired): the separate alert buzzes the watch.
+      a watch app installed (Pebble: Q8b). Real watch (when one is paired): the separate alert buzzes the watch.
 
 ## Q5b Root status bar in a full row
 
@@ -485,6 +485,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`mSoundNotificationKey` = an alert's id, 1001 or up; never *Sensor ready*'s). In
       the shade *High glucose* never inside a bundle with *Sensor ready*; a real alert (`SYNTHETIC --ei cycle 135`) is
       removed with its group's summary once the curve is back in range (`--ei cycle 0`).
+- [ ] Two alerts in one moment (#427; emulator, the phone locked, its screen off): *No data* up (`SYNTHETIC --ei level 110 --ez frozen true`,
+      then the clock 40 min on), then `SYNTHETIC --ei level 45`: the page opens, and `dumpsys notification` lists 1001 beside the summary
+      1000 for the ring's 10 s. The same with *Separate alert notifications* on: 1001 stays up. Back in range (`--ei level 110`): neither
+      1000 nor any alert is left. `logcat -b events -s notification_cancel` never gives an alert the reason 12 (its group's summary was removed).
 - [ ] What stays on screen (#195, emulator, `SYNTHETIC --ei cycle 135`, a slow low): the alert's value follows the
       card without sound with every change of the value (`dumpsys notification --noredact`: the level alert's
       `android.text` matches the glucose notification's value, no new `mSoundNotificationKey`); stop the readings (`SYNTHETIC
@@ -628,6 +632,23 @@ a tap on it opens its dialog.
       values('minimed',946684800,'suspended','low')"`: opens at once, memory stays low.
 - [ ] `adb shell am crash app.mauri.sukrara`: monitoring is back by itself within a minute; `files/crash/crash-*.txt`
       (device-protected) has the crash.
+
+## Q8b Alerts on a Pebble
+
+A Pebble paired with Pebble's own app or Gravel, that app with *notification access* and its default settings; no Wear OS or Samsung watch app on
+the phone. A follower or synthetic data, never a made-up low on a phone somebody relies on.
+
+- [ ] Settings › Alerts: *Separate alert notifications* says "A watch app is on this phone: turn this on so your watch gets the alerts"; turned on, a
+      test alert reaches the watch.
+- [ ] A low of 20 minutes that moves (*Low* repeats every 5 min): the watch buzzes once for each ring of the phone and has one *Low* only; in
+      between, the phone's notification follows the glucose and the watch doesn't buzz. Count both. The same on a flat low.
+- [ ] On the watch: *Mute 30 min*, *Mute 1 h* and *Remind less*, none of which offers "Ok, Yes, No". *Mute 30 min*: the watch says "Muted", the alert
+      leaves it without another buzz, and *Lows muted* with **Unmute** is on the phone. *Dismiss*: gone on the phone too, back at the next ring.
+- [ ] Back in range, muted on the phone, swiped away on the phone: each takes it off the watch.
+- [ ] Out of reach over a ring, then back: the next ring arrives.
+- [ ] The same with Gadgetbridge (any watch), the phone's screen off (with it on Gadgetbridge sends nothing, unless told to): one buzz for each ring.
+- [ ] Two alerts on one reading (*Low* and *Falling fast*), a few times: both are up on the phone and on the watch.
+- [ ] A Wear OS watch, when one is paired: does an alert posted again with `FLAG_LOCAL_ONLY` stay on it? (docs/36 §15.3)
 
 ## Q9 Translations
 
