@@ -35,14 +35,17 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           B="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir -p "$ANDROID_AVD_HOME"
           yes | "$B/sdkmanager" --install emulator platform-tools "$IMAGE" > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
           echo no | "$B/avdmanager" create avd -n ring -k "$IMAGE" --device pixel_6 > /dev/null
           nohup "$ANDROID_HOME/emulator/emulator" -avd ring -port 5560 -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
           for i in $(seq 1 100); do
             [ "$("$ANDROID_HOME/platform-tools/adb" -s emulator-5560 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            pgrep -f qemu-system > /dev/null || [ "$i" -lt 5 ] || { tail -20 emulator.log; exit 1; }
             sleep 3
           done
+          uptime
           "$ANDROID_HOME/platform-tools/adb" -s emulator-5560 shell getprop ro.build.fingerprint
       - name: Measure
         run: python3 .github/voice-emulator/measure.py "$RUNNER_TEMP"/apk/*.apk
