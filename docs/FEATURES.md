@@ -555,7 +555,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   app), and the form fills in: each amount in its field, which is tinted for a moment, and the time if one was said. What wasn't said stays, the
   note too. A sentence it doesn't know fills in nothing, and the form says what can be said.
 - **Nothing said is ever saved by itself**, *guárdalo* included: *Save* is a press, on amounts in sight. For 0.5 s after the form fills in it only ticks,
-  for a finger already on its way, and again when a form with a spoken amount comes back into sight (after a pump user's *Set*). While it
+  for a finger already on its way, and again when a form with a spoken amount comes back into sight (after a pump user's *Set*). An amount
+  that was said and stands below the fold (a small phone, large text) is scrolled into sight by the first press; the next one saves. While it
   listens *Save* is greyed (*Stop the microphone first*): what is being said would be lost and look logged.
 - **Where**: in the form that adds a treatment, in the app and outside it (a pump user's *Treatment* side); not on *Set*, not while editing. It
   stands at the end of the note's line, outside every field and in a colour of its own (a microphone inside a field says that only that field

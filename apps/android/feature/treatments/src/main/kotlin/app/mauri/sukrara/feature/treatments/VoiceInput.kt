@@ -161,7 +161,31 @@ class VoiceInput(
      * saved, or the second of two quick taps on the other side's *Save* would save it.
      */
     fun shown() {
-        if (filledAt != null && form().said().isNotEmpty()) filledAt = now()
+        if (filledAt == null || form().said().isEmpty()) return
+        filledAt = now()
+        seen.clear()
+    }
+
+    /** The kinds that were said, those whose field is in sight, and those that were since they were filled in. */
+    private val spoken = mutableSetOf<TreatmentKind>()
+    private val inSight = mutableSetOf<TreatmentKind>()
+    private val seen = mutableSetOf<TreatmentKind>()
+
+    /** The field of [kind] came into sight, or left it (scrolled away: a small phone, large text). */
+    fun sees(
+        kind: TreatmentKind,
+        visible: Boolean,
+    ) {
+        if (visible) inSight += kind else inSight -= kind
+        if (visible) seen += kind
+    }
+
+    /** A spoken amount that was never in sight: *Save* brings it there instead, and it has to be seen before the next press. */
+    fun hidden(): TreatmentKind? {
+        val kind = form().said().map { it.kind }.firstOrNull { it in spoken && it !in seen && it !in inSight } ?: return null
+        seen += kind
+        filledAt = now()
+        return kind
     }
 
     /** What was said is in the form since less than [SEEN_MS]: nobody has seen it yet, so *Save* does nothing. */
@@ -385,7 +409,11 @@ class VoiceInput(
                 result = read
                 form().take(read.said, app)
                 filledIn = form().said()
-                if (read.changed) filledAt = now()
+                if (read.changed) {
+                    filledAt = now()
+                    spoken += read.put
+                    seen.clear()
+                }
                 stopped(filled = read.changed)
             }
 

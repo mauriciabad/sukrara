@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -264,6 +267,8 @@ internal fun Modifier.justFilled(
     form: TreatmentFormState,
     voice: VoiceInput?,
     kind: TreatmentKind,
+    /** Brings the field into sight ([VoiceInput.hidden]). */
+    bring: BringIntoViewRequester,
 ): Modifier {
     val reduced = LocalReducedMotion.current
     val result = voice?.result
@@ -280,7 +285,7 @@ internal fun Modifier.justFilled(
     }
     val color = MaterialTheme.colorScheme.primary
     val shape = OutlinedTextFieldDefaults.roundedShape
-    return drawWithContent {
+    return bringIntoViewRequester(bring).onVisibilityChanged(minFractionVisible = 0.6f) { voice?.sees(kind, it) }.drawWithContent {
         drawContent()
         if (tint.value > 0f) drawOutline(shape.createOutline(size, layoutDirection, this), color, alpha = tint.value)
     }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
@@ -112,6 +114,7 @@ import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.TreatmentKindLabel
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -536,12 +539,17 @@ fun TreatmentDialogContent(
     // what needs the fields' room while the time is open
     val covered = options || (open && (active.time.calendar || active.time.typing))
     // what is being said isn't in the form yet: saved now, it would be lost and look logged
+    val bringing = rememberCoroutineScope()
+    val bring = remember { TreatmentKind.entries.associateWith { BringIntoViewRequester() } }
     val greyed = greyedUnless(speaks?.listening != true, stringResource(R.string.voice_save_waits)) ?: active.greyed(clock, zone)
     val save = {
         val at = now()
         val list = active.entries?.map { e -> if (e.kind in active.own) e.copy(at = active.at(e.kind, at, zone)) else e }
-        if (speaks?.unseen() == true) {
+        val hidden = if (greyed == null && speaks?.unseen() == false) speaks.hidden() else null
+        if (speaks?.unseen() == true || hidden != null) {
+            // never saved unseen: the amount that was said comes into sight, and the next press saves
             haptics.tick()
+            hidden?.let { bringing.launch { bring.getValue(it).bringIntoView() } }
         } else if (greyed != null || list.isNullOrEmpty() || !active.canSave(at, zone)) {
             haptics.reject()
         } else {
@@ -694,7 +702,7 @@ fun TreatmentDialogContent(
                         SetFields(form, setRow, zone, clock, choosing, choose, cursor, save)
                     } else {
                         DraftRow(draft, zone)
-                        AmountFields(form, speaks, zone, clock, cursor)
+                        AmountFields(form, speaks, zone, clock, bring, cursor)
                         Spacer(Modifier.height(GAP))
                         VoiceRow(speaks, quietFields { speaks?.tap() }) {
                             NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
@@ -773,6 +781,7 @@ private fun AmountFields(
     voice: VoiceInput?,
     zone: ZoneId,
     now: Instant,
+    bring: Map<TreatmentKind, BringIntoViewRequester>,
     cursor: (DialogField) -> Modifier,
 ) {
     val editing = form.editing
@@ -791,7 +800,7 @@ private fun AmountFields(
             TreatmentAmountField(
                 form.rapidText,
                 "rapid",
-                m.then(cursor(DialogField.Rapid)).justFilled(form, voice, TreatmentKind.RapidInsulin).testTag("treatment-rapid"),
+                m.then(cursor(DialogField.Rapid)).justFilled(form, voice, TreatmentKind.RapidInsulin, bring.getValue(TreatmentKind.RapidInsulin)).testTag("treatment-rapid"),
                 name = rapid,
             )
         }
@@ -799,7 +808,7 @@ private fun AmountFields(
             TreatmentAmountField(
                 form.longText,
                 "long",
-                m.then(cursor(DialogField.Long)).justFilled(form, voice, TreatmentKind.LongInsulin).testTag("treatment-long"),
+                m.then(cursor(DialogField.Long)).justFilled(form, voice, TreatmentKind.LongInsulin, bring.getValue(TreatmentKind.LongInsulin)).testTag("treatment-long"),
                 name = long,
             )
         }
@@ -807,7 +816,7 @@ private fun AmountFields(
             TreatmentAmountField(
                 form.carbsText,
                 "carbs",
-                m.then(cursor(DialogField.Carbs)).justFilled(form, voice, TreatmentKind.Carbs).testTag("treatment-carbs"),
+                m.then(cursor(DialogField.Carbs)).justFilled(form, voice, TreatmentKind.Carbs, bring.getValue(TreatmentKind.Carbs)).testTag("treatment-carbs"),
                 name = carbs,
             )
         }

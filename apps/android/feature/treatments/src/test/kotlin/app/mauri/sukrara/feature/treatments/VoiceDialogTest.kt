@@ -7,6 +7,7 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -35,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
@@ -112,6 +114,29 @@ class VoiceDialogTest {
             compose.waitForIdle()
             assertEquals(listOf(TreatmentKind.LongInsulin to 18.0, TreatmentKind.RapidInsulin to 6.0), log().sortedBy { it.first.name })
         }
+
+    /** The smallest phone at the largest text: the carbs stand below the fold, so the first press shows them and the next one saves. */
+    @Test
+    @Config(sdk = [36], qualifiers = "es-rES-w360dp-h640dp-xhdpi")
+    fun anAmountBelowTheFoldIsShownBeforeItIsSaved() {
+        RuntimeEnvironment.setFontScale(2f)
+        open {
+            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            aMomentLater()
+            compose.onNodeWithTag("treatment-carbs").assertIsNotDisplayed()
+            save()
+            compose.waitForIdle()
+            assertEquals(emptyList<Any>(), log())
+            compose.onNodeWithTag("treatment-carbs").assertIsDisplayed()
+            save()
+            compose.waitForIdle()
+            assertEquals("not before it can be seen", emptyList<Any>(), log())
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            assertEquals(2, log().size)
+        }
+    }
 
     /** Whatever is said, understood or not, an order to save included. */
     @Test fun noSentenceSavesByItself() {
