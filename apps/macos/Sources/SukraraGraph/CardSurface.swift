@@ -159,6 +159,8 @@ extension CardSurface {
             rc.sensorTime = false
             st = rc.cardStyle(graph: g)
             st.maxSlots = 0
+            // an alert's look writes the value and its time itself, over the graph
+            if self == .watchAlert { st.value = false }
         }
         if let n = overrides.slots { st.maxSlots = Swift.max(0, Swift.min(Slots.maxCount, n)) }
         st.sensor = sensor

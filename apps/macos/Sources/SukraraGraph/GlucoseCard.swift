@@ -577,12 +577,19 @@ public enum GlucoseCard {
             box.width - (Ink.width(s, Ink.font(size, .bold, rounded: true)) + size * arrowFactor * 1.2)
         }
         let rowFits = rowSize >= Self.minRowNumber * 1.18 * d
+        // the words' width beside the arrow, with the gap before them
+        let saysRoom = wordsNeed + full * 0.06
+        let shrinksForWords =
+            rec.style.pillSays && look != nil && range == nil && besideRoom(full) < saysRoom
+            && besideRoom(full * Self.pillKeep) >= saysRoom
         enum PillMode { case none, row, beside, besideSmaller }
         let mode: PillMode
         if !pill {
             mode = .none
         } else if rowFits && rowSize >= full * 0.999 {
             mode = .row  // the number as without the pill: under it
+        } else if shrinksForWords {
+            mode = .besideSmaller
         } else if besideRoom(full) >= wordsNeed {
             mode = .beside  // the number as without the pill: beside it, with words
         } else if rowFits && rowSize >= full * Self.pillKeep * 0.999 {
@@ -603,7 +610,8 @@ public enum GlucoseCard {
         case .besideSmaller:
             // as large as leaves the pill its room (text widths scale with the size)
             let perSize = Ink.width(s, Ink.font(full, .bold, rounded: true)) / full + arrowFactor * 1.2
-            numSize = min(max((box.width - besideNeed) / perSize, full * Self.pillKeep), full)
+            numSize = min(
+                max((box.width - (shrinksForWords ? saysRoom : besideNeed)) / perSize, full * Self.pillKeep), full)
         default: numSize = full
         }
         let num = Ink.font(numSize, .bold, rounded: true)
@@ -1294,7 +1302,7 @@ extension GlucoseCard {
         {
             let pill = r?.layout.first("value.status")?.box ?? .zero
             if pill.isEmpty || pill.width < StatusBadge.width(said, h: pill.height, short: true) - 0.5 {
-                style.maxSlots = 0
+                (style.maxSlots, style.pillSays) = (0, true)
                 let alone = laid(style)
                 if (alone?.layout.first("value.status")?.box?.width ?? 0) > pill.width + 1 { r = alone }
             }

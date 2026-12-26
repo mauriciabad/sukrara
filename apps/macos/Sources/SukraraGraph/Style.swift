@@ -422,6 +422,9 @@ struct CardStyle {
     /// The place around the card already says the value's range in words (a title that names the level alert): no
     /// range word under the value (#26 is met there), the status pill stays.
     var rangeSaid = false
+    /// What to do now is said in words even where the number gives a little of its size for them (never under `GlucoseCard.pillKeep`):
+    /// the watch's small first page.
+    var pillSays = false
     /// How the trend arrow is drawn (`GraphConfig.arrows`).
     var arrows: ArrowStyle = .turning
     /// The language the card's words are drawn in (the pill, the slots' periods, the value's place); the chart's are

@@ -137,7 +137,7 @@ import Testing
         #expect(words(0.8, .stepped) == "High, steady" && words(0.8, .stacked) == "High, steady")
     }
 
-    /// At a low the smallest watch says what to do, or how long it is muted, in words; the metric gives way there, and only there.
+    /// At a low the smallest watch says what to do in words, and shows a mute; the metric gives way there.
     @Test(arguments: [
         CGSize(width: 160, height: 106), CGSize(width: 163, height: 112), CGSize(width: 160, height: 150),
     ])
@@ -152,8 +152,9 @@ import Testing
                         surface: .watchApp, size: size, config: GraphConfig(), data: data, unit: .mgdl, dark: true,
                         words: words
                     ).pill)
-                #expect(
-                    pill.width >= StatusBadge.width(look, h: pill.height, short: true) - 0.5, "\(look.text) \(size)")
+                // a mute has its bell at least: beside it stands *Low*
+                let least = look.tonal ? pill.height : StatusBadge.width(look, h: pill.height, short: true)
+                #expect(pill.width >= least - 0.5, "\(look.text) \(size)")
                 #expect(pill.maxX <= size.width)
             }
         }

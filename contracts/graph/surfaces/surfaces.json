@@ -681,6 +681,7 @@
         "kind": "card",
         "entry": "Apple Watch: an alert's look (AlertLook): FacePicture's graph under the value, with the app's larger words",
         "parts": ["graph"],
+        "no_value": "the look writes the value, its arrow and its time itself, as text over the graph (FaceText, from GlucoseCard.face)",
         "size": "three hours over the card's width, 80 high",
         "sizes": [[160, 80], [185, 80]],
         "files": ["apps/ios/Watch/AlertLook.swift"]

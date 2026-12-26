@@ -476,9 +476,12 @@ enum DefaultAlertRules {
             "\(Int((w / d).rounded()))x\(Int((h / d).rounded()))"
         }
         func b(_ x: Bool?) -> String { x.map { "\($0)" } ?? "-" }
+        // an alert's look on the watch has the value and its time beside this graph, as text (surfaces.json `no_value`)
         let face =
-            st.map { "\($0.value || ($0.graph != nil && chart == nil && r.layouts.contains { $0.part == .all }))" }
-            ?? "\(!r.faces.isEmpty)"
+            r.surface == .watchAlert
+            ? "beside"
+            : st.map { "\($0.value || ($0.graph != nil && chart == nil && r.layouts.contains { $0.part == .all }))" }
+                ?? "\(!r.faces.isEmpty)"
         return [
             "scene": r.scene, "settings": r.settings, "unit": r.unit.rawValue, "face": face,
             // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
