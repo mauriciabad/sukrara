@@ -43,6 +43,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
 - `SukraraVoice/AppleListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
+- `SukraraVoice/Microphone.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraVoice/SpeechListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraVoice/SpokenLanguage.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraVoice/SyntheticListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
