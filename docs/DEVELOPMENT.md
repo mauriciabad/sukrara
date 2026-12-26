@@ -289,19 +289,25 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   After an install over a Sukrara with a Live Activity iOS starts it by itself, without them, to tell it that the activity ended;
   `simctl launch` then only brings that one to the front: the real app without a source, so no Live Activity, and widgets that say
   *Open Sukrara*. Use `simctl launch --terminate-running-process`.
-- **Android's Kotlin on the iPhone** (sharing your own glucose): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
+- **LibreView in a debug build or on a simulator** is only ever a made-up one on this Mac (`LibreViewPlace`): `python3 tools/librelinkup-probe/fake.py`,
+  then `SIMCTL_CHILD_LIBREVIEW_URL=http://127.0.0.1:8766 xcrun simctl launch …`; any password but `wrong` signs in, and `/_fake` shows what
+  went up and how often. Without that address the page is greyed. Its states without a server: `-page libreView -libreview <state>`
+  (`LibreViewScene`).
+- **Android's Kotlin on the iPhone** (sharing your own glucose, sending it to LibreView): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
   JDK 21 (`brew install openjdk@21`; Android Studio's own is found too). **Without one a Debug build goes on without sharing** (a warning,
   the row in Settings greyed) **and a Release build stops**, saying what to install. The first build takes 4 minutes (it fetches Kotlin/Native, 1.8 GB
   in `~/.konan`), one after a change of the Kotlin 40 s, one without any change 7 s.
   `apps/ios/Kotlin` compiles the very files of `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives
-  Swift one small entry (`WearerSharing`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
+  Swift two small entries (`WearerSharing`, `LibreViewSending`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
   `apps/ios/Tests/sharing.sh` links it for this Mac and tries it in the app's hub over `tools/relay`, against the Mac's follower; the job
   `iphone` does the same. By hand: `python3 tools/relay/relay.py --port 7447`, and the app on a simulator with `-example live -relay 7447`.
   **When it doesn't compile after a change in Android** (workflow *Kotlin for Apple*, on Linux): a name of the JDK that is new there gets its place in
   `Kotlin/jdk`, with the JDK's answer in `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere;
   what only Android has stays out in `Kotlin/core/build.gradle.kts`.
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
-  `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
+  `Config/App.entitlements` (NFC, the app group, …). **HealthKit** isn't among them yet: `SUKRARA_HEALTHKIT` in `Config/App.xcconfig` is `NO`
+  on an iPhone (*Apple Health* is greyed there, *Not in this version yet*) and `YES` on a simulator; the day the app's id has it in the Apple
+  account, set it to `YES`. A new capability makes the Mac's profiles of the same id invalid: renew them too. `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
   `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
   because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25

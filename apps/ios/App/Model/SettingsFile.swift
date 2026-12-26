@@ -11,6 +11,8 @@ nonisolated struct OwnSettings: Codable, Equatable, Sendable {
     var look = LookFacts()
     var alerts = AlertSettings()
     var sensorEnd = SensorEndSettings()
+    /// *Upload Interval* of sharing, in minutes; nil = this isn't about it, and it stays.
+    var uploadsEvery: Int?
 }
 
 /// The settings as a file: Android's own (`SettingsTransfer`, contracts/settings/settings-file.json), so that either
@@ -46,24 +48,30 @@ nonisolated enum SettingsFile {
     ]
     private static let switches: [(id: String, at: WritableKeyPath<LookFacts, Bool> & Sendable)] = [
         ("graph.ringMarks", \.config.ringMarks), ("graph.side", \.config.side), ("graph.last", \.config.lastOn),
-        ("graph.sensorTime", \.config.sensorTime),
+        ("graph.sensorTime", \.config.sensorTime), ("graph.columnCrown", \.config.columnCrown),
     ]
-    private static let count = "graph.metricsCount"
+    /// The Live Activity's own: Android's glucose notification is the same place, the first key of each.
+    private static let placeHours = "graph.hours.place"
+    private static let placeCount = "graph.metricsCount.place"
+    private static let placeSensor = "graph.sensorTime.place"
     private static let unit = "general.unit"
     private static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
+    private static let uploads = "sharing.nostrInterval"
 
     /// The schema's rows the file carries from here: every one an iPhone has a place for is among them, or is named in
     /// the contract as staying.
     static var ids: Set<String> {
-        Set(numbers.map(\.id) + switches.map(\.id) + [count, unit, alerts, sensorEnd])
+        Set(numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id))
+            .union([unit, alerts, sensorEnd, uploads, placeHours, placeCount, placeSensor])
     }
 
     /// `store`, `key` in the file.
     private static func place(_ id: String) -> (store: String, key: String)? {
         guard let row = SettingsSpec.settings.first(where: { $0.id == id }) else { return nil }
         let parts = row.android.split(separator: ":", maxSplits: 1).map(String.init)
-        return parts.count == 2 ? (parts[0], parts[1]) : nil
+        // a setting of several places has a key for each
+        return parts.count == 2 ? (parts[0], String(parts[1].prefix { $0 != "," })) : nil
     }
 
     static func name(_ day: Date, _ zone: TimeZone = .current) -> String {
@@ -78,8 +86,13 @@ nonisolated enum SettingsFile {
         }
         for one in numbers { put(one.id, settings.look[keyPath: one.at]) }
         for one in switches { put(one.id, settings.look[keyPath: one.at]) }
-        put(count, String(settings.look.config.metricsShown))
+        for one in LookText.all { put(one.id, one.read(settings.look.config)) }
+        for one in LookHours.all { put(one.id, one.read(settings.look.config)) }
+        if let every = settings.uploadsEvery { put(uploads, every) }
         put(unit, settings.look.unit.rawValue)
+        put(placeHours, settings.look.place.hours ?? 0)
+        put(placeCount, settings.look.place.slots.map(String.init) ?? "same")
+        put(placeSensor, settings.look.place.sensor.map { $0 ? "on" : "off" } ?? "same")
         put(alerts, try JSONSerialization.jsonObject(with: settings.alerts.encoded()))
         put(sensorEnd, try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.sensorEnd)))
         let root: [String: Any] = ["kind": kind, "v": version, "app": app, "settings": stores]
@@ -111,12 +124,36 @@ nonisolated enum SettingsFile {
             found.settings.look[keyPath: one.at] = said.boolValue
             found.count += 1
         }
-        if let said = (value(count) as? String).flatMap({ Int($0) }), (0...3).contains(said) {
-            found.settings.look.config.metricsShown = said
+        for one in LookText.all {
+            guard let said = value(one.id) as? String, one.take(&found.settings.look.config, said) else {
+                continue
+            }
+            found.count += 1
+        }
+        for one in LookHours.all {
+            guard let said = value(one.id) as? NSNumber, !said.isSwitch else { continue }
+            one.take(&found.settings.look.config, said.doubleValue)
             found.count += 1
         }
         if let said = (value(unit) as? String).flatMap(GlucoseUnit.init(rawValue:)) {
             found.settings.look.unit = said
+            found.count += 1
+        }
+        if let said = value(placeHours) as? NSNumber, !said.isSwitch {
+            let hours = Int(SettingsSpec.placeHours.coerce(said.doubleValue).rounded())
+            found.settings.look.place.hours = hours == 0 ? nil : min(hours, ActivityCard.mostHours)
+            found.count += 1
+        }
+        if let said = value(placeCount) as? String, said == "same" || Int(said).map((0...3).contains) == true {
+            found.settings.look.place.slots = Int(said)
+            found.count += 1
+        }
+        if let said = value(placeSensor) as? String, ["same", "on", "off"].contains(said) {
+            found.settings.look.place.sensor = said == "same" ? nil : said == "on"
+            found.count += 1
+        }
+        if let said = value(uploads) as? NSNumber, !said.isSwitch {
+            found.settings.uploadsEvery = Int(SettingsSpec.nostrInterval.coerce(said.doubleValue))
             found.count += 1
         }
         if let said = value(alerts) as? [String: Any], !said.isEmpty,
@@ -142,9 +179,9 @@ nonisolated enum SettingsFile {
     static func keeping(_ now: AlertSettings, in new: AlertSettings) -> AlertSettings {
         var new = new
         (new.source, new.rings, new.ringsPump) = (now.source, now.rings, now.ringsPump)
+        // how long a low near its level waits is chosen on its own page: nobody would see that a file changed it
         (new.persistence, new.notificationActions) = (now.persistence, now.notificationActions)
-        (new.escalation, new.pump) = (now.escalation, now.pump)
-        (new.sensorEnded, new.highCheck) = (now.sensorEnded, now.highCheck)
+        (new.pump, new.sensorEnded, new.highCheck) = (now.pump, now.sensorEnded, now.highCheck)
         return new
     }
 

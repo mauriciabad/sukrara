@@ -32,14 +32,17 @@ final class Live {
                 desk: desk, files: files, notifier: SilentNotifier(), outside: nil, secrets: places.secrets,
                 isMadeUp: true,
                 shares: Self.sharing(files, places.secrets, isMadeUp: true, relay: places.madeUpRelay),
+                uploads: Self.libreView(files, places.secrets, isMadeUp: true),
                 hold: { ThisApp.time.take($0) })
             model = AppModel(logic: logic, phone: ThisPhone())
         } else {
             logic = Self.ringing(
                 desk: desk, files: files, outside: OutsideTheApp.shared, secrets: places.secrets,
-                shares: Self.sharing(files, places.secrets, isMadeUp: false))
+                shares: Self.sharing(files, places.secrets, isMadeUp: false),
+                uploads: Self.libreView(files, places.secrets, isMadeUp: false))
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
+            CrashKeeper.shared.start()
         }
         BackgroundLook.start(
             { [logic] isIdle in
@@ -54,7 +57,7 @@ final class Live {
     private static func ringing(
         desk: any Desk, files: LiveFiles, outside: (any Outside)?, secrets: any SecretStoring,
         isMadeUp: Bool = false,
-        shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?
+        shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?, uploads: LiveLibreView.Engine?
     ) -> LiveLogic {
         weak var made: LiveLogic?
         let kept = files.loadAlertSettings()
@@ -63,7 +66,8 @@ final class Live {
             settings: { made?.alerts.ringSettings ?? kept })
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
-            isMadeUp: isMadeUp, shares: shares, hold: { ThisApp.time.take($0) })
+            isMadeUp: isMadeUp, shares: shares, cloud: isMadeUp ? NoCloud() : IdentityInCloud(), uploads: uploads,
+            hold: { ThisApp.time.take($0) }, pumpRules: pumpRules)
         made = logic
         return logic
     }
@@ -82,11 +86,52 @@ final class Live {
                 { log, telling in
                     KotlinSharing(
                         log: log, secrets: secrets, handled: files.sharingHandled, testRelays: relays.instead,
+                        // what is made up goes to nobody beside this iPhone either
+                        radio: relays == .real && ThisBluetooth.isThere ? NearbyPeripheral() : nil,
                         failed: { line.error("survived \($0, privacy: .public)") }, telling: telling)
                 }, secrets
             )
         #else
             return nil
+        #endif
+    }
+
+    /// Who sends the sensor's glucose to LibreView: Android's uploader, to the one that `LibreViewPlace` allows. nil = nobody, as in a
+    /// build without Kotlin.
+    private static func libreView(
+        _ files: LiveFiles, _ secrets: any SecretStoring, isMadeUp: Bool
+    ) -> LiveLibreView.Engine? {
+        #if canImport(SukraraKotlin)
+            let place = LibreViewPlace.of(
+                isMadeUp: isMadeUp, isDebug: isDebug, isSimulator: isSimulator,
+                url: ProcessInfo.processInfo.environment["LIBREVIEW_URL"])
+            guard place != .none else { return nil }
+            let line = Logger(subsystem: SukraraIDs.appBundleID, category: "libreview")
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+            return { telling, lacks in
+                KotlinLibreView(
+                    place: place, version: version, folder: files.libreView, secrets: secrets,
+                    log: { line.notice("\($0, privacy: .public)") }, telling: telling, lacks: lacks)
+            }
+        #else
+            return nil
+        #endif
+    }
+
+    private static var isDebug: Bool {
+        #if DEBUG
+            true
+        #else
+            false
+        #endif
+    }
+
+    /// When a set's reminders come; nil in a build without Kotlin: their rows stay greyed.
+    private static var pumpRules: (any PumpCareRules)? {
+        #if canImport(SukraraKotlin)
+            KotlinPumpCareRules()
+        #else
+            nil
         #endif
     }
 
@@ -110,7 +155,9 @@ final class Live {
     /// The alerts' answers reach the rules, and *Treatment* on one of them opens the form.
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
-        logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
+        logic.alerts.openAddTreatment = { [weak model] side in
+            model?.answersAlert = side.mainKind.treatment
+        }
         PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
             guard let model, await logic?.canForgetSensor() == true else { return }
             if model.asksToForgetSensor {
@@ -120,9 +167,11 @@ final class Live {
             }
             model.asksToForgetSensor = true
         }
+        PenControlDoor.read = { [weak model] in model?.doors.pens.readIfPossible() }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         QuickDoor.connect(logic, model)
         model.tellsOpened = { [weak logic] in logic?.opened() }
+        connectPump(logic, model)
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
@@ -139,6 +188,18 @@ final class Live {
         }
     }
 
+    /// What is answered on the notifications about the pump, and on *Still high after your bolus* (SPEC §9).
+    private static func connectPump(_ logic: LiveLogic, _ model: AppModel) {
+        PhoneAlerts.shared.logSetChange = { [weak logic] in
+            Task { _ = await logic?.answerPump(.changed) }
+        }
+        PhoneAlerts.shared.turnHighCheckOff = { [weak logic] in
+            Task { await logic?.turnHighCheckOff() }
+        }
+        PhoneAlerts.shared.answerPump = { [weak logic] in _ = await logic?.answerPump($0) }
+        PhoneAlerts.shared.openPump = { [weak model] in model?.opensPump = $0 }
+    }
+
     #if DEBUG
         /// The hub of `example`.
         private(set) static var exampleLogic: LiveLogic?
@@ -149,12 +210,14 @@ final class Live {
             let files = LiveFiles(paths: SukraraPaths(home: home))
             let secrets = KeychainStore(service: "\(SukraraIDs.keychainService).example")
             let shares = sharing(files, secrets, isMadeUp: true)
+            let uploads = libreView(files, secrets, isMadeUp: true)
             #if targetEnvironment(simulator)
                 // `-rings 1`: to try the alerts themselves, never on a person's iPhone
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(
-                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared,
-                        secrets: secrets, isMadeUp: true, shares: shares)
+                        desk: ExampleDesk(every: seconds, hold: { ThisApp.time.take($0) }), files: files,
+                        outside: OutsideTheApp.shared, secrets: secrets, isMadeUp: true, shares: shares,
+                        uploads: uploads)
                     exampleLogic = logic
                     let model = AppModel(logic: logic, phone: ThisPhone())
                     connect(logic, model)
@@ -162,8 +225,9 @@ final class Live {
                 }
             #endif
             let logic = LiveLogic(
-                desk: ExampleDesk(every: seconds), files: files, notifier: SilentNotifier(), outside: nil,
-                secrets: secrets, isMadeUp: true, shares: shares, hold: { ThisApp.time.take($0) })
+                desk: ExampleDesk(every: seconds, hold: { ThisApp.time.take($0) }), files: files,
+                notifier: SilentNotifier(), outside: nil, secrets: secrets, isMadeUp: true,
+                shares: shares, uploads: uploads, hold: { ThisApp.time.take($0) })
             exampleLogic = logic
             let model = AppModel(logic: logic, phone: UnconnectedPhone())
             model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }

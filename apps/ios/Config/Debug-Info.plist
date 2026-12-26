@@ -56,6 +56,14 @@
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Your sensor sends its readings over Bluetooth, also while Sukrara is closed.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Sukrara writes your glucose, insulin and carbs into Health, for the apps you let read them there.</string>
+	<key>SukraraHealthKit</key>
+	<string>$(SUKRARA_HEALTHKIT)</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D2760000850101</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

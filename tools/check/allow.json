@@ -73,6 +73,11 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {
+      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/net/Http.kt",
+      "contains": "http://(127[.]0[.]0[.]1|localhost)",
+      "reason": "SafeAddress, THE check of an upload's address: https, or http only to 127.0.0.1 / localhost and only where the caller says loopback (tests, a debug build's made-up LibreView)"
+    },
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--llu\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--dexcom\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "let server = Here(", "reason": "debug builds only: a phone of a dev run's made-up home network, answered by this PC; without a server here it isn't there (LogicWiringTests)"},
@@ -83,6 +88,8 @@
     {"path": "apps/ios/App/Live/SharingRelays.swift", "contains": "URL(string: \"ws://127.0.0.1:", "reason": "debug builds on a simulator only (#if DEBUG, targetEnvironment(simulator)), started with -relay: followers over tools/relay on this computer, instead of the real relays that a simulator never reaches"},
     {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
     {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "contains": "http://127.0.0.1:9", "reason": "debug builds only (#if DEBUG): where a made-up sensor's LibreView goes without a made-up server: nowhere (loopback, the discard port)"},
+    {"path": "apps/ios/App/Live/LibreViewPlace.swift", "contains": "url.scheme == \"http\"", "reason": "debug builds and simulators only: the made-up LibreView (tools/librelinkup-probe/fake.py) on this computer's loopback, the only one they may send to; a release build on an iPhone sends to https addresses only (UploadWebTests)"},
+    {"path": "apps/ios/App/Sending/KotlinLibreView.swift", "contains": "http://127.0.0.1:9", "reason": "a build that sends nowhere: an address nobody answers (loopback, the discard port), never the real LibreView; UploadWeb refuses it too"},
     {
       "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
       "contains": "\"http\",",
@@ -194,6 +201,7 @@
     },
     {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "reason": "debug builds only (#if DEBUG): the made-up sensor's scan is answered by tools of this computer, at the address the debug run names"},
     {"path": "apps/ios/Sensor/Sources/SukraraSensor/AppCredential.swift", "reason": "the Libre 3's public app credential, fetched once from the fixed https addresses of AppCredential.addresses, without cookies or anything of the person's; other bytes than the known ones are thrown away"},
+    {"path": "apps/ios/App/Sending/UploadWeb.swift", "reason": "the iPhone's uploads (LibreView; off until the person turns it on): one ephemeral session without cookies or a cache, redirects refused, https only; where it may send is LibreViewPlace's to say, asked at every request, and a debug build or a simulator reaches only a made-up LibreView on this computer (UploadWebTests)"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"
@@ -247,8 +255,8 @@
       "reason": "Nightscout upload and the Nightscout source (entries, treatments, and for the pump, docs/54 I1: devicestatus since the last read, at most 600 then 60, and every 30 min the profile and a part's or long mode's newest treatments): the user-entered site, validated by NsSite.parse (https://, or http:// only to loopback); redirects are never followed and the token / secret never appears in a reason"
     },
     {
-      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/libreview/LibreViewClient.kt",
-      "reason": "LibreView upload: Abbott's fixed https config URL, then the https API address it names (every URL checked https, no user info); redirects are never followed; http only to loopback in tests (internal constructor flag)"
+      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/net/OkHttpCalls.kt",
+      "reason": "The uploads' HTTP (LibreView so far): it asks what LibreViewClient gives it, Abbott's fixed https config URL, then the https API address it names (every URL checked by SafeAddress: https, no user info); redirects are never followed; http only to loopback in tests and a debug build's made-up server (allowLoopbackHttp)"
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/localserver/LocalHttpServer.kt",
@@ -334,6 +342,7 @@
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
   "sensor_rate_ok": {
+    "apps/ios/App/Sending/KotlinUploads.swift": "handed to Android's uploaders with the reading, for Tidepool's trendRate (the sensor's own, TidepoolData.kt); the arrow is the trend's",
     "apps/ios/App/Sharing/KotlinSharing.swift": "the wire: what goes to followers is the sensor's own rate (PROTOCOL-v2; Android's Publishing.kt sends it)",
     "apps/windows/src/Sukrara.Core/Model/Reading.cs": "the model: the stored field (Reading.swift's twin)",
     "apps/ios/Sensor/Sources/SukraraSensor/Libre3Driver.swift": "an input: the Libre 3's own rate, read from its message (Libre3Driver.kt's place on the iPhone)",

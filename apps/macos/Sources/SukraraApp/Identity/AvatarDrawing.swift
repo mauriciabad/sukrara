@@ -1,10 +1,18 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
+import CoreText
 import CryptoKit
 import SukraraShare
 import SwiftUI
+
+#if canImport(AppKit)
+    import AppKit
+    private typealias SystemFont = NSFont
+#else
+    import UIKit
+    private typealias SystemFont = UIFont
+#endif
 
 /// What a generated picture draws, in unit coordinates (y down), before any pixels: the background and white marks
 /// with their alpha (PROTOCOL-v2 "Profiles"; the same numbers as Android's `AvatarDrawing`). Pure, so the geometry is
@@ -132,18 +140,20 @@ struct AvatarDrawing: Equatable {
             blue: CGFloat(argb & 0xff) / 255, alpha: CGFloat(alpha) / 255)
     }
 
-    /// A circular picture of `size` points.
-    func image(size: CGFloat) -> NSImage {
-        let drawing = self
-        return NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
-            guard let c = NSGraphicsContext.current?.cgContext else { return false }
-            c.addEllipse(in: rect)
-            c.clip()
-            c.scaleBy(x: rect.width, y: rect.height)  // unit coordinates, y down (like Android)
-            drawing.paint(c)
-            return true
+    #if canImport(AppKit)
+        /// A circular picture of `size` points.
+        func image(size: CGFloat) -> NSImage {
+            let drawing = self
+            return NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
+                guard let c = NSGraphicsContext.current?.cgContext else { return false }
+                c.addEllipse(in: rect)
+                c.clip()
+                c.scaleBy(x: rect.width, y: rect.height)  // unit coordinates, y down (like Android)
+                drawing.paint(c)
+                return true
+            }
         }
-    }
+    #endif
 
     func paint(_ c: CGContext) {
         switch background {
@@ -188,8 +198,9 @@ struct AvatarDrawing: Equatable {
             NSAttributedString(
                 string: text,
                 attributes: [
-                    .font: NSFont.boldSystemFont(ofSize: 100),
-                    .foregroundColor: NSColor(cgColor: color(0xFFFF_FFFF, alpha: alpha)) ?? .white,
+                    .font: SystemFont.boldSystemFont(ofSize: 100),
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): color(
+                        0xFFFF_FFFF, alpha: alpha),
                 ]))
         c.saveGState()
         c.textMatrix = .identity
@@ -209,8 +220,20 @@ struct AvatarView: View {
     var size: CGFloat = 32
 
     var body: some View {
-        Image(nsImage: AvatarDrawing.of(avatar, name: name).image(size: size))
+        #if canImport(AppKit)
+            Image(nsImage: AvatarDrawing.of(avatar, name: name).image(size: size))
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        #else
+            Canvas { context, area in
+                context.withCGContext { c in
+                    c.scaleBy(x: area.width, y: area.height)
+                    AvatarDrawing.of(avatar, name: name).paint(c)
+                }
+            }
             .frame(width: size, height: size)
+            .clipShape(.circle)
             .accessibilityHidden(true)
+        #endif
     }
 }

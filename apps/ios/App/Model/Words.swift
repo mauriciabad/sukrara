@@ -229,7 +229,9 @@ nonisolated enum Words {
             asked.rules.night.on
                 ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
-        case .source, nil: String(localized: "Make alerts quieter?")
+        case .source, nil:
+            asked.what.losses.isEmpty && asked.what.lowWaits != nil
+                ? String(localized: .settings("Alert later for a low?")) : String(localized: "Make alerts quieter?")
         }
     }
 
@@ -256,7 +258,22 @@ nonisolated enum Words {
                 said.append(([loss.kind], loss))
             }
         }
-        return said.map { text($0.kinds, $0.loss.when, $0.loss.to) }.joined(separator: " ")
+        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked)].compactMap(\.self))
+            .joined(separator: " ")
+    }
+
+    private static func lowWaits(_ asked: AlertsDraft.Asked) -> String? {
+        guard let minutes = asked.what.lowWaits else { return nil }
+        let wait = Durations.text(minutes)
+        // without its own alert a very low is a low like any other, and waits as one
+        return asked.rules[.veryLow].on
+            ? String(
+                localized: .settings(
+                    "A low will alert only after \(wait) in a row below its level. A very low still alerts at once."))
+            : String(
+                localized: .settings(
+                    "A low will alert only after \(wait) in a row below its level, and so will a very low while its own alert is off."
+                ))
     }
 
     private static func asNotification(_ when: Quieter.When) -> String? {
@@ -384,6 +401,8 @@ nonisolated enum Words {
         case .alert(let kind, .hours(let from, let to)): "\(alert(kind)), \(time(ofDay: from))–\(time(ofDay: to))"
         case .mute(let mute): title(mute)
         case .fewerReminders, .remindersWait: String(localized: "Sensor End")
+        case .noAnswer(toFollowers: true): String(localized: .sharing("Tell My Followers"))
+        case .noAnswer(toFollowers: false): String(localized: .sharing("Tell Me When They Don't Answer"))
         }
     }
 
@@ -392,7 +411,7 @@ nonisolated enum Words {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
-        case .alert, .mute: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
+        case .alert, .mute, .noAnswer: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
         }
     }
 
@@ -407,6 +426,9 @@ nonisolated enum Words {
             case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
             // where the range begins that glucose must be back in
             case (.level(let it), .mute): String(localized: "Below \(levelValue(.high, it, unit))")
+            case (.told(after: nil), _): String(localized: "Off")
+            case (.told(let minutes?), .noAnswer(toFollowers: true)): noAnswer(after: minutes)
+            case (.told, _): String(localized: "On")
             case (.level, _), (.mute, _): ""
             }
         }
@@ -643,7 +665,8 @@ nonisolated enum Words {
                 ? String(localized: "This Request Is Gone") : String(localized: "Not Allowed Yet")
         case .dontAllow: String(localized: "Not Answered Yet")
         case .stopSharing: String(localized: "Still Shared")
-        case .sharing: String(localized: "Not Changed")
+        case .sharing, .uploading: String(localized: "Not Changed")
+        case .takeOver: String(localized: "Not Taken Over")
         case .other(let title): String(localized: title)
         }
     }
@@ -689,8 +712,11 @@ nonisolated enum Words {
         case (.signIn, .terms):
             String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")
         case (.signIn, .tooManyTries): String(localized: "Too many tries. Wait some minutes and try again.")
-        case (.signIn, .maintenance): String(localized: "LibreView is down for maintenance. Try again later.")
-        case (.signIn, .noAnswer): String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.signIn, .maintenance), (.takeOver, .maintenance):
+            String(localized: "LibreView is down for maintenance. Try again later.")
+        case (.signIn, .noAnswer), (.takeOver, .noAnswer):
+            String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.takeOver, .refused): String(localized: "LibreView no longer takes the password. Sign in again.")
         case (.signIn, .refused): String(localized: "The email or the password isn't right.")
         case (.follow, .following):
             String(localized: "You already follow someone, or asked to. Stop that first.")

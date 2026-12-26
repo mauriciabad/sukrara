@@ -50,21 +50,25 @@ struct TextTablesTests {
         let call = ".\(table.prefix(1).lowercased() + table.dropFirst())("
         var used: Set<String> = []
         for file in files {
-            used.formUnion(Self.literals(after: call, in: try String(contentsOf: file, encoding: .utf8)))
+            // a comment may show how it is written
+            let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+                .filter { !$0.drop(while: \.isWhitespace).hasPrefix("//") }
+            used.formUnion(Self.literals(after: call, in: lines.joined(separator: "\n")))
         }
         #expect(used.subtracting(keys).isEmpty, "not in Texts/\(table).xcstrings: \(used.subtracting(keys).sorted())")
     }
 
     @Test func aWordWithSomethingInItIsRead() {
-        let source = #"Text(.pump("Set, \(days(of: "a", 2)) days \"old\"")) + Text(.pump( "Two"))  // .pump(now)"#
+        let source =
+            #"Text(.pump("Set, \(days(of: "a", 2)) days \"old\"")) + Text(.pump( "Two")); tell(.pump("me")); f(.pump(now))"#
         #expect(Self.literals(after: ".pump(", in: source) == ["Set, %@ days \"old\"", "Two"])
     }
 
-    /// The keys of the literals that follow `call`: each `\(…)` as "%@".
+    /// The keys of the literals that follow `call`: each `\(…)` as "%@". What a source tells the hub (`tell(.history("me"))`) is no word.
     private static func literals(after call: String, in source: String) -> [String] {
         source.ranges(of: call).compactMap { found in
             var rest = source[found.upperBound...].drop(while: \.isWhitespace)
-            guard rest.first == "\"" else { return nil }
+            guard rest.first == "\"", !source[..<found.lowerBound].hasSuffix("tell(") else { return nil }
             rest.removeFirst()
             return literal(&rest)
         }

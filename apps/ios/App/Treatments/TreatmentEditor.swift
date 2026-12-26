@@ -27,7 +27,7 @@ enum Moment: Hashable {
 
 /// *Add Treatment* and *Edit Treatment*: a sheet as high as its rows, so that the glucose stays in sight. What the
 /// fields keep, the limits and the entries they make are `TreatmentForm`'s, the same as every app's.
-struct TreatmentEditor: View {
+struct AmountsEditor: View {
     let job: TreatmentJob
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -42,6 +42,9 @@ struct TreatmentEditor: View {
     /// ✓ was pressed with something missing.
     @State private var wantsMore = false
     @State private var problem: Problem?
+    @State private var readsPen = false
+    /// What a pen logged near the insulin that was typed: asked about before any of it is saved.
+    @State private var pens: PenDoubles?
     @FocusState private var focus: Treatment.Kind?
 
     init(job: TreatmentJob) {
@@ -70,6 +73,9 @@ struct TreatmentEditor: View {
                     } footer: {
                         if let missing { Text(missing).foregroundStyle(.low) }
                     }
+                }
+                if !isEditing, model.doors.pens.lastScan != nil || Greyed.pens(model) == nil {
+                    Section { ReadPenButton(isOn: $readsPen) }
                 }
                 Section {
                     WhenRows(moment: $moment, date: $date)
@@ -108,6 +114,12 @@ struct TreatmentEditor: View {
         .sensoryFeedback(.success, trigger: saved)
         .sensoryFeedback(.selection, trigger: moment)
         .problemAlert($problem)
+        .readsPen($readsPen, carbs: fields.carbs) {
+            // the page of the pen has logged the carbs too
+            fields.carbs = ""
+            if fields == TreatmentForm.Fields() { dismiss() }
+        }
+        .asksAboutPens($pens) { save(knows: $0) }
         .takesFiles()
         .onAppear { focus = first }
         .onChange(of: fields) { wantsMore = false }
@@ -199,11 +211,21 @@ struct TreatmentEditor: View {
             mirroring: model.alerts.mirroring)
     }
 
-    private func save() {
+    private func save() { save(knows: []) }
+
+    /// `knows`: the doses of a pen that the person was asked about, and typed another one all the same.
+    private func save(knows: [Treatment]) {
         guard !isSaving else { return }
         guard let ask = saving() else {
             wantsMore = true
             return
+        }
+        if !isEditing, let at = when.resolve(now: Int64(model.now.timeIntervalSince1970)) {
+            pens = PenDoubles(
+                of: (fields.entries ?? []).map(\.kind), at: at, in: model.treatments,
+                within: model.doors.pens.settings.match,
+                knows: knows)
+            guard pens == nil else { return }
         }
         isSaving = true
         Task {

@@ -187,10 +187,25 @@ tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fu
 Si invitas a alguien a seguirte (Ajustes › Compartir), tu glucosa sale del iPhone como sale de Sukrara para Android: cifrada de
 extremo a extremo y por los mismos relés públicos (la tabla de arriba, *Compartir con personas por internet*). Lo que sale:
 lecturas, alertas, tratamientos y notas, el inicio y el final de tu sensor, cómo va tu fuente, los niveles y ajustes de la
-gráfica que tus seguidores pueden usar, y el nombre que escribes. Antes de dar acceso a la primera persona, y cuando ya no
+gráfica que tus seguidores pueden usar, y el nombre y la imagen dibujada que eliges. Antes de dar acceso a la primera persona, y cuando ya no
 te sigue nadie, no se envía nada de eso; los relés ven entonces solo tus invitaciones, la lista de seguidores y una copia
 de ella, todo cifrado, y tu dirección IP. Las claves, los seguidores y los enlaces de las invitaciones sin usar están en el
-llavero del iPhone, solo para este iPhone.
+llavero del iPhone, solo para este iPhone. Solo si dices que sí, tu clave para compartir, con tu nombre, va también a tu llavero de
+iCloud, para que un iPhone nuevo tuyo pueda traer a tus seguidores: tu primera invitación lo pregunta, con el interruptor activado, y lo
+cambias cuando quieras en Ajustes › Copia de seguridad; al desactivarlo se borra de allí. Apple la cifra de modo que solo tus propios dispositivos puedan leerla. Un código de recuperación, protegido con tu
+contraseña, se crea solo cuando lo pides, y va donde tú lo pegues.
+
+Si activas *Escribir en Salud de Apple* (Ajustes › Salud de Apple, desactivado hasta que lo hagas), Sukrara escribe tu glucosa, tu
+insulina y tus hidratos en Salud de Apple, en tu iPhone, y solo lo que permitas en la propia hoja de Apple. Allí no lee nada. Las apps
+que permitas en Salud los pueden leer, y Apple puede guardarlos en tu iCloud si usas Salud con él. Al desactivarlo se quedan en Salud;
+elimínalos allí. Si sigues a alguien, no se escribe nada suyo.
+
+Las versiones de prueba también pueden enviar la glucosa de tu sensor a LibreView (Ajustes › Compartir con apps › LibreView). Está
+desactivado hasta que lo activas e inicias sesión. Lo que se envía, a Abbott: tu correo y contraseña de LibreView al iniciar sesión;
+después, las lecturas de glucosa con su hora (y por tanto tu zona horaria) y su tendencia, el inicio y el número del sensor, un
+identificador de dispositivo hecho a partir de tu correo, y el nombre y la fecha de nacimiento que ya tiene tu cuenta de LibreView.
+Ni insulina, ni hidratos, ni notas. Tu correo y tu contraseña están en el llavero del iPhone, solo para este iPhone, hasta que tocas
+*Cerrar sesión*; lo que tiene LibreView se queda en tu cuenta.
 
 ## Sukrara para Garmin
 

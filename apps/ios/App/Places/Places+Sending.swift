@@ -7,4 +7,13 @@ import SwiftUI
 // the first start, pages for `-page`. Example: `static func settings(_ model: AppModel) -> [SettingsRow] { [SettingsRow("sending", …)] }`.
 
 /// Sending to LibreView, Nightscout and Tidepool: on the screens.
-enum SendingPlaces: Places {}
+enum SendingPlaces: Places {
+    static func home(_ model: AppModel, now: Date) -> [HomeCard] {
+        let isAlerting = !model.alerts.active.isEmpty
+        let door = model.doors.sending
+        guard let note = UploadNote.first(model.uploadNotes, hidden: door.hidden, isAlerting: isAlerting) else {
+            return []
+        }
+        return [HomeCard("upload") { UploadOnHome(note: note, now: now) }]
+    }
+}

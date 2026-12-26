@@ -1,7 +1,286 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "Apple Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud de Apple"
+          }
+        }
+      }
+    },
+    "Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidratos"
+          }
+        }
+      }
+    },
+    "Didn’t work, trying again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ha funcionado, se vuelve a intentar"
+          }
+        }
+      }
+    },
+    "Glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa"
+          }
+        }
+      }
+    },
+    "Glucose, insulin and carbs, for your other apps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa, insulina e hidratos, para tus otras apps"
+          }
+        }
+      }
+    },
+    "Health didn’t allow it, so it stays off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud no lo ha permitido, así que sigue desactivado"
+          }
+        }
+      }
+    },
+    "Health didn’t take it: %@. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud no lo ha aceptado: %@. Sukrara lo vuelve a intentar."
+          }
+        }
+      }
+    },
+    "Health doesn’t allow everything" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud no lo permite todo"
+          }
+        }
+      }
+    },
+    "Health doesn’t allow it any more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud ya no lo permite"
+          }
+        }
+      }
+    },
+    "In Health, tap your picture, then Apps, then Sukrara, and turn on what may go in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Salud, toca tu foto, luego Apps y luego Sukrara, y activa lo que pueda entrar."
+          }
+        }
+      }
+    },
+    "Insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina"
+          }
+        }
+      }
+    },
+    "Last Written" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última escritura"
+          }
+        }
+      }
+    },
+    "Last written: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última escritura: %@"
+          }
+        }
+      }
+    },
+    "None yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada todavía"
+          }
+        }
+      }
+    },
+    "Not allowed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin permiso"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
+    "Only your own glucose goes into Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Salud solo entra tu propia glucosa"
+          }
+        }
+      }
+    },
+    "Open Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Salud"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa"
+          }
+        }
+      }
+    },
+    "Paused: only your own glucose goes into Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa: en Salud solo entra tu propia glucosa"
+          }
+        }
+      }
+    },
+    "Paused: your other phone has the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa: tu otro móvil tiene el sensor"
+          }
+        }
+      }
+    },
+    "This iPhone is managed, and lets no app use Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone está gestionado y no deja que ninguna app use Salud"
+          }
+        }
+      }
+    },
+    "Turn it off and nothing more goes in. What is there stays until you delete it in Health." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo desactivas, no entra nada más. Lo que ya está se queda hasta que lo elimines en Salud."
+          }
+        }
+      }
+    },
+    "Waiting for a reading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando una lectura"
+          }
+        }
+      }
+    },
+    "When you turn it on, your last 30 days go in first. What you change or delete in Sukrara changes in Health too. LO and HI have no number and stay out." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al activarlo, primero entran tus últimos 30 días. Lo que cambies o elimines en Sukrara también cambia en Salud. LO y HI no tienen número y no entran."
+          }
+        }
+      }
+    },
+    "Write to Apple Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribir en Salud de Apple"
+          }
+        }
+      }
+    },
+    "Your glucose, insulin and carbs, for the Health app and the apps you let read them there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, tu insulina y tus hidratos, para la app Salud y las apps a las que dejes leerlos allí."
+          }
+        }
+      }
+    },
+    "Your other phone has the sensor: turn it on there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro móvil tiene el sensor: actívalo allí"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

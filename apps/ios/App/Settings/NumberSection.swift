@@ -8,6 +8,8 @@ import SwiftUI
 /// with it, and a number that can't be says so in the footer.
 struct NumberSection: View {
     let title: LocalizedStringKey
+    /// Where its words are; nil = with most of the app's.
+    var table: String?
     let spec: NumberSpec
     var unit = GlucoseUnit.mgdl
     /// Between which others it must stay: what isn't can't be picked nor typed.
@@ -27,7 +29,12 @@ struct NumberSection: View {
     var body: some View {
         Section {
             if let greyed {
-                LabeledContent(title) { Text(verbatim: shown(level)) }.greyed(greyed)
+                LabeledContent {
+                    Text(verbatim: shown(level))
+                } label: {
+                    name
+                }
+                .greyed(greyed)
             } else {
                 Picker(selection: pick) {
                     ForEach(presets, id: \.self) { preset in
@@ -47,7 +54,7 @@ struct NumberSection: View {
                             .keyboardType(spec.inUnit(unit).decimals == 0 ? .numberPad : .decimalPad)
                             .focused($isTyping)
                             .onSubmit(keep)
-                            .accessibilityLabel(title)
+                            .accessibilityLabel(name)
                             // the number pad has no key of its own to say so; over the pad it would hide the unit
                             .toolbar {
                                 if isTyping {
@@ -61,7 +68,7 @@ struct NumberSection: View {
                 }
             }
         } header: {
-            if greyed == nil { Text(title) }
+            if greyed == nil { name }
         } footer: {
             if isWrong {
                 Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
@@ -78,6 +85,8 @@ struct NumberSection: View {
         .onChange(of: level) { if !isTyping { typed = text(level) } }
         .onChange(of: unit) { typed = text(level) }
     }
+
+    private var name: Text { Text(title, tableName: table) }
 
     /// The least and the most, as they can be typed in this unit.
     private var limits: (min: String, max: String) {

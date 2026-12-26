@@ -491,32 +491,11 @@ public final class SettingsModel {
     public var ringOrderChanged: Bool { graph.ringOrder != DEFAULT_RING_ORDER }
     public func resetRingOrder() { updateGraph { $0.ringOrder = DEFAULT_RING_ORDER } }
     /// Any setting of the Metrics pane differs from the defaults.
-    public var metricsChanged: Bool {
-        let d = GraphConfig()
-        return graph.slots != d.slots || graph.lastOn != d.lastOn || graph.lastShown != d.lastShown
-            || graph.metricsShown != d.metricsShown || graph.metricsSmaller != d.metricsSmaller
-            || graph.mainLeft != d.mainLeft || graph.temporaryBefore != d.temporaryBefore
-            || graph.pump.statuses != d.pump.statuses || graph.ringRange != d.ringRange
-            || graph.ringMarks != d.ringMarks
-            || graph.ringOrder != d.ringOrder || widgetsMetrics != nil
-    }
+    public var metricsChanged: Bool { graph.metricsChanged || widgetsMetrics != nil }
     /// "Reset Metrics…" (after the confirmation): the metrics, the last treatment and the rings' look back to their
     /// defaults; the ranges stay.
     public func resetMetrics() {
-        let d = GraphConfig()
-        updateGraph {
-            $0.slots = d.slots
-            $0.lastOn = d.lastOn
-            $0.lastShown = d.lastShown
-            $0.metricsShown = d.metricsShown
-            $0.metricsSmaller = d.metricsSmaller
-            $0.mainLeft = d.mainLeft
-            $0.temporaryBefore = d.temporaryBefore
-            $0.pump.statuses = d.pump.statuses
-            $0.ringRange = d.ringRange
-            $0.ringMarks = d.ringMarks
-            $0.ringOrder = d.ringOrder
-        }
+        updateGraph { $0.resetMetrics() }
         widgetsMetrics = nil
     }
     /// `g` with what the Graph pane shows at its defaults; what the other panes show (ranges and trend arrow, metrics

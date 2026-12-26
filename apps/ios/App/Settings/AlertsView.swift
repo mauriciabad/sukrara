@@ -55,13 +55,16 @@ private struct AlertsList: View {
                     }
                 }
             }
+            NoAnswerRows(draft: draft)
             AutomaticMuteRows(title: "Automatic Mute", rules: draft.rules)
+            PumpWearerRows()
             Section("Sounds") {
                 NavigationLink(value: AlertsPage.sound(nil)) {
                     LabeledContent("Sound Pack") { Text(verbatim: Words.sound(draft.rules.sounds.pack)) }
                 }
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
+            Section { NavigationLink(.settings("Fine-Tuning")) { FineTuningView(draft: draft) } }
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
@@ -79,6 +82,7 @@ enum AlertsPage: Hashable {
     case mute(AutomaticMute)
     /// nil = the pack of every alert without a sound of its own.
     case sound(AlertKind?)
+    case noAnswer
 }
 
 extension View {
@@ -91,6 +95,7 @@ extension View {
             case .byDay(let kind): AlertView(kind: kind, draft: draft)
             case .mute(let mute): AutomaticMuteView(mute: mute, draft: draft)
             case .sound(let kind): SoundView(kind: kind, draft: draft)
+            case .noAnswer: NoAnswerView(draft: draft)
             }
         }
     }
@@ -197,6 +202,7 @@ struct ReliabilityView: View {
                 }
             }
             if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
+            WatchSection()
             TryAlertSection(kind: .veryLow, isAlarm: true, rules: model.alerts.rules)
             Section {
                 Button("Open Settings") {

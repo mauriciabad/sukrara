@@ -24,6 +24,7 @@ struct StartView: View {
                         switch step {
                         case .whereFrom: WhereFromPage(chosen: goOn)
                         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $way.path)
+                        case .findNearby(let whose): FindNearbyPage(whose: whose)
                         case .scanCode(let whose): ScanCodePage(whose: whose, path: $way.path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
                         case .openedInvite: OpenedInvitePage()
@@ -63,7 +64,7 @@ struct StartView: View {
 
     /// The permissions are answered.
     private func settled() {
-        if let next = StartStep.afterPermissions(model.source) {
+        if let next = StartStep.afterPermissions(model.source, model.phone) {
             way.path.append(next)
         } else {
             end()
@@ -124,17 +125,19 @@ struct StartPage<Rows: View, Buttons: View>: View {
 /// The main button's label: the whole width, and a spinner while it works.
 struct MainLabel: View {
     let title: LocalizedStringKey
+    /// Where its words are; nil = with most of the app's.
+    var table: String?
     var isWorking = false
 
     var body: some View {
         ZStack {
-            Text(title).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
+            Text(title, tableName: table).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
             // white on the button's fill, and no higher than the words
             if isWorking { ProgressView().controlSize(.regular).tint(.white) }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
+        .accessibilityLabel(Text(title, tableName: table))
     }
 }
 

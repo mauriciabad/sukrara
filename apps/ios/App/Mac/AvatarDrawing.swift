@@ -1,0 +1,1 @@
+../../../macos/Sources/SukraraApp/Identity/AvatarDrawing.swift

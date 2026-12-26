@@ -7,9 +7,12 @@ import WidgetKit
 @main
 struct SukraraWidgetBundle: WidgetBundle {
     var body: some Widget {
-        CardWidget()
+        GlucoseAndGraphWidget()
+        GlucoseOnlyWidget()
+        GraphOnlyWidget()
         GlucoseLiveActivity()
         ReadAloudControl()
         AddTreatmentControl()
+        ReadPenControl()
     }
 }
