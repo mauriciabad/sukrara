@@ -14,11 +14,13 @@ enum class VoiceLanguage(
     private val tag: String,
     /** Its own name, the same whatever the app's language is. */
     val label: String,
-    val example: Int,
+    /** What the texts tell the person to say, in this language whatever the app's is. */
+    val sentence: Int,
+    val carbs: Int,
 ) {
-    Spanish("es", "es-ES", "Español", R.string.voice_example_es),
-    Catalan("ca", "ca-ES", "Català", R.string.voice_example_ca),
-    English("en", "en-US", "English", R.string.voice_example_en),
+    Spanish("es", "es-ES", "Español", R.string.voice_sentence_es, R.string.voice_carbs_es),
+    Catalan("ca", "ca-ES", "Català", R.string.voice_sentence_ca, R.string.voice_carbs_ca),
+    English("en", "en-US", "English", R.string.voice_sentence_en, R.string.voice_carbs_en),
     ;
 
     /** What the recogniser is asked for: this phone's own variety when the person has one (`es-MX`). */

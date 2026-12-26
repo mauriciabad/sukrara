@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -37,12 +38,15 @@ data class VoiceResult(
     val words: String = "",
     val said: Said? = null,
     val fail: VoiceFail? = null,
+    /** Who heard it, by name; null = this phone. */
+    val service: String? = null,
+    val language: VoiceLanguage = VoiceLanguage.English,
 ) {
+    /** The kinds whose fields it changed. */
+    val put: Set<TreatmentKind> get() = said?.let { s -> s.treatments.map { it.kind }.toSet() + s.removes }.orEmpty()
+
     /** The form isn't as it was. */
     val changed: Boolean get() = said != null && (said.treatments.isNotEmpty() || said.removes.isNotEmpty())
-
-    /** The form has one time, and this sentence said more than one ([VoiceInput] takes the first). */
-    val times: Boolean get() =
         said != null && said.treatments
             .map { it.time }
             .distinct()
@@ -65,10 +69,14 @@ interface VoiceHost {
 
     fun keep(choice: VoiceChoice)
 
-    /** It listens ([on]), or has stopped; [filled] = something went into the form. The lock screen's countdown goes by it. */
+    /**
+     * It listens or its options are open ([on]), or no longer; [filled] = something went into the form, [read] = the options were
+     * open. The lock screen's countdown goes by it.
+     */
     fun listening(
         on: Boolean,
         filled: Boolean = false,
+        read: Boolean = false,
     )
 }
 
@@ -143,6 +151,23 @@ class VoiceInput(
 
     private var filledAt: Instant? = null
 
+    /** The amounts right after the last sentence: other ones are the person's own ([typed]). */
+    private var filledIn: List<SaidTreatment>? = null
+
+    /** Who was asked and couldn't, and why; until the dialog closes. */
+    private val couldNot = mutableStateMapOf<Pair<VoiceLanguage, VoiceHears>, VoiceFail>()
+
+    /** Why [who] can't hear [language], once it was tried. */
+    fun cannot(who: VoiceHears): VoiceFail? = couldNot[language to who]
+
+    /**
+     * The form is in sight again (the switch, or the other side was saved): what was said there has to be seen anew before it can be
+     * saved, or the second of two quick taps on the other side's *Save* would save it.
+     */
+    fun shown() {
+        if (filledAt != null && form().said().isNotEmpty()) filledAt = now()
+    }
+
     /** What was said is in the form since less than [SEEN_MS]: nobody has seen it yet, so *Save* does nothing. */
     fun unseen(): Boolean = filledAt?.let { Duration.between(it, now()).toMillis() in 0 until SEEN_MS } == true
 
@@ -182,6 +207,7 @@ class VoiceInput(
         cancel()
         refused = false
         options = true
+        host.listening(true)
         look()
     }
 
@@ -189,8 +215,19 @@ class VoiceInput(
     fun cancel() {
         asking?.cancel()
         if (options) asChosen()
-        options = false
+        leaveOptions()
         stopped(filled = false)
+    }
+
+    private fun leaveOptions() {
+        if (!options) return
+        options = false
+        host.listening(false, read = true)
+    }
+
+    /** An amount was changed by hand after the last sentence: what was said about that sentence is over. */
+    fun typed() {
+        if (result != null && !listening && form().said() != filledIn.orEmpty()) result = null
     }
 
     fun pick(to: VoiceLanguage) {
@@ -216,7 +253,7 @@ class VoiceInput(
                 host.unlocked { ears.download(tag()) }
             }
 
-            !now.can(hears) -> {
+            !now.can(hears) || cannot(hears) != null -> {
                 Unit
             }
 
@@ -250,7 +287,7 @@ class VoiceInput(
         if (!ahead) return
         runCatching { ears.giveWay() }
         if (!listening || whole) return
-        result = VoiceResult(words, fail = VoiceFail.Alert)
+        result = failed(VoiceFail.Alert, words)
         stopped(filled = false)
     }
 
@@ -260,6 +297,13 @@ class VoiceInput(
     }
 
     private fun tag() = language.tag(locales)
+
+    private fun service(): String? = offer?.service?.name?.takeIf { hears == VoiceHears.Service }
+
+    private fun failed(
+        why: VoiceFail,
+        heard: String = "",
+    ) = VoiceResult(heard, fail = why, service = service(), language = language).also { filledIn = form().said() }
 
     private suspend fun offered(): VoiceOffer = ears.offer(tag()).also { offer = it }
 
@@ -281,11 +325,12 @@ class VoiceInput(
 
     private fun listen() {
         asking?.cancel()
-        options = false
         if (waits) {
-            result = VoiceResult(fail = VoiceFail.Alert)
+            leaveOptions()
+            result = failed(VoiceFail.Alert)
             return
         }
+        options = false
         result = null
         words = ""
         whole = false
@@ -325,7 +370,7 @@ class VoiceInput(
     }
 
     private fun fail(why: VoiceFail) {
-        result = VoiceResult(fail = why)
+        result = failed(why)
         stopped(filled = false)
     }
 
@@ -335,13 +380,19 @@ class VoiceInput(
                 val read = read(last.readings)
                 result = read
                 form().take(read.said, app)
+                filledIn = form().said()
                 if (read.changed) filledAt = now()
                 stopped(filled = read.changed)
             }
 
             is Heard.Failed -> {
                 stopped(filled = false)
-                if (last.why == VoiceFail.NotAllowed || last.why == VoiceFail.NoLanguage) open() else result = VoiceResult(fail = last.why)
+                if (last.why == VoiceFail.NotAllowed || last.why == VoiceFail.NoLanguage) {
+                    couldNot[language to hears] = last.why
+                    open()
+                } else {
+                    result = failed(last.why)
+                }
             }
 
             else -> {
@@ -359,19 +410,27 @@ class VoiceInput(
 
     /**
      * The likeliest reading, unless the rules find no treatment there where they understand a later one whole: a word misheard
-     * (*Zico de rápida*) has its right reading further down. A no, a question or a plan is never read away.
+     * (*Zico de rápida*) has its right reading further down. A no, a question or a plan is never read away, and neither is an
+     * amount: a later reading that has another number where the first one heard one (*18 de rapita*, *8 de rápida*) is not taken.
      */
     private suspend fun read(readings: List<String>): VoiceResult {
         val at = LocalDateTime.ofInstant(now(), zone)
         val known = usual()
         val before = form().said()
-        val all = readings.map { VoiceResult(it, TreatmentSentence.read(it, language.id, at, known, before)) }
+        val all = readings.map { VoiceResult(it, TreatmentSentence.read(it, language.id, at, known, before), service = service(), language = language) }
         val first = all.first()
         if (first.said?.unclear?.why !in MISHEARD) return first
-        return all.firstOrNull { it.said?.unclear.let { u -> u == null || u.why == Why.Odd } } ?: first
+        val heard = numbers(first.words)
+        return all.firstOrNull { later ->
+            later.said?.unclear.let { it == null || it.why == Why.Odd } && numbers(later.words).containsAll(heard) &&
+                first.said?.treatments.orEmpty().all { t -> later.said?.treatments.orEmpty().any { it.kind == t.kind && it.amount == t.amount } }
+        } ?: first
     }
 
+    private fun numbers(text: String) = NUMBER.findAll(text).map { it.value }.toSet()
+
     private companion object {
+        val NUMBER = Regex("\\d+(?:[.,:]\\d+)*")
         val MISHEARD = setOf(Why.Unknown, Why.Kind, Why.NoAmount, Why.Nothing)
 
         /** As *Log anyway* on a question asked again: a finger already on its way to *Save* doesn't save what just came. */
@@ -396,7 +455,8 @@ internal fun TreatmentFormState.said(): List<SaidTreatment> =
 
 /**
  * What was understood goes in: what a correction takes away first ([Said.removes]: *no, 18 de lenta* over 18 of rapid), then each
- * amount in its field, and the time if one was said. The rest stays.
+ * amount in its field. A time that was said is the form's when it holds for all that is in it, else its treatment's own
+ * ([TreatmentFormState.own]). The rest stays.
  */
 internal fun TreatmentFormState.take(
     said: Said?,
@@ -413,13 +473,25 @@ internal fun TreatmentFormState.take(
     val all = said?.treatments.orEmpty()
     said?.removes.orEmpty().forEach { put(it, "") }
     all.forEach { put(it.kind, TreatmentForm.amountText(it.amount, locale)) }
-    all.firstNotNullOfOrNull { it.time }?.let {
-        moment =
-            when (it) {
-                is SaidTime.Ago -> Moment.Ago(it.minutes)
-                is SaidTime.At -> Moment.At(it.day, it.minute)
-            }
+    val spoken = all.map { it.time?.moment() }
+    val corrects = said?.corrects == true
+    val times = own.toMutableMap()
+    said?.removes.orEmpty().forEach(times::remove)
+    // the form holds only what was said now: its time button takes the first one's time, or now
+    if (spoken.any { it != null } && (null !in spoken || !corrects) && said().all { f -> all.any { it.kind == f.kind } }) {
+        moment = if (null in spoken) Moment.Now else spoken.first()!!
         time.calendar = false
         time.typing = false
+        times.clear()
     }
+    all.zip(spoken) { t, its ->
+        if (its != null && its != moment) times[t.kind] = its else if (its != null || !corrects) times -= t.kind
+    }
+    ownTimes(times)
 }
+
+private fun SaidTime.moment(): Moment =
+    when (this) {
+        is SaidTime.Ago -> Moment.Ago(minutes)
+        is SaidTime.At -> Moment.At(day, minute)
+    }

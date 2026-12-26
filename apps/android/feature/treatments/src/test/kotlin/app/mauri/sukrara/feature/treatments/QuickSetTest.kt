@@ -3,19 +3,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.treatments
 
+import android.Manifest
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -40,6 +44,7 @@ import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
+import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.runBlocking
@@ -53,6 +58,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
@@ -493,6 +499,61 @@ class QuickSetTest {
             compose.onNodeWithText("Saved: 15g carbs").assertExists()
             assertEquals(listOf(TreatmentKind.Carbs), log().map { it.kind })
         }
+
+    /** The treatment first, then the set: a side is empty once it is saved, so each is in the log once and the dialog goes. */
+    @Test fun bothSidesAreSavedOnceEach() =
+        open { scenario ->
+            tap("quick-set")
+            compose.onNodeWithTag("treatment-note").performTextInput("belly")
+            tap("quick-treatment")
+            compose.onNodeWithTag("treatment-carbs").performTextInput("15")
+            tap("treatment-save")
+            assertEquals(QuickSide.Set, side(scenario))
+            scenario.onActivity { assertFalse("the treatment saved is no longer in the form", it.form.hasInput) }
+            tap("treatment-save")
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("treatment-saved").assertExists() }.isSuccess }
+            assertEquals(listOf(TreatmentKind.Carbs, TreatmentKind.SiteChange), log().map { it.kind }.sortedBy { it.name })
+        }
+
+    /** The second tap of a double tap finds the first one's save going on, or an empty side: never the same treatment twice. */
+    @Test fun aDoubleTapSavesTheTreatmentOnce() =
+        open {
+            compose.onNodeWithTag("treatment-carbs").performTextInput("15")
+            compose.onNodeWithTag("treatment-save").performTouchInput { doubleClick() }
+            compose.waitForIdle()
+            assertEquals(listOf(TreatmentKind.Carbs), log().map { it.kind })
+        }
+
+    /**
+     * *Never saved unseen* (#200), across the two sides: what was said on *Treatment* is shown again once the set is saved, and the
+     * second of two quick taps on *Save* finds it there. It has to be seen again first.
+     */
+    @Test fun aSpokenAmountShownAgainIsNotSavedByTheSecondTap() {
+        val ears = TestEars()
+        QuickTreatmentActivity.ears = { ears }
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        app.treatments.keepVoice(VoiceChoice(VoiceLanguage.Spanish, VoiceHears.Phone))
+        try {
+            open { scenario ->
+                tap("treatment-voice")
+                compose.waitUntil(5_000) { ears.listened.isNotEmpty() }
+                ears.say("15 gramos de hidratos")
+                compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-heard").fetchSemanticsNodes().isNotEmpty() }
+                (app.treatments.clock as FakeClock).advance(Duration.ofSeconds(20))
+                tap("quick-set")
+                compose.onNodeWithTag("treatment-note").performTextInput("belly")
+                tap("treatment-save")
+                assertEquals(QuickSide.Treatment, side(scenario))
+                tap("treatment-save")
+                assertEquals(listOf(TreatmentKind.SiteChange), log().map { it.kind })
+                (app.treatments.clock as FakeClock).advance(Duration.ofSeconds(1))
+                tap("treatment-save")
+                assertEquals(listOf(TreatmentKind.Carbs, TreatmentKind.SiteChange), log().map { it.kind }.sortedBy { it.name })
+            }
+        } finally {
+            QuickTreatmentActivity.ears = ::PhoneEars
+        }
+    }
 
     @Test fun aRotationKeepsBothSides() =
         open { scenario ->

@@ -320,15 +320,15 @@ class TreatmentsModule(
         entries: List<NewEntry>,
         at: Instant?,
     ): List<LoggedAlready> {
-        val t = (at ?: clock.now()).epochSecond
+        val shared = at ?: clock.now()
         val pens =
             entries
-                .map { it.kind }
-                .filter { it == TreatmentKind.RapidInsulin || it == TreatmentKind.LongInsulin }
-                .flatMap { kind ->
-                    runCatching { penDuplicates.near(if (kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
+                .filter { it.kind == TreatmentKind.RapidInsulin || it.kind == TreatmentKind.LongInsulin }
+                .flatMap { e ->
+                    val insulin = if (e.kind == TreatmentKind.LongInsulin) "long" else "rapid"
+                    runCatching { penDuplicates.near(insulin, (e.at ?: shared).epochSecond) }
                         .getOrDefault(emptyList())
-                        .map { LoggedAlready(kind, it) }
+                        .map { LoggedAlready(e.kind, it) }
                 }.sortedBy { it.dose.t }
         // a dialog that went while it looked gets no answer: it would save without asking
         currentCoroutineContext().ensureActive()
@@ -344,8 +344,9 @@ class TreatmentsModule(
         at: Instant?,
     ): List<PenNearEntry> {
         val p = pump.value
-        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return emptyList()
-        val t = (at ?: clock.now()).epochSecond
+        val rapid = entries.firstOrNull { it.kind == TreatmentKind.RapidInsulin }
+        if (p.source == null || rapid == null) return emptyList()
+        val t = (rapid.at ?: at ?: clock.now()).epochSecond
         return PumpList.near(p.boluses, t).map { (bt, units) -> PenNearEntry("pump-$bt", units, bt) }
     }
 

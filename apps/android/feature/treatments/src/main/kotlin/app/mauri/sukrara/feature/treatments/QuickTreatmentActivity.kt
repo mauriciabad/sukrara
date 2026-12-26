@@ -197,11 +197,13 @@ class QuickTreatmentActivity : ComponentActivity() {
 
             /**
              * Over the lock screen the countdown stands still while it listens (a sentence takes most of *Time to save*).
-             * With something filled in it starts anew, to look at it; else it goes on where it was: nothing gives a pocket time.
+             * With something filled in it starts anew, to look at it; else it goes on where it was: nothing gives a pocket time. Its
+             * options are a page to read, so it stands still there too (the screen going off closes the dialog all the same).
              */
             override fun listening(
                 on: Boolean,
                 filled: Boolean,
+                read: Boolean,
             ) {
                 val cd = countdown ?: return
                 val at = SystemClock.elapsedRealtime()
@@ -220,7 +222,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                     }
 
                     else -> {
-                        cd.resume(at, floor = 0)
+                        cd.resume(at, floor = if (read) LockCountdown.RESUME_FLOOR_MS else 0)
                     }
                 }
             }
@@ -511,6 +513,8 @@ class QuickTreatmentActivity : ComponentActivity() {
         if (to == QuickSide.Set) {
             hold()
             lifecycleScope.launch { readSet() }
+        } else {
+            voice?.shown()
         }
         side = to
     }

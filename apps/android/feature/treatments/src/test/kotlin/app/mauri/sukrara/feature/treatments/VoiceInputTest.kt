@@ -117,6 +117,7 @@ internal class TestVoiceHost(
     override fun listening(
         on: Boolean,
         filled: Boolean,
+        read: Boolean,
     ) {
         listening += on to filled
     }
@@ -239,6 +240,15 @@ class VoiceInputTest {
             )
         }
 
+    /** The number heard first stands: *18* never becomes an *8* because that reading is the clear one. */
+    @Test fun aLaterReadingWithAnotherNumberIsNotTaken() =
+        runTest {
+            val v = voice()
+            say(v, "18 de rapita", "8 de rápida")
+            assertEquals("18 de rapita", v.result?.words)
+            assertFalse(form.rapid == "8")
+        }
+
     @Test fun anAmountThatIsNotTheUsualOneIsFilledInAndMarked() =
         runTest {
             usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0))
@@ -254,12 +264,74 @@ class VoiceInputTest {
             )
         }
 
-    @Test fun twoTimesInOneSentenceTakeTheFirstAndSaySo() =
+    /** Both stay in the form, each with its own time: the button's is for the one said without, or now. */
+    @Test fun twoTimesInOneSentenceStayWithTheirTreatments() =
         runTest {
             val v = voice()
             say(v, "he comido 50 gramos hace una hora y me he puesto 5 ahora")
-            assertEquals(Moment.Ago(60), form.moment)
-            assertTrue(v.result!!.times)
+            assertEquals(listOf("5", "50"), listOf(form.rapid, form.carbs))
+            assertEquals(Moment.Now, form.moment)
+            assertEquals(mapOf(TreatmentKind.Carbs to Moment.Ago(60)), form.own.toMap())
+            assertEquals(emptyList<VoiceFail>(), listOfNotNull(v.result?.fail))
+        }
+
+    @Test fun oneTimeForAllThatWasSaidIsTheButtons() =
+        runTest {
+            say(voice(), "hace veinte minutos me he puesto 6 y 45 gramos")
+            assertEquals(Moment.Ago(20), form.moment)
+            assertTrue(form.own.isEmpty())
+        }
+
+    /** What stood in the form before keeps its time: only what was said has the one that was said. */
+    @Test fun aTimeSaidMovesOnlyWhatWasSaid() =
+        runTest {
+            form.carbs = "30"
+            say(voice(), "me he puesto 6 hace una hora y cuarto")
+            assertEquals(Moment.Now, form.moment)
+            assertEquals(mapOf(TreatmentKind.RapidInsulin to Moment.Ago(75)), form.own.toMap())
+        }
+
+    @Test fun anAmountChangedByHandKeepsItsTimeAndTheButtonEndsIt() =
+        runTest {
+            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            form.carbs = ""
+            form.carbs = "55"
+            assertEquals(Moment.Ago(60), form.own[TreatmentKind.Carbs])
+            // nothing was picked: nothing ends
+            assertFalse(form.oneTime(picked = false))
+            // *Now* again, for all
+            assertTrue(form.oneTime(picked = true))
+            assertTrue(form.own.isEmpty())
+        }
+
+    @Test fun anotherTimeOnTheButtonIsForAll() =
+        runTest {
+            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            form.moment = Moment.Ago(10)
+            assertTrue(form.oneTime(picked = false))
+            assertTrue(form.own.isEmpty())
+        }
+
+    /** The rapid insulin counts from its own time, the carbs from theirs. */
+    @Test fun theQuietCountsFromEachOnesTime() {
+        val now = Instant.parse("2026-06-15T17:00:00Z")
+        val rules = QuietRules(afterInsulinMin = 60, afterCarbsMin = 15)
+        assertEquals(QuietNote(60, 5), QuietNote.of(rules, rapid = true, carbs = true, at = now, now = now, carbsAt = now.minusSeconds(600)))
+        assertEquals(QuietNote(20, 15), QuietNote.of(rules, rapid = true, carbs = true, at = now.minusSeconds(2400), now = now, carbsAt = now))
+    }
+
+    /** A phone that kept it over the lock screen, or couldn't store it, offers each with its own time again. */
+    @Test fun aKeptFormKeepsEachOnesTime() =
+        runTest {
+            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            val now = Instant.parse("2026-06-15T17:00:00Z")
+            val kept = TreatmentDraft.of(form, now, ZoneOffset.UTC)!!.form(ZoneOffset.UTC)
+            assertEquals(now.minusSeconds(3600), kept.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
+            assertEquals(now, kept.at(TreatmentKind.RapidInsulin, now, ZoneOffset.UTC))
+            val left = listOf(NewEntry(TreatmentKind.Carbs, 50.0, at = now.minusSeconds(3600)))
+            assertEquals(now.minusSeconds(3600), TreatmentDraft.of(left, now, now)!!.form(ZoneOffset.UTC).at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
+            @Suppress("UNCHECKED_CAST")
+            assertEquals(form.own.toMap(), TreatmentFormState.restored(form.saved()).own.toMap())
         }
 
     @Test fun theFirstTapSaysWhoHearsAndOnlyThenAsksForTheMicrophone() =
@@ -468,6 +540,52 @@ class VoiceInputTest {
             runCurrent()
             assertEquals("18", form.long)
             assertNull(v.result?.fail)
+        }
+
+    /** The service itself may not use the microphone, or doesn't know the language: said, and not offered again and again. */
+    @Test fun whoCouldNotHearIsNotAskedAgain() =
+        runTest {
+            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service))
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Failed(VoiceFail.NoLanguage))
+            runCurrent()
+            assertTrue(v.options)
+            assertEquals(VoiceFail.NoLanguage, v.cannot(VoiceHears.Service))
+            v.pick(VoiceHears.Service)
+            v.go()
+            runCurrent()
+            assertEquals(1, ears.listened.size)
+            v.pick(VoiceLanguage.Spanish)
+            assertNull(v.cannot(VoiceHears.Service))
+        }
+
+    @Test fun changedByHandWhatWasSaidOfTheSentenceIsOver() =
+        runTest {
+            val v = voice()
+            say(v, "100 gramos de pasta y 6 de rápida")
+            v.typed()
+            assertEquals(Why.FoodWeight, v.result?.said?.unclear?.why)
+            form.carbs = "60"
+            v.typed()
+            assertNull(v.result)
+            assertEquals(listOf("6", "60"), listOf(form.rapid, form.carbs))
+        }
+
+    @Test fun onlyWhoHeardItIsNamed() =
+        runTest {
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Failed(VoiceFail.NoConnection))
+            runCurrent()
+            assertNull(v.result!!.service)
+            v.chosen(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service))
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Failed(VoiceFail.NoConnection))
+            runCurrent()
+            assertEquals("Google", v.result!!.service)
         }
 
     @Test fun thePhonesOwnVarietyIsAskedFor() =

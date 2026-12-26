@@ -7,13 +7,17 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.assistants.OddAmount
+import app.mauri.sukrara.core.model.assistants.SaidTreatment
+import app.mauri.sukrara.core.model.assistants.Unclear
 import app.mauri.sukrara.core.model.assistants.Why
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,28 +36,36 @@ class VoiceTextsTest {
         return context.createConfigurationContext(config).resources
     }
 
+    /** A shared text, its places filled: the words, and the examples in the [heard] language. */
     private fun shared(
         group: String,
         id: String,
         language: String,
+        heard: VoiceLanguage = VoiceLanguage.Catalan,
     ): String {
-        val words =
-            texts
-                .getValue(group)
-                .jsonObject
-                .getValue(id)
-                .jsonObject
-        return words
-            .getValue(language)
-            .jsonPrimitive.content
+        fun text(
+            group: String,
+            id: String,
+            language: String,
+        ) = texts.getValue(group).jsonObject.getValue(id).jsonObject.getValue(language).jsonPrimitive.content
+        return text(group, id, language)
             .replace("{words}", "18")
+            .replace("{sentence}", text("examples", "sentence", heard.id))
+            .replace("{carbs}", text("examples", "carbs", heard.id))
+            .replace("{amount}", "18u")
+            .replace("{kind}", text("kinds", "rapid", language))
+            .replace("{other}", text("kinds", "long", language))
     }
 
     @Test fun everyTextIsTheSharedOne() {
+        val dose = SaidTreatment(TreatmentKind.RapidInsulin, 18.0)
         for (language in listOf("en", "es")) {
             val res = res(language)
-            for (why in Why.entries) assertEquals(shared("why", why.id, language), res.getString(whyText(why), "18"))
-            for (odd in OddAmount.entries) assertEquals(shared("odd", odd.id, language), res.getString(oddText(odd)))
+            for (heard in VoiceLanguage.entries) {
+                for (why in Why.entries) assertEquals(shared("why", why.id, language, heard), whyText(res, Unclear(why, "18"), heard))
+            }
+            assertEquals(shared("odd", "other_insulin", language), oddText(res, dose, OddAmount.OtherInsulin))
+            assertTrue(oddText(res, dose, OddAmount.Far).endsWith(shared("odd", "far", language)))
         }
         assertEquals(Why.entries.map { it.id }.toSet(), texts.getValue("why").jsonObject.keys)
         assertEquals(OddAmount.entries.map { it.id }.toSet(), texts.getValue("odd").jsonObject.keys)

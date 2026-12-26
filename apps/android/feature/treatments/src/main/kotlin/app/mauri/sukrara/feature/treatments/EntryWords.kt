@@ -29,11 +29,7 @@ object EntryWords {
         /** *My infusion sets*: a custom set's name. */
         mine: List<MySet>,
     ): String {
-        val amount =
-            TreatmentMarks.amount(
-                Treatment("", e.kind, e.amount, Instant.EPOCH, modifiedAt = Instant.EPOCH, origin = TreatmentOrigin.Phone),
-                res.configuration.locales[0],
-            )
+        val amount = amount(res, e.kind, e.amount)
         val kind =
             when (e.kind) {
                 TreatmentKind.RapidInsulin -> res.getString(R.string.treatment_entry_rapid, amount)
@@ -44,4 +40,15 @@ object EntryWords {
             }
         return if (e.note.isBlank()) kind else "$kind · ${e.note}"
     }
+
+    /** An amount alone, as the card writes it: *4.5u*, *30g*. */
+    fun amount(
+        res: Resources,
+        kind: TreatmentKind,
+        amount: Double,
+    ): String =
+        TreatmentMarks.amount(
+            Treatment("", kind, amount, Instant.EPOCH, modifiedAt = Instant.EPOCH, origin = TreatmentOrigin.Phone),
+            res.configuration.locales[0],
+        )
 }

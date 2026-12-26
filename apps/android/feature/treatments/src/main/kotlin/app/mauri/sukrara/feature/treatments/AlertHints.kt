@@ -64,15 +64,18 @@ data class QuietNote(
             carbs: Boolean,
             at: Instant,
             now: Instant,
+            /** The carbs' own time, where it isn't the insulin's. */
+            carbsAt: Instant = at,
         ): QuietNote? {
             fun left(
                 on: Boolean,
                 min: Int?,
+                at: Instant,
             ): Long? {
                 if (!on || min == null) return null
                 return Duration.between(now, at.plus(Duration.ofMinutes(min.toLong()))).toMinutes().takeIf { it > 0 }
             }
-            val note = QuietNote(left(rapid, rules.afterInsulinMin), left(carbs, rules.afterCarbsMin))
+            val note = QuietNote(left(rapid, rules.afterInsulinMin, at), left(carbs, rules.afterCarbsMin, carbsAt))
             return note.takeIf { it.highsMin != null || it.lowsMin != null }
         }
     }

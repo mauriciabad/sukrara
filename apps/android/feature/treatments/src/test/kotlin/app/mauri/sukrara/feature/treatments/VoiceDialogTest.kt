@@ -7,10 +7,12 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +24,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.designsystem.form.Moment
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -155,47 +158,35 @@ class VoiceDialogTest {
         assertEquals(emptyList<Any>(), log())
     }
 
-    /** What is still being said isn't in the form, so *Save* saves what is seen there, and stops listening. */
-    @Test fun savingWhileItListensSavesOnlyWhatIsInTheForm() =
+    /** What is still being said isn't in the form: *Save* waits, or it would be lost and look logged. */
+    @Test fun whileItListensNothingIsSaved() =
         open { scenario ->
             scenario.onActivity { it.form.carbs = "30" }
             listen()
             ears.hear(Heard.Ready, Heard.Words("9 unidades"))
             compose.waitForIdle()
+            compose.onNodeWithTag("treatment-save").assertIsNotEnabled()
             save()
             compose.waitForIdle()
-            ears.hear(Heard.Said(listOf("9 unidades")))
+            assertEquals(emptyList<Any>(), log())
+            ears.say("9 unidades")
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-heard").fetchSemanticsNodes().isNotEmpty() }
+            aMomentLater()
+            save()
             compose.waitForIdle()
-            assertEquals(listOf(TreatmentKind.Carbs to 30.0), log())
+            assertEquals(listOf(TreatmentKind.Carbs to 30.0, TreatmentKind.RapidInsulin to 9.0), log().sortedBy { it.first.name })
         }
 
-    /** An alert's sound comes first; then the carbs for it can be said, with the alert still up. */
-    @Test fun anAlertEndsTheListeningAndGreysTheMicrophoneForAMoment() =
+    /** A tap on the words is *stop*, not the loss of what was said. */
+    @Test fun aTapOnTheWordsTakesThem() =
         open {
             listen()
-            ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
+            ears.hear(Heard.Ready, Heard.Words("9 unidades"))
             compose.waitForIdle()
-            app.ringAhead.value = true
+            compose.onNodeWithText("9 unidades").performClick()
             compose.waitForIdle()
-            compose.onNodeWithTag("treatment-listening").assertDoesNotExist()
-            compose.onNodeWithTag("treatment-heard").assertExists()
-            compose.onNodeWithText("«me he tomado 1»").assertExists()
-            compose.onNodeWithTag("treatment-voice").assertIsNotEnabled()
-            aMomentLater()
-            save()
-            compose.waitForIdle()
-            assertEquals("half a sentence", emptyList<Any>(), log())
-            app.ringAhead.value = false
-            compose.waitForIdle()
-            compose.onNodeWithTag("treatment-voice").assertIsEnabled()
-            ears.listened.clear()
-            listen()
-            ears.say("15 gramos de hidratos")
-            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-listening").fetchSemanticsNodes().isEmpty() }
-            aMomentLater()
-            save()
-            compose.waitForIdle()
-            assertEquals(listOf(TreatmentKind.Carbs to 15.0), log())
+            assertEquals(1, ears.stops)
+            compose.onNodeWithTag("treatment-voice-options").assertDoesNotExist()
         }
 
     /**
@@ -235,6 +226,52 @@ class VoiceDialogTest {
             save()
             compose.waitForIdle()
             assertEquals(listOf(TreatmentKind.LongInsulin to 18.0), log())
+        }
+
+    /** One sentence, two times: both in sight, each in the log once and at its own time by one *Save*, and one *Undo* for both. */
+    @Test fun eachIsSavedAtItsOwnTimeAndUndoTakesBothBack() =
+        open {
+            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            compose.onNodeWithText("Hidratos · hace 1 h").assertIsDisplayed()
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            val now = app.treatments.clock.now()
+            val all = runBlocking { app.repo.since(Instant.EPOCH).first() }.filter { !it.deleted }.sortedBy { it.at }
+            assertEquals(listOf(TreatmentKind.Carbs, TreatmentKind.RapidInsulin), all.map { it.kind })
+            assertEquals(listOf(now.minusSeconds(3600), now), all.map { it.at })
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-saved").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Deshacer").performClick()
+            compose.waitForIdle()
+            assertEquals(emptyList<Any>(), log())
+        }
+
+    /** The time button is for all: the field's own time is seen to go, and TalkBack is told. */
+    @Test fun theTimeButtonIsForAllAndSaysSo() =
+        open { scenario ->
+            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            scenario.onActivity { it.form.moment = Moment.Ago(10) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Hidratos · hace 1 h").assertDoesNotExist()
+            compose.onNodeWithText("Hidratos").assertExists()
+            compose.onNodeWithContentDescription("Hace 10 min, para todo").assertExists()
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            assertEquals(1, runBlocking { app.repo.since(Instant.EPOCH).first() }.map { it.at }.toSet().size)
+        }
+
+    /** One of the two taken out by hand: the other is saved alone, still at its own time. */
+    @Test fun oneOfTheTwoTakenOutLeavesTheOther() =
+        open { scenario ->
+            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            scenario.onActivity { it.form.rapid = "" }
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            assertEquals(listOf(TreatmentKind.Carbs to 50.0), log())
+            val at = runBlocking { app.repo.since(Instant.EPOCH).first() }.single().at
+            assertEquals(app.treatments.clock.now().minusSeconds(3600), at)
         }
 
     /** The options take *Save*'s place: nothing is saved behind them. */

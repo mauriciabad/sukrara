@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -162,6 +164,35 @@ class TreatmentFormState(
         set(value) = noteText.put(value)
     var moment: Moment by time::moment
 
+    /**
+     * The kinds with a time of their own beside the form's (one sentence: *5 de rápida ahora y 18 de lenta hace una hora*): their
+     * field says it, and an amount changed by hand keeps it. The time button sets one time for all, which ends them ([oneTime]).
+     */
+    internal val own = mutableStateMapOf<TreatmentKind, Moment>()
+
+    /** The form's time when [own] was filled in. */
+    private var ownBeside: Moment? = null
+
+    internal fun ownTimes(times: Map<TreatmentKind, Moment>) {
+        own.clear()
+        own.putAll(times)
+        ownBeside = moment
+    }
+
+    /** One time for all once another one stands on the time button, or the same was [picked] again; true = some had their own. */
+    internal fun oneTime(picked: Boolean): Boolean {
+        if (own.isEmpty() || (!picked && moment == ownBeside)) return false
+        own.clear()
+        return true
+    }
+
+    /** When an entry of [kind] happens: at its own time, or the form's. */
+    fun at(
+        kind: TreatmentKind,
+        now: Instant,
+        zone: ZoneId,
+    ): Instant? = own[kind]?.let { it.instant(now, zone) ?: now } ?: at(now, zone)
+
     /** A set change's set as picked (null = the one [sets] gives a new change). */
     var siteType by mutableStateOf(siteType)
 
@@ -235,6 +266,7 @@ class TreatmentFormState(
         carbs = other.carbs
         note = other.note
         moment = other.moment
+        ownTimes(other.own.toMap())
     }
 
     /** The form as a list the saved state keeps ([restored] reads it). */
@@ -249,6 +281,7 @@ class TreatmentFormState(
             storedSet?.let { arrayListOf(it.type, it.days?.toString()) },
             siteType,
             ArrayList(start),
+            ArrayList(own.map { (kind, m) -> arrayListOf(kind.name, with(MomentState.Saver) { SAVED.save(MomentState(m)) }) }),
         )
 
     companion object {
@@ -270,7 +303,10 @@ class TreatmentFormState(
                 storedSet = (it[6] as List<String?>?)?.let { s -> SiteSet(s[0], s[1]?.toInt()) },
                 siteType = it[7] as String?,
                 start = it[8] as List<String?>,
-            )
+            ).also { form ->
+                val own = it[9] as List<List<Any?>>
+                form.ownTimes(own.associate { (kind, m) -> TreatmentKind.valueOf(kind as String) to MomentState.Saver.restore(m!!)!!.moment })
+            }
 
         /**
          * A new set change (the quick actions dialog's *Set*): [moment] = a new reservoir's, else now.
@@ -495,18 +531,17 @@ fun TreatmentDialogContent(
     }
     // what needs the fields' room while the time is open
     val covered = options || (open && (active.time.calendar || active.time.typing))
-    val greyed = active.greyed(clock, zone)
+    // what is being said isn't in the form yet: saved now, it would be lost and look logged
+    val greyed = greyedUnless(speaks?.listening != true, stringResource(R.string.voice_save_waits)) ?: active.greyed(clock, zone)
     val save = {
         val at = now()
-        val list = active.entries
+        val list = active.entries?.map { e -> if (e.kind in active.own) e.copy(at = active.at(e.kind, at, zone)) else e }
         if (speaks?.unseen() == true) {
             haptics.tick()
         } else if (greyed != null || list.isNullOrEmpty() || !active.canSave(at, zone)) {
             haptics.reject()
         } else {
             haptics.confirm()
-            // what is being said now isn't in the form yet
-            speaks?.cancel()
             onSave(list, active.at(at, zone).takeIf { it != at })
         }
     }
@@ -520,6 +555,8 @@ fun TreatmentDialogContent(
     }
     val hearing = options || speaks?.listening == true
     LaunchedEffect(hearing) { if (hearing) leaveFields() }
+    LaunchedEffect(form.rapid, form.long, form.carbs) { speaks?.typed() }
+    val optionsTitle = stringResource(R.string.voice_start)
     // nor has the time, until it is typed
     LaunchedEffect(open) { if (open) leaveFields() }
     // nor have the sets' cards
@@ -527,7 +564,14 @@ fun TreatmentDialogContent(
     val title = stringResource(if (side == QuickSide.Set && quick != null) setChangeTitle(quick.word) else editTitle(form.editing))
 
     // the switch has no title to read: the window says which side it is on
-    DialogSurface(sheet, if (quick == null) modifier else modifier.semantics { paneTitle = title }) {
+    DialogSurface(
+        sheet,
+        when {
+            options -> modifier.semantics { paneTitle = optionsTitle }
+            quick == null -> modifier
+            else -> modifier.semantics { paneTitle = title }
+        },
+    ) {
         DialogFrame(
             padding = if (sheet) 0.dp else 24.dp,
             // what was just said is in sight, whatever was scrolled away
@@ -541,7 +585,12 @@ fun TreatmentDialogContent(
                         if (open) fold(false) else unfold()
                     }
                 }
-                if (quick != null) {
+                if (options) {
+                    // a page of its own: its name, and nothing of the form's
+                    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Text(optionsTitle, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                    }
+                } else if (quick != null) {
                     // correcting the change just logged: its bin; not over the lock screen (a touch in a pocket)
                     QuickHeader(quick, label, if (later) CHIP_ERROR else 0.dp, onDelete.takeIf { lock == null }, chip)
                 } else {
@@ -565,7 +614,7 @@ fun TreatmentDialogContent(
                     // words only, in the sheet too (#315)
                     if (speaks != null && options) {
                         val (words, why) = voiceGo(speaks)
-                        DialogActions(why, lock, onOpenApp, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words)
+                        DialogActions(why, lock, null, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words, ring = false)
                     } else {
                         DialogActions(greyed, lock, onOpenApp, onCancel, save)
                     }
@@ -575,10 +624,23 @@ fun TreatmentDialogContent(
             // keeps drawing its side's time while it folds
             var picked by remember { mutableStateOf(active.time) }
             if (open) picked = active.time
+            // one time for all: the fields' own ones are seen to go, and TalkBack is told
+            var forAll by remember { mutableStateOf(false) }
+            LaunchedEffect(active.moment) { if (active.oneTime(picked = false)) forAll = true }
+            LaunchedEffect(active.own.isEmpty()) { if (active.own.isNotEmpty()) forAll = false }
             Reveal(open) {
-                Box(Modifier.padding(top = GAP)) { WhenPicker(picked, clock, zone, onDone = { fold(true) }) }
+                Box(Modifier.padding(top = GAP)) {
+                    WhenPicker(picked, clock, zone, onDone = {
+                        if (active.oneTime(picked = true)) forAll = true
+                        fold(true)
+                    })
+                }
             }
+            Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, whenLabel(active, zone, clock, CardWords.of(resources))) else "")
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
+            VoiceBox(speaks, show = !options && !open, quietFields { speaks?.open() }) { said ->
+                EntryWords.of(resources, said.map { NewEntry(it.kind, it.amount) }, emptyList())
+            }
             val reduced = LocalReducedMotion.current
             val slide = with(LocalDensity.current) { Motion.SHARED_AXIS_SLIDE.roundToPx() }
             AnimatedContent(
@@ -627,12 +689,11 @@ fun TreatmentDialogContent(
                         SetFields(form, setRow, zone, clock, choosing, choose, cursor, save)
                     } else {
                         DraftRow(draft, zone)
-                        AmountFields(form, cursor)
+                        AmountFields(form, speaks, zone, clock, cursor)
                         Spacer(Modifier.height(GAP))
-                        VoiceRow(speaks, quietFields { speaks?.tap() }, quietFields { speaks?.open() }) {
+                        VoiceRow(speaks, quietFields { speaks?.tap() }) {
                             NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
                         }
-                        VoiceLines(speaks) { said -> EntryWords.of(resources, said.map { NewEntry(it.kind, it.amount) }, emptyList()) }
                         penLine?.let { line -> Box(Modifier.padding(top = GAP)) { line() } }
                         QuietLine(form, quiet, zone, clock)
                         Reveal(form.entries == null) {
@@ -704,22 +765,34 @@ private fun ProblemLine(problem: String?) {
 @Composable
 private fun AmountFields(
     form: TreatmentFormState,
+    voice: VoiceInput?,
+    zone: ZoneId,
+    now: Instant,
     cursor: (DialogField) -> Modifier,
 ) {
     val editing = form.editing
     if (editing == TreatmentKind.Note) return
+    val words = CardWords.of(LocalResources.current)
+    // *Lenta · hace 1 h*: where TalkBack reads it with the amount
+    val name: @Composable (TreatmentKind, Int) -> String = { kind, id ->
+        val own = form.own[kind]?.let { momentLabel(it, form.at(kind, now, zone), zone, now, words) }
+        listOfNotNull(stringResource(id), own?.replaceFirstChar { it.lowercase() }).joinToString(" · ")
+    }
+    val rapid = name(TreatmentKind.RapidInsulin, R.string.treatment_rapid)
+    val long = name(TreatmentKind.LongInsulin, R.string.treatment_long)
+    val carbs = name(TreatmentKind.Carbs, R.string.treatment_carbs)
     val fields: @Composable (Modifier) -> Unit = { m ->
         if (editing == null || editing == TreatmentKind.RapidInsulin) {
-            TreatmentAmountField(form.rapidText, "rapid", m.then(cursor(DialogField.Rapid)).testTag("treatment-rapid"))
+            TreatmentAmountField(form.rapidText, "rapid", m.then(cursor(DialogField.Rapid)).justFilled(form, voice, TreatmentKind.RapidInsulin).testTag("treatment-rapid"), name = rapid)
         }
         if (editing == null || editing == TreatmentKind.LongInsulin) {
-            TreatmentAmountField(form.longText, "long", m.then(cursor(DialogField.Long)).testTag("treatment-long"))
+            TreatmentAmountField(form.longText, "long", m.then(cursor(DialogField.Long)).justFilled(form, voice, TreatmentKind.LongInsulin).testTag("treatment-long"), name = long)
         }
         if (editing == null || editing == TreatmentKind.Carbs) {
-            TreatmentAmountField(form.carbsText, "carbs", m.then(cursor(DialogField.Carbs)).testTag("treatment-carbs"))
+            TreatmentAmountField(form.carbsText, "carbs", m.then(cursor(DialogField.Carbs)).justFilled(form, voice, TreatmentKind.Carbs).testTag("treatment-carbs"), name = carbs)
         }
     }
-    val names = listOf(R.string.treatment_rapid, R.string.treatment_long, R.string.treatment_carbs).map { stringResource(it) }
+    val names = listOf(rapid, long, carbs)
     val style = MaterialTheme.typography.bodySmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -785,6 +858,8 @@ private fun DialogActions(
     save: () -> Unit,
     cancelWord: String = stringResource(R.string.treatment_cancel),
     saveWord: String = stringResource(R.string.treatment_save),
+    /** The countdown shows on *Cancel*; it stands still behind the microphone's options. */
+    ring: Boolean = true,
 ) {
     Box {
         DialogActionRow(
@@ -799,7 +874,7 @@ private fun DialogActions(
                     }
                 },
         ) {
-            CountdownCancel(lock, cancelWord, onCancel)
+            CountdownCancel(lock.takeIf { ring }, cancelWord, onCancel)
             Spacer(Modifier.width(8.dp))
             Greyable(greyed) { usable ->
                 Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
@@ -852,9 +927,11 @@ fun TreatmentAmountField(
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Next,
     onKeyboardAction: KeyboardActionHandler? = null,
+    /** Its label where it says more than the kind (its own time). */
+    name: String? = null,
 ) {
-    val name =
-        stringResource(
+    val label =
+        name ?: stringResource(
             when (kind) {
                 "rapid" -> R.string.treatment_rapid
                 "long" -> R.string.treatment_long
@@ -868,7 +945,7 @@ fun TreatmentAmountField(
         modifier = modifier,
         inputTransformation = AmountInput,
         textStyle = MaterialTheme.typography.titleLarge,
-        label = { TreatmentKindLabel(kind, name) },
+        label = { TreatmentKindLabel(kind, label) },
         suffix = { Text(stringResource(if (grams) R.string.treatment_unit_g else R.string.treatment_unit_u)) },
         isError = invalid,
         // whole grams: the plain number pad; insulin has a decimal mark
@@ -938,15 +1015,16 @@ private fun QuietLine(
     now: Instant,
 ) {
     val words = CardWords.of(LocalContext.current.resources)
-    // a time later than now isn't saved: it quiets nothing
+    // a time later than now isn't saved: it quiets nothing. Each counts from its own time
     val note =
-        form.at(now, zone)?.let { at ->
+        form.at(TreatmentKind.RapidInsulin, now, zone)?.let { at ->
             QuietNote.of(
                 rules,
                 rapid = TreatmentForm.parse(form.rapid, grams = false) is TreatmentForm.Amount.Valid,
                 carbs = TreatmentForm.parse(form.carbs, grams = true) is TreatmentForm.Amount.Valid,
                 at = at,
                 now = now,
+                carbsAt = form.at(TreatmentKind.Carbs, now, zone) ?: at,
             )
         }
     // keeps the last text while the line slides out
@@ -982,8 +1060,12 @@ private fun quietText(
  * no room in the layout.
  */
 @Composable
-private fun LockAnnouncement(on: Boolean) {
-    val text = if (on) pluralStringResource(R.plurals.treatment_lock_closes_in, 10, 10) else ""
+private fun LockAnnouncement(on: Boolean) =
+    Announcement(if (on) pluralStringResource(R.plurals.treatment_lock_closes_in, 10, 10) else "")
+
+/** [text] said to TalkBack once, as it comes; nothing to see. */
+@Composable
+private fun Announcement(text: String) {
     Box(
         Modifier.size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite

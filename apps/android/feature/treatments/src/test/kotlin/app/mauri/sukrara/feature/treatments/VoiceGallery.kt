@@ -104,6 +104,8 @@ class VoiceGallery {
             },
             Shot("4-filled", go = said("6 de rápida y 18 lenta hace 20 minutos")),
             Shot("4-half-understood", go = said("100 gramos de pasta y 6 de rápida")),
+            Shot("4-two-times", go = said("me he puesto 5 ahora y 18 de lenta hace una hora")),
+            Shot("8-large-two-times", scale = 2f, go = said("me he puesto 5 ahora y 18 de lenta hace una hora")),
             Shot("4-not-understood", go = said("hola buenos días")),
             Shot(
                 "4-other-insulin",
@@ -122,6 +124,10 @@ class VoiceGallery {
                 tap()
                 ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
                 alertAhead(true)
+            },
+            Shot("4-google-cannot", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service)) { ears ->
+                tap()
+                ears.hear(Heard.Failed(VoiceFail.NotAllowed))
             },
             Shot("5-no-recogniser", VoiceOffer(), any = false),
             Shot("6-lock-idle", lock = true),

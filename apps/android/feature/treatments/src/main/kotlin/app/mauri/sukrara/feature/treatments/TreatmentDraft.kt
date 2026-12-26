@@ -31,6 +31,8 @@ data class TreatmentDraft(
     val atMs: Long = 0,
     /** When it was kept, epoch ms; 0 = no draft. */
     val keptMs: Long = 0,
+    /** The kinds with a time of their own ([TreatmentFormState.own]), epoch ms. */
+    val ownMs: Map<String, Long> = emptyMap(),
 ) {
     val at: Instant get() = Instant.ofEpochMilli(atMs)
     val keptAt: Instant get() = Instant.ofEpochMilli(keptMs)
@@ -39,7 +41,10 @@ data class TreatmentDraft(
     fun offered(now: Instant): Boolean = keptMs > 0 && Duration.between(keptAt, now) < KEEP && exact(rapid, long, carbs)
 
     /** The form filled with it, at its time (Save stores it then; *Now* moves it to the moment of saving). */
-    fun form(zone: ZoneId): TreatmentFormState = TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone))
+    fun form(zone: ZoneId): TreatmentFormState =
+        TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone)).also { form ->
+            form.ownTimes(ownMs.entries.associate { (kind, ms) -> TreatmentKind.valueOf(kind) to Moment.of(Instant.ofEpochMilli(ms), zone) })
+        }
 
     companion object {
         val EMPTY = TreatmentDraft()
@@ -78,6 +83,7 @@ data class TreatmentDraft(
                 note = entries.firstNotNullOfOrNull { it.note }.orEmpty(),
                 atMs = at.toEpochMilli(),
                 keptMs = now.toEpochMilli(),
+                ownMs = entries.mapNotNull { e -> e.at?.let { e.kind.name to it.toEpochMilli() } }.toMap(),
             ).takeIf { it.rapid.isNotEmpty() || it.long.isNotEmpty() || it.carbs.isNotEmpty() }
         }
 
@@ -93,7 +99,8 @@ data class TreatmentDraft(
         ): TreatmentDraft? {
             if (!form.hasInput || !exact(form.rapid, form.long, form.carbs)) return null
             val at = form.at(now, zone) ?: return null
-            return TreatmentDraft(form.rapid, form.long, form.carbs, form.note, at.toEpochMilli(), now.toEpochMilli())
+            val own = form.own.keys.associate { it.name to (form.at(it, now, zone) ?: at).toEpochMilli() }
+            return TreatmentDraft(form.rapid, form.long, form.carbs, form.note, at.toEpochMilli(), now.toEpochMilli(), own)
         }
     }
 }
