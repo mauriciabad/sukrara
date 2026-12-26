@@ -42,7 +42,7 @@
             var now = PumpCare.Now()
             now.history = facts.glucose.history ?? "example"
             (now.isTheirs, now.isLinked) = (facts.source.person == .theirs, facts.source.isLinked)
-            now.glucose = facts.source.kind
+            (now.glucose, now.otherSensor) = (facts.source.kind, facts.source.otherSensor)
             now.changes = facts.treatments.filter { $0.k == .site }
             if [.pump, .pumpLate].contains(scene) {
                 let use = ScriptedPump.use(late: scene == .pumpLate, now: .now)

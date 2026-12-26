@@ -21,6 +21,8 @@ final class PumpCare {
         /// From another Sukrara, also one's own on another phone: that one reminds.
         var isLinked = false
         var glucose: SourceKind?
+        /// The glucose is of a sensor of another brand that this iPhone reads itself; nil = a Libre 3's, or another source's.
+        var otherSensor: OtherSensorFamily?
         var pump = PumpState.none
         /// Every set change of the log.
         var changes: [Treatment] = []
@@ -327,9 +329,9 @@ final class PumpCare {
         return PumpSetNow(start: start.map { Date(timeIntervalSince1970: TimeInterval($0)) })
     }
 
-    /// This iPhone reads the glucose itself, from a Libre 3, the only sensor it reads: no pump gets that, so none rings for it (SPEC §2).
-    /// One that a pump reads too, as a Dexcom, must not count here.
-    var isSensorHere: Bool { now.glucose == .sensor }
+    /// This iPhone reads the glucose itself, from a Libre 3: no pump gets that, so none rings for it (SPEC §2). A Dexcom G7 isn't meant:
+    /// an Omnipod 5 or a Tandem hears it too.
+    var isSensorHere: Bool { now.glucose == .sensor && now.otherSensor == nil }
 
     /// The pump in use that gets one's own glucose too: what *Where should your alerts ring?* is answered about.
     var alarmPump: PumpSystem? {

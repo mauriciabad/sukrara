@@ -6908,7 +6908,8 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
   low?* where one that rang like an alarm would come as a notification beside the pump; no settings file brings it. The
   question and the page say who rings then, by this pump and these alerts. With a Libre 3 this iPhone reads itself **no pump gets
   the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, every alert rings as set, and an earlier
-  answer is kept for when the glucose comes another way (Android's answer counts with its own sensor too: SPEC §2). While
+  answer is kept for when the glucose comes another way. With a Dexcom G7 it reads itself the answer counts, for an Omnipod 5 or a
+  Tandem hears that one too (Android's counts with every sensor of its own: SPEC §2). While
   only the pump rings for a low, its own page, *Sound* and *Try It* say so, and *Only on Your Watch* leaves it out. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
   while that one is heard; after a start not before it has spoken. What iOS is given to ring by itself is judged for the time it rings
   (`AlertController.ringSettings(at:)`): once the pump's data would be old, the low repeats aloud. A very low rings whatever is answered.

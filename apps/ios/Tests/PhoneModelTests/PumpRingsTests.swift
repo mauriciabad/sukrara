@@ -187,6 +187,30 @@ struct PumpRingsTests {
         #expect(!care.asksWhereAlertsRing(world.logic.own))
     }
 
+    /// A Dexcom G7 that this iPhone reads itself is heard by a Tandem or an Omnipod 5 too: the answer counts, and stays.
+    @Test func withADexcomOfItsOwnTheAnswerCounts() async {
+        let world = await world(about: .tandem, from: .dexcomShare)
+        let care = world.logic.parts.pump.care
+        await world.tell(.pumpUse(PumpFacts(pump: .tandem, isAnswered: true, person: .yours)))
+        let own = SourceFacts(person: .yours, kind: .sensor, pairing: .paired, otherSensor: .dexcomG7)
+        await world.tell(.source(own))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump] && care.alarmPump == .tandem && !care.isSensorHere)
+        await world.logic.settled()
+        #expect(world.logic.own.rings == [.pump] && world.logic.own.ringsPump == PumpSystem.tandem.rawValue)
+
+        // back to a Libre 3 it doesn't count, and with the G7 again it does
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        #expect(world.logic.alerts.ringSettings.rings.isEmpty && care.alarmPump == nil)
+        await world.tell(.source(own))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump])
+
+        // nobody answered: home asks
+        var rules = world.logic.own
+        (rules.rings, rules.ringsPump) = ([], "")
+        _ = await world.logic.set(alerts: rules)
+        #expect(care.asksWhereAlertsRing(world.logic.own))
+    }
+
     /// One's own glucose from one's own other phone: that one rings by its own answer, this one as it is set.
     @Test func onASecondPhoneNoPumpRingsInstead() async {
         let world = await world(from: .careLink)

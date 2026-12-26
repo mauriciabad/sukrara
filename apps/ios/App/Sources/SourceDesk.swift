@@ -653,8 +653,9 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         let answer = await sensor.pair(family)
         if case .success = answer {
             paired(.paired)
-            // paired before, with another one: only which is new
+            // paired before, with another one: only which is new, and that one's readings are among what is only kept
             tellSource()
+            listKept()
         }
         return answer
     }

@@ -71,8 +71,8 @@ final class PumpHubPart: HubPart, PumpAsks {
         care.look(
             .init(
                 history: hub.history?.id, isTheirs: source.person == .theirs, isLinked: source.isLinked,
-                glucose: source.kind, pump: hub.pump, changes: hub.log.entries.filter { $0.k == .site }, night: night,
-                use: care.now.use))
+                glucose: source.kind, otherSensor: source.otherSensor, pump: hub.pump,
+                changes: hub.log.entries.filter { $0.k == .site }, night: night, use: care.now.use))
         if let set = care.checklist { hub.alerts.setPumpSet(set) }
         // in no turn of the hub's line: it waits for all settings, and no reading waits for those
         if care.isAboutAnother(hub.own) {
