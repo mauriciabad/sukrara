@@ -10,6 +10,7 @@ namespace Sukrara.App.Tests;
 /// <summary>What Sukrara asks of Windows' notifications while it answers a message that another program sent and waits for: the
 /// clock or a setting changed, an installer closes it. Windows itself answers here, under a name that nobody else has, and nothing is
 /// ever shown: the only notice is for tomorrow, and goes at once.</summary>
+[Collection(TrayIconTests.Windows)]
 public sealed class SystemNotificationCenterTests : IDisposable
 {
     const string Name = "app.mauri.sukrara.tests", Notice = "a-notice", TheOther = Name + ".other";

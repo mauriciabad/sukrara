@@ -63,6 +63,19 @@ sealed class OtherVersion(Distribution version, string localAppData)
         return file.Exists ? new DateTimeOffset(file.LastWriteTimeUtc) : default;
     }
 
+    /// <summary>Windows started this one, and the other was used after it. Until that one comes the person would see an older history,
+    /// and be alerted by older settings. It may come late: Windows starts a package's program after all of the <c>Run</c> key's, one after
+    /// the other, waiting up to 30 s for each (100 s after this one on the PC where it was looked at, 2026-12-26). Or never, where only this
+    /// one starts with Windows. So it is started now, as at a sign-in, and takes this one's place once it is there
+    /// (<see cref="SingleInstance"/>). Until then, and where it doesn't come, this one watches.</summary>
+    /// <param name="lastUsed">When this one last ran, before now.</param>
+    /// <param name="start">Starts the package's program of that name.</param>
+    public void LetIn(DateTimeOffset lastUsed, Action<string> start)
+    {
+        // what a package starts carries its identity, so the Store's version can't start the website's; that one comes first anyway
+        if (version == Distribution.Github && IsInstalled && LastUsed(theirs) > lastUsed) start(AppID);
+    }
+
     /// <summary>What the other one has takes the place of what this one has. Only while neither runs, before anything here is read.
     /// Whole or not at all: false = Windows didn't let it, and this one has what it had.</summary>
     /// <param name="asksToStart">The other one's setup may say that it starts with Windows. That one does, not this: setup asks
@@ -137,10 +150,24 @@ sealed class OtherVersion(Distribution version, string localAppData)
         ? L10n.T("Sukrara from the website") : L10n.T("Sukrara from the Microsoft Store");
 
     /// <summary>Asked when this one is opened while the other runs.</summary>
-    public (string Title, string Text) TakesOver => (
-        L10n.T("Use this Sukrara from now on?"),
-        L10n.F($"{Its} is open, and only one can run on a PC: two would alert you twice.") + "\n\n" + L10n.T(
-            "If you use this one, the other closes and no longer starts with Windows. Your history, your settings and your sign-ins come along."));
+    public (string Title, string Text) TakesOver(SingleInstance.Change change)
+    {
+        var closes = change.StartsNoMore ? L10n.T("If you use this one, the other closes and no longer starts with Windows.")
+            : L10n.T("If you use this one, the other closes. Uninstall it afterwards, or it will open again with Windows.");
+        // else that is asked next
+        var brings = change.HasItAll ? " " + L10n.T("Your history, your settings and your sign-ins come along.") : "";
+        return (
+            L10n.T("Use this Sukrara from now on?"),
+            L10n.F($"{Its} is open, and only one can run on a PC: two would alert you twice.") + "\n\n" + closes + brings);
+    }
+
+    /// <summary>Asked after that where each may have something that the other hasn't (<see cref="SingleInstance.Change"/>): what this
+    /// one has is lost with a yes.</summary>
+    /// <param name="lastUsed">When this one last ran.</param>
+    public (string Title, string Text) TakesItsHistory(DateTimeOffset lastUsed) => (
+        L10n.T("Replace this one's history?"),
+        L10n.F($"{Its} was open without this one, so each has its own history, settings and sign-ins. This one's go up to {SourceDates.Moment(lastUsed)}.")
+        + "\n\n" + L10n.T("Yes: the other's take their place, and what is only in this one is lost. No: this one goes on with its own, and the other's stay where they are."));
 
     /// <summary>Asked when this one is opened for the first time and the other was used here.</summary>
     public (string Title, string Text) ComesAlong => (

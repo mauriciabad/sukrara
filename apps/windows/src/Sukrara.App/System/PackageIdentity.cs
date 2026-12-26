@@ -38,6 +38,30 @@ static unsafe partial class PackageIdentity
         }
     }
 
+    /// <summary>Starts the program that Windows knows as <paramref name="app"/>, a package's, as at a sign-in. Behind whoever asks: right
+    /// after a sign-in it can take long.</summary>
+    public static void StartAtSignIn(string app) =>
+        Task.Run(() => AppDelegate.Attempt("the version used last isn't started", () => Start(app, LaunchPlan.AtSignIn)));
+
+    /// <exception cref="COMException">Windows doesn't.</exception>
+    internal static void Start(string app, string arguments)
+    {
+        // nobody asked for it, so nobody is told
+        const uint noError = 2;
+        ((IApplicationActivationManager)new ApplicationActivationManager()).ActivateApplication(app, arguments, noError, out _);
+    }
+
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class ApplicationActivationManager;
+
+    /// <summary>Only its first method.</summary>
+    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IApplicationActivationManager
+    {
+        void ActivateApplication(
+            [MarshalAs(UnmanagedType.LPWStr)] string app, [MarshalAs(UnmanagedType.LPWStr)] string arguments, uint options,
+            out uint process);
+    }
+
     /// <summary>null = this process has no package.</summary>
     static string? FamilyName()
     {

@@ -77,6 +77,52 @@ public sealed class OtherVersionTests : IDisposable
         Assert.False(other.IsWaiting);
     }
 
+    /// <summary>What the person is told is what happens: the first versions of the website go on starting with Windows, and a history
+    /// that would take the place of a newer one is asked about apart.</summary>
+    [Fact]
+    public void TheQuestionPromisesNoMoreThanHappens()
+    {
+        string Asked(bool startsNoMore, bool hasItAll) =>
+            new OtherVersion(Distribution.Store, local).TakesOver(new(startsNoMore, hasItAll)).Text;
+        var (noMore, uninstall, comes) = (
+            L10n.T("If you use this one, the other closes and no longer starts with Windows."),
+            L10n.T("If you use this one, the other closes. Uninstall it afterwards, or it will open again with Windows."),
+            L10n.T("Your history, your settings and your sign-ins come along."));
+        Assert.EndsWith($"{noMore} {comes}", Asked(startsNoMore: true, hasItAll: true));
+        Assert.EndsWith($"{uninstall} {comes}", Asked(startsNoMore: false, hasItAll: true));
+        Assert.EndsWith(noMore, Asked(startsNoMore: true, hasItAll: false));
+    }
+
+    /// <summary>Windows starts a package's program minutes after the website's, or never: the website's, used before it, starts it
+    /// itself. Where the website's was used last, or the other isn't there, nothing is started.</summary>
+    [Fact]
+    public void AtSignInTheOlderOneLetsTheNewerInAtOnce()
+    {
+        var started = new List<string>();
+        var (mine, theirs) = (DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(-1));
+        void SignIn(Distribution version, DateTimeOffset lastUsed) => new OtherVersion(version, local).LetIn(lastUsed, started.Add);
+        SignIn(Distribution.Github, mine);
+        Used(website, "website's");
+        Used(store, "store's");
+        File.SetLastWriteTimeUtc(Path.Combine(store.Logs, "sukrara.log"), theirs.UtcDateTime);
+        SignIn(Distribution.Github, theirs.AddMinutes(1));
+        // a package can't start it
+        SignIn(Distribution.Store, mine);
+        Assert.Empty(started);
+        SignIn(Distribution.Github, mine);
+        Assert.Equal(SukraraIDs.PackageAppID, Assert.Single(started));
+        // uninstalled: Windows took its folder
+        Directory.Delete(Path.Combine(local, "Packages"), recursive: true);
+        SignIn(Distribution.Github, mine);
+        Assert.Single(started);
+    }
+
+    /// <summary>Windows itself is asked, and says that there is no such app.</summary>
+    [Fact]
+    public void WhereWindowsKnowsNoSuchPackageNothingStarts() =>
+        Assert.Throws<System.Runtime.InteropServices.COMException>(
+            () => PackageIdentity.Start("Nobody.Sukrara_0000000000000!Sukrara", LaunchPlan.AtSignIn));
+
     /// <summary>Back again after weeks: what was used last is what they expect, not what this one had then.</summary>
     [Fact]
     public void ItTakesThePlaceOfWhatThisOneHad()
@@ -140,7 +186,7 @@ public sealed class OtherVersionTests : IDisposable
         Directory.CreateDirectory(Path.Combine(local, "Packages", SukraraIDs.PackageFamily));
         Assert.True(toStore.IsInstalled && toWebsite.IsInstalled);
         Assert.Contains(L10n.T("Sukrara from the website"), toStore.AlsoInstalled);
-        Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver.Text);
+        Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver(new(StartsNoMore: true, HasItAll: true)).Text);
     }
 
     /// <summary>The other one was ended from outside, and Windows holds its <i>Sukrara may have stopped</i>. That is so until this one

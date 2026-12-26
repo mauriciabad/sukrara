@@ -37,5 +37,7 @@ static partial class Message
     }
 
     /// <summary>A warning that asks, with Windows' <i>Yes</i> and <i>No</i>; true = yes.</summary>
-    public static bool Ask(string title, string text) => MessageBoxW(0, text, title, 0x4 | 0x30 | 0x10000) == 6;
+    /// <param name="no"><i>No</i> is chosen: Enter takes nothing away.</param>
+    public static bool Ask(string title, string text, bool no = false) =>
+        MessageBoxW(0, text, title, 0x4 | 0x30 | 0x10000 | (no ? 0x100u : 0)) == 6;
 }

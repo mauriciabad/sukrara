@@ -29,16 +29,31 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
             var other = OtherVersion.Of(plan);
+            var atSignIn = args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn;
+            var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
+            var brings = false;
+            bool TakesOver(SingleInstance.Change change)
+            {
+                if (other is null || !Ask(other.TakesOver(change))) return false;
+                brings = change.HasItAll || Ask(other.TakesItsHistory(lastUsed), no: true);
+                return true;
+            }
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
-                LaunchPlan.LinkIn(args), me: new(
-                    plan.Distribution, args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn,
-                    OtherVersion.LastUsed(plan.Data.Paths), () => other != null && Ask(other.TakesOver)));
+                LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
+                { StartsWithWindows = () => RunKey.StartsTheWebsites });
             if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
-            if (other != null && (only.BringsOver || other.IsWaiting && Ask(other.ComesAlong))
-                && !other.BringOver(asksToStart: only.TookOver == null))
-                Message.Show(other.StaysThere.Title, other.StaysThere.Text);
+            if (other != null)
+            {
+                if (brings || other.IsWaiting && Ask(other.ComesAlong))
+                {
+                    if (other.BringOver(asksToStart: only.TookOver == null)) only.HasItAll();
+                    else Message.Show(other.StaysThere.Title, other.StaysThere.Text);
+                }
+                // not one that has just let this one in
+                if (atSignIn && only.TookOver == null) other.LetIn(lastUsed, PackageIdentity.StartAtSignIn);
+            }
             settings = Settings(plan);
         }
         catch (LaunchException e)
@@ -68,7 +83,7 @@ static class Program
         return 0;
     }
 
-    static bool Ask((string Title, string Text) question) => Message.Ask(question.Title, question.Text);
+    static bool Ask((string Title, string Text) question, bool no = false) => Message.Ask(question.Title, question.Text, no);
 
     /// <summary>The person's settings. Read before anything shows: a file that can't be opened ends the launch with a
     /// message.</summary>

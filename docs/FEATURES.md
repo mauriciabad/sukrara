@@ -657,13 +657,15 @@ runs. *A history of its own* → *OK*. Everything but Windows' own notifications
 - **Start with Windows** has one switch, Windows'. Turned off in the Task Manager, only there it can be turned on again: Settings and setup say so, with *Open startup apps*.
 - **Both versions on one PC** (`OtherVersion`): one runs at a time. Opening the other asks *Use this Sukrara from now on?*: yes, and the one that ran quits, starts with Windows no more,
   and its history, settings and sign-ins come along; no, and its window opens. The first time, with the other one not running, it asks *Bring your history along?* If both start
-  with Windows, the one used last watches. A `sukrara:` link is opened by whichever runs. Settings › General says that the other is installed too.
+  with Windows, the one used last watches: when Windows starts the website's first and the Store's was used after it, the website's starts that one itself and gives it its place, without asking.
+  Where each was used without the other, it asks too: *Replace this one's history?*, with *No* chosen; *No* keeps what this one has. The website's 0.1.0 knows of no other version: it is quit as from its
+  own menu, and the question says that it opens again with Windows until it is uninstalled. A `sukrara:` link is opened by whichever runs. Settings › General says that the other is installed too.
   What the other one left with Windows (*Sukrara may have stopped*, an update's notice, an old alert in the list) goes once the one that is open watches, and not before: until then it is so.
 
 **States and exits**: *An update waits* → *Install…* → *Close and update* / *Later*; put off, it is said again the next day. *With an alert up* → it waits, or *Later*. *The Store doesn't answer*,
 *doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *It matters* (the notification) → a click opens the
 panel, or its ×; it goes by itself once another version runs. *It matters, and the Store hasn't got it* → the same, then the notification of the row before. *Off in Windows' startup apps* → *Open
-startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *The history didn't come along* → said once; this version goes on with what it had,
+startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *Replace this one's history?* → yes / no; no leaves both as they are. *The history didn't come along* → said once; this version goes on with what it had,
 and the other still has its own. *The other is installed too* → *Installed apps…*, or leave both.
 
 ## Updates (Android, GitHub version)

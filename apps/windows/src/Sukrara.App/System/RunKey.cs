@@ -32,8 +32,21 @@ sealed class RunKey(string program) : LoginService
     internal LoginItem.Status Of(string? command, byte[]? approved)
     {
         if (!string.Equals(command, Command, StringComparison.OrdinalIgnoreCase)) return LoginItem.Status.Off;
-        return approved is [var first, ..] && (first & 1) == 1
-            ? LoginItem.Status.NeedsApproval : LoginItem.Status.On;
+        return IsOff(approved) ? LoginItem.Status.NeedsApproval : LoginItem.Status.On;
+    }
+
+    static bool IsOff(byte[]? approved) => approved is [var first, ..] && (first & 1) == 1;
+
+    /// <summary>Whether Windows starts the website's version, whichever copy of it. A package reads the person's own list too: only
+    /// what it writes there stays its own.</summary>
+    public static bool StartsTheWebsites
+    {
+        get
+        {
+            using var run = Registry.CurrentUser.OpenSubKey(Run);
+            using var approved = Registry.CurrentUser.OpenSubKey(Approved);
+            return run?.GetValue(Name) is string && !IsOff(approved?.GetValue(Name) as byte[]);
+        }
     }
 
     public void Register()
