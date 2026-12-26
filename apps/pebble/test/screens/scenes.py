@@ -252,6 +252,8 @@ def app():
             App("logged-long", *logs(0, "SDS"), Step(1000, said=STORED), Step(4000)), App("logged-es", *logs(), Step(1000, said=STORED), Step(4000), es=True),
             App("undo-5", *logs(), Step(1000, said=STORED), Step(10500)), App("undone", *logs(), Step(1000, said=STORED), Step(1200, "S"), done(1300), Step(1600)),
             App("logged-over", *logs(), Step(1000, said=STORED), Step(11200))]
+    out += [App("now-sent", *logs(), Step(1000, "B")), App("now-sent-es", *logs(), Step(1000, "B"), es=True), App("list-sent-es", *logs(), Step(1000, "BS"), es=True),
+            App("queued-late-es", *logs(), Step(12000), es=True), App("queued-mute-late", Step(0, "SDDDSS"), Step(12000))]
     out += [App("queued", *logs(), far=True), App("queued-es", *logs(), far=True, es=True), App("queued-late", *logs(), Step(11000)),
             App("queued-undo", *logs(), Step(1000, said=STORED), Step(1200, "S", far=True)),
             App("queued-mute", Step(1100, "DS"), far=True, **low), App("queued-mute-es", Step(1100, "DS"), far=True, es=True, **low),

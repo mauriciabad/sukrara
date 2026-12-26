@@ -463,6 +463,48 @@ static void true_words(void) {
     presses("B");
   }
 
+  // it went out and nobody heard the answer: the phone may have it, and nothing says that it hasn't
+  int32_t end;
+  watch_empty();
+  watch_goes(false);
+  opens(false);
+  payload(NULL);
+  logs(SK_ENTRY_K_CARBS);
+  presses("BB");
+  says("sent, on the glucose", "g may be logged");
+  is("and in the watch's list of apps", strstr(app_line(&end), "g may be logged") != NULL, true);
+  is("for a day", end - watch_clock > 86000 && end - watch_clock <= 86400, true);
+  presses("S");
+  says("in the list", "g may be logged");
+  presses("B");
+  runs(ANSWER_WITHIN_MS);
+  presses("S");
+  walks_to(0);
+  presses("S");
+  runs(ANSWER_WITHIN_MS + 1500);
+  ON("its screen", WAITS);
+  says("the same", "|May be logged");
+  says("and it isn't the distance", "Waiting for your phone");
+  presses("B");
+  logs(SK_ENTRY_K_CARBS);
+  presses("B");
+  says("two of them", "2 may be logged");
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("SS");
+  runs(ANSWER_WITHIN_MS + 1500);
+  says("a mute too", "|May be muted|All|Waiting for your phone");
+  watch_empty();
+  watch_goes(true);
+  opens(false);
+  payload(NULL);
+  is("a glucose in the list of apps has its end", app_line(&end)[0] && end > watch_clock && end <= watch_clock + 1200, true);
+  pb_send_entry(SK_ENTRY_K_CARBS, 50, watch_clock);
+  is("what never went out stays there", !strcmp(app_line(&end), "5g not logged yet") && !end, true);
+
   // the key that signs a dose hasn't come, with the phone right there
   watch_empty();
   watch_goes(false);

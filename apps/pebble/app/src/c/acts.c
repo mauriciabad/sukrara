@@ -316,7 +316,7 @@ static __attribute__((noinline)) void answer(void) {
     s_a.icon = near ? I_PHONE : I_NOPHONE;
     s_a.title = not_done(it, true);
     // near and without the key that signs it, nothing they do here sends it: the phone brings that, and then has the word
-    s_a.more = !update ? (near && key ? T(WAITING_FOR_YOUR_PHONE) : T(OPEN_THIS_APP_NEAR_YOUR_PHONE_TO_SEND_IT)) : sk_update(pb_data()->version) == SK_UPDATE_APP ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
+    s_a.more = !update ? ((near && key) || (maybe(it) && it->what != SK_ASK_UNDO) ? T(WAITING_FOR_YOUR_PHONE) : T(OPEN_THIS_APP_NEAR_YOUR_PHONE_TO_SEND_IT)) : sk_update(pb_data()->version) == SK_UPDATE_APP ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
     if (it->what == SK_ASK_ENTRY) {
       snprintf(b, sizeof b, "%s, %s", kind_with(it->k, item_amount(it)), clock_text(it->at));
       s_a.what = b;
@@ -328,7 +328,7 @@ static __attribute__((noinline)) void answer(void) {
       int32_t to;
       bool muted = st_mute(&side, &to) && (side == SK_MUTE_SIDE_ALL || side == it->side); // as it is now
       if (muted && it->act == SK_MUTE_DO_MUTE) s_a.title = T(NOT_CHANGED_YET);
-      s_a.what = often ? repeat(it) : muted ? T(THEY_STAY_MUTED) : of_side(it->side, SK_W_ALL_ALERTS_STILL_RING, SK_W_LOWS_STILL_RING, SK_W_HIGHS_STILL_RING);
+      s_a.what = often ? repeat(it) : muted ? T(THEY_STAY_MUTED) : maybe(it) && !ends(it) ? of_side(it->side, SK_W_ALL, SK_W_LOWS, SK_W_HIGHS) : of_side(it->side, SK_W_ALL_ALERTS_STILL_RING, SK_W_LOWS_STILL_RING, SK_W_HIGHS_STILL_RING);
       if (!ends(it)) s_a.nub = I_UNDO;
     }
     return;

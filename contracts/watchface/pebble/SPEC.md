@@ -52,7 +52,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 - **Any button ends an alert's vibration**, and does what it always does.
 - **An alert always says why it rings**: the value's range, or the alert's own name when the value is in range (a low alert at 80 with the range from 70). What Up opens, and its mark, go by the alert too, never by the value.
 - **A phone that takes no entries** (`log` null): the three kinds stay in the list, greyed, with *This phone can't add treatments*; the cursor starts at the first row that works.
-- **Our line in the watch's app list**: a dose that waits (*4.5u not logged yet*); else the last value, the trend's word and the reading's time (*112, steady. 14:35*), written when the app closes, with an end at
+- **Our line in the watch's app list**: a dose that waits (*4.5u not logged yet*, or *4.5u may be logged*, which ends after a day); else the last value, the trend's word and the reading's time (*112, steady. 14:35*), written when the app closes, with an end at
   the moment the value turns old. After it: no line.
 
 ### What waits for the phone
@@ -70,7 +70,8 @@ now or the next time it is opened, and never by itself after Back (the outbox ho
 
 Near the phone, what lacks the key that signs it says *Waiting for your phone* instead: nothing on the watch sends it, and the phone asks about a dose once the key is there.
 They come after 10 s without an answer, or at once with the phone out of reach. After Back the dose stands on *Now*, first in the list and in the watch's app list.
-Two or more: *2 not logged yet*, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
+What went out without an answer may be done: a dose is *May be logged* (*4.5u may be logged* on *Now*, in the list and in the app list), a mute *May be muted* without a word on what rings, both with *Waiting for your phone*. Only what never went out, or was refused, is *not yet*.
+Two or more: *2 not logged yet*, or *2 may be logged* once one of them went out, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
 The face is an app of its own and can't see it.
 
 ### Different from the drawing
