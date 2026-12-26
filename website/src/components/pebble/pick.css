@@ -78,6 +78,10 @@
 	height: 0.8rem;
 	border-radius: 50%;
 }
+/* Its film didn't come: nothing offers to play it. */
+[data-play][hidden] {
+	display: none;
+}
 @media (scripting: none) {
 	.pk {
 		display: none;

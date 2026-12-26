@@ -1,5 +1,5 @@
 {
-  "about": "The Pebble screens the website shows, each a picture of the watch's own software (apps/pebble/tools/pictures.py takes them from a folder of shots; website/README.md 'Pebble'). 'watches' = the watches a person can pick, by Pebble's platform name, with their screens in px. 'moments' = what a watch face can look like: <face>-<shot>. 'screens' = the watch app's. 'first' = the first Pebble's own page, in place of all 'screens'. A shot <name>-es is shown on the Spanish pages when the folder has it.",
+  "about": "The Pebble screens the website shows, each a picture of the watch's own software (apps/pebble/tools/pictures.py takes them from a folder of shots; website/README.md 'Pebble'). 'watches' = the watches a person can pick, by Pebble's platform name, with their screens in px. 'moments' = what a watch face can look like: <face>-<shot>. 'screens' = the watch app's. 'first' = the first Pebble's own page, in place of all 'screens'. A shot <name>-es is shown on the Spanish pages when the folder has it. 'moving' = the ones that move (website/scripts/pebble-art.py): a day on both faces from the minute 'from', with what happens from each minute on; the app's stories, their frames with ms and the steps that begin at one. 'banners' = the opening's pictures.",
   "watches": {
     "emery": {"name": "Time 2", "size": [200, 228]},
     "gabbro": {"name": "Round 2", "size": [260, 260], "round": true},
@@ -48,5 +48,70 @@
     "one": {"title": {"en": "Your glucose", "es": "Tu glucosa"}, "note": {"en": "The first Pebble and the Pebble Steel have room for this page alone.", "es": "El primer Pebble y el Pebble Steel solo tienen sitio para esta página."}},
     "one-1": {"title": {"en": "The graph", "es": "La gráfica"}, "note": {"en": "Up and Down: the last 3, 2 or 1 hours.", "es": "Arriba y Abajo: las últimas 3, 2 o 1 horas."}},
     "one-low": {"title": {"en": "Low", "es": "Baja"}, "note": {"en": "Said without colour too.", "es": "Se entiende también sin color."}}
+  },
+  "banners": {
+    "hills": {
+      "title": {"en": "Hills", "es": "Hills"},
+      "note": {"en": "The hills are your last three hours.\nThe sun is now.", "es": "Las colinas son tus últimas tres horas.\nEl sol, este momento."},
+      "alt": {"en": "Hills on a Pebble Time 2 at 10:15, with 131 and falling. Its hills run on past the watch, through sunrise and back into a starry night.", "es": "Hills en un Pebble Time 2 a las 10:15, con 131 y bajando. Sus colinas siguen más allá del reloj, por el amanecer hasta una noche estrellada."}
+    },
+    "tilt": {
+      "title": {"en": "Tilt", "es": "Tilt"},
+      "note": {"en": "It leans the way your glucose goes.", "es": "Se inclina hacia donde va tu glucosa."},
+      "alt": {"en": "Tilt on a Pebble Round 2 at 21:30, with 218, high and rising. Its yellow half climbs from far outside the watch, through it and beyond.", "es": "Tilt en un Pebble Round 2 a las 21:30, con 218, alta y subiendo. Su mitad amarilla sube desde muy fuera del reloj, lo cruza y sigue."}
+    },
+    "app": {
+      "title": {"en": "The watch app", "es": "La app de reloj"},
+      "note": {"en": "Graph, numbers, logging and alerts.", "es": "Gráfica, números, registro y alertas."},
+      "alt": {"en": "The watch app on a Pebble Time 2 with 260, very high. Its graph goes on to the left of the watch, hours back.", "es": "La app de reloj en un Pebble Time 2 con 260, muy alta. Su gráfica sigue a la izquierda del reloj, horas atrás."}
+    }
+  },
+  "moving": {
+    "day": {
+      "from": 615,
+      "title": {"en": "A whole day", "es": "Un día entero"},
+      "note": {"en": "Three meals, a low and a night, in 18 seconds.", "es": "Tres comidas, una baja y una noche, en 18 segundos."},
+      "happens": [
+        [0, {"en": "Night, in Quiet Time", "es": "Noche, en Quiet Time"}],
+        [420, {"en": "Morning", "es": "Mañana"}],
+        [450, {"en": "Breakfast", "es": "Desayuno"}],
+        [493, {"en": "High after breakfast", "es": "Alta después del desayuno"}],
+        [590, {"en": "Back in range", "es": "De vuelta en rango"}],
+        [715, {"en": "Midday", "es": "Mediodía"}],
+        [780, {"en": "Lunch", "es": "Comida"}],
+        [838, {"en": "High after lunch", "es": "Alta después de comer"}],
+        [924, {"en": "Back in range", "es": "De vuelta en rango"}],
+        [1040, {"en": "Going down", "es": "Bajando"}],
+        [1090, {"en": "A low, and 15g of carbs", "es": "Una baja, y 15g de hidratos"}],
+        [1127, {"en": "Back in range", "es": "De vuelta en rango"}],
+        [1225, {"en": "Dinner", "es": "Cena"}],
+        [1272, {"en": "High after dinner", "es": "Alta después de cenar"}],
+        [1320, {"en": "Rapid insulin", "es": "Insulina rápida"}],
+        [1350, {"en": "Night, in Quiet Time", "es": "Noche, en Quiet Time"}]
+      ]
+    },
+    "log": {
+      "title": {"en": "A dose logged", "es": "Una dosis registrada"},
+      "note": {"en": "From a very high reading to 2.5u of rapid insulin, held until it is logged.", "es": "De una lectura muy alta a 2.5u de insulina rápida, mantenida hasta que se registra."},
+      "frames": [["log-now", 1500], ["log-list", 1700], ["log-amount-0", 900], ["log-amount-1", 1500], ["log-hold-*", 75], ["log-sending-1", 250], ["log-sending-2", 250],
+        ["log-logged-0", 500], ["log-logged-1", 500], ["log-logged-2", 500], ["log-logged-3", 500], ["log-after", 2200]],
+      "steps": [
+        {"from": "log-list", "title": {"en": "Choose what", "es": "Elige qué"}, "note": {"en": "Each kind with the last one you logged.", "es": "Cada tipo con lo último que registraste."}},
+        {"from": "log-amount-0", "title": {"en": "Set the amount", "es": "Pon la cantidad"}, "note": {"en": "Up and Down change it. A press on the middle button sets the time.", "es": "Arriba y Abajo la cambian. Una pulsación en el botón central pone la hora."}},
+        {"from": "log-hold-004", "title": {"en": "Hold to log", "es": "Mantén para registrar"}, "note": {"en": "Let go and nothing is logged.", "es": "Si sueltas, no se registra nada."}},
+        {"from": "log-logged-0", "title": {"en": "Logged", "es": "Registrado"}, "note": {"en": "Once your phone has it, with Undo. It says how long highs stay muted.", "es": "Cuando lo tiene tu móvil, con Deshacer. Dice hasta cuándo se silencian las altas."}}
+      ]
+    },
+    "alert": {
+      "title": {"en": "A low, treated", "es": "Una baja, tratada"},
+      "note": {"en": "The alert, 15g of carbs from its first button, logged, and back in range.", "es": "La alerta, 15g de hidratos desde su primer botón, registrados, y de vuelta en rango."},
+      "frames": [["low-alert", 350], ["low-flash", 250], ["low-alert", 250], ["low-flash", 250], ["low-alert", 1900], ["low-amount", 1700], ["low-hold-*", 75], ["low-sending-1", 250], ["low-sending-2", 250],
+        ["low-logged-0", 500], ["low-logged-1", 500], ["low-logged-2", 500], ["low-logged-3", 500], ["low-after", 2200]],
+      "steps": [
+        {"from": "low-alert", "title": {"en": "It vibrates and says why", "es": "Vibra y dice por qué"}, "note": {"en": "Carbs, mute or the rest: a button each.", "es": "Hidratos, silenciar o lo demás: un botón para cada cosa."}},
+        {"from": "low-amount", "title": {"en": "Carbs, in one press", "es": "Hidratos, con una pulsación"}, "note": {"en": "Starting at your smallest usual amount.", "es": "Empezando por tu cantidad habitual más pequeña."}},
+        {"from": "low-hold-004", "title": {"en": "Held and logged", "es": "Mantenido y registrado"}, "note": {"en": "Lows are muted for 15 minutes, while the carbs work.", "es": "Las bajas se silencian 15 minutos, mientras los hidratos hacen efecto."}}
+      ]
+    }
   }
 }

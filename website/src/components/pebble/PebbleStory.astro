@@ -1,0 +1,150 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * A few presses on the watch app, moving, with each step said beside it: the one on screen is marked, and a press on one goes there. The
+ * watch is the one picked on the page (PebbleWatches). Without scripts, the first screen and the steps.
+ *   <PebbleStory name="log" />        screens.json 'moving'
+ */
+import DsIcon from '../DsIcon.astro';
+import { lasts, named, STORIES, type Lang } from '../../lib/pebble';
+import PebbleScreen from './PebbleScreen.astro';
+import '../face-playground/face-ui.css';
+
+interface Props {
+	name: keyof typeof STORIES;
+}
+const { name } = Astro.props;
+const t = Astro.locals.t;
+const lang: Lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
+const story = STORIES[name];
+/** How many pictures a frame's name stands for: a hold is 12 of them. */
+const long = ([frame, ms]: [string, number]) => (frame.endsWith('-*') ? 12 * ms : ms);
+const total = story.frames.reduce((sum, f) => sum + long(f), 0);
+if (total !== (await lasts('emery', name))) throw new Error(`Pebble: ${name}'s frames changed in screens.json: run scripts/pebble-art.py`);
+const starts = story.steps.map(({ from }) => {
+	const at = story.frames.findIndex(([frame]) => frame === from || (frame.endsWith('-*') && from.startsWith(frame.slice(0, -1))));
+	if (at < 0) throw new Error(`Pebble: ${name} has no frame ${from}`);
+	return story.frames.slice(0, at).reduce((sum, f) => sum + long(f), 0);
+});
+---
+
+<div class="pbsy not-content" data-pb-story={total}>
+	<div class="pbsy__watch">
+		<PebbleScreen watch="emery" name={name} follows film />
+		<button type="button" class="fu-play" data-play aria-pressed="false" aria-label={t('site.pebble.play', { what: named(name, lang).title })}>
+			<DsIcon name="play_arrow" size="1.5rem" class="fu-play__go" />
+			<svg class="fu-play__pause" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.5 5h3.5v14H6.5zM14 5h3.5v14H14z"></path></svg>
+		</button>
+	</div>
+	<ol class="pbsy__steps" role="list">
+		{
+			story.steps.map(({ title, note }, i) => (
+				<li>
+					<button type="button" data-step={starts[i]}>
+						<span class="pbsy__title">{title[lang]}</span>
+						<span class="pbsy__note">{note[lang]}</span>
+					</button>
+				</li>
+			))
+		}
+	</ol>
+</div>
+
+<style>
+	.pbsy {
+		display: grid;
+		grid-template-columns: minmax(0, 13.5rem) minmax(0, 1fr);
+		align-items: center;
+		gap: 1.5rem clamp(1.25rem, 5vw, 2.5rem);
+		margin-block: 1rem 2rem;
+		padding: clamp(1rem, 3vw, 1.75rem);
+		border: 1px solid var(--sk-surface-line);
+		border-radius: calc(var(--sk-radius) * 1.25);
+		background: var(--sk-surface);
+	}
+	.pbsy__watch {
+		display: grid;
+		justify-items: center;
+		gap: 0.9rem;
+	}
+	.pbsy__watch > :global(.pb) {
+		width: 100%;
+	}
+	.pbsy__steps {
+		display: grid;
+		gap: 0.35rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.pbsy__steps li {
+		margin: 0;
+	}
+	.pbsy__steps button {
+		--done: 0;
+		position: relative;
+		display: grid;
+		gap: 0.15rem;
+		width: 100%;
+		padding: 0.6rem 0.75rem 0.6rem 1.1rem;
+		border: 0;
+		border-radius: 0.6rem;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	/* How far the step is, down its side. */
+	.pbsy__steps button::before,
+	.pbsy__steps button::after {
+		content: '';
+		position: absolute;
+		inset: 0.5rem auto 0.5rem 0;
+		width: 3px;
+		border-radius: 3px;
+		background: var(--sk-surface-line);
+	}
+	.pbsy__steps button::after {
+		background: var(--sl-color-accent);
+		transform: scaleY(var(--done));
+		transform-origin: top;
+	}
+	.pbsy__steps button:hover {
+		background: color-mix(in srgb, var(--sl-color-accent) 9%, transparent);
+	}
+	.pbsy__steps button:focus-visible {
+		outline: 2px solid var(--sl-color-accent);
+		outline-offset: 1px;
+	}
+	.pbsy__title {
+		font: 750 var(--sl-text-lg) / 1.3 var(--sk-font-display);
+		color: var(--sl-color-white);
+	}
+	.pbsy__note {
+		font-size: var(--sl-text-sm);
+		line-height: 1.45;
+		color: var(--sl-color-gray-2);
+		text-wrap: pretty;
+	}
+	@media (max-width: 34rem) {
+		.pbsy {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.pbsy__watch {
+			grid-template-columns: minmax(0, 12rem) auto;
+			justify-content: center;
+			align-items: end;
+		}
+	}
+	@media (scripting: none) {
+		.pbsy__watch .fu-play {
+			display: none;
+		}
+		.pbsy__steps button {
+			cursor: auto;
+		}
+	}
+</style>
