@@ -6302,6 +6302,9 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
 ([LibreLinkUp](#librelinkup-as-a-source-both-apps), [Dexcom Share](#dexcom-share-as-a-source-both-apps),
 [Nightscout](#nightscout-as-a-source-both-apps)). Seen on the simulator against made-up servers; no real account tried.
 
+- **The map** of [how the glucose arrives](#the-map-of-how-the-glucose-arrives-both-apps) on top (`ArrivesMap`; `Arrives` says
+  what this iPhone knows, the Mac's `FlowLine` draws it): the way that works, where it stopped, and nothing as broken before the
+  first reading unless something says why. The clinic isn't on it.
 - **Signing in** (`AccountPage`, the same in the first start): LibreLinkUp's email and password; Dexcom's country, username and
   password; Nightscout's address, https only, and a token or API secret if it needs one. Kept in this iPhone's Keychain. An
   account it already knows is offered first; several people sharing with one → *Whose glucose?*; no glucose there → *Try Again*,
@@ -6341,7 +6344,9 @@ relay; scanning a code or its picture hasn't been seen.
   *Follow Ana Instead* (asked once more), so there is no glucose and no alert until Ana allows it; a request to somebody else is
   cancelled. For who is followed or was asked already it says so, and *Done* closes it.
 - **While following** home's title is their name with *Last heard*. Their picture (a letter) opens **Following**: last heard, your
-  name, whether you can add treatments.
+  name, whether you can add treatments; **Their Source**: the [map](#the-map-of-how-the-glucose-arrives-both-apps), what their phone
+  reads and how that does (*Working*, or why nothing comes; *Not known* once their phone isn't heard: `TheirSource`); **Their
+  Sensor**, drawn, when their phone reads it itself, with its days.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
   of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac, with no
   switch here.
@@ -6510,6 +6515,10 @@ of another account is scanned.
 Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the sensor started and ends, the scan for the next, the
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
+- **The sensor, drawn**, on top (`WornSensorSection`, `WornSensor`), by [whose word it is](#which-sensor-android): read here, a Libre
+  3; followed, what their phone says; an account or a site doesn't say, so *Choose Sensor* has the 30, by brand and with a search
+  that also finds the ones no longer made. *Another sensor* takes it back. Kept by whose glucose it is (schema `source.sensorLook`),
+  so another person never has it. It sets no length: this iPhone has no *Lasts*.
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
   account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
   readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
@@ -6538,21 +6547,31 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   ([below](#night-alerts-automatic-mute-and-sounds-iphone)). The waits near a level and the minutes of *Repeat Less* act without a
   page, by their defaults or the followed person's values. The question after a high that won't come down never comes: this
   iPhone knows no infusion set.
-- **The card's pages** (`CardPages`) have the person's own card on top, as home draws it, and change it at once; a change that
-  couldn't be kept goes back with the reason. **Readings**: the unit, and where each of the six ranges begins, from round numbers
-  that keep them in order. **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph*, *Sensor Time Left*.
-  **Metrics**: how many (*None* to 3), *Last Treatment*, *Rewards*. The arrow's look, treatments and lines on the graph, and which
-  metrics in which order have no page: as standard, or as the followed person has them.
+- **The card's pages** (`CardPages`, `App/Look`) have the card on top, drawn by the renderer: an *Example* with the person's
+  settings, or *Your Data*, one tap apart from page to page. They change it at once; a change that couldn't be kept goes back with the
+  reason. **Readings**: the unit, **Trend Arrow** and where each of the six ranges begins, from round numbers that keep them in order.
+  **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph* with its *Crown at 100%*, *Sensor Time Left*. Treatments
+  and lines on the graph have no page: as standard, or as the followed person has them.
+- **Trend Arrow** (`TrendArrowPage`): *Same as your sensor's app* or *your pump*, over the three looks, each with the arrow of the
+  preview, and the four ways the trend is calculated. The same rules and words as the Mac (`TrendPreview.swift`).
+- **Metrics** (`MetricsPages`; [Metrics beside the glucose](#metrics-beside-the-glucose)): the Mac's groups, rules and words
+  (`MetricChoices.swift`): *Your metrics* (each with its picture; what it shows, *Period*, *Dimmed*), *Temporary metrics* (*Pump
+  Status*, greyed without a pump; *Last Treatment* and how long it shows), *Metrics Shown* with *When they don't fit*, *Metrics Order*,
+  *Time in Range Ring* (its number, *Rewards* with one of each, the colours' order by dragging), *Reset Metrics…* (asked first).
+  *When they don't fit* stays this iPhone's own while a followed person's settings apply.
+- **Graph and Metrics** (`GuidePage`; [the guide](#graph-and-metrics-both-apps)): from Settings, Graph and Metrics. The pump's part
+  only with a pump. No tip on home leads to it.
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Advanced, Guides, Help and Feedback. A Nightscout site's or a followed person's pump shows
+  with Apps, Backup, Advanced, Help and Feedback. A Nightscout site's or a followed person's pump shows
   on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
 
-**States and exits**: *A page open* → iOS's back button or swipe. *A range, the graph or the metrics changed* → the same row;
-there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
+**States and exits**: *A page open* → iOS's back button or swipe. *A range or the graph changed* → the same row;
+there is no way back to the standard values in one step. *The metrics changed* → the same row, *Reset Metrics…*, and *Reset Order* for
+the ring's colours. *A metric home doesn't show* → its page says so, *Metrics Shown* brings it. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
 *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
 grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. *No
 Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings. *Asked to follow, no
