@@ -680,11 +680,11 @@ jobs:
       - name: What the emulators need
         if: (success() || failure()) && steps.tool.outcome == 'success'
         run: sudo apt-get update -q >/dev/null; sudo apt-get install -yq libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0 >/dev/null
-      - name: The faces' screens on every watch
+      - name: The screens of the app and the faces on every watch
         if: (success() || failure()) && steps.tool.outcome == 'success'
         run: |
           python="$(uv tool dir)/pebble-tool/bin/python" bad=0
-          for app in hills tilt; do
+          for app in app hills tilt; do
             apps/pebble/build.sh "$app" --screens > "$RUNNER_TEMP/build.txt" 2>&1 || { tail -40 "$RUNNER_TEMP/build.txt"; exit 1; }
             "$python" apps/pebble/test/screens/screens.py "$app" aplite,basalt,chalk,diorite,emery,flint,gabbro "$RUNNER_TEMP/screens" --jobs 4 || bad=1
           done

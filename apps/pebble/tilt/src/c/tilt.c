@@ -131,7 +131,7 @@ SCREEN under(void) {
   int n = f->parts, len = f->value.arrow == ARROW_NONE ? 0 : BIG ? 26 : 18;
   int room = 2 * chord(l.line_y + (BIG ? 7 : 5)) - (ROUND ? 8 : 2 * l.pad);
   if (len && !f->value.old && partsw(p, n, G14B) > room - len - 8) len = 0;
-  int before = len ? len + 8 : 0, font = parts_fit(p, n, ROUND && !BIG ? G14B : BIG && f->says ? G24B : G18B, room - before);
+  int before = len ? len + 8 : 0, font = parts_fit(p, n, ROUND && !BIG ? G14B : BIG && f->says ? G24B : G18B, room - before, (ROUND ? across(l.line_y) : room) - before);
   int x = CX - (partsw(p, n, font) + before) / 2;
   trend(x + len / 2, l.line_y, len, &f->value, bottom_ink);
   parts_at(p, n, x + before, l.line_y, AT_LEFT, font, bottom_ink, bottom, false);

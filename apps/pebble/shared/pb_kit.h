@@ -37,6 +37,8 @@ void kit_begin(GContext *g, GSize size, int free, bool night);
 #define COLOUR PBL_IF_COLOR_ELSE(1, 0)
 // half the width of the screen at y
 int chord(int y);
+// how wide a line of text may be with its middle at y, at the most: to the rim of a round screen
+int across(int y);
 
 // ---- colours ----
 // [hex] on a screen with colours, [two] on one with two
@@ -81,6 +83,7 @@ int para(int font, const char *s, int x, int top, int w, int at, GColor c);
 // y is the top of its digits
 void num(NumFont f, const char *s, int x, int y, GColor c, int at);
 int numw(NumFont f, const char *s);
+GFont number_font(uint32_t resource);
 
 // ---- arrows and lines ----
 // a trend's: degrees, up is positive
@@ -94,6 +97,8 @@ GColor kfill(int kind); // as a field
 GColor kink(int kind);  // on that field
 void markc(int kind, int x, int y, int s, GColor c);
 void mark(int kind, int x, int y, int s); // in its colour
+// what keeps a mark apart from what is behind it: its own shape, 2 px larger on every side, whole inside
+void mark_edge(int kind, int x, int y, int s, GColor c);
 
 // ---- icons (pb_marks.h); [ground]: what they stand on ----
 void icon(int i, int x, int y, int s, GColor c, GColor ground);

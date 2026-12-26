@@ -4,16 +4,16 @@
 # Sukrara on a Pebble
 
 In development ([docs/68](../../docs/68-pebble.md), [#423](https://github.com/mauriciabad/sukrara/issues/423)): nobody can
-download it yet, its look is a placeholder, and Sukrara for Android doesn't send to it yet.
+download it yet, and no real watch has run it.
 
 | Folder | What |
 |---|---|
-| `app/` | the watch app: `package.json`, `wscript`, `src/c/main.c` |
+| `app/` | the watch app ([its files](#the-watch-app)) |
 | `hills/`, `tilt/` | the two watch faces: each its `package.json`, its listing and, in `src/c`, its drawing; a third one is a third folder |
 | `faces/` | what every face shares: what there is to show (`face.c`), the program with the way a new reading moves in (`main.c`), the `wscript`. A face adds `face_draw` |
 | `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/arrow.js` (the trend as a picture), `src/sign.js` (its questions to Sukrara are signed), `src/glue.js` (around them; what each reading is for: [PEBBLE-FACES.md](../../docs/PEBBLE-FACES.md)), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
 | `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
-| `shared/pb_*` | what needs a Pebble: `pb_link` (messages, and the vibration for a ring), `pb_store` (its storage), `pb_plain` (the placeholder look). `test/link.c` runs the first two on `test/watch/`, a stand-in for the watch, and `test/say.c` the line's words; `test/phone.c` is the same as a program that Android's `PebbleMeetsWatchTest` talks to, so what the phone sends and what the watch does with it are tested together |
+| `shared/pb_*` | what needs a Pebble: `pb_link` (messages: one at a time, the question for the payload before the app's writes), `pb_store` (its storage), `pb_send` (the outbox on its way: kept before it is sent, again after 10 s without an answer; only the phone's answer says *Logged* or *Muted*; the app's alone), `pb_ring` (**the one way a watch of ours makes itself felt**: the vibration of each kind, the tones, *Keep vibrating*, Quiet Time), `pb_plain` (the placeholder look). `test/link.c` runs the first two on `test/watch/`, a stand-in for the watch, and `test/say.c` the line's words; `test/phone.c` is the same as a program that Android's `PebbleMeetsWatchTest` talks to, so what the phone sends and what the watch does with it are tested together |
 | `shared/pb_kit`, `pb_line`, `pb_say` | **the drawing kit**, as approved ([SPEC](../../contracts/watchface/pebble/SPEC.md) §8): the ranges' colours and shapes, numbers, texts, arrows, marks, icons; the value with its arrow and the line under it; and, apart from the drawing, what that line says. `pb_fonts.h`: the number fonts with their metrics |
 | `fonts/` | the number fonts, their digits only, under the SIL Open Font License |
 | `words.json` | every word of the app and the faces, English and Spanish |
@@ -31,7 +31,9 @@ know stops the generator. How the payload travels as bytes: *The packed form* in
 [payload's README](../../contracts/watchface/payload/README.md).
 
 `test/run.sh` needs a C compiler and Node, no Pebble: it checks the generated files, runs every case, cuts every message at
-every byte, damages 660,000 of them under the address and undefined-behaviour checks, and runs the plugin's script.
+every byte, damages 660,000 of them under the address and undefined-behaviour checks, and runs the plugin's script. `test/watch/`
+stands in for the watch (its clock, storage, radio and buttons), so the app's own code runs over it: `test/link.c` the link, the storage,
+`pb_send` and `pb_ring`'s vibration; `test/screens.c` the app's screens, button by button, with the words each then draws (`watch/draws.c`). Not there: how it looks, and the tones.
 
 ## One seam
 
@@ -39,6 +41,20 @@ As on Garmin ([its README](../garmin/README.md#one-seam)): the **input** from th
 **layout**, a pure function of the screen; the **drawing**. `pb_plain` is the placeholder for all three; the approved design
 replaces its layout and drawing, one for rectangles and one for circles, and nothing before them. Never test the watch's name in
 the code: ask for the size, the shape and the colours.
+
+## The watch app
+
+What it does, with every state and its way out: [FEATURES.md](../../docs/FEATURES.md#sukrara-on-a-pebble-the-watch-app). In `app/src/c`:
+
+| File | What |
+|---|---|
+| `state` | which screen stands, what each button does, what the phone's answer changes. It draws nothing |
+| `view.c` | what there is to say now, from the payload and the outbox; the graph; the signs beside the buttons |
+| `pages.c` | *Now*, *Graph*, *Time in range*, *Averages*, the pages with nothing to show, the QR code (`qr.h`) |
+| `acts.c` | the list, the amount and its hold, the phone's answers, mute, the alert |
+| `main.c` | the window: clicks, touch, what moves, the line in the watch's list of apps; `one.c`: the first Pebble's buttons |
+
+`SK_PROFILES & 2` is what the first Pebble leaves out. One function per screen and no deep calls: the 64 KB watches have 2 KB of stack.
 
 ## The screens, on each watch's own software
 

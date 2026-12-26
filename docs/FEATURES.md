@@ -6146,6 +6146,40 @@ done the link opens setup and nothing is asked. *Off* → the switch; everything
 a tap logs one, *Remove all* lets them go, each after its question, as on the Garmin page; its notification opens this page, or the Garmin page where Pebble was turned off since in a version without this page. *No key for the watch* (its row, as a problem) → Sukrara
 opened again on the watch, or the next reading, by itself; else restart the phone.
 
+## Sukrara on a Pebble: the watch app
+
+`apps/pebble/app` ([its README](../apps/pebble/README.md); how it looks and why: [SPEC](../contracts/watchface/pebble/SPEC.md)). For every Pebble with 64 KB or more; the first Pebble and
+Pebble Steel have [one page](#sukrara-on-the-first-pebble). The buttons and what they lead to are `app/src/c/state.c`, walked by `test/screens.c`; no real watch has run it yet (QA Q43).
+
+- **Four screens**, Up and Down between them, Back leaves the app from each. *Now*: the clock, the value with its arrow and the line that explains it, 3 h of graph, and at the bottom the first that applies: what waits for the
+  phone, *Phone out of reach*, the pump, the last treatment with the time in range. *Graph*: 3, 6, 12 or 24 h (Select), with amounts up to 6 h. *Time in range* and *Averages*: 24 h, 7, 14 or 30 days (Select), each with its
+  goal met or not. The hours start at the phone's, the period at its report's, and neither is saved.
+- **The list** (Select on *Now*): an alert that is still on, the phone's question, what wasn't done and what waits, first (the cursor starts after the alert, and stays on its row when others come and go); the three kinds in the phone's order, each with its last entry; *Lows muted* or *Highs muted*, *Repeat as usual*, and *Mute all alerts* or *All
+  alerts muted*.
+- **Logging**: the amount starts at the smallest usual one, else the last logged. Up and Down change it, held they go to the next usual one. A press of Select goes to the time and back, up to 23 h 55 min ago; **held for 0.8 s it logs**. Letting go earlier, or
+  something that comes over the app, logs nothing. It says what the entry mutes, and the same kind within 15 min, also one that waits.
+- **Only the phone's answer says *Logged*, *Undone* or *Muted*.** Until then *Sending to your phone*; after 10 s, or at once out of reach, *Not logged yet*.
+- **What waits** (`shared/pb_send`) is in the watch's storage before it is sent, 16 at most: one more is refused, said at once, and none that waits is dropped for it. It goes only while the app is open near the phone. The phone refuses an entry after a day; what
+  silences leaves after 10 minutes.
+- **An alert** (`shared/pb_ring`) comes over whatever is open, with its own vibration, the reason, the value and 2 h of graph. No button counts in its first second, then any of them ends the vibration. Up: carbs for a low, rapid insulin for a high. Down: *Mute*, for that
+  side, which Select confirms. Select: *Repeat less* or *Repeat as usual*, the other insulin, *Mute all alerts*. In the watch's Quiet Time it shows without vibrating. The louder options are the phone's ([above](#sukrara-on-a-pebble-the-phones-side)): *Keep vibrating* is every 5 s, every 15 s after two minutes.
+- **Its line in the watch's list of apps**, written as the app closes: what waits, else the glucose with its trend and time until it turns old, else none.
+- Touch (Time 2, Round 2): a finger at the right edge is the button beside it. In Quiet Time every screen is dark.
+
+**States and exits**: *choosing an amount or a time* → hold (logs) or Back (nothing logged). *Sending* → the answer; Back leaves it going. *Logged* → Select undoes it for 10 s; after that, or after Back, only the phone does. *Not logged yet* → *Logged*, with its undo, by itself once the app is open near
+the phone, also when the answer was lost and the phone's list has it; it stands at the bottom of *Now*, first in the list and in the watch's app list; its row opens it (and tries at once), Select takes it back. Near the phone but without the key that signs it, it says *Waiting for your phone*: once that comes the phone asks about it. *Not undone yet* (*still logged*, or *may be logged* when the phone never answered for the dose), *Not unmuted yet* and
+*Not changed yet* (how often it repeats, or a new length for a mute) → by itself, as above; the first two and *Repeat as usual* aren't taken back; a new mute of that side takes an *Unmute*'s place. *Not muted yet* →
+the same, Select takes it back, and it gives up after 10 minutes. *Your phone asks* (the pen may have logged it) → *Same dose, skip it* or *Another dose, log it*; Back leaves it waiting, and the app asks again when it opens. *Not logged* (refused, or too old) → comes up once when the
+app opens or the answer comes, stays in the list until it has been looked at; any button is "seen". *Not muted*, *Not unmuted*, *Not undone* (refused, or a mute that gave up) → the same, after what wasn't logged; it says that nothing has changed. *This phone can't add treatments* → the kinds stay in the list, greyed under those words, in an alert's list too; muting works. *Muted* (from here or the phone) → its row in the list: Select unmutes, Up and
+Down choose another length, Back keeps it; it ends by itself or on the phone. *All alerts* can also stay muted until unmuted. *Repeat less* → undo for 10 s, *Repeat as usual* in the list, or back in range. *An alert* → log, mute or *Repeat less*; Back leaves it without
+an answer, to what was under it, a dose being chosen too (the bell stays on *Now*; its row, first in the list, opens it again, with *Repeat less*; so does opening the app); it goes when it is over or answered on the phone. Opened by the phone for it, the app closes then, 10 s after an answer, or with Back. *Waiting for your phone* → by itself at the first message; Select shows
+the QR code of sukrara.mauri.app/pebble. *No sensor yet* → by itself; Select asks the phone again. On both, while something waits, the page says it and Select opens the list with that alone, to take it back. *Update this app* / *Update Sukrara on your phone* → the glucose alone, ageing, with what waits, until both read the same version; the list opens, and what is logged waits for the update. *Phone
+out of reach*, *No readings*, *Warming up*, *Sensor ended* → by themselves; logging and muting go on. Back leaves every other screen.
+
+### Sukrara on the first Pebble
+
+One page (24 KB): the glucose, its trend and the graph. Up and Down: 1, 2 or 3 hours. Select asks the phone again. An alert vibrates and its bell stands beside the range; any button ends the vibration. No logging, no mute.
+
 ## Hills and Tilt: the watch faces for a Pebble
 
 Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt`, not in the store yet (#423, [68](68-pebble.md); drawn as [SPEC](../contracts/watchface/pebble/SPEC.md) §4, §5 and §8 say; `test/say.c`, `test/screens`).
@@ -6154,6 +6188,7 @@ Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt`, not in the stor
   the range as a word and as a shape too (peaks over it, waves under it), and the picture says where it goes before any digit is read.
 - **Hills**: the last 3 hours are the land, with treatments as flags; the sun, at night the moon, stands at the newest reading, and what lies beyond leans with the trend. **Tilt**: the line between clock and glucose leans with the trend.
 - **The line under the number**: the range's word or *Falling fast*, a bell while an alert rings, a mute that covers this side with its time left, the reading's age from 2 minutes; when none of these is there, the pump's active insulin and state, else the last treatment.
+  Where a watch has no room for all of it the mute's time goes, then the age, never the range's word or the alert's bell (SPEC §5; `test/line.c`: every line on every watch, in both languages).
 - **An alert**: the watch vibrates and the face changes with it; it has no buttons, so the phone or the watch app answers.
 - **By itself**: dark while Quiet Time is on, the watch's language (English, Spanish), its 12 or 24 hours, the phone's unit. A new reading moves in, in under half a second, by day.
 - **No settings and no permissions**, and nothing of it can go online: it talks to Sukrara on the phone and to nobody else.

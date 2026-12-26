@@ -87,17 +87,19 @@ void pb_send_seen(int lost) {
   pb_store_outbox(&s_out);
 }
 
-void pb_send_tick(void) {
+static void expire(bool went) {
   static SkNote note;
-  while (sk_outbox_expire(&s_out, time(NULL), &note)) {
+  while (sk_outbox_expire(&s_out, time(NULL), went, &note)) {
     pb_store_outbox(&s_out);
     if (s_told) s_told(&note);
   }
 }
 
+void pb_send_tick(void) { expire(!s_awaits); }
+
 uint16_t pb_send_next(uint8_t *out) {
   if (s_awaits) return 0;
-  pb_send_tick(); // nothing too old goes
+  expire(false); // nothing too old goes for the first time; one that went out is asked about once more
   const SkItem *it = sk_outbox_next(&s_out);
   if (!it) return 0;
   uint16_t n = sk_outbox_request(&s_out, it, time(NULL), out);

@@ -72,8 +72,18 @@ static void received(DictionaryIterator *it, void *context) {
   if (!t || t->type != TUPLE_BYTE_ARRAY || t->length < SK_HEAD || t->length > SK_MESSAGE) return;
   int32_t now = time(NULL), sent = sent_of(t->value->data);
   if (s_data.any && !sk_replaces(s_data.payload.sent, sent, now)) return;
+  if (sk_read(t->value->data, t->length, s_profile, &s_data.payload) == SK_BAD) { // the kept one is read again
+    if (s_message) sk_read(s_message, s_size, s_profile, &s_data.payload);
+    return;
+  }
   uint8_t *b = malloc(t->length);
-  if (!b) return;
+  if (!b) { // no memory for two: the newer one is the one that counts
+    free(s_message);
+    s_message = NULL;
+    s_data.any = false;
+    b = malloc(t->length);
+    if (!b) return;
+  }
   memcpy(b, t->value->data, t->length);
   int32_t skew = sk_skew(sent, now);
   if (!take(b, t->length, skew)) return;

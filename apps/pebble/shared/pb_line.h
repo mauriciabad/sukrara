@@ -7,8 +7,10 @@
 #include "pb_say.h"
 
 int partsw(const Part *p, int n, int font);
-// the largest type, from [font] down, in which the line has room; when it needs it, a mute gives up its time and keeps its bell
-int parts_fit(Part *p, int n, int font, int room);
+// the largest type, from [font] down, in which the line has [room]. When it needs more, a mute gives up its time and keeps its bell,
+// then the age goes: a value that turns old has nothing else in its line. What is left may take [most], up to a round screen's rim,
+// in the thinnest type if it must; only then the line's end goes. What it says first is never cut
+int parts_fit(Part *p, int n, int font, int room, int most);
 // [own]: marks in their own colours
 void parts_at(const Part *p, int n, int x, int y, int at, int font, GColor c, GColor ground, bool own);
 // both: gives the type it took

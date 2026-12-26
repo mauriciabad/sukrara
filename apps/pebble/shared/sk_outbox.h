@@ -24,6 +24,7 @@ typedef struct {
   uint8_t id[16];
   uint8_t k, f, late; // an entry (an undo: of which): SK_ENTRY_K_…; f: log it although the pen has one near; late: it waited for the key
   uint8_t act, side, min; // a mute: SK_MUTE_DO_…, SK_MUTE_SIDE_…, minutes
+  uint8_t unsure; // an undo: of an entry that the phone never answered for
   uint8_t sent; // it has gone out at least once: the phone may have it, though no answer came
   char amount[SK_AMOUNT_MOST + 1];
   // when it was taken and when it was confirmed, the watch's clock: the lead of the moment it goes makes them the phone's
@@ -31,8 +32,10 @@ typedef struct {
   int32_t pen_t, pen_a; // the pen's entry near it
 } SkItem;
 
-// an entry that left without being logged: said until the person has seen it, or the phone's log has it after all
+// what left without being done: an entry that wasn't logged, a mute or an undo that wasn't done. Said until the person has seen it, or the
+// phone's log has the entry after all
 typedef struct {
+  uint8_t what, act, side; // as an item's
   uint8_t k, why; // SK_SAID_…
   uint8_t id[4];
   char amount[SK_AMOUNT_MOST + 1];
@@ -72,11 +75,12 @@ bool sk_outbox_cancel(SkOutbox *o, const uint8_t id[16], int32_t now, uint32_t s
 // the answer to the phone's question about the pen: log it anyway, or drop it
 void sk_outbox_pen(SkOutbox *o, const uint8_t id[16], bool anyway);
 const SkItem *sk_outbox_find(const SkOutbox *o, const uint8_t id[16]);
-// the person has seen that it wasn't logged
+// the person has seen that it wasn't done
 void sk_outbox_seen(SkOutbox *o, int i);
 
-// A mute that has waited too long leaves: true = one did, [note] says which (ask again until false)
-bool sk_outbox_expire(SkOutbox *o, int32_t now, SkNote *note);
+// A mute that has waited too long leaves: true = one did, [note] says which (ask again until false). [went]: also one that has gone out. The
+// phone may have done it, and says so when it is asked under the same id; it never does one that old now.
+bool sk_outbox_expire(SkOutbox *o, int32_t now, bool went, SkNote *note);
 // What goes next, or NULL: nothing without a key, and an undo only after its entry.
 const SkItem *sk_outbox_next(const SkOutbox *o);
 // Its request, signed, at the watch's clock [now]: how many bytes of [out] (SK_REQUEST_MOST)

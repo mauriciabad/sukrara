@@ -35,8 +35,18 @@ else
   cp "$here"/fonts/*.ttf "$at/resources/fonts/"
   [ -z "$face" ] || cp "$face"/*.[ch] "$at/src/c/"
   cp "$here"/shared/*.[ch] "$at/src/c/shared/"
-  [ "$test" != --screens ] || cp "$here"/test/screens/screens.[ch] "$at/src/c/"
   cp "$here"/gen/sk_payload.[ch] "$here"/gen/sk_words.[ch] "$here/gen/sk_contract.h" "$at/src/c/gen/"
+  if [ "$test" = --screens ]; then
+    cp "$here"/test/screens/screens.[ch] "$at/src/c/"
+    # written into each file and not as a flag (-include): waf follows only what it reads there to pebble.h, which waits for the
+    # generated resource header, and compiled a file before that was written (GitHub, 26 December 2026)
+    python3 - "$at/src/c" <<'PY'
+import pathlib, sys
+for f in pathlib.Path(sys.argv[1]).rglob('*.c'):
+    if f.name != 'screens.c':
+        f.write_text('#include "screens.h"\n#line 1\n' + f.read_text(encoding='utf-8'), encoding='utf-8')
+PY
+  fi
 fi
 [ "$test" != --test ] || python3 "$here/tools/verify_pbw.py" --use-test-id "$app" "$at/package.json" $number
 if [ "$test" = --screens ]; then

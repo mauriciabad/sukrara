@@ -9,12 +9,12 @@
 #include "pb_ring.h"
 #include "pb_send.h"
 #include "pb_store.h"
-#include "sk_cases.h"
+#include "keyed.h"
 #include "watch/watch.h"
 
 // ---- the tests ----
 static int s_checks, s_wrong, s_changes;
-static bool s_rung, s_keyed;
+static bool s_rung;
 static void is(const char *what, int32_t got, int32_t want) {
   s_checks++;
   if (got == want) return;
@@ -121,6 +121,21 @@ static void writes(const uint8_t *payload, uint16_t n) {
   watch_runs(50);
   is("nor does the phone's coming back send it", watch_out[1] != SK_ASK_MUTE && pb_outbox()->n == 0, true);
 
+  // one that went out: the phone may have done it and its answer was lost, so it is asked under the same id before it is given up
+  opens();
+  memcpy(id, pb_send_mute(SK_MUTE_DO_MUTE, SK_MUTE_SIDE_LOW, 30)->id, 16);
+  watch_runs(50);
+  watch_clock += SK_MUTE_LATE_S + 1;
+  s_told = 0;
+  opens();
+  watch_runs(50);
+  is("opened later: asked about", s_told == 0 && watch_out[1] == SK_ASK_MUTE && !memcmp(watch_out + 2, id, 16), true);
+  pb_link_tick(watch_clock);
+  is("and waited for", s_told, 0);
+  answers(id, SK_SAID_KNOWN);
+  is("done, then", s_told == 1 && s_note.said == SK_SAID_KNOWN && pb_outbox()->lost_n == 2, true); // the two from above, not this one
+  while (pb_outbox()->lost_n) pb_send_seen(0);
+
   // a full storage: the payload makes room for a dose
   watch_full = false;
   opens();
@@ -220,6 +235,12 @@ int main(void) {
   phone(broken, c->n - 1, NULL);
   is("a damaged message after it changes nothing", pb_data()->payload.sent, t0);
   is("the glucose stays", pb_data()->payload.g.on, true);
+  watch_tight = true;
+  phone(broken, c->n - 1, NULL);
+  is("nor where there is no memory for a second one", pb_data()->payload.sent, t0);
+  phone(broken, c->n, NULL);
+  is("a whole one takes the kept one's place", pb_data()->payload.sent == t0 + 60 && pb_data()->payload.g.on, true);
+  watch_tight = false;
   pb_link_close();
   watch_asked = 0;
   pb_link_open(SK_PROFILE_FACE, changed);
@@ -250,25 +271,13 @@ int main(void) {
   pb_link_close();
 
   // the app: a payload with the key; the face: one that rings
-  for (int i = 0; i < SK_CASES_N && !s_keyed; i++) {
-    static SkPayload q;
-    c = &SK_CASES[i];
-    if (c->profile != SK_PROFILE_APP || sk_read(c->b, c->n, c->profile, &q) != SK_OK || !q.log.on) continue;
-    // the cases have no key (only a push carries it): one more byte says that it is there, and its 32 follow
-    for (int k = SK_HEAD; k < c->n && !s_keyed; k++) {
-      if (c->b[k]) continue;
-      memcpy(p, c->b, k);
-      p[k] = 1;
-      for (int b = 0; b < 32; b++) p[k + 1 + b] = 0xa0 + b;
-      memcpy(p + k + 33, c->b + k + 1, c->n - k - 1);
-      s_keyed = sk_read(p, c->n + 32, c->profile, &q) == SK_OK && q.key_on && q.key[0] == 0xa0 && q.key[31] == 0xbf;
-    }
-    if (!s_keyed) continue;
+  uint16_t keyed = sk_keyed(p);
+  if (keyed) {
     fresh_watch();
     watch_clock = sent_of(p);
-    writes(p, c->n + 32);
+    writes(p, keyed);
   }
-  is("an app's payload with a key can be made of a case", s_keyed, true);
+  is("an app's payload with a key can be made of a case", keyed > 0, true);
   for (int i = 0; i < SK_CASES_N; i++) {
     static SkPayload q;
     static SkReading r2;

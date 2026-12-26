@@ -4,6 +4,7 @@
 
 The screens, the buttons, the states and their exits, what each watch gets (§1 to §7), and how it looks (§8). Approved by the owner on
 2026-12-26: the app as drawn, and **two faces, Hills and Tilt**, each an app of its own (`apps/pebble/hills`, `tilt`). Dial isn't built.
+Where the app differs on purpose the tables say what it does, and [why](#different-from-the-drawing).
 
 **The rules are Garmin's.** What a value, a trend, a mute, a last treatment, a pump's value, a goal or an outbox means is in
 [`app/SPEC.md`](../app/SPEC.md) and [`payload/README.md`](../payload/README.md), and isn't repeated. This file says where Pebble differs.
@@ -30,9 +31,9 @@ height, carries the icon of what Select does (the system's own sign on notificat
 |---|---|---|---|---|
 | **Now** (opens first) | clock, value, arrow, the line of §5; 3 h of graph; at the bottom the first that applies: a dose that waits, *Phone out of reach*, the pump's active insulin and state, the last treatment with today's time in range | – / Graph | the list | leaves the app |
 | **Graph** | the value small, the graph with its hours, treatments with amounts up to 6 h where they fit | Now / Time in range | time shown: 3, 6, 12, 24 h (starts at the phone's) | leaves the app |
-| **Time in range** | above, in, below range, each with its goal met or not | Graph / Averages | period: today, 7, 14, 30 days (not saved) | leaves the app |
+| **Time in range** | above, in, below range, each with its goal met or not | Graph / Averages | period: 24 h, 7, 14, 30 days (not saved) | leaves the app |
 | **Averages** | average glucose, GMI, variability, each with its goal | Time in range / – | the same period | leaves the app |
-| **The list** | what waits for the phone, first; rapid insulin, long-acting insulin, carbs in the phone's order, each with its last entry; *Lows muted*, *Highs muted* with the time left; *Repeat as usual* (*Repetir como antes*) for a side that repeats less; *Mute all alerts*, or *All alerts muted* with the time left | rows | opens the row | Now |
+| **The list** | an alert that is still on, the phone's question, what wasn't done and what waits, first; rapid insulin, long-acting insulin, carbs in the phone's order, each with its last entry; *Lows muted*, *Highs muted* with the time left; *Repeat as usual* (*Repetir como siempre*) for a side that repeats less; *Mute all alerts*, or *All alerts muted* with the time left | rows | opens the row | Now |
 | **Amount** | the kind, the amount, the time, *Hold to log*, the mute it brings, the same kind in the last 15 min (one that waits counts) | more / less; held: the next usual amount | **pressed: the time**, with a clock as its icon, and back to the amount, with the kind's mark; **held about 0.8 s: logs it** | where it was opened from (the list, the alert), nothing logged |
 | **Sending** | what goes, on a plain screen | – | – | Now; it goes on |
 | **Logged** | the entry; the mute it brought | – | undo, 10 s, counted down | Now |
@@ -40,7 +41,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 | **Your pen logged it** | the pen's dose and time | rows | *Same dose, skip it* / *Another dose, log it* | not logged |
 | **Mute** | the side, how long and until when; what is easily forgotten: *Very low too* (lows, all alerts), *Very high too* | longer / shorter: 15, 30 min, 1, 2 h, *Until I unmute* (all alerts only) | mute; once muted: unmute | keeps it as it is; from an alert: the alert |
 | **Alert** | the bell and the reason, the value, the arrow, 2 h of graph, the trend's word | log carbs (low side) or rapid insulin (high side) / **opens Mute for this side at 30 min** | the rest: repeat less (or as usual), the other insulin, mute all | leaves it; the alert stays on the phone |
-| **Repeat less** | which side and how often | – | undo, 10 s | Now |
+| **Repeat less** | which side, and *Until you are back in range* | – | undo, 10 s | Now |
 
 - **The list** says when there is more of it: a small arrow at the edge where rows are hidden. On a round watch one row stands above the chosen one and one below.
 - **The amount starts at the first usual one**, else the last one logged.
@@ -61,12 +62,30 @@ now or the next time it is opened, and never by itself after Back (the outbox ho
 | | Title | Under it |
 |---|---|---|
 | a dose | *Not logged yet* | *4.5u rapid, 14:35* · *Open this app near your phone to send it* |
-| a mute | *Not muted yet* | *Lows still ring* · the same |
-| an undo | *Not undone yet* | *4.5u is still logged* · the same |
+| a mute, or its end | *Not muted yet*, *Not unmuted yet* | *Lows still ring* or *They stay muted*, as it is now · the same |
+| another length for a mute | *Not changed yet* | *They stay muted* · the same |
+| *Repeat less*, *Repeat as usual* | *Not changed yet* | which of the two · the same |
+| an undo | *Not undone yet* | *4.5u is still logged*, or *4.5u may be logged* when the phone never answered for the dose · the same |
 
+Near the phone, what lacks the key that signs it says *Waiting for your phone* instead: nothing on the watch sends it, and the phone asks about a dose once the key is there.
 They come after 10 s without an answer, or at once with the phone out of reach. After Back the dose stands on *Now*, first in the list and in the watch's app list.
-Two or more: *2 not logged yet*, one row each. An answer that refuses it (`off`, `when`, `amount`) says so: *Not logged: this phone can't add treatments*, *Not logged: too old*.
+Two or more: *2 not logged yet*, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
 The face is an app of its own and can't see it.
+
+### Different from the drawing
+
+| Drawn | The app | Why |
+|---|---|---|
+| *Today* | *24 h* | the phone's shortest report is the last 24 hours, not since midnight |
+| *Repeat less*, every 30 min | without how often | it is the person's setting (5 to 120 min), and the payload doesn't carry it |
+| a tick after muting | the *Mute* screen, now in its muted state | the same place shows it, changes it and ends it |
+| an alert beside a half-chosen dose: not said | the alert covers it and ends a hold; Back returns to it, also when the dose was opened from an alert that rings again | an alert waits for nothing |
+| a full outbox: not said | 16 wait at most; one more is refused, and the screen says so | Garmin drops the oldest: here no dose that waits leaves for another |
+| *2 not logged yet* as one row | one row each | each has its own way back |
+
+*Not logged* comes up once when the app opens, as on Garmin. So does what else wasn't done (*Not muted*, *Not unmuted*, *Not undone*, with *Nothing has changed*): it is
+kept beside the doses until somebody has seen it, and a dose comes first. A mute that went out without an answer isn't given up before the phone has been asked once more
+under its id: it may have done it.
 
 ### Different from Garmin
 
@@ -104,6 +123,8 @@ While Quiet Time is on, face and app show it without vibrating, unless its own o
 | Warming up | the phone says so | *ready at 15:10*, a filling circle, no graph | by itself |
 | Sensor ended | the phone says so | *at 13:05*, or *since* the last reading when the phone doesn't say when; the graph as far as it goes | by itself |
 
+While something waits, the first three pages say that in place of their second line, and Select opens the list; on the first two it has nothing else.
+
 The watch never names a screen or a setting of the phone.
 
 ## 5. The face
@@ -116,7 +137,9 @@ The watch never names a screen or a setting of the phone.
 
   An alert that still rings with the glucose back in range has its own word there, with the bell: every buzz leaves its reason.
 
-  An old value has only its age (*12m ago*). When none of the three is true: the pump's active insulin and state, else the last treatment. Its type steps down until the line fits; then a mute gives up its time and keeps its bell. A word is never cut or left out.
+  An old value has only its age (*12m ago*). When none of the three is true: the pump's active insulin and state, else the last treatment. Its type steps down until the line fits; then a mute gives up its time
+  and keeps its bell; then the age goes (it is 2 to 5 min here: the value is still current). What is left may go up to the rim of a round watch, in the thinnest type if it must, and only then the line's end goes: a mute's crossed bell
+  while an alert rings all the same, whose mute it is without its time, a pump's state after its active insulin. What it says first, the range or the trend, with the bell of an alert, is never cut or left out. `apps/pebble/test/line.c` tries every line on every watch.
 - **States**: in range, out of range (every one), an alert that rings, old, no readings, warming up, sensor ended, another version, each by day and by night.
 - **Ringing looks like ringing**: besides the bell, the clock's half changes: Hills' sky takes the range's colour (it turns over when only the trend rings, in range), Tilt's upper half turns over. Without colours and out of range both halves are then alike, and the edge between them is a line.
 - **A timeline event** covers the bottom 51 px of the rectangles (`UnobstructedArea`; not on round watches): the date and Hills' land make room, and the time, the value, the arrow and the line stay whole. Tilt's seam lies flat there when there is no room to lean: never the other way.
@@ -146,7 +169,7 @@ but SDK 4.44 has no call that reads them. Text size: `preferred_content_size()`,
 - **First Pebble** (24 KB): value, arrow, age, word, graph. Up and Down change the time shown, Select asks the phone again, Back leaves. No list, logging, mute or numbers.
 - **Unit and language**: both units and both languages fit every screen at their widest (`22.2`, *Hasta que las reactive*). Sizes are chosen per watch and unit, never per reading.
 - **No text is cut or covered, and the watch checks it.** Every text goes through one function that keeps its box; after each picture the drawing program logs each one that leaves the screen or the circle, or runs under
-  Select's half circle or the action bar. In its last run, 1,759 pictures on six watches, it names none (but the copy Tilt draws off the screen to measure a line). It doesn't cover the large numbers, nor two things that touch: those were looked at. The real app's screen tests keep this check.
+  Select's half circle or the action bar. In its last run, 1,759 pictures on six watches, it names none (but the copy Tilt draws off the screen to measure a line). It doesn't cover the large numbers, nor two things that touch: those were looked at. The real app's and faces' screen tests keep this check.
 
 ### The stack
 
@@ -178,7 +201,7 @@ So Pebble takes about 1,500 bytes for a number in our own font, whatever we do, 
 3. **A function per screen, not inlined** (`noinline`), and no buffers, rows or fonts' tables on the stack: `static`. What a screen shows is worked out when the message or the minute comes, not while drawing.
 4. A small arc or a sign that doesn't change is a **bitmap** (120 to 340 bytes) instead of an arc or circles (up to 780).
 5. The message handler starts at 230 and may read or write storage; checking a signature or packing an entry stays out of it if it needs more than 500.
-6. **A test measures it** as here, on the Time and the Time Round, and the budget (`apps/pebble/budget.json`) gets the line. Not measured on the first Pebble: its software keeps the stack elsewhere. There the drawing closed nowhere, with 3.3 KB of memory free.
+6. **A test measures it** as here, on every watch (`apps/pebble/test/screens`), without what the test itself takes. The first Pebble keeps the stack elsewhere than the others: there it is counted from the app's `main`.
 
 ## 8. The look
 
@@ -197,6 +220,7 @@ So Pebble takes about 1,500 bytes for a number in our own font, whatever we do, 
 - **Checked as the display shows them**, not as pure colours, with the conversion of Pebble's own screenshot tool, for full colour sight and for protan and deutan eyes (Machado 2009). The nearest pair is
   low and very high, ΔE 31, 25 and 16; the nearest of one side, low and very low, 25 for all three. `FF5500` for very high was 8 from low, and a dark green in range 10 from a dark red very low: neither is used.
 - **Marks**: rapid insulin ▼ `0055FF`, long-acting ▽ `5500AA`, carbs ● `FF5500`, as fields `55AAFF`, `AAAAFF`, `FFAA55`. In two colours the shape is the mark.
+  What keeps a mark apart from what is behind it (white while an alert rings, else the sky's or the graph's ground) has **the mark's own shape**, 2 px larger on every side: a triangle round insulin, filled inside for long-acting, a circle round carbs. On the faces and in the app.
 
 **The faces**, in px: the clock's and the value's digit height.
 
