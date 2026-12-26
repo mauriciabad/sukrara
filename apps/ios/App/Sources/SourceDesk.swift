@@ -586,6 +586,8 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         try? save()
         self.next = nil
         current = next
+        // what the last source said of the time is no word of this one's (#396)
+        clock.forget()
         let leaves = old.read.kind == .sukrara
         if leaves { _ = change { $0.isLeaving = true } }
         tellSource()
