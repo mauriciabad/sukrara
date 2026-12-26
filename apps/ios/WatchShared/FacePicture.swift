@@ -13,11 +13,14 @@ extension WidgetSnapshot {
         return data(at: max(date, Date(timeIntervalSince1970: latest.t + 91)))
     }
 
-    /// What VoiceOver says; for the person followed with their name first.
-    func spoken(_ data: CardData, _ surface: CardSurface) -> String {
-        let card = GlucoseCard.accessibilityLabel(data, unit: unit, surface: surface, config: config)
-        return name.map { "\($0): \(card)" } ?? card
-    }
+    #if os(watchOS)
+        /// What VoiceOver says; for the person followed with their name first. The iPhone, which draws the watch's first page too,
+        /// has its own (`CardPictures`).
+        func spoken(_ data: CardData, _ surface: CardSurface) -> String {
+            let card = GlucoseCard.accessibilityLabel(data, unit: unit, surface: surface, config: config)
+            return name.map { "\($0): \(card)" } ?? card
+        }
+    #endif
 }
 
 /// One part of the renderer's card in a box of its own, for black. `isTinted`: the face has one colour, which it takes.
