@@ -27,7 +27,7 @@ def build(lines):
         for more in lines[n + 1 : n + 12]:
             if re.search(r"(error|warning): ", more) and not re.match(r"\s*\d* *\|", more):
                 break
-            if re.match(r"\s*\| +[|`]- (note|error)", more) and more.split("- ", 1)[1] not in line:
+            if re.match(r"\s*\| +[|`]- note", more):
                 out.append("    " + more.strip()[:300])
     return out[:120] or ["(no line with an error; the end of the log:)"] + [x[:300] for x in lines[-40:]]
 
