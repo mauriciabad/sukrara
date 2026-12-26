@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -356,6 +357,16 @@ class PebblePageTest {
         compose.onNodeWithText("Not now").performClick()
         tapDialog(R.string.in_pebble_ask_allow)
         assertEquals(listOf(false, true), answers)
+    }
+
+    /** A small phone lying down, the largest text: the number can be brought into view, and both answers are there all the time. */
+    @Test
+    @Config(qualifiers = "w480dp-h320dp-land", fontScale = 2f)
+    fun theQuestionFitsTheSmallestScreen() {
+        compose.setContent { Page { PebbleConnectDialog("8743") {} } }
+        for (answer in listOf("Not now", text(R.string.in_pebble_ask_allow))) compose.onNodeWithText(answer).assertIsDisplayed()
+        compose.onNodeWithText("8743").performScrollTo().assertIsDisplayed()
+        for (answer in listOf("Not now", text(R.string.in_pebble_ask_allow))) compose.onNodeWithText(answer).assertIsDisplayed()
     }
 
     private fun tapDialog(id: Int) = compose.onNode(hasText(text(id)) and hasAnyAncestor(isDialog())).performClick()
