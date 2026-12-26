@@ -62,11 +62,13 @@ class Question:
         self.process, self.withdrawn, self.done = None, False, False
 
     def take(self, ref):
+        if git("fetch", "-q", "--depth", "1", "origin", ref, check=False).returncode:
+            return False  # another Mac has it
         with pushing:
             r = git("push", "-q", "--atomic", f"--force-with-lease={ref}:{self.sha}", "origin", f":{ref}", f"{self.sha}:{self.at}", check=False)
         if r.returncode:
+            print("not taken:", ref, r.stderr.strip()[:300], flush=True)
             return False
-        git("fetch", "-q", "--depth", "1", "origin", self.at)
         words = git("log", "-1", "--format=%B", self.sha).stdout
         self.facts = json.loads(words[words.index("{"):])
         threading.Thread(target=self.watch, daemon=True).start()
