@@ -4,8 +4,8 @@
 # One place for every version. Modules never write a version; they use libs.<alias>.
 
 [versions]
-androidGradlePlugin = "9.3.3"
-kotlin = "2.4.21"
+androidGradlePlugin = "9.5.3"
+kotlin = "2.5.0"
 # KSP is no longer tied to the Kotlin version; 2.3.x supports AGP 9 built-in Kotlin and Kotlin 2.4
 ksp = "2.3.16"
 androidxCore = "1.20.0"
@@ -13,10 +13,10 @@ androidxLifecycle = "2.11.1"
 androidxActivity = "1.13.1"
 navigation3 = "1.2.2"
 navigationEvent = "1.2.0"
-androidxComposeBom = "2026.09.00"
+androidxComposeBom = "2026.12.00"
 # expressive list items (SegmentedListItem) exist only in 1.5; no stable 1.5 yet (the BOM's stable one is 1.4.0):
 # the release candidate, listed in tools/check/allow.json prerelease_ok (#81). Move to 1.5.0 the day it is stable.
-material3 = "1.5.0-rc01"
+material3 = "1.6.0-alpha03"
 glance = "1.2.0"
 work = "2.12.0"
 camerax = "1.6.2"
@@ -25,11 +25,11 @@ datastore = "1.3.0"
 room = "2.8.5"
 coroutines = "1.11.0"
 serializationJson = "1.13.0"
-okhttp = "4.12.0"
+okhttp = "4.12.1"
 androidxBrowser = "1.10.0"
 # rust-nostr UniFFI bindings (Kotlin package org.nostrdevkit.sdk); used by :share only
 nostrSdk = "0.45.2"
-jna = "5.17.0"
+jna = "5.19.1"
 zxing = "3.6.0"
 # the LSPosed module API (provided by LSPosed at run time) and its app-side service (scope, status)
 libxposed = "102.0.0"
@@ -42,16 +42,16 @@ roborazzi = "1.82.0"
 androidxTestCore = "1.7.0"
 spotless = "8.12.0"
 ktlint = "1.8.0"
-composeRules = "0.6.10"
+composeRules = "0.7.0"
 # AOSP SettingsLib SPA (:settingslib-spa, vendored) and what its sources import
-appcompat = "1.7.1"
+appcompat = "1.8.0"
 # deprecated and frozen at 1.7.8; SPA's widgets draw its icons (the app's own icons are Material Symbols drawables)
 materialIconsExtended = "1.7.8"
 graphicsShapes = "1.1.0"
-navigationCompose = "2.9.7"
+navigationCompose = "2.10.2"
 window = "1.5.1"
 # SPA's dialog activity theme (Theme.Material3.DayNight.Dialog.Alert)
-googleMaterial = "1.13.0"
+googleMaterial = "1.14.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
