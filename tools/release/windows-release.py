@@ -724,7 +724,6 @@ STORE_PROGRAMS = PROGRAMS + ("Sukrara.Widget.exe",)
 STORE_WAITS = (
     "alerts: the sound of one from an installed package, and its buttons and its x pressed by hand",
     "Start with Windows turned off in the Task Manager: the switch says so and opens that page",
-    "both versions on one PC, step e of the trial over the code as it is now",
 )
 LEAST_WINDOWS = 26100  # Windows 11 24H2: from there on the Store waits for a running app that asks for it (UpdateWhileInUse)
 
