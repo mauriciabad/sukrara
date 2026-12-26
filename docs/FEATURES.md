@@ -61,7 +61,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   without a sound, and comes again after the person's own minutes (20) if the sensor has brought no reading taken since: what it hands over
   from before the scan doesn't count. *Mute*, *Mute all* and *Remind less* stay, a low that is up goes on until *No data* takes its place, and
   one that *No data* had replaced doesn't come back. A scan that fails changes nothing. Android: `GlucoseHubImpl.sensorScanned`, noted before the
-  sensor starts over with its new pairing, also for a sensor whose code is scanned or typed; kept over a restart. A Mac and a PC read no sensor.
+  sensor starts over with its new pairing, also for a sensor whose code is scanned or typed; kept over a restart, also with the clock set back since. A Mac and a PC read no sensor.
 - **Whatever order the steps come in** (#354, Android): once something is set up to read and it runs, no data counts, also
   when what started over came after the source had started (whose glucose changed, another person's site or account in
   the same source, a sign-in into a source chosen before it, *Keep following*). The start, a sign-in and the 15-minute

@@ -80,7 +80,7 @@ class AlertEngine(
      */
     private var sourceAnew = false
 
-    /** The last start of that kind as it was told, never moved with the clock: told again after a restart it is known. 0 = none. */
+    /** The start that counts, if it is of that kind, as it was told: never moved with the clock, so told again it is known. 0 = it isn't. */
     private var anewAt = 0L
 
     /**
@@ -315,13 +315,13 @@ class AlertEngine(
      */
     fun sourceStarted(at: Long?, anew: Boolean = false) {
         val start = at ?: 0
-        val again = anew && start != anewAt
-        if (start == sourceStart && !again) return
+        // a scan is told again after every restart, by the clock of then: [sourceStart] moved if the clock was set back since
+        if (start == (if (anew) anewAt else sourceStart)) return
         sourceStart = start
         sourceDelivered = false
-        sourceAnew = again
-        if (!again) return
-        anewAt = start
+        sourceAnew = anew
+        anewAt = if (anew) start else 0
+        if (!anew) return
         asking = null
         // over at once, not after its hold time: its next ring would come in the rhythm of before
         episodes[AlertGroup.NO_DATA]?.lastIn = 0

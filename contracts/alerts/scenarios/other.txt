@@ -367,6 +367,16 @@ settings no_data=10
 22                       => No glucose data
 23
 
+scenario Scanned again, then the clock set back an hour: it still counts from the scan, and what is up stays  # #416
+  0  glucose 120
+  1  sensor off
+ 20                       => No glucose data
+ 25  sensor scanned       => clear no_data
+ 30  clock back 1h                         # by the clock the scan is still to come
+ 45                       => No glucose data
+105                       => No glucose data
+106
+
 scenario Import history never puts off No data: it counts from the source's own readings (#324)
  0  glucose 120
  1  sensor off

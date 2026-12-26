@@ -130,6 +130,8 @@ class AlertRestartEveryStepTest {
         private fun at(t: Long, elapsed: Long) {
             clock.instant = Instant.ofEpochSecond(t)
             rig.elapsed = elapsed
+            // the clock was set back: the app leaves out what it stamped before, for good (`EarlierClock`)
+            if (newest?.t?.isAfter(clock.instant) == true) newest = null
         }
 
         private suspend fun feed() {
@@ -271,12 +273,7 @@ class AlertRestartEveryStepTest {
     private fun compare(feeds: Boolean) {
         val wrong = mutableListOf<String>()
         for (sc in AlertScenarios.load()) {
-            // the hub's state would need the scenario's sensor, imports and clock: those run without it only
-            if (feeds &&
-                sc.lines.any { l -> l.events.any { it.startsWith("sensor") || it.startsWith("import") || it.startsWith("clock") } }
-            ) {
-                continue
-            }
+            if (feeds && !hubTells(sc)) continue
             lateinit var whole: Device
             lateinit var dying: Device
             AlertScenarios.run(sc) { s, t -> Device(s, t, folder.newFile(), dies = false, feeds).also { whole = it } }
@@ -293,12 +290,27 @@ class AlertRestartEveryStepTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /**
+     * The hub's state would need the scenario's sensor, imports and clock: those run without it only. But a scan is the hub's own word,
+     * told again at every start (#416), also with the clock set back since.
+     */
+    private fun hubTells(sc: AlertScenarios.Scenario): Boolean {
+        val events = sc.lines.flatMap { it.events }
+        return events.none {
+            (it.startsWith("sensor") && it !in READS) || it.startsWith("import") || (it.startsWith("clock") && SCAN !in events)
+        }
+    }
+
     @Test fun startAlone() = compare(feeds = false)
 
     @Test fun startAndTheHub() = compare(feeds = true)
 
     private companion object {
         const val SAME = "the same"
+        const val SCAN = "sensor scanned"
+
+        /** What of a sensor needs nothing but its readings and the source's start. */
+        val READS = setOf("sensor on", "sensor off", SCAN)
         val NO_DATA_AGAIN = listOf("22:00 no_data: arrow=○ old=true | arrow=null old=false", "80:00 no_data: the same")
 
         /**
