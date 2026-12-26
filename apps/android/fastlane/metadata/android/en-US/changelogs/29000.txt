@@ -1,0 +1,4 @@
+• Add by voice: the treatment form has a microphone. Say "6 rapid and 18 long-acting": the form fills in, and you press Save. In English, Spanish or Catalan.
+• Speech is understood on the phone itself, without internet, or by the phone's own service, such as Google's. You choose at the first tap.
+• An alert comes first: the microphone stops when one is about to sound.
+With root, Sukrara asks once to restart System UI.

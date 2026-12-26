@@ -167,6 +167,7 @@ import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertsModule
 import app.mauri.sukrara.monitor.alerts.PhoneLock
 import app.mauri.sukrara.monitor.hub.MonitorRecord
+import app.mauri.sukrara.monitor.notify.AboutToSound
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.MaintenanceNotice
 import app.mauri.sukrara.monitor.notify.NotificationGroups
@@ -2400,6 +2401,7 @@ class AppGraph(
                         .stateIn(scope, SharingStarted.Eagerly, null),
                     home.glucose,
                     clock,
+                    AboutToSound.shared.now,
                 ) { kind ->
                     scope.launch { alerts.runtime.acknowledge(kind) }
                 },

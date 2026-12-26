@@ -102,7 +102,7 @@ val notHere =
         "**/NotificationStyleSettingsTest.kt",
         "**/Omnipod5SourceTest.kt", "**/PhoneLockTest.kt", "**/PostGateTest.kt", "**/PumpWorld.kt",
         "**/RequestNotifierTest.kt", "**/RingJoinedTest.kt", "**/RingProofTest.kt", "**/RootCheckTest.kt", "**/SafeAddressTest.kt",
-        "**/SensorCalendarPlanTest.kt", "**/ShadeColorTest.kt", "**/SlowRingTest.kt", "**/SoundGapTest.kt",
+        "**/SensorCalendarPlanTest.kt", "**/ShadeColorTest.kt", "**/SlowRingTest.kt", "**/SoundGapTest.kt", "**/AboutToSoundTest.kt",
         "**/SystemUiTest.kt", "**/TandemHistoryTest.kt", "**/TandemSourceTest.kt", "**/TidepoolPumpTest.kt",
         "**/TidepoolUploaderTest.kt", "**/TintFilterTest.kt", "**/UploadHoldTest.kt", "**/WatchPayloadFixtureTest.kt",
         "**/WatchSettingsTest.kt", "**/WatchWritesTest.kt",

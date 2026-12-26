@@ -204,7 +204,7 @@ case_ "JavaScript in the Pebble face fails" fail pebble apps/pebble/hills/src/pk
 case_ "a log line in the Pebble app fails" fail pebble apps/pebble/app/src/c/value.c "APP_LOG(APP_LOG_LEVEL_INFO, \"%d\", v);"
 case_ "the tests' readings in the Pebble app fail" fail pebble apps/pebble/app/src/c/demo.c "#include <sk_cases.h>"
 case_ "the log in the Pebble apps' tests is fine" pass pebble apps/pebble/test/more.c "printf(1);"
-case_ "a sentence rule edited by hand in the code fails" fail assistants apps/macos/Sources/SukraraCore/Assistants/SentenceRules.swift "enum SentenceRules {}"
+case_ "a spoken command edited by hand in the code fails" fail assistants apps/macos/Sources/SukraraCore/Assistants/SentenceRules.swift "enum SentenceRules {}"
 case_ "a Stepper in a Mac settings pane fails" fail settings apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let s = Stepper(\"x\", value: \$v, in: 1...9)"
 case_ "a Mac setting's label in a second settings file fails" fail reused apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR

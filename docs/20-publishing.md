@@ -1139,6 +1139,7 @@ device is *collected* (Sukrara has no server, so everything below goes to servic
 is end-to-end encrypted, so no one in between can read it, doesn't need to be disclosed; a transfer the person starts
 to a service they chose isn't *sharing*; data that never leaves the device isn't collected.
 
+**Submitted 2026-11-13 as *No data collected*; the microphone reopens it: [below](#the-microphone-data-safety-changes-2026-12-26-nothing-sent).**
 **State (2026-11-11): Data safety is a draft, not submitted, and open.** Saved on page 2: collects or shares data
 *Yes*; encrypted in transit *Yes*; *My app does not allow users to create an account*; *Can users login to your app
 with accounts created outside of the app?* *No* (the owner's answer); deletion request *Yes*, URL
@@ -1251,6 +1252,43 @@ access* / Device and Network Abuse): answer truthfully, in English:
 Not a form, but a policy to keep in mind: `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (the alert checklist's *No battery
 restrictions*, which opens Android's own dialog). Play allows it where the core function breaks under Doze; an alerting
 glucose monitor is that case.
+
+#### The microphone: Data safety changes (2026-12-26, nothing sent)
+
+For the first version with the treatment form's microphone ([FEATURES.md](FEATURES.md#say-a-treatment-android)). Today's answer is *No data collected* (submitted 2026-11-13). Google's pages, read 2026-12-26:
+
+- "Collect" is "transmitting data from your app off a user's device"; data "only processed locally on the user's device" isn't
+  [[G14]](https://support.google.com/googleplay/android-developer/answer/10787469). So ***On this phone* changes nothing**.
+- A voice is *Audio files › Voice or sound recordings* ("a user's voice such as a voicemail or a sound recording", G14), and Google's page for developers takes the permission `RECORD_AUDIO` as a sign
+  of it ([declare your app's data use](https://developer.android.com/privacy-and-security/declare-data-use)).
+- **No page says who answers for the phone's own speech service.** It's another app, chosen by the person or the phone's maker, that takes the sound from the microphone when Sukrara asks; Sukrara never has
+  the sound. But it leaves the phone because of Sukrara, and handing data to another app on the phone counts as *sharing* too (G14).
+- It isn't *sharing* when the person starts it and expects it, or after a clear notice in the app and a yes (G14). The form's options are both.
+- *Ephemeral* data ("only stored in memory and retained for no longer than necessary") must be in the form and isn't shown on the listing (G14). What Google keeps isn't ours to promise.
+
+**Question for the owner:** does the listing go on saying *No data collected*?
+
+| | Answer | For and against |
+|---|---|---|
+| **Recommended** | ***Yes***, with one type: *Audio files › Voice or sound recordings*. Collected *yes* · shared *no* · processed ephemerally *no* · *users can choose* · purpose *App functionality* | True as anybody would read it, and the privacy policy says the same. Saying too much costs nothing; too little can get the update refused. The listing loses *No data collected* |
+| Other | *No* stays | The sound goes from another app, which the person chose. Google's text doesn't say that this is enough |
+
+With *Yes* the form also asks what it skips today: encrypted in transit *Yes* (Google's service sends it, not Sukrara; how wasn't checked), a way to ask for deletion *Yes* (the privacy policy: Sukrara and its developer keep no sound;
+at Google it's the person's account), no account creation. LibreView, Tidepool and the rest stay out, for the reasons in
+[Privacy answers for both stores](#privacy-answers-for-both-stores-drafts-2026-11-11); a reviewer may ask about them once the answer is *Yes*.
+
+**When:** before that version goes to production, with the privacy policy already on the website.
+
+**Nothing else to send**, as far as these pages say:
+
+- *Permissions declaration*: Google names SMS and the call log as examples of what needs one ([help](https://support.google.com/googleplay/android-developer/answer/9214102)); its policy on sensitive permissions doesn't mention the microphone
+  [[G11]](https://support.google.com/googleplay/android-developer/answer/16558241). If the console asks after the upload: "The person taps the microphone in the treatment form and says the insulin or carbs they took; the form fills in and they press Save. It listens only after that tap, with the form in front, and stops by itself."
+- *Foreground service*: no `microphone` type. It never listens in the background.
+- *Prominent disclosure*: due when people wouldn't expect the use; then in the app, right before Android's question, saying what is used and who gets it, and with a tap as the yes
+  ([User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)). The options do that: *The sound of your voice is sent to Google, which turns it into words*, then *Speak*. Keep them before the permission.
+- *Health apps*, content rating, target audience: as they are. The manifest says that a microphone isn't required, so no device drops out.
+- *Store text*: nothing in it becomes untrue. A line under *Log effortlessly* is optional, once Play serves that version: "- Or say it: the form fills in and you press Save." / "- O dilo: el formulario se rellena y tú
+  pulsas Guardar." es-ES has room; en-US must first lose characters.
 
 ### Google Play: store listing (drafts, en + es)
 

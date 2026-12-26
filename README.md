@@ -235,6 +235,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Each pen has its picture, in the model and colour you choose, so you can tell the rapid one from the long-acting one.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
+- Say it (Android): the form's microphone fills in what you took, in Spanish, Catalan or English, and you press Save.
 - Set when it happened in the same pop-up: 5 to 30 min ago with one more tap, or any past day and its time.
 - Add logs from the Sukrara companion apps.
 - Your last 24 h of logs on the home screen, and a Treatments page with 31 days: each treatment with its chart marker,

@@ -325,6 +325,9 @@
     {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/QuickTreatmentActivity.kt", "contains": "BackHandler(enabled = stored.isNotEmpty() && !leaving)", "reason": "the quick actions window, not a page: with a side already saved, Back closes it saying so, with Undo"},
     {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt", "contains": "BackHandler(enabled = open)", "reason": "the treatment dialog, not a page: Back folds what is unfolded in it first"},
     {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt", "contains": "BackHandler(enabled = choosing)", "reason": "the treatment dialog, not a page: Back leaves the choice open in it first"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt",
+     "contains": "BackHandler(enabled = speaks != null && (options || speaks.listening))",
+     "reason": "the quick actions window, not a page: Back stops the microphone or closes its options first, then the dialog"},
     {"path": "apps/android/pen/src/main/kotlin/app/mauri/sukrara/pen/Components.kt", "contains": "PredictiveBackHandler(", "reason": "the pen moment, a window of its own: its preview shrinks it toward the edge swiped"},
     {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/AddSetActivity.kt", "contains": "rememberNavBackStack(", "reason": "Add infusion set over the quick actions window: the same pages in the shared host, Back on the first returns to that window"},
     {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/AddSetActivity.kt", "contains": "ScreenHost(", "reason": "Add infusion set over the quick actions window: the same pages in the shared host, Back on the first returns to that window"},
@@ -406,6 +409,7 @@
     "android.permission.INTERNET": "relays (wss), uploads (https), LibreView sign-in, Juggluco on loopback (:share, :sensor, :integrations)",
     "android.permission.ACCESS_NETWORK_STATE": "reconnect when the network comes back; the Nightscout API serves only on Wi-Fi (:share, :integrations)",
     "android.permission.ACCESS_LOCAL_NETWORK": "Android 17: home-network devices may reach the opt-in Nightscout API (:integrations)",
+    "android.permission.RECORD_AUDIO": "the microphone of the treatment form, asked for at its first use (#200; :feature:treatments PhoneEars)",
     "android.permission.FOREGROUND_SERVICE": "MonitoringService, the one monitoring service (:monitor; also androidx.work)",
     "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE": "MonitoringService type connectedDevice, not dataSync (capped at 6 h a day) (:monitor)",
     "android.permission.CHANGE_NETWORK_STATE": "the connectedDevice FGS prerequisite granted at install: a follower without Nearby devices still monitors (:monitor)",
@@ -440,6 +444,7 @@
     "add": {}
   },
   "queries": {
+    "intent:android.speech.RecognitionService": "which speech service the phone uses for every app: the form's microphone says by name who hears the person (#200; :feature:treatments PhoneEars)",
     "package:com.google.android.calendar": "open the sensor-end event in Google Calendar (:monitor, :app, :feature:settings)",
     "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone); the glucose on the music's cover in the car, and the widgets follow each reading while they may be on the car's screen (#366; :car AndroidCarLink)",
     "package:tk.glucodata": "Juggluco: pens through Juggluco, Settings › Sensor's Open Juggluco and Juggluco's own icon on its rows (:pen, :feature:settings, :core:designsystem AppIcons)",

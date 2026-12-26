@@ -1,7 +1,7 @@
 # 69 · Assistants: asking and logging by voice, and from AI chats
 
 Issues #200, #201. Checked 2026-12-26: makers' docs, SDKs and source, forums, and small tests on a Mac with made-up sentences and
-synthetic voices. **Nothing was tried on a phone, a speaker or with a real account.** What is being built since: #200. The meal log and dose advice
+synthetic voices. **Nothing was tried on a phone, a speaker or with a real account.** What is being built since: #200; what is in the app: [In Sukrara](#in-sukrara). The meal log and dose advice
 are out of scope. Reviewed by an agent that had no part in it.
 
 **Marks:** **C** read in the docs or the source · **M** measured here · **R** reported by someone · **?** unknown.
@@ -14,7 +14,7 @@ Sources, with their links: [evidence/69-assistants](evidence/69-assistants). Tes
 - **It can work inside Sukrara**: a microphone where treatments are added. The phone turns speech into words, Sukrara understands them. It needs no
   company's approval and no server.
 - **Plain rules on the device understand most of it, in Spanish, Catalan and English.** Of 204 new sentences they read 157 right, asked about the
-  rest and **logged nothing wrong**. The original note's sentences work, typos included, but for *"me pongo 10 unidades, guárdalo"*: it asks. A small language model read 202: an option for free conversation, not a need.
+  rest and **logged nothing wrong**. The original note's sentences work, typos included, but for *"me pongo 10 unidades, guárdalo"*: it asks. A small language model read 202: an option for free conversation, not a need. What came into Sukrara is stricter and reads less: [whole commands](#in-sukrara).
 - **No server is needed for most of it.** Assistants on the phone or computer ask the app itself. Only Alexa, and ChatGPT and Claude
   on a phone, need an address on the internet.
 - **One list of actions and one place that answers** serve all of them, so what they can do and say can't drift apart.
@@ -29,7 +29,7 @@ Sugar Sense ([docs/46](46-sugar-sense.md)) has Siri, Alexa, AI chats and Home As
 |---|---|---|---|---|
 | **ChatGPT, Claude on a computer** | yes | yes | a small server inside the Mac app, for that Mac only | **now** |
 | **Spotlight on the Mac** | yes | typed: *18 lenta 4 rapida* | the app's actions, declared to Apple (*App Intents*). Siri there only through a shortcut the person names | **now** |
-| **Sukrara's own microphone** | yes | **yes, one breath**; locked: untried | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **now**, Android first |
+| **Sukrara's own microphone** | yes | **yes, one breath**, also over the lock screen (**M**, on an emulator) | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **built** on Android ([In Sukrara](#in-sukrara)) |
 | **Siri on the iPhone** | fixed phrases with *Sukrara* in them, also locked; the Watch with our watch app | two turns: *"¿Qué apunto?"*. It forgets between requests, so a correction needs a phrase of its own | the same App Intents | with the iPhone app |
 | **Gemini on Android** | not yet. Two untried ways round: *"Pon mi glucosa en Sukrara"* in the car, *"Abre Glucosa"*, an icon that speaks | not yet; one action would take both amounts | Google's admission. Our side is ready to be built (*AppFunctions*) | **prepare** |
 | **Pebble** | by dictation in our watch app | a press saves | our watch app's first release | after it |
@@ -68,16 +68,16 @@ They were typed, and written by a language model: real voices will be worse. As 
 
 - **Food isn't carbs**: *"100 gramos de pasta"* was the model's one mistake: it logged 100 g of carbs. The rules ask.
 - **Speech recognition has traps of its own** (**M**, Apple's offline Spanish, synthetic voices): *"cuatro y media"* came back as **4:30**, 10 times of 10.
-  With noise 28 became 20 and 10 became 70. A number said alone was heard worst: 63 of 90. Android's recogniser wasn't measured.
+  With noise 28 became 20 and 10 became 70. A number said alone was heard worst: 63 of 90. Android's: [measured on an emulator](evidence/69-assistants/google-android.md#the-microphone-on-android-measured).
 - **A lost word can't be noticed**: without *never*, *"I never took the 6 units"* is a dose. That is why everything logged is said back.
 - **The kind matters more than the number**: any amount of rapid insulin quiets the highs for the same 60 minutes. Rapid taken instead of long is also the usual mix-up with the pens
   themselves: 77.5 % of an estimated 5,636 US emergency visits a year (**C**, [study](https://pubmed.ncbi.nlm.nih.gov/33625786/)).
 
 **So, whichever way the words arrive:**
 
-1. **Rules on the device**: free, offline, the same on every platform. They log only a sentence they explain whole. *"9 unidades"* is rapid, unless 9 is this person's usual long dose.
-2. **A language model, if the person turned it on**, for what the rules can't read (*"5 y luego 3 más"*) and for a real conversation (*"¿y ayer?"*). The rules do take *"ay perdón, eran 9"*.
-3. **The form, filled in with what was understood**, when neither is sure. Never a guess.
+1. **Commands on the device**: free, offline, the same on every platform. The research's rules became a list of whole sentences ([why](#in-sukrara)). *"9 unidades"* is rapid, unless 9 is about this person's usual long dose.
+2. **A language model, if the person turned it on**, for what isn't a command (*"5 y luego 3 más"*) and for a real conversation (*"¿y ayer?"*). The commands do take *"ay perdón, eran 9 unidades"*.
+3. **The form**, always: a sentence only fills it in, and the person saves. When neither is sure it stays as it was and says what can be said. Never a guess.
 
 **Which model.** An open-source app that runs on the person's own device may use their own ChatGPT plan, with our actions, no key and no server
 (**C**, preview, [OpenAI](https://developers.openai.com/siwc/token-sharing-open-source)). It counts against that plan's limits, takes no audio, and its examples are laptops: phones are neither allowed nor excluded.
@@ -88,7 +88,7 @@ Google's model on the phone: as we read its [terms](https://developers.google.co
 
 Android's recogniser is "likely to stream audio to remote servers" (**C**, [docs](https://developer.android.com/reference/android/speech/SpeechRecognizer)). An on-device one exists, but the
 next Android replaces it with *prefer offline*. A phone without Google, such as GrapheneOS, has none: there Sukrara would have to bring its own. So the microphone's page says who hears the voice, and prefers offline.
-**Catalan**: Apple has dictation for it; offline on Android: **?**. Sukrara's own texts are in English and Spanish, so a Catalan sentence would be answered in Spanish until they exist in Catalan.
+**Catalan**: Apple has dictation for it; on Android only Google's online recogniser understood it, the one on the device doesn't have it (**M**, [on an emulator](evidence/69-assistants/google-android.md#the-microphone-on-android-measured)). Sukrara's own texts are in English and Spanish, so a Catalan sentence would be answered in Spanish until they exist in Catalan.
 
 ## Without a server
 
@@ -231,7 +231,7 @@ By the owner, 2026-12-26. The work and its state: #200.
 | | Question | How |
 |---|---|---|
 | 1 | How often are the kind and the number wrong with real voices? | 60 sentences each in Spanish and Catalan, three people, quiet and in a kitchen, on the phone, offline and not |
-| 2 | Does the microphone work over the lock screen? Does a held headset button open it? | a throwaway app, a phone, earphones |
+| 2 | Does the microphone work over the lock screen? *Yes on an emulator.* Does a held headset button open it? | a phone, earphones ([QA.md](QA.md) Q42) |
 | 3 | Do declared Spanish phrases start Siri on iOS 27? Developers report failures in Italian and Dutch (**R**) | a throwaway app, 20 tries |
 | 4 | Does signing in with ChatGPT work from an Android app? | half a day, a ChatGPT account |
 | 5 | Does a model pick the right AppFunction? | an emulator, `adb shell cmd app_function` |
@@ -244,25 +244,69 @@ What each part of the first step brought in, and what it left out.
 
 ### The list, and how a sentence is read (`contracts/assistants`)
 
-**In:** the [list of actions](../contracts/assistants/actions.json); the rules in three languages as data; one engine in Kotlin and one in Swift that
-give the same answer to 1,350 sentences. How it works and what was decided: [README](../contracts/assistants/README.md).
+**In:** the [list of actions](../contracts/assistants/actions.json); **a list of whole commands** in Spanish, Catalan and English, as data that can be read
+([`common.json`](../contracts/assistants/sentences/common.json) and a file of words per language); one small engine in Kotlin and one in Swift, which give the same answer to 9,000 known sentences and to 60,000 made or broken by chance. How it works and what can be said: [README](../contracts/assistants/README.md).
 
-**New since the prototype:**
-- The sentence becomes a row of letters that tiles have to cover from end to end, instead of 400 lines of conditions. A new wording is data, not code.
-- What the form gets when a sentence isn't clear, why it isn't, and in the person's own words.
-- A clock time is used or asked about. An amount this person never takes is marked. *"10, no, perdón, 12"* is 12.
-- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting.
-- What Apple's recogniser writes, measured with synthetic voices: *"mai he posat"* is *m'he posat*, *"3.04"* is *tres i quatre* glued together, so nobody's dose.
+**A sentence is one of the commands word for word, or nothing is filled in** and the form says what can be said. Two readings that differ: nobody knows, so nothing either, also when only one of them would do.
 
-**How well** (made-up sentences the rules had never seen, two sets, **M**): right 282 of 384, asked about the rest, wrong 0, and none of the 96 that mustn't be
-logged came out clear. In a form 340 of the 384 come out filled in right. The first reading of the second set filled in *rapid* for an amount of long-acting three
-times, marked as unclear: a rule was made of it. Real voices will be worse.
+**What was tried before, and is out: rules for flexible wording, built three times.** Three independent reviews broke each build within an hour (29, 22 and 22 findings).
+
+| Construction | What broke it |
+|---|---|
+| Clear when no word is left over | rapid and long-acting swapped: *"6 unidades lantus 18 unidades"*; 192 of the second reviewer's 2,090 sentences wrong |
+| Clear when the whole has a listed shape, after words that "say nothing" are taken out | the words that were taken out: *"I took 15 for a low"* was 15 of rapid insulin, *"la insulina de las 9"* 9 units; 398 of the third reviewer's 2,306 |
+
+Whatever understands many wordings has to throw words away or give them a second meaning, and somewhere that word mattered. So this wasn't repaired a fourth time.
+
+**How well** (made-up sentences, **M**; most of the reviewers' are aimed at weak spots):
+
+| | Flexible rules, last build | Commands |
+|---|---|---|
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 403 / 505, of code 315 / 376; the answer's types not counted |
+| Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences, and of the fourth reviewer's 1,668 since his findings are closed |
+| … filled in without a mark though the file says *ask* | | 11, which say what is read; listed in `known.json` for somebody else to judge |
+| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 304 |
+| The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 192 / 0 |
+
+The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**, so a fourth reviewer looked: 1 of 1,350 everyday sentences was clear and wrong, and four holes had to be closed. A fifth tried 827 new ones on that: 0, and one hole more by hand (the last row). A last one aimed 420 at the newest cures: *"una basal de 10 de humalog"* was 10 of rapid, and asks now.
+
+| The fourth review's holes | What came back | Now |
+|---|---|---|
+| *"A la 1 y media"*, one o'clock in digits | 30 minutes ago | 1:30 |
+| A meal at an hour of the other half of the day: *"he cenado a las 9"*, said the morning after | 9 this morning | 9 pm yesterday, with the day; over 12 hours ago it asks |
+| A kind without its amount, before another number in words: *"I took my rapid twenty five minutes ago"* | 20 of rapid, 5 minutes ago | asks how much |
+| *"Me he puesto 9 unidades"*, when no long-acting was ever logged | rapid, without a mark | rapid, marked |
+| *"Acabo de comer 45 gramos y 6 de rápida hace media hora"* | both half an hour ago | asks when |
+
+**Decided while building:**
+- **A number alone is never an amount.** Apple's recogniser loses nearly every brand name: *"20 de Toujeo"* came out as *"20"* in Catalan (**M**). *"9 unidades"* and nothing else stays rapid, as the owner wants; near a usual long-acting dose, unlike their
+  rapid doses, or over 15 while nothing is known, it asks; else it is marked while their rapid or their long-acting isn't known. Beside carbs, *"45 gramos y 6 unidades"*, it is the same, mark and all.
+- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting. With another amount too, nobody knows, so it asks.
+- **One time for each amount**: *"5 de rápida ahora y 18 de lenta hace una hora"*. One time with two verbs asks. *Ahora* and *acabo de* are said back as now, or a form that still has another sentence's time would keep it.
 
 **Left out, and why:**
-- The prototype's Python: a third engine to keep in step.
-- *"40 gramos de pan"* as carbs, which the prototype took: it is the bread's weight.
+- *"15 de acción rápida"*, *"15 fast acting"*, *"he corregido con 15"*: said of the sugar for a low as much as of insulin. *"6 de rápida antes de comer"*: when was that?
+- *"Le he puesto 3 de rápida"*, a parent speaking: not decided.
+- *Me pongo* (a habit, a plan), *la lenta son 20* (what somebody always takes), another person's doses, ranges, *".5"*: two readings.
+- Foods, glucose values and reasons: they would have to be words that are passed over.
+- *"10, no, perdón, 12"*, *"otras 5"*, *"5 y luego 3 más"*, *"al revés"*, and free conversation: for the form, or for a language model if it is turned on (Q3).
 - Brand names a recogniser turns into other words (*Tokio, Malón*): a guess at the kind of insulin.
-- *"5 y luego 3 más"*, a time alone as a correction, and free conversation: for the form, or a language model if it's turned on.
+- The prototype's Python: a third engine to keep in step.
+
+### The microphone in Android's treatment form
+
+**In** ([FEATURES.md](FEATURES.md#say-a-treatment-android)): what is said fills in the form, in Spanish, Catalan or English, and *Save* stays a press. The person sees who
+hears them before Android asks for the microphone: the phone itself, or the phone's speech service by its name.
+
+**Left out, and why:**
+
+| | Why |
+|---|---|
+| Listening on after a sentence, for a correction | a second tap is clearer, and nobody wants a microphone that stays open |
+| A headset's button | it would change what that button does on every phone that has Sukrara: it needs a switch of its own |
+| A second Quick Settings tile | it saves one tap over today's tile |
+| A microphone on the widget and the notification | no room, and the form is one tap away |
+| Other apps' own speech screens (FUTO) | they don't work over the lock screen |
 
 ## Discarded
 

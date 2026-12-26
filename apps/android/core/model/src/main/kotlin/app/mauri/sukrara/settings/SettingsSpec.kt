@@ -293,6 +293,8 @@ object SettingsSpec {
         SettingInfo("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", null, "android", "The Mac's treatment form has no microphone yet (#200); it gets this same setting", listOf()),
+        SettingInfo("voice.hears", "string", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.pebble", "bool", null, false, null, "integrations:pebble", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.pebble.app", "text", null, false, null, "integrations:pebbleApp", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
@@ -471,6 +473,8 @@ object SettingsSpec {
         const val CAR_AXIS_LABELS = "carAxisLabels"
         const val CAR_METRICS = "carMetrics"
         const val CAR_OWN_CARD = "carOwnCard"
+        const val VOICE_LANGUAGE = "voiceLanguage"
+        const val VOICE_HEARS = "voiceHears"
         const val GARMIN = "garmin"
         const val PEBBLE = "pebble"
         const val PEBBLE_APP = "pebbleApp"

@@ -33,6 +33,8 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Windows/WindowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
 - `SukraraCore/Assistants/AssistantQuestion.swift`: what Siri is asked on the iPhone: neither the Mac app nor Windows answers assistants yet (#200)
+- `SukraraCore/Assistants/Said.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/Said.kt (docs/67)
+- `SukraraCore/Assistants/SentenceGrammar.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/SentenceGrammar.kt (docs/67)
 - `SukraraCore/Assistants/SentenceRules.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
 - `SukraraCore/Assistants/TreatmentSentence.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none

@@ -245,6 +245,7 @@ class QuickSaveTest {
             m.save(listOf(NewEntry(TreatmentKind.RapidInsulin, 4.5), NewEntry(TreatmentKind.Carbs, 30.0)), null)
             assertEquals(2, visible().size)
             assertNull(m.draft())
-            assertTrue(notices.isEmpty())
+            // nothing is offered; what an alert may have cut off before it is over (TreatmentsModule.unsaid)
+            assertTrue(notices.none { it.startsWith("show") })
         }
 }

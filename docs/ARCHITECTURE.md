@@ -198,7 +198,7 @@ phone is connected to Android Auto (`CarState.connected`): should `:car` go, `An
 
 ### What a person said
 
-`TreatmentSentence` (`:core:model` `assistants/`, Windows' logic too; for the Mac and the iPhone `SukraraCore/Assistants`) reads a sentence by the rules of
+`TreatmentSentence` (`:core:model` `assistants/`, Windows' logic too; for the Mac and the iPhone `SukraraCore/Assistants`) reads a sentence by the commands of
 [`contracts/assistants`](../contracts/assistants/README.md): text, the clock, the form's amounts and the usual ones in, `Said` out. It is pure: it stores nothing and
 reads no store, so what is done with a sentence is always its caller's. `SentenceRules` is generated from the contract. The iPhone's Kotlin leaves the package out.
 

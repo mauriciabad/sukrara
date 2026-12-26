@@ -67,7 +67,7 @@ class TreatmentLog(
                     id = id ?: newId(),
                     kind = entry.kind,
                     amount = entry.amount,
-                    at = at ?: now,
+                    at = entry.at ?: at ?: now,
                     note = entry.note,
                     modifiedAt = now,
                     origin = TreatmentOrigin.Phone,

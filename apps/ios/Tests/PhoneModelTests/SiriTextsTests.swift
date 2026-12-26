@@ -29,19 +29,38 @@ import Testing
         let table = try Self.table("apps/ios/App/Texts/Siri.xcstrings")
         let texts = try Self.json("contracts/assistants/sentences/texts.json")
         let whys = try #require(texts["why"] as? [String: [String: String]])
+        let examples = try #require((texts["examples"] as? [String: [String: String]])?["sentence"])
+        #expect(QuickWords.examples == examples)
+        // the table's keys: each place of the English text in its order, which the Spanish one names
+        func key(_ text: String) -> String { text.replacing(/\{[a-z]+\}/, with: "%@") }
+        func spanish(_ text: [String: String]) throws -> String {
+            let en = try #require(text["en"]), es = try #require(text["es"])
+            let places = en.matches(of: /\{[a-z]+\}/).map { String($0.output) }
+            return es.replacing(/\{[a-z]+\}/) { place in
+                places.count == 1 ? "%@" : "%\((places.firstIndex(of: String(place.output)) ?? 0) + 1)$@"
+            }
+        }
         for why in Why.allCases {
-            let text = try #require(whys[why.rawValue])
-            let en = try #require(text["en"])
-            #expect(QuickWords.why(why, "x y") == en.replacing("{words}", with: "x y"))
-            #expect(table[en.replacing("{words}", with: "%@")] == text["es"]?.replacing("{words}", with: "%@"))
+            let text = try #require(whys[why.rawValue]), en = try #require(text["en"])
+            for (language, example) in examples {
+                #expect(
+                    QuickWords.why(why, "x y", language: language)
+                        == en.replacing("{words}", with: "x y").replacing("{sentence}", with: example))
+            }
+            #expect(try table[key(en)] == spanish(text))
         }
         let odds = try #require(texts["odd"] as? [String: [String: String]])
         for odd in OddAmount.allCases {
-            let text = try #require(odds[odd.rawValue])
+            let text = try #require(odds[odd.rawValue]), en = try #require(text["en"])
             let dose = Dose(kind: .rapid, amount: 4, at: 0, odd: odd.rawValue)
-            #expect(QuickWords.odd(dose) == text["en"])
-            #expect(table[try #require(text["en"])] == text["es"])
+            #expect(
+                QuickWords.odd(dose)
+                    == en.replacing("{amount}", with: "4u").replacing("{kind}", with: "rapid")
+                    .replacing("{other}", with: "long-acting"))
+            #expect(try table[key(en)] == spanish(text))
         }
+        let kinds = try #require(texts["kinds"] as? [String: [String: String]])
+        for kind in kinds.values { #expect(table[try #require(kind["en"])] == kind["es"]) }
     }
 
     @Test func theActionsHaveTheListsNames() throws {
@@ -173,7 +192,9 @@ import Testing
         // when it wasn't now it is said, and what is odd comes before the question
         let far = Dose(kind: .carbs, amount: 200, at: 1000, odd: OddAmount.far.rawValue)
         let said = QuickWords.askAloud([far], whose: nil, now: 1000 + 1200)
-        #expect(said.hasPrefix("Not your usual amount. Save 200 grams of carbs at "))
+        #expect(
+            said.hasPrefix(
+                "200 grams of carbs? You haven't logged an amount like that lately. Save 200 grams of carbs at "))
         #expect(said.hasSuffix("?"))
     }
 }

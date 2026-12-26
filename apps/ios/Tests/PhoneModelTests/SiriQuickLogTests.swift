@@ -185,7 +185,7 @@ import Testing
         }
         await w.type("18", at: .high)
         #expect(w.note?.title == "Save 18u rapid insulin?")
-        #expect(w.note?.body.hasPrefix("You usually take this amount of the other insulin") == true)
+        #expect(w.note?.body.hasPrefix("18u of rapid? That's what you usually take of long-acting") == true)
         #expect(w.log.count == 20)
     }
 

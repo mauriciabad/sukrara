@@ -149,6 +149,24 @@ class SettingsTransferTest {
             assertEquals("unchecked", b.repo.flow(heard).first())
         }
 
+    /** The language somebody speaks goes along. That the sound goes to Google is said yes to on each phone: no file brings it. */
+    @Test
+    fun `a file never says who hears the microphone`() =
+        runTest {
+            val language = SchemaSettings.text("voice.language", default = "")
+            val hears = SchemaSettings.text("voice.hears", default = "")
+            val a = setup(backgroundScope, "a")
+            a.repo.set(language, "ca")
+            a.repo.set(hears, "com.google.android.tts")
+            val file = a.transfer.export()
+            assertFalse(file.contains("voiceHears") || file.contains("google"))
+            val b = setup(backgroundScope, "b")
+            assertEquals(ImportResult.Done(1), b.transfer.import(file))
+            assertEquals("ca", b.repo.flow(language).first())
+            b.transfer.import("""{"kind":"sukrara-settings","v":1,"settings":{"settings":{"voiceHears":"com.google.android.tts"}}}""")
+            assertEquals("", b.repo.flow(hears).first())
+        }
+
     /** On Android Auto's older design it cuts the glucose's first digit off, so its page asks first, and a file can't (docs/58). */
     @Test
     fun `a file never turns on the car's Whole cover, nor off the one chosen here`() =
@@ -273,7 +291,7 @@ class SettingsTransferTest {
             sensor number: countdownHours
             sensor text: sensorReminders
             settings bool: updateChecks updateInstall
-            settings text: unit
+            settings text: unit voiceLanguage
             sharing number: relayInterval
             sharing text: settingsFrom
             statusbar bool: colorize lockScreen statusHookColor

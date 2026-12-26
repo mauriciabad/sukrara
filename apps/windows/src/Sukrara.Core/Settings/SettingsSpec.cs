@@ -431,6 +431,8 @@ public static class SettingsSpec
         new("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", "", null, []),
         new("car.metrics", "enum", null, false, null, "car:carMetrics", "", "", null, []),
         new("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", "", null, []),
+        new("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", "", null, []),
+        new("voice.hears", "string", null, false, null, "settings:voiceHears", "", "", null, []),
         new("apps.garmin", "bool", null, false, null, "integrations:garmin", "", "", null, []),
         new("apps.pebble", "bool", null, false, null, "integrations:pebble", "", "", null, []),
         new("apps.pebble.app", "text", null, false, null, "integrations:pebbleApp", "", "", null, []),

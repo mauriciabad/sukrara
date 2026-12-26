@@ -79,35 +79,68 @@ nonisolated enum QuickWords {
             times.count == 1
             ? times.map { t(.siri("At \(Words.time($0))")) }
             : doses.map { "\(Words.treatment($0.entry)): \(Words.time($0.at))" }
-        return ([whose] + pens.map(Optional.some) + doses.map(odd) + when + [quiets]).compactMap(\.self).joined(
+        return ([whose] + pens.map(Optional.some) + doses.map { odd($0) } + when + [quiets]).compactMap(\.self).joined(
             separator: "\n")
     }
 
-    static func odd(_ dose: Dose) -> String? {
-        switch dose.odd.flatMap(OddAmount.init(rawValue:)) {
-        case .far?: t(.siri("Not your usual amount"))
-        case .otherInsulin?: t(.siri("You usually take this amount of the other insulin"))
+    /// Why an amount deserves a second look, in the contract's words. `aloud`: a voice reads "18u" as letters.
+    static func odd(_ dose: Dose, aloud: Bool = false) -> String? {
+        let amount = aloud ? spokenAmount(dose.entry) : shortAmount(dose.entry)
+        let kind = name(dose.kind), other = name(dose.kind == .long ? .rapid : .long)
+        return switch dose.odd.flatMap(OddAmount.init(rawValue:)) {
+        case .far?: t(.siri("\(amount) of \(kind)? You haven't logged an amount like that lately"))
+        case .otherInsulin?: t(.siri("\(amount) of \(kind)? That's what you usually take of \(other)"))
+        case .kind?: t(.siri("\(amount) of \(kind)? Only the amount was said"))
+        case .amount?: t(.siri("Still \(amount)? Only the kind was said"))
+        case .half?: t(.siri("Is it \(amount)? It was heard as a time"))
+        case .few?: t(.siri("Only \(amount)? If you meant portions of 10 g, change it"))
         case nil: nil
         }
     }
 
+    private static func name(_ kind: Treatment.Kind) -> String {
+        switch kind {
+        case .long: t(.siri("long-acting"))
+        case .carbs: t(.siri("carbs"))
+        case .rapid, .note, .site: t(.siri("rapid"))
+        }
+    }
+
+    private static func shortAmount(_ entry: Treatment) -> String {
+        entry.k == .carbs ? "\(AmountText.grams(entry.a))g" : "\(Words.units(entry.a))u"
+    }
+
+    private static func spokenAmount(_ entry: Treatment) -> String {
+        if entry.k == .carbs {
+            return entry.a == 1 ? t(.siri("1 gram")) : t(.siri("\(AmountText.grams(entry.a)) grams"))
+        }
+        return entry.a == 1 ? t(.siri("1 unit")) : t(.siri("\(Words.units(entry.a)) units"))
+    }
+
+    /// What can be said, in the language that is listened to, whatever the app's own is.
+    static let examples = [
+        "es": "4 de rápida y 45 gramos de hidratos", "ca": "4 de ràpida i 45 grams d'hidrats",
+        "en": "4 rapid and 45 grams of carbs",
+    ]
+
     /// Why nothing was understood, about the person's own words.
-    static func why(_ why: Why, _ words: String = "") -> String {
-        switch why {
-        case .nothing: t(.siri("No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"))
-        case .question: t(.siri("That sounds like a question. Say what you took"))
-        case .denied: t(.siri("There was a “no” in it. Say only what you took"))
-        case .plan: t(.siri("That sounds like something you haven't taken yet. Save it once you have"))
-        case .correction: t(.siri("Not clear what to correct. Say all of it again, or change it by hand"))
-        case .kind: t(.siri("“\(words)”: rapid, long-acting or carbs?"))
-        case .noAmount: t(.siri("“\(words)”: how much?"))
-        case .foodWeight: t(.siri("“\(words)” is what the food weighs. How many grams of carbs?"))
-        case .each: t(.siri("“\(words)”: is that each, or all of it?"))
-        case .twice: t(.siri("Two amounts of the same kind. Say one"))
-        case .sameAmount: t(.siri("The other insulin has that same amount. Is it one of them, or both?"))
-        case .limit: t(.siri("“\(words)” is more than can be saved"))
-        case .time: t(.siri("Not clear when it was. Check the time"))
-        case .unknown: t(.siri("Not understood: “\(words)”. Check the amounts"))
+    static func why(_ why: Why, _ words: String = "", language: String = "en") -> String {
+        let example = examples[language] ?? ""
+        return switch why {
+        case .nothing: t(.siri("No treatment heard. Say, for example: “\(example)”"))
+        case .unknown: t(.siri("Not understood: “\(words)”. Say, for example: “\(example)”"))
+        case .kind: t(.siri("Of what? Say each amount with its kind: “\(example)”"))
+        case .noAmount: t(.siri("How much? Say each kind with its amount: “\(example)”"))
+        case .twice:
+            t(.siri("Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”"))
+        case .sameAmount:
+            t(
+                .siri(
+                    "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in"
+                ))
+        case .correction: t(.siri("Not clear what to correct. Change it by hand"))
+        case .limit: t(.siri("That's more than can be saved"))
+        case .time: t(.siri("Not clear when it was. Say only what it was, “\(example)”, and set the time by hand"))
         case .odd: t(.siri("Check the amount"))
         }
     }
@@ -138,7 +171,10 @@ nonisolated enum QuickWords {
                 now - dose.at < 60
                     ? spoken(dose.entry) : t(.siri("\(spoken(dose.entry)) at \(Words.time(dose.at))"))
             })
-        return ([whose].compactMap(\.self) + pens + Set(doses.compactMap(odd)).sorted() + [t(.siri("Save \(what)?"))])
+        return
+            ([whose].compactMap(\.self) + pens + Set(doses.compactMap { odd($0, aloud: true) }).sorted() + [
+                t(.siri("Save \(what)?"))
+            ])
             .joined(separator: ". ")
     }
 

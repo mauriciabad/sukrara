@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.assistants.UsualAmounts
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpList
 import app.mauri.sukrara.core.model.pump.PumpParams
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.abs
 
@@ -58,7 +60,7 @@ class TreatmentsModule(
     val sync: TreatmentSync,
     val clock: Clock,
     val glucose: StateFlow<GlucoseState>,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val scope: CoroutineScope,
     /** This phone's alert rules as the dialog needs them (the kinds' order, the quiet line). */
     val hints: AlertHints,
@@ -122,6 +124,32 @@ class TreatmentsModule(
             ).keptReading("lock time")
             .stateIn(scope, SharingStarted.Eagerly, LockTreatmentTime.default)
 
+    /** The microphone's language and who hears it, as chosen where it is used (schema `voice.*`). */
+    val voice: Flow<VoiceChoice> =
+        combine(settings.flow(VoiceLanguageSetting), settings.flow(VoiceHearsSetting)) { language, hears ->
+            VoiceChoice.of(VoiceLanguage.of(language), hears)
+        }
+
+    fun keepVoice(choice: VoiceChoice) {
+        scope.launch {
+            runCatching {
+                choice.language?.let { settings.set(VoiceLanguageSetting, it.id) }
+                settings.set(VoiceHearsSetting, choice.stored)
+            }
+        }
+    }
+
+    /** What this person logged in the last 30 days: an amount said that is far from it is marked (contracts/assistants). */
+    suspend fun usual(): UsualAmounts {
+        val all = runCatching { repository.since(clock.now().minus(USUAL)).first() }.getOrDefault(emptyList()).filter { !it.deleted }
+
+        fun of(kind: TreatmentKind) = all.filter { it.kind == kind }.map { it.amount }
+        // whoever this logs for is on a pump: none of their units is long-acting
+        val ownPump = runCatching { GraphSettings.usesPump(settings).first() }.getOrDefault(false) && glucose.value.spec?.theirs != true
+        val takesLong = pump.value.source == null && !ownPump
+        return UsualAmounts(of(TreatmentKind.RapidInsulin), of(TreatmentKind.LongInsulin), of(TreatmentKind.Carbs), takesLong)
+    }
+
     /** The person's glucose ranges (the tile says the value's range in words, as the card shows it). */
     val bands: StateFlow<Bands> =
         GraphSettings
@@ -156,7 +184,7 @@ class TreatmentsModule(
         val added =
             scope.async {
                 try {
-                    log.add(entries, at).also { if (fromDraft) forgetDraft() }
+                    log.add(entries, at).also { if (fromDraft || draft() == null) forgetDraft() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -273,6 +301,11 @@ class TreatmentsModule(
         }
     }
 
+    /** An alert cut the person off and the dialog went: *Treatment not saved* says so, without the words, until the next one is saved. */
+    fun unsaid() {
+        scope.launch { runCatching { if (draft() == null) draftNotice.unsaid() } }
+    }
+
     /** The draft was saved or discarded: it is no longer offered (store and notification). */
     fun dropDraft() {
         scope.launch { forgetDraft() }
@@ -295,15 +328,15 @@ class TreatmentsModule(
         entries: List<NewEntry>,
         at: Instant?,
     ): List<LoggedAlready> {
-        val t = (at ?: clock.now()).epochSecond
+        val shared = at ?: clock.now()
         val pens =
             entries
-                .map { it.kind }
-                .filter { it == TreatmentKind.RapidInsulin || it == TreatmentKind.LongInsulin }
-                .flatMap { kind ->
-                    runCatching { penDuplicates.near(if (kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
+                .filter { it.kind == TreatmentKind.RapidInsulin || it.kind == TreatmentKind.LongInsulin }
+                .flatMap { e ->
+                    val insulin = if (e.kind == TreatmentKind.LongInsulin) "long" else "rapid"
+                    runCatching { penDuplicates.near(insulin, (e.at ?: shared).epochSecond) }
                         .getOrDefault(emptyList())
-                        .map { LoggedAlready(kind, it) }
+                        .map { LoggedAlready(e.kind, it) }
                 }.sortedBy { it.dose.t }
         // a dialog that went while it looked gets no answer: it would save without asking
         currentCoroutineContext().ensureActive()
@@ -319,8 +352,9 @@ class TreatmentsModule(
         at: Instant?,
     ): List<PenNearEntry> {
         val p = pump.value
-        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return emptyList()
-        val t = (at ?: clock.now()).epochSecond
+        val rapid = entries.firstOrNull { it.kind == TreatmentKind.RapidInsulin }
+        if (p.source == null || rapid == null) return emptyList()
+        val t = (rapid.at ?: at ?: clock.now()).epochSecond
         return PumpList.near(p.boluses, t).map { (bt, units) -> PenNearEntry("pump-$bt", units, bt) }
     }
 
@@ -435,6 +469,9 @@ class TreatmentsModule(
 
     companion object {
         val LockTreatmentTime = SchemaSettings.number("lock.treatmentTime")
+        val VoiceLanguageSetting = SchemaSettings.text("voice.language", "")
+        val VoiceHearsSetting = SchemaSettings.text("voice.hears", "")
+        private val USUAL: Duration = Duration.ofDays(30)
 
         /** How far ahead of this phone a watch entry's time may be (s; the watch's clock estimate, the contract's). */
         const val WATCH_AHEAD_S = 300L
