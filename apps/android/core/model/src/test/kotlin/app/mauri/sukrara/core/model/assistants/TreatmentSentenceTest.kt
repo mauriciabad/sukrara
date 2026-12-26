@@ -75,96 +75,80 @@ class TreatmentSentenceTest {
         return said.treatments.map { written(it, now) }
     }
 
-    /** Clear, and exactly the treatments of the case. */
-    private fun isRight(said: Said, doc: JsonObject, c: JsonObject): Boolean {
-        val e = c.getValue("e")
-        return said.unclear == null && e is JsonArray && got(said, doc, c) == wanted(e) && said.corrects == ("corrects" in c)
-    }
+    private fun name(kind: TreatmentKind) = kinds.entries.first { it.value == kind }.key
+
+    private fun Said.isFilled() = unclear == null || unclear.why == Why.Odd
 
     /** All of what came back, in the words of a case. */
     private fun full(said: Said, doc: JsonObject, c: JsonObject): List<Any?> {
-        fun name(kind: TreatmentKind) = kinds.entries.first { it.value == kind }.key
         val odd = said.treatments.filter { it.odd != null }.associate { name(it.kind) to it.odd!!.id }
-        return listOf(got(said, doc, c), said.unclear?.why?.id, said.corrects, said.removes.map(::name).sorted(), odd)
+        val unclear = said.unclear
+        return listOf(got(said, doc, c), unclear?.why?.id, unclear?.words.orEmpty(), said.corrects, said.removes.map(::name).sorted(), odd)
     }
 
     private fun wantedInFull(c: JsonObject): List<Any?> {
         val removes = c["removes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
         val odd = c["odd"]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content }
-        return listOf(wanted(c.getValue("e").jsonArray), c.text("why"), "corrects" in c, removes, odd)
+        val why = c.text("why") ?: Why.Odd.id.takeIf { odd.isNotEmpty() }
+        return listOf(wanted(c.getValue("e").jsonArray), why, c.text("words").orEmpty(), "corrects" in c, removes, odd)
+    }
+
+    /** What the form held, as [wanted] writes it. */
+    private fun before(c: JsonObject) = c["before"]?.let { wanted(it.jsonArray) }.orEmpty()
+
+    /** What the form holds afterwards. */
+    private fun after(said: Said, doc: JsonObject, c: JsonObject): Set<String> {
+        val gone = (said.removes + said.treatments.map { it.kind }).map(::name)
+        return (before(c).filter { it.substringBefore(' ') !in gone } + got(said, doc, c)).toSet()
     }
 
     @Test
-    fun `every sentence of the sets says what its case says`() {
-        val doc = file("cases/sets.json")
-        val wrong =
-            cases(doc).mapNotNull { c ->
-                val said = read(doc, c)
-                val right = if (c["e"] is JsonPrimitive || "asks" in c) said.unclear != null else isRight(said, doc, c)
-                if (right) null else "$c: $said"
-            }
+    fun `every command, in full`() {
+        val doc = file("cases/commands.json")
+        val wrong = cases(doc).map { c -> c to full(read(doc, c), doc, c) }.filter { (c, full) -> full != wantedInFull(c) }
         assertEquals("", wrong.joinToString("\n"))
     }
 
+    /** Every sentence anybody has tried: refused, or the form it should leave. Never another. */
     @Test
-    fun `traps, in full`() {
-        val doc = file("cases/traps.json")
+    fun `no known sentence is misread`() {
+        val doc = file("cases/known.json")
+        val reads = mutableMapOf<String, Int>()
         val wrong =
             cases(doc).mapNotNull { c ->
                 val said = read(doc, c)
-                val right = full(said, doc, c) == wantedInFull(c) && ("words" !in c || said.unclear?.words == c.text("words"))
-                if (right) null else "$c: $said"
-            }
-        assertEquals("", wrong.joinToString("\n"))
-    }
-
-    /** Nobody tunes on these: a treatment may be asked about, never logged as another; what mustn't be logged never is. */
-    @Test
-    fun `the exam logs nothing wrong, and reads as many as it did`() {
-        val doc = file("cases/exam.json")
-        val right = mutableMapOf<String, Int>()
-        for (c in cases(doc)) {
-            val said = read(doc, c)
-            if (said.unclear != null) {
-                // what goes into the form was said, also when the sentence isn't clear as a whole
-                val filled = said.treatments.map { written(it.copy(time = null), LocalDateTime.MIN) }
-                val e = (c["e"] as? JsonArray)?.let { wanted(it.map { x -> JsonArray(x.jsonArray.take(2)) }.let(::JsonArray)) }
-                assertTrue("$c: $said", e == null || e.containsAll(filled))
-                continue
-            }
-            assertTrue("$c: $said", isRight(said, doc, c))
-            right.merge(c.text("l")!!, 1, Int::plus)
-        }
-        val reads = doc.getValue("reads").jsonObject.mapValues { it.value.jsonPrimitive.int }
-        assertTrue("$right, not $reads", reads.all { (l, n) -> right.getValue(l) >= n })
-    }
-
-    /** What the form holds after a sentence: the review's cases say that, not what came back. */
-    @Test
-    fun `the review's sentences never leave another form than they say`() {
-        val doc = file("cases/review.json")
-        val right = mutableMapOf<String, Int>()
-        val wrong =
-            cases(doc).mapNotNull { c ->
-                val said = read(doc, c)
-                val before = c["before"]?.let { wanted(it.jsonArray) }.orEmpty()
-                val now = LocalDateTime.parse(c.text("now") ?: doc.text("now"))
-                val gone = (said.removes + said.treatments.map { it.kind }).map { kind -> kinds.entries.first { it.value == kind }.key }
-                val after = before.filter { it.substringBefore(' ') !in gone } + got(said, doc, c)
-                val want = (c["after"] as? JsonArray)?.let(::wanted)
-                val filled = said.treatments.map { written(it.copy(time = null), now) }
+                val after = (c["after"] as? JsonArray)?.let(::wanted)
                 val isRight =
-                    if (said.unclear == null) {
-                        want != null && after.toSet() == want.toSet()
-                    } else {
-                        want == null || filled.all { f -> want.any { "$it ".startsWith("$f ") } }
+                    when {
+                        !said.isFilled() -> said.treatments.isEmpty() && said.removes.isEmpty()
+                        after == null -> said.unclear?.why == Why.Odd
+                        else -> after(said, doc, c) == after.toSet()
                     }
-                if (said.unclear == null && isRight) right.merge(c.text("l")!!, 1, Int::plus)
+                if (said.isFilled() && after != null) reads.merge(c.text("l")!!, 1, Int::plus)
                 if (isRight) null else "$c: $said"
             }
         assertEquals("", wrong.joinToString("\n"))
-        val reads = doc.getValue("reads").jsonObject.mapValues { it.value.jsonPrimitive.int }
-        assertTrue("$right, not $reads", reads.all { (l, n) -> right.getValue(l) >= n })
+        assertReads(doc, reads)
+    }
+
+    /** Nobody makes commands for these. */
+    @Test
+    fun `the exam is never misread, and reads as many as it did`() {
+        val doc = file("cases/exam.json")
+        val reads = mutableMapOf<String, Int>()
+        for (c in cases(doc)) {
+            val said = read(doc, c)
+            if (!said.isFilled()) continue
+            val e = c["e"] as? JsonArray
+            assertTrue("$c: $said", e != null && got(said, doc, c) == wanted(e) && said.corrects == ("corrects" in c))
+            reads.merge(c.text("l")!!, 1, Int::plus)
+        }
+        assertReads(doc, reads)
+    }
+
+    private fun assertReads(doc: JsonObject, reads: Map<String, Int>) {
+        val least = doc.getValue("reads").jsonObject.mapValues { it.value.jsonPrimitive.int }
+        assertTrue("$reads, not $least", least.all { (l, n) -> reads.getValue(l) >= n })
     }
 
     /** Whatever is said, nothing in this code can save, show or send it: it can only return an answer. */
@@ -172,7 +156,7 @@ class TreatmentSentenceTest {
     fun `the engine reaches nothing outside itself`() {
         val folder = File(Contracts.file("assistants/README.md"), "../../../apps/android/core/model/src/main/kotlin/$PACKAGE").canonicalFile
         val files = folder.listFiles().orEmpty()
-        assertEquals(setOf("SentenceRules.kt", "SentenceWords.kt", "TreatmentSentence.kt"), files.map { it.name }.toSet())
+        assertEquals(setOf("Said.kt", "SentenceGrammar.kt", "SentenceRules.kt", "TreatmentSentence.kt"), files.map { it.name }.toSet())
         for (f in files) {
             val text = f.readText()
             val imports = Regex("(?m)^import (.+)$").findAll(text).map { it.groupValues[1] }.toSet()
@@ -186,26 +170,34 @@ class TreatmentSentenceTest {
         }
     }
 
-    /** Every case's whole answer, as the Mac's engine gives it: cases/answers.txt, written by either test with ASSISTANTS_WRITE=1. */
+    /**
+     * Every sentence that fills something in, and how many are refused: cases/answers.txt, the same from the Mac's engine, written by either
+     * test with ASSISTANTS_WRITE=1.
+     */
     @Test
     fun `every answer is the Mac's`() {
+        val refused = sortedMapOf<String, Int>()
         val lines =
-            listOf("sets", "traps", "exam", "review").flatMap { name ->
+            listOf("commands", "known").flatMap { name ->
                 val doc = file("cases/$name.json")
-                cases(doc).map { c ->
+                cases(doc).mapNotNull { c ->
                     val said = read(doc, c)
-                    val odd = said.treatments.map { t -> t.odd?.let { " !${it.id}" }.orEmpty() }
-                    val treatments = got(said, doc, c).zip(odd) { a, b -> a + b }.joinToString(", ")
-                    val removes =
-                        kinds
-                            .filterValues { it in said.removes }
-                            .keys
-                            .sorted()
-                            .joinToString("") { " -$it" }
-                    val why = said.unclear?.let { " ? ${it.why.id}: ${it.words}" }.orEmpty()
-                    "${c.text("l")} ${c.text("t")} → $treatments$removes${if (said.corrects) " corrects" else ""}$why"
+                    if (said.isFilled()) {
+                        val odd = said.treatments.map { t -> t.odd?.let { " !${it.id}" }.orEmpty() }
+                        val treatments = got(said, doc, c).zip(odd) { a, b -> a + b }.joinToString(", ")
+                        val removes =
+                            said.removes
+                                .map(::name)
+                                .sorted()
+                                .joinToString("") { " -$it" }
+                        val form = before(c).joinToString(", ").let { if (it.isEmpty()) it else " [$it]" }
+                        "${c.text("l")} ${c.text("t")}$form → $treatments$removes"
+                    } else {
+                        refused.merge(said.unclear!!.why.id, 1, Int::plus)
+                        null
+                    }
                 }
-            }
+            } + refused.map { (why, n) -> "refused, $why: $n" }
         val file = Contracts.file("assistants/sentences/cases/answers.txt")
         val text = lines.joinToString("\n", postfix = "\n")
         if (System.getenv("ASSISTANTS_WRITE") != null) file.writeText(text)

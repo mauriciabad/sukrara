@@ -1,7 +1,7 @@
 {
- "about": "Sentences and what they say (../../README.md 'Cases'). l language, t what a recogniser writes, e what is logged: kind, amount, then the time if one was said (minutes before now as a negative number, or the clock time), or \"ask\" when it isn't clear as a whole. corrects: it corrects what was there before (before). now: the phone's clock when it isn't the file's. NOBODY TUNES THE RULES ON THIS FILE: read its counts, never fix a sentence of it. A case with treatments may be asked about, never logged as something else, and never fills in something else either; an \"ask\" may never be logged. `reads`: how many it read right when last measured, per language; fewer fails.",
+ "about": "Sentences nobody makes commands for. l: language. t: what a recogniser wrote. e: what it says (kind, amount, then the time if one was said: minutes before now as a negative number, or the clock time), or \"ask\" when it mustn't be filled in. corrects: it corrects what the form held (before). now: when it isn't the file's. NOBODY LOOKS AT THESE TO WIDEN THE COMMANDS: read its counts, never fix a sentence of it. A sentence may be refused, never read as something else; an \"ask\" is always refused. `reads`: how many were read right when last measured, per language, marked ones too; fewer fails.",
  "now": "2026-06-15T17:00",
- "reads": {"es": 126, "ca": 79, "en": 67},
+ "reads": {"es": 76, "ca": 54, "en": 45},
  "sets": [
   {"name": "first", "about": "240 made-up sentences by a language model that saw neither the rules nor the other sets; the rules were never tuned on them. l language, s prompted (an answer to \"What should I log?\") or free, t what a recogniser would write, e the treatments expected or ask.", "cases": [
    {"l": "es", "s": "prompted", "t": "Siete de rápida", "e": [["rapid", 7]]},

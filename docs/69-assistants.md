@@ -14,7 +14,7 @@ Sources, with their links: [evidence/69-assistants](evidence/69-assistants). Tes
 - **It can work inside Sukrara**: a microphone where treatments are added. The phone turns speech into words, Sukrara understands them. It needs no
   company's approval and no server.
 - **Plain rules on the device understand most of it, in Spanish, Catalan and English.** Of 204 new sentences they read 157 right, asked about the
-  rest and **logged nothing wrong**. The original note's sentences work, typos included, but for *"me pongo 10 unidades, guárdalo"*: it asks. A small language model read 202: an option for free conversation, not a need.
+  rest and **logged nothing wrong**. The original note's sentences work, typos included, but for *"me pongo 10 unidades, guárdalo"*: it asks. A small language model read 202: an option for free conversation, not a need. What came into Sukrara is stricter and reads less: [whole commands](#in-sukrara).
 - **No server is needed for most of it.** Assistants on the phone or computer ask the app itself. Only Alexa, and ChatGPT and Claude
   on a phone, need an address on the internet.
 - **One list of actions and one place that answers** serve all of them, so what they can do and say can't drift apart.
@@ -75,9 +75,9 @@ They were typed, and written by a language model: real voices will be worse. As 
 
 **So, whichever way the words arrive:**
 
-1. **Rules on the device**: free, offline, the same on every platform. They log only a sentence they explain whole. *"9 unidades"* is rapid, unless 9 is this person's usual long dose.
-2. **A language model, if the person turned it on**, for what the rules can't read (*"5 y luego 3 más"*) and for a real conversation (*"¿y ayer?"*). The rules do take *"ay perdón, eran 9"*.
-3. **The form, filled in with what was understood**, when neither is sure. Never a guess.
+1. **Commands on the device**: free, offline, the same on every platform. The research's rules became a list of whole sentences ([why](#in-sukrara)). *"9 unidades"* is rapid, unless 9 is about this person's usual long dose.
+2. **A language model, if the person turned it on**, for what isn't a command (*"5 y luego 3 más"*) and for a real conversation (*"¿y ayer?"*). The commands do take *"ay perdón, eran 9 unidades"*.
+3. **The form**, always: a sentence only fills it in, and the person saves. When neither is sure it stays as it was and says what can be said. Never a guess.
 
 **Which model.** An open-source app that runs on the person's own device may use their own ChatGPT plan, with our actions, no key and no server
 (**C**, preview, [OpenAI](https://developers.openai.com/siwc/token-sharing-open-source)). It counts against that plan's limits, takes no audio, and its examples are laptops: phones are neither allowed nor excluded.
@@ -184,41 +184,45 @@ What each part of the first step brought in, and what it left out.
 
 ### The list, and how a sentence is read (`contracts/assistants`)
 
-**In:** the [list of actions](../contracts/assistants/actions.json); the rules in three languages as data; one engine in Kotlin and one in Swift that
-give the same whole answer to every case (`cases/answers.txt`) and to 18,000 random strings. How it works and what was decided: [README](../contracts/assistants/README.md).
+**In:** the [list of actions](../contracts/assistants/actions.json); **a list of whole commands** in Spanish, Catalan and English, as data that can be read
+([`common.json`](../contracts/assistants/sentences/common.json) and a file of words per language); one small engine in Kotlin and one in Swift, which give the same answer to 7,000 known sentences and to 52,000 made or broken by chance. How it works and what can be said: [README](../contracts/assistants/README.md).
 
-**Built twice.** The first construction called a sentence clear when no word was left over. Two independent reviews broke it, the second with 192
-sentences that came out clear and wrong, the worst with rapid and long-acting swapped (*"6 unidades lantus 18 unidades"*), and some cures opened new holes. Now *clear* is a list of whole
-shapes: every word keeps its place, each amount is paired with its kind, two readings as likely as each other ask, and what is left has to be one of the listed sentences.
-The grammar is written in words ([`common.json`](../contracts/assistants/sentences/common.json)); a new wording is data, not code.
+**A sentence is one of the commands word for word, or nothing is filled in** and the form says what can be said. Two readings: nobody knows, so nothing either.
 
-**New since the prototype:**
-- What the form gets when a sentence isn't clear, why it isn't, and in the person's own words.
-- An amount without a kind is rapid only in a clear sentence, and only when it is a rapid dose of theirs.
-- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting. *"10, no, perdón, 12"* is 12.
-- One time for each amount: *"5 de rápida ahora y 18 de lenta hace una hora"*.
-- What a child took, said by who looks after them, but never two people in one form.
+**What was tried before, and is out: rules for flexible wording, built three times.** Three independent reviews broke each build within an hour (29, 22 and 22 findings).
 
-**How well** (made-up sentences, **M**):
+| Construction | What broke it |
+|---|---|
+| Clear when no word is left over | rapid and long-acting swapped: *"6 unidades lantus 18 unidades"*; 192 of the second reviewer's 2,090 sentences wrong |
+| Clear when the whole has a listed shape, after words that "say nothing" are taken out | the words that were taken out: *"I took 15 for a low"* was 15 of rapid insulin, *"la insulina de las 9"* 9 units; 398 of the third reviewer's 2,306 |
 
-| | First construction | Now |
+Whatever understands many wordings has to throw words away or give them a second meaning, and somewhere that word mattered. So this wasn't repaired a fourth time.
+
+**How well** (made-up sentences, **M**; most of the reviewers' are aimed at weak spots):
+
+| | Flexible rules, last build | Commands |
 |---|---|---|
-| The second reviewer's 2,090, known by now: clear and wrong | 192 | 0 (47 by the letter of his file, below) |
-| … right and clear, of those that say something | 739 | 889 |
-| … something filled in that wasn't said, where the answer is known | 14 | 0 |
-| The exam's 378, which nobody tuned on: right and clear | 272 | 261 |
-| … all of it filled in right, clear or not | 335 | 317 |
-| … wrong, or clear when it must ask | 0 | 0 |
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 342 / 409, without the answer's types |
+| Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences |
+| … filled in without a mark though the file says *ask* | | 14, which say what is read; listed in `known.json` for somebody else to judge |
+| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 288 |
+| The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 175 / 0 |
 
-The price is in the last rows: an amount without a kind is no longer filled in when a word isn't understood. Of the 889, 47 are sentences the reviewer's file says should ask; they come out with what
-the sentence says (`review.json`, second set). **0 wrong on known sentences proves little**: both earlier sets had 0 too. New sentences by a third reviewer decide. Real voices will be worse.
+The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it, and nothing wrong is ever in it. **0 wrong on known sentences proves little**: a fourth reviewer decides. Real voices will be worse.
+
+**Decided while building:**
+- **A number alone is never an amount.** Apple's recogniser loses nearly every brand name: *"20 de Toujeo"* came out as *"20"* in Catalan (**M**). *"9 unidades"* and nothing else stays rapid, as the owner wants; near a usual long-acting dose, unlike their
+  rapid doses, or over 15 while nothing is known, it asks; else, while nothing is known, it is marked.
+- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting. With another amount too, nobody knows, so it asks.
+- **One time for each amount**: *"5 de rápida ahora y 18 de lenta hace una hora"*. One time with two verbs asks.
 
 **Left out, and why:**
-- The prototype's Python: a third engine to keep in step.
-- *"40 gramos de pan"* as carbs, which the prototype took: it is the bread's weight.
+- *"He comido 45 gramos y me he puesto 5 unidades"*: 5 of what, when a kind can get lost? It would add 9 of the 794.
+- *Me pongo* (a habit, a plan), *la lenta son 20* (what somebody always takes), another person's doses, ranges, *".5"*: two readings.
+- Foods, glucose values and reasons: they would have to be words that are passed over.
+- *"10, no, perdón, 12"*, *"otras 5"*, *"5 y luego 3 más"*, *"al revés"*, and free conversation: for the form, or for a language model if it is turned on (Q3).
 - Brand names a recogniser turns into other words (*Tokio, Malón*): a guess at the kind of insulin.
-- *"La lenta son 20"* as a dose: it is as likely the dose somebody always takes. *"La lenta eran 20"* corrects.
-- *"5 y luego 3 más"*, a time alone as a correction, *"al revés"*, and free conversation: for the form, or a language model if it's turned on.
+- The prototype's Python: a third engine to keep in step.
 
 ## Discarded
 

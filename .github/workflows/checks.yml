@@ -103,7 +103,7 @@ jobs:
         run: python3 tools/settings/gen.py --check
       - name: The generated drawings and catalogues (sensors, infusion sets) are up to date
         run: python3 tools/looks/gen.py --check
-      - name: The rules that read a spoken sentence are up to date in both apps' code
+      - name: The spoken commands are up to date in both apps' code
         run: python3 tools/assistants/gen.py --check
       - name: The local test relay's tests (loopback only)
         run: python3 tools/relay/test_relay.py

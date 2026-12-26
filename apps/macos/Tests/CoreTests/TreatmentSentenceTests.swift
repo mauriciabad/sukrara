@@ -56,123 +56,110 @@ import Testing
         (e as? [[Any]])?.map { x in "\(x[0]) \(x[1] as! Double)" + (x.count > 2 ? " \(x[2])" : "") }
     }
 
-    @Test func everySentenceOfTheSetsSaysWhatItsCaseSays() throws {
-        let doc = try Self.file("cases/sets.json")
-        for c in Self.cases(doc) {
-            let said = Self.read(doc, c)
-            guard let e = Self.wanted(c["e"]), c["asks"] == nil else {
-                #expect(said.unclear != nil, "\(c["t"]!)")
-                continue
-            }
-            #expect(said.unclear == nil && said.corrects == (c["corrects"] != nil), "\(c["t"]!): \(said)")
-            #expect(Self.got(said, doc, c) == e, "\(c["t"]!)")
-        }
+    /// What the form holds afterwards.
+    static func after(_ said: Said, _ doc: Json, _ c: Json) -> Set<String> {
+        let gone = Set((said.removes + said.treatments.map(\.kind)).map(\.rawValue))
+        let stays = (Self.wanted(c["before"]) ?? []).filter { !gone.contains(String($0.prefix { $0 != " " })) }
+        return Set(stays + got(said, doc, c))
     }
 
-    @Test func trapsInFull() throws {
-        let doc = try Self.file("cases/traps.json")
+    static func isFilled(_ said: Said) -> Bool { said.unclear == nil || said.unclear?.why == .odd }
+
+    @Test func everyCommandInFull() throws {
+        let doc = try Self.file("cases/commands.json")
         for c in Self.cases(doc) {
-            let said = Self.read(doc, c)
-            let t = c["t"] as! String
+            let said = Self.read(doc, c), t = "\(c["t"]!): \(said)"
             #expect(Self.got(said, doc, c) == Self.wanted(c["e"]), "\(t)")
-            #expect(said.unclear?.why.rawValue == c["why"] as? String, "\(t): \(said)")
-            if let words = c["words"] as? String { #expect(said.unclear?.words == words, "\(t)") }
-            #expect(said.corrects == (c["corrects"] as? Bool ?? false), "\(t)")
-            #expect(said.removes.map(\.rawValue).sorted() == c["removes"] as? [String] ?? [], "\(t): \(said)")
             let odd = said.treatments.filter { $0.odd != nil }.map { ($0.kind.rawValue, $0.odd!.rawValue) }
             #expect(Dictionary(uniqueKeysWithValues: odd) == c["odd"] as? [String: String] ?? [:], "\(t)")
+            let why = c["why"] as? String ?? (odd.isEmpty ? nil : "odd")
+            #expect(said.unclear?.why.rawValue == why, "\(t)")
+            #expect(said.unclear?.words ?? "" == c["words"] as? String ?? "", "\(t)")
+            #expect(said.corrects == (c["corrects"] as? Bool ?? false), "\(t)")
+            #expect(said.removes.map(\.rawValue).sorted() == c["removes"] as? [String] ?? [], "\(t)")
         }
     }
 
-    /// Nobody tunes on these: a treatment may be asked about, never logged as another; what mustn't be logged never is.
-    @Test func theExamLogsNothingWrongAndReadsAsManyAsItDid() throws {
-        let doc = try Self.file("cases/exam.json")
-        var right: [String: Int] = [:]
+    /// Every sentence anybody has tried: refused, or the form it should leave. Never another.
+    @Test func noKnownSentenceIsMisread() throws {
+        let doc = try Self.file("cases/known.json")
+        var reads: [String: Int] = [:]
         for c in Self.cases(doc) {
-            let said = Self.read(doc, c)
-            guard said.unclear == nil else {
-                // what goes into the form was said, also when the sentence isn't clear as a whole
-                let e = (c["e"] as? [[Any]])?.map { "\($0[0]) \($0[1] as! Double)" }
-                let filled = said.treatments.map { "\($0.kind.rawValue) \($0.amount)" }
-                #expect(e == nil || Set(filled).isSubset(of: e!), "\(c["t"]!): \(said)")
+            let said = Self.read(doc, c), t = "\(c["t"]!): \(said)"
+            guard Self.isFilled(said) else {
+                #expect(said.treatments.isEmpty && said.removes.isEmpty, "\(t)")
                 continue
             }
-            #expect(
-                Self.got(said, doc, c) == Self.wanted(c["e"]) && said.corrects == (c["corrects"] != nil),
-                "\(c["t"]!): \(said)")
-            right[c["l"] as! String, default: 0] += 1
+            guard let after = Self.wanted(c["after"]) else {
+                #expect(said.unclear?.why == .odd, "\(t)")
+                continue
+            }
+            #expect(Self.after(said, doc, c) == Set(after), "\(t)")
+            reads[c["l"] as! String, default: 0] += 1
         }
         for (l, n) in try #require(doc["reads"] as? [String: Int]) {
-            #expect(right[l, default: 0] >= n, "\(l): \(right)")
+            #expect(reads[l, default: 0] >= n, "\(l): \(reads)")
         }
     }
 
-    /// What the form holds after a sentence: the review's cases say that, not what came back.
-    @Test func theReviewsSentencesNeverLeaveAnotherFormThanTheySay() throws {
-        let doc = try Self.file("cases/review.json")
-        var right: [String: Int] = [:]
+    /// Nobody makes commands for these.
+    @Test func theExamIsNeverMisreadAndReadsAsManyAsItDid() throws {
+        let doc = try Self.file("cases/exam.json")
+        var reads: [String: Int] = [:]
         for c in Self.cases(doc) {
             let said = Self.read(doc, c)
-            let gone = said.removes.union(said.treatments.map(\.kind)).map(\.rawValue)
-            let before = Self.wanted(c["before"] ?? [[Any]]())!.filter { b in !gone.contains { b.hasPrefix("\($0) ") } }
-            let want = Self.wanted(c["after"])
-            if said.unclear == nil {
-                let isRight = want.map { Set($0) == Set(before + Self.got(said, doc, c)) } ?? false
-                #expect(isRight, "\(c["t"]!): \(said)")
-                if isRight { right[c["l"] as! String, default: 0] += 1 }
-            } else if let want {
-                let filled = said.treatments.map { "\($0.kind.rawValue) \($0.amount) " }
-                #expect(filled.allSatisfy { f in want.contains { "\($0) ".hasPrefix(f) } }, "\(c["t"]!): \(said)")
-            }
+            guard Self.isFilled(said) else { continue }
+            let isRight = Self.got(said, doc, c) == Self.wanted(c["e"]) && said.corrects == (c["corrects"] != nil)
+            #expect(isRight, "\(c["t"]!): \(said)")
+            reads[c["l"] as! String, default: 0] += 1
         }
         for (l, n) in try #require(doc["reads"] as? [String: Int]) {
-            #expect(right[l, default: 0] >= n, "\(l): \(right)")
+            #expect(reads[l, default: 0] >= n, "\(l): \(reads)")
         }
     }
 
     /// Whatever is said, nothing in this code can save, show or send it: it can only return an answer.
     @Test func theEngineReachesNothingOutsideItself() throws {
-        let folder = Contracts.url("assistants/README.md").appending(
-            path: "../../../apps/macos/Sources/SukraraCore/Assistants"
-        ).standardizedFileURL
+        let folder = Contracts.url("").deletingLastPathComponent()
+            .appendingPathComponent("apps/macos/Sources/SukraraCore/Assistants")
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        #expect(
-            Set(files.map(\.lastPathComponent)) == [
-                "SentenceRules.swift", "SentenceWords.swift", "TreatmentSentence.swift",
-            ])
-        for f in files {
-            let text = try String(contentsOf: f, encoding: .utf8)
-            let imports = text.split(separator: "\n").filter { $0.hasPrefix("import ") }
-            #expect(imports.allSatisfy { $0 == "import Foundation" }, "\(f.lastPathComponent): \(imports)")
-            // what of Foundation and of this app could keep or send something
-            for word in [
-                "FileManager", "FileHandle", "UserDefaults", "URLSession", "NotificationCenter", "Process", "write(",
-                "Store", "Task", "Bundle",
-            ] {
-                #expect(!text.contains(word), "\(f.lastPathComponent): \(word)")
-            }
+        #expect(files.count == 4)
+        let outside =
+            #"Store|Notification|UserDefaults|FileManager|URLSession|Process|Task|@Observable|import (?!Foundation\n)"#
+        for file in files {
+            let code = try String(contentsOf: file, encoding: .utf8)
+            #expect(code.range(of: outside, options: .regularExpression) == nil, "\(file.lastPathComponent)")
         }
     }
 
-    /// Every case's whole answer, as Android's engine gives it: cases/answers.txt, written by either test with
-    /// ASSISTANTS_WRITE=1 after a change of the rules.
+    /// Every sentence that fills something in, and how many are refused: cases/answers.txt, the same from Android's engine, written
+    /// by either test with ASSISTANTS_WRITE=1.
     @Test func everyAnswerIsAndroids() throws {
-        var lines: [String] = []
-        for name in ["sets", "traps", "exam", "review"] {
+        var lines: [String] = [], refused: [String: Int] = [:]
+        for name in ["commands", "known"] {
             let doc = try Self.file("cases/\(name).json")
             for c in Self.cases(doc) {
                 let said = Self.read(doc, c)
-                let odd = said.treatments.map { $0.odd.map { " !\($0.rawValue)" } ?? "" }
+                guard Self.isFilled(said) else {
+                    refused[said.unclear!.why.rawValue, default: 0] += 1
+                    continue
+                }
+                let odd = said.treatments.map { t in t.odd.map { " !\($0.rawValue)" } ?? "" }
                 let treatments = zip(Self.got(said, doc, c), odd).map { $0 + $1 }.joined(separator: ", ")
                 let removes = said.removes.map(\.rawValue).sorted().map { " -\($0)" }.joined()
-                let why = said.unclear.map { " ? \($0.why.rawValue): \($0.words)" } ?? ""
-                lines.append("\(c["l"]!) \(c["t"]!) → \(treatments)\(removes)\(said.corrects ? " corrects" : "")\(why)")
+                let form = (Self.wanted(c["before"]) ?? []).joined(separator: ", ")
+                lines.append("\(c["l"]!) \(c["t"]!)\(form.isEmpty ? "" : " [\(form)]") → \(treatments)\(removes)")
             }
         }
+        lines += refused.sorted { $0.key < $1.key }.map { "refused, \($0): \($1)" }
         let url = Contracts.url("assistants/sentences/cases/answers.txt")
         let text = lines.joined(separator: "\n") + "\n"
-        if ProcessInfo.processInfo.environment["ASSISTANTS_WRITE"] != nil { try Data(text.utf8).write(to: url) }
-        #expect(try String(decoding: Data(contentsOf: url), as: UTF8.self) == text, "cases/answers.txt")
+        if ProcessInfo.processInfo.environment["ASSISTANTS_WRITE"] != nil {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        let want = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+        let differs = zip(want, text.components(separatedBy: "\n")).first { $0 != $1 }
+        #expect(differs == nil && want.count == lines.count + 1, "\(String(describing: differs))")
     }
 
     @Test func everyReasonHasItsTextAndEveryTextAReason() throws {
@@ -181,13 +168,12 @@ import Testing
         let odd = try #require(doc["odd"] as? [String: [String: String]])
         #expect(Set(why.keys) == Set(Why.allCases.map(\.rawValue)))
         #expect(Set(odd.keys) == Set(OddAmount.allCases.map(\.rawValue)))
-        for (id, texts) in why.merging(odd, uniquingKeysWith: { a, _ in a }) {
-            #expect(Set(texts.keys) == ["en", "es"], "\(id)")
-        }
+        for texts in [why, odd].flatMap(\.values) { #expect(Set(texts.keys) == ["en", "es"]) }
         // what a text says to say is understood
-        let examples = try #require(doc["examples"] as? [String: [String: String]])
-        for (l, t) in examples.values.flatMap({ $0 }) {
-            #expect(TreatmentSentence.read(t, language: l).unclear == nil, "\(t)")
+        for example in try #require(doc["examples"] as? [String: [String: String]]).values {
+            for (language, text) in example {
+                #expect(TreatmentSentence.read(text, language: language).unclear == nil, "\(text)")
+            }
         }
     }
 }

@@ -199,7 +199,7 @@ let v = UserDefaults.standard.integer(forKey: \"graphHours\")"
 case_ "a sensor drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_sensor_other.xml "<vector/>"
 case_ "an insulin pen drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_pen_other.xml "<vector/>"
 case_ "an infusion set drawing edited by hand fails" fail looks apps/android/core/graph/src/main/res/drawable/pump_look_round.xml "<vector/>"
-case_ "a sentence rule edited by hand in the code fails" fail assistants apps/macos/Sources/SukraraCore/Assistants/SentenceRules.swift "enum SentenceRules {}"
+case_ "a spoken command edited by hand in the code fails" fail assistants apps/macos/Sources/SukraraCore/Assistants/SentenceRules.swift "enum SentenceRules {}"
 case_ "a Stepper in a Mac settings pane fails" fail settings apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let s = Stepper(\"x\", value: \$v, in: 1...9)"
 case_ "a Mac setting's label in a second settings file fails" fail reused apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR

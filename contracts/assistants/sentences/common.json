@@ -1,135 +1,47 @@
 {
- "marks": [
-  ["[\\s\\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]+", " "],
+ "about": "The commands: every sentence a microphone understands is one of these, word for word (../README.md 'How it reads'). A word stands for itself; [ ] may be left out; ( | ) is one of these; <name> is another place, of this file or of the language's; <digits> is a number in digits. { } reads nothing, it says what was said: a number is added, x60 multiplies, a name is what the engines look for. After a change: python3 tools/assistants/gen.py.",
+ "spaces": "[\\u0000-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]+",
+ "spelling": [
   ["’", "'"],
-  ["(?<=\\d)·(?=\\d)", "_"],
-  ["·", ""],
   ["½", " 1/2"],
-  ["[?¿]", " ? "],
-  ["[¡…«»“”]", " , "],
-  ["[#@<>]", " "],
-  ["[^ -~]+", "_"],
-  ["(?<![\\d.,])([1-9]\\d{0,2})[.,](\\d{3})(?!\\d)", "$1$2"],
-  ["(\\d)[,'](\\d)", "$1.$2"],
-  ["(?<!\\S)-?[.,](\\d\\d?)(?!\\d)", "_$1"],
-  ["(\\d+) *(?:(?:y|i|and) )?1/2(?!\\d)", "$1.5"],
-  ["mg/dl", "mgdl"],
-  ["mmol/l", "mmol"],
-  ["[.,;:!\\\"()]+(?!\\d)|(?<!\\d)[.,;:!\\\"()]+", " , "],
-  ["(\\d)([a-z])", "$1 $2"],
-  ["(?<!\\S)d'(?=[a-z])", "de "],
-  ["(?<!\\S)l'(?=[a-z])", "la "],
-  ["-(?=me(?!\\S)|ho(?!\\S)|li(?!\\S))", " "],
-  ["-", " "]
+  ["(?<![a-z0-9])([dl])'(?=[a-z])", "$1' "],
+  ["(?<=[a-z])-(?=[a-z])", " "],
+  ["(?<=[0-9])(?=[a-z])", " "],
+  ["(?<=[0-9])[,'](?=[0-9])", "."],
+  ["(?<![0-9.:])0?([0-9]{1,2}):(?:0([0-9])|([1-5][0-9]))(?![0-9.:])", "$1 h $2$3"],
+  ["[.,:](?![0-9])|[;!¡…]", " , "]
  ],
- "after": [
-  ["'", ""]
- ],
- "number": "\\d{1,4}(?:\\.(?:\\d|25|75))?",
- "macros": {
-  "n": "(?:#\\d[\\d.]*(?!\\S)|@)",
-  "g": "#\\d[\\d.]*(?!\\S)",
-  "h": "(?:#\\d[\\d.]*(?!\\S)|@|\\d+[:.]\\d\\d)",
-  "five": "#[0-5]?[05](?!\\S)",
-  "high": "#(?:[6-9]\\d|\\d{3}|\\d+\\.\\d)(?!\\S)",
-  "free": "(?! (?:(?:{of}) )?(?:{rapid}|{long}|{insulin}|{correction}|{carbs}|{grams}|{ration}|{unit})(?!\\S)(?! #))"
+ "places": {
+  "command": "[<opening> [,]] (<tell> | <fix> | <undo>) [[,] <closing>]",
+
+  "tell": "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]])",
+  "list": "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>]",
+  "timed": "<when> [<then>] <one> | <one> [,] <when> | <took> <when> [,] (<dose> | <dose-last> | <units>) | <ate> <when> [,] <food> | <just> (<dose> | <dose-last>) {0} {ago}",
+  "one": "<first> | <last>",
+  "first": "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+  "last": "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | [(<took> | <just>) {verb}] [<the>] <insulin> {dose}",
+  "join": "[,] <and> | ,",
+
+  "dose": "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
+  "dose-last": "[<the> | <of>] <insulin> [, | <been>] (<amount> [<unit>] | <counted>) {dose}",
+  "units": "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
+  "insulin": "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
+  "food": "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
+  "food-last": "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
+  "amount": "<number> [<and-half>] | <digits> h 30 {0.5} {half}",
+  "when": "<past> | <now> {0} {ago}",
+  "past": "<ago> {ago} | <clock> {clock}",
+
+  "fix": "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <amount> [<grams>]) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <amount> [<grams>]) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+  "named": "<dose> | <dose-last> | <food> | <food-last>",
+
+  "undo": "[<no> , | <sorry> [,]] (<remove> [<the>] (<insulin> | <carbs> {carbs} | <any-insulin> {insulin}) | [<the>] <insulin> [,] <remove-it> | <remove-it> {it} | <remove-all> {all}) {remove} [[,] <and> <log> <named>]"
  },
- "words": {
-  "rapid": "novorapid novorrapid novolog humalog umalog humalok fiasp fias apidra lyumjev liumjev lumjev admelog trurapi actrapid aspart lispro glulisina",
-  "long": "lantus lantu lantos tresiba tresiva treciba toujeo tujeo tuyeo levemir abasaglar basaglar semglee glargina glargine degludec detemir",
-  "filler": "sukrara siri google alexa gemini claude chatgpt",
-  "question": "?"
- },
- "phrases": [
-  ["rapid", "novo rapid"],
-  ["long", "(?:{long}) #(?:100|200|300)(?=(?: ,)? #)"],
-  ["rapid", "(?:{rapid}) #(?:100|200|300)(?=(?: ,)? #)"],
-  ["aside", "(?:(?:a|at|en|with|con|amb) )?{n} (?:mgdl|mmol|mmoll|mg)"]
- ],
- "letters": {
-  "number": "N", "one": "1", "comma": ",", "unknown": "?",
-  "unit": "U", "insulin": "I", "rapid": "R", "long": "L", "correction": "r", "carbs": "C", "grams": "G", "ration": "Q",
-  "took": "T", "take": "P", "ate": "E", "had": "D", "have": "x", "log": "V", "child": "i", "they": "y",
-  "and": "&", "more": "m", "of": "o", "for": "f", "with": "w", "to": "t", "about": "~", "is": "=", "was": "b", "decimal": "v",
-  "no": "z", "not": "Z", "sorry": "s", "meant": "!", "change": "c", "remove": "d", "all": "a",
-  "food": "F", "meal": "M", "sugar": "S", "half": "H",
-  "ago": "A", "clock": "K", "when": "W", "bed": "B", "aside": "g",
-  "plan": "p", "nutrient": "e", "question": "q", "day": "Y", "instead": "O", "other": "X",
-  "dose": "j", "carb": "h", "units": "u", "bare": "n", "weight": "k", "foods": "l", "digits": "#"
- },
- "pairs": [
-  ["dose", 0, "about? number more? unit? more? of? (insulin of?)? KIND insulin?"],
-  ["dose", 1, "about? number unit? comma of (insulin of?)? KIND (of? insulin)?"],
-  ["dose", 20, "about? number unit? comma (insulin of?)? KIND (of? insulin)?"],
-  ["dose", 0, "of? (insulin of?)? KIND (of? insulin)? of? number unit?"],
-  ["dose", 1, "of? (insulin of?)? KIND (of? insulin)? (comma|have|took|take|ago|clock|when){1,5} of? number unit?"],
-  ["carb", 0, "about? number grams (of? carbs|of sugar)?"],
-  ["carb", 0, "about? number of? carbs"],
-  ["carb", 0, "about? number ration (of (carbs|food (with? food)*))?"],
-  ["carb", 0, "carbs (comma|of)? about? number grams?"],
-  ["carb", 0, "ration comma? number"],
-  ["carb", 0, "about? number (grams of? (rapid|long) of? (carbs|sugar)|(rapid|long) grams)"],
-  ["carb", 10, "about? number of? (rapid|long) of? (carbs|sugar)"],
-  ["weight", 0, "about? number grams of? (food|nutrient)"],
-  ["weight", 0, "nutrient of? about? number grams"],
-  ["weight", 0, "(food (aside|(of|with|and)? half? (food|meal|sugar))*?|sugar) of about? number grams"],
-  ["digits", 0, "number ((decimal|comma)? number)+"],
-  ["weight", 10, "number to number of? KIND"],
-  ["units", 10, "about? number more? unit (of? insulin)?"],
-  ["units", 10, "about? number unit? of? (insulin|correction)"],
-  ["units", 10, "insulin (comma|of)? number unit?"],
-  ["bare", 10, "about? number"],
-  ["food", 0, "about? half? (food|meal) (aside|(of|with|and)? half? (food|meal|sugar))*"],
-  ["foods", 5, "(half? (food|meal) (aside|(of|with|and)? half? (food|meal|sugar))*? (of|with|and)?)? about? number (food|meal) (aside|(of|with|and)? half? (food|meal|sugar)|(of|with|and)? number food)*"],
-  ["foods", 0, "about? number of? (rapid|long) (food|meal)"],
-  ["food", 0, "(rapid|long) (food|meal)"],
-  ["sugar", 0, "of? (carbs|sugar) of? (rapid|long)"],
-  ["sugar", 10, "of? sugar"],
-  ["rapid", 10, "of? (insulin of?)? rapid (of? insulin)?"],
-  ["long", 10, "of? (insulin of?)? long (of? insulin)?"],
-  ["carbs", 10, "of? carbs"],
-  ["insulin", 10, "of? insulin"],
-  ["correction", 10, "of? correction"],
-  ["grams", 10, "grams"], ["ration", 10, "ration"], ["unit", 10, "unit"]
- ],
- "rules": {
-  "when": "(ago|clock|when|bed|(for|with) (food|foods)|for correction)",
-  "who": "child? they* have?",
-  "fed": "{who} (ate {when}* (food|foods)?|had {when}* (food|foods)) {when}* (?=and? {when}* {who} (took|take|had))",
-  "took": "{who} (took|take) (they|child)? with? {when}* more? (correction? bare (?!food|foods|of|sugar)|dose|carb|correction? units) more? {when}* (for carb)?",
-  "ate": "{who} (ate {when}* {eaten}|had {when}* {thing})",
-  "thing": "({eaten}|dose|correction? units) more?",
-  "eaten": "((for|with)? (food (is|was|of)?|foods (is|was)?|sugar)|is)? carb",
-  "part": "{when}* ({fed}|({took}|{ate}|correction bare|log? {thing}) {when}*)",
-  "and": "(and? more? and?|to (?=carb)|with (?=dose|carb|units))",
-  "never": "(dose|units|bare) more? (units|bare)|(units|bare) dose|take.*(clock|when|bed)|(clock|when|bed).*take|child.*child|(?=.*(child|they)).*(?<!child|they|they have) (took|take|ate|had) (?!they|child)"
- },
- "told": "(?!.*({never})) (log|and|more|is)* (aside and?)? {part} ({and} log? {part})* (and? aside)? log?",
- "fixes": {
-  "remove": "(no comma|sorry|meant|and|log)* (all|remove (?=and|$)|remove (?<gone>rapid|long|carbs|insulin|dose|carb|units|bare)) (and? (?<rest>(log|more|have? (took|take)).+))?",
-  "named": "((no comma?|sorry|meant|change)+ (?=.(is|was|to))|(?=.was)) (?<old>rapid|long|carbs|insulin) (is|was|to) (?<new>bare|units|carb)",
-  "notOld": "(no comma?|sorry)* (is|was)? (no|not) (is|was)? (?<old>dose|carb|units|bare|rapid|long|carbs) (no|and|comma)* (is|was|meant)+ (?<new>dose|carb|units|bare|rapid|long|carbs)",
-  "newNot": "(no comma?|sorry|meant)* (is|was|meant|(?=dose|carb|units|bare)) (?<new>dose|carb|units|bare|rapid|long|carbs) (no|not) (is|was)? (?<old>dose|carb|units|bare|rapid|long|carbs)",
-  "oldTo": "change (?<old>dose|carb|units|bare|rapid|long|carbs) (to|for|with) (?<new>dose|carb|units|bare|rapid|long|carbs)",
-  "value": "(?!dose|carb|units|bare) (no comma?|sorry|meant|change to?|correction)* ((?<=comma|sorry|meant|change|correction) (have? (took|take))?)? (is|was)? (?<new>(dose|carb|units|bare) (and? (dose|carb|units))?) {when}?",
-  "kind": "(no comma|no (?!is|was)|sorry|meant|change to?|correction)* (is|was)? (?<new>rapid|long)"
- },
- "vetoes": [
-  ["question", "all", "question|^(?!.*(took|take|ate|had|log)).*for about? number (grams|ration|of? carbs)"],
-  ["denied", "all", "no|not"],
-  ["correction", "all", "sorry|meant|change|remove|all|was"],
-  ["unknown", "all", "instead"],
-  ["plan", "", "plan|take.*(clock|when)|(clock|when).*take"],
-  ["food_weight", "", "number grams of? (food|nutrient)|nutrient of? number grams|(food|sugar) of number grams (?!of? carbs)"],
-  ["each", "carbs", "number food (of|for|with) about? number (grams|of? carbs)|ration of about? number grams"],
-  ["kind", "all", "ate number (unit|of? (rapid|long|insulin))"],
-  ["time", "", "day"]
- ],
- "limits": {"insulin": 100, "carbs": 500, "minutesAgo": 720, "clockHours": 6, "clockHoursNamed": 12},
+ "limits": {"insulin": 99, "carbs": 500, "minutesAgo": 720, "clockHours": 6, "clockHoursNamed": 12},
  "odd": {
-  "rapid": 40, "long": 80,
-  "carbs": 300,
-  "bareInsulin": 25,
-  "usual": {"needs": 3, "same": 0.1, "times": 1.5, "rapidMore": 2, "carbsMore": 20, "longShare": 0.25, "longMore": 2}
+  "rapid": 25, "long": 40, "carbs": 200,
+  "unitsOnly": 15,
+  "few": 10,
+  "usual": {"needs": 3, "times": 1.5, "rapidMore": 2, "carbsMore": 20, "longShare": 0.25, "longMore": 2, "same": 0.1}
  }
 }
