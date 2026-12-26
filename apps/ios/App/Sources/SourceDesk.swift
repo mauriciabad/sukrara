@@ -986,7 +986,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     func set(nightscoutTreatments isOn: Bool) async -> Answer {
         guard change({ $0.nightscoutTreatments = isOn }) else { return .failure(.notStored) }
         tellAccounts()
-        for running in [current, next] { (running?.source as? NightscoutLive)?.ask() }
+        for running in [current, next] { await (running?.source as? NightscoutLive)?.takesChoice() }
         return .success(())
     }
 
