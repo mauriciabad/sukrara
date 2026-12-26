@@ -294,6 +294,13 @@ object SettingsSpec {
         SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble", "bool", null, false, null, "integrations:pebble", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.app", "text", null, false, null, "integrations:pebbleApp", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.alerts", "bool", null, false, null, "integrations:pebbleAlerts", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.opens", "bool", null, false, null, "integrations:pebbleOpens", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.repeats", "bool", null, false, null, "integrations:pebbleRepeats", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.sound", "bool", null, false, null, "integrations:pebbleSound", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.throughQuiet", "bool", null, false, null, "integrations:pebbleThroughQuiet", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", null, "android", "Watch apps read the phone the watch is paired to", listOf()),
         SettingInfo("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", null, "android", "Phone-side local API for apps on the phone and the home network", listOf()),
         SettingInfo("apps.nightscoutLan", "bool", null, false, null, "integrations:nightscoutServerLan", "", null, "android", "Phone-side local API", listOf()),
@@ -465,6 +472,13 @@ object SettingsSpec {
         const val CAR_METRICS = "carMetrics"
         const val CAR_OWN_CARD = "carOwnCard"
         const val GARMIN = "garmin"
+        const val PEBBLE = "pebble"
+        const val PEBBLE_APP = "pebbleApp"
+        const val PEBBLE_ALERTS = "pebbleAlerts"
+        const val PEBBLE_OPENS = "pebbleOpens"
+        const val PEBBLE_REPEATS = "pebbleRepeats"
+        const val PEBBLE_SOUND = "pebbleSound"
+        const val PEBBLE_THROUGH_QUIET = "pebbleThroughQuiet"
         const val XDRIP_SERVER = "xdripServer"
         const val NIGHTSCOUT_SERVER = "nightscoutServer"
         const val NIGHTSCOUT_SERVER_LAN = "nightscoutServerLan"

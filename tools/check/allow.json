@@ -438,6 +438,8 @@
     "package:org.nativescript.LibreLinkUp": "LibreLinkUp's own icon on the LibreLinkUp source's rows when the app is installed (:core:designsystem AppIcons)",
     "package:com.garmin.android.apps.connectmobile": "Sukrara on Garmin watches: binding Garmin Connect's Connect IQ service to push to the watch faces, the app and the data field; Share with apps: Garmin Connect reads the xDrip+ server (:integrations)",
     "package:com.garmin.connectiq": "Share with apps: Connect IQ reads the xDrip+ server (:integrations)",
+    "package:coredevices.coreapp": "Sukrara on a Pebble: binding the Pebble app's PebbleKit service, after a look at its certificate (:integrations)",
+    "package:com.anopticlabs.gravel": "Sukrara on a Pebble: binding Gravel's PebbleKit service, after a look at its certificate (:integrations)",
     "package:com.google.android.wearable.app": "Settings › Alerts suggests Alerts on my watch when the Wear OS app is on the phone (docs/36; :feature:settings)",
     "package:com.google.android.apps.wear.companion": "Settings › Alerts suggests Alerts on my watch when the Pixel Watch app is on the phone (docs/36; :feature:settings)",
     "package:com.samsung.android.app.watchmanager": "Settings › Alerts suggests Alerts on my watch when Galaxy Wearable is on the phone (docs/36; :feature:settings)",

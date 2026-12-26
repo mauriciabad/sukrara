@@ -216,6 +216,8 @@ class SettingsTransfer(
                 "sharing.nostr" to "who receives the data: changed only on the Sharing page, with the followers in view",
                 "sharing.bleFollowers" to "who receives the data: changed only on the Sharing page, with the followers in view",
                 "apps.xdrip" to "a connection to another app: set up on its page",
+                "apps.pebble" to "a connection to another app: set up on its page",
+                "apps.pebble.app" to "which Pebble app this phone has",
                 "apps.nightscout" to "a connection to another app: set up on its page",
                 "apps.nightscoutLan" to "opens the phone to the home network: set up on its page",
                 "apps.libreview" to "an account (the clinic's copy): set up on its page",
