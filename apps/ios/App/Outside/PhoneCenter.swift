@@ -684,7 +684,7 @@ final class PhoneCenter: NotificationPosting {
             if had?.look != look || had?.alarm != isAlarm { new.append(request(note, besideAlarm: isAlarm)) }
             book.planned[note.id] = .init(
                 at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, sounds: sounds,
-                alarm: isAlarm, alarmID: alarm, put: put == 0 ? nil : put)
+                alarm: isAlarm, put: put == 0 ? nil : put, alarmID: alarm)
         }
         let moved = new.isEmpty ? [:] : old.filter { moving.contains($0.value.place) && !isNear($0.value) }
         leaving.formUnion(moved.keys)
