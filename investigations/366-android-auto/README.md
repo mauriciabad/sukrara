@@ -16,13 +16,20 @@ Beside them, for the owner's own rooted phone and never published: [the root mod
 
 - **Sukrara**, a weather app by its category: a free surface beside Google Maps (experiment 2).
 - **Sukrara wheel**, a navigation app by its category, the only kind that gets Android Auto's display behind the wheel (`FEATURE_CLUSTER`,
-  [#419](https://github.com/mauriciabad/sukrara/issues/419)): it takes the map's place there.
+  [#419](https://github.com/mauriciabad/sukrara/issues/419)): it takes the map's place there, and in the centre. Of the navigation apps the one opened
+  last has both displays: once Google Maps is opened, the map is behind the wheel again, also when this app says that it guides (seen on the emulator,
+  Android Auto 18.2, 26 December 2026).
 
 It draws with Sukrara's own renderer (`apps/android/core/graph`, compiled from its sources) in four layouts, `CarPane.kt`: the whole card, a large number
-with the last 3 hours, the same on the range's colour, only the number. Or it shows Sukrara's own widget, or letters with the time, which come first behind
-the wheel. Its readings are made up ("demo" stands beside them) until *Use Sukrara's readings*, which reads Sukrara's xDrip+ server on this phone. The
+with the last 3 hours, the same on the range's colour, only the number. Or it shows Sukrara's own widget, or letters with the time, for the first look in
+a car. Its readings are made up ("demo" stands beside them) until *Use Sukrara's readings*, which reads Sukrara's xDrip+ server on this phone. The
 reading's time is always there; at 5 minutes the number is struck and grey, at 20 it says *No reading since*. Choices: on its page on the phone, with the
-round button in the car, or over adb (`CommandReceiver.kt`).
+round button in the car (it hides after about 10 seconds, a tap on the picture brings it back), or over adb (`CommandReceiver.kt`).
+
+**An old number must not stay in the car.** Android Auto kept the last picture of the crashed app on both displays, and behind the wheel of the hanging one,
+for as long as it was watched. A second process (`Wiper.kt`) wipes it: a second after a crash, about 18 seconds after the app hangs. It can only draw there
+because the app lets go of the surface after each picture (`Surface.copy()` in `Pane.kt`): a canvas that stays connected blocks everybody else, even once its
+app is dead. What stands there once the cable is pulled or hangs is the car's to decide.
 
 **In a real car Android Auto lists such an app only if its install record says Google Play**; the head unit program on a computer skips that check
 ([read by others in 17.7](https://github.com/AndreyPavlenko/Fermata/issues/846), [in 17.9](https://github.com/mdc159/sierra-auto/issues/36),
@@ -34,6 +41,7 @@ apps/android/gradlew -p investigations/366-android-auto/carapp :testDebugUnitTes
 car() { adb -s $S shell am broadcast -n dev.spike.auto.carapp/.CommandReceiver "$@"; }
 car --es centre trace --es wheel number --ei v 68 --ef rate -1.4     # --ei age 6 --ez live false: the last reading grows old
 desktop-head-unit -c dhu/centre-with-wheel.ini -c dhu/behind-the-wheel.ini     # SDL_AUDIODRIVER=dummy before it: no sound
+# with two displays the head unit's "tap" and "screenshot" only half work: adb -s $S shell input -d <display> tap x y (dumpsys display), and a picture of its second window
 ```
 
 ## The values

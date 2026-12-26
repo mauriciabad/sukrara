@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcel
 import android.util.Log
 import android.view.Surface
 import app.mauri.sukrara.graph.CarPane
@@ -102,6 +103,22 @@ class Pictures(
     }
 }
 
+/**
+ * The same surface once more, to draw one picture and let go of it. A canvas stays connected until its surface is released, and Android Auto's
+ * surface then takes nothing from anybody else, not even once the app is dead ("connect: already connected", seen on the bench): the last number
+ * stood there for good, and neither [Wiper] nor the restarted app could replace it.
+ */
+internal fun Surface.copy(): Surface {
+    val p = Parcel.obtain()
+    return try {
+        writeToParcel(p, 0)
+        p.setDataPosition(0)
+        Surface.CREATOR.createFromParcel(p)
+    } finally {
+        p.recycle()
+    }
+}
+
 /** A picture on the car's [surface], drawn anew at each reading, at each step of an old one's age, and by the car's day and night. */
 class Painted(
     private val context: Context,
@@ -158,17 +175,19 @@ class Painted(
 
     private fun <T> onto(draw: (Canvas) -> T): T? {
         if (!surface.isValid) return null
-        val cv =
-            try {
-                surface.lockCanvas(null)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "$place: the car took the surface back", e)
-                return null
-            }
+        val once = surface.copy()
         return try {
-            draw(cv)
+            val cv = once.lockCanvas(null)
+            try {
+                draw(cv)
+            } finally {
+                once.unlockCanvasAndPost(cv)
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "$place: the car took the surface back", e)
+            null
         } finally {
-            surface.unlockCanvasAndPost(cv)
+            once.release()
         }
     }
 

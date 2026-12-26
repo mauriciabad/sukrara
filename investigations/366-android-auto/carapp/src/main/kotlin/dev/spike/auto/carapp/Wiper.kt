@@ -25,7 +25,8 @@ import android.view.Surface
  * Android Auto keeps the last picture of an app that crashed on the display behind the wheel (OsmAnd met it:
  * https://github.com/osmandapp/OsmAnd/pull/27510), and an old number must not stay there.
  *
- * A surface takes pictures from one process at a time, and is free again once that one is dead. So one that hangs is ended first.
+ * A surface takes pictures from one process at a time. The first one lets go of it after each picture ([copy]), or it would stay taken for good
+ * once that one is dead. One that hangs is ended first: it may hang while it draws.
  */
 class Wiper : Service() {
     private class Watched(
