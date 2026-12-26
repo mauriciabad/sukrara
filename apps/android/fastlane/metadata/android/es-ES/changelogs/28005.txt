@@ -1,0 +1,6 @@
+• Las alertas con Sonido del sistema se oyen: antes solo vibraban.
+• Una muy baja tras un rato sin datos siempre abre su página. A veces la pantalla seguía oscura hasta que volvía a sonar.
+• Sin datos cuenta desde que escaneas de nuevo tu sensor: suena a tiempo si no se encuentra.
+• Lo que registras durante horas sin internet llega a quienes te siguen al volver la conexión.
+• A quien das acceso ya no le suena Sin datos por error al empezar.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa.
