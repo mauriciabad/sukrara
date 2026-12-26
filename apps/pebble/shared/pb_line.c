@@ -38,7 +38,7 @@ static void leave_out(Part *p) {
 }
 
 int parts_fit(Part *p, int n, int font, int room, int most) {
-  int least = BIG ? G18B : G14B;
+  int least = BIG ? G18B : G14B, largest = font;
   Part *mute = NULL, *age = n > 1 && plain(&p[n - 1]) && p[0].mark < 0 ? &p[n - 1] : NULL; // after a treatment it is when that was
   for (int i = 1; i < n; i++) {
     if (p[i].icon == I_OFF && p[i].t[0]) mute = &p[i];
@@ -52,6 +52,7 @@ int parts_fit(Part *p, int n, int font, int room, int most) {
     } else if (age) {
       leave_out(age);
       age = NULL;
+      font = largest; // what stays may be larger again
     } else {
       break;
     }
