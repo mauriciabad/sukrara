@@ -618,6 +618,10 @@ a tap on it opens its dialog.
       deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
 - [ ] The same with the copy shut: after the damage is found, force stop, `chmod 000 databases/sukrara.db.corrupt-*-owed`, open: the
       older days are missing; `chmod 600` it → they are back within 5 minutes, or at once at the next start.
+- [ ] The same on a phone that follows, *Stop following* with *Keep it* while the copy is shut, then `chmod 600`: the days they had sent are
+      back, and their entries can be neither edited nor deleted.
+- [ ] A damaged version number: force stop, `printf '\x5a' | dd of=databases/sukrara.db bs=1 seek=63 conv=notrunc`, open: *Some saved data
+      was damaged*, and every day and entry is there.
 - [ ] The same, then Settings › Source → someone else's right after opening: nothing of the first person comes back, also after a
       restart; `databases/` has no `.corrupt-` file.
 - [ ] Stop the service (`am stopservice`, root) with Sukrara in the background, open it from Recents: the service runs at once.

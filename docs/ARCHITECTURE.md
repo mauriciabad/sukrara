@@ -29,7 +29,7 @@ Each app has its own version, CHANGELOG and releases (`contracts/apps/apps.json`
   (Android Preferences DataStore files by area, Mac UserDefaults). Every persisted format carries a version.
 - **No backwards compatibility, no migrations** (the owner, 2026-11-10: "a new app and a fresh start"): a stored format
   of another version (a file, a typed store, the Android database, a Mac store) is not read; it starts empty. The
-  Android database is replaced by an empty one on any version change (below). History comes back through *Import
+  Android database is put aside on any version change, and a new one begins (below). History comes back through *Import
   history* (LibreView, Tidepool or a file, deduplicated), never through a migration or a legacy reader.
 
 ### A history with no time limit
@@ -635,7 +635,7 @@ read (new app id, no migration). Nothing is in cloud backup or device transfer (
 | A follower's settings in use | the stored settings, the mirrored graph rows resolved per `follower.settingsFrom` (Wearer / Default / Custom) | `FollowerSettingsRepository` (`:core:data`), built by `FollowerSettingsBridge` (`:app`, also the alert runtime's mirrored values, the alert pages' values in use and `alerts.source`) |
 | The wearer's settings for its followers | this phone's mirrored graph rows under their wire keys + the whole alert settings (SPEC §3); the owner engine keeps the `"mirror": true` rows and publishes the settings event when they change | `WearerSettingsSource` (`:app`) → `MirroredSettingsSource` of `ShareOwnerModule` |
 | Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `dexcomShareSource` (the Dexcom account: country, name, password, session), `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco` | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
-| History | `databases/sukrara.db` (Room; only the current version's schema in `core/data/schemas/`; **no migrations**: a database of any other version, older or newer, is dropped, every table, and created empty: `fallbackToDestructiveMigration(dropAllTables = true)`, which covers downgrades too, `DataModule.databaseReplaced`, `DatabaseSchemaTest`, check `room-schema`): `readings` (PK t+source), `treatments` (LWW on `modified_at`, tombstones), `seen_wraps`, `rejects`, `outbox`, `pen_ledger` (the pen ledger, one JSON row, written with its entries in one transaction) | `ReadingsRepository`, `TreatmentsRepository`, `PenLedgerRepository`, DAOs for the sharing ledger |
+| History | `databases/sukrara.db` (Room; only the current version's schema in `core/data/schemas/`; **no migrations**: a database of any other version is set aside whole before Room, which would drop every table, opens it ("A damaged version number" below), and a new one begins; `fallbackToDestructiveMigration(dropAllTables = true)` stays under that, `DataModule.databaseReplaced`, `DatabaseSchemaTest`, check `room-schema`): `readings` (PK t+source), `treatments` (LWW on `modified_at`, tombstones), `seen_wraps`, `rejects`, `outbox`, `pen_ledger` (the pen ledger, one JSON row, written with its entries in one transaction) | `ReadingsRepository`, `TreatmentsRepository`, `PenLedgerRepository`, DAOs for the sharing ledger |
 | Pump data | `databases/pump.db` (Room `PumpDatabase`, its own version and the same no-migration policy, so a pump change never replaces `sukrara.db`; schema in `core/data/schemas/`): `pump_status` (per source: info, attached, status), `iob`, `auto_dose`, `delivery`, `mode`, `pump_part`, `pump_alarm`, `pump_bolus` (a bolus's pump details by treatment id); every row kept, contracts/pump/README.md "The stores" | `DataModule.pumpStore` (`PumpStore`), stored and replayed by `PumpHubImpl` |
 | Imported history | the same tables: readings under `SourceId.Imported` (`import-libreview`, `import-tidepool`, `import-file`, `import-carelink`), entries with `imported_from`; stored only through THE import path (`HistoryImport` rules in `:core:model`, pure and property-tested; `RoomHistoryImport`, one transaction per batch); `ReadingDao.upsertOwnFirst` lets the sensor's own reading replace an imported copy | `DataModule.historyImport` (`HistoryImportStore`) |
 | Other files | `files/<path>` atomic tmp + fsync + rename | `DataModule.fileStore(path, codec)` → `Loaded / Missing / Corrupt` |
@@ -667,19 +667,32 @@ by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` th
   only closes itself after that. The new database has the name by then.
 - *Only the same person's rows come back.* A copy whose rows are owed is named `….corrupt-<ms>-owed`. Every delete of a
   person's data (`deleteAll` of the readings, treatments and pump stores) deletes the copies too and stops rows coming back
-  at that moment; one pump source's delete (`delete(id)`) leaves out that source, and leaving a followed Sukrara
-  (`DataModule.leavingLink`) what came through it. Copies without `-owed` are 0.24.0's: the
-  person may have changed since, so they are only kept and reported.
+  at that moment; one pump source's delete (`delete(id)`) leaves out that source (`-without` beside the copy). Copies without
+  `-owed` are 0.24.0's or older: the person may have changed since, so they are only kept and reported.
+- *A followed Sukrara that was left with "Keep it"* (`DataModule.leavingLink`): what it had sent comes back too, as `AppLink.keepHistory`
+  leaves what is on screen (the wearer's entries read-only, `via = link`, never sent anywhere; this phone's unsent ones its own). `link-left`
+  in `-without` says so; on a phone too full to write it, the copy's name does (`….corrupt-<ms>-left-owed`): a rename needs no room. The
+  followed pump's rows stay in the file. With *Delete it* the copies go.
 - *Owed until Sukrara really went through the copy* (`-done` beside it says how many rows, or `none`). A salvage that throws is tried
   again after 2 s, then slower up to every 5 minutes, and at each start. Only what SQLite calls damaged (`SQLITE_CORRUPT`,
   `SQLITE_NOTADB`) is passed over at once. A place the storage doesn't give (`SQLITE_IOERR`) keeps nothing around it back and counts
   as damaged after 6 tries, about a minute, unless nothing at all could be read. Every other failure (can't open, busy, no memory, a
-  full disk) says nothing about the copy, so it has no end but success or the copy's deletion; a try costs one opening.
+  full disk) says nothing about the copy, so it has no end but success or the copy's deletion; a try costs one opening. A table the copy
+  doesn't have is empty, not refused. The rows stop while less than 50 MB is free, and go on once there is more.
+- *One copy after the other, the newest first*: an entry deleted or corrected in the newer one stays so. An older copy waits for a newer one
+  that fails for about a minute, or for as long as the phone is full.
   Another version's copy gives the tables whose columns are still the same; nothing is converted.
 - *What the new database has stays.* Its rows win by key; a reading or an entry that came in since from somewhere else (an import, a
   source that sent it again) is not doubled by the copy's (`ReadingRank.same`, `HistoryImport.pairs`).
-- *`-done` with `0` or nothing in it* is what 0.25.0 to 0.28.1 left when the copy couldn't be opened: owed again at the first
-  start, without what came through a link, as nothing says whether that link was left since.
+- *`-done` with `0` or nothing in it* is what 0.25.0 to 0.28.4 left when the copy couldn't be opened: owed again at the first
+  start. It is of the person the phone shows: since 0.25.0 another person, a new follow and *Delete it* delete the copies too, and only
+  *Keep it* spares them. Nothing says whether that happened, so where the copy's readings came through a link its entries come back read-only,
+  also for somebody who still follows; where they didn't, what this phone's own followers logged comes back as it was.
+- *A damaged version number.* SQLite doesn't check the four bytes with the database's version, and Room empties a database of another one. So
+  `QuarantiningOpenHelperFactory` reads them before the first open: any other number than this version's (0 is none, Room keeps the rows)
+  sets the file aside like a damaged one, and what fits comes back. No release had another number yet (`sukrara.db` is at 3 since 0.12.0,
+  `pump.db` at 4 since 0.24.0) and Android installs no older Sukrara over a newer one. Whoever changes the number decides what people are
+  told then: today they would read *Some saved data was damaged*, and setup offers Import history again (`databaseReplaced`).
 
 **Nothing stored ends the process (#315).** The service, the alarms, the widgets and every reader of a store share one
 process. 0.24.0 crashed at every start on a full phone (no database opens, no file can be written), and with one pump row
