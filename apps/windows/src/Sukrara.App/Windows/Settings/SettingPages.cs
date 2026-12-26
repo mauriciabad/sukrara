@@ -307,6 +307,14 @@ sealed record SettingsHost(SettingsModel Model)
         });
     }
 
+    /// <summary><i>Let Sukrara through</i>: Windows asks the person at the first important notification. It is sent as they turn it on, or
+    /// Windows would ask at the first alert, which waits meanwhile.</summary>
+    public void LetThrough(bool on)
+    {
+        Model.Choose(on, WindowsSettings.ThroughFocus);
+        if (Model.FocusStatus == FocusStatus.NotAsked) App?.AskImportantNotifications();
+    }
+
     /// <summary>Opens the card guide.</summary>
     public Action OpenGuide { get; init; } = () => { };
     /// <summary>Opens a page of Windows' Settings or of the web.</summary>

@@ -51,6 +51,7 @@ sealed class RecordingNotifier : AlertNotifying
     public void MonitoringStopped(string? reason) => Monitoring.Add(reason);
 
     public List<AlertKind> Tests { get; } = [];
+    public void AskImportant() { }
     public void PostTest(AlertKind kind, Action<bool>? shown = null) => Tests.Add(kind);
 
     /// <summary>The pump alarms' posts and clears (SPEC §8), in order: "ring", "show" with the cause, "clear".</summary>
