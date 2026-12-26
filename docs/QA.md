@@ -3024,11 +3024,12 @@ meter at hand: this moves a real limit and mutes real alerts. **To make an alert
 - [ ] Ring it again. The middle button, *Repeat less*: the phone says so; Select within 10 s takes it back. Then answer the alert on the phone: it leaves the watch by itself.
 - [ ] *Keep vibrating* and *Sound* on, an amount half chosen from the list, ring it again: the alert covers it, and vibrates every 5 s with a tone until any button. Back returns to the amount.
 - [ ] The watch's Quiet Time on, ring it again: the alert shows, dark, without vibrating or sounding.
+- [ ] The phone on silent, ring it again: the watch vibrates as ever. In the phone's Do Not Disturb: it only shows the alert.
 - [ ] The app closed, ring it again: the alert comes as a notification. With *Open Sukrara for an alert* on, once more: the app opens at the alert, and Back leaves it.
 
 **Logging (5 min)**: 1 g of carbs, taken back each time. Out of reach = the watch's own Airplane Mode; the phone's Bluetooth off would stop a Libre 3 too.
 - [ ] A short press on the middle button goes to the time and back. Held halfway and let go: nothing logged. Held: the screen fills, *Sending*, *Logged*; the phone has it with the right time. Select: undone, gone on the phone.
-- [ ] Out of reach, hold again: *Not logged yet* at once. After Back it stands at the bottom of *Now*, first in the list, and, with the app closed, in the watch's list of apps.
+- [ ] Out of reach, hold again, with the finger over the edge of the glass too: *Not logged yet* at once, and it stays when the finger lets go. After Back it stands at the bottom of *Now*, first in the list, and, with the app closed, in the watch's list of apps.
 - [ ] A second one, opened from the list and taken back: gone. *Mute all alerts* for 15 min: *Not muted yet*, *All alerts still ring*; take it back.
 - [ ] In reach again, the app opened: the first is logged by itself, once, at its own time. Undo it on the phone.
 
