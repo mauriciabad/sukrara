@@ -8,10 +8,7 @@ import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.content.pm.ProviderInfo
-import android.content.pm.Signature
-import android.content.pm.SigningInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -33,37 +30,25 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadow.api.Shadow
-import java.security.MessageDigest
+import org.robolectric.annotation.Config
 
 /**
- * [PebbleKit] and [PebbleListener]'s calls as they cross between the two apps, with the Pebble app's end written from the
+ * [PebbleKit]'s calls as they cross between the two apps, with the Pebble app's end written from the
  * library's own (PebbleKitAndroid2 46f6c15, `server/BasePebbleSenderReceiver`, `BasePebbleKitProvider`): an unknown action or
  * a missing part gets an empty answer, a result per watch otherwise.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(shadows = [SignedApps::class])
 class PebbleKitTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
-    private val real = "3082010a".repeat(8)
-    private val sha =
-        MessageDigest.getInstance("SHA-256").digest(Signature(real).toByteArray()).joinToString("") { "%02x".format(it) }
-    private val apps = PebblePhoneApps(app) { if (it == PebblePhoneApp.Gravel) sha else null }
+    private val apps = SignedApps.phoneApps(app)
     private val kit = PebbleKit(app, apps, Dispatchers.Default)
     private val asked = mutableListOf<Bundle>()
 
     private fun install(
         which: PebblePhoneApp,
-        certificate: String = real,
-    ) {
-        val signing = Shadow.newInstanceOf(SigningInfo::class.java)
-        shadowOf(signing).setSignatures(arrayOf(Signature(certificate)))
-        shadowOf(app.packageManager).installPackage(
-            PackageInfo().apply {
-                packageName = which.pkg
-                signingInfo = signing
-            },
-        )
-    }
+        certificate: String = SignedApps.REAL,
+    ) = SignedApps.install(app, which.pkg, certificate)
 
     /** The Pebble app's service: [how] it answers each request. */
     private fun serves(how: (Bundle, (Bundle) -> Unit) -> Unit): IBinder {
@@ -139,7 +124,7 @@ class PebbleKitTest {
     @Test
     fun onlyTheRealAppIsTrusted() {
         assertEquals(null, apps.trust(PebblePhoneApp.Gravel))
-        install(PebblePhoneApp.Gravel, certificate = "3082ffff".repeat(8))
+        install(PebblePhoneApp.Gravel, certificate = SignedApps.FALSE)
         assertEquals("another's signature under its name", PebbleTrust.Foreign, apps.trust(PebblePhoneApp.Gravel))
         serves { _, answer -> answer(result("w1" to "SUCCESS")) }
         val sent = runBlocking { kit.send(PebblePhoneApp.Gravel, PebbleApp.Face.id, "w1", mapOf(1 to byteArrayOf(1))) }

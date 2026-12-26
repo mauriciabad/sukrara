@@ -179,6 +179,9 @@ class PebbleLink(
 
     /** What each app on each watch has: a payload isn't sent to it twice. */
     private val got = ConcurrentHashMap<String, Payloads>()
+
+    /** How many it has taken: an app that opens is both told of and asks, and one answer is enough. */
+    private val given = ConcurrentHashMap<String, Int>()
     private val order = ConcurrentHashMap<String, Mutex>()
     private val asked = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     private val again = MutableStateFlow(0)
@@ -253,7 +256,7 @@ class PebbleLink(
             val to = _state.value.watches.filter { it.open != null && it.device.id !in done && got[at(it.device.id, it.device.open!!)] !== p }
             val sent =
                 coroutineScope {
-                    to.map { w -> async { w.device.id to deliver(app, w.device.id, w.device.open!!, p) } }.awaitAll()
+                    to.map { w -> async { w.device.id to deliver(app, w.device.id, w.device.open!!, p, unlessHas = -1) } }.awaitAll()
                 }
             for ((id, r) in sent) if (r != PebbleSent.NoAnswer && r != PebbleSent.Refused) done += id
             if (sent.none { it.first !in done }) return
@@ -262,28 +265,38 @@ class PebbleLink(
         }
     }
 
-    /** [p] to the watch app [uuid] on [watch]; [ring]: the kind it is to announce now ([PebblePlan.KEY_RING]). */
+    /**
+     * [p] to the watch app [uuid] on [watch]; [ring]: the kind it is to announce now ([PebblePlan.KEY_RING]). [unlessHas]: not
+     * sent when the app has [p] already and has taken more than this many ([given]); null = in any case.
+     */
     private suspend fun deliver(
         app: PebblePhoneApp,
         watch: String,
         uuid: String,
         p: Payloads,
         ring: String? = null,
+        unlessHas: Int? = null,
     ): PebbleSent {
         val to = PebbleApp.of(uuid) ?: return PebbleSent.Closed
         val profile = to.profile ?: return PebbleSent.Closed
+        val at = at(watch, uuid)
         // one message at a time to a watch, so the last one built is the last one there
         val sent =
             order.getOrPut(watch) { Mutex() }.withLock {
+                if (unlessHas != null && got[at] === p && (given[at] ?: 0) > unlessHas) return PebbleSent.Taken
                 val bytes =
                     runCatching { PebblePacker.pack(payload(p, profile, to.logs)) }
                         .onFailure { trace("${to.key}: a payload the contract doesn't have (${it.javaClass.simpleName})") }
                         .getOrNull() ?: return PebbleSent.NoAnswer
                 val parts = mapOf(PebblePlan.KEY_PAYLOAD to bytes)
-                port.send(app, uuid, watch, if (ring == null) parts else parts + (PebblePlan.KEY_RING to announce(ring)))
+                port.send(app, uuid, watch, if (ring == null) parts else parts + (PebblePlan.KEY_RING to announce(ring))).also {
+                    if (it == PebbleSent.Taken) {
+                        got[at] = p
+                        given.merge(at, 1, Int::plus)
+                    }
+                }
             }
         trace("${if (ring == null) "push" else "ring"} ${to.key}, ${p[profile]?.size ?: 0} keys: $sent")
-        if (sent == PebbleSent.Taken) got[at(watch, uuid)] = p
         said(watch, uuid, sent)
         return sent
     }
@@ -354,12 +367,15 @@ class PebbleLink(
         val from = PebbleApp.of(uuid)?.takeIf { it.profile != null } ?: return false
         val b = parts[PebblePlan.KEY_REQUEST]?.takeIf { it.size >= 2 } ?: return false
         heard(uuid, b[0].toInt() and 255)
+        val to = named(watch, uuid)
         val ask = PebbleWrites.read(b)
         // another version's question: the watch reads the head of any answer
         if (ask is PebbleAsk.Payload || b[0].toInt() != PebblePlan.VERSION && ask == null) {
             // opened for a ring: the ring brings the payload
             val forRing = asked.remove(uuid.lowercase())?.complete(Unit) ?: false
-            if (!forRing) scope?.launch(io) { payloadNow()?.let { deliver(app, watch, uuid, it) } }
+            // what is on its way to it at this moment, because Android said it opened, is its answer too
+            val had = given[at(to, uuid)] ?: 0
+            if (!forRing) scope?.launch(io) { payloadNow()?.let { deliver(app, to, uuid, it, unlessHas = had) } }
             return true
         }
         if (!from.logs) return false
@@ -381,10 +397,20 @@ class PebbleLink(
                 }
             }
         scope?.launch(io) {
-            val sent = port.send(app, uuid, watch, mapOf(PebblePlan.KEY_ANSWER to answer))
+            val sent = port.send(app, uuid, to, mapOf(PebblePlan.KEY_ANSWER to answer))
             trace("answer to a write: $sent")
         }
         return true
+    }
+
+    /** The [watch] that [uuid] speaks from, by the name it has where its messages go: Gravel names it otherwise when it brings one. */
+    private fun named(
+        watch: String,
+        uuid: String,
+    ): String {
+        val here = _state.value.watches.map { it.device }
+        if (here.any { it.id == watch }) return watch
+        return here.singleOrNull { it.open.equals(uuid, ignoreCase = true) }?.id ?: watch
     }
 
     /** One of Sukrara's apps opened or closed on a watch. */
@@ -436,7 +462,7 @@ class PebbleLink(
         val ways = s.watches.map { way(s, it) ?: return false }
         // the notification couldn't be built and its plain stand-in asks again (AlertNotifier.showPlain): the same ring
         val now = clock.now()
-        if (owed.value[kind] in saying && takenAt[kind]?.let { now < it + SAME_RING } == true) return true
+        if (owed.value[kind]?.let { it in saying } == true && takenAt[kind]?.let { now < it + SAME_RING } == true) return true
         takenAt[kind] = now
         // kept until a watch has it: a restart in between owes it
         val ring = owe(scope, kind, onItsWay = true)
@@ -492,9 +518,15 @@ class PebbleLink(
         w: Way,
     ): String? {
         val here = CompletableDeferred<Unit>()
-        asked[w.uuid.lowercase()] = here
-        if (!port.open(app, w.uuid, w.watch)) return null
-        return withTimeoutOrNull(OPEN_MS) { here.await() }?.let { w.watch }
+        val uuid = w.uuid.lowercase()
+        asked[uuid] = here
+        try {
+            if (!port.open(app, w.uuid, w.watch)) return null
+            return withTimeoutOrNull(OPEN_MS) { here.await() }?.let { w.watch }
+        } finally {
+            // opened by the person later, it gets its payload as ever
+            asked.remove(uuid, here)
+        }
     }
 
     private fun rings(p: Payloads): List<Any?> =

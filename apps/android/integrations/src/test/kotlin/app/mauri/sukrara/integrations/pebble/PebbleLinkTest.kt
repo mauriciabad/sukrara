@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.pebble
 
+import android.app.Application
+import android.content.Intent
+import android.os.Bundle
+import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.KindFacts
@@ -42,7 +46,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBinder
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -305,6 +312,82 @@ class PebbleLinkTest {
             amount.length.toByte() + amount.toByteArray() + mac
     }
 
+    // ---- who may bring a message
+
+    class Host :
+        Application(),
+        PebbleHost {
+        override var pebble: PebbleHost.Incoming? = null
+    }
+
+    /** [PebbleListener] is open to every app on the phone: only the chosen Pebble app, as its maker signs it, is heard. */
+    @Test
+    @Config(application = Host::class, shadows = [SignedApps::class])
+    fun aFalseCallerIsNeverHeardNorAWatchAppThatIsntOurs() =
+        runTest {
+            val link = link()
+            pebble.screens["w1"] = PebbleApp.App.id
+            val host = ApplicationProvider.getApplicationContext<Host>()
+            host.pebble = PebbleHost.Incoming(SignedApps.phoneApps(host), link, backgroundScope)
+            val door = Robolectric.buildService(PebbleListener::class.java).create().get().onBind(Intent(PebbleWire.RECEIVE))
+            val gravel = PebblePhoneApp.Gravel.pkg
+
+            suspend fun brings(
+                uid: Int,
+                uuid: String = PebbleApp.App.id,
+                action: String = PebbleWire.GOT_DATA,
+                request: ByteArray = byteArrayOf(PebblePlan.VERSION.toByte(), 0, 0),
+            ): String? {
+                ShadowBinder.setCallingUid(uid)
+                val message =
+                    Bundle().apply {
+                        putString(PebbleWire.ACTION, action)
+                        putString(PebbleWire.APP, uuid)
+                        putString(PebbleWire.WATCH, "w1")
+                        putBundle(PebbleWire.DATA, PebbleWire.dictionary(mapOf(PebblePlan.KEY_REQUEST to request)))
+                    }
+                return PebbleWire
+                    .ask(door, message, 1_000)
+                    .also { wait(5) }
+                    ?.getBundle(PebbleWire.RESULTS)
+                    ?.getString(PebbleWire.TYPE)
+            }
+            val write = entry("3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b", 0, "4.5", clock.now().epochSecond, WatchKey(secure).get()!!)
+
+            fun nothing(why: String) {
+                assertEquals(why, 0, pebble.tries + entries.stored.size)
+                assertEquals(why, emptyMap<String, Int>(), link.state.value.heard)
+            }
+            // it says it is a Pebble app; Android says which app it is
+            SignedApps.install(host, "org.example.other", uid = 10_301)
+            for (action in listOf(PebbleWire.GOT_DATA, PebbleWire.GOT_OPENED)) {
+                assertEquals(null, brings(10_301, action = action))
+                nothing("another app")
+            }
+            assertEquals(null, brings(10_301, request = write))
+            nothing("another app, with an entry that is signed right")
+            assertEquals(null, brings(10_999))
+            nothing("a caller that Android doesn't know")
+            SignedApps.install(host, gravel, SignedApps.FALSE, uid = 10_302)
+            assertEquals(null, brings(10_302, request = write))
+            nothing("Gravel's name, another's signature")
+            SignedApps.install(host, PebblePhoneApp.Pebble.pkg, uid = 10_303)
+            assertEquals(null, brings(10_303))
+            nothing("a Pebble app whose maker's certificate Sukrara doesn't know")
+            SignedApps.install(host, gravel, uid = 10_302)
+            assertEquals("NACK", brings(10_302, uuid = "11111111-2222-4333-8444-555555555555", request = write))
+            nothing("the real Gravel, another maker's watch app")
+            assertEquals("ACK", brings(10_302))
+            assertEquals("the real one", 1, pebble.got.size)
+            assertEquals("ACK", brings(10_302, request = write))
+            assertEquals(1, entries.stored.size)
+            settings.set(PebbleSettings.On, false)
+            wait(1)
+            assertEquals("off", null, brings(10_302))
+            host.pebble = null
+            assertEquals("before Sukrara is up", null, brings(10_302))
+        }
+
     // ---- one ring, one way (the table in docs/68, line by line)
 
     @Test
@@ -509,6 +592,11 @@ class PebbleLinkTest {
             assertTrue(link.ring("low"))
             wait(21)
             assertEquals("it never opened", listOf("low"), posted)
+            pebble.got.clear()
+            pebble.screens["w1"] = PebbleApp.App.id
+            assertTrue("opened by the person later", link.asks(PebbleApp.App.id))
+            wait(5)
+            assertEquals("its data, no ring", listOf(emptyList<String>()), pebble.got.map { it.rings })
         }
 
     @Test
