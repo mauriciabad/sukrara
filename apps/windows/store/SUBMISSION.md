@@ -4,7 +4,7 @@
 
 # Sukrara in the Microsoft Store: what goes into the form
 
-A draft (2026-12-25), nothing of it sent. What each field takes was read that day on Microsoft's pages: [the listing](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info)
+A draft (2026-12-25, read against the app and the website's page again on 2026-12-26), nothing of it sent. What each field takes was read that day on Microsoft's pages: [the listing](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info)
 (2026-12-18), [the submission's options](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/manage-submission-options) (2026-08-17),
 [the policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 7.20 (in force since 2026-10-22). How the package is made and what has to be
 seen before: [docs/66](../../../docs/66-windows-distribution.md#the-package-and-the-widgets-board).
@@ -17,7 +17,9 @@ seen before: [docs/66](../../../docs/66-windows-distribution.md#the-package-and-
    version lets us see what an update by the Store does.
 2. Free, all markets, no trial. *Discoverability* as it is.
 3. The package: `Sukrara-<version>.msixupload` (if the form refuses it, the two `.msix` beside it, together).
-4. Once it is installed from the Store: everything of docs/66 "With the first installed package" that a developer's installation couldn't show.
+4. Installed from the Store **on a PC with the website's Sukrara**, it asks to take that one's place, and the history, the settings and the sign-ins come along; the website's keeps its own copy. The
+   website's 0.1.0 can't turn its own start with Windows off: uninstall it once the Store's watches, or update it first. Then everything of docs/66 "With the first installed package" that a developer's
+   installation couldn't show.
 5. A second submission with a higher version: does Sukrara say that there is an update, does it stay open until then, does *Close and update* lead there, is it open and watching again?
 6. Then *Public*, by a new submission.
 
@@ -35,7 +37,7 @@ seen before: [docs/66](../../../docs/66-windows-distribution.md#the-package-and-
 ## The listing
 
 The descriptions are [description-en.txt](description-en.txt) and [description-es.txt](description-es.txt), plain text. They begin with what Sukrara needs, as policy 10.2.4 asks of an app
-that depends on another. They have no address in them: Microsoft asks for none there.
+that depends on another. They have no address in them: Microsoft asks for none there. *Not tried yet* says what the website's page says under the same name: each goes from both once somebody has tried it.
 
 | | English | Spanish |
 |---|---|---|
@@ -84,7 +86,7 @@ The form asks for it, as for every restricted capability. A person reads it:
 >
 > The webcam is used only to scan an invitation's QR code, Bluetooth only to follow a phone nearby. Both begin when the person presses the button for it.
 
-*To check against the version that is sent: every button's name above.*
+*To check against the version that is sent: every button's name above (all of them are in the app as of 2026-12-26).*
 
 **For the owner: how does the reviewer see a glucose?** Policy 10.3: what can't be tested may be refused.
 

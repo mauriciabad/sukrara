@@ -13,10 +13,13 @@ WHAT ELSE IT DOES
 • Log insulin, carbs and notes.
 • A glucose report over 1 to 90 days, with a CSV export.
 • Your glucose read aloud, from any app.
-• English and Spanish, light and dark, and Narrator.
+• English and Spanish, light and dark.
 
 WHAT IT CAN'T DO
-A PC that sleeps, is off, is muted or waits for your password can't alert you. Keep your phone's own alarms on.
+A PC that sleeps, is off, is muted or waits for your password can't alert you. After you sign in, Windows can take some minutes to open Sukrara. Keep your phone's own alarms on.
+
+NOT TRIED YET
+So far it has followed a phone on one PC. Nobody has tried a real very low, another source with a real account, a PC with an ARM processor, an invite's QR code with the PC's camera, or Narrator.
 
 IT ISN'T A MEDICAL DEVICE
 Values can be wrong, late or missing. Don't decide a treatment by what Sukrara shows: check it with your sensor's own app or a meter, and talk to your care team.

@@ -13,10 +13,13 @@ QUÉ MÁS HACE
 • Registra insulina, hidratos y notas.
 • Un informe de glucosa de 1 a 90 días, que se exporta a CSV.
 • Tu glucosa leída en voz alta, desde cualquier app.
-• En español e inglés, en claro y en oscuro, y con el Narrador.
+• En español e inglés, en claro y en oscuro.
 
 QUÉ NO PUEDE HACER
-Un PC suspendido, apagado, silenciado o que espera tu contraseña no puede avisarte. Deja activadas las alarmas de tu móvil.
+Un PC suspendido, apagado, silenciado o que espera tu contraseña no puede avisarte. Después de iniciar sesión, Windows puede tardar unos minutos en abrir Sukrara. Deja activadas las alarmas de tu móvil.
+
+AÚN SIN PROBAR
+Hasta ahora ha seguido a un móvil en un solo PC. Nadie ha probado una muy baja de verdad, otra fuente con una cuenta real, un PC con procesador ARM, el código QR de una invitación con la cámara del PC, ni el Narrador.
 
 NO ES UN PRODUCTO SANITARIO
 Los valores pueden ser erróneos, llegar tarde o faltar. No decidas un tratamiento por lo que muestra Sukrara: compruébalo con la app de tu sensor o con un medidor, y habla con tu equipo médico.
