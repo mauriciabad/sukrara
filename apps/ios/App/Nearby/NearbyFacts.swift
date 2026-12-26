@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import CoreBluetooth
 import Foundation
 import SukraraShare
 
@@ -75,10 +74,10 @@ nonisolated extension FollowerSnapshot {
         facts.state =
             switch nearby {
             case nil: .none
-            case .off: .off
-            case .unauthorized: .notAllowed
-            case .searching: .searching
-            case .connected: .connected
+            case .off?: .off
+            case .unauthorized?: .notAllowed
+            case .searching?: .searching
+            case .connected?: .connected
             }
         facts.found = nearbyOffer.map {
             PhoneNearby(of: $0.invite.identity, name: $0.wearerName, updatesThere: $0.update.map { $0 == .wearer })

@@ -243,8 +243,8 @@ struct BesideYouPage: View {
             Text(near: facts.isOn ? "Their phone can't find this one." : "All sharing is off, so nobody can be let in.")
         } actions: {
             Button {
-                work.run {
-                    if !facts.isOn, let no = await model.set(sharing: true) { return no as Problem? }
+                work.run { () async -> Problem? in
+                    if !facts.isOn, let no = await model.set(sharing: true) { return no }
                     return nearby.isOn ? nil : await model.set(sharingNearby: true)
                 } then: {
                     problem = $0
