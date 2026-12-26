@@ -46,8 +46,10 @@ internal fun Reader.readText(): String =
 
 internal fun File.bufferedReader(charset: Charsets): Reader = StringReader(readBytes().decodeToString())
 
-internal fun <K, V : Any> MutableMap<K, V>.merge(key: K, value: V, with: (V, V) -> V) {
-    this[key] = this[key]?.let { with(it, value) } ?: value
+internal fun <K, V : Any> MutableMap<K, V>.merge(key: K, value: V, with: (V, V) -> V): V? {
+    val new = this[key]?.let { with(it, value) } ?: value
+    this[key] = new
+    return new
 }
 
 /** CareLink's reports online: on an iPhone the Mac's Swift asks for them (`CareLinkSource`), so nobody makes one of these. */
