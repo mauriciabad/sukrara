@@ -80,9 +80,9 @@
 
     extension SourceKind {
         /// Whose readings they are, by contracts/sources.
-        fileprivate var reader: String {
+        fileprivate func reader(of history: String) -> String {
             switch self {
-            case .sensor: "libre3"
+            case .sensor: OwnSensors.reader(history)
             case .libreLinkUp: "librelinkup"
             case .dexcomShare: "dexcom-share"
             case .careLink: "carelink"
@@ -98,7 +98,7 @@
             before.compactMap { one in
                 one.until.map {
                     Earlier(
-                        history: one.id, kind: one.kind.contract, reader: one.kind.reader,
+                        history: one.id, kind: one.kind.contract, reader: one.kind.reader(of: one.id),
                         until: Int64($0.timeIntervalSince1970.rounded(.up)), site: one.site ?? "")
                 }
             }
@@ -128,7 +128,8 @@
         func reads(_ history: OpenGlucose?) {
             engine.history(
                 id: history?.key, isYours: history?.whose == .yours, kind: history?.kind.contract ?? "",
-                reader: history?.kind.reader ?? "", site: history?.kind == .nightscout ? history?.site : nil,
+                reader: history.map { $0.kind.reader(of: $0.id) } ?? "",
+                site: history?.kind == .nightscout ? history?.site : nil,
                 before: history?.earlier ?? [])
         }
 
@@ -196,7 +197,7 @@
         func reads(_ history: OpenGlucose?) {
             engine.history(
                 id: history?.key, isYours: history?.whose == .yours, kind: history?.kind.contract ?? "",
-                reader: history?.kind.reader ?? "", before: history?.earlier ?? [])
+                reader: history.map { $0.kind.reader(of: $0.id) } ?? "", before: history?.earlier ?? [])
         }
 
         func look(newest: Date?, done: @escaping @Sendable () -> Void) {

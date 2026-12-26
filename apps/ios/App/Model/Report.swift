@@ -72,7 +72,7 @@ nonisolated struct ReportFacts: Equatable, Sendable {
 
     var app: String { "Sukrara \(version)" }
 
-    private var sourceName: String? { source.kind.map(ReportWords.source) }
+    private var sourceName: String? { source.kind.map { ReportWords.source($0, source.otherSensor) } }
 
     /// The alerts, and what iOS keeps from them.
     private var alerts: String {
@@ -211,9 +211,9 @@ nonisolated enum SupportContact {
 }
 
 nonisolated enum ReportWords {
-    static func source(_ kind: SourceKind) -> String {
+    static func source(_ kind: SourceKind, _ other: OtherSensorFamily? = nil) -> String {
         switch kind {
-        case .sensor: "Libre 3"
+        case .sensor: other?.name ?? "Libre 3"
         case .libreLinkUp: "LibreLinkUp"
         case .dexcomShare: "Dexcom Share"
         case .careLink: "MiniMed CareLink"

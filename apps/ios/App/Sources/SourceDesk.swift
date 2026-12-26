@@ -94,8 +94,8 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     private var follow = FollowerSnapshot.empty
     private var followIsKnown = false
     private var kept: [KeptPerson] = []
-    /// The newest reading of this iPhone's own sensors, which the hub keeps; nil = it has none.
-    private var ownNewest: Date?
+    /// The newest reading of each of this iPhone's own sensors' histories (`OwnSensors`) that the hub keeps.
+    private var ownNewest: [String: Date] = [:]
     private var feeds: [Task<Void, Never>] = []
     /// The changes of the source, one after the other.
     private var changes: Task<Void, Never>?
@@ -356,7 +356,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         SourceFacts(
             person: choice.current?.person, kind: choice.current?.kind, pairing: choice.pairing,
             next: choice.next?.kind,
-            nextPerson: choice.next?.person)
+            nextPerson: choice.next?.person, otherSensor: sensor?.family)
     }
 
     /// Reads `kind` from now on; with another source in use, as soon as `kind` gives glucose.
@@ -403,7 +403,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         }
         // one service reads one person at a time: its other one can't go on meanwhile. Nor can a sensor that was chosen and
         // never scanned, while someone is asked
-        let isUnused = choice.current?.kind == .sensor && choice.pairing != .paired && ownNewest == nil
+        let isUnused = choice.current?.kind == .sensor && choice.pairing != .paired && ownNewest.isEmpty
         let replaces =
             choice.current == nil || (choice.current?.kind == read.kind && read.kind != .nightscout)
             || (isUnused && read.kind == .sukrara)
@@ -476,7 +476,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         }
     }
 
-    private static let ownSensor = "sensor-own"
+    private var ownSensor: String { OwnSensors.history(sensor?.family) }
 
     func stored(of history: String) async -> (any ReadingsStoring)? {
         guard let current, self.history(current.read) == history else { return nil }
@@ -486,7 +486,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// The history a source reads, known before it says so; nil = it says so itself.
     private func history(_ read: SourceChoice.Read) -> String? {
         switch read.kind {
-        case .sensor: choice.pairing == .paired ? Self.ownSensor : nil
+        case .sensor: choice.pairing == .paired ? ownSensor : nil
         case .libreLinkUp: KeptHistory.id(.libreLinkUp, read.of)
         case .dexcomShare: KeptHistory.id(.dexcomShare, read.of)
         case .nightscout: KeptHistory.id(.nightscout, read.of)
@@ -646,6 +646,19 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         return .success(())
     }
 
+    func pair(_ family: OtherSensorFamily) async -> Answer {
+        guard let sensor else { return .failure(.noLogic) }
+        let answer = await sensor.pair(family)
+        if case .success = answer {
+            paired(.paired)
+            // paired before, with another one: only which is new
+            tellSource()
+        }
+        return answer
+    }
+
+    func isYours(_ yes: Bool) { sensor?.isYours(yes) }
+
     func resend(from minute: Int) { if current?.read.kind == .sensor { sensor?.resend(from: minute) } }
 
     /// Once `paired` it stays so: a later scan only answers.
@@ -659,7 +672,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         // read again: no longer among what is only kept
         listKept()
         for running in [current, next] {
-            if let running, running.read.kind == .sensor { hear(.history(Self.ownSensor), from: running) }
+            if let running, running.read.kind == .sensor { hear(.history(ownSensor), from: running) }
         }
     }
 
@@ -1219,15 +1232,17 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
                     since: Date(timeIntervalSince1970: TimeInterval(info.keptAt)))
             }
         }
-        if let ownNewest, !used.contains(Self.ownSensor) {
-            kept.insert(KeptPerson(id: Self.ownSensor, kind: .sensor, name: nil, since: ownNewest), at: 0)
+        for id in OwnSensors.histories.reversed() where !used.contains(id) {
+            guard let newest = ownNewest[id] else { continue }
+            kept.insert(KeptPerson(id: id, kind: .sensor, name: nil, since: newest), at: 0)
         }
         tellAccounts()
         guard asks else { return }
         Task {
-            let newest = await newest(Self.ownSensor)
-            guard newest != ownNewest else { return }
-            ownNewest = newest
+            var now: [String: Date] = [:]
+            for id in OwnSensors.histories { now[id] = await newest(id) }
+            guard now != ownNewest else { return }
+            ownNewest = now
             listKept(asks: false)
         }
     }
@@ -1242,7 +1257,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         await careLink.deleted(kept.id)
         await juggluco.source.deleted(kept.id)
         tell?(.forgotten(kept.id))
-        if kept.id == Self.ownSensor { ownNewest = nil }
+        ownNewest[kept.id] = nil
         // the hub is only now told: what it said would be from before
         listKept(asks: false)
     }

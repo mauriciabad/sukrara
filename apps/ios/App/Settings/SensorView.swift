@@ -12,6 +12,7 @@ struct SensorView: View {
 
     private var isRead: Bool { model.source.kind == .sensor }
     private var isPaired: Bool { isRead && model.source.pairing == .paired }
+    private var other: OtherSensorFamily? { isPaired ? model.source.otherSensor : nil }
 
     /// Another phone or app scanned it since, or most likely did: a scan here takes it back.
     private var isTaken: Bool { isPaired && [.sensorTaken, .sensorElsewhere].contains(model.why.state) }
@@ -39,17 +40,37 @@ struct SensorView: View {
                         Text(verbatim: Words.noReadings(model.why.state, model.followed)).foregroundStyle(.secondary)
                         if link.isLate { NavigationLink("What to Do", value: HomeRoute.sensor(.noAnswer)) }
                     }
-                    Button(isTaken ? "Scan Again" : isPaired ? "Scan New Sensor" : "Scan Your Sensor") {
-                        scans = .sensor
+                    if let other {
+                        if case .otherSensor(let sensor) = model.why.state {
+                            Text(verbatim: Words.title(sensor))
+                            Text(verbatim: Words.line(sensor)).foregroundStyle(.secondary)
+                            if case .isItYours = sensor.state {
+                                Button(.sensors("Yes, Use It")) { model.isYours(true) }
+                            }
+                        }
+                        if other.isReadAlong {
+                            // the one that app is connected to now may be an old one, or somebody else's who used this iPhone
+                            Button(.sensors("Look for Another \(other.name)")) { model.isYours(false) }
+                        }
+                        Button(.sensors("Set Up New Sensor")) { scans = .otherSensor(other) }
+                        Button(.sensors("Scan a Libre 3 Instead")) { scans = .sensor }
+                    } else {
+                        Button(isTaken ? "Scan Again" : isPaired ? "Scan New Sensor" : "Scan Your Sensor") {
+                            scans = .sensor
+                        }
+                        .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
+                        Button(.sensors("Another Sensor")) { scans = .otherSensor(nil) }
+                            .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
                     }
-                    .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
                 }
                 Section {
                     NavigationLink("Sensor End") { SensorEndView() }
                 } footer: {
                     Text("Reminders before the end, and “Sensor ended” when its readings stop.")
                 }
-                if isPaired {
+                if let other {
+                    ForgetOtherSensorSection(family: other, problem: $problem)
+                } else if isPaired {
                     BackToOtherPhoneSection(problem: $problem)
                 }
                 Section { NavigationLink("Sensor Log") { SensorLogPage() } }

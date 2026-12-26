@@ -34,6 +34,14 @@ nonisolated enum SensorStep: Hashable, Sendable {
     case stopLibreApp
     /// The sensor was scanned, and no first reading comes.
     case noAnswer
+    /// Which one, of another brand.
+    case others
+    case setUp(OtherSensorFamily)
+
+    /// The way to the next sensor: of the kind this one is.
+    static func next(after source: SourceFacts) -> SensorStep {
+        source.otherSensor.map { .setUp($0) } ?? .scan(atOnce: true)
+    }
 }
 
 /// What a step of the pairing led to.

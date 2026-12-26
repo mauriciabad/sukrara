@@ -1072,6 +1072,8 @@ final class LiveLogic: Logic {
     }
     func stopFollowing() async -> Answer { await told(desk.stopFollowing()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { await told(desk.scanSensor()) }
+    func pair(_ family: OtherSensorFamily) async -> Answer { await told(desk.pair(family)) }
+    func isYours(_ yes: Bool) { desk.isYours(yes) }
     func signInToLibreView(email: String, password: String) async -> Answer {
         await told(desk.signInToLibreView(email: email, password: password))
     }

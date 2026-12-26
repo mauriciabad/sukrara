@@ -257,6 +257,25 @@
             return .success(.paired)
         }
 
+        /// `-otherSensor waitsForApp`: how the sensor of another brand stands; without it, it reads.
+        func pair(_ family: OtherSensorFamily) async -> Answer {
+            let states: [String: OtherSensor.State] = [
+                "searching": .searching, "notFound": .notFound, "found": .found, "enterPin": .enterPin,
+                "waitsForApp": .waitsForApp, "noSession": .noSession,
+                "isItYours": .isItYours(.now.addingTimeInterval(-9 * 86_400)), "calibration": .calibration,
+                "error": .sensorError, "wrongPin": .wrongPin,
+            ]
+            facts.source = SourceFacts(person: .yours, kind: .sensor, pairing: .paired, otherSensor: family)
+            // settings-ok: said at the start, never kept
+            if let state = UserDefaults.standard.string(forKey: "otherSensor").flatMap({ states[$0] }) {
+                facts.why = WhyFacts(
+                    state: .otherSensor(OtherSensor(state: state, family: family)), since: facts.readings.last?.t,
+                    isFirst: state.isOnItsWay)
+            }
+            tellAll()
+            return .success(())
+        }
+
         /// Any address with an @: nothing is sent, so a real password has no place here.
         func signInToLibreView(email: String, password: String) async -> Answer {
             await wait()

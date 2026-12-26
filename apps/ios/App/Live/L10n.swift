@@ -16,7 +16,7 @@ nonisolated enum L10n {
     /// The packages' own (Texts/): a linked file of the Mac's says no table, so its words may stand in any.
     static let tables = [
         "CareLink", "Pump", "Look", "Widgets", "Siri", "Sending", "Health", "Pens", "Nearby", "Sharing", "History",
-        "Settings", "Running",
+        "Settings", "Running", "Sensors",
     ]
     private static func table(of key: String) -> String? {
         let isIn = { Bundle.main.localizedString(forKey: key, value: "\u{0}", table: $0) != "\u{0}" }

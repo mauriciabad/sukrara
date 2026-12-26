@@ -342,6 +342,7 @@
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
   "sensor_rate_ok": {
+    "apps/ios/App/Sources/OtherSensorSource.swift": "stores the rate a sensor of another brand sent, as Libre3Reader does; nothing shows it",
     "apps/ios/App/Sending/KotlinUploads.swift": "handed to Android's uploaders with the reading, for Tidepool's trendRate (the sensor's own, TidepoolData.kt); the arrow is the trend's",
     "apps/ios/App/Sharing/KotlinSharing.swift": "the wire: what goes to followers is the sensor's own rate (PROTOCOL-v2; Android's Publishing.kt sends it)",
     "apps/windows/src/Sukrara.Core/Model/Reading.cs": "the model: the stored field (Reading.swift's twin)",

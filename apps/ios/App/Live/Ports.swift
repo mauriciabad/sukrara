@@ -128,6 +128,20 @@ protocol SensorSource: LiveSource {
     /// Has it send its 5-minute values again from that minute of its life on, once nothing else is asked of it (`SourceNews.resent`).
     /// Nothing happens without a connection: it is asked for again.
     func resend(from minute: Int)
+
+    /// It is of another brand (`OwnSensor`).
+    var family: OtherSensorFamily? { get }
+    /// Reads one of another brand from here on, instead of the one before.
+    func pair(_ family: OtherSensorFamily) async -> Answer
+    /// The person's answer to `OtherSensor.State.isItYours`.
+    func isYours(_ yes: Bool)
+}
+
+extension SensorSource {
+    // a Libre 3's own
+    var family: OtherSensorFamily? { nil }
+    func pair(_ family: OtherSensorFamily) async -> Answer { .failure(.noLogic) }
+    func isYours(_ yes: Bool) {}
 }
 
 /// What shows outside the app: the Live Activity, the widgets, the badge. Alerts ring through the Mac's `AlertNotifying`,

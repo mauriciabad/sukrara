@@ -19,7 +19,7 @@ struct WhereFromPage: View {
                 Button(action: readSensor) {
                     HStack {
                         ChoiceLabel(
-                            title: "Sukrara reads your sensor", line: "FreeStyle Libre 3 and 3 Plus, every minute"
+                            title: "Sukrara reads your sensor", line: "FreeStyle Libre 3 and 3 Plus, or a Dexcom G7"
                         ) {
                             IconTile(mark: .own("dia-sensor"), colour: .tileNavy)
                         }
@@ -60,11 +60,13 @@ struct SensorStepPage: View {
 
     var body: some View {
         switch step {
-        case .scan(let atOnce): ScanSensorPage(atOnce: atOnce, found: found)
+        case .scan(let atOnce): ScanSensorPage(atOnce: atOnce, found: found) { answer(.next(.others)) }
         case .libreAppHasIt: LibreAccountPage(isNew: false, answer: answer)
         case .accountForNew: LibreAccountPage(isNew: true, answer: answer)
         case .stopLibreApp: StopLibreAppPage(found: found)
         case .noAnswer: NoAnswerPage(found: found) { answer(.left) }
+        case .others: OtherSensorsPage { answer(.next(.setUp($0))) }
+        case .setUp(let family): SetUpOtherSensorPage(family: family) { answer(.paired) }
         }
     }
 
@@ -81,6 +83,8 @@ struct SensorStepPage: View {
 private struct ScanSensorPage: View {
     let atOnce: Bool
     let found: (ScanOutcome) -> Void
+    /// It isn't a Libre 3.
+    let another: () -> Void
     @Environment(AppModel.self) private var model
     @State private var work = PageWork()
     @State private var hasOpened = false
@@ -103,6 +107,7 @@ private struct ScanSensorPage: View {
             KeepOpenNote()
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
+            Button(action: another) { Text(.sensors("Another Sensor")) }.quietButton()
             SensorLogButton()
         }
         .task {

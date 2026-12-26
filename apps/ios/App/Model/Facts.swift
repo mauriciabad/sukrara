@@ -46,6 +46,8 @@ nonisolated struct WhyFacts: Equatable, Sendable {
         case bluetoothRefused
         case warmUp
         case sensorEnded
+        /// A sensor of another brand says why it gives nothing, or is still looked for (`OtherSensor`).
+        case otherSensor(OtherSensor)
         /// Following: their phone isn't heard.
         case wearerQuiet
         /// Following: their phone is there and says why what it reads gives nothing (`StatusWords`).
@@ -76,7 +78,13 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     var isRefused = false
 
     /// iOS finds a sensor it never met surest while Sukrara is on the screen (`BluetoothRadio.search`).
-    var needsOpenApp: Bool { if case .connecting(let link) = state { !link.isConnected } else { false } }
+    var needsOpenApp: Bool {
+        switch state {
+        case .connecting(let link): !link.isConnected
+        case .otherSensor(let sensor): sensor.state == .searching
+        default: false
+        }
+    }
 
     /// A sensor calls once a minute: listened for so long, one that is near and free has answered.
     static let answers: TimeInterval = 150
@@ -264,6 +272,11 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
     /// Chosen, and not giving glucose yet: `kind` goes on, with its alerts, until it does.
     var next: SourceKind?
     var nextPerson: Whose?
+    /// The sensor of this iPhone's own is of another brand (`OwnSensor`); nil = a Libre 3, or none yet.
+    var otherSensor: OtherSensorFamily?
+
+    /// The family of the sensor this iPhone reads itself, by Android's `SensorProfile.id`.
+    var family: String { otherSensor?.rawValue ?? "libre3" }
 
     /// This phone reads the sensor itself, so it needs Bluetooth and scans.
     var readsSensor: Bool { person == .yours && kind == .sensor }

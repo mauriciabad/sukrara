@@ -36,7 +36,7 @@ final class Live {
             exit(0)
         }
         if let line = locked.unlocked() { Libre3Source.log.add(line) }
-        let desk = SourceDesk(places: places, sensor: Libre3Source())
+        let desk = SourceDesk(places: places, sensor: Self.ownSensor(places))
         if places.isMadeUp {
             // made-up glucose never leaves the app: no widget, no Live Activity, no alert, and followers only over the made-up
             // relay of this computer
@@ -64,6 +64,21 @@ final class Live {
                 if UIApplication.shared.applicationState == .background { await logic.wentAway() }
                 return came
             }, log: Libre3Source.log.add)
+    }
+
+    /// The Libre 3, and beside it Android's drivers for other brands.
+    private static func ownSensor(_ places: SourcePlaces) -> OwnSensor {
+        #if canImport(SukraraKotlin)
+            let isThere = OwnSensor.kept(in: places.paths.appSupport) != nil
+            let log = Libre3Source.log
+            let other: (any OtherSensorReading)? = OtherSensorSource(
+                secrets: KeychainStore(service: "\(SukraraIDs.keychainService).other-sensor"), isThere: isThere,
+                log: { line in Task { @MainActor in log.add(line) } },
+                hold: { ThisApp.time.take($0, anew: $0 == "reading") })
+        #else
+            let other: (any OtherSensorReading)? = nil
+        #endif
+        return OwnSensor(libre: Libre3Source(), other: other, folder: places.paths.appSupport)
     }
 
     /// The hub whose alerts ring on this iPhone.

@@ -34,7 +34,7 @@ enum AllPlaces {
     private static let all: [any Places.Type] = [
         CareLinkPlaces.self, PumpPlaces.self, LookPlaces.self, WidgetsPlaces.self, SiriPlaces.self, SendingPlaces.self,
         HealthPlaces.self, PensPlaces.self, NearbyPlaces.self, SharingPlaces.self, HistoryPlaces.self,
-        SettingsPlaces.self, RunningPlaces.self,
+        SettingsPlaces.self, RunningPlaces.self, SensorsPlaces.self,
     ]
 
     private static let turns = Turns()
@@ -51,7 +51,7 @@ enum AllPlaces {
     /// A dose that isn't in the log and the alert levels before what was never chosen, an upload under them.
     static func home(_ model: AppModel, now: Date) -> [HomeCard] {
         let cards = ask("home", all) { $0.home(model, now: now) }
-        let (first, last) = (["penQuestion", "levels"], ["upload"])
+        let (first, last) = (["penQuestion", "levels"], ["notTried", "upload"])
         return first.flatMap { id in cards.filter { $0.id == id } }
             + cards.filter { !(first + last).contains($0.id) } + cards.filter { last.contains($0.id) }
     }

@@ -1,0 +1,1179 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@: untested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: untested"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin probar"
+          }
+        }
+      }
+    },
+    "Another Sensor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro sensor"
+          }
+        }
+      }
+    },
+    "Another app or phone may still have it: it sends to one at a time. End it there and stay near it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app or phone may still have it: it sends to one at a time. End it there and stay near it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quizá lo tenga todavía otra app u otro móvil: solo envía a uno a la vez. Quítalo allí y quédate cerca."
+          }
+        }
+      }
+    },
+    "Beside the Dexcom app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beside the Dexcom app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto a la app de Dexcom"
+          }
+        }
+      }
+    },
+    "Both apps ring from then on: decide which one shall" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both apps ring from then on: decide which one shall"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde entonces suenan las dos apps: decide cuál quieres que suene"
+          }
+        }
+      }
+    },
+    "Does the Dexcom app on this iPhone show readings? Sukrara only finds a sensor that app is connected to." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Does the Dexcom app on this iPhone show readings? Sukrara only finds a sensor that app is connected to."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿La app de Dexcom de este iPhone muestra lecturas? Sukrara solo encuentra el sensor al que esa app está conectada."
+          }
+        }
+      }
+    },
+    "First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes"
+          }
+        }
+      }
+    },
+    "First read what is untested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First read what is untested"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee antes qué está sin probar"
+          }
+        }
+      }
+    },
+    "Forget this sensor?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget this sensor?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidar este sensor?"
+          }
+        }
+      }
+    },
+    "Found your %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found your %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu %@ ha aparecido"
+          }
+        }
+      }
+    },
+    "Have the cap at hand: iOS will ask for the six digits printed on it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Have the cap at hand: iOS will ask for the six digits printed on it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten a mano la tapa: iOS pedirá las seis cifras impresas en ella"
+          }
+        }
+      }
+    },
+    "If it stays so, the maker's support can help. Use a meter until then." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If it stays so, the maker's support can help. Use a meter until then."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si sigue así, el servicio del fabricante puede ayudarte. Hasta entonces, usa un glucómetro."
+          }
+        }
+      }
+    },
+    "Instead of the SmartGuide app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instead of the SmartGuide app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En lugar de la app SmartGuide"
+          }
+        }
+      }
+    },
+    "Is this your sensor?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is this your sensor?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es este tu sensor?"
+          }
+        }
+      }
+    },
+    "It calls every five minutes, and Sukrara takes it once the Dexcom app is connected to it. Keep Sukrara open until then." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It calls every five minutes, and Sukrara takes it once the Dexcom app is connected to it. Keep Sukrara open until then."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llama cada cinco minutos, y Sukrara lo toma cuando la app de Dexcom se conecta a él. Mantén Sukrara abierta hasta entonces."
+          }
+        }
+      }
+    },
+    "It was stopped, or never started." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was stopped, or never started."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha detenido, o no se ha iniciado nunca."
+          }
+        }
+      }
+    },
+    "Its glucose comes through Dexcom Share (not the ONE's), or a Nightscout site" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its glucose comes through Dexcom Share (not the ONE's), or a Nightscout site"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su glucosa llega por Dexcom Share (la del ONE no) o por un sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Its glucose comes through a Nightscout site" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its glucose comes through a Nightscout site"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su glucosa llega por un sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Keep Sukrara open and the iPhone near the sensor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Sukrara open and the iPhone near the sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Sukrara abierta y el iPhone cerca del sensor"
+          }
+        }
+      }
+    },
+    "Keep Sukrara open and the iPhone near the sensor until it is found." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Sukrara open and the iPhone near the sensor until it is found."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Sukrara abierta y el iPhone cerca del sensor hasta que aparezca."
+          }
+        }
+      }
+    },
+    "Leave that app installed and running: without it the sensor says nothing to Sukrara" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave that app installed and running: without it the sensor says nothing to Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja esa app instalada y abierta: sin ella, el sensor no le dice nada a Sukrara"
+          }
+        }
+      }
+    },
+    "Look for Another %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look for Another %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar otro %@"
+          }
+        }
+      }
+    },
+    "Looking for your %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for your %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando tu %@"
+          }
+        }
+      }
+    },
+    "No readings until you start a new sensor in the Dexcom app and set it up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No readings until you start a new sensor in the Dexcom app and set it up here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No habrá lecturas hasta que inicies un sensor nuevo en la app de Dexcom y lo configures aquí."
+          }
+        }
+      }
+    },
+    "No, Look On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, Look On"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, seguir buscando"
+          }
+        }
+      }
+    },
+    "Nobody has read a real %@ with Sukrara yet. It may not connect, and readings may be missing or wrong. Keep its own app or a meter at hand, and check every value before you act on it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody has read a real %@ with Sukrara yet. It may not connect, and readings may be missing or wrong. Keep its own app or a meter at hand, and check every value before you act on it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie ha leído todavía un %@ real con Sukrara. Puede que no conecte y que las lecturas falten o sean erróneas. Ten a mano su propia app o un glucómetro y comprueba cada valor antes de actuar."
+          }
+        }
+      }
+    },
+    "Not Read by This iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Read by This iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no los lee"
+          }
+        }
+      }
+    },
+    "Readings come back by themselves. Use a meter until then." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings come back by themselves. Use a meter until then."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas vuelven por sí solas. Hasta entonces, usa un glucómetro."
+          }
+        }
+      }
+    },
+    "Remove the sensor in the SmartGuide app, or delete that app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the sensor in the SmartGuide app, or delete that app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quita el sensor en la app SmartGuide, o elimina esa app"
+          }
+        }
+      }
+    },
+    "Scan a Libre 3 Instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a Libre 3 Instead"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear un Libre 3 en su lugar"
+          }
+        }
+      }
+    },
+    "Set It Up Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set It Up Again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurarlo de nuevo"
+          }
+        }
+      }
+    },
+    "Set Up New Sensor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Up New Sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar sensor nuevo"
+          }
+        }
+      }
+    },
+    "Set it up again. Its readings until now stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set it up again. Its readings until now stay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configúralo de nuevo. Sus lecturas hasta ahora se quedan."
+          }
+        }
+      }
+    },
+    "Set up %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura tu %@"
+          }
+        }
+      }
+    },
+    "Start it in the Dexcom app. Readings then come here by themselves." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start it in the Dexcom app. Readings then come here by themselves."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inícialo en la app de Dexcom. Después las lecturas llegan aquí por sí solas."
+          }
+        }
+      }
+    },
+    "Start the sensor in the Dexcom app on this iPhone, as always" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start the sensor in the Dexcom app on this iPhone, as always"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia el sensor en la app de Dexcom de este iPhone, como siempre"
+          }
+        }
+      }
+    },
+    "Tell Us" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell Us"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuéntanos"
+          }
+        }
+      }
+    },
+    "The Dexcom app goes on with it as before." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Dexcom app goes on with it as before."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de Dexcom sigue con él como antes."
+          }
+        }
+      }
+    },
+    "The Dexcom app is connected to a sensor that started %@. Do you wear that one? Until you say so, nothing of it is shown and nothing rings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Dexcom app is connected to a sensor that started %@. Do you wear that one? Until you say so, nothing of it is shown and nothing rings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de Dexcom está conectada a un sensor iniciado el %@. ¿Es el que llevas? Hasta que lo digas, no se muestra nada de él ni suena nada."
+          }
+        }
+      }
+    },
+    "The Dexcom app opens the sensor, and Sukrara listens beside it. It sends the sensor nothing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Dexcom app opens the sensor, and Sukrara listens beside it. It sends the sensor nothing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de Dexcom abre el sensor y Sukrara escucha a su lado. No le envía nada al sensor."
+          }
+        }
+      }
+    },
+    "The PIN didn't match, or the question was closed. Set the sensor up again and type the six digits of its cap." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The PIN didn't match, or the question was closed. Set the sensor up again and type the six digits of its cap."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El PIN no coincidía, o se cerró la pregunta. Configura el sensor de nuevo y escribe las seis cifras de su tapa."
+          }
+        }
+      }
+    },
+    "The first reading comes with its next call, within five minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first reading comes with its next call, within five minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera lectura llega con su próxima llamada, en cinco minutos como mucho."
+          }
+        }
+      }
+    },
+    "The first reading comes within five minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first reading comes within five minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera lectura llega en cinco minutos como mucho."
+          }
+        }
+      }
+    },
+    "The pairing wasn't finished" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pairing wasn't finished"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El emparejamiento no ha terminado"
+          }
+        }
+      }
+    },
+    "The sensor asks for a calibration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor asks for a calibration"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor pide una calibración"
+          }
+        }
+      }
+    },
+    "The sensor calls, but the Dexcom app doesn't answer it. Open the Dexcom app on this iPhone: without it the sensor says nothing to Sukrara." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor calls, but the Dexcom app doesn't answer it. Open the Dexcom app on this iPhone: without it the sensor says nothing to Sukrara."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor llama, pero la app de Dexcom no le responde. Abre la app de Dexcom en este iPhone: sin ella, el sensor no le dice nada a Sukrara."
+          }
+        }
+      }
+    },
+    "The sensor has no value now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor has no value now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor no tiene ningún valor ahora"
+          }
+        }
+      }
+    },
+    "The sensor isn't started" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor isn't started"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor no está iniciado"
+          }
+        }
+      }
+    },
+    "The sensor reports an error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor reports an error"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor da un error"
+          }
+        }
+      }
+    },
+    "The sensor sends to one phone or app at a time: from here on to Sukrara." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor sends to one phone or app at a time: from here on to Sukrara."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor solo envía a un móvil o una app a la vez: a partir de ahora, a Sukrara."
+          }
+        }
+      }
+    },
+    "The sensor this iPhone reads now is let go. Its readings stay, and Sukrara can scan or set it up again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor this iPhone reads now is let go. Its readings stay, and Sukrara can scan or set it up again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone deja el sensor que lee ahora. Sus lecturas se quedan, y Sukrara puede volver a escanearlo o configurarlo."
+          }
+        }
+      }
+    },
+    "The sensor turned Sukrara away" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor turned Sukrara away"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor ha rechazado a Sukrara"
+          }
+        }
+      }
+    },
+    "This build of Sukrara can't read it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build of Sukrara can't read it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de Sukrara no puede leerlo"
+          }
+        }
+      }
+    },
+    "This iPhone gets no readings and rings no alerts until you set up a sensor or choose another source. The readings stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone gets no readings and rings no alerts until you set up a sensor or choose another source. The readings stay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no recibe lecturas ni suena ninguna alerta hasta que configures un sensor o elijas otra fuente. Las lecturas se quedan."
+          }
+        }
+      }
+    },
+    "To read it with another phone, remove it in the iPhone's Settings › Bluetooth too." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To read it with another phone, remove it in the iPhone's Settings › Bluetooth too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para leerlo con otro móvil, quítalo también en Ajustes › Bluetooth del iPhone."
+          }
+        }
+      }
+    },
+    "Type the PIN of the sensor's cap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the PIN of the sensor's cap"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el PIN de la tapa del sensor"
+          }
+        }
+      }
+    },
+    "Untested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untested"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin probar"
+          }
+        }
+      }
+    },
+    "Untested: nobody has read one of these with Sukrara yet. It reads them by what is published about them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untested: nobody has read one of these with Sukrara yet. It reads them by what is published about them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin probar: nadie ha leído todavía uno de estos con Sukrara. Los lee según lo que hay publicado sobre ellos."
+          }
+        }
+      }
+    },
+    "Until it gets one in the Dexcom app, it sends no readings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until it gets one in the Dexcom app, it sends no readings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que la hagas en la app de Dexcom, no envía lecturas."
+          }
+        }
+      }
+    },
+    "Until it gets one, it sends no readings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until it gets one, it sends no readings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que la hagas, no envía lecturas."
+          }
+        }
+      }
+    },
+    "Use It Anyway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use It Anyway"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarlo igualmente"
+          }
+        }
+      }
+    },
+    "Use It Anyway (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use It Anyway (%lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarlo igualmente (%lld)"
+          }
+        }
+      }
+    },
+    "Waiting for the Dexcom app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the Dexcom app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando a la app de Dexcom"
+          }
+        }
+      }
+    },
+    "Which sensor?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which sensor?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué sensor?"
+          }
+        }
+      }
+    },
+    "Yes, Use It" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, Use It"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí, usarlo"
+          }
+        }
+      }
+    },
+    "You are the first. Check its values against its own app or a meter, and tell us how it goes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the first. Check its values against its own app or a meter, and tell us how it goes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eres la primera persona. Compara sus valores con su propia app o un glucómetro y cuéntanos cómo va."
+          }
+        }
+      }
+    },
+    "Your %@ isn't found yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@ isn't found yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no aparece tu %@"
+          }
+        }
+      }
+    },
+    "Your sensor has to be set up again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sensor has to be set up again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay que volver a configurar tu sensor"
+          }
+        }
+      }
+    },
+    "iOS asks for it by itself, as a pairing request. The six digits are printed on the cap the sensor came in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS asks for it by itself, as a pairing request. The six digits are printed on the cap the sensor came in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS lo pide por sí mismo, como solicitud de emparejamiento. Las seis cifras están impresas en la tapa en la que venía el sensor."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

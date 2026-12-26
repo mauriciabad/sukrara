@@ -668,6 +668,7 @@ nonisolated enum Words {
         case .bluetoothOff: String(localized: "Bluetooth is off")
         case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
         case .sensorEnded: String(localized: "The sensor has ended")
+        case .otherSensor(let sensor): title(sensor)
         case .wearerQuiet: String(localized: "No readings from \(person(who))")
         case .offline: String(localized: "No internet")
         case .maintenance: String(localized: "LibreView maintenance")

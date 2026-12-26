@@ -34,6 +34,9 @@ protocol Desk: AnyObject {
     func scanSensor() async -> Result<ScanOutcome, Refusal>
     func signInToLibreView(email: String, password: String) async -> Answer
     func forgetSensor() async -> Answer
+    /// `SensorSource.pair` and `isYours`.
+    func pair(_ family: OtherSensorFamily) async -> Answer
+    func isYours(_ yes: Bool)
     /// `SensorSource.resend`, if a sensor of this iPhone's own is in use.
     func resend(from minute: Int)
 
@@ -62,6 +65,11 @@ extension Desk {
         get { nil }
         set {}
     }
+}
+
+extension Desk {
+    func pair(_ family: OtherSensorFamily) async -> Answer { .failure(.noLogic) }
+    func isYours(_ yes: Bool) {}
 }
 
 extension Desk {

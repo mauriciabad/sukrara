@@ -239,7 +239,7 @@ private struct GlucosePage: View {
         Set(blocks.compactMap { if case .alert(let kind, _, _, _) = $0 { kind } else { nil } })
     }
 
-    private func scan() { path.append(HomeRoute.sensor(.scan(atOnce: true))) }
+    private func scan() { path.append(HomeRoute.sensor(.next(after: model.source))) }
 
     private func answer(_ pill: CardPill) -> (() -> Void)? {
         switch pill {

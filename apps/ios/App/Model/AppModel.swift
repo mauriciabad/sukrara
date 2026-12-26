@@ -459,6 +459,8 @@ final class AppModel {
         problem(.signIn, await logic.signInToLibreView(email: email, password: password))
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
+    func pair(_ family: OtherSensorFamily) async -> Problem? { problem(.choose, await logic.pair(family)) }
+    func isYours(_ yes: Bool) { logic.isYours(yes) }
 
     // MARK: Your glucose and treatments, for your clinic
 

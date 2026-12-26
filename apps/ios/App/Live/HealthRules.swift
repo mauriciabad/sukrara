@@ -181,7 +181,7 @@ nonisolated enum HealthRules {
                     m,
                     HealthRecord(
                         id: glucoseID(m), kind: .glucose, at: one.t, amount: Double(one.mgdl), version: version,
-                        isOwnSensors: own.kind == .sensor)
+                        isOwnSensors: own.kind == .sensor && own.history == OwnSensors.libre3)
                 ))
         }
         return (due.reversed().map(\.record), gone)

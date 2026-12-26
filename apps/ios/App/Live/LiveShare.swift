@@ -83,7 +83,7 @@ final class LiveShare: Sharing {
     private(set) var history: String?
     private var kind = ""
     /// Who reads them, by its name in contracts/sources: the followers' devices say which sensor it is.
-    private var reader: String { kind == SourceKind.sensor.contract ? "libre3" : kind }
+    private var reader: String { kind == SourceKind.sensor.contract ? OwnSensors.reader(history) : kind }
 
     init(
         engine make: Engine, log: any SharedLog, secrets: any SecretStoring,
@@ -537,6 +537,8 @@ extension WhyFacts.State {
         case .bluetoothOff, .bluetoothRefused: "bluetoothOff"
         case .warmUp: "warmingUp"
         case .sensorEnded: "ended"
+        case .otherSensor(let sensor):
+            sensor.state.isOnItsWay ? "connecting" : sensor.state.needsSetUp ? "scanNeeded" : "noReadings"
         case .offline: "offline"
         case .maintenance: "maintenance"
         case .account(let trouble):

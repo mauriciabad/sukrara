@@ -54,7 +54,8 @@ nonisolated extension LibreViewFacts {
         if readsSensor || beside != nil { return nil }
         if source.person == .theirs { return .theirs }
         return switch source.kind {
-        case .sensor: .noSensor
+        // LibreView takes a Libre 3's readings alone, by its serial
+        case .sensor: source.otherSensor == nil ? .noSensor : .otherSource
         case .libreLinkUp: .libreApp
         case .sukrara, .dexcomShare, .careLink, .nightscout, .lanJuggluco, nil: .otherSource
         }

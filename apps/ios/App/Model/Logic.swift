@@ -103,6 +103,10 @@ protocol Logic: AnyObject {
     func signInToLibreView(email: String, password: String) async -> Answer
     /// Lets go of the sensor and forgets its keys: afterwards none is paired, and its readings stay.
     func forgetSensor() async -> Answer
+    /// Reads a sensor of another brand from here on, instead of the one before: it is looked for, and home says how it stands.
+    func pair(_ family: OtherSensorFamily) async -> Answer
+    /// Whether the one that was found (`OtherSensor.State.isItYours`) is worn by this person.
+    func isYours(_ yes: Bool)
 
     /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
     var accounts: any Accounts { get }
@@ -153,4 +157,10 @@ extension Phone {
     func askForBluetooth() async {}
     func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {}
     func stopTryingAlert() {}
+}
+
+extension Logic {
+    // nobody is there to ask
+    func pair(_ family: OtherSensorFamily) async -> Answer { .failure(.noLogic) }
+    func isYours(_ yes: Bool) {}
 }

@@ -79,6 +79,7 @@ nonisolated struct Arrives: Equatable, Sendable {
         case .live: hasReadings ? .works : .waiting
         case .connecting, .warmUp, .noLogic: .waiting
         case .sensorQuiet, .sensorSilent, .wearerQuiet: hasReadings ? .broken : .waiting
+        case .otherSensor(let sensor): sensor.state.isOnItsWay ? .waiting : .broken
         case .sensorElsewhere, .sensorTaken, .bluetoothOff, .bluetoothRefused, .sensorEnded,
             .theirSource, .offline,
             .maintenance, .account, .otherVersion:

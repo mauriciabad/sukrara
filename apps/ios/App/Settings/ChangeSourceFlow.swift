@@ -6,10 +6,12 @@ import SwiftUI
 /// Another source, from Settings: the first start's own pages in a sheet. The source in use goes on behind it, and closing
 /// the sheet half-way changes nothing.
 struct ChangeSourceFlow: View {
-    enum Start: String, Identifiable {
+    enum Start: Hashable, Identifiable {
         case whose
         /// This iPhone's sensor is chosen and not paired yet.
         case sensor
+        /// One of another brand; nil = which one is asked.
+        case otherSensor(OtherSensorFamily?)
         /// A link was opened.
         case invite
 
@@ -25,7 +27,12 @@ struct ChangeSourceFlow: View {
 
     init(start: Start, path: [StartStep] = []) {
         self.start = start
-        self.path = start == .sensor ? [.sensor(.scan(atOnce: true))] : path
+        self.path =
+            switch start {
+            case .sensor: [.sensor(.scan(atOnce: true))]
+            case .otherSensor(let family): [.sensor(family.map { .setUp($0) } ?? .others)]
+            default: path
+            }
     }
 
     var body: some View {

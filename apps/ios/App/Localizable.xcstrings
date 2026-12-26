@@ -1814,12 +1814,12 @@
         }
       }
     },
-    "FreeStyle Libre 3 and 3 Plus, every minute" : {
+    "FreeStyle Libre 3 and 3 Plus, or a Dexcom G7" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FreeStyle Libre 3 y 3 Plus, cada minuto"
+            "value" : "FreeStyle Libre 3 y 3 Plus, o un Dexcom G7"
           }
         }
       }

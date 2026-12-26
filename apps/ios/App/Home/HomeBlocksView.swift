@@ -370,7 +370,9 @@ private struct NoReadingsBlock: View {
         ) {
             EmptyView()
         } buttons: {
-            if canScan || needsSource || needsHelp || state == .bluetoothRefused || canMute || mayBeElsewhere {
+            if canScan || asksOther || needsSource || needsHelp || state == .bluetoothRefused || canMute
+                || mayBeElsewhere
+            {
                 ButtonPair {
                     if needsHelp {
                         Button(action: help) { WideLabel("What to Do", colour: .accentColor) }
@@ -382,10 +384,15 @@ private struct NoReadingsBlock: View {
                     }
                     if canScan {
                         Button(action: scan) {
-                            WideLabel(state == .sensorEnded ? "Scan New Sensor" : "Scan Again", colour: .accentColor)
+                            WideLabel(
+                                state != .sensorEnded
+                                    ? "Scan Again"
+                                    : model.source.otherSensor == nil ? "Scan New Sensor" : "New Sensor",
+                                colour: .accentColor)
                         }
                         .blockButton(.accentColor)
                     }
+                    if case .otherSensor(let sensor) = state { OtherSensorButtons(sensor: sensor, setUp: scan) }
                     if mayBeElsewhere { ForgetSensorButton(problem: $problem) }
                     if state == .bluetoothRefused {
                         Button {
@@ -404,6 +411,10 @@ private struct NoReadingsBlock: View {
         .problemAlert($problem)
     }
 
+    private var asksOther: Bool {
+        if case .otherSensor(let sensor) = state { OtherSensorButtons.has(sensor) } else { false }
+    }
+
     private var canScan: Bool { (state == .sensorEnded || mayBeElsewhere) && model.source.readsSensor }
 
     /// Another phone has it, or may have it: it is read here again, or left there.
@@ -417,6 +428,9 @@ private struct NoReadingsBlock: View {
     private var line: Text {
         switch state {
         case .connecting(let link): Text(verbatim: Words.line(link))
+        case .otherSensor(let sensor): Text(verbatim: Words.line(sensor))
+        case .sensorEnded where model.source.otherSensor?.isReadAlong == true:
+            Text(.sensors("No readings until you start a new sensor in the Dexcom app and set it up here."))
         case .account(let trouble): Text(verbatim: Words.line(trouble, model.source.kind))
         case .theirSource(let status): Text(verbatim: StatusWords().why(status.st) ?? "")
         case .otherVersion(true):
@@ -442,7 +456,7 @@ private struct NoReadingsBlock: View {
         case .offline: "Readings come back by themselves once there is a connection."
         case .maintenance: "Readings come back by themselves when it is over."
         case .live where !model.source.readsSensor: "They come back by themselves."
-        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion, .connecting:
+        case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion, .connecting, .otherSensor:
             "Keep the phone near it. It reconnects by itself."
         }
     }
