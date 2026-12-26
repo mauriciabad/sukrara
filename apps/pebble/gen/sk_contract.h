@@ -21,6 +21,7 @@
 #define SK_KEY_PAYLOAD 1
 #define SK_KEY_REQUEST 2
 #define SK_KEY_ANSWER 3
+#define SK_KEY_RING 4
 // the watch's requests, and the words in them by their place
 enum { SK_ASK_ASK = 0, SK_ASK_ENTRY = 1, SK_ASK_UNDO = 2, SK_ASK_MUTE = 3 };
 enum { SK_ENTRY_K_RAPID = 0, SK_ENTRY_K_LONG = 1, SK_ENTRY_K_CARBS = 2 };

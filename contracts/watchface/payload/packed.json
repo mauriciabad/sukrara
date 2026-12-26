@@ -15,7 +15,7 @@
     "ds.marks.note": 4
   },
   "message": 2048,
-  "keys": {"PAYLOAD": 1, "REQUEST": 2, "ANSWER": 3},
+  "keys": {"PAYLOAD": 1, "REQUEST": 2, "ANSWER": 3, "RING": 4},
   "requests": {
     "ask": {"n": 0, "fields": [["p", "profile"]]},
     "entry": {"n": 1, "fields": [["id", "uuid"], ["s", "i32"], ["k", ["rapid", "long", "carbs"]], ["t", "i32"], ["f", ["0", "1"]], ["a", "text", 8], ["mac", "bytes", 32]], "signed": ["id", "k", "a", "t", "s", "f"], "cases": "entries.json"},

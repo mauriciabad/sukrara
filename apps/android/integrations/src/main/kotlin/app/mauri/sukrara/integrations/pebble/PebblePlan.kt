@@ -18,6 +18,7 @@ internal object PebblePlan {
     const val KEY_PAYLOAD = 1
     const val KEY_REQUEST = 2
     const val KEY_ANSWER = 3
+    const val KEY_RING = 4
 
     val profiles = listOf("face", "app", "field")
 

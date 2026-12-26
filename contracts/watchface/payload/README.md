@@ -243,7 +243,12 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 - **Its version is its own** (`contracts/apps/formats.json` `watch-packed`), because a new key moves every byte after it, while
   a JSON reader ignores it. THE VERSION RULE below holds with it: another version → the head's glucose alone, and which side to
   update. `gen.py` keeps the bytes' fingerprint (`layout`) and refuses other bytes under a version that is out (`released`).
-- **`ring` goes to the face too** (`also`): a Pebble face can vibrate. The phone adds it to the face's payload before packing.
+- **`ring` goes to the face too** (`also`): a Pebble's face shows the alert. The phone adds it to the face's payload before packing.
+- **What vibrates is said apart** (key 4 `RING`, in the same message as the payload): byte 0 the kinds to announce now, a bit each in
+  the order of `ring`'s `k`; byte 1 how: 1 again until a button is pressed or it is over, 2 with sound, 4 during Quiet Time too. A kind
+  that is only in `ring` is shown and never announced: a notification may have said it (docs/68 "One ring, one way"). The watch
+  announces in the callback that receives the message, before it answers, whatever `sent` the payload beside it has: that
+  answer is what tells the phone that no notification is needed.
 - **A key that may be missing** stays one here, by the rule above; one that must be there has no byte before it. When a
   glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
   so its glucose is struck at 5 minutes.
@@ -252,7 +257,7 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 
 ### The watch's requests
 
-Under their own key each (`packed.json` `keys`: payload 1, request 2, answer 3). Byte 0 is the version, byte 1 what it asks:
+Under their own key each (`packed.json` `keys`: payload 1, request 2, answer 3, ring 4). Byte 0 is the version, byte 1 what it asks:
 
 | | Bytes after them |
 |---|---|

@@ -5,6 +5,7 @@
 // SukraraFace.Reading (apps/garmin/sdk/source/read/SukraraFace.mc), held to it by the same cases. Plain C without a Pebble
 // header, a float or memory of its own, so it runs on a computer too (apps/pebble/test). Decimals are thousandths.
 #pragma once
+#include <stddef.h>
 #include "sk_contract.h"
 #include "sk_payload.h"
 
@@ -70,8 +71,14 @@ int sk_up(int32_t mgdl, int h);
 // ---- what rings (apps/garmin/shared/alert/Ring.mc) ----
 // the kinds that ring now, a bit each (1 << SK_RING_K_…): none once the reading is struck, except no data
 uint16_t sk_rings(const SkPayload *p, const SkReading *r);
-// of [rings], the ones an app that has announced [seen] hasn't said yet
-uint16_t sk_new_rings(uint16_t rings, uint16_t seen);
+// what the phone asks to be announced now (the message's SK_KEY_RING): the kinds, a bit each as in sk_rings, and how. Only
+// this vibrates, never a kind that is new in `ring`: the phone sends it when no notification says the same alert (docs/68)
+typedef struct {
+  uint8_t kinds;
+  bool repeats, sound, through_quiet;
+} SkAnnounce;
+// false: [b] isn't one, nothing is announced
+bool sk_announce(const uint8_t *b, size_t n, SkAnnounce *out);
 #if SK_PROFILES & 2
 // the day's treatments: how many of its lists' places hold a whole one
 int sk_treatments(const SkPayload *p);

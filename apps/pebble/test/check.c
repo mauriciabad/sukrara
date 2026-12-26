@@ -284,9 +284,16 @@ static void words(void) {
     for (int32_t skew = 0; skew <= 120; skew += 120) { // the watch's clock 2 min behind: the phone's counts
       sk_reading(&r, &p, skew, (p.g.on ? t + c->age : t) - skew);
       is(c->name, sk_rings(&p, &r), c->rings);
-      is(c->name, sk_new_rings(sk_rings(&p, &r), c->seen), c->fresh);
     }
   }
+  // what is announced comes in words of its own, whatever `ring` has
+  SkAnnounce a;
+  is("two kinds", sk_announce((const uint8_t[]){1 << SK_RING_K_LOW | 1 << SK_RING_K_NO_DATA, 0}, 2, &a), 1);
+  is("two kinds, how", a.kinds == (1 << SK_RING_K_LOW | 1 << SK_RING_K_NO_DATA) && !a.repeats && !a.sound && !a.through_quiet, 1);
+  is("how", sk_announce((const uint8_t[]){1, 5}, 2, &a) && a.repeats && !a.sound && a.through_quiet, 1);
+  is("none", sk_announce((const uint8_t[]){0, 7}, 2, &a), 0);
+  is("cut", sk_announce((const uint8_t[]){1}, 1, &a), 0);
+  is("longer", sk_announce((const uint8_t[]){1, 0, 0}, 3, &a) || a.kinds, 0);
 
   at = "the chart";
   is("now", sk_across(0, 10800, 200), 200);

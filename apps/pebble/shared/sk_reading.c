@@ -221,7 +221,12 @@ uint16_t sk_rings(const SkPayload *p, const SkReading *r) {
   return out;
 }
 
-uint16_t sk_new_rings(uint16_t rings, uint16_t seen) { return rings & ~seen; }
+bool sk_announce(const uint8_t *b, size_t n, SkAnnounce *out) {
+  *out = (SkAnnounce){0};
+  if (n != 2 || !b[0]) return false;
+  *out = (SkAnnounce){.kinds = b[0], .repeats = b[1] & 1, .sound = b[1] & 2, .through_quiet = b[1] & 4};
+  return true;
+}
 
 #if SK_PROFILES & 2
 int sk_treatments(const SkPayload *p) {
