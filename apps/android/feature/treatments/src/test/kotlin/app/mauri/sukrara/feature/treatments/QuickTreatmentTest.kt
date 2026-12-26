@@ -95,8 +95,8 @@ class TestTreatmentsApp :
     val writer = MutableStateFlow<TreatmentWriter?>(TreatmentWriter(key = null, throughOutbox = false))
     val settings = InMemorySettingsRepository()
 
-    /** What *Treatment not saved* says was cut off by an alert; null = no such notification. */
-    var unsaid: String? = null
+    /** *Treatment not saved* says that an alert cut the person off. */
+    var unsaid = false
 
     /** The phone has no room left: every write of the log fails. */
     var full = false
@@ -131,12 +131,12 @@ class TestTreatmentsApp :
                 object : DraftNotice {
                     override fun show(summary: String) = Unit
 
-                    override fun unsaid(words: String) {
-                        unsaid = words
+                    override fun unsaid() {
+                        unsaid = true
                     }
 
                     override fun clear() {
-                        unsaid = null
+                        unsaid = false
                     }
                 },
         )

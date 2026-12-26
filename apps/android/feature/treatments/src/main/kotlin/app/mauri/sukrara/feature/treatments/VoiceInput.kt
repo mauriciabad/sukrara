@@ -19,7 +19,9 @@ import app.mauri.sukrara.core.model.assistants.Why
 import app.mauri.sukrara.designsystem.form.Moment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
@@ -207,7 +209,6 @@ class VoiceInput(
     private fun asChosen() {
         language = choice.language ?: VoiceLanguage.of(app.language) ?: VoiceLanguage.English
         hears = choice.hears ?: VoiceHears.Phone
-        offer = null
     }
 
     /** The microphone: listens, or takes what was said so far. */
@@ -216,10 +217,7 @@ class VoiceInput(
             if (!ended) ears.stop()
             return
         }
-        scope.launch {
-            val who = choice.hears
-            if (who != null && host.allowed() && offered().can(who)) listen() else open()
-        }
+        if (choice.hears != null && host.allowed()) listen(ask = true) else open()
     }
 
     /** [language] and who hears it, to look at or change. */
@@ -292,11 +290,6 @@ class VoiceInput(
         if (allowed) listen()
     }
 
-    /** Back from Android's page about Sukrara: the microphone may be allowed by now. */
-    fun again() {
-        if (refused && host.allowed()) refused = false
-    }
-
     /**
      * An alert is about to sound here ([ahead]), or that is decided. A recogniser can keep an alert's sound away ([Ears.giveWay]), so
      * listening ends at once and can't begin for this moment. The words so far stay to be read and fill in nothing: cut off, an 18 is
@@ -312,8 +305,8 @@ class VoiceInput(
         stopped(filled = words.isNotBlank())
     }
 
-    /** The words an alert cut off and nobody has said again: gone with the dialog, they would look logged ([VoiceFail.Alert]). */
-    fun unsaid(): String? = result?.takeIf { it.fail == VoiceFail.Alert }?.words?.ifBlank { null }
+    /** An alert cut the person off and nothing was said again: gone with the dialog, it would look logged ([VoiceFail.Alert]). */
+    val unsaid: Boolean get() = result?.let { it.fail == VoiceFail.Alert && it.words.isNotBlank() } == true
 
     fun close() {
         cancel()
@@ -322,14 +315,22 @@ class VoiceInput(
 
     private fun tag() = language.tag(locales)
 
-    private fun service(): String? = offer?.service?.name?.takeIf { hears == VoiceHears.Service }
+    /** Who hears, by name; null = this phone. The recogniser for every app is the same whatever the language. */
+    var name by mutableStateOf<String?>(null)
+        private set
+
+    private fun service(): String? = name?.takeIf { hears == VoiceHears.Service }
 
     private fun failed(
         why: VoiceFail,
         heard: String = "",
     ) = VoiceResult(heard, fail = why, service = service(), language = language).also { filledIn = form().said() }
 
-    private suspend fun offered(): VoiceOffer = ears.offer(tag()).also { offer = it }
+    private suspend fun offered(): VoiceOffer =
+        ears.offer(tag()).also {
+            offer = it
+            name = it.service?.name
+        }
 
     /** Asks who can hear [language], and again while the options show: a download ends, a service is chosen in the settings. */
     private fun look() {
@@ -351,7 +352,8 @@ class VoiceInput(
             }
     }
 
-    private fun listen() {
+    /** [ask]: whether who was chosen can still hear, first; the box says *One moment…* meanwhile. */
+    private fun listen(ask: Boolean = false) {
         asking?.cancel()
         if (waits) {
             leaveOptions()
@@ -370,6 +372,11 @@ class VoiceInput(
         job?.cancel()
         job =
             scope.launch {
+                if (ask && !offered().can(hears)) {
+                    stopped(filled = false)
+                    open()
+                    return@launch
+                }
                 val limit = launch { limit() }
                 var last: Heard = Heard.Failed(VoiceFail.Again)
                 ears.listen(tag(), hears).collect { heard ->
@@ -448,6 +455,7 @@ class VoiceInput(
     private suspend fun read(readings: List<String>): VoiceResult {
         val at = LocalDateTime.ofInstant(now(), zone)
         val known = usual()
+        currentCoroutineContext().ensureActive()
         val before = form().said()
         val all =
             readings.map {
@@ -523,13 +531,20 @@ internal fun TreatmentFormState.take(
     val times = own.toMutableMap()
     said?.removes.orEmpty().forEach(times::remove)
     // the form holds only what was said now: its time button takes the first one's time, or now
-    if (spoken.any { it != null } && (null !in spoken || !corrects) && said().all { f -> all.any { it.kind == f.kind } }) {
+    val alone = said().all { f -> all.any { it.kind == f.kind } }
+    if (spoken.any { it != null } && (null !in spoken || !corrects) && alone) {
         moment = if (null in spoken) Moment.Now else spoken.first()!!
         time.calendar = false
         time.typing = false
+        saidMoment = moment
         times.clear()
+    } else if (!corrects && alone && moment == saidMoment) {
+        // the time there was another sentence's
+        moment = Moment.Now
     }
-    all.zip(spoken) { t, its ->
+    all.zip(spoken) { t, said ->
+        // beside what stood there before, at another time: now, and its field says so
+        val its = said ?: Moment.Now.takeIf { !corrects && !alone && moment != Moment.Now }
         if (its != null && its != moment) {
             times[t.kind] = its
         } else if (its != null || !corrects) {

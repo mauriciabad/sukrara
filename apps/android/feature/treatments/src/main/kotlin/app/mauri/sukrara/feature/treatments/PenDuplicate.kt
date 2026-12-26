@@ -35,6 +35,7 @@ data class PenDuplicate(
         out.putStringArray(KINDS, entries.map { it.kind.name }.toTypedArray())
         out.putDoubleArray(AMOUNTS, entries.map { it.amount }.toDoubleArray())
         out.putStringArray(NOTES, entries.map { it.note }.toTypedArray())
+        out.putLongArray(OWN_AT, entries.map { it.at?.toEpochMilli() ?: NONE }.toLongArray())
         out.putStringArray(NEAR_KINDS, near.map { it.kind.name }.toTypedArray())
         out.putStringArray(NEAR_IDS, near.map { it.dose.id }.toTypedArray())
         out.putDoubleArray(NEAR_UNITS, near.map { it.dose.units }.toDoubleArray())
@@ -48,6 +49,8 @@ data class PenDuplicate(
         private const val KINDS = "pen_dup_kinds"
         private const val AMOUNTS = "pen_dup_amounts"
         private const val NOTES = "pen_dup_notes"
+        private const val OWN_AT = "pen_dup_own_at"
+        private const val NONE = Long.MIN_VALUE
         private const val NEAR_KINDS = "pen_dup_near_kinds"
         private const val NEAR_IDS = "pen_dup_near_ids"
         private const val NEAR_UNITS = "pen_dup_near_units"
@@ -62,14 +65,19 @@ data class PenDuplicate(
             val kinds = s.getStringArray(KINDS) ?: return null
             val amounts = s.getDoubleArray(AMOUNTS) ?: return null
             val notes = s.getStringArray(NOTES) ?: return null
+            val own = s.getLongArray(OWN_AT) ?: return null
             val nearKinds = s.getStringArray(NEAR_KINDS) ?: return null
             val ids = s.getStringArray(NEAR_IDS) ?: return null
             val units = s.getDoubleArray(NEAR_UNITS) ?: return null
             val times = s.getLongArray(NEAR_T) ?: return null
             val pumps = s.getBooleanArray(NEAR_PUMP) ?: return null
-            if (kinds.size != amounts.size || kinds.size != notes.size) return null
+            if (listOf(amounts.size, notes.size, own.size).any { it != kinds.size }) return null
             if (listOf(ids.size, units.size, times.size, pumps.size).any { it != nearKinds.size }) return null
-            val entries = kinds.indices.map { i -> NewEntry(TreatmentKind.valueOf(kinds[i]), amounts[i], notes[i]) }
+            val entries =
+                kinds.indices.map { i ->
+                    val its = own[i].takeIf { it != NONE }?.let(Instant::ofEpochMilli)
+                    NewEntry(TreatmentKind.valueOf(kinds[i]), amounts[i], notes[i], at = its)
+                }
             val near =
                 nearKinds.indices.map { i ->
                     LoggedAlready(TreatmentKind.valueOf(nearKinds[i]), PenNearEntry(ids[i], units[i], times[i]), pumps[i])

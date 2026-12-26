@@ -1303,7 +1303,7 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
       phone and through Google, Catalan through Google. Count the wrong **amounts** and the wrong **kinds** apart, and how many of those the form marked. *Rápida* and *lenta*, *dos* and
       *doce*, *seis* and *dieciséis*, *cuatro y media*.
 - [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Speak*: Android asks. Refuse: *Sukrara isn't allowed to use the
-      microphone*. *Android settings*, allow it, come back: the form is as it was, and after *Back* a tap listens. Take the permission away in Android's settings: the next tap opens the options.
+      microphone*. *Android settings* ends the form; allow it, open the form again: what was typed is there as a kept draft, and a tap listens. Take the permission away in Android's settings: the next tap opens the options.
 - [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *Android waits for Wi-Fi*. On Wi-Fi *Download* turns into *Speak*
       with the options open.
 - [ ] The label while it listens says who really hears: choose the other one in the options and leave with *Back*, then listen. The same with the language.
@@ -1318,15 +1318,15 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] A call, a voice recorder or music at the same time: the call isn't disturbed, the words come or the form says why not.
 - [ ] **A low while it listens** (docs/15, *Has it rung?*; measured on emulators with Android 14 and 16, nobody has heard it on a phone yet). Set *Low* above
       your glucose, open the form, tap the microphone, talk until the next reading. The alert sounds as loud and as soon as without the microphone, the form
-      says *An alert came…*, the microphone is back after 3 s. The diagnostic log says `low: rang`; *rang with Sukrara's own player: Android played nothing* means
+      says *An alert came…*, the microphone is back after about 5 s. The diagnostic log says `low: rang`; *rang with Sukrara's own player: Android played nothing* means
       that the microphone didn't give way in time. What only a phone can show:
   - [ ] A phone whose speech service isn't Google's (a Samsung): `adb shell dumpsys audio` while it listens: who has the audio focus, and whether it is
         `GAIN_TRANSIENT_EXCLUSIVE`.
   - [ ] Bluetooth headphones on: whether they change to call mode, and that the alert comes out of the phone too.
-  - [ ] Whether the alert is as loud as ever, and whether speaking again after 3 s, with the alert still sounding, turns it down or gets it into the words.
-  - [ ] Over the lock screen, with the phone in the hand: the sound, then the alarm's page; then *Treatment not saved* with the words that were cut off.
+  - [ ] Whether the alert is as loud as ever, and whether speaking again then, with the alert still sounding, turns it down or gets it into the words.
+  - [ ] Over the lock screen, with the phone in the hand: the sound, then the alarm's page; then *Treatment not saved*, without the words.
   - [ ] TalkBack on: the reason is read after the alert's sound, not under it.
-- [ ] After those 3 s, with the alert still up: say what you ate. Whether the rest of the alert's sound goes down as it starts to listen, and what of it gets into the words.
+- [ ] When the microphone is back, with the alert still up: say what you ate. Whether the rest of the alert's sound goes down as it starts to listen, and what of it gets into the words.
 - [ ] Home button, screen off, another app over it, turning the phone: the green dot goes at once, nothing is filled in afterwards.
 - [ ] **A phone without Google** (GrapheneOS): the microphone is greyed and says why. With another recogniser installed and chosen in Android's settings: its own name, and whether
       it may use the internet.

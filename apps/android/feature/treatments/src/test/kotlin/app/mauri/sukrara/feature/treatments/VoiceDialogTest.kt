@@ -247,15 +247,28 @@ class VoiceDialogTest {
             scenario.onActivity { it.finish() }
         }
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("me he puesto 1", app.unsaid)
+        assertTrue(app.unsaid)
         open {
             say("me he puesto 18 de lenta")
             aMomentLater()
             save()
             compose.waitForIdle()
         }
-        assertEquals(null, app.unsaid)
+        assertFalse(app.unsaid)
         assertEquals(listOf(TreatmentKind.LongInsulin to 18.0), log())
+    }
+
+    /** Turned (or in the dark theme, or another text size) it is the same dialog, not another tap on the icon's *Add by voice*. */
+    @Test fun turningThePhoneNeverOpensTheMicrophone() {
+        val intent = QuickTreatmentIntents.open(app, QuickSource.Widget).putExtra(QuickTreatmentIntents.EXTRA_LISTEN, true)
+        ActivityScenario.launch<QuickTreatmentActivity>(intent).use { scenario ->
+            compose.waitUntil(5_000) { ears.listened.isNotEmpty() }
+            scenario.recreate()
+            compose.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, ears.listened.size)
+            scenario.onActivity { assertFalse(it.voice!!.listening) }
+        }
     }
 
     /** The person closed it: they have seen it. */
@@ -266,7 +279,7 @@ class VoiceDialogTest {
             compose.waitForIdle()
         }
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(null, app.unsaid)
+        assertFalse(app.unsaid)
     }
 
     private fun cutOff() {

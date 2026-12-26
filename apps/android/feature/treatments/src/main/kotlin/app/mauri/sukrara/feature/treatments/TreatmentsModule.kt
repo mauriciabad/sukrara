@@ -298,9 +298,9 @@ class TreatmentsModule(
         }
     }
 
-    /** The dialog went with [words] cut off by an alert: *Treatment not saved* says so, until the next one is saved. */
-    fun unsaid(words: String) {
-        scope.launch { runCatching { if (draft() == null) draftNotice.unsaid(words) } }
+    /** An alert cut the person off and the dialog went: *Treatment not saved* says so, without the words, until the next one is saved. */
+    fun unsaid() {
+        scope.launch { runCatching { if (draft() == null) draftNotice.unsaid() } }
     }
 
     /** The draft was saved or discarded: it is no longer offered (store and notification). */

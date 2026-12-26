@@ -97,6 +97,7 @@ import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -191,6 +192,11 @@ class QuickTreatmentActivity : ComponentActivity() {
 
             override fun openSettings() =
                 unlocked {
+                    // that page ends this dialog (`noHistory`): what is in it waits as a kept draft
+                    val at = module.clock.now()
+                    TreatmentDraft.of(form, at, module.clock.zone)?.takeIf { form.canSave(at, module.clock.zone) }?.let {
+                        module.keepDraft(it, EntryWords.of(resources, form.entries.orEmpty(), mine()))
+                    }
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
                 }
 
@@ -231,7 +237,8 @@ class QuickTreatmentActivity : ComponentActivity() {
             }
         }
 
-    private fun startVoice() {
+    /** [listen]: opened by the icon's *Add by voice* just now; turned or drawn again it isn't a tap any more. */
+    private fun startVoice(listen: Boolean) {
         val locales = resources.configuration.locales
         val phone = ears(this)
         val v =
@@ -252,8 +259,13 @@ class QuickTreatmentActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.Default) {
             module.hints.ringAhead.collect { ahead -> if (ahead) runCatching { phone.takeSound() } }
         }
-        lifecycleScope.launch { module.hints.ringAhead.collect { ahead -> runCatching { v.alertAhead(ahead) } } }
-        val listen = QuickTreatmentIntents.listens(intent)
+        lifecycleScope.launch {
+            module.hints.ringAhead.collectLatest { ahead ->
+                // longer than the alert's own word for it: Android may be late with the sound, and Sukrara then plays it itself
+                if (!ahead && v.waits) delay(LATE_SOUND_MS)
+                runCatching { v.alertAhead(ahead) }
+            }
+        }
         lifecycleScope.launch {
             v.chosen(module.voice.first())
             if (listen) v.tap()
@@ -384,7 +396,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 }
             }
         }
-        if (editId == null) startVoice()
+        if (editId == null) startVoice(savedInstanceState == null && QuickTreatmentIntents.listens(intent))
         // the kept draft fills a fresh form (a recreated one keeps what is typed); never an edit's
         offerDraft = savedInstanceState == null && editId == null
     }
@@ -633,14 +645,12 @@ class QuickTreatmentActivity : ComponentActivity() {
         if (askedMicrophone) {
             askedMicrophone = false
             voice?.answered(voiceHost.allowed())
-        } else {
-            voice?.again()
         }
     }
 
     override fun onPause() {
         stopPenReader()
-        // nothing listens behind another screen
+        // nothing listens behind another screen, nor begins to
         if (voice?.listening == true) voice?.cancel()
         super.onPause()
     }
@@ -667,7 +677,7 @@ class QuickTreatmentActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(screen) }
         // the countdown, the alarm's page or another app took the dialog away, not the person
-        if (isFinishing && !left) voice?.unsaid()?.let(module::unsaid)
+        if (isFinishing && !left && voice?.unsaid == true) module.unsaid()
         voice?.close()
         super.onDestroy()
     }
@@ -1217,6 +1227,9 @@ class QuickTreatmentActivity : ComponentActivity() {
     internal companion object {
         /** What hears the person; tests put words in its place. */
         internal var ears: (Context) -> Ears = ::PhoneEars
+
+        /** What an alert's sound may still take once it said that it is decided: a notice before it, Sukrara's own player after it. */
+        const val LATE_SOUND_MS = 2_500L
 
         const val KEY_LEFT = "lock_left_ms"
         const val KEY_DRAFT = "draft_kept_ms"

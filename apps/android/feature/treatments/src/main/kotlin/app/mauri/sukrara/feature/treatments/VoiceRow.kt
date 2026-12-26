@@ -202,8 +202,7 @@ private fun WhoHears(
             .testTag("treatment-voice-who"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val name = voice.offer?.service?.name
-        val who = if (voice.hears == VoiceHears.Service && name != null) name else stringResource(R.string.voice_here)
+        val who = voice.name?.takeIf { voice.hears == VoiceHears.Service } ?: stringResource(R.string.voice_here)
         Text(
             "${voice.language.label} · $who",
             Modifier.weight(1f, fill = false),
@@ -381,6 +380,10 @@ internal fun VoiceOptions(voice: VoiceInput) {
             { voice.pick(VoiceLanguage.entries[it]) },
         )
         val offer = voice.offer
+        // who hears is never below the fold when *Speak* can be pressed (large text)
+        val chosen = remember { BringIntoViewRequester() }
+        LaunchedEffect(voice.hears, offer) { chosen.bringIntoView() }
+        val inSight = { who: VoiceHears -> if (voice.hears == who) Modifier.bringIntoViewRequester(chosen) else Modifier }
         Column(Modifier.selectableGroup()) {
             DialogRadio(
                 text = stringResource(R.string.voice_here),
@@ -392,6 +395,7 @@ internal fun VoiceOptions(voice: VoiceInput) {
                         else -> null
                     },
                 selected = voice.hears == VoiceHears.Phone,
+                modifier = inSight(VoiceHears.Phone),
                 greyed =
                     greyedUnless(offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not))
                         ?: cannot(voice, VoiceHears.Phone, stringResource(R.string.voice_here)),
@@ -401,6 +405,7 @@ internal fun VoiceOptions(voice: VoiceInput) {
                     text = service.name,
                     sub = stringResource(if (service.keeps) R.string.voice_service_keeps else R.string.voice_service_about, service.name),
                     selected = voice.hears == VoiceHears.Service,
+                    modifier = inSight(VoiceHears.Service),
                     greyed = cannot(voice, VoiceHears.Service, service.name),
                 ) { voice.pick(VoiceHears.Service) }
             }

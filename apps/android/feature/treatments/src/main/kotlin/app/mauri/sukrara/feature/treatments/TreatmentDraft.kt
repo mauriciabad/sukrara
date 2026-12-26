@@ -120,8 +120,8 @@ interface DraftNotice {
     /** Shows it with [summary] (the entries as typed, e.g. *4.5u rapid insulin · 30g carbs*; empty = none valid). */
     fun show(summary: String)
 
-    /** [words] were being said when an alert came, and the dialog went with nothing of them in the form. */
-    fun unsaid(words: String) = Unit
+    /** A treatment was being said when an alert came, and the dialog went with nothing of it in the form. Never what was said. */
+    fun unsaid() = Unit
 
     fun clear()
 
@@ -164,7 +164,7 @@ class AndroidDraftNotice(
             )
         }
 
-    override fun unsaid(words: String) = ports.post { notice(ctx.getString(R.string.voice_unsaid, words)) }
+    override fun unsaid() = ports.post { notice(ctx.getString(R.string.voice_unsaid)) }
 
     private fun notice(text: String): Notification.Builder {
         val title = ctx.getString(R.string.treatment_draft_title)

@@ -50,12 +50,13 @@ internal class PhoneEars(
     @Volatile private var used = false
 
     private val device: Boolean by lazy { runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false) }
-    private val service: VoiceService? by lazy { runCatching { service() }.getOrNull() }
 
-    override val any: Boolean get() = device || service != null
+    override val any: Boolean get() = device || service() != null
 
     /** The recogniser chosen for every app, by the name people know it by. */
-    private fun service(): VoiceService? {
+    private fun service(): VoiceService? = runCatching { chosen() }.getOrNull()
+
+    private fun chosen(): VoiceService? {
         val all = context.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
         val chosen =
             Settings.Secure
@@ -86,7 +87,7 @@ internal class PhoneEars(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
 
-    override suspend fun offer(tag: String): VoiceOffer = VoiceOffer(if (device) onPhone(tag) else OnPhone.No, service)
+    override suspend fun offer(tag: String): VoiceOffer = VoiceOffer(if (device) onPhone(tag) else OnPhone.No, service())
 
     private suspend fun onPhone(tag: String): OnPhone =
         withTimeoutOrNull(ASK_MS) {
@@ -218,19 +219,22 @@ internal class PhoneEars(
      */
     override fun takeSound() {
         if (!used) return
-        thread(isDaemon = true, name = "the microphone gives way") {
-            val audio = context.getSystemService(AudioManager::class.java)
-            val asked =
-                AudioFocusRequest
-                    .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
-                    .setOnAudioFocusChangeListener(Asks(), Handler(Looper.getMainLooper()))
-                    .build()
-            runCatching {
-                audio.requestAudioFocus(asked)
-                Thread.sleep(GIVES_WAY_MS)
+        runCatching {
+            thread(isDaemon = true, name = "the microphone gives way") {
+                runCatching {
+                    val audio = context.getSystemService(AudioManager::class.java)
+                    val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()
+                    val asked =
+                        AudioFocusRequest
+                            .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                            .setAudioAttributes(sound)
+                            .setOnAudioFocusChangeListener(Asks(), Handler(Looper.getMainLooper()))
+                            .build()
+                    audio.requestAudioFocus(asked)
+                    runCatching { Thread.sleep(GIVES_WAY_MS) }
+                    audio.abandonAudioFocusRequest(asked)
+                }
             }
-            runCatching { audio.abandonAudioFocusRequest(asked) }
         }
     }
 

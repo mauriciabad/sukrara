@@ -173,6 +173,9 @@ class TreatmentFormState(
      */
     internal val own = mutableStateMapOf<TreatmentKind, Moment>()
 
+    /** The time on the button that a sentence put there, not the person's hand. */
+    internal var saidMoment: Moment? = null
+
     /** The form's time when [own] was filled in. */
     private var ownBeside: Moment? = null
 
@@ -800,7 +803,10 @@ private fun AmountFields(
             TreatmentAmountField(
                 form.rapidText,
                 "rapid",
-                m.then(cursor(DialogField.Rapid)).justFilled(form, voice, TreatmentKind.RapidInsulin, bring.getValue(TreatmentKind.RapidInsulin)).testTag("treatment-rapid"),
+                m
+                    .then(cursor(DialogField.Rapid))
+                    .justFilled(form, voice, TreatmentKind.RapidInsulin, bring.getValue(TreatmentKind.RapidInsulin))
+                    .testTag("treatment-rapid"),
                 name = rapid,
             )
         }
@@ -808,7 +814,10 @@ private fun AmountFields(
             TreatmentAmountField(
                 form.longText,
                 "long",
-                m.then(cursor(DialogField.Long)).justFilled(form, voice, TreatmentKind.LongInsulin, bring.getValue(TreatmentKind.LongInsulin)).testTag("treatment-long"),
+                m
+                    .then(cursor(DialogField.Long))
+                    .justFilled(form, voice, TreatmentKind.LongInsulin, bring.getValue(TreatmentKind.LongInsulin))
+                    .testTag("treatment-long"),
                 name = long,
             )
         }
@@ -816,7 +825,10 @@ private fun AmountFields(
             TreatmentAmountField(
                 form.carbsText,
                 "carbs",
-                m.then(cursor(DialogField.Carbs)).justFilled(form, voice, TreatmentKind.Carbs, bring.getValue(TreatmentKind.Carbs)).testTag("treatment-carbs"),
+                m
+                    .then(cursor(DialogField.Carbs))
+                    .justFilled(form, voice, TreatmentKind.Carbs, bring.getValue(TreatmentKind.Carbs))
+                    .testTag("treatment-carbs"),
                 name = carbs,
             )
         }

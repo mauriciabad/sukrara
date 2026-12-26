@@ -48,7 +48,13 @@ internal class TestEars(
     /** A whole sentence: its words as they come, then its [readings]. */
     fun say(vararg readings: String) = hear(Heard.Ready, Heard.Words(readings.first()), Heard.Ended, Heard.Said(readings.toList()))
 
-    override suspend fun offer(tag: String) = offers(tag)
+    /** What the phone takes to answer. */
+    var beforeOffer: suspend () -> Unit = {}
+
+    override suspend fun offer(tag: String): VoiceOffer {
+        beforeOffer()
+        return offers(tag)
+    }
 
     override fun listen(
         tag: String,
@@ -275,6 +281,63 @@ class VoiceInputTest {
             assertEquals(emptyList<VoiceFail>(), listOfNotNull(v.result?.fail))
         }
 
+    /** *Now* is now, whatever stood there before was: an hour ago by another sentence, or in a kept draft. */
+    @Test fun whatIsSaidWithoutATimeHappensNow() =
+        runTest {
+            val v = voice()
+            say(v, "me he puesto 6 hace una hora")
+            assertEquals(Moment.Ago(60), form.moment)
+            say(v, "he comido 30 gramos de hidratos")
+            assertEquals(Moment.Ago(60), form.moment)
+            assertEquals(mapOf(TreatmentKind.Carbs to Moment.Now), form.own.toMap())
+            form.fill(TreatmentFormState())
+            say(v, "me he puesto 6 hace una hora")
+            say(v, "me he puesto 8")
+            assertEquals("8", form.rapid)
+            assertEquals(Moment.Now, form.moment)
+        }
+
+    /** Picked by hand, the time on the button is meant for what is said next. */
+    @Test fun theTimePickedByHandIsForWhatIsSaidNext() =
+        runTest {
+            form.moment = Moment.Ago(20)
+            say(voice(), "me he puesto 6")
+            assertEquals(Moment.Ago(20), form.moment)
+            assertTrue(form.own.isEmpty())
+        }
+
+    /** The name stays after a look at the options and *Back*: the box never says *On this phone* while Google hears. */
+    @Test fun whoHearsIsStillNamedAfterALookAtTheOptions() =
+        runTest {
+            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service))
+            v.tap()
+            runCurrent()
+            ears.say("hola")
+            runCurrent()
+            v.open()
+            runCurrent()
+            v.cancel()
+            assertEquals("Google", v.name)
+            assertEquals(VoiceHears.Service, v.hears)
+        }
+
+    /** From the tap on it is one thing that everything ends: closed while the phone is still asked who can hear, it never listens. */
+    @Test fun cancelledBeforeItListensItNeverDoes() =
+        runTest {
+            val answer = kotlinx.coroutines.CompletableDeferred<Unit>()
+            ears.beforeOffer = { answer.await() }
+            val v = voice()
+            v.tap()
+            runCurrent()
+            assertTrue(v.listening)
+            assertFalse(v.ready)
+            v.cancel()
+            answer.complete(Unit)
+            runCurrent()
+            assertTrue(ears.listened.isEmpty())
+            assertFalse(v.listening)
+        }
+
     @Test fun oneTimeForAllThatWasSaidIsTheButtons() =
         runTest {
             say(voice(), "hace veinte minutos me he puesto 6 y 45 gramos")
@@ -401,24 +464,6 @@ class VoiceInputTest {
             assertNull(host.kept)
         }
 
-    @Test fun allowedInAndroidsSettingsItListensAgain() =
-        runTest {
-            host.allow = false
-            val v = voice(VoiceChoice())
-            v.tap()
-            runCurrent()
-            v.go()
-            v.answered(false)
-            v.again()
-            assertTrue(v.refused)
-            host.allow = true
-            v.again()
-            assertFalse(v.refused)
-            v.go()
-            runCurrent()
-            assertTrue(v.listening)
-        }
-
     /** Chosen for the phone, never the service instead: the language isn't there any more, so it asks again. */
     @Test fun thePhoneNoLongerKnowingTheLanguageNeverMeansTheServiceHears() =
         runTest {
@@ -493,7 +538,7 @@ class VoiceInputTest {
             assertEquals(VoiceResult("me he puesto 1", fail = VoiceFail.Alert, language = VoiceLanguage.Spanish), v.result)
             // over the lock screen the time begins anew: to read that nothing was filled in
             assertEquals(listOf(true to false, false to true), host.listening)
-            assertEquals("me he puesto 1", v.unsaid())
+            assertTrue(v.unsaid)
             // what the recogniser still says of it comes too late
             ears.hear(Heard.Said(listOf("me he puesto 18")))
             runCurrent()

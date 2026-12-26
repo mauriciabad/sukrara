@@ -590,7 +590,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   18 of rapid leaves only the long-acting).
 - **Two times in one sentence** (*5 de rápida ahora y 18 de lenta hace una hora*): both stay in the form, and the one with another time says it in its
   field's name, *Lenta · hace 1 h*, where TalkBack reads it with the amount; where the name doesn't fit, the fields stand one under the other. One
-  *Save* stores each at its own time, one *Undo* takes both back, and *Highs quiet for…* counts from the rapid insulin's own. A correction moves
+  *Save* stores each at its own time, one *Undo* takes both back, and *Highs quiet for…* counts from the rapid insulin's own. What is said without a time happens now: beside something that stood there with another time its field says
+  *Hidratos · ahora*; a time picked by hand is for what is said next. A correction moves
   only its field, an amount changed by hand keeps its time, and so does a form kept over the lock screen. **The time button is for all**: another
   time there, or the same one again, ends the fields' own; they are seen to lose it (the tint) and TalkBack hears *10 min ago, for all of them*. If the
   phone can't store one of the two, *Treatment not saved* offers that one, at its time (Treatments, *After Save*).
@@ -603,11 +604,11 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   sound, whoever's glucose it is and a test alert too, and for every other notice of Sukrara's that sounds (the sensor's reminders, *Monitoring
   stopped*, the set's reminders), listening ends at once, before the alert is posted; the alert never waits for it. The words so
   far stay to be read, and nothing of them is filled in (cut off, an 18 is a 1): *An alert came, so the microphone stopped and nothing was filled in.
-  Tap it and say it again.* A sentence that was already whole goes in. For 3 s from there the microphone, and *Speak* in the options, are greyed: *An alert
+  Tap it and say it again.* A sentence that was already whole goes in. For about 5 s from there the microphone, and *Speak* in the options, are greyed: *An alert
   is about to sound. The microphone is back in a moment.* **Then it can be used again, with the alert still up**: what you eat for a low is said just then.
   Each repeat ends it again. The alert's sound may get into the sentence then. It has no words, what is heard is shown, and *Save* is a press.
   Over the lock screen the countdown starts anew, to read that nothing was filled in; if the form goes by itself then (the time, the alarm's page, another app),
-  *Treatment not saved* says so: *An alert came while you said “me he puesto 1”. Nothing was saved. Tap to add it.* It goes with the next treatment that is saved.
+  *Treatment not saved* says so, never with the words: *An alert came while you were speaking. Nothing was saved. Tap to add it.* It goes with the next treatment that is saved.
   Measured on Android 14 and 16 with Google's recogniser: the alert sounds 0.8 to 1.1 s after its post, as without the microphone (up to 1.45 s on a locked,
   busy phone); without this it was 3.0 to 3.4 s, and *Sensor ended* made no sound. Android's own recogniser on the phone keeps no sound away.
 - **Over the lock screen** it works the same once Android has given the microphone. What Android has to ask needs the unlock first: the first *Speak*,
@@ -625,18 +626,18 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   by hand: [QA.md](QA.md) Q42.
 - Tests: `VoiceInputTest` (what goes into the form, who hears, the limits), `VoiceDialogTest` (no sentence saves; *Save*, *Cancel*, back, the lock
   screen, the shortcut, an alert), `VoiceTextsTest` (the texts are the shared ones), `VoiceGallery` (every state drawn, light and dark), `PhoneEarsTest` (it
-  takes the phone's sound from the recogniser); in `:monitor` `RingAheadTest` and `RingWiringTest` (told before a ring is asked of Android). None uses a
+  takes the phone's sound from the recogniser); in `:monitor` `AboutToSoundTest` and `AlertWhileItListensTest` (told before a ring is asked of Android). None uses a
   microphone.
 
 **States and exits**: *Microphone* → a tap: the options the first time, later it listens. *Options* → *Back* or back (the form as it was), *Speak*, another
 language or who hears (kept once *Speak* is pressed); *Asking this phone what it understands* → by itself, in 3 s at most. *To be downloaded* → *Download*, then Android's
 dialog; *being downloaded* → it ends by itself, or choose the other one that hears, or *Back*. *Microphone refused* → *Sukrara isn't allowed to use the microphone* with
-*Android settings* (allow it there and come back: the button is *Speak* again), or *Back*; taken away later in Android's settings → the next tap opens the options and *Speak* asks again.
+*Android settings* (they end the form; what was in it waits as a kept draft: allow the microphone there and open the form again), or *Back*; taken away later in Android's settings → the next tap opens the options and *Speak* asks again.
 *Listening* → the microphone or the words (stops, and takes what was said), back (stops, nothing filled in), a tap on a field, the time or the other
 side (the same), the line with the language (the options), *Cancel*, the time limits, or leaving the window: nothing listens behind another screen or with
 the screen off; *Save* is greyed meanwhile. *Filled in* → *Save*, *Cancel*, another sentence, or any field by hand (the box goes). *A field's own time* → the time button (one
 for all), a correction, or its amount taken out. *Not understood*, *nothing heard*, *No connection to Google*, *The microphone can't be used now* → the microphone
-again, another language, or by hand: the form keeps all it had. *It can't hear* (its reason, greyed) → the other one, another language, or *Back*. *An alert came* → it ends by itself in 3 s, then the
+again, another language, or by hand: the form keeps all it had. *It can't hear* (its reason, greyed) → the other one, another language, or *Back*. *An alert came* → it ends by itself in about 5 s, then the
 microphone again, or by hand; the words stay until the next sentence. *Greyed microphone* → the reason on a tap; the form works
 by hand. **Off for good**: Android's settings › Sukrara › Permissions › Microphone; nothing listens without a tap either way.
 
