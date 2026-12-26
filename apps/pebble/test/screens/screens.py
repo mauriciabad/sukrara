@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -45,6 +46,24 @@ def pebble(*args, **kw):
     return subprocess.run(["pebble", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=kw.get("timeout", 150))
 
 
+def gone(temporary):
+    """ends the emulators that began with this temporary folder (tools/qemu-quiet.sh writes them down): one that never answered isn't in
+    the tool's own list, and stays"""
+    path = os.path.join(temporary, "qemu.pids")
+    if os.path.exists(path):
+        with open(path) as f:
+            for pid in f.read().split():
+                if "qemu-pebble" in subprocess.run(["ps", "-p", pid, "-o", "comm="], capture_output=True, text=True).stdout:
+                    os.kill(int(pid), signal.SIGKILL)
+        os.remove(path)
+
+
+def own():
+    """what one watch runs with: a temporary folder of its own, and there the numbers of its emulators"""
+    temporary = tempfile.mkdtemp(prefix="screens-")
+    return dict(os.environ, TMPDIR=temporary, QEMU_PIDS=os.path.join(temporary, "qemu.pids"))
+
+
 class Watch:
     def __init__(self, app, watch, folder):
         # in its own temporary folder: the tool's list of emulators is there, so only this one is ever stopped
@@ -63,9 +82,10 @@ class Watch:
             self.say("install", r.returncode, (r.stdout + r.stderr).strip()[-600:])
             if r.returncode == 0:
                 break
+            self.stop()  # another emulator, with other ports: one of those that start side by side may have taken this one's
         info = get_emulator_info(watch)
-        if not info:
-            raise SystemExit("%s %s: no emulator" % (app, watch))
+        if r.returncode or not info:
+            raise SystemExit("%s %s: no emulator: %s/log.txt" % (app, watch, folder))
         self.pb = PebbleConnection(WebsocketTransport("ws://localhost:%s/" % info["pypkjs"]["port"]))
         self.pb.connect()
         self.pb.run_async()
@@ -138,6 +158,7 @@ class Watch:
 
     def stop(self):
         pebble("kill")
+        gone(tempfile.gettempdir())
 
 
 def save(rows, path, round_):
@@ -175,7 +196,8 @@ def run(app, watch, folder, only):
                 w.say("a timeline event over the face", pebble("emu-set-timeline-quick-view", "on", "--emulator", watch).returncode)
                 time.sleep(3)
             steps = getattr(s, "steps", ())
-            if (steps or s.payload["p"] == "app" and (s.payload["ring"] or not s.has_payload)) and number > 1:
+            # the first one of the app too: a watch keeps what the run before has left
+            if s.payload["p"] == "app" and (number == 1 or steps or s.payload["ring"] or not s.has_payload) or steps and number > 1:
                 fresh = True
             if fresh:
                 w.opens()
@@ -244,11 +266,13 @@ def again(app, watch, folder, scenes):
     """The pictures of these scenes, once more by themselves: on a busy machine a press of the test's is lost now and then (one scene of
     2,129, another each time), and the picture is of the step before. What has really changed is so the second time as well."""
     os.makedirs(folder, exist_ok=True)
-    env = dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix="screens-"))
+    env = own()
     try:
         subprocess.run([sys.executable, os.path.abspath(__file__), "--one", app, watch, folder, *scenes], env=env, timeout=300 + 20 * len(scenes))
     except subprocess.TimeoutExpired:
         return {}
+    finally:
+        gone(env["TMPDIR"])
     path = os.path.join(folder, "result.json")
     return json.load(open(path))["prints"] if os.path.exists(path) else {}
 
@@ -279,13 +303,14 @@ def main():
             w = left.pop(0)
             folder = os.path.abspath(os.path.join(a.folder, a.app, w))
             os.makedirs(folder, exist_ok=True)
-            env = dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix="screens-"))
-            going[w] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), "--one", a.app, w, folder, *a.scenes], env=env), folder, time.time())
-        for w, (process, folder, began) in list(going.items()):
+            env = own()
+            going[w] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), "--one", a.app, w, folder, *a.scenes], env=env), folder, env["TMPDIR"], time.time())
+        for w, (process, folder, temporary, began) in list(going.items()):
             if process.poll() is None and time.time() - began < limit:
                 continue
             ended = process.poll() is not None
             process.kill()
+            gone(temporary)
             path = os.path.join(folder, "result.json")
             results[w] = json.load(open(path)) if os.path.exists(path) else {"prints": {}, "wrong": ["it %s: %s/log.txt" % ("ended by itself" if ended else "didn't finish in %d s" % limit, folder)]}
             del going[w]

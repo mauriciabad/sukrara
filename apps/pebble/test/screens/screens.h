@@ -25,6 +25,7 @@ void screens_long(ButtonId b, uint16_t ms, ClickHandler f, ClickHandler up);
 void screens_raw(ButtonId b, ClickHandler down, ClickHandler up, void *context);
 void *screens_malloc(size_t n);
 void screens_text(const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at);
+extern bool screens_forgets; // the test has cleared what the app kept, and closes it
 
 #ifndef SCREENS_OWN
 #undef quiet_time_is_active
@@ -49,6 +50,9 @@ void screens_text(const char *t, GFont font, GRect box, GTextOverflowMode overfl
 #define window_raw_click_subscribe(b, down, up, context) screens_raw(b, down, up, context)
 #define malloc(n) screens_malloc(n)
 #define launch_reason() screens_reason()
+// an app that runs still has its queue, and writes it again when its time to ask comes before it is closed: right for a person, wrong here
+#define persist_write_data(key, b, n) (screens_forgets ? (int)(n) : persist_write_data(key, b, n))
+#define persist_write_int(key, v) (screens_forgets ? (int)sizeof(int32_t) : persist_write_int(key, v))
 #undef preferred_content_size
 #define preferred_content_size() screens_size()
 #endif

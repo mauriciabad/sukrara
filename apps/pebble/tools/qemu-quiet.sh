@@ -16,4 +16,5 @@ for x in "$@"; do
   esac
   a+=("$x")
 done
+[ -z "${QEMU_PIDS:-}" ] || echo $$ >> "$QEMU_PIDS" # test/screens/screens.py ends it if it never answers
 exec "$Q" "${a[@]}"

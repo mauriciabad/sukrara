@@ -40,6 +40,7 @@ static struct __attribute__((packed)) {
 } s;
 static char s_keys[40];
 static bool s_began;
+bool screens_forgets;
 static AppMessageInboxReceived s_received;
 static TickHandler s_minute;
 
@@ -316,6 +317,7 @@ static void received(DictionaryIterator *it, void *context) {
     s_began = false;
 #if SK_PROFILES & 2
     if (s.flags & CLEAR) {
+      screens_forgets = true;
       for (int i = 0; i < 100; i++) persist_delete(i);
       return;
     }
