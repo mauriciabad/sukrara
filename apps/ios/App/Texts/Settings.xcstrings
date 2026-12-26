@@ -57,6 +57,16 @@
         }
       }
     },
+    "A low or a high alerts only once your glucose has been out of range this long in a row. Very low and extremely high never wait. Coming back into range by less than the bounce is no new alert.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una baja o una alta alerta solo cuando tu glucosa lleva este tiempo seguido fuera de rango. Muy baja y extremadamente alta nunca esperan. Volver al rango por menos que el rebote no es una alerta nueva."
+          }
+        }
+      }
+    },
     "A report says something about your health or that of the person you follow. By sending it, you agree that Sukrara's developer uses it, with the help of AI tools, to fix the problem and answer you.": {
       "localizations": {
         "es": {
@@ -167,6 +177,16 @@
         }
       }
     },
+    "An Alert's Buttons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botones de una alerta"
+          }
+        }
+      }
+    },
     "Another Sukrara": {
       "localizations": {
         "es": {
@@ -196,6 +216,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Con qué glucosa te alerta este iPhone"
+          }
+        }
+      }
+    },
+    "Back in Range By": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De vuelta en rango por"
+          }
+        }
+      }
+    },
+    "Back in Range For": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De vuelta en rango durante"
           }
         }
       }
@@ -289,6 +329,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerrar"
+          }
+        }
+      }
+    },
+    "Comes from their phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene de su móvil"
+          }
+        }
+      }
+    },
+    "Comes from your other phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene de tu otro móvil"
           }
         }
       }
@@ -403,6 +463,16 @@
         }
       }
     },
+    "Fine-Tuning": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuste fino"
+          }
+        }
+      }
+    },
     "Finish Setting Up": {
       "localizations": {
         "es": {
@@ -433,6 +503,16 @@
         }
       }
     },
+    "High Alerts Wait": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las alertas de alta esperan"
+          }
+        }
+      }
+    },
     "Hold a pen to the iPhone to log its doses": {
       "localizations": {
         "es": {
@@ -453,6 +533,16 @@
         }
       }
     },
+    "How long Mute lasts, and how often an alert repeats after Repeat Less.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto dura Silenciar y cada cuánto se repite una alerta tras Repetir menos."
+          }
+        }
+      }
+    },
     "How Reports Are Handled": {
       "localizations": {
         "es": {
@@ -469,6 +559,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ideas en GitHub"
+          }
+        }
+      }
+    },
+    "Ignore Bounces Within": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar rebotes de hasta"
           }
         }
       }
@@ -533,6 +633,16 @@
         }
       }
     },
+    "Low Alerts Wait": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las alertas de baja esperan"
+          }
+        }
+      }
+    },
     "Low Power Mode": {
       "localizations": {
         "es": {
@@ -569,6 +679,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mail lo está enviando"
+          }
+        }
+      }
+    },
+    "Mute and Repeat Less end by themselves once your glucose is this far back in range, for this long.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar y Repetir menos acaban solos cuando tu glucosa lleva este tiempo de vuelta en rango, y por este margen."
+          }
+        }
+      }
+    },
+    "Mute For": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar durante"
+          }
+        }
+      }
+    },
+    "Near an Alert Level": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca de un nivel de alerta"
           }
         }
       }
@@ -659,6 +799,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada registrado en este tiempo."
+          }
+        }
+      }
+    },
+    "Nothing to reset": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada que restablecer"
           }
         }
       }
@@ -776,6 +926,16 @@
         }
       }
     },
+    "Rarely needed: the standard suits most people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocas veces hace falta: lo estándar sirve a casi todos."
+          }
+        }
+      }
+    },
     "Readings come from %@'s phone. If they're wrong there too, send a report from that phone as well.": {
       "localizations": {
         "es": {
@@ -816,6 +976,16 @@
         }
       }
     },
+    "Repeat Less: Every": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetir menos: cada"
+          }
+        }
+      }
+    },
     "Report a Problem": {
       "localizations": {
         "es": {
@@ -832,6 +1002,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Informar de un problema, ideas"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer"
+          }
+        }
+      }
+    },
+    "Reset Fine-Tuning": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer el ajuste fino"
+          }
+        }
+      }
+    },
+    "Reset fine-tuning?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Restablecer el ajuste fino?"
           }
         }
       }
@@ -1022,6 +1222,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "The waits near an alert level and what the buttons do go back to the standard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las esperas cerca de un nivel de alerta y lo que hacen los botones vuelven a lo estándar."
           }
         }
       }
