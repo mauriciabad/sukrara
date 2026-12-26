@@ -4,10 +4,12 @@
 package app.mauri.sukrara.apple
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.TreatmentKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -17,13 +19,31 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.coroutines.resume
 
-/** One account of LibreView's app API, as docs/04 and docs/45 found it: one active device, one live token, a row per device and number. */
+/** One account of LibreView's app API, as docs/04 and docs/45 found it: for each app one active device and one live token, a row per device and number. */
 internal class MadeUpLibreView : Web {
+    class App(var active: String? = null, var token: String = "")
+
     var isThere = true
     var password = "secret"
-    var active: String? = null
-    var token = ""
+
+    /** By `GatewayType`: whoever signs in as one of them ends that one's session, and only that one's. */
+    val apps = mapOf(LIBRE3 to App(), LIBRELINK to App())
+    var active: String? by apps.getValue(LIBRE3)::active
+    var token: String by apps.getValue(LIBRE3)::token
+
+    /** Nothing with insulin, carbs or a note in it is taken. */
+    var refusesTreatments = false
+
+    /** What a doctor sees of the log: app and number → `RapidActing 4.5`, `Lunch 30`, `pasta`. */
+    val log = LinkedHashMap<Pair<String, Long>, String>()
+    val logged = mutableListOf<Long>()
+
+    /** Taken back, and it wasn't there. */
+    var lost = 0
+
+    fun log(app: String) = log.filterKeys { it.first == app }.values.toList()
     var asked = 0
+    var askedForTokens = 0
     var posts = 0
     var starts = 0
 
@@ -41,35 +61,57 @@ internal class MadeUpLibreView : Web {
 
     private fun JsonObject.text(k: String) = getValue(k).jsonPrimitive.content
 
+    private fun JsonObject.app() = apps.getValue(text("GatewayType"))
+
+    private fun JsonObject.mayPost() = text("UserToken") == app().token
+
     private fun say(path: String, o: JsonObject?): String =
         when (path) {
             "/lv/assets" -> """{"Configuration":"$BASE/lv/config"}"""
             "/lv/config" -> """{"newYuUrl":"$BASE/lv","newYuApiKey":"key"}"""
+            "/lv/librelink-config" -> """{"newYuUrl":"$BASE/lv"}"""
             "/lv/api/nisperson/getauthentication" -> signIn(o!!)
-            "/lv/api/nisperson" -> if (o!!.text("UserToken") == token) """{"status":0}""" else WRONG
-            "/lv/api/measurements" -> if (o!!.text("UserToken") == token) keep(o) else WRONG
+            "/lv/api/nisperson" -> if (o!!.mayPost()) """{"status":0}""" else WRONG
+            "/lv/api/measurements" -> if (o!!.mayPost()) keep(o) else WRONG
             else -> error(path)
         }
 
     private fun signIn(o: JsonObject): String {
+        askedForTokens++
         val device = o.text("DeviceId")
         if (o.text("Password") != password) return """{"status":2,"reason":"notAuthenticated"}"""
-        if (o.text("SetDevice") == "false" && active != null && active != device) return """{"status":20,"reason":"wrongDeviceForUser"}"""
-        active = device
-        token = "t$asked"
-        return """{"status":0,"result":{"UserToken":"$token","AccountId":"a","DateOfBirth":"1","FirstName":"A","LastName":"B"}}"""
+        val app = o.app()
+        if (o.text("SetDevice") == "false" && app.active != null && app.active != device) return """{"status":20,"reason":"wrongDeviceForUser"}"""
+        app.active = device
+        app.token = "t$asked"
+        return """{"status":0,"result":{"UserToken":"${app.token}","AccountId":"a","DateOfBirth":"1","FirstName":"A","LastName":"B"}}"""
     }
 
     private fun keep(o: JsonObject): String {
         posts++
-        val log = o.getValue("DeviceData").jsonObject.getValue("measurementLog").jsonObject
-        for (e in log.getValue("scheduledContinuousGlucoseEntries").jsonArray) {
+        val body = o.getValue("DeviceData").jsonObject.getValue("measurementLog").jsonObject
+        val generic = body.getValue("genericEntries").jsonArray.map { it.jsonObject }.groupBy { it.text("type").substringAfterLast('.') }
+        val entries =
+            body.getValue("insulinEntries").jsonArray.map { it.jsonObject to "${it.jsonObject.text("insulinType")} ${it.jsonObject.text("units")}" } +
+                body.getValue("foodEntries").jsonArray.map { it.jsonObject to "${it.jsonObject.text("foodType")} ${it.jsonObject.text("gramsCarbs")}" } +
+                generic["customnote"].orEmpty().map { it to it.getValue("extendedProperties").jsonObject.text("text") }
+        if (refusesTreatments && entries.isNotEmpty()) return """{"status":1,"reason":"not taken"}"""
+        for ((e, what) in entries) {
+            val row = o.text("GatewayType") to e.getValue("recordNumber").jsonPrimitive.long
+            if ((e.getValue("extendedProperties").jsonObject["action"] as? JsonPrimitive)?.content == "deleted") {
+                if (log.remove(row) == null) lost++
+            } else {
+                logged += row.second
+                log[row] = what
+            }
+        }
+        for (e in body.getValue("scheduledContinuousGlucoseEntries").jsonArray) {
             val number = e.jsonObject.getValue("recordNumber").jsonPrimitive.long
             sent += number
             val at = seconds(e.jsonObject.getValue("extendedProperties").jsonObject.text("factoryTimestamp"))
             if ((active!! to number) !in rows) rows[active!! to number] = at
         }
-        starts += log.getValue("genericEntries").jsonArray.size
+        starts += generic["sensorstart"].orEmpty().size
         return """{"status":0}"""
     }
 
@@ -79,6 +121,8 @@ internal class MadeUpLibreView : Web {
 
     companion object {
         const val BASE = "http://127.0.0.1:1"
+        const val LIBRE3 = "FSLibreLink3.Android"
+        const val LIBRELINK = "FSLibreLink.Android"
         private const val WRONG = """{"status":20,"reason":"wrongDeviceInToken"}"""
     }
 }
@@ -96,6 +140,9 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
     var since = 0L
     private var serial = ""
     private var start = 0L
+
+    /** What was logged here, by history. */
+    val own = MadeUpIPhone(time)
     var sending = make()
 
     private fun make() =
@@ -122,6 +169,7 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
                     return true
                 }
             },
+            own,
             MadeUpLibreView.BASE,
             { println(it) },
             { now = it },
@@ -155,7 +203,7 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
         tellSensor()
     }
 
-    private fun tellSensor() = sending.sensor(serial, start, start + 14 * 86_400, 20_160, 60, since)
+    private fun tellSensor() = sending.sensor(SENSOR, serial, start, start + 14 * 86_400, 20_160, 60, since)
 
     suspend fun minutes(n: Int) =
         repeat(n) {
@@ -165,6 +213,33 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
             val fives = if (skips || old < 60) emptyList() else listOf(five(old))
             wait { done -> sending.readings(serial, SensorValue(minute, 100 + minute % 50, time, 0.5), fives, done) }
         }
+
+    /** Their own glucose from LibreLinkUp, an answer a minute. [type]: which Libre app has the sensor; [uploads]: LibreLinkUp gets its glucose. */
+    suspend fun libreApp(minutes: Int, type: Int = 40068, uploads: Boolean = true) =
+        repeat(minutes) {
+            time += 60
+            if (uploads) newest = time - 30
+            wait { done -> sending.libreApp(ACCOUNT, type, newest, time, done) }
+        }
+
+    private var newest = 0L
+
+    /** Logged, changed or deleted here now. */
+    suspend fun logs(
+        id: Int,
+        kind: TreatmentKind,
+        amount: Double,
+        note: String = "",
+        via: String? = null,
+        deleted: Boolean = false,
+        at: Long = time,
+        history: String = SENSOR,
+    ) {
+        own.time = time
+        own.logs(history, MadeUpIPhone.id(id), kind, amount, note, via, deleted, at)
+        wait { sending.logged(it) }
+        time += 1
+    }
 
     private fun five(minute: Int) = SensorValue(minute, 100 + minute % 50, start + 60L * (minute + 1), null)
 
@@ -189,6 +264,10 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
 
     suspend fun turn(on: Boolean) = ask { sending.turn(on, it) }
 
+    suspend fun choose(glucose: Boolean, treatments: Boolean) = ask { sending.choose(glucose, treatments, it) }
+
+    suspend fun sendAgain() = ask { sending.sendAgain(it) }
+
     suspend fun takeOver() = ask { sending.takeOver(it) }
 
     suspend fun sendEarlier() = ask { sending.sendEarlier(it) }
@@ -203,5 +282,11 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
         val a = suspendCancellableCoroutine { c -> what { c.resume(it) } }
         look()
         return a
+    }
+
+    companion object {
+        /** The histories: what this phone's own sensor said, and what LibreLinkUp says. */
+        const val SENSOR = "sensor"
+        const val ACCOUNT = "llu.person"
     }
 }

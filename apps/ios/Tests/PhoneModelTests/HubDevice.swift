@@ -76,7 +76,7 @@ final class HubDevice: ScenarioDevice {
         post.real = Notifier(
             center: shade, sounds: nil, text: AlertText(language: .en), clock: clock,
             throughFocus: { true }, zone: zone
-        ) { [weak self] in self?.logic?.alerts.ringSettings ?? settings }
+        ) { [weak self] in self?.logic?.alerts.ringSettings(at: $0) ?? settings }
         (desk, wake) = (HandDesk(), HandWake())
         let files = LiveFiles(paths: SukraraPaths(home: home))
         if !FileManager.default.fileExists(atPath: files.alertSettings.path) {
@@ -89,7 +89,7 @@ final class HubDevice: ScenarioDevice {
         // as the app does (`PhoneAlerts.answers`): what rings if nothing new comes is with iOS
         logic.alerts.plansAhead = true
         // her *Alert sources* are about a pump that Sukrara can't read, whose data never stops
-        if !settings.rings.isEmpty { logic.take(.init(isUsed: true, system: .tandem)) }
+        if !settings.rings.isEmpty { logic.parts.pump.take(.init(isUsed: true, system: .tandem)) }
         logic.start { _ in }
         await logic.settled()
         // on the screen: a source that must be asked is heard, as a Mac awake hears it
@@ -204,7 +204,7 @@ final class HubDevice: ScenarioDevice {
             if role == .wearer { _ = await logic.log(entries) }
         case .sensorScanned: await tell([.scanned])
         case .settings(let new):
-            if !new.rings.isEmpty { logic.take(.init(isUsed: true, system: .tandem)) }
+            if !new.rings.isEmpty { logic.parts.pump.take(.init(isUsed: true, system: .tandem)) }
             _ = await logic.set(alerts: own(new))
             if role == .mirroring { await tell([.wearer(wearer)]) }
         case .clockChanged:
@@ -278,7 +278,7 @@ final class HubDevice: ScenarioDevice {
             case .alert(let f, _):
                 rang.insert(f.id)
                 post.rangByItself(
-                    f, logic?.alerts.ringSettings.at(ring.at, in: zone).ring(f.kind) ?? .notification)
+                    f, logic?.alerts.ringSettings(at: ring.at).at(ring.at, in: zone).ring(f.kind) ?? .notification)
             case .sensorEnded: post.saw.append(.says("Sensor ended"))
             }
         }

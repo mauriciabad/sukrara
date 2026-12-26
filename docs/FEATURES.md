@@ -6732,8 +6732,10 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **The card's pages** (`CardPages`, `App/Look`) have the card on top, drawn by the renderer: an *Example* with the person's
   settings, or *Your Data*, one tap apart from page to page. They change it at once; a change that couldn't be kept goes back with the
   reason. **Readings**: the unit, **Trend Arrow** and where each of the six ranges begins, from round numbers that keep them in order.
-  **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph* with its *Crown at 100%*, *Sensor Time Left*. Treatments
-  and lines on the graph have no page: as standard, or as the followed person has them.
+  **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph* with its *Crown at 100%*, *Sensor Time Left*, *Lines Across the
+  Graph* (up to 6, each typed in the unit in use and taken away with its −; one that can't be says why) and *Treatments* (mark, mute line, amount and
+  how long ago, for rapid insulin, long-acting insulin, carbs and notes; *Reset Treatments*), drawn with every kind of treatment on top. Not seen on a
+  screen yet. Your followers get both.
 - **Trend Arrow** (`TrendArrowPage`): *Same as your sensor's app* or *your pump*, over the three looks, each with the arrow of the
   preview, and the four ways the trend is calculated. The same rules and words as the Mac (`TrendPreview.swift`).
 - **Metrics** (`MetricsPages`; [Metrics beside the glucose](#metrics-beside-the-glucose)): the Mac's groups, rules and words
@@ -6801,8 +6803,8 @@ licences of all it links in About › *Licenses*, and a privacy manifest that sa
 ## Insulin pump (iPhone)
 
 What [Insulin pump](#insulin-pump-both-apps) says holds, with the Mac's Swift (`App/Mac`) and, for the reminders and the pump's
-clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a person sets (`live/pump.json`) and remembers
-(`live/pump-care.json`); `PumpCarePlan` says what is told, `PumpNotices` gives it to iOS after every alert of the glucose.
+clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a person sets (`live/pump-care.json`) and remembers
+(`live/pump-care-memory.json`); `PumpCarePlan` says what is told, `PumpNotices` gives it to iOS after every alert of the glucose.
 
 - **Settings › Insulin Pump** (`PumpView`): its name and what it does now, *Active Insulin* with what it counts, how old that is
   and from where; *Infusion Set*, *Reservoir*, *Pump Battery*; *Where Alerts Ring* and *High That Won't Come Down*; *Pump's

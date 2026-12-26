@@ -116,6 +116,9 @@ public struct LluGraph: Equatable, Sendable {
     public var readings: [Point]
     public var sensor: LluSensor?
     public var name: String
+    /// The app that uploads them, by its device type (`dtid`: 40068 = the FreeStyle Libre 3 app, 40066 / 40067 = LibreLink); nil = not
+    /// said.
+    public var deviceType: Int?
 }
 
 /// THE LibreLinkUp client's pure rules (docs/44 step 2, contracts/sources/librelinkup; Android `:core:data`
@@ -322,7 +325,15 @@ public enum LibreLinkUp {
             guard let sn = text(s["sn"]), !sn.isEmpty, let a = number(s["a"]), a > 0 else { return nil }
             return LluSensor(serial: sn, start: Int(a))
         }.first
-        return LluGraph(readings: out, sensor: sensor, name: nameOf(conn))
+        return LluGraph(readings: out, sensor: sensor, name: nameOf(conn), deviceType: deviceType(data))
+    }
+
+    /// The connection's patient device, else the first active sensor's device (contracts/treatments/libreview-librelink-fixture.json
+    /// `deviceType`).
+    static func deviceType(_ data: [String: Any]) -> Int? {
+        let patient = (data["connection"] as? [String: Any])?["patientDevice"] as? [String: Any]
+        let active = ((data["activeSensors"] as? [Any])?.first as? [String: Any])?["device"] as? [String: Any]
+        return [patient, active].compactMap { number($0?["dtid"]).flatMap { Int(exactly: $0) } }.first
     }
 
     /// THE rank rule for LibreLinkUp's two ids (contracts/sources/dedup.json; `ReadingRank.merge` gives the same):

@@ -57,7 +57,7 @@ struct PumpCareTests {
         let world = LiveWorld(at: Self.monday, outside: outside)
         await world.start()
         await world.reading(110)
-        return (world, world.logic.pumpCare!, outside)
+        return (world, world.logic.parts.pump.care, outside)
     }
 
     private func pump(site: Int64? = nil, units: Double? = nil, at t: Int64) -> PumpState {
@@ -83,7 +83,7 @@ struct PumpCareTests {
         #expect(try await care.put(Self.set).get() == ())
         await world.tell(.pump(pump(at: now)))
         #expect(told(outside)?.reminders.isEmpty == true)
-        try await world.logic.answerPump(.changed).get()
+        try await world.logic.parts.pump.answer(.changed).get()
         let worn = try #require(care.worn)
         #expect(worn.type == "minimed-extended" && worn.lifeDays == 7 && care.left(worn) == 7)
         let telling = try #require(told(outside))
@@ -97,7 +97,7 @@ struct PumpCareTests {
         let (world, care, outside) = await world()
         _ = await care.put(Self.set)
         await world.tell(.pump(pump(at: now)))
-        _ = await world.logic.answerPump(.changed)
+        _ = await world.logic.parts.pump.answer(.changed)
         let part = try #require(outside.last?.card?.pump?.parts.first { $0.kind == .site })
         #expect(part.days == 7)
     }
@@ -106,7 +106,7 @@ struct PumpCareTests {
         let (world, care, outside) = await world()
         _ = await care.put(Self.set)
         await world.tell(.pump(pump(at: now)))
-        _ = await world.logic.answerPump(.changed)
+        _ = await world.logic.parts.pump.answer(.changed)
         _ = await care.put(MySet(id: "minimed-extended", days: 5))
         #expect(care.last?.sd == 5 && care.worn.flatMap(care.left) == 5)
         #expect(told(outside)?.reminders.first?.at == now + 5 * day + 11 * 3600)
@@ -126,7 +126,7 @@ struct PumpCareTests {
         await world.logic.settled()
         world.endAndMakeAgain()
         await world.start()
-        let again = world.logic.pumpCare!
+        let again = world.logic.parts.pump.care
         #expect(
             again.kept.sets == [Self.set]
                 && again.kept.reminders.reminders == [
@@ -143,7 +143,7 @@ struct PumpCareTests {
         await world.logic.settled()
         world.endAndMakeAgain()
         await world.start()
-        world.logic.take(.init(isUsed: true, system: .miniMed))
+        world.logic.parts.pump.take(.init(isUsed: true, system: .miniMed))
         await world.reading(112)
         #expect(told(outside)?.reminders == planned)
     }
@@ -173,9 +173,9 @@ struct PumpCareTests {
         let (world, care, outside) = await world()
         _ = await care.put(Self.set)
         await world.tell(.pump(pump(site: now - 7 * day, at: now)))
-        _ = await world.logic.answerPump(.snooze)
+        _ = await world.logic.parts.pump.answer(.snooze)
         #expect(told(outside)?.reminders.first == .init(at: now + 3600, left: 0))
-        _ = await world.logic.answerPump(.remindersOff)
+        _ = await world.logic.parts.pump.answer(.remindersOff)
         #expect(told(outside)?.reminders.isEmpty == true && !care.kept.reminders.on)
     }
 
@@ -190,10 +190,10 @@ struct PumpCareTests {
         // a set of seven days with four left: likelier only the insulin
         #expect(told(outside)?.refill == .init(at: now - 300, first: .reservoir))
         #expect(care.refill == now - 300)
-        _ = await world.logic.answerPump(.refill(isSetToo: true))
+        _ = await world.logic.parts.pump.answer(.refill(isSetToo: true))
         #expect(care.last?.t == now - 300 && told(outside)?.refill == nil && care.refill == nil)
         // a late second answer logs nothing more
-        _ = await world.logic.answerPump(.refill(isSetToo: true))
+        _ = await world.logic.parts.pump.answer(.refill(isSetToo: true))
         #expect(care.entries.count == 1)
     }
 
@@ -202,7 +202,7 @@ struct PumpCareTests {
         _ = await care.put(Self.set)
         await world.tell(.pump(pump(site: now - 3 * day, units: 40, at: now - 600)))
         await world.tell(.pump(pump(site: now - 3 * day, units: 280, at: now - 300)))
-        _ = await world.logic.answerPump(.refill(isSetToo: false))
+        _ = await world.logic.parts.pump.answer(.refill(isSetToo: false))
         #expect(
             told(outside)?.refill == nil && care.entries.isEmpty && care.worn.flatMap(care.left) == 4)
     }
@@ -212,13 +212,13 @@ struct PumpCareTests {
     @Test func thePumpsClockIsToldOncePerPairOfClocks() async throws {
         let (world, care, outside) = await world()
         await world.tell(.pump(pump(at: now)))
-        world.logic.take(
+        world.logic.parts.pump.take(
             .init(isUsed: true, system: .miniMed, clock: PumpClock(offsetS: -21_600, t: now)))
         await world.reading(112)
         #expect(told(outside)?.clockApartS == 21_600 && care.clockApartS == 21_600)
-        _ = await world.logic.answerPump(.clockSeen)
+        _ = await world.logic.parts.pump.answer(.clockSeen)
         #expect(told(outside)?.clockApartS == nil && care.clockApartS == 21_600)
-        _ = await world.logic.answerPump(.clockOff)
+        _ = await world.logic.parts.pump.answer(.clockOff)
         #expect(care.clockApartS == nil && !care.kept.clockPrompt)
     }
 
@@ -268,7 +268,7 @@ struct PumpCareTests {
         #expect(world.logic.alerts.ringSettings.rings == [.pump])
         // its data stops: every alert rings as set
         await world.pass(minutes: 30)
-        #expect(care.holds(rules) == false && world.logic.alerts.ringSettings.rings.isEmpty)
+        #expect(care.holds(rules, at: world.clock.now) == false && world.logic.alerts.ringSettings.rings.isEmpty)
         #expect(world.logic.alerts.settings.rings == [.pump])
     }
 
@@ -278,7 +278,7 @@ struct PumpCareTests {
         var rules = world.logic.alerts.settings
         (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.miniMed.rawValue)
         _ = await world.logic.set(alerts: rules)
-        world.logic.take(.init(isUsed: true, system: .tandem))
+        world.logic.parts.pump.take(.init(isUsed: true, system: .tandem))
         await world.logic.settled()
         #expect(
             world.logic.alerts.settings.rings.isEmpty && world.logic.alerts.settings.ringsPump.isEmpty)
@@ -287,7 +287,7 @@ struct PumpCareTests {
     @Test func turnOffOnTheChecklistKeepsEverythingElse() async throws {
         let (world, _, _) = await world()
         let before = world.logic.alerts.settings
-        await world.logic.turnHighCheckOff()
+        await world.logic.parts.pump.turnHighCheckOff()
         var expected = before
         expected.highCheck = false
         #expect(world.logic.alerts.settings == expected)

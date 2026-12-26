@@ -8,17 +8,17 @@
 
     /// The made-up pump of the scenes `pump` and `pumpLate`, and what a person looks after on it: nothing is told outside.
     enum ScriptedPump {
-        static func care(log: @escaping ([Treatment]) async -> Answer) -> PumpCare {
+        static func care() -> PumpCare {
             let home = URL.temporaryDirectory.appending(
                 path: "scripted-pump-" + UUID().uuidString, directoryHint: .isDirectory)
             let files = LiveFiles(paths: SukraraPaths(home: home))
             files.prepare()
             let care = PumpCare(
-                kept: files.pump(PhoneClock()), memory: files.pumpCare(PhoneClock()), rules: Rules(),
+                kept: files.pumpCare(PhoneClock()), memory: files.pumpCareMemory(PhoneClock()), rules: Rules(),
                 clock: PhoneClock(), zone: { .current })
-            care.log = log
             care.changed = { [weak care] in _ = care?.telling() }
             Task {
+                await care.load()
                 _ = await care.set(sets: [
                     MySet(id: "minimed-mio-advance", days: 3), MySet(id: "minimed-extended", days: 7),
                 ])
@@ -51,11 +51,12 @@
             return pump
         }
 
-        static func use(late: Bool, now: Date) -> PumpCare.PumpUse {
+        static func use(late: Bool, now: Date) -> PumpFacts {
             let offset = Int64(TimeZone.current.secondsFromGMT(for: now))
-            return .init(
-                isUsed: true, system: .miniMed,
-                clock: PumpClock(offsetS: offset - (late ? 21_600 : 0), t: Int64(now.timeIntervalSince1970) - 120))
+            let at = now.addingTimeInterval(-120)
+            return PumpFacts(
+                pump: .miniMed, isAnswered: true, person: .yours, at: at,
+                clock: .init(offsetS: offset - (late ? 21_600 : 0), t: Int64(at.timeIntervalSince1970)))
         }
 
         /// Enough for a picture: the due evening and the next ones.

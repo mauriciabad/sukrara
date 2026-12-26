@@ -44,6 +44,19 @@ nonisolated struct LookText: Sendable {
             config.pump.statuses = PumpLook.statuses(text)
             return true
         },
+        LookText("graph.marks", \.marks.settingsText) { config, text in
+            // a kind it doesn't name keeps its standard: a text without any is none
+            guard MarkShow.kindIds.contains(where: { text.contains("\($0):") }) else { return false }
+            config.marks = MarkShow.parseSettings(text)
+            return true
+        },
+        // empty = none
+        LookText("graph.lines", { GraphConfig.linesText($0.lines) }) { config, text in
+            let lines = GraphConfig.parseLines(text)
+            guard !lines.isEmpty || text.isEmpty else { return false }
+            config.lines = lines
+            return true
+        },
     ]
 
     private init(

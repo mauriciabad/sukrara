@@ -24,7 +24,9 @@ struct SettingsSchemaTests {
             guard let at = row["iphone"] as? [String: Any], at["store"] as? String == store else { return nil }
             return Place(
                 id: row["id"] as? String ?? "?", key: at["key"] as? String ?? "", path: at["path"] as? String,
-                preset: row["default"] ?? (row["number"] as? String).flatMap { numbers[$0]?["default"] })
+                // a list is kept as the text that every file has of it
+                preset: (row["default"] as? [Any]).map { $0.map { "\($0)" }.joined(separator: ",") } ?? row["default"]
+                    ?? (row["number"] as? String).flatMap { numbers[$0]?["default"] })
         }
     }
 
@@ -41,6 +43,7 @@ struct SettingsSchemaTests {
         #expect(
             stores.isSuperset(of: [
                 "alerts", "look", "activity", "sensorEnd", "sensorCalendar", "settings", "source", "running", "pump",
+                "pumpCare",
                 "keychain", "sharing",
                 "health", "pens", "sending", "sendingNightscout", "sendingTidepool", "widget",
             ]))
@@ -74,7 +77,7 @@ struct SettingsSchemaTests {
         let config = try #require(stored["config"] as? [String: Any])
         let bands = try #require(config["bands"] as? [String: Any])
         let rows = try places("look")
-        #expect(rows.count == 28)
+        #expect(rows.count == 31)
         for row in rows {
             // said once somebody chooses it, and then by whose glucose it is
             if row.id == "source.sensorLook" { continue }
@@ -89,7 +92,8 @@ struct SettingsSchemaTests {
                 continue
             }
             let folder =
-                row.id.hasPrefix("graph.band.") ? bands : row.id.hasPrefix("graph.") ? config : stored
+                row.id.hasPrefix("graph.band.")
+                ? bands : row.id.hasPrefix("graph.") || row.id == "sensor.countdownHours" ? config : stored
             let kept = try #require(folder[row.key], "\(row.id)")
             let preset = try #require(row.preset, "\(row.id)")
             #expect("\(kept)" == "\(preset)", "\(row.id)")
@@ -105,6 +109,9 @@ struct SettingsSchemaTests {
         config.slots = GraphConfig.defaultSlots.reversed()
         config.pump.statuses = [.paused]
         config.ringOrder.reverse()
+        (config.lines, config.marks) = (
+            [80, 140], config.marks.setting("carbs", "amount", true).setting("note", "point", false)
+        )
         var read = GraphConfig()
         for text in LookText.all {
             #expect(text.take(&read, text.read(config)), "\(text.id)")
@@ -139,14 +146,6 @@ struct SettingsSchemaTests {
         let kept = KeptSettings(levelsConfirmed: .now, searches: ["low"])
         let stored = try object(try JSONEncoder().encode(kept))
         for row in try places("settings") { #expect(stored[row.key] != nil, "\(row.id)") }
-    }
-
-    @Test func pump() throws {
-        let stored = try object(try JSONEncoder().encode(KeptPumpCare()))
-        #expect(Set(try places("pump").map(\.key)) == Set(stored.keys))
-        for row in try places("pump") where row.preset != nil && row.id != "pump.sets" {
-            #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
-        }
     }
 
     @Test func sensorCalendar() throws {
@@ -187,6 +186,14 @@ struct SettingsSchemaTests {
     @Test func pump() throws {
         let stored = try object(try JSONEncoder().encode(PumpChoice()))
         #expect(Set(try places("pump").map(\.key)) == Set(stored.keys))
+    }
+
+    @Test func pumpCare() throws {
+        let stored = try object(try JSONEncoder().encode(KeptPumpCare()))
+        #expect(Set(try places("pumpCare").map(\.key)) == Set(stored.keys))
+        for row in try places("pumpCare") where row.preset != nil && row.id != "pump.sets" {
+            #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
+        }
     }
 
     @Test func secrets() throws {

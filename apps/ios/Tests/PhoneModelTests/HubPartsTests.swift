@@ -37,6 +37,16 @@ struct HubPartsTests {
         #expect(probe.told.suffix(2) == ["woken", "away"])
     }
 
+    /// Its file can't be read, or it asks somebody who doesn't answer: the sensor is read all the same, and a very low rings.
+    @Test(.timeLimit(.minutes(1))) func aPartThatNeverBeginsDoesntKeepTheSensorWaiting() async {
+        final class Stuck: HubPart { func begin() async { try? await Task.sleep(for: .seconds(600)) } }
+        let world = LiveWorld()
+        world.logic.parts.all = [Stuck()]
+        await world.start()
+        await world.reading(50)
+        #expect(world.seen.alerts.active.map(\.kind) == [.veryLow])
+    }
+
     @Test func onlyOnesOwnGlucoseGoesOut() async {
         let own = LiveWorld()
         #expect(!own.logic.goesOut)

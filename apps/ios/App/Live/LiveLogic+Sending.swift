@@ -145,15 +145,20 @@ final class SendingPart: HubPart, SendingAsks {
 
         @MainActor func entries(in history: String, since: Date) async -> [SentEntry] {
             guard let part, let kept = await part.files(of: history)?.log else { return [] }
-            return LiveLogic.facts(of: kept).entries.filter { Double($0.u) >= since.timeIntervalSince1970 * 1000 }.map {
-                let writers = kept.writers?[$0.id]
-                let author = writers?.u == $0.u ? writers?.author : nil
-                var entry = $0
-                if author != nil { entry.o = .follower }
-                return SentEntry(
-                    entry: SharedEntry(treatment: entry, creator: writers?.creator, author: author),
-                    via: kept.locks[$0.id], isHeld: part.hub.parts.pens.isOpen($0))
-            }
+            return part.entries(of: kept, since: since)
+        }
+    }
+
+    /// What was logged, changed or deleted since then, with who wrote it.
+    func entries(of kept: KeptLog, since: Date) -> [SentEntry] {
+        LiveLogic.facts(of: kept).entries.filter { Double($0.u) >= since.timeIntervalSince1970 * 1000 }.map {
+            let writers = kept.writers?[$0.id]
+            let author = writers?.u == $0.u ? writers?.author : nil
+            var entry = $0
+            if author != nil { entry.o = .follower }
+            return SentEntry(
+                entry: SharedEntry(treatment: entry, creator: writers?.creator, author: author),
+                via: kept.locks[$0.id], isHeld: hub.parts.pens.isOpen($0))
         }
     }
 

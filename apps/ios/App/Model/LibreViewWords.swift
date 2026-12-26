@@ -15,8 +15,10 @@ extension Words {
     /// How the upload does, in a few words that can follow others; nil = it is off.
     static func upload(_ facts: LibreViewFacts, now: Date, calendar: Calendar = .current) -> String? {
         guard facts.isOn else { return nil }
-        guard facts.readsSensor else { return String(localized: "nothing is sent now") }
+        guard facts.sendsSomething else { return String(localized: "nothing is sent now") }
         switch facts.state {
+        case .libreAppUnknown: return String(localized: "nothing is sent now")
+        case .libreAppStopped: return String(localized: .sending("the Libre app stopped sending your glucose"))
         case .off, .waiting: return String(localized: "nothing sent yet")
         case .signIn: return String(localized: "needs your LibreView account")
         case .signInAgain: return String(localized: "needs you to sign in again")
@@ -38,7 +40,7 @@ extension Words {
     /// The same as a line of its own.
     static func uploadLine(_ facts: LibreViewFacts, now: Date, calendar: Calendar = .current) -> String {
         guard let words = upload(facts, now: now, calendar: calendar) else {
-            return String(localized: "Off · your glucose, for your clinic")
+            return String(localized: .sending("Off · for your clinic"))
         }
         return words.prefix(1).localizedUppercase + words.dropFirst()
     }
@@ -59,18 +61,25 @@ extension Words {
     static func uploadNote(
         _ facts: LibreViewFacts, _ source: SourceFacts, now: Date, calendar: Calendar = .current
     ) -> String? {
-        let lock = facts.lock(source).map { String(localized: Self.lock($0)) }
+        let lock = facts.lock(source)
         guard facts.isOn else {
-            let what = String(
-                localized:
-                    "Your clinic sees your glucose there, as the Libre app sends it. It is sent from the moment you turn this on. Insulin, carbs and notes aren't sent yet."
-            )
-            return [lock, what].compactMap(\.self).joined(separator: "\n\n")
+            let what: LocalizedStringResource =
+                if facts.beside != nil || lock == .libreApp {
+                    .sending(
+                        "The Libre app sends your glucose. Beside it, Sukrara can send your insulin, carbs and notes from the moment you turn this on."
+                    )
+                } else {
+                    .sending(
+                        "Your clinic sees your glucose, insulin, carbs and notes there, as the Libre app sends them. They are sent from the moment you turn this on."
+                    )
+                }
+            return [lock.map(Self.lock), what].compactMap { $0.map { String(localized: $0) } }
+                .joined(separator: "\n\n")
         }
-        if let lock { return lock }
+        if let lock { return String(localized: Self.lock(lock)) }
         if facts.need != nil { return nil }
         if facts.state == .behind || facts.state == .failing { return keeps(facts.trouble) }
-        guard let from = facts.from else { return nil }
+        guard facts.readsSensor, facts.sends.glucose, let from = facts.from else { return nil }
         return String(
             localized:
                 "Glucose since \(dayAndTime(from, now: now, calendar: calendar)) is sent by itself, with the iPhone locked too."
@@ -80,10 +89,10 @@ extension Words {
     /// What keeps it from going up. It is tried again whatever it is.
     private static func keeps(_ trouble: LibreViewFacts.Trouble?) -> String {
         switch trouble {
-        case .offline: String(localized: "No internet. Your glucose is sent by itself once there is.")
+        case .offline: String(localized: .sending("No internet. What waits is sent by itself once there is."))
         case .busy: String(localized: "LibreView takes too long to answer. Sukrara tries again by itself.")
         case .maintenance:
-            String(localized: "LibreView is down for maintenance. Your glucose is sent by itself afterwards.")
+            String(localized: .sending("LibreView is down for maintenance. What waits is sent by itself afterwards."))
         case .refused: String(localized: "LibreView refused it. Sukrara tries again by itself.")
         case .password, .noAnswer:
             String(localized: "LibreView didn't answer as expected. Sukrara tries again by itself.")
@@ -94,24 +103,66 @@ extension Words {
     static func lock(_ why: UploadLock) -> LocalizedStringResource {
         switch why {
         case .theirs: "Only your own glucose can be sent"
-        case .libreApp: "The Libre app sends it already"
+        case .libreApp: .sending("LibreLinkUp doesn't say which Libre app you use")
         case .otherSource, .noSensor: "Needs a sensor read by this iPhone"
         }
     }
 
-    static func title(_ need: UploadNeed) -> String {
+    /// `beside`: the device that this iPhone's treatments are sent as, beside the Libre app.
+    static func title(_ need: UploadNeed, beside: String? = nil) -> String {
         switch need {
+        case .takeOver where beside != nil:
+            String(localized: .sending("Another device sends as \(beside ?? "")"))
+        case .sendAgain: String(localized: .sending("The Libre app stopped sending your glucose"))
         case .signIn: String(localized: "Your LibreView account is missing")
         case .signInAgain: String(localized: "LibreView no longer takes the password")
         case .takeOver: String(localized: "Another device uploads to this account")
         }
     }
 
-    static func text(_ need: UploadNeed) -> String {
+    static func text(_ need: UploadNeed, beside: String? = nil) -> String {
         switch need {
+        case .takeOver where beside != nil:
+            String(localized: .sending("LibreView takes treatments from only one device for each Libre app."))
+        case .sendAgain:
+            String(
+                localized: .sending(
+                    "It stopped right after Sukrara signed in to LibreView, so Sukrara stopped too. In the Libre app, sign out and sign in again with the same account."
+                ))
         case .signIn, .signInAgain: String(localized: "Sign in, and it goes on from where it stopped.")
         case .takeOver: String(localized: "LibreView takes glucose from only one device for each account.")
         }
+    }
+
+    /// Before the place of another device is taken.
+    static func takesOver(beside: String?) -> String {
+        beside == nil
+            ? String(
+                localized:
+                    "The device that uploads now, such as the Libre app or another phone, stops uploading to this account."
+            )
+            : String(
+                localized: .sending(
+                    "That device, such as another phone or Juggluco, stops sending. The Libre app that sends your glucose goes on."
+                ))
+    }
+
+    /// Under *Insulin, Carbs and Notes*, while LibreView doesn't take them.
+    static func treatmentsLine(_ facts: LibreViewFacts) -> String? {
+        guard facts.refusesTreatments, facts.sends.treatments else { return nil }
+        return String(
+            localized: .sending("LibreView refused the last ones. They are sent again once you add or change one."))
+    }
+
+    /// Under the choice of what is sent.
+    static func choiceNote(_ facts: LibreViewFacts) -> String {
+        guard let device = facts.beside else {
+            return String(localized: .sending("What you change or delete here is put right in LibreView too."))
+        }
+        return String(
+            localized: .sending(
+                "Your clinic finds your insulin, carbs and notes under the device \(device). Log each of them in one app only: in both it would be there twice."
+            ))
     }
 
     /// Before the earlier glucose is sent.

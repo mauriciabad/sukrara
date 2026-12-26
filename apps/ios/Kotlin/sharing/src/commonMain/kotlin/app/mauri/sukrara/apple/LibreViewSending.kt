@@ -5,15 +5,14 @@ package app.mauri.sukrara.apple
 
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.model.Clock
-import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading as Measured
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
+import app.mauri.sukrara.integrations.librelinkup.LluUploader
 import app.mauri.sukrara.integrations.libreview.LibreViewClient
 import app.mauri.sukrara.integrations.libreview.LibreViewQueue
 import app.mauri.sukrara.integrations.libreview.LibreViewUploader
@@ -45,8 +44,11 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.time.Instant
 
-/** [SameAsSource]: the Nightscout site is where the glucose comes from, so it gets nothing back. */
-enum class UploadState { Off, SignIn, SignInAgain, OtherDevice, SameAsSource, Waiting, Sent, Behind, Failing }
+/**
+ * [SameAsSource]: the Nightscout site is where the glucose comes from, so it gets nothing back. [LibreAppUnknown]: the Libre app
+ * uploads, and LibreLinkUp doesn't say which one it is. [LibreAppStopped]: it stopped uploading right after a sign-in of ours.
+ */
+enum class UploadState { Off, SignIn, SignInAgain, OtherDevice, SameAsSource, LibreAppUnknown, LibreAppStopped, Waiting, Sent, Behind, Failing }
 
 /** Why something didn't go up; the words are Swift's. */
 enum class UploadTrouble { Offline, Busy, Maintenance, Password, Refused, NoAnswer }
@@ -55,9 +57,16 @@ enum class UploadTrouble { Offline, Busy, Maintenance, Password, Refused, NoAnsw
 data class LibreViewNow internal constructor(
     val state: UploadState,
     val isOn: Boolean,
+    val glucose: Boolean,
+    /** Insulin, carbs and notes. */
+    val treatments: Boolean,
+    /** LibreView refused the last ones: they go again once one of them, or a setting, changes. Glucose goes on. */
+    val refusesTreatments: Boolean,
+    /** The Libre app uploads the glucose, and only the treatments go up: the device that LibreView shows them under; "" = not so. */
+    val beside: String,
     /** "" = no account. */
     val email: String,
-    /** The last upload and how many values it had; [UploadState.Behind]: since when LibreView has nothing. */
+    /** The last upload and how many values it had; [UploadState.Behind], [UploadState.LibreAppStopped]: since when. */
     val at: Long,
     val count: Int,
     val trouble: UploadTrouble?,
@@ -80,17 +89,19 @@ class SensorValue(val minute: Int, val mgdl: Int, val at: Long, val rate: Double
 enum class UploadAnswer { Done, OtherDevice, WrongPassword, Offline, Maintenance, NotThere, NoAnswer }
 
 /**
- * The sensor's glucose on its way to LibreView: Android's [LibreViewUploader] with iOS under it. There is no loop: an iPhone
- * runs for some seconds when its sensor wakes it, so every batch of readings brings its own upload when one is due, and says
- * when that is over. Everything is done one after the other in the order it was said. Any thread may call it.
+ * A person's glucose, insulin, carbs and notes on their way to LibreView: Android's [LibreViewUploader] with iOS under it. There
+ * is no loop: an iPhone runs for some seconds when its sensor wakes it, so every batch of readings brings its own upload when one
+ * is due, and says when that is over. Everything is done one after the other in the order it was said. Any thread may call it.
  *
  * [tell]: the whole state at every change. [lacks]: from which minute of its life on the sensor should send its 5-minute values
- * again, for LibreView hasn't got them and nobody else has. [server]: a made-up LibreView on this computer; the app gives null.
+ * again, for LibreView hasn't got them and nobody else has. [histories]: of these only the log is read, for the glucose is told.
+ * [server]: a made-up LibreView on this computer; the app gives null.
  */
 class LibreViewSending internal constructor(
     web: Web,
     files: Files,
     secrets: Secrets,
+    histories: Histories,
     server: String?,
     failed: (String) -> Unit,
     private val tell: (LibreViewNow) -> Unit,
@@ -101,18 +112,22 @@ class LibreViewSending internal constructor(
         web: Web,
         files: Files,
         secrets: Secrets,
+        histories: Histories,
         server: String?,
         failed: (String) -> Unit,
         tell: (LibreViewNow) -> Unit,
         lacks: (Int) -> Unit,
-    ) : this(web, files, secrets, server, failed, tell, lacks, SystemClock)
+    ) : this(web, files, secrets, histories, server, failed, tell, lacks, SystemClock)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Survived.report("sending", e) })
     private val todo = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private val state = KeptState(files, "libreview-upload", LvState.serializer(), LvState())
     private val unsent = KeptState(files, "libreview-unsent", LvUnsent.serializer(), LvUnsent())
     private val sensor = MutableStateFlow<CurrentSensor?>(null)
-    private val role = MutableStateFlow<SourceSpec?>(null)
+    private val whose = Whose(histories)
+
+    /** The app that uploads the glucose, while that isn't this iPhone. */
+    private val libreApp = MutableStateFlow<LluUploader?>(null)
 
     private var newest = 0
 
@@ -132,16 +147,18 @@ class LibreViewSending internal constructor(
             SwiftSecrets(secrets),
             state,
             unsent,
-            NoEntries,
+            whose.treatments,
             emptyFlow(),
             sensor,
             login,
-            role,
+            whose.role,
             SwiftWeb(web).let { http -> server?.let { LibreViewClient(http, "$it/lv/assets", "$it/lv/librelink-config", true) } ?: LibreViewClient(http) },
             clock,
             Dispatchers.Default,
             failed,
+            whose.hold,
             latest = latest,
+            officialApp = libreApp,
             deviceId = LvDevice::of,
         )
 
@@ -170,25 +187,51 @@ class LibreViewSending internal constructor(
     }
 
     /**
-     * The sensor this iPhone reads for its own person. [since]: when it was scanned here last (epoch s; 0 = not known). What it had told before
+     * The sensor this iPhone reads for its own person, whose log [history] is. [since]: when it was scanned here last (epoch s; 0 = not known). What it had told before
      * its first scan here is of whoever read it then, and never goes up from here: LibreView would count it twice ([LvOwn]).
      */
-    fun sensor(serial: String, start: Long, end: Long, wearMinutes: Int, warmupMinutes: Int, since: Long) =
+    fun sensor(history: String, serial: String, start: Long, end: Long, wearMinutes: Int, warmupMinutes: Int, since: Long) =
         next {
             if (sensor.value?.serial != serial) newest = 0
             sensor.value =
                 CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes, scanned = since.takeIf { it > 0 }?.let(Instant::ofEpochSecond))
             worn.value = Worn(sensor.value!!, warmupMinutes)
-            role.value = SourceSpec(Person.Yours, SourceKind.Sensor)
+            whose.opens(history, true, SourceKind.Sensor.id, SourceId.Libre3.id)
+            libreApp.value = null
         }
+
+    /**
+     * Their own glucose comes from LibreLinkUp, so the Libre app uploads it: only the entries go up, as the app that it isn't
+     * (docs/45). [deviceType]: which one it is, as LibreLinkUp says (0 = it didn't); [newest], [answered]: its newest reading, and
+     * when it last said something (epoch s, 0 = nothing yet). Called at every answer of it: it shows whether that upload goes on.
+     */
+    fun libreApp(history: String, deviceType: Int, newest: Long, answered: Long, done: () -> Unit) =
+        next {
+            try {
+                noSensor()
+                // before whose it is: which app must not be signed in as is known by then
+                libreApp.value = LluUploader(deviceType.takeIf { it != 0 }, moment(newest), moment(answered))
+                whose.opens(history, true, SourceKind.LibreLinkUp.id, SourceId.LibreLinkUp.id)
+                uploader.upload()
+            } finally {
+                done()
+            }
+        }
+
+    private fun moment(s: Long): Instant? = if (s > 0) Instant.ofEpochSecond(s) else null
+
+    private fun noSensor() {
+        sensor.value = null
+        worn.value = null
+        latest.value = null
+    }
 
     /** The glucose comes from somewhere else: nothing goes up. [another]: it is somebody else's, so what waited goes too (#402). */
     fun noSensor(another: Boolean) =
         next {
-            role.value = null
-            sensor.value = null
-            worn.value = null
-            latest.value = null
+            whose.opens(null, true, "", "")
+            noSensor()
+            libreApp.value = null
             if (another) uploader.leavePerson()
         }
 
@@ -204,7 +247,8 @@ class LibreViewSending internal constructor(
                 }
                 val isDue = uploader.hear(batch)
                 look()
-                if (isDue) uploader.upload()
+                // without glucose only what is due of the log goes, and this is when there is time for it
+                if (isDue || !uploader.settingsFlow.first().glucose) uploader.upload()
             } finally {
                 done()
             }
@@ -216,6 +260,17 @@ class LibreViewSending internal constructor(
     fun look(done: () -> Unit) =
         next {
             try {
+                uploader.upload()
+            } finally {
+                done()
+            }
+        }
+
+    /** Something in the log changed: it goes up at once, also after LibreView refused what was there before. */
+    fun logged(done: () -> Unit) =
+        next {
+            try {
+                uploader.changed()
                 uploader.upload()
             } finally {
                 done()
@@ -265,6 +320,8 @@ class LibreViewSending internal constructor(
 
     fun signIn(email: String, password: String, answer: (UploadAnswer) -> Unit) =
         asks(answer) {
+            // whose glucose it is isn't known yet: signing in as the Libre app's own app would end its upload
+            if (whose.now == null) return@asks UploadAnswer.NoAnswer
             when (val a = uploader.signIn(email, password)) {
                 is LvAuth.SignedIn -> UploadAnswer.Done
                 LvAuth.OtherDevice -> UploadAnswer.OtherDevice
@@ -283,6 +340,7 @@ class LibreViewSending internal constructor(
 
     fun takeOver(answer: (UploadAnswer) -> Unit) =
         asks(answer) {
+            if (whose.now == null) return@asks UploadAnswer.NoAnswer
             when (val a = uploader.takeOver()) {
                 LvTakeOver.Done -> UploadAnswer.Done
                 LvTakeOver.SignIn -> UploadAnswer.WrongPassword
@@ -292,7 +350,21 @@ class LibreViewSending internal constructor(
 
     fun turn(on: Boolean, answer: (UploadAnswer) -> Unit) =
         asks(answer) {
-            uploader.change { it.copy(on = on, glucose = true, treatments = false) }
+            uploader.change { it.copy(on = on) }
+            UploadAnswer.Done
+        }
+
+    /** Each goes up from the moment it is chosen; what LibreView has already is corrected either way. */
+    fun choose(glucose: Boolean, treatments: Boolean, answer: (UploadAnswer) -> Unit) =
+        asks(answer) {
+            uploader.change { it.copy(glucose = glucose, treatments = treatments) }
+            UploadAnswer.Done
+        }
+
+    /** After [UploadState.LibreAppStopped], once the person signed in to the Libre app again. */
+    fun sendAgain(answer: (UploadAnswer) -> Unit) =
+        asks(answer) {
+            uploader.sendAgain()
             UploadAnswer.Done
         }
 
@@ -367,6 +439,8 @@ class LibreViewSending internal constructor(
             when (s) {
                 UploadStatus.Setup -> if (p.signInAgain) UploadState.SignInAgain else UploadState.SignIn
                 UploadStatus.AuthFailed -> UploadState.OtherDevice
+                UploadStatus.OfficialAppUploads -> UploadState.LibreAppUnknown
+                is UploadStatus.LibreAppStopped -> UploadState.LibreAppStopped
                 UploadStatus.Waiting -> UploadState.Waiting
                 is UploadStatus.Ok -> UploadState.Sent
                 is UploadStatus.Behind -> UploadState.Behind
@@ -374,8 +448,16 @@ class LibreViewSending internal constructor(
                 else -> UploadState.Off
             },
             p.settings.on,
+            p.settings.glucose,
+            p.settings.treatments,
+            st.refused,
+            p.besideAs?.device.orEmpty(),
             p.email,
-            if (s is UploadStatus.Behind) s.since.epochSecond else st.lastOkMs / 1000,
+            when (s) {
+                is UploadStatus.Behind -> s.since.epochSecond
+                is UploadStatus.LibreAppStopped -> s.since.epochSecond
+                else -> st.lastOkMs / 1000
+            },
             st.lastCount,
             when (s) {
                 is UploadStatus.Behind -> s.why

@@ -135,7 +135,7 @@ struct SetView: View {
     }
 }
 
-/// A set's drawing (App/Pump/SetLooks.xcassets, the Mac's); one nobody can name: the set's icon.
+/// A set's drawing (App/Looks.xcassets); one nobody can name: the set's icon.
 struct SetPicture: View {
     let id: String?
     let mine: [MySet]
@@ -144,7 +144,7 @@ struct SetPicture: View {
     var body: some View {
         Group {
             if let look = PumpSets.set(id)?.look ?? mine.first(where: { $0.id == id })?.look {
-                Image("set-" + look).resizable().scaledToFit()
+                Image("SetLooks/" + look).resizable().scaledToFit()
             } else {
                 Image("dia-set").resizable().scaledToFit().padding(side * 0.15).foregroundStyle(.secondary)
             }
@@ -351,7 +351,7 @@ private struct CustomSetSheet: View {
                             Button {
                                 look = one
                             } label: {
-                                Image("set-" + one).resizable().scaledToFit().padding(6)
+                                Image("SetLooks/" + one).resizable().scaledToFit().padding(6)
                                     .frame(width: 72, height: 72)
                                     .overlay {
                                         RoundedRectangle(cornerRadius: 14)

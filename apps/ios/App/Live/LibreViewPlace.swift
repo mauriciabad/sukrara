@@ -13,12 +13,18 @@ nonisolated enum LibreViewPlace: Equatable {
     case none
 
     /// `isMadeUp`: the glucose is an example's or a made-up server's. A debug build and a simulator never ask the real one either,
-    /// whatever they read. `url`: `LIBREVIEW_URL` in the environment.
-    static func of(isMadeUp: Bool, isDebug: Bool, isSimulator: Bool, url: String?) -> LibreViewPlace {
-        guard isMadeUp || isDebug || isSimulator else { return .real }
+    /// whatever they read. `url`: `LIBREVIEW_URL` in the environment. `isOpen`: this build may ask the real one at all (`isOpen`).
+    static func of(isMadeUp: Bool, isDebug: Bool, isSimulator: Bool, isOpen: Bool = true, url: String?)
+        -> LibreViewPlace
+    {
+        guard isMadeUp || isDebug || isSimulator else { return isOpen ? .real : .none }
         guard let url = url.flatMap(URL.init(string:)), isHere(url) else { return .none }
         return .only(url)
     }
+
+    /// Whether LibreView is in this build: `SUKRARA_LIBREVIEW` in Config/App.xcconfig, the one place that decides it. Without it the
+    /// row is greyed, and nobody can turn it on.
+    static var isInThisBuild: Bool { Bundle.main.object(forInfoDictionaryKey: "SukraraLibreView") as? String == "YES" }
 
     static func isHere(_ url: URL) -> Bool {
         url.scheme == "http" && ["127.0.0.1", "localhost"].contains(url.host() ?? "") && url.user() == nil

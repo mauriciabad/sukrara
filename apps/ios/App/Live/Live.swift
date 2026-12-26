@@ -66,14 +66,15 @@ final class Live {
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?, uploads: LiveLibreView.Engine?
     ) -> LiveLogic {
         weak var made: LiveLogic?
-        let kept = files.loadAlertSettings()
+        // while nobody can say whether the answer to *Alert sources* holds, every alert rings as set
+        let kept = files.loadAlertSettings().ringingAsSet
         let notifier = PhoneAlerts.shared.start(
             paths: files.paths, clock: PhoneClock(), unit: { made?.look.unit ?? LookFacts().unit },
-            settings: { made?.alerts.ringSettings ?? kept })
+            settings: { made?.alerts.ringSettings(at: $0) ?? kept })
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
             isMadeUp: isMadeUp, shares: shares, cloud: isMadeUp ? NoCloud() : IdentityInCloud(), uploads: uploads,
-            hold: { ThisApp.time.take($0) }, pumpRules: pumpRules)
+            hold: { ThisApp.time.take($0) }, pumpRules: PumpPart.rules)
         made = logic
         return logic
     }
@@ -109,14 +110,14 @@ final class Live {
     ) -> LiveLibreView.Engine? {
         #if canImport(SukraraKotlin)
             let place = LibreViewPlace.of(
-                isMadeUp: isMadeUp, isDebug: isDebug, isSimulator: isSimulator,
+                isMadeUp: isMadeUp, isDebug: isDebug, isSimulator: isSimulator, isOpen: LibreViewPlace.isInThisBuild,
                 url: ProcessInfo.processInfo.environment["LIBREVIEW_URL"])
             guard place != .none else { return nil }
             let line = Logger(subsystem: SukraraIDs.appBundleID, category: "libreview")
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-            return { telling, lacks in
+            return { histories, telling, lacks in
                 KotlinLibreView(
-                    place: place, version: version, folder: files.libreView, secrets: secrets,
+                    place: place, version: version, folder: files.libreView, secrets: secrets, histories: histories,
                     log: { line.notice("\($0, privacy: .public)") }, telling: telling, lacks: lacks)
             }
         #else
@@ -129,15 +130,6 @@ final class Live {
             true
         #else
             false
-        #endif
-    }
-
-    /// When a set's reminders come; nil in a build without Kotlin: their rows stay greyed.
-    private static var pumpRules: (any PumpCareRules)? {
-        #if canImport(SukraraKotlin)
-            KotlinPumpCareRules()
-        #else
-            nil
         #endif
     }
 
@@ -161,9 +153,7 @@ final class Live {
     /// The alerts' answers reach the rules, and *Treatment* on one of them opens the form.
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
-        logic.alerts.openAddTreatment = { [weak model] side in
-            model?.answersAlert = side.mainKind.treatment
-        }
+        logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
         PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
             guard let model, await logic?.canForgetSensor() == true else { return }
             if model.asksToForgetSensor {
@@ -176,8 +166,8 @@ final class Live {
         PenControlDoor.read = { [weak model] in model?.doors.pens.readIfPossible() }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         QuickDoor.connect(logic, model)
+        PumpAnswers.connect(logic, model)
         model.tellsOpened = { [weak logic] in logic?.opened() }
-        connectPump(logic, model)
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
@@ -192,18 +182,6 @@ final class Live {
                 if logic?.isCountedOn == true { closed.closing() }
             }
         }
-    }
-
-    /// What is answered on the notifications about the pump, and on *Still high after your bolus* (SPEC §9).
-    private static func connectPump(_ logic: LiveLogic, _ model: AppModel) {
-        PhoneAlerts.shared.logSetChange = { [weak logic] in
-            Task { _ = await logic?.answerPump(.changed) }
-        }
-        PhoneAlerts.shared.turnHighCheckOff = { [weak logic] in
-            Task { await logic?.turnHighCheckOff() }
-        }
-        PhoneAlerts.shared.answerPump = { [weak logic] in _ = await logic?.answerPump($0) }
-        PhoneAlerts.shared.openPump = { [weak model] in model?.opensPump = $0 }
     }
 
     #if DEBUG

@@ -4,7 +4,7 @@
 import Foundation
 import SukraraCore
 
-/// What a person set about the pump they wear (`live/pump.json`): their infusion sets, when to be reminded of the next change,
+/// What a person set about the pump they wear (`live/pump-care.json`): their infusion sets, when to be reminded of the next change,
 /// and whether to hear that the pump's clock is another than this iPhone's.
 nonisolated struct KeptPumpCare: Codable, Equatable, Sendable {
     /// *My Infusion Sets*, in their order (schema `pump.sets`).

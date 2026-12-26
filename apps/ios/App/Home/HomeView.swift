@@ -7,8 +7,9 @@ import SwiftUI
 
 /// The pages home pushes.
 enum HomeRoute: Hashable {
-    case log, settings, following, source, sharing, pump, set, rings
+    case log, settings, following, source, sharing
     case sensor(SensorStep)
+    case pump(PumpPage)
     case upload(UploadPlace)
 }
 
@@ -49,10 +50,8 @@ struct HomeView: View {
                 case .following: FollowingView()
                 case .source: SourceView()
                 case .sharing: SharingView()
+                case .pump(let page): PumpPageView(page: page)
                 case .upload(let place): UploadPage(place: place)
-                case .pump: PumpView()
-                case .set: SetView()
-                case .rings: RingsView()
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -69,10 +68,10 @@ struct HomeView: View {
         .readsPen(Bindable(model.doors.pens).asksToRead)
         .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
-        .onChange(of: model.opensPump, initial: true) {
-            guard let about = model.opensPump else { return }
-            model.opensPump = nil
-            path.append(about == .clock ? HomeRoute.pump : .set)
+        .onChange(of: model.doors.pump.opens, initial: true) {
+            guard let page = model.doors.pump.opens else { return }
+            model.doors.pump.opens = nil
+            path.append(HomeRoute.pump(page))
         }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
@@ -165,7 +164,6 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
-            PumpQuestions(choose: { path.append(HomeRoute.rings) }, openSet: { path.append(HomeRoute.set) })
             HomeCards(cards: cards, place: .afterBlocks)
             WaitingFile(isOnWhite: true)
             SharingSignRow(now: now)

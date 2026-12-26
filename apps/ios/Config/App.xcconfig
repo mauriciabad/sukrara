@@ -8,6 +8,9 @@ SUKRARA_HEALTHKIT[sdk=iphonesimulator*] = YES
 CODE_SIGN_ENTITLEMENTS = $(APP_ENTITLEMENTS_$(SUKRARA_HEALTHKIT))
 APP_ENTITLEMENTS_NO = Config/App.entitlements
 APP_ENTITLEMENTS_YES = Config/App-Health.entitlements
+// whether a build that speaks with the real LibreView may be given away: the owner's decision, not made yet. YES in the owner's own build
+// (xcodebuild … SUKRARA_LIBREVIEW=YES); NO: Settings greys the row (LibreViewPlace.isInThisBuild)
+SUKRARA_LIBREVIEW = NO
 // Kotlin/for-xcode.sh runs Gradle, which reads Android's files and keeps its own beside them
 ENABLE_USER_SCRIPT_SANDBOXING = NO
 INFOPLIST_KEY_CFBundleDisplayName = Sukrara

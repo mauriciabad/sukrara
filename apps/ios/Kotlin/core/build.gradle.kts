@@ -24,6 +24,8 @@ val picked =
                 "nightscout/NsClient", "nightscout/NsConfig", "nightscout/NsDocs", "nightscout/NightscoutQueue", "nightscout/NightscoutUploader",
                 "nightscout/site/NightscoutSite", "tidepool/TidepoolClient", "tidepool/TidepoolData", "tidepool/TidepoolQueue", "tidepool/TidepoolUploader",
             ).map { "app/mauri/sukrara/integrations/$it" },
+        // when a set's reminders come, and what the pump's clock says
+        "monitor" to listOf("PumpClock", "SetCarePlan").map { "app/mauri/sukrara/monitor/pumpcare/$it" },
     ).map { (module, files) -> file("$android/$module/src/main/kotlin") to files.map { "$it.kt" } }.toMap()
 
 kotlin {
@@ -37,8 +39,6 @@ kotlin {
                 "$android/core/protocol/src/main/kotlin",
                 "$android/share/src/main/kotlin",
                 "$android/pen/src/main/kotlin",
-                // of the monitor only when a set's reminders come and what the pump's clock says
-                "$android/monitor/src/main/kotlin/app/mauri/sukrara/monitor/pumpcare",
             )
             kotlin.srcDirs(picked.keys)
             // a value of its own: what Gradle keeps between builds may not hold the script
@@ -76,9 +76,6 @@ kotlin {
                 "**/pen/PenTag*.kt",
                 "**/pen/PensModule.kt",
                 "**/pen/PensPortImpl.kt",
-                "AndroidSetCarePresenter.kt",
-                "SetCareNotifier.kt",
-                "SetCareReceiver.kt",
             )
             dependencies {
                 api(project(":jdk"))

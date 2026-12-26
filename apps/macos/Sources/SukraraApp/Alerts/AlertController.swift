@@ -156,9 +156,9 @@ final class AlertController {
     /// The glucose this Mac alerts on is someone else's (`AppModel.followsSomeoneElse`): her *Alert sources* and the
     /// unexplained-high checklist are her own glucose's only (SPEC §2 "Alert sources", §9).
     @ObservationIgnored private(set) var followsSomeoneElse = false
-    /// Whether her *Alert sources* answer still holds (`PumpRings`): while its pump isn't the one in use or its data stopped,
-    /// every alert rings as set.
-    @ObservationIgnored var ringsHold: (AlertSettings) -> Bool = { _ in true }
+    /// Whether her *Alert sources* answer holds at a time (`PumpRings`), now or one to come: while its pump isn't the one in use
+    /// or its data stopped, every alert rings as set.
+    @ObservationIgnored var ringsHold: (AlertSettings, Date) -> Bool = { _, _ in true }
     /// The iPhone's: what rings if nothing new comes is given to iOS with every input (`RingsAhead`), which rings it whether
     /// Sukrara runs or not. A ring whose time has passed counts as rung with the next input, and is posted then like any
     /// other: the center knows that iOS sounded it.
@@ -252,11 +252,16 @@ final class AlertController {
 
     /// The settings an alert rings with here: her *Alert sources* only on her own glucose; following someone else every
     /// alert rings as the rules decide (SPEC §2 "Alert sources"), and so with an answer that no longer holds (`ringsHold`).
-    var ringSettings: AlertSettings {
-        var s = engine.settings
-        if followsSomeoneElse || (!s.rings.isEmpty && !ringsHold(s)) { s.rings = [] }
-        return s
+    var ringSettings: AlertSettings { ringSettings(at: clock.now) }
+
+    /// The same for a ring that comes at `t` if nothing new does (`RingsAhead`): by then her pump's data may be old.
+    func ringSettings(at t: Date) -> AlertSettings {
+        let s = engine.settings
+        return followsSomeoneElse || (!s.rings.isEmpty && !ringsHold(s, t)) ? s.ringingAsSet : s
     }
+
+    /// Her *Alert sources* answer may hold for another time than before (the iPhone): what iOS was given rings by that.
+    func ringsMoved() { planAhead() }
 
     /// Whether this is now the phone of the person whose glucose it is.
     func setWearersOwn(_ on: Bool) {
@@ -629,6 +634,8 @@ final class AlertController {
         // it turns late and old by itself (`AlertLiveValue`)
         scheduleWake()
         save()
+        // on an iPhone: once iOS has the plan it is asked whether this alert's alarm may ring, and no reading may come with the alert
+        if p.fires { planAhead() }
     }
 
     /// The wearer's newest firing per group, shown here or not (Unmute / Remind as usual shows it again).
@@ -964,7 +971,7 @@ final class AlertController {
         rules.isCutOff = asksSource
         ahead = RingsAhead.steps(rules, sensorEnded, ended: judge, now: clock.now, monotonic: clock.monotonic)
         let rings = ahead.flatMap { step -> [RingAhead] in
-            let s = ringSettings.at(step.at, in: zone())
+            let s = ringSettings(at: step.at).at(step.at, in: zone())
             let alerts = step.effects.compactMap { effect -> RingAhead? in
                 // one her Alert sources quiet makes no sound: it waits for Sukrara
                 guard case .fire(var f) = effect, s.ring(f.kind) != .silent else { return nil }

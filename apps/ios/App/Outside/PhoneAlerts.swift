@@ -33,17 +33,17 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
     var opened: (() -> Void)?
 
-    /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
+    /// The notifier the rules tell. `settings`: `AlertController.ringSettings(at:)` once it exists.
     func start(
         paths: SukraraPaths, clock: any TimeSource, unit: @escaping () -> GlucoseUnit,
-        settings: @escaping () -> AlertSettings
+        settings: @escaping (Date) -> AlertSettings
     ) -> Notifier {
         let center = PhoneCenter(system: rings, clock: clock, store: BookFile(paths: paths))
         center.hold = { ThisApp.time.take("alerts") }
         self.center = center
         // the app's own folder, also for a debug build's files elsewhere: iOS looks for a sound nowhere else
         sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: .user) }
-        sounds?.sync(settings())
+        sounds?.sync(settings(clock.now))
         // an alert that rings like an alarm goes through a Focus: the person chose it with those words
         let notifier = Notifier(
             center: center, sounds: sounds, clock: clock, unit: unit, throughFocus: { true }, settings: settings)
@@ -51,7 +51,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         let system = UNUserNotificationCenter.current()
         system.delegate = self
         system.setNotificationCategories(
-            QuickLog.categories(with: Notifier.categories(.preferred()).union(PumpNotices.categories)))
+            QuickLog.categories(with: Notifier.categories(.preferred())).union(PumpNotices.categories))
         Task { await rings.refresh() }
         return notifier
     }
