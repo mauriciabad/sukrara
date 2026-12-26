@@ -66,7 +66,9 @@ import Testing
     /// Juggluco has no log, so this iPhone's is all there is: whatever goes from it is told as deleted, for the followers and the uploads,
     /// and for a pen's dose, which is in the hub's own log until then.
     @Test func whatIsDeletedIsToldAsDeleted() async throws {
-        let (_, desk, told) = try await began()
+        let (servers, desk, told) = try await began()
+        // the made-up phones go with it
+        defer { withExtendedLifetime(servers) {} }
         let answer = await connect(desk)
         #expect(answer == .success(.ready))
         #expect(isYes(await desk.choose(.yours, .lanJuggluco)))

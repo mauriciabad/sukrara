@@ -6,6 +6,7 @@ import SukraraCore
 import SukraraGraph
 import SukraraShare
 import SukraraTesting
+import Synchronization
 
 @testable import PhoneModel
 
@@ -46,8 +47,14 @@ final class MadeUpServers {
         case wearer = "relay/wearer.py"
     }
 
+    private static nonisolated let ports = Mutex(Int.random(in: 20_000...50_000))
+
     func start(_ server: Server, _ arguments: [String] = []) async throws {
-        let port = Int.random(in: 20_000...60_000)
+        // one of them has several, side by side: never on another's of the same run
+        let port = Self.ports.withLock {
+            $0 += 10
+            return $0
+        }
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/env")
         process.arguments =

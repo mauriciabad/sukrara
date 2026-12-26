@@ -86,6 +86,8 @@ struct SendingTests {
         #expect(nightscout.open == nil, "whose it is isn't settled")
         #expect(await values("me").isEmpty)
         await world.tell(.history("ana"))
+        // a followed Sukrara's readings wait until it has said how it stands with them
+        await world.tell([.link(LinkFacts(state: .following)), .wearer(.empty)])
         await world.reading(200)
         #expect(nightscout.open == OpenGlucose(id: "ana", whose: .theirs, kind: .sukrara))
         #expect(await values("me").isEmpty)

@@ -53,8 +53,11 @@ struct HealthHubTests {
         // Health is written beside the readings
         await settled()
         await world.tell([.source(source), .history("them")])
+        // a linked Sukrara's readings wait until it has said how it stands with them
+        if source.isLinked { await world.tell([.link(LinkFacts(state: .following)), .wearer(.empty)]) }
         world.clock.advance(by: 300)
         await world.reading(60)
+        #expect(world.seen.values.last == 60)
         await world.tell(.treatments(LogFacts(entries: [world.entry(.carbs, 40)])))
         await settled()
         #expect(health.glucose == [120])
