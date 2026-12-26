@@ -14,6 +14,7 @@ class ReadingInput {
     var unit as String = "mgdl"; // mgdl, mmol
     var readAt as Number = 0; // its time, epoch s
     var ageS as Number = 0; // its age at now, s
+    var old as Boolean = false; // struck through (SukraraFace.oldAt: Sukrara on the phone decides when)
     var deg as Float? = null; // the trend arrow's rotation (negative = up); null = no trend
     var doubled as Boolean = false; // the doubled arrow
     var history as Array = [] as Array; // the readings before it, oldest first, null = a gap (SukraraFace.Reading.history)
@@ -52,6 +53,7 @@ module Readings {
             r.mgdl = g.get("v") as Number;
             r.readAt = (g.get("t") as Number) - Link.skew;
             r.ageS = now > r.readAt ? now - r.readAt : 0;
+            r.old = x.freshness >= SukraraFace.STRUCK;
             var deg = g.get("deg");
             r.deg = deg != null ? (deg as Numeric).toFloat() : null;
             r.doubled = x.doubled;

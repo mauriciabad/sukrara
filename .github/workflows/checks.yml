@@ -35,8 +35,8 @@ concurrency:
 # apps/garmin/aura/manifest.xml (the Descent there runs every case).
 env:
   AURA_GATE_CASES: >-
-    glucose-in-range,glucose-lo,glucose-hi,glucose-no-readings,glucose-old,alerts-very-low,
-    alerts-extremely-high,alerts-muted-low,sensor-ended,sensor-phone-lost,modes-private,modes-spanish,
+    glucose-in-range,glucose-lo,glucose-hi,glucose-no-readings,glucose-late-slow-source,glucose-old,
+    alerts-very-low,alerts-extremely-high,alerts-muted-low,sensor-ended,sensor-phone-lost,modes-private,modes-spanish,
     dial-grain-ideal,dial-contours-ideal,dial-waterline-ideal,dial-lasers-ideal,dial-glow-ideal,
     dial-black-ideal,dial-map-ideal,aod-alerts-very-low,aod-glucose-hi
 
@@ -58,6 +58,8 @@ jobs:
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
       garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
+      pebble: ${{ steps.plan.outputs.pebble }}
+      pebble-release: ${{ steps.plan.outputs.pebble-release }}
       range: ${{ steps.plan.outputs.range }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +111,8 @@ jobs:
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)
         run: python3 tools/release/test_release.py
+      - name: Pebble's store and the test builds, against a stand-in for the store (loopback only)
+        run: python3 tools/release/test_pebble_store.py
       - name: Windows release script (tools/release/windows-release.py)
         run: python3 tools/release/test_windows_release.py
       - name: The shared formats' release check (a format change releases every app that speaks it, the watch apps first)
@@ -590,6 +594,7 @@ jobs:
         if: steps.sdk.outputs.ready == 'true'
         env:
           AURA_CASES: ${{ env.AURA_GATE_CASES }}
+          AURA_COMBOS: "1"
         run: |
           AURA_CASES="$(echo "$AURA_CASES" | tr -d ' ')"
           export AURA_CASES
@@ -633,6 +638,7 @@ jobs:
         env:
           CIQ_DEVICE: ${{ matrix.device }}
           AURA_CASES: ${{ matrix.device != 'descentmk343mm' && env.AURA_GATE_CASES || '' }}
+          AURA_COMBOS: "1"
         run: |
           AURA_CASES="$(echo "$AURA_CASES" | tr -d ' ')"
           if [ -n "$AURA_CASES" ]; then export AURA_CASES; else unset AURA_CASES; fi
@@ -648,12 +654,78 @@ jobs:
   # No PoC build jobs: poc/ is frozen (never edited; untouched since the monorepo began), so jobs that ran only when
   # poc/ changed never ran. Its Python reference still runs in `rules` (sync_crosscheck.py).
 
+  # The Pebble apps (apps/pebble; docs/DEVELOPMENT.md › Pebble). The rules first: they need no SDK and take seconds. Then the
+  # four files, every watch in each, with the memory each must have left; then the faces' screens, drawn by each watch's own software
+  # in its emulator (apps/pebble/test/screens): the approved pictures, the stack, no text cut. No account and no secret: nothing is
+  # published here.
+  pebble:
+    needs: changes
+    if: needs.changes.outputs.pebble == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The generated files, the contracts' cases and damaged messages over the C and the plugin
+        run: apps/pebble/test/run.sh
+      - uses: ./.github/actions/pebble
+        id: tool
+        if: success() || failure() # the pictures say something also when a contract's case is wrong
+      - name: The app, the faces and the plugin
+        run: |
+          for app in app hills tilt plugin; do apps/pebble/build.sh "$app"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pebble # release.py's PEBBLE_ARTIFACT
+          path: apps/pebble/dist
+          if-no-files-found: error
+          retention-days: 90
+      - name: What the emulators need
+        if: (success() || failure()) && steps.tool.outcome == 'success'
+        run: sudo apt-get update -q >/dev/null; sudo apt-get install -yq libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0 >/dev/null
+      - name: The screens of the app and the faces on every watch
+        if: (success() || failure()) && steps.tool.outcome == 'success'
+        run: |
+          python="$(uv tool dir)/pebble-tool/bin/python" bad=0
+          for app in app hills tilt; do
+            apps/pebble/build.sh "$app" --screens > "$RUNNER_TEMP/build.txt" 2>&1 || { tail -40 "$RUNNER_TEMP/build.txt"; exit 1; }
+            "$python" apps/pebble/test/screens/screens.py "$app" aplite,basalt,chalk,diorite,emery,flint,gabbro "$RUNNER_TEMP/screens" --jobs 4 || bad=1
+          done
+          exit $bad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: pebble-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # A new version of a Pebble app (its package.json changed): GitHub signs that this run built these files from this commit. A .pbw
+  # has no signature of its own; pebble-store.yml sends none without this one, and anybody can check it (`gh attestation
+  # verify`). Apart from the build, whose tools never run where an identity of GitHub's can be had.
+  pebble-release:
+    needs: [changes, pebble]
+    if: needs.changes.outputs.pebble-release == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pebble
+          path: dist
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.pbw
+
   gate:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
     needs: [changes, rules, android, android-lint, android-release, android-play, iphone, mac, windows, windows-logic, windows-logic-tests,
-            windows-release, website, garmin, garmin-upload]
+            windows-release, website, garmin, garmin-upload, pebble, pebble-release]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -672,7 +744,9 @@ jobs:
                     "windows-logic": out.get("windows-logic") == "true",
                     "windows-logic-tests": out.get("windows-logic") == "true",
                     "windows-release": out.get("windows-release") == "true", "website": out.get("website") == "true",
-                    "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
+                    "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true",
+                    "pebble": out.get("pebble") == "true",
+                    "pebble-release": out.get("pebble-release") == "true"}
           bad = []
           for job, should in wanted.items():
               r = needs.get(job, {}).get("result")

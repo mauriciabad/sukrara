@@ -64,7 +64,7 @@ public sealed class NotifierTests
                 AlertNotificationIDs.PumpCategory, AlertNotificationIDs.HighCheckCategory,
                 AlertNotificationIDs.SensorEndedCategory, "app.mauri.sukrara.test", "app.mauri.sukrara.stopped",
                 LastWord.Category,
-                UpdateNotice.Category, UpdateNotice.PageCategory,
+                UpdateNotice.Category, UpdateNotice.PageCategory, UpdateNotice.StoreCategory,
             ],
             Categories().Select(c => c.Id).ToHashSet());
         static IEnumerable<string> Actions(string id) => Category(id).Actions.Select(a => a.Id);
@@ -398,6 +398,18 @@ public sealed class NotifierTests
                 InterruptionLevel.Alarm, InterruptionLevel.Active, InterruptionLevel.Alarm,
             ],
             Levels);
+    }
+
+    /// <summary>Nobody has answered Windows' question yet: an alert asks it again, and the question alone comes without a sound.</summary>
+    [Fact]
+    public void WithoutAnAnswerWindowsIsMadeToAsk()
+    {
+        center.State = center.State with { TimeSensitive = TimeSensitive.NotAsked };
+        Notifier(throughFocus: true).Post(Firing(AlertKind.Low), sound: true, "");
+        Notifier().Post(Firing(AlertKind.Low), sound: true, "");
+        Notifier(throughFocus: true).AskImportant();
+        Assert.Equal([InterruptionLevel.TimeSensitive, InterruptionLevel.Active, InterruptionLevel.TimeSensitive], Levels);
+        Assert.Equal(AlertSound.None, center.Added[^1].Content.Sound);
     }
 
     /// <summary>While Do not disturb may hold an alert back, Windows sounds it: exactly when it shows it. Sukrara's own
@@ -746,8 +758,8 @@ public sealed class TimeSensitiveTests
         Assert.Equal(TimeSensitive.Unavailable, TimeSensitive.Of(build: 19045, allowed: null));
         Assert.Equal(TimeSensitive.Unavailable, TimeSensitive.Of(build: 19045, allowed: true));
         Assert.Equal(TimeSensitive.On, TimeSensitive.Of(build: 26200, allowed: true));
-        // never asked yet: Windows asks at the first one
-        Assert.Equal(TimeSensitive.On, TimeSensitive.Of(build: 26200, allowed: null));
+        // Windows asks at the first one
+        Assert.Equal(TimeSensitive.NotAsked, TimeSensitive.Of(build: 26200, allowed: null));
         Assert.Equal(TimeSensitive.TurnedOff, TimeSensitive.Of(build: 26200, allowed: false));
     }
 
@@ -757,11 +769,13 @@ public sealed class TimeSensitiveTests
     {
         Assert.Equal(FocusStatus.Respected, FocusStatus.Of(through: false, TimeSensitive.On));
         Assert.Equal(FocusStatus.Through, FocusStatus.Of(through: true, TimeSensitive.On));
+        Assert.Equal(FocusStatus.Respected, FocusStatus.Of(through: false, TimeSensitive.NotAsked));
+        Assert.Equal(FocusStatus.NotAsked, FocusStatus.Of(through: true, TimeSensitive.NotAsked));
         Assert.Equal(FocusStatus.Respected, FocusStatus.Of(through: false, TimeSensitive.TurnedOff));
         Assert.Equal(FocusStatus.TurnedOff, FocusStatus.Of(through: true, TimeSensitive.TurnedOff));
         Assert.Equal(FocusStatus.Unavailable, FocusStatus.Of(through: true, TimeSensitive.Unavailable));
         Assert.Equal([FocusStatus.Through], FocusStatus.AllCases.Where(s => s.AlertsThrough));
-        Assert.Equal(4, FocusStatus.AllCases.Select(s => s.Detail).Distinct().Count());
+        Assert.Equal(5, FocusStatus.AllCases.Select(s => s.Detail).Distinct().Count());
         Assert.Equal(2, FocusStatus.AllCases.Select(s => s.Statement).Distinct().Count());
     }
 

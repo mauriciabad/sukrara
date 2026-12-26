@@ -1,0 +1,53 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * One picture of a Pebble's screen (lib/pebble.ts) in a plain dark ring, no brand's case.
+ *   <PebbleScreen watch="emery" name="hills-in" />
+ * `follows`: the watch a person picks on the page (PebbleStage) changes it.
+ */
+import { named, picture, WATCHES, type Lang } from '../../lib/pebble';
+
+interface Props {
+	watch: string;
+	name: string;
+	follows?: boolean;
+	eager?: boolean;
+}
+const { watch, name, follows = false, eager = false } = Astro.props;
+const lang: Lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
+const { size, round, name: watchName } = WATCHES[watch];
+const what = named(name, lang);
+---
+
+<span class:list={['pb', { 'is-round': round }]} data-pb={follows ? name : undefined}>
+	<img
+		src={picture(watch, name, lang)}
+		alt={`${watchName}: ${what.title}. ${what.note}`}
+		width={size[0]}
+		height={size[1]}
+		loading={eager ? 'eager' : 'lazy'}
+		decoding="async"
+	/>
+</span>
+
+<style>
+	.pb {
+		display: block;
+		padding: 4%;
+		border-radius: 13% / 11.5%;
+		background: #17181b;
+		box-shadow: 0 0 0 1px #3a3a3e;
+	}
+	.pb :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 9% / 8%;
+	}
+	.pb.is-round,
+	.pb.is-round :global(img) {
+		border-radius: 50%;
+	}
+</style>

@@ -8,7 +8,7 @@ docs/DEVELOPMENT.md › Release):
     tools/release/release.py                              every app: its version, its change files, its next version
     tools/release/release.py <app>[=<version>] … [--dry-run] [--from <step>] [--skip <store step>]
 
-<app> is an id of contracts/apps/apps.json (android, mac, windows, aura, garmin-app, garmin-field, face-sdk). Each app's next
+<app> is an id of contracts/apps/apps.json (android, mac, windows, aura, garmin-app, garmin-field, face-sdk, pebble-app, …). Each app's next
 version comes from the change files naming it (changes/*.md: the highest kind, fix → patch, feature → minor);
 <app>=<version> sets it. An app without a change file isn't released.
 
@@ -24,7 +24,8 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  characters) and its keys; mac: the App Store notes (apps/macos/AppStore/whats-new/…, see appstore)
                  and the App Store Connect key; windows: the update key in the keychain is the one the app has
                  (windows-release.py key); a Garmin app: the store key, its Connect IQ listing
-                 (apps/garmin/<app>/store: listing_problems) and its Spanish What's New; then every RELEASE_CHECKS function (#262); gh
+                 (apps/garmin/<app>/store: listing_problems) and its Spanish What's New; a Pebble app: its listing
+                 (apps/pebble/<app>/store: pebble_store.py); then every RELEASE_CHECKS function (#262); gh
   version        per app: its version source, its CHANGELOG.md entry from its change files (each file loses the app,
                  and goes once it names none), the files that link its release ('mentions'); one commit, pushed to
                  next (fast-forward; its Checks run is awaited before github)
@@ -32,8 +33,8 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  emulator, play-bundle.sh; mac: mac-release.sh (notarized, Sparkle-signed, verify-app.sh --notarized
                  inside, writes website/public/appcast.xml), Bundle/smoke.sh, mac-appstore.sh (build + validate);
                  a Garmin app: garmin-release.sh <app> <version> (its .iq and sideload zip, verified, signed with the
-                 pinned store key); face-sdk: garmin-release.sh sdk (the SukraraFace barrel). windows: nothing here, no
-                 Mac builds it: the release commit's own Checks run does (its job windows-release). ./gradlew check and
+                 pinned store key); face-sdk: garmin-release.sh sdk (the SukraraFace barrel). windows and a Pebble app:
+                 nothing here: the release commit's own Checks run builds them (its jobs windows-release and pebble). ./gradlew check and
                  swift test aren't repeated: the release commit's green Checks run ran them (the Mac job on the newest
                  green commit with the same Mac sources: apps/macos/VERSION reaches only the bundle, which this gate
                  builds and smokes).
@@ -42,13 +43,16 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  "<name> <version>" with only its files, its CHANGELOG entry as notes; Android's is GitHub's Latest
                  (the updater, Obtainium, IzzyOnDroid), every other one --latest=false. windows: first the files that run
                  built are fetched and signed here (windows-release.py sign, which writes
-                 website/public/appcast-windows.xml). main's own run isn't awaited:
+                 website/public/appcast-windows.xml); a Pebble app's .pbw is fetched the same way. main's own run isn't awaited:
                  the commit's green run is what it finds (tools/ci/changes.py)
   garmin         a Garmin app (first of the channels: Connect IQ's review is the slowest): garmin-upload.py uploads the
                  gate's .iq to its Connect IQ listing and submits it with its What's New (the CHANGELOG entry; Spanish
                  from apps/garmin/<app>/store/whats-new/es/<versionCode>.txt) in a Chrome window, where the person
                  signs in when Garmin asks (an app's first upload, with its listing, is by hand:
                  docs/20-publishing.md › Connect IQ store: the owner's steps)
+  pebble         a Pebble app that is in Pebble's store: GitHub sends the release's .pbw there (pebble-store.yml, started on
+                 main for the tag; pebble_store.py says how), then the store is read until it gives out that very file. One
+                 that isn't there yet is a person's to publish first: the summary says so
   sparkle        mac: website/public/appcast.xml committed to main and next once the release's dmg is there, Pages
                  deployed, the feed at https://sukrara.mauri.app/appcast.xml serves the item; windows: the same with
                  appcast-windows.xml and its two packages (x64, arm64)
@@ -70,7 +74,7 @@ failure with what's done and what's left (resume with --from <step>; every step 
 --from STEP    starts at STEP, gate or later, at the release commit or a later one (next after other apps' releases):
                the versions are the apps' current ones, and what each app is built from (apps.json 'paths' minus
                'exclude', and 'build') must be its release commit's
---skip STEP    leaves out a store step (garmin, sparkle, homebrew, play, testflight, appstore; repeatable), e.g. play
+--skip STEP    leaves out a store step (garmin, pebble, sparkle, homebrew, play, testflight, appstore; repeatable), e.g. play
                while a Play review or appeal is pending: the summary says so, and `--from STEP` at the release commit
                runs it later (the steps after it are safe to run again)
 """
@@ -89,9 +93,10 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pebble_store  # noqa: E402
 import stores  # noqa: E402
 import versions  # noqa: E402
-from versions import parse_version, version_code  # noqa: E402,F401
+from versions import parse_version, plain_text, unwrap, version_code  # noqa: E402,F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "formats"))
 import release_check  # noqa: E402
@@ -101,10 +106,10 @@ REPO = "mauriciabad/sukrara"
 REPO_URL = "https://github.com/" + REPO
 TAP = "mauriciabad/homebrew-tap"
 FEED_URL = "https://sukrara.mauri.app/appcast.xml"
-STEPS = ["preconditions", "version", "gate", "github", "garmin", "sparkle", "homebrew", "play", "testflight",
+STEPS = ["preconditions", "version", "gate", "github", "garmin", "pebble", "sparkle", "homebrew", "play", "testflight",
          "appstore", "summary"]
 RESUMABLE = STEPS[2:]  # the version step consumes the change files: a new release starts at preconditions
-SKIPPABLE = ["garmin", "sparkle", "homebrew", "play", "testflight", "appstore"]  # the stores; never the gate or GitHub
+SKIPPABLE = ["garmin", "pebble", "sparkle", "homebrew", "play", "testflight", "appstore"]  # the stores; never the gate or GitHub
 PLAY_LANGS = ["en-US", "es-ES"]
 PLAY_TRACKS = ["internal", "production"]
 PLAY_NOTES = "apps/android/fastlane/metadata/android/%s/changelogs/%d.txt"
@@ -122,6 +127,8 @@ FEEDS = {"mac": (APPCAST, FEED_URL), "windows": (WINDOWS_APPCAST, "https://sukra
 WINDOWS_DIST = "apps/windows/artifacts/release/%s"
 WINDOWS_ARTIFACT = "windows-release"  # what checks.yml's job of that name keeps: windows-release.py build's folder
 # The Garmin apps (contracts/watchface/payload/apps.json; apps.json's 'garmin' names the entry)
+PEBBLE_FILE = "apps/pebble/dist/sukrara-%s-%s.pbw"  # apps/pebble/build.sh's name, with the version
+PEBBLE_ARTIFACT = "pebble"  # what checks.yml's job of that name keeps: apps/pebble/dist
 GARMIN_REGISTRY = "contracts/watchface/payload/apps.json"
 GARMIN_FILES = {"aura": "SukraraAura", "app": "Sukrara", "field": "SukraraField"}  # garmin-release.sh's <Name>
 GARMIN_KINDS = {"watchface": "watch face", "watch-app": "watch app", "datafield": "data field"}
@@ -199,35 +206,6 @@ def parse_args_apps(words):
     return out
 
 
-LIST_OR_BLOCK = re.compile(r"^\s*([-*+] |\d+\. |#|\||>|```)")
-
-
-def unwrap(md):
-    """Joins hard-wrapped Markdown lines (GitHub release notes keep line breaks): a line continues the one before unless
-    it is blank, starts a list item, heading, table, quote or code fence, or is inside a fence."""
-    out, fence = [], False
-    for line in md.split("\n"):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-            out.append(line)
-            continue
-        if fence or not line.strip() or LIST_OR_BLOCK.match(line) or not out or not out[-1].strip() \
-                or out[-1].lstrip().startswith(("#", "|", "```")):
-            out.append(line)
-        else:
-            out[-1] = out[-1].rstrip() + " " + line.strip()
-    return "\n".join(out)
-
-
-def plain_text(md):
-    """Markdown → the plain text a store's form shows as typed (Connect IQ's What's new): a link is its label,
-    emphasis and code marks go, the bullets and their nesting stay."""
-    out = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", md)
-    out = re.sub(r"\*\*(.+?)\*\*", r"\1", out)
-    out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", out)
-    return re.sub(r"`([^`]+)`", r"\1", out)
-
-
 def absolute_links(md, tag_name, base=""):
     """Relative links → the files at the tag (GitHub release notes have no base path); base: the folder they are
     relative to (a CHANGELOG's: apps/android for apps/android/CHANGELOG.md)."""
@@ -250,6 +228,8 @@ def release_files(app, version, garmin=None):
                 "sums": "%s/SHA256SUMS.txt" % d}
     if app["id"] == "face-sdk":
         return {"barrel": "%s/SukraraFace-%s.barrel" % (GARMIN_DIST, v)}
+    if app.get("pebble"):
+        return {"pbw": PEBBLE_FILE % (app["pebble"], v)}
     if garmin:
         return {"iq": "%s/%s-%s.iq" % (GARMIN_DIST, garmin["file"], v),
                 "sideload": "%s/%s-%s-sideload.zip" % (GARMIN_DIST, garmin["file"], v)}
@@ -278,6 +258,11 @@ def files_notes(app, version, cert_sha256=None, garmin=None):
         lines = ["- `SukraraFace-%s.barrel`: SukraraFace %s, the Monkey Barrel a Connect IQ watch face reads Sukrara's "
                  "glucose with, for developers (0BSD; [docs/GARMIN-FACES.md](%s/blob/%s/docs/GARMIN-FACES.md))."
                  % (v, v, REPO_URL, versions.tag(app, v))]
+    elif app.get("pebble"):
+        name = os.path.basename(release_files(app, v)["pbw"])
+        lines = ["- `%s`: %s, for every Pebble. Pebble's store installs it and keeps it up to date; without the store, open this "
+                 "file on the phone with %s. GitHub built it from this release's code: `gh attestation verify %s -R %s` says so."
+                 % (name, app["name"], "the Pebble app" if app["pebble"] == "plugin" else "the Pebble app or Gravel", name, REPO)]
     else:
         g = garmin
         lines = ["- `%s-%s.iq` and `%s-%s-sideload.zip`: %s, the Garmin %s. The `.iq` is the Connect IQ store package (the "
@@ -598,6 +583,9 @@ class Release:
     def garmin_ids(self):
         return [i for i in self.v if self.apps[i].get("garmin")]
 
+    def pebble_ids(self):
+        return [i for i in self.v if self.apps[i].get("pebble")]
+
     def garmin(self, app_id):
         """The app's entry of the payload registry (name, kind, file), or None for a non-Garmin app."""
         g = self.apps[app_id].get("garmin")
@@ -794,6 +782,9 @@ class Release:
                     self.ok(False, "Connect IQ listing: " + problem)
             for tool in ("uv", "openssl", "bsdtar"):
                 self.ok(bool(shutil.which(tool)), "no %s (tools/release/garmin-upload.py needs it)" % tool)
+        for i in self.pebble_ids():
+            for problem in pebble_store.version_problems(self.v[i]) + pebble_store.listing_problems(ROOT, self.apps[i]["pebble"]):
+                self.ok(False, "Pebble's store: " + problem)
         for check in RELEASE_CHECKS:
             for problem in check(ROOT, dict(self.v)):
                 self.ok(False, problem)
@@ -888,11 +879,13 @@ class Release:
             self.sh([r + "garmin-release.sh", "sdk"], capture=False)
         if self.has("windows"):
             print("  Windows: built by the release commit's Checks run (job %s); github fetches and signs it" % WINDOWS_ARTIFACT)
+        if self.pebble_ids():
+            print("  Pebble: built by the release commit's Checks run (job %s); github fetches it" % PEBBLE_ARTIFACT)
         if self.dry:
             print("  would check the files it leaves%s, and that nothing else changed"
                   % (", website/public/appcast.xml's %s item" % self.v["mac"] if self.has("mac") else ""))
             return
-        left = [p for i in self.v if i != "windows" for p in self.files(i).values()]
+        left = [p for i in self.v if i != "windows" and i not in self.pebble_ids() for p in self.files(i).values()]
         if self.has("android"):
             left.append("%s/Sukrara-%s-play.aab" % (DIST, self.v["android"]))
         if self.has("mac"):
@@ -919,13 +912,7 @@ class Release:
         said = os.path.join(self.path(folder), "release.json")
         if not (os.path.exists(said) and json.loads(self.read(folder + "/release.json"))["commit"] in commits):
             shutil.rmtree(self.path(folder), ignore_errors=True)
-            runs = [r for c in commits for r in commit_runs(self.gh_json(
-                ["run", "list", "-R", REPO, "--workflow", "checks.yml", "--commit", c, "--json",
-                 "event,conclusion,databaseId", "-L", "20"]) or []) if r.get("conclusion") == "success"]
-            for r in runs:  # a second run of a commit that was green already built nothing
-                if self.did(["gh", "run", "download", str(r["databaseId"]), "-R", REPO, "-n", WINDOWS_ARTIFACT, "-D",
-                                  self.path(folder)]):
-                    break
+            self.fetch_built(WINDOWS_ARTIFACT, commits, self.path(folder))
             self.ok(os.path.exists(said), "no green Checks run of %s has the files of its job %s" % (
                 " or ".join(c[:8] for c in commits), WINDOWS_ARTIFACT))
         built = json.loads(self.read(folder + "/release.json"))
@@ -934,6 +921,38 @@ class Release:
         # signed once: a feed that has these very files, each with its own signature, stays as it is
         if not self.did(["python3", "tools/release/windows-release.py", "signed", self.path(folder)]):
             self.sh(["python3", "tools/release/windows-release.py", "sign", self.path(folder)], capture=False)
+
+    def fetch_built(self, artifact, commits, folder):
+        """What a green Checks run of one of the commits kept under that name, into the folder; False when none has it."""
+        runs = [r for c in commits for r in commit_runs(self.gh_json(
+            ["run", "list", "-R", REPO, "--workflow", "checks.yml", "--commit", c, "--json",
+             "event,conclusion,databaseId", "-L", "20"]) or []) if r.get("conclusion") == "success"]
+        # a second run of a commit that was green already built nothing
+        return any(self.did(["gh", "run", "download", str(r["databaseId"]), "-R", REPO, "-n", artifact, "-D", folder])
+                   for r in runs)
+
+    def pebble_files(self, sha):
+        """The .pbw of each Pebble app released, from the very Checks run that tested its release commit: that run's build is
+        the one GitHub vouches for (its job pebble-release), so nothing is built here."""
+        for i in self.pebble_ids():
+            app, v, at = self.apps[i]["pebble"], self.v[i], self.files(i)["pbw"]
+            # --from github at a later commit (next after other apps' releases): the file is still the release commit's
+            commits = list(dict.fromkeys([sha, self.sh(["git", "log", "-1", "--format=%H", "--", self.apps[i]["version"]],
+                                                       mutate=False)]))
+            if self.dry:
+                print("  would fetch %s of the Checks run of %s: %s" % (PEBBLE_ARTIFACT, " or ".join(c[:8] for c in commits), at))
+                continue
+            if not os.path.exists(self.path(at)):
+                with tempfile.TemporaryDirectory() as folder:
+                    self.fetch_built(PEBBLE_ARTIFACT, commits, folder)
+                    built = os.path.join(folder, "sukrara-%s.pbw" % app)
+                    self.ok(os.path.exists(built), "no green Checks run of %s has the files of its job %s" % (
+                        " or ".join(c[:8] for c in commits), PEBBLE_ARTIFACT))
+                    os.makedirs(os.path.dirname(self.path(at)), exist_ok=True)
+                    shutil.copy(built, self.path(at))
+            for problem in pebble_store.file_problems(pebble_store.entries(ROOT)[app], self.path(at), v):
+                self.ok(False, problem)
+            self.sh(["python3", "apps/pebble/tools/verify_pbw.py", app, at], mutate=False)
 
     def did(self, cmd):
         """Whether a command that may fail did what it was asked."""
@@ -964,6 +983,7 @@ class Release:
             self.check_dmg_is_the_signed_one()
         if self.has("windows"):
             self.windows_files(sha)
+        self.pebble_files(sha)
         for i in self.v:
             for rel in self.files(i).values():
                 self.ok(self.dry or os.path.exists(self.path(rel)), "no %s: run the gate" % rel)
@@ -1260,6 +1280,46 @@ class Release:
             return
         self.sh(["tools/release/garmin-upload.py"] + self.garmin_ids(), capture=False)
 
+    def pebble(self):
+        """Pebble's store takes a new version from GitHub alone (pebble-store.yml, no password anywhere), and only from main: a run
+        that a tag or a release starts is refused, so this starts it. An app that isn't in the store yet waits for a person."""
+        if self.skip("pebble", [i for i in self.apps if self.apps[i].get("pebble")]):
+            return
+        for i in self.pebble_ids():
+            entry, t, v = pebble_store.entries(ROOT)[self.apps[i]["pebble"]], self.tag(i), self.v[i]
+            if not entry["store"]:
+                print("  %s isn't in Pebble's store yet" % self.apps[i]["name"])
+                self.notes_state.append("Pebble's store: the first publication of %s is a person's: tools/release/pebble_store.py "
+                                        "first %s" % (self.apps[i]["name"], entry["app"]))
+                continue
+            start = ["gh", "workflow", "run", pebble_store.WORKFLOW, "-R", REPO, "--ref", "main", "-f", "tag=" + t, "-f",
+                     "dry-run=false"]
+            if self.dry:
+                self.sh(start)
+                print("  would wait until the store gives out %s's file" % t)
+                continue
+            digest = sha256(self.path(self.files(i)["pbw"]))
+
+            def runs():
+                return [r for r in self.gh_json(["run", "list", "-R", REPO, "--workflow", pebble_store.WORKFLOW, "--json",
+                                                 "databaseId,displayTitle,status,conclusion,url", "-L", "10"]) or []
+                        if r["displayTitle"] == "Pebble store: " + t]
+
+            def there():
+                return pebble_store.works(lambda: pebble_store.gives_out(entry, v, digest))
+            if there():
+                print("  the store gives out %s already" % t)
+                continue
+            before = [r["databaseId"] for r in runs()]
+            self.sh(start)
+
+            def state():
+                if there():
+                    return "success"
+                new = [r for r in runs() if r["databaseId"] not in before]
+                return "failure (%s)" % new[0]["url"] if new and pick_run(new[:1]) == "failure" else "pending"
+            self.wait("Pebble's store to give out %s" % t, state, 30 * 60, every_s=60)
+
     def summary(self):
         print(", ".join("%s (%s)" % (self.name(i), self.tag(i)) for i in self.v) + ":")
         if self.dry:
@@ -1322,6 +1382,9 @@ class Release:
             line("GitHub " + i, github(i))
         for i in self.garmin_ids():
             line("Connect IQ " + i, connectiq(i))
+        for i in self.pebble_ids():
+            line("Pebble's store " + self.apps[i]["pebble"], lambda e=pebble_store.entries(ROOT)[self.apps[i]["pebble"]]:
+                 "shows %s" % (pebble_store.shown(e) or {"version": "nothing"})["version"])
         if self.has("mac"):
             for name, fn in [("Sparkle", sparkle("mac")), ("Homebrew", homebrew), ("TestFlight", testflight),
                              ("App Store", appstore)]:

@@ -1,0 +1,13 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Takes the part after the # out of the address and of this visit in the history: a key that an app put there for Sukrara, which
+ * is worth nothing once the browser has opened the link instead (docs/68-pebble.md "A stranger's link"). It is read nowhere.
+ */
+---
+
+<script>
+	if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+</script>

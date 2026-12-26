@@ -109,6 +109,13 @@ object NavTargets {
     const val ACTION_PUMP_PAGE = "app.mauri.sukrara.action.PUMP_PAGE"
 
     /**
+     * The page of a make of watch in Share with apps ([EXTRA_WATCH]: `Garmin` or `Pebble`; *Not logged from your watch*'s tap):
+     * MainActivity opens it. Not a link of the website's: those are for what the watches and their apps open.
+     */
+    const val ACTION_WATCH_PAGE = "app.mauri.sukrara.action.WATCH_PAGE"
+    const val EXTRA_WATCH = "app.mauri.sukrara.extra.WATCH"
+
+    /**
      * *Update Sukrara* from a notification (a follower's *No data* alarm, docs/48 "When versions differ"): MainActivity
      * does what home's *Update* does (the GitHub version: About and its updater; Google Play: Sukrara's listing).
      */

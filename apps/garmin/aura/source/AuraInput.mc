@@ -15,6 +15,7 @@ class AuraInput {
     var trend as Boolean = true; // false = no trend even with a rate
     var doubled as Boolean? = null; // Sukrara's doubled arrow (TrendAngle.isDouble); null = |rate| >= 3 (the reference)
     var age as Float = 0.5; // minutes since the reading: now - its time, never negative (a reading ahead is fresh)
+    var old as Boolean = false; // struck through: Sukrara decides when (up to 8 min with a source every 5 min)
     var history as Array? = null; // the readings before this one, 5 min apart, oldest first (null = a gap)
     var spark as Array? = null; // the sparkline's series, current last (null: history + the reading)
     var sensor as String = "ok"; // ok, warmup, almost, ending, endedSending, ended, none (nothing paired)

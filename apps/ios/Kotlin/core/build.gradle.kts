@@ -63,6 +63,7 @@ kotlin {
                 "**/core/model/omnipod/**",
                 "**/core/model/CarPort.kt",
                 "**/core/model/DispatcherProvider.kt",
+                "**/core/model/WristRings.kt",
                 "**/share/*Module.kt",
                 "**/share/ble/Android*.kt",
                 "**/share/ble/ScanStartBudget.kt",

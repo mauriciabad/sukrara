@@ -1,0 +1,4 @@
+• Add by voice: say "6 rapid and 18 long-acting", the form fills in and you press Save. In English, Spanish or Catalan, on the phone itself or by its speech service.
+• Your glucose on a Pebble: two watch faces, a watch app and alerts. New, and not tried on a real Pebble yet. Settings › Share with apps.
+• After damage to your saved data, more of it comes back.
+With root, Sukrara asks once to restart System UI.

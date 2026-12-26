@@ -280,6 +280,8 @@ sealed record SettingsHost(SettingsModel Model)
     public LoginItem? Login { get; init; }
     /// <summary>The updater; null = this run has none.</summary>
     public Updates? Updates { get; init; }
+    /// <summary>The other version of Sukrara for Windows; null = none here (a dev run, a test, a render).</summary>
+    public OtherVersion? Other { get; init; }
     /// <summary>Her infusion sets; null = none here (a test, a render).</summary>
     public InfusionSetModel? Sets { get; init; }
     /// <summary>Following someone; null = none here (a test, a render).</summary>
@@ -305,6 +307,14 @@ sealed record SettingsHost(SettingsModel Model)
             Model.CheckNotifications();
             Model.TestSent(kind, shown);
         });
+    }
+
+    /// <summary><i>Let Sukrara through</i>: Windows asks the person at the first important notification. It is sent as they turn it on, or
+    /// Windows would ask at the first alert, which waits meanwhile.</summary>
+    public void LetThrough(bool on)
+    {
+        Model.Choose(on, WindowsSettings.ThroughFocus);
+        if (Model.FocusStatus == FocusStatus.NotAsked) App?.AskImportantNotifications();
     }
 
     /// <summary>Opens the card guide.</summary>

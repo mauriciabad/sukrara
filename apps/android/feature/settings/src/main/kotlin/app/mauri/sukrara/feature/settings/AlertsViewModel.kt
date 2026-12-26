@@ -39,6 +39,8 @@ data class AlertsUi(
     val follower: Boolean = false,
     /** *Separate alert notifications* (docs/36): every alert also a notification of its own, which a watch gets. */
     val separate: Boolean = false,
+    /** A Pebble gets the alerts (`SettingsDeps.alertsOnPebble`), so [separate] is on by itself. */
+    val onPebble: Boolean = false,
     /** This phone reads your glucose first-hand (`SourceSpec.owner`): it has followers to tell. */
     val owner: Boolean = true,
     /** This build has the pump's settings: Settings › Alerts has a pump user's two rows, greyed where they can't be used. */
@@ -214,7 +216,8 @@ class AlertsViewModel(
                     sources = deps.pumpOffered && !ui.follower && ui.owner && (pump || ui.settings.rings.isNotEmpty()),
                     highCheck = deps.pumpOffered && !ui.follower && ui.owner && pump,
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            }.combine(deps.alertsOnPebble) { ui, pebble -> ui.copy(separate = ui.separate || pebble, onPebble = pebble) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     fun setSeparate(on: Boolean) {
         viewModelScope.launch { deps.settings.set(SurfaceSettings.SeparateAlerts, on) }

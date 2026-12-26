@@ -279,7 +279,7 @@ class SettingsTransferTest {
                 placeSensorTimeNotification placeSensorTimeWidgets placeSetTimeNotification placeSetTimeWidgets
                 pumpBands pumpLineKinds pumpModeNames pumpSetReminders pumpSets pumpShape pumpStatus reservoirFormat
                 ringOrder ringRange slots temporaryPlace trend trendSame
-            integrations bool: garmin
+            integrations bool: garmin pebbleAlerts pebbleOpens pebbleRepeats pebbleSound pebbleThroughQuiet
             integrations number: libreviewInterval
             lock bool: lockHideNotification lockWidget
             lock number: lockTreatmentTime

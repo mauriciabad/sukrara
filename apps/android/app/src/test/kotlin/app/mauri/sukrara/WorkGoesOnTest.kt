@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.integrations.garmin.NotLogged
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.BootReceiver
@@ -209,6 +210,93 @@ class WorkGoesOnTest {
             graph.startMonitoring(StartReason.App)
             counts { it != null && it > theirs }
             Unit
+        }
+
+    /** #429: a dose the watch sent too late for the person before is never offered to log as the new one's. */
+    @Test
+    fun `what a watch sent too late for the person before goes with them`() =
+        runBlocking {
+            val graph = host.graph
+            graph.monitorReady.start()
+            graph.ready.start()
+            withTimeout(30_000) { graph.ready.await() }
+            graph.setup.sources.set(SourceSpec(Person.Yours, SourceKind.MiniMed))
+            assertEquals(
+                "nobody was before",
+                0L,
+                graph.source.data
+                    .first()
+                    .cameAt,
+            )
+            val watches = checkNotNull(graph.integrations.watchSettings)
+            watches.keep(NotLogged("a", "rapid", "4.5", Instant.now().epochSecond))
+            assertEquals(1, watches.notLogged.first().size)
+            graph.setup.sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
+            assertEquals(emptyList<NotLogged>(), watches.notLogged.first())
+            // and what it keeps for later is told from the new person's by this moment (WatchKey), which another source of theirs leaves
+            val came =
+                graph.source.data
+                    .first()
+                    .cameAt
+            assertTrue(came > 0)
+            graph.setup.sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), same = true)
+            assertEquals(
+                came,
+                graph.source.data
+                    .first()
+                    .cameAt,
+            )
+            graph.setup.sources.leavePerson(null)
+            assertTrue(
+                "somebody else's again",
+                graph.source.data
+                    .first()
+                    .cameAt > came,
+            )
+        }
+
+    /**
+     * #423: every way in which this phone comes to show another person's glucose. A watch's key goes by `cameAt` (`WatchKey`), what it
+     * sent too late by the list. *Follow* does what *Stop following* does here, but makes a key that no test of the app can
+     * (`FollowerEngineTest` has it). A source that is changed before it brought anything leaves nobody behind: nothing is asked then.
+     */
+    @Test
+    fun `whoever's glucose comes next, what a watch has of the person before isn't theirs`() =
+        runBlocking {
+            val graph = host.graph
+            graph.monitorReady.start()
+            graph.ready.start()
+            withTimeout(30_000) { graph.ready.await() }
+            val watches = checkNotNull(graph.integrations.watchSettings)
+            val sources = graph.setup.sources
+
+            suspend fun cameAt(): Long =
+                graph.source.data
+                    .first()
+                    .cameAt
+
+            suspend fun change(
+                how: String,
+                another: Boolean = true,
+                make: suspend () -> Unit,
+            ) {
+                watches.keep(NotLogged("a", "rapid", "4.5", Instant.now().epochSecond))
+                val before = cameAt()
+                delay(5)
+                make()
+                assertEquals("$how: another key", another, cameAt() > before)
+                assertEquals("$how: offered to log", if (another) 0 else 1, watches.notLogged.first().size)
+            }
+            sources.set(SourceSpec(Person.Theirs, SourceKind.Sukrara))
+            change("Stop following, their history kept", another = false) { graph.follower.engine.unfollow(keepHistory = true) }
+            change("Stop following") { graph.follower.engine.unfollow() }
+            change("your own") { sources.set(SourceSpec(Person.Yours, SourceKind.MiniMed)) }
+            change("another source of yours", another = false) { sources.set(SourceSpec(Person.Yours, SourceKind.LibreLinkUp)) }
+            change("someone else's") { sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)) }
+            change("another person in LibreLinkUp") { graph.sources.another(SourceKind.LibreLinkUp) }
+            change("another person in CareLink") { graph.sources.another(SourceKind.MiniMed) }
+            change("another person's site") { sources.leavePerson(SourceKind.Nightscout) }
+            change("another person's Dexcom account") { sources.leavePerson(null) }
         }
 
     @Test

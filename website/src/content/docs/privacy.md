@@ -5,7 +5,8 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Windows, Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-26; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub), Sukrara for Pebble (the watch faces Sukrara Hills and Sukrara Tilt, the watch app and the plugin, from
+Pebble's store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-26; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -85,6 +86,7 @@ it.
 | **Your phone's speech service** (the microphone in the treatment form, if you choose the service there instead of *On this phone*) | The sound of your voice, from your tap until it stops listening, and the language. The service turns it into words and gives them to Sukrara; Sukrara sends nothing else. It's the one your phone uses for every app, and the form says its name before you use it. Catalan isn't understood on the phone today, only by Google's. A service that has no access to the internet keeps the sound on the phone, and the form says so. | That service's company, under its own privacy policy: often Google ([its policy](https://policies.google.com/privacy?hl=en)) |
 | **Health Connect** (Share with apps › Health Connect) | Your glucose readings (write only; Sukrara reads nothing from Health Connect). They stay in Health Connect if you turn this off; delete them there. | Health Connect, on your phone |
 | **Sukrara on your Garmin watch** (Share with apps › Garmin, on whenever Garmin Connect is installed) | To each Sukrara app on your watch (watch faces, the watch app, the data field), only what it shows: each reading and the recent hours (up to 24), the state of your alerts and the one ringing now, your treatments (up to 24 hours) and usual amounts, time in range and the glucose report's numbers, the sensor's dates and the display settings; to the watch app also a key that signs what it sends back. Each app also fetches the same from this phone (127.0.0.1:17582), which opens only while a watch is known to have a Sukrara app: then any app on this phone can read it too, and other watch faces on your watch can read the watch faces' part the same way (read only). Back from the watch app, through Garmin Connect on this phone to Sukrara on it (127.0.0.1): the treatments you log and the mutes you set there, each signed, so no other app can add them. The data field saves your glucose in the activity (on by default, a setting of the field turns it off); your watch syncs it to your Garmin account with the rest of the activity. The switch *Send to Sukrara on your watch* turns all of it off. | Your Garmin watch, through Garmin Connect on this phone; an activity's glucose, with the activity, to your Garmin account |
+| **Sukrara on your Pebble** (Share with apps › Pebble, off until you turn it on) | To Sukrara's watch face or app while it is open on the watch, only what it shows: each reading and the recent hours (up to 24), the state of your alerts and the one ringing now, your treatments (up to 24 hours) and usual amounts, time in range and the glucose report's numbers, the sensor's dates and what your pump is doing; to the watch app also a key that signs what it sends back. It goes through the app your watch is paired to on this phone, the Pebble app or Gravel, and only to one whose signature Sukrara knows. Back from the watch app: the treatments you log and the mutes you set there. An alert that comes as a notification is read by that app like any other notification. **Sukrara's plugin**, only once you connect it and say yes in Sukrara: your glucose, its recent hours and your range, to the plugin inside the Pebble app, from this phone itself (127.0.0.1:17583), which answers only to the key you allowed. The plugin gives them to other makers' watch faces: the Pebble app asks you before a face that can send data off the phone gets them; one that can't may show them unasked. | Your Pebble, through the Pebble app or Gravel on this phone; with the plugin, the other makers' watch faces you use |
 | **Android Auto** (Settings › Android Auto › *Glucose in the car*) | A picture with your glucose (or that of the person you follow), its arrow, the last hours and the metrics you chose, on the cover of what plays. Sukrara gives it to Android Auto on this phone, which shows it on the car's screen: everyone in the car sees it. The screens the car draws itself get the song's own cover, without your glucose. Other apps on this phone with notification access can see that Sukrara shows the song, and the colour of your glucose's range, not the value or the picture with it. Sukrara sends nothing over the internet for this. | Android Auto (Google's app) on this phone, and the car it is connected to |
 | **Apps on this phone** (Share with apps: broadcasts, xDrip+ server, Nightscout API) | Each new reading (and the sensor's number) to the apps you pick, one by one. The xDrip+ server lets any app on this phone read the last 24 hours of glucose while it is on; the Nightscout API (readings and treatments) needs its secret, and *Also on this Wi-Fi* serves it unencrypted to devices on your home network. With Juggluco as the source, Sukrara reads it on the phone itself. | Apps on this phone; devices on your Wi-Fi if you allow it |
 | **Sensor end in your calendar** (Settings › Sensor end) | An event when the sensor ends, with its number. In Sukrara's own calendar on the phone by default; if you pick one of your accounts' calendars, that account syncs it. | Your calendar |
@@ -174,8 +176,19 @@ IP address; nothing else is sent.
 Everything it keeps is on that PC, in your Windows account's folder `%LOCALAPPDATA%\Sukrara`: readings with no time limit,
 treatments, your settings, the diagnostic log and what stopped it the last times, if it ever crashed. Nothing sends them.
 Your keys and sign-ins are encrypted by Windows, so that only your Windows account on that PC can read them. An alert's
-notification, with the glucose in it, stays in Windows' own list of notifications until it's cleared. Uninstalling Sukrara
+notification, with the glucose in it, can also show on the lock screen, as Windows' settings say, and stays in Windows' own list of
+notifications until it's cleared. Uninstalling Sukrara
 asks whether to delete that folder too; if you keep it, it's there when you install it again.
+
+**The Microsoft Store's version** (in preparation, nobody can get it yet) does the same with three differences. It downloads nothing: once a day, and when you choose *Check for updates…*,
+it asks the Microsoft Store on your PC whether there is an update, which Microsoft answers under its own privacy statement. From this website it
+reads the same list once a day, and you can't turn that off: only to see whether your version may fail to alert you, so that it can tell you. This
+website sees your IP address; nothing else is sent. It keeps everything in its own folder,
+`%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, which Windows deletes when you uninstall it, without asking. And it has widgets: if you put one of
+them on Windows' Widgets board, Sukrara gives the board a picture of your glucose, the graph and the time of the reading while the board is
+open, and takes it back when it closes. The board is Microsoft's.
+
+With both versions on one PC, the one you open can copy the other's readings, settings and sign-ins, once you say yes.
 
 ## Sukrara for iPhone
 
@@ -225,6 +238,17 @@ Garmin Connect, the Connect IQ store and your Garmin account are Garmin's, under
 [Garmin's privacy policy](https://www.garmin.com/en-US/privacy/connect/policy/); an activity with the data field's
 glucose goes to your Garmin account like the rest of the activity (the field's *Record glucose* setting turns that
 off).
+
+## Sukrara for Pebble
+
+The watch faces and the watch app get what they show only from Sukrara for Android on the phone the watch is paired with
+(the table above, *Sukrara on your Pebble*), and send back only to it. They can't use the internet, and have no account,
+analytics or ads; the developer receives nothing from them. On the watch they keep the newest data the phone sent and, while the
+phone is out of reach, what you logged until the phone has it; removing them from the watch deletes it. The plugin keeps its key
+inside the Pebble app until you disconnect it.
+The Pebble app, Pebble's store and a Pebble account are Core Devices', under
+[Pebble's privacy policy](https://repebble.com/privacy): with them its maker can know which apps you have on your watch, Sukrara's among them.
+Gravel is [another maker's](https://github.com/david-cant-code/pebble-app-degoogled).
 
 ## How long things last, and how to delete them
 

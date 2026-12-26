@@ -17,6 +17,7 @@ static class Program
     {
         // installed, updated, removed: no launch, and nothing of one may begin
         if (LaunchPlan.FromInstaller(args)) return InstallHooks.Run(args, NotificationActivator.Forget);
+        WinRT.ComWrappersSupport.InitializeComWrappers();
         LaunchPlan plan;
         SingleInstance? only;
         FileSettingsStore settings;
@@ -27,11 +28,32 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
+            var other = OtherVersion.Of(plan);
+            var atSignIn = args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn;
+            var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
+            var brings = false;
+            bool TakesOver(SingleInstance.Change change)
+            {
+                if (other is null || !Ask(other.TakesOver(change))) return false;
+                brings = change.HasItAll || Ask(other.TakesItsHistory(lastUsed), no: true);
+                return true;
+            }
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
-                LaunchPlan.LinkIn(args));
+                LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
+                { StartsWithWindows = () => RunKey.StartsTheWebsites });
             if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
+            if (other != null)
+            {
+                if (brings || other.IsWaiting && Ask(other.ComesAlong))
+                {
+                    if (other.BringOver(asksToStart: only.TookOver == null)) only.HasItAll();
+                    else Message.Show(other.StaysThere.Title, other.StaysThere.Text);
+                }
+                // not one that has just let this one in
+                if (atSignIn && only.TookOver == null) other.LetIn(lastUsed, PackageIdentity.StartAtSignIn);
+            }
             settings = Settings(plan);
         }
         catch (LaunchException e)
@@ -44,11 +66,11 @@ static class Program
             if (!plan.IsOffline)
             {
                 RotatingFileLog.Installed(plan.Data.Paths);
-                // before the first window: a dev run is never taken for the installed app
-                _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
+                // before the first window: a dev run is never taken for the installed app, and a package has Windows' own
+                if (plan.Distribution == Distribution.Github)
+                    _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
             }
             else Log.Sink = line => Console.Error.WriteLine($"{line.Category}: {line.Text}");
-            WinRT.ComWrappersSupport.InitializeComWrappers();
             Application.Start(started =>
             {
                 SynchronizationContext.SetSynchronizationContext(
@@ -60,6 +82,8 @@ static class Program
         }
         return 0;
     }
+
+    static bool Ask((string Title, string Text) question, bool no = false) => Message.Ask(question.Title, question.Text, no);
 
     /// <summary>The person's settings. Read before anything shows: a file that can't be opened ends the launch with a
     /// message.</summary>

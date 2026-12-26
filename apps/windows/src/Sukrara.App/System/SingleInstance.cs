@@ -13,7 +13,13 @@ namespace Sukrara.App;
 /// <summary>One Sukrara at a time per person and data folder: two would ring twice for the same low. A second launch
 /// asks the running one to open its window, and leaves once that one has answered from its UI thread. One that doesn't
 /// answer may not alert either, so the person is asked whether to end it and open anew; one that is quitting is waited
-/// for. A dev run has its own folder, so it runs beside the installed app.</summary>
+/// for. A dev run has its own folder, so it runs beside the installed app.
+/// <para>The website's version and the Microsoft Store's are one Sukrara here, though each has its own data: what holds the mutex
+/// watches, so there are never two, nor none because each counts on the other. Opened by hand, the one that isn't running asks
+/// whether it is to be the one from now on. Where both start with Windows, the one that was used last stays, without asking.
+/// Either way the other one quits in order and starts with Windows no more.</para>
+/// <para>The first versions of the website know nothing of another one: they hear no wish for their place, and are closed as from
+/// their own menu. They go on starting with Windows.</para></summary>
 sealed class SingleInstance : IDisposable
 {
     /// <summary>How long (s) a second launch waits for the running Sukrara: to answer; to come up, when it was only
@@ -21,6 +27,24 @@ sealed class SingleInstance : IDisposable
     internal readonly record struct Patience(double Answer, double Starting, double Quitting);
 
     static readonly Patience usual = new(Answer: 5, Starting: 60, Quitting: 30);
+    /// <summary>A launch, to the one that runs: which version it is, whether Windows started it because the person signed in, when
+    /// that version last ran, and what asks whether it is to take the other version's place from now on: nobody at a sign-in, and
+    /// while the other one still watches.</summary>
+    internal sealed record Newcomer(
+        Distribution Version, bool AtSignIn = false, DateTimeOffset LastUsed = default, Func<Change, bool>? TakesOver = null)
+    {
+        /// <summary>Whether Windows starts a version that can't say so itself.</summary>
+        public Func<bool>? StartsWithWindows { get; init; }
+        /// <summary>Closes the version that runs as this process, as its own menu does.</summary>
+        public Action<int> Close { get; init; } = TrayIcon.Close;
+    }
+
+    /// <summary>What it means that this version takes the other one's place.</summary>
+    /// <param name="StartsNoMore">The other one starts with Windows no more; false = it is one that doesn't know how.</param>
+    /// <param name="HasItAll">The other one has all that this one had. false = this one was used after the other began with what it has, so
+    /// each may have something that the other hasn't.</param>
+    internal readonly record struct Change(bool StartsNoMore, bool HasItAll);
+
     /// <summary>How long (ms) one that was ended may take to let go.</summary>
     const int Ending = 10_000;
     /// <summary>How long (ms) an answer has to hold: a busy Sukrara hears the launch first, and only then that the person
@@ -36,24 +60,37 @@ sealed class SingleInstance : IDisposable
     /// <summary>What the running one says of itself: it can answer, it is quitting, it is quitting for an update that
     /// opens it again.</summary>
     readonly EventWaitHandle ready, quitting, updating;
-    /// <summary>Which process it is: its number, and when it started.</summary>
+    /// <summary>The other version is told to give its place up.</summary>
+    readonly EventWaitHandle giveUp;
+    /// <summary>Which process it is: its number, and when it started; its version, up to when all that both versions had is in what it
+    /// has, and, once it gives up its place, whether it started with Windows. The first versions of the website write only the first two
+    /// (<see cref="Said"/>).</summary>
     readonly MemoryMappedFile who;
     /// <summary>The link the asking launch was to open: its length in bytes, then UTF-8. It goes as soon as it is read, for
     /// an invite has a key in it.</summary>
     readonly MemoryMappedFile link;
     internal const int LongestLink = 8 * 1024;
+    readonly Newcomer me;
     bool mine;
-    RegisteredWaitHandle? waiting;
+    readonly List<RegisteredWaitHandle> waiting = [];
 
-    /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its data's folder decides.</summary>
+    /// <summary>This one took the other version's place, which started with Windows until now (true) or didn't; null = it took
+    /// nobody's.</summary>
+    public bool? TookOver { get; private set; }
+
+    /// <summary>What the other version had came over: from now on this one has it all (<see cref="Change"/>).</summary>
+    public void HasItAll() => Write(Is.LastUsed, DateTimeOffset.UtcNow.UtcTicks);
+
+    /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its folder decides.</summary>
     internal static string NameOf(DataScope data)
     {
-        var folder = Encoding.UTF8.GetBytes(data.Paths.Root.ToUpperInvariant());
+        var folder = Encoding.UTF8.GetBytes(data.Claim.ToUpperInvariant());
         return $"{data.SecretsService}.{Convert.ToHexString(SHA256.HashData(folder))[..16]}";
     }
 
-    SingleInstance(DataScope data)
+    SingleInstance(DataScope data, Newcomer me)
     {
+        this.me = me;
         // per session (Local\): each person signed in to the PC has their own
         var name = $@"Local\{NameOf(data)}";
         EventWaitHandle Said(string what, EventResetMode mode) => new(false, mode, $"{name}.{what}");
@@ -63,7 +100,8 @@ sealed class SingleInstance : IDisposable
         ready = Said("ready", EventResetMode.ManualReset);
         quitting = Said("quitting", EventResetMode.ManualReset);
         updating = Said("updating", EventResetMode.ManualReset);
-        who = MemoryMappedFile.CreateOrOpen(name + ".who", 2 * sizeof(long));
+        giveUp = Said("give-up", EventResetMode.AutoReset);
+        who = MemoryMappedFile.CreateOrOpen(name + ".who", (int)Is.All * sizeof(long));
         link = MemoryMappedFile.CreateOrOpen(name + ".link", sizeof(int) + LongestLink);
     }
 
@@ -74,11 +112,13 @@ sealed class SingleInstance : IDisposable
     /// <param name="link">What this launch is to open: the running one opens it instead; null = its window.</param>
     /// <param name="patience">How long it is waited for.</param>
     /// <param name="end">Ends that process, with the programs of its own.</param>
+    /// <param name="me">Which version this launch is; null = the website's, by hand.</param>
     /// <exception cref="LaunchException">It doesn't answer and Windows doesn't end it.</exception>
     public static SingleInstance? Claim(
-        DataScope data, Func<bool> endIt, string? link = null, Patience? patience = null, Action<Process>? end = null)
+        DataScope data, Func<bool> endIt, string? link = null, Patience? patience = null, Action<Process>? end = null,
+        Newcomer? me = null)
     {
-        var claim = new SingleInstance(data);
+        var claim = new SingleInstance(data, me ?? new(Distribution.Github));
         try
         {
             if (claim.Take(0) || claim.TakeOver(link, endIt, patience ?? usual, end ?? WholeProgram.End)) return claim;
@@ -98,12 +138,41 @@ sealed class SingleInstance : IDisposable
         mine = Has(mutex, ms);
         if (!mine) return false;
         // what the last one said of itself isn't this one's
-        foreach (var said in (EventWaitHandle[])[asked, heard, ready, quitting, updating]) said.Reset();
-        using var me = Process.GetCurrentProcess();
-        using var view = who.CreateViewAccessor();
-        view.Write(0, (long)me.Id);
-        view.Write(sizeof(long), me.StartTime.ToFileTimeUtc());
+        foreach (var said in (EventWaitHandle[])[asked, heard, ready, quitting, updating, giveUp]) said.Reset();
+        if (TookOver != null)
+            TookOver = knowsOfTwo ? Said(Is.StartedWithWindows) != 0 : me.StartsWithWindows?.Invoke() == true;
+        using var process = Process.GetCurrentProcess();
+        Write(Is.Id, process.Id);
+        Write(Is.Started, process.StartTime.ToFileTimeUtc());
+        Write(Is.Version, (long)me.Version);
+        Write(Is.LastUsed, me.LastUsed.UtcTicks);
+        Write(Is.StartedWithWindows, 0);
+        Write(Is.SaidBy, Read(Is.Started));
         return true;
+    }
+
+    /// <summary>The numbers in <see cref="who"/>, in their places.</summary>
+    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, All }
+
+    /// <summary>The one whose place is taken knows that there are two versions.</summary>
+    bool knowsOfTwo;
+
+    /// <summary>The one that runs wrote more than its first two numbers. The rest may be another's, from before it.</summary>
+    bool KnowsOfTwo => Read(Is.SaidBy) == Read(Is.Started);
+
+    /// <summary>0 = it didn't say: the website's, and nobody knows when it was used.</summary>
+    long Said(Is what) => KnowsOfTwo ? Read(what) : 0;
+
+    long Read(Is what)
+    {
+        using var view = who.CreateViewAccessor();
+        return view.ReadInt64((int)what * sizeof(long));
+    }
+
+    void Write(Is what, long value)
+    {
+        using var view = who.CreateViewAccessor();
+        view.Write((int)what * sizeof(long), value);
     }
 
     static bool Has(Mutex mutex, int ms)
@@ -115,16 +184,31 @@ sealed class SingleInstance : IDisposable
     /// <summary>Speaks to the running one; true = it is gone, and this one is it now.</summary>
     bool TakeOver(string? opens, Func<bool> endIt, Patience patience, Action<Process> end)
     {
+        var otherVersion = Said(Is.Version) != (long)me.Version;
+        var usedLast = me.LastUsed.UtcTicks > Said(Is.LastUsed);
+        // nobody asked for a window
+        if (me.AtSignIn && !(otherVersion && usedLast)) return false;
         // two launches at once: the other one is already asking, and this one has nothing to add, unless it has a link: that one
         // waits for its turn, however long a Sukrara that is still starting takes, or an invite would be lost without a word
         if (!Has(asking, opens is null ? (int)(patience.Answer * 1000) : Timeout.Infinite)) return false;
         try
         {
             heard.Reset(); // an answer that came too late for the last one who asked
-            HandOver(opens);
-            // the person started this one, so only this one may let the other come to the front
-            Native.AllowSetForegroundWindow((uint)Running.Id);
-            asked.Set();
+            knowsOfTwo = KnowsOfTwo;
+            if (otherVersion && opens is null
+                && (me.AtSignIn || me.TakesOver?.Invoke(new(StartsNoMore: knowsOfTwo, HasItAll: !usedLast)) == true))
+            {
+                TookOver = false; // until it has gone, which then says it
+                if (knowsOfTwo) giveUp.Set();
+                else me.Close((int)Read(Is.Id));
+            }
+            else
+            {
+                HandOver(opens);
+                // the person started this one, so only this one may let the other come to the front
+                Native.AllowSetForegroundWindow((uint)Read(Is.Id));
+                asked.Set();
+            }
             var (state, since) = (State(patience), Environment.TickCount64);
             long? answered = null;
             while (true)
@@ -151,21 +235,17 @@ sealed class SingleInstance : IDisposable
                 throw new LaunchException(new LaunchError.CannotEndTheOther());
             }
         }
-        finally { asking.ReleaseMutex(); }
+        finally
+        {
+            // unheard until now, it must not be heard later: this launch is gone then
+            if (!mine) giveUp.Reset();
+            asking.ReleaseMutex();
+        }
     }
 
     /// <summary>How long (s) the running one may take, by what it says of itself.</summary>
     double State(Patience patience) =>
         quitting.WaitOne(0) ? patience.Quitting : ready.WaitOne(0) ? patience.Answer : patience.Starting;
-
-    (long Id, long Started) Running
-    {
-        get
-        {
-            using var view = who.CreateViewAccessor();
-            return (view.ReadInt64(0), view.ReadInt64(sizeof(long)));
-        }
-    }
 
     /// <summary>For the running one to open once it hears this launch.</summary>
     void HandOver(string? opens)
@@ -192,7 +272,7 @@ sealed class SingleInstance : IDisposable
     /// <summary>false = Windows didn't let it.</summary>
     bool EndRunning(Action<Process> end)
     {
-        var (id, started) = Running;
+        var (id, started) = (Read(Is.Id), Read(Is.Started));
         try
         {
             using var process = Process.GetProcessById((int)id);
@@ -208,7 +288,11 @@ sealed class SingleInstance : IDisposable
     /// <param name="post">Runs something on the UI thread: from there it is answered, so an answer means that thread
     /// lives.</param>
     /// <param name="open">Opens the link it was started with, or the window without one; there too.</param>
-    public void WhenAsked(Action<Action> post, Action<string?> open)
+    /// <param name="startsNoMore">The other version is the person's from now on: this one starts with Windows no more, and says
+    /// whether it did; there too.</param>
+    /// <param name="quit">Quits it then, in order.</param>
+    public void WhenAsked(
+        Action<Action> post, Action<string?> open, Func<bool>? startsNoMore = null, Action? quit = null)
     {
         void Answer()
         {
@@ -218,8 +302,21 @@ sealed class SingleInstance : IDisposable
             heard.Set();
             open(opens);
         }
-        waiting = ThreadPool.RegisterWaitForSingleObject(
-            asked, (_, _) => post(Answer), null, Timeout.Infinite, false);
+        void GiveUp()
+        {
+            // whoever wanted the place has left again: without this one nobody would watch
+            if (Has(asking, 0))
+            {
+                asking.ReleaseMutex();
+                return;
+            }
+            Write(Is.StartedWithWindows, startsNoMore?.Invoke() == true ? 1 : 0);
+            quit?.Invoke();
+        }
+        void On(EventWaitHandle said, Action then) => waiting.Add(ThreadPool.RegisterWaitForSingleObject(
+            said, (_, _) => post(then), null, Timeout.Infinite, false));
+        On(asked, Answer);
+        On(giveUp, GiveUp);
         ready.Set();
     }
 
@@ -229,9 +326,9 @@ sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        waiting?.Unregister(null);
+        foreach (var wait in waiting) wait.Unregister(null);
         if (mine) mutex.ReleaseMutex();
-        IDisposable[] all = [mutex, asking, asked, heard, ready, quitting, updating, who, link];
+        IDisposable[] all = [mutex, asking, asked, heard, ready, quitting, updating, giveUp, who, link];
         foreach (var held in all) held.Dispose();
     }
 }

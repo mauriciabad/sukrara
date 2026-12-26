@@ -2,25 +2,32 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara -->
 <!-- Copyright (C) 2026 Maurici Abad -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- What Windows is told of the Microsoft Store's version (docs/66, "The package"). The build writes the version (../VERSION)
-     and the Windows App SDK's own entries; the widgets are the code's (SukraraWidgetBundle.cs): WidgetPackageTests compares. -->
+<!-- What Windows is told of the Microsoft Store's version (docs/66, "The package"). The build writes the version (../VERSION,
+     one ahead: Package.targets) and the processor; the widgets are the code's (SukraraWidgetBundle.cs): WidgetPackageTests compares. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:uap17="http://schemas.microsoft.com/appx/manifest/uap/windows10/17"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 com rescap">
-  <!-- Name and Publisher are the ones the Store gives the app (Partner Center › Product identity). These aren't: with them
-       tools/release/windows-release.py makes a package only to look at -->
-  <Identity Name="Sukrara.NotInTheStoreYet" Publisher="CN=NotInTheStoreYet" Version="0.0.0.0" />
+  IgnorableNamespaces="uap uap3 uap5 uap17 com desktop rescap">
+  <!-- Name and Publisher are the Store's for this app (Partner Center > Product identity, 2026-12-25): with others it isn't Sukrara
+       to Windows, and nobody's Sukrara would take the update -->
+  <Identity Name="MauriciAbad.Sukrara" Publisher="CN=27359FA1-B18B-4A0C-9D23-2B898FE3FB72" Version="0.0.0.0" />
   <Properties>
     <DisplayName>Sukrara</DisplayName>
     <PublisherDisplayName>Maurici Abad</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
+    <!-- the Store never closes a Sukrara that watches: its update waits, and the panel says that one does (docs/66) -->
+    <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>
   </Properties>
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+    <!-- Windows 11 24H2, the first that knows UpdateWhileInUse: an older one would close Sukrara for an update, also while the PC
+         sleeps, with nothing left behind to say so. Those have the website's version -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.26100.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
   <Resources>
     <Resource Language="en-US" />
@@ -36,16 +43,29 @@
         <uap3:Extension Category="windows.protocol">
           <uap3:Protocol Name="sukrara" Parameters="&quot;%1&quot;" />
         </uap3:Extension>
-        <!-- the widgets' program: Windows starts it, and nobody else (Sukrara.Widget/Program.cs) -->
+        <!-- Start with Windows: off until the person turns it on (PackageStartup.cs) -->
+        <uap5:Extension Category="windows.startupTask" Executable="Sukrara.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="SukraraStartup" Enabled="false" DisplayName="Sukrara" />
+        </uap5:Extension>
+        <!-- a click on a notification: the running Sukrara hears it, or Windows starts one with these words
+             (NotificationActivator.cs, LaunchPlan.FromNotification) -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="7b0c4f0e-52c5-4a0f-9d3b-6d8a1f2e9c47" />
+        </desktop:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="Sukrara.Widget.exe" Arguments="-WidgetBoard" DisplayName="Sukrara">
-              <com:Class Id="15e9c463-15ef-43de-a285-905f1d6641f5" DisplayName="Sukrara" />
+            <com:ExeServer Executable="Sukrara.exe" Arguments="----AppNotificationActivated:" DisplayName="Sukrara">
+              <com:Class Id="7b0c4f0e-52c5-4a0f-9d3b-6d8a1f2e9c47" DisplayName="Sukrara" />
+            </com:ExeServer>
+            <!-- the widgets' program: Windows starts it, and nobody else (Sukrara.Widget/Program.cs) -->
+            <com:ExeServer Executable="Sukrara.Widget.exe" Arguments="-WidgetBoard" DisplayName="ms-resource:AppName">
+              <com:Class Id="15e9c463-15ef-43de-a285-905f1d6641f5" DisplayName="ms-resource:AppName" />
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
+        <!-- its names and themes written as Microsoft's own clock writes its widgets' (docs/66). No folder is called Public there either -->
         <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Sukrara" Id="SukraraWidgets" PublicFolder="Public">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="ms-resource:AppName" Id="SukraraWidgets" PublicFolder="Public">
             <uap3:Properties>
               <WidgetProvider>
                 <ProviderIcons>
@@ -64,6 +84,10 @@
                     <ThemeResources>
                       <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
                       <Screenshots><Screenshot Path="Assets\combined-light.png" DisplayAltText="ms-resource:CombinedDescription" /></Screenshots>
+                      <LightMode>
+                        <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                        <Screenshots><Screenshot Path="Assets\combined-light.png" DisplayAltText="ms-resource:CombinedDescription" /></Screenshots>
+                      </LightMode>
                       <DarkMode>
                         <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
                         <Screenshots><Screenshot Path="Assets\combined-dark.png" DisplayAltText="ms-resource:CombinedDescription" /></Screenshots>
@@ -77,6 +101,10 @@
                     <ThemeResources>
                       <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
                       <Screenshots><Screenshot Path="Assets\value-light.png" DisplayAltText="ms-resource:ValueDescription" /></Screenshots>
+                      <LightMode>
+                        <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                        <Screenshots><Screenshot Path="Assets\value-light.png" DisplayAltText="ms-resource:ValueDescription" /></Screenshots>
+                      </LightMode>
                       <DarkMode>
                         <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
                         <Screenshots><Screenshot Path="Assets\value-dark.png" DisplayAltText="ms-resource:ValueDescription" /></Screenshots>
@@ -91,6 +119,10 @@
                     <ThemeResources>
                       <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
                       <Screenshots><Screenshot Path="Assets\graph-light.png" DisplayAltText="ms-resource:GraphDescription" /></Screenshots>
+                      <LightMode>
+                        <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                        <Screenshots><Screenshot Path="Assets\graph-light.png" DisplayAltText="ms-resource:GraphDescription" /></Screenshots>
+                      </LightMode>
                       <DarkMode>
                         <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
                         <Screenshots><Screenshot Path="Assets\graph-dark.png" DisplayAltText="ms-resource:GraphDescription" /></Screenshots>
@@ -108,5 +140,8 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
+    <!-- an invite's QR code, and a phone nearby: Windows refuses both to a package that doesn't name them -->
+    <DeviceCapability Name="webcam" />
+    <DeviceCapability Name="bluetooth" />
   </Capabilities>
 </Package>

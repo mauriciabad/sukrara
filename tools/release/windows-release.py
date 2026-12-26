@@ -12,8 +12,9 @@
 
     python tools/release/windows-release.py logic DIR              where the logic is built (GitHub): the folder says what it is
 
-    python tools/release/windows-release.py package --dry-run      on Windows: the Microsoft Store's version, a .msix a
-                                                                   processor, unsigned. Only to look at yet (STORE_WAITS)
+    python tools/release/windows-release.py package --logic ZIP [--logic ZIP]    on Windows: the Microsoft Store's version, one
+                                                                   .msixupload for both processors, unsigned
+    python tools/release/windows-release.py package --dry-run      the same from any tree, to try it
 
 `build` refuses a tree that isn't its release commit (what tools/release/build-info.sh asks of the other apps), builds
 Sukrara for x64 and arm64 as a release, looks at every file for what must not be in one (debug symbols, made-up data,
@@ -182,7 +183,10 @@ def debug_types(root):
                 m = declares.match(line)
                 if m:
                     (inside if any(stack) else outside).add(m.group(1))
-    return inside - outside
+    found = inside - outside
+    if not found:
+        raise Refused("found no debug type in the sources: the search is broken, or there are none left")
+    return found
 
 
 def machine(data):
@@ -663,8 +667,6 @@ def build(root, out, dry_run, logic=()):
     pid = package_id(root)
     same_vpk(root)
     debug = debug_types(root)
-    if not debug:
-        raise Refused("found no debug type in the sources: the search is broken, or there are none left")
     out = os.path.abspath(out or os.path.join(root, WINDOWS, "artifacts", "release", version))
     if os.path.isdir(out) and os.listdir(out):
         raise Refused("%s isn't empty: a release made again starts from nothing (delete it)" % out)
@@ -751,26 +753,39 @@ def write(path, text):
 
 MANIFEST = WINDOWS + "package/Package.appxmanifest"
 STORE_PROGRAMS = PROGRAMS + ("Sukrara.Widget.exe",)
-# The person's own app has these from the registry, which a package writes only for itself (docs/66 › The package). Until each is
-# written for a package too, none may reach anyone: it would alert nobody and look as if it did.
-STORE_WAITS = (
-    "alerts: a package's notifications go through its manifest (toastNotificationActivation), and the app registers them itself",
-    "Start with Windows: a package has a startup task, and the switch writes the registry's Run key",
-    "what an update by the Store does to a Sukrara that watches: nobody knows, and there is no notice before it",
-)
+LEAST_WINDOWS = 26100  # Windows 11 24H2: from there on the Store waits for a running app that asks for it (UpdateWhileInUse)
 
 
-def manifest_problems(manifest, version, arch):
-    """What is wrong in what the package says of itself (its AppxManifest.xml, as text)."""
+def store_version(version):
+    """The package's version of Sukrara's: the Store takes none that begins with 0 and keeps the fourth number for itself, so
+    0.1.0 is 1.1.0.0 there and 1.0.0 will be 2.0.0.0 (Package.targets, MicrosoftStore.Ours)."""
+    major, minor, patch = (int(n) for n in version.split("."))
+    return "%d.%d.%d.0" % (major + 1, minor, patch)
+
+
+def family_name(name, publisher):
+    """What Windows calls a package of this name and publisher."""
+    bits = "".join("{:08b}".format(b) for b in hashlib.sha256(publisher.encode("utf-16-le")).digest()[:8]) + "0"
+    return "%s_%s" % (name, "".join("0123456789abcdefghjkmnpqrstvwxyz"[int(bits[i:i + 5], 2)] for i in range(0, 65, 5)))
+
+
+def manifest_problems(manifest, version, arch, family):
+    """What is wrong in what the package says of itself (its AppxManifest.xml, as text), once the build has filled it in.
+    `family`: the name the app's own code knows it by."""
     out = []
     identity = re.search(r"<Identity ([^>]*)>", manifest)
     says = dict(re.findall(r'(\w+)="([^"]*)"', identity.group(1))) if identity else {}
-    if "NotInTheStoreYet" in says.get("Name", "NotInTheStoreYet") + says.get("Publisher", "NotInTheStoreYet"):
-        out.append("it has no name of the Store's yet: the owner's account gives it (%s)" % MANIFEST)
-    # the Store keeps the fourth number for itself
-    for name, want in (("Version", version + ".0"), ("ProcessorArchitecture", arch)):
+    named = family_name(says.get("Name", ""), says.get("Publisher", ""))
+    if named != family:
+        out.append("it is %s to Windows, and the app takes itself for %s" % (named, family))
+    for name, want in (("Version", store_version(version)), ("ProcessorArchitecture", arch)):
         if says.get(name) != want:
             out.append("it says %s = %s, not %s" % (name, says.get(name), want))
+    if not re.search(r"<uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>", manifest):
+        out.append("the Store would close it for an update: no UpdateWhileInUse = defer")
+    least = re.search(r'<TargetDeviceFamily [^>]*MinVersion="10\.0\.(\d+)\.', manifest)
+    if not least or int(least.group(1)) < LEAST_WINDOWS:
+        out.append("it installs on a Windows that closes it for an update: MinVersion under 10.0.%d" % LEAST_WINDOWS)
     return out
 
 
@@ -786,11 +801,12 @@ def tool(assets, package, name):
 
 def package(root, out, dry_run, logic=()):
     """The Store's version, once a processor: built with its manifest and the widgets' program, then packed again with the
-    logic and the others' licences. Installs, registers and signs nothing; the Store signs what the owner uploads."""
+    logic and the others' licences; both in one file to upload. Installs, registers and signs nothing: the Store signs what the
+    owner uploads."""
     if os.name != "nt":
         raise Refused("the package is made on Windows only")
     app, version = windows_app(root), read(root, WINDOWS + "VERSION").strip()
-    problems = release_problems(root, app) + ["waits for %s" % w for w in STORE_WAITS]
+    problems = release_problems(root, app)
     for p in problems:
         print("%s: %s" % ("a release would be refused" if dry_run else "refusing", p), flush=True)
     if problems and not dry_run:
@@ -802,6 +818,7 @@ def package(root, out, dry_run, logic=()):
     env = dict(os.environ, DOTNET_ROOT=os.path.dirname(os.path.realpath(net)), DOTNET_NOLOGO="1",
                DOTNET_CLI_TELEMETRY_OPTOUT="1")
     halves = logics(logic, os.path.join(out, "work", "logic"), git(root, "rev-parse", "HEAD")[1], page_version(root), dry_run)
+    family, packages = constant(read(root, IDS_SOURCE), "PackageFamily"), []
     for arch, (platform, _) in ARCHS.items():
         work = os.path.join(out, "work", arch)
         made, layout = os.path.join(work, "build"), os.path.join(work, "app")
@@ -819,19 +836,28 @@ def package(root, out, dry_run, logic=()):
         built = folder_files(layout)
         bad = file_problems(built, arch, version, debug_types(root), half and half[1].get("processor"), STORE_PROGRAMS,
                             icon_picture(root))
-        named = manifest_problems(built["AppxManifest.xml"].decode("utf-8-sig"), version, arch)
-        for p in named if dry_run else ():
-            print("a release would be refused: %s" % p, flush=True)
-        stop("the %s package" % arch, bad + ([] if dry_run else named))
+        stop("the %s package" % arch, bad + manifest_problems(built["AppxManifest.xml"].decode("utf-8-sig"), version, arch, family))
         with open(os.path.join(made, "obj", "Sukrara", "project.assets.json"), encoding="utf-8") as f:
             makeappx = tool(json.load(f), "microsoft.windows.sdk.buildtools", "makeappx.exe")
         # it reads the manifest as Windows does, and refuses one that Windows wouldn't take
         done = os.path.join(out, "Sukrara-%s-%s.msix" % (version, arch))
+        packages.append(done)
         p = subprocess.run([makeappx, "pack", "/o", "/d", layout, "/p", done], capture_output=True, text=True, errors="replace")
         if p.returncode != 0:
             raise Refused("makeappx: %s" % " ".join(l for l in p.stdout.splitlines() if "rror" in l))
         print("%s: %d files, %.0f MB, unsigned" % (done, len(built), os.path.getsize(done) / 1e6), flush=True)
-    shutil.rmtree(os.path.join(out, "work"))
+        shutil.rmtree(work)
+    shutil.rmtree(os.path.join(out, "work"), ignore_errors=True)
+    upload = os.path.join(out, "Sukrara-%s.msixupload" % version)
+    one_upload(packages, upload)
+    print("%s: what is uploaded, %.0f MB" % (upload, os.path.getsize(upload) / 1e6), flush=True)
+
+
+def one_upload(packages, upload):
+    """The file Partner Center asks for: a zip with the package of each processor. They are compressed already."""
+    with zipfile.ZipFile(upload, "w", zipfile.ZIP_STORED) as z:
+        for path in packages:
+            z.write(path, os.path.basename(path))
 
 
 def unpack(path, folder):

@@ -23,6 +23,8 @@ sealed class AppServices(
     public Updates? Updates { get; private set; }
     /// <summary>Hands the card to the widgets; null = this version has none.</summary>
     public WidgetFeed? Widgets { get; private set; }
+    /// <summary>Writes the start with Windows as it has to be (<see cref="RunKey.Renew"/>); null = this version has none of its own.</summary>
+    public Action? RenewStart { get; private set; }
     /// <summary>Shows a service's own sign-in page; null = this run opens none.</summary>
     public SignInBrowsing? SignInPages { get; private set; }
     /// <summary>Windows' notifications, once the model rings through them; null = this run shows none.</summary>
@@ -38,9 +40,17 @@ sealed class AppServices(
                 Stops = StopKeeper.Installed(plan.Data.Paths, AppBuild.Current.Report(AppBuild.Version));
                 break;
             case Service.LoginItem:
-                LoginItem = new LoginItem(new RunKey(Environment.ProcessPath!));
+                if (plan.Distribution == Distribution.Store)
+                {
+                    LoginItem = new LoginItem(new PackageStartup());
+                    break;
+                }
+                var run = new RunKey(Environment.ProcessPath!, () => OtherVersion.Of(plan)?.IsInstalled == true);
+                RenewStart = run.Renew;
+                LoginItem = new LoginItem(run);
                 break;
-            case Service.Links:
+            // a package's links are in its manifest
+            case Service.Links when plan.Distribution == Distribution.Github:
                 // without it an invite is pasted by hand
                 AppDelegate.Attempt("links don't open Sukrara", SukraraLinks.Installed.Register);
                 break;

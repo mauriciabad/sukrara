@@ -12,7 +12,7 @@ using Windows.UI.Notifications;
 namespace Sukrara.App;
 
 /// <summary>Makes Windows know Sukrara as an app that notifies, and hears the clicks, also on a notification of an earlier
-/// run. The Windows App SDK does it for an app without a package; it lives in the program with the windows, so this project
+/// run. The Windows App SDK does it, by the manifest for the Microsoft Store's version and by itself for the other; it lives in the program with the windows, so this project
 /// and its tests run without it.</summary>
 interface NotificationActivation
 {
@@ -61,9 +61,13 @@ sealed class SystemNotificationCenter : NotificationPosting
             if (NotificationResponse.Of(argument, inputs) is { } answer) Tell(answer);
             else log.Error("an answer nobody asked for");
         });
-        this.app = app ?? SukraraIDs.AppID;
-        notifier = Apart(() => ToastNotificationManager.CreateToastNotifier(this.app));
+        this.app = app ?? PackageIdentity.AppID;
+        // a package's are its own, and it may not name whose
+        notifier = Apart(() => InPackage ? ToastNotificationManager.CreateToastNotifier()
+            : ToastNotificationManager.CreateToastNotifier(this.app));
     }
+
+    static bool InPackage => PackageIdentity.Distribution == Distribution.Store;
 
     /// <summary>Every call of Windows' notifications goes through here: from a thread of its own, while the caller waits. The UI
     /// thread may be answering a message that another program sent and waits for: the clock or a setting changed, an installer closes
@@ -173,9 +177,28 @@ sealed class SystemNotificationCenter : NotificationPosting
             // off the screen, then out of the list
             if (shown.Remove(id, out var toast)) Try("a notification stays on screen", () => notifier.Hide(toast));
             Try("a notification stays in the list", () =>
-                ToastNotificationManager.History.Remove(id, Group, app));
+            {
+                if (InPackage) ToastNotificationManager.History.Remove(id, Group);
+                else ToastNotificationManager.History.Remove(id, Group, app);
+            });
             pictures.Remove(id);
         }
+    }
+
+    /// <summary>Takes away all that the Sukrara which Windows knows as <paramref name="app"/> left: what waits, then what came. Only
+    /// for one that doesn't run.
+    /// <para>Also from a package, where <paramref name="app"/> is the website's version. Microsoft's reference wants an app of the same
+    /// package there; Microsoft's own account of programs that became packages has Windows take any name from them
+    /// (<see href="https://learn.microsoft.com/archive/blogs/tiles_and_toasts/how-to-ensure-your-toast-notifications-continue-to-work-when-converting-your-win32-app-into-a-windows-store-app-using-project-centennial">2016</see>).
+    /// Refused, it is in the log, and the notice comes as it would have.</para></summary>
+    public static void TakeAllOf(string app)
+    {
+        Try($"what waits for {app} stays", () =>
+        {
+            var theirs = ToastNotificationManager.CreateToastNotifier(app);
+            foreach (var waits in theirs.GetScheduledToastNotifications()) theirs.RemoveFromSchedule(waits);
+        });
+        Try($"what came from {app} stays", () => ToastNotificationManager.History.Clear(app));
     }
 
     /// <summary>For what isn't worth an alert's failure: a notification too many.</summary>

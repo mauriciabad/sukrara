@@ -39,6 +39,7 @@ module AuraCases {
         if (cfg.hasKey("rate")) { inp.rate = cfg["rate"] == null ? null : num(cfg["rate"]); }
         if (cfg.hasKey("trend")) { inp.trend = cfg["trend"] as Boolean; }
         if (cfg.hasKey("age")) { inp.age = num(cfg["age"]); }
+        inp.old = cfg.hasKey("old") ? cfg["old"] as Boolean : inp.age > 5;
         if (cfg.hasKey("history")) { inp.history = cfg["history"] as Array; }
         if (cfg.hasKey("spark")) { inp.spark = cfg["spark"] as Array; }
         inp.sensor = str(cfg, "sensor", inp.sensor);
@@ -203,7 +204,7 @@ class AuraCasesView extends AuraView {
             }
             return;
         }
-        if (k > AuraCaseTable.COUNT && combo < AuraCombos.count()) {
+        if (AuraCaseTable.COMBOS && k > AuraCaseTable.COUNT && combo < AuraCombos.count()) {
             // after the cases: the battery label against every row (AuraCombos), a few per timer tick (the watchdog
             // allows only a handful of layouts per call)
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);

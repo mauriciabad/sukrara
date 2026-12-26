@@ -1,0 +1,26 @@
+{
+  "about": "What the plugin in the Pebble app and Sukrara for Android say to each other, signed (pebble.json 'sourceAbout'). 'asks': in this order on one phone whose clock says 'now' and which allowed 'key'; 'taken' = Sukrara answers it, else 401. 'answers': to the question with that 'nonce'; 'believed' = the plugin reads the body. Run by PebblePluginTest (Android :integrations) and apps/pebble/test/plugin.mjs.",
+  "key": "0123456789abcdef0123456789abcdef",
+  "now": 1794823776,
+  "asks": [
+    {"name": "the plugin reads", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823776.00112233445566778899aabbccddeeff.dc0af975fbe5479b94d576e5fedf0c1abd2492c413810da02097c715bf2e26ff", "taken": true},
+    {"name": "the same question again (an app that had the port repeats it): once only", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823776.00112233445566778899aabbccddeeff.dc0af975fbe5479b94d576e5fedf0c1abd2492c413810da02097c715bf2e26ff", "taken": false},
+    {"name": "a new one in the same second", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823776.00000000000000000000000000000001.34d222dccbe48e011fd5361c818227f0c693fd9e93aee0fffe304c6a50935c3e", "taken": true},
+    {"name": "15 s old: still good", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823761.00000000000000000000000000000002.a3ea58c33ad2a9a2eee7147721ca9931d3fb8b559a12258a3301419f9c3acb64", "taken": true},
+    {"name": "16 s old", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823760.00000000000000000000000000000003.aec1c7270f1d13a791f8addbf2beaa018a7594736ff24c33f7d66f270521bde8", "taken": false},
+    {"name": "16 s ahead", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823792.00000000000000000000000000000004.334d1fde637bfebd01728b4e622888fe00a93123c1b14083e46c3cecaab2567e", "taken": false},
+    {"name": "another key", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823776.00000000000000000000000000000005.cd057f3f15c995cab91e7fb1318e88cf0a46bf83d39595b4f6693b56b338163a", "taken": false},
+    {"name": "signed for another path", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823776.00000000000000000000000000000006.33bbfaa0eee1e617b8d6d75b86a56c0620a3195c53372151e84ea880bd520531", "taken": false},
+    {"name": "signed as a question, sent as the end", "method": "POST", "path": "sukrara/plugin/end", "authorization": "Sukrara 1794823776.00000000000000000000000000000007.fe0ea6b2aa334a46c8064921b481751a8240af49c55fdf4727b1da8e5431f6ce", "taken": false},
+    {"name": "signed for another second", "method": "GET", "path": "sukrara/plugin", "authorization": "Sukrara 1794823776.00000000000000000000000000000008.71ad96e845d2df114537e99c2efe551ed3a7de3c8a9dd2041bb1638d614086cd", "taken": false},
+    {"name": "the bare key, as before the first release", "method": "GET", "path": "sukrara/plugin", "authorization": "Bearer 0123456789abcdef0123456789abcdef", "taken": false},
+    {"name": "nothing", "method": "GET", "path": "sukrara/plugin", "authorization": "", "taken": false}
+  ],
+  "answers": [
+    {"name": "an answer", "nonce": "00000000000000000000000000000009", "status": 200, "body": "{\"v\":7,\"p\":\"face\"}", "sign": "e12ebcf41b84132d7ebf01b9b4dbe08a1fc95da23774777ee8bf05d6800372cf", "believed": true},
+    {"name": "another body", "nonce": "00000000000000000000000000000009", "status": 200, "body": "{\"v\":8,\"p\":\"face\"}", "sign": "e12ebcf41b84132d7ebf01b9b4dbe08a1fc95da23774777ee8bf05d6800372cf", "believed": false},
+    {"name": "the answer to another question", "nonce": "0000000000000000000000000000000a", "status": 200, "body": "{\"v\":7,\"p\":\"face\"}", "sign": "e12ebcf41b84132d7ebf01b9b4dbe08a1fc95da23774777ee8bf05d6800372cf", "believed": false},
+    {"name": "another key's", "nonce": "00000000000000000000000000000009", "status": 200, "body": "{\"v\":7,\"p\":\"face\"}", "sign": "7910ae70c2c44340fd84c702ed0d09f5bd9004f9f9bf05b01f4a0a2d998713fa", "believed": false},
+    {"name": "unsigned", "nonce": "00000000000000000000000000000009", "status": 200, "body": "{\"v\":7,\"p\":\"face\"}", "sign": null, "believed": false}
+  ]
+}

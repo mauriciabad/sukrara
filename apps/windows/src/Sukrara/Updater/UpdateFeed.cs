@@ -20,10 +20,10 @@ sealed record FeedItem(
     Version Version, Uri Package, long Length, byte[] Signature, Uri? Page, string Notes, bool Matters = false);
 
 /// <summary>The update feed (<c>tools/release/windows-release.py</c> writes it): the Mac's format, Sparkle's appcast, with an
-/// item per version and kind of PC.</summary>
+/// item per version and kind of PC. The website's version updates from it; the Microsoft Store's reads one thing in it
+/// (<see cref="Cure"/>).</summary>
 static class UpdateFeed
 {
-    /// <summary>The feed of the GitHub version.</summary>
     public static readonly Uri Address = new("https://sukrara.mauri.app/appcast-windows.xml");
 
     /// <summary>The largest package taken: the download is held in memory until its signature is checked.</summary>
@@ -38,16 +38,27 @@ static class UpdateFeed
     /// <exception cref="UpdateException">It isn't Sukrara's feed.</exception>
     public static FeedItem? Newest(byte[] feed, Version current, string arch, Version windows)
     {
+        var newer = Newer(feed, current, arch, windows);
+        // one that mattered matters to whoever hasn't got it, also when a plain one came after it
+        return newer.MaxBy(i => i.Version) is { } newest ? newest with { Matters = newer.Exists(i => i.Matters) } : null;
+    }
+
+    /// <summary>The first version after <paramref name="current"/> that <see cref="FeedItem.Matters"/>; null = none does. A number to
+    /// compare with, for the Microsoft Store's version: what it installs, and from where, is the Store's.</summary>
+    /// <inheritdoc cref="Newest"/>
+    public static Version? Cure(byte[] feed, Version current, string arch, Version windows) =>
+        Newer(feed, current, arch, windows).Where(i => i.Matters).Min(i => i.Version);
+
+    static List<FeedItem> Newer(byte[] feed, Version current, string arch, Version windows)
+    {
         var channel = Parse(feed).Root is { Name.LocalName: "rss" } rss ? rss.Element("channel") : null;
         if (channel == null) throw new UpdateException(UpdateFailure.BadFeed, "no channel");
-        var newer = channel.Elements("item")
+        return channel.Elements("item")
             .Where(i => (string?)i.Element("enclosure")?.Attribute(sparkle + "os") == "windows-" + arch)
             .Where(i => VersionOf((string?)i.Element(sparkle + "minimumSystemVersion")) <= windows)
             .Select(Read)
             .Where(i => i.Version > current)
             .ToList();
-        // one that mattered matters to whoever hasn't got it, also when a plain one came after it
-        return newer.MaxBy(i => i.Version) is { } newest ? newest with { Matters = newer.Exists(i => i.Matters) } : null;
     }
 
     static XDocument Parse(byte[] feed)

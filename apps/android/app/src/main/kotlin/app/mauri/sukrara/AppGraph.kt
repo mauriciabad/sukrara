@@ -50,6 +50,8 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.WristPost
+import app.mauri.sukrara.core.model.WristRingsLater
 import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
@@ -110,11 +112,9 @@ import app.mauri.sukrara.feature.sharing.setup.summary
 import app.mauri.sukrara.feature.treatments.AndroidDraftNotice
 import app.mauri.sukrara.feature.treatments.DialogPen
 import app.mauri.sukrara.feature.treatments.DraftNotificationPorts
-import app.mauri.sukrara.feature.treatments.FromWatch
 import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.feature.treatments.TreatmentDraft
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
-import app.mauri.sukrara.feature.treatments.UndoFromWatch
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
@@ -129,11 +129,6 @@ import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.garmin.ConnectIq
 import app.mauri.sukrara.integrations.garmin.GarminWatches
-import app.mauri.sukrara.integrations.garmin.WatchEntries
-import app.mauri.sukrara.integrations.garmin.WatchEntry
-import app.mauri.sukrara.integrations.garmin.WatchLogged
-import app.mauri.sukrara.integrations.garmin.WatchQuiet
-import app.mauri.sukrara.integrations.garmin.WatchUndone
 import app.mauri.sukrara.integrations.healthconnect.HcState
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.LastImport
@@ -161,11 +156,16 @@ import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Memory
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Pump
+import app.mauri.sukrara.integrations.pebble.PebbleHost
+import app.mauri.sukrara.integrations.pebble.PebbleLink
+import app.mauri.sukrara.integrations.pebble.PebbleMemory
+import app.mauri.sukrara.integrations.pebble.PebbleOffer
 import app.mauri.sukrara.integrations.tidepool.TpState
 import app.mauri.sukrara.monitor.MonitorModule
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertsModule
+import app.mauri.sukrara.monitor.alerts.PhoneLock
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.monitor.notify.AboutToSound
 import app.mauri.sukrara.monitor.notify.Channels
@@ -690,9 +690,13 @@ class AppGraph(
         withTimeoutOrNull(OFF_CARD_MS) { monitor.pumpHub.state.first { it.source?.id != Omnipod5Pump.ID } }
     }
 
-    /** Another person's data is here from now on: what was said of a pump was of the one before, and their rows go. */
+    /**
+     * A follow is left with its history, or begins: another person's data is here from now on. What was said of a pump was of the one
+     * before, and their rows go; what a watch still has of theirs is no longer taken ([SourceRecord.cameAt]) nor offered to log.
+     */
     private suspend fun forgetPump() {
-        source.update { it.anotherShown() }
+        source.update { it.anotherShown().copy(cameAt = clock.now().toEpochMilli()) }
+        integrations.leaveWatches()
         monitor.pumpHubImpl.forget()
     }
 
@@ -911,6 +915,19 @@ class AppGraph(
         )
     }
 
+    /** Sukrara on a Pebble once the integrations run: a ring before that is a notification as ever. */
+    private val pebbleNow = MutableStateFlow<PebbleLink?>(null)
+
+    /** The same for the alerts: what rings before it runs reaches the watch then, where the alerts go to one. */
+    private val wrist = WristRingsLater()
+
+    /** This phone's alerts go to a Pebble: they are notifications of their own, for when Sukrara isn't open there. */
+    private val alertsOnPebble = pebbleNow.flatMapLatest { it?.state?.map { s -> s.alerts } ?: flowOf(false) }.distinctUntilChanged()
+
+    /** What the Pebble app's messages need; null = not started yet: the watch keeps them and tries again. */
+    val pebbleIncoming: PebbleHost.Incoming?
+        get() = pebbleNow.value?.let { PebbleHost.Incoming(it, scope) }
+
     val alerts: AlertsModule by lazy {
         AlertsModule(
             context = app,
@@ -969,6 +986,8 @@ class AppGraph(
                         unlocked.value && shareOwner.ownerEngine.running && shareOwner.ownerEngine.followerCount() > 0
                 },
             // a low-side alert's *Log carbs* only where it opens the dialog (never before the unlock: the log is locked)
+            wrist = wrist,
+            onPebble = alertsOnPebble,
             canLogTreatments = { userUnlocked() && runCatching { treatments.canAdd() }.getOrDefault(false) },
             // the glucose notification IS the alert while one is up (docs/36), unless *Separate alert notifications*
             glucose = monitor.notification,
@@ -1117,6 +1136,7 @@ class AppGraph(
             pens = { pens.port.takeIf { pens.available() } },
             // until a pump source ships (docs/54 I1) only debug builds, with their synthetic pump, have the pump's page
             pumpOffered = PUMP_OFFERED,
+            alertsOnPebble = alertsOnPebble,
             infusionSet = infusionSet,
             pump = monitor.pumpHub.state,
             sourceNow = flow { emitAll(pump.now) },
@@ -1142,7 +1162,7 @@ class AppGraph(
             sensorCalendar = { sensorCalendar },
             sensorLook = flow { emitAll(sensorSettings.state) }.map { it.worn.look }.distinctUntilChanged(),
             // Share with apps' rows, which the settings search finds too (their strings are :integrations')
-            moreSearch = AppsSearch.entries,
+            moreSearch = AppsSearch.entries(pebble = PebbleOffer.on(AppBuildInfo.build(app))),
             source = spec,
             sourceName = flow { emitAll(monitor.hub.state) }.map { it.name }.distinctUntilChanged(),
             pumpArrows = pumpArrows,
@@ -1234,7 +1254,7 @@ class AppGraph(
     }
 
     /** Uploads, the local xDrip+ server and export (each off until switched on in Settings › Share with apps). */
-    val integrations by lazy {
+    val integrations: IntegrationsModule by lazy {
         IntegrationsModule(
             context = app,
             settings = data.settings,
@@ -1336,6 +1356,7 @@ class AppGraph(
             libreViewLogin = data.libreViewLogin,
             role = outgoing,
             settled = settled,
+            cameAt = { source.data.first().cameAt },
             stores = { data.storage.trouble.first() == null },
             jugglucoIsSource = spec.map { it?.kind == SourceKind.PhoneApp },
             http = data.http,
@@ -1382,6 +1403,16 @@ class AppGraph(
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again
+            pebbleOffered = PebbleOffer.on(AppBuildInfo.build(app)),
+            // a lost one forgets which of Sukrara's Pebble apps spoke, until the next one does
+            pebbleMemory = data.typedStore("pebble", PebbleMemory.serializer(), PebbleMemory(), whenCorrupt = PebbleMemory()),
+            pebblePost =
+                object : WristPost {
+                    override fun toWatch(kind: String) = AlertKind.fromWire(kind)?.let(alerts.presenter::toWatch) ?: false
+
+                    override fun quiet(kind: String) = AlertKind.fromWire(kind)?.let(alerts::quiet) ?: false
+                },
+            phoneLocked = { PhoneLock.now(app) },
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
             // Sukrara on the watch shows the pump's active insulin and state as the card does (docs/54 P3)
             pump = flow { emitAll(monitor.pumpHub.state) },
@@ -1389,38 +1420,14 @@ class AppGraph(
             maintenanceAhead = { w -> MaintenanceNotice.post(app, w.start, w.end) },
             // Sukrara on the watch logs through the phone's own Add treatment (the treatments module is built later)
             watchEntries =
-                object : WatchEntries {
-                    override val open: Flow<Boolean> = flow { emitAll(treatments.canAddFlow) }
-
-                    override suspend fun add(e: WatchEntry): WatchLogged =
-                        when (val r = treatments.fromWatch(e.id, e.kind, e.amount, e.at, e.force)) {
-                            is FromWatch.Stored -> WatchLogged.Stored(r.treatment)
-                            is FromWatch.Known -> WatchLogged.Known(r.treatment)
-                            is FromWatch.Pen -> WatchLogged.Pen(r.entry.t, r.entry.units)
-                            FromWatch.Amount -> WatchLogged.Amount
-                            FromWatch.When -> WatchLogged.When
-                            FromWatch.Off -> WatchLogged.Off
-                        }
-
-                    // the watch's Undo: the phone's own delete, only for an entry the watch logged
-                    override suspend fun undo(id: String): WatchUndone =
-                        when (treatments.undoFromWatch(id)) {
-                            UndoFromWatch.Done -> WatchUndone.Done
-                            UndoFromWatch.Gone -> WatchUndone.Gone
-                            UndoFromWatch.Unknown -> WatchUndone.Unknown
-                            UndoFromWatch.Foreign -> WatchUndone.Foreign
-                            UndoFromWatch.Off -> WatchUndone.Off
-                        }
-
-                    // THE kinds' order from the same facts as the phone's Add treatment (the watch's log list)
-                    override suspend fun facts() = treatments.kindFacts()
-
-                    // the Add treatment's quiet line, from the same rules (the watch's hold and Logged screens)
-                    override suspend fun quiet() =
-                        treatments.hints.quiet
-                            .first()
-                            .let { WatchQuiet(it.afterInsulinMin, it.afterCarbsMin) }
-                },
+                WatchTreatments(
+                    treatments = { treatments },
+                    late = { e ->
+                        val kept = integrations.watchSettings
+                        if (kept?.keep(e) == true) NotLoggedNotice.show(app, kept.notLogged.first(), clock.now(), last = e)
+                    },
+                    forget = { id -> integrations.watchSettings?.forget(id) },
+                ),
             // and mutes through the alert runtime's own actions, the ones `st` reports
             alertControls =
                 object : AlertControls {
@@ -2589,7 +2596,19 @@ class AppGraph(
             must("sign-ins") { integrations.load(scope) }
             // a change of whose glucose that Android cut: the history of the person before goes before anything more is read
             step("person before") { sources.goOn() }
-            step("integrations") { integrations.start(scope) }
+            step("integrations") {
+                integrations.start(scope)
+                pebbleNow.value = integrations.pebble
+                wrist.come(integrations.pebble)
+                // nothing left on the watch pages' list: its notification has nothing to open
+                scope.keep("not logged from the watch") {
+                    integrations.watchSettings
+                        ?.notLogged
+                        ?.map { it.isEmpty() }
+                        ?.distinctUntilChanged()
+                        ?.collect { if (it) NotLoggedNotice.cancel(app) }
+                }
+            }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)
             step("minimed pump") {

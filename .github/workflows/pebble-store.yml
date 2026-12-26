@@ -1,0 +1,68 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Sends a new version of a Pebble app to Pebble's store (docs/20-publishing.md › Pebble's store): the .pbw of its GitHub release,
+# with the notes and the screenshots of its tag. tools/release/release.py starts it; the button (Actions › Pebble store › Run
+# workflow) is a dry run unless told otherwise. It never makes a listing: the first version is a person's decision.
+#
+# No password is kept anywhere. The store's dashboard (Settings › Publish from GitHub Actions) trusts THIS FILE, by its name, in this
+# repository on main, and takes GitHub's word for it (id-token), which lives some minutes. So:
+# - never rename or move this file, and start it on main only: a run that a tag or a release starts is refused (401);
+# - no `environment:` here: it would take the branch's place in what GitHub says of the run;
+# - nothing of others runs in this job, neither a build nor a package: whoever runs here can publish as us. The file was built by
+#   checks.yml, and is sent only if GitHub vouches that it was built there, from the commit that made this version.
+name: Pebble store
+run-name: "Pebble store: ${{ inputs.tag }}${{ inputs.dry-run && ' (dry run)' || '' }}"
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag (e.g. pebble-app-v1.0.1)
+        required: true
+      dry-run:
+        description: Everything but the sending
+        type: boolean
+        default: true
+permissions: {}
+concurrency:
+  group: pebble-store-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      attestations: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+      DRY: ${{ inputs.dry-run && '--dry-run' || '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Started on main, for a Pebble app's release
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::start it on main: the store trusts no other branch"; exit 1; }
+          [[ "$TAG" =~ ^pebble-(app|hills|tilt|plugin)-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG isn't a Pebble app's release"; exit 1; }
+          echo "APP=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+          echo "FILE=sukrara-${BASH_REMATCH[1]}-${TAG##*-v}.pbw" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: release
+          fetch-depth: 0 # which commit made the version, and whether main has it
+          filter: blob:none
+          persist-credentials: false
+      - name: The release's file, built by GitHub from the commit that made this version
+        run: |
+          git -C release merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG isn't on main"; exit 1; }
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$FILE"
+          made=$(git -C release log -1 --format=%H -- "apps/pebble/$APP/package.json")
+          gh attestation verify "$FILE" -R "$GITHUB_REPOSITORY" --source-digest "$made" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/checks.yml"
+          python3 release/apps/pebble/tools/verify_pbw.py "$APP" "$FILE"
+      - name: Send it, and read the store until it gives out this very file
+        run: python3 tools/release/pebble_store.py publish "$TAG" --root release --file "$FILE" ${DRY:+"$DRY"}

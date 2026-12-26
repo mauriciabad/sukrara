@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.libxposed.service)
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:alerts")))
+    // AlertsOverThePebbleLinkTest: the notifier and the link to a Pebble as the app joins them
+    testImplementation(project(":integrations"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
 }

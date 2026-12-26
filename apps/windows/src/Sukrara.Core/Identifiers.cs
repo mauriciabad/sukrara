@@ -8,6 +8,13 @@ public static class SukraraIDs
 {
     /// <summary>The AppUserModelID: what groups its windows, notifications and jump list in Windows.</summary>
     public const string AppID = "app.mauri.sukrara";
+    /// <summary>The Microsoft Store's version, a package: what Windows calls it, from the name and the publisher in its manifest
+    /// (<c>package/Package.appxmanifest</c>).</summary>
+    public const string PackageFamily = "MauriciAbad.Sukrara_0sjvswt6g0p1r";
+    /// <summary>Its page in the Store.</summary>
+    public const string StoreID = "9PN0TSV57CZR";
+    /// <summary>A package's AppUserModelID is Windows' to give, not ours.</summary>
+    public const string PackageAppID = PackageFamily + "!Sukrara";
     /// <summary>The name its keys and passwords are kept under (never a dev run's: <c>DataScope</c>).</summary>
     public const string SecretsService = AppID;
     public const string UrlScheme = "sukrara";

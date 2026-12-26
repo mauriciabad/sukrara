@@ -35,6 +35,8 @@ const opt = (f, d) => (args.includes(f) ? args[args.indexOf(f) + 1] : d);
 // the folder of each class
 export const DIRS = { r360: 'round-360', r390: 'round-390', r416: 'round-416', r454: 'round-454', r466: 'round-466', m218: 'mip-218', m240: 'mip-240', m260: 'mip-260', m280: 'mip-280', sq2: 'rect-venu-sq2', x1: 'rect-venu-x1' };
 
+// what waits for the phone, as page 1 and the one list say it
+const WAIT = { icon: 'carbs', col: 'carbs', text: '5g not logged yet', short: '5g waiting', amt: '5g' };
 // every screen of SPEC §1, and the states that change a layout
 export const CASES = [
   ['glance', { screen: 'glance' }],
@@ -42,6 +44,8 @@ export const CASES = [
   ['glance-old', { screen: 'glance', age: 7 }],
   ['glance-pump', { screen: 'glance', pump: true }],
   ['app-pump', { screen: 'appA', pump: true }],
+  ['glance-not-logged', { screen: 'glance', sending: { text: 'Not logged', lost: true } }],
+  ['glance-not-logged-pill', { screen: 'glance', scenario: 'low', sending: { text: 'Not logged', lost: true } }],
   ['glance-warmup', { screen: 'glance', sensor: 'warmup' }],
   ['glance-setup', { screen: 'glance', setup: true }],
   ['setup', { screen: 'setup' }],
@@ -69,7 +73,18 @@ export const CASES = [
   ['log-hold-same-kind', { screen: 'logConfirm', dup: true, progress: 0.2 }],
   ['log-sending', { screen: 'logSending' }],
   ['log-done', { screen: 'logDone' }],
-  ['log-queued', { screen: 'logQueued' }],
+  ['app-waiting', { screen: 'appA', wait: WAIT }],
+  ['app-waiting-low', { screen: 'appA', scenario: 'low', wait: { icon: 'carbs', col: 'carbs', text: '15g not logged yet', short: '15g waiting', amt: '15g' } }],
+  ['list-waiting', { screen: 'actions', wait: WAIT }],
+  ['list-waiting-on', { screen: 'actions', sel: 4, wait: { icon: 'phone', col: 'soft', text: '2 not sent yet', short: '2 waiting', amt: '2' } }],
+  ['waits', { screen: 'waits' }],
+  ['waits-no-key', { screen: 'waits', send: false, foot: 'Log it on your phone: can’t be sent yet' }],
+  ['waits-mute', { screen: 'waits', title: 'Not muted yet', line: 'Mute lows · 30 min', lineCol: 'note', since: 'Waits 11:02 to 11:12', foot: 'Lows still ring until your phone is near', sel: 1 }],
+  ['waits-undo', { screen: 'waits', title: 'Not undone yet', undo: false, foot: 'May be on your phone: undone when near' }],
+  ['wait-list', { screen: 'waitList' }],
+  ['wait-list-more', { screen: 'waitList', sel: 2, rows: [['carbs', 'carbs', '5g carbs', '5g', '11:02'], ['rapid', 'rapid', '4.5u rapid', '4.5u', '11:03'], ['bellPause', 'note', 'Highs: remind less', 'Highs', '11:05'], ['long', 'long', '12.5u long-acting', '12.5u', '11:06'], ['carbs', 'carbs', '125g carbs', '125g', '11:09'], ['rapid', 'rapid', '2u rapid', '2u', '11:13']] }],
+  ['log-not-logged', { screen: 'logLost' }],
+  ['log-not-logged-more', { screen: 'logLost', kind: 'long', amount: 12.5, at: '26 Dec', n: 13, why: null }],
   ['mute-lengths', { screen: 'muteLengths' }],
   ['mute-done', { screen: 'muteDone' }],
   ['muted', { screen: 'muted' }],

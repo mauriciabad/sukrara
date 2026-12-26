@@ -31,6 +31,7 @@ channels, and the paths whose changes concern it.
 | `garmin-app` | Sukrara watch app | `apps/garmin/app/manifest.xml` | `garmin-app-v…` | same |
 | `garmin-field` | Sukrara data field | `apps/garmin/field/manifest.xml` | `garmin-field-v…` | same |
 | `face-sdk` | SukraraFace barrel | `apps/garmin/sdk/manifest.xml` (5.0.0) | `face-sdk-v…` | GitHub |
+| `pebble-app`, `pebble-hills`, `pebble-tilt`, `pebble-plugin` | Sukrara's Pebble apps (#423), none out yet | the app's `package.json` | `pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…` | GitHub `.pbw`, Pebble's store ([20](20-publishing.md#pebbles-store)) |
 
 - **Android keeps the plain `v` tags.** Every installed GitHub build up to 0.17.1 looks for updates in the `v…` tags
   only (`Releases.compare` reads `android-v0.18.0` as version 0, older than anything) and downloads

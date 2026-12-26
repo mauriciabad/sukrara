@@ -46,6 +46,7 @@ import java.time.Instant
 class WatchEntryTest {
     private val file = Json.parseToJsonElement(Contracts.file("watchface/payload/entries.json").readText()).jsonObject
     private val now = Instant.ofEpochSecond(file.getValue("now").jsonPrimitive.long)
+    private val since = Instant.ofEpochSecond(file.getValue("since").jsonPrimitive.long)
 
     private class Sync(
         writer: TreatmentWriter?,
@@ -111,7 +112,7 @@ class WatchEntryTest {
             val far = PenNearEntry("pen-1", 5.0, now.minusSeconds(2100).epochSecond)
             val near = PenNearEntry("pen-2", 2.0, now.minusSeconds(300).epochSecond)
             val m = module(InMemoryTreatmentsRepository(), Sync(TreatmentWriter(key = null, throughOutbox = false)), listOf(far, near))
-            assertEquals(FromWatch.Pen(near), m.fromWatch("w1", TreatmentKind.RapidInsulin, "5", now, force = false))
+            assertEquals(FromWatch.Pen(near), m.fromWatch("w1", TreatmentKind.RapidInsulin, "5", now, force = false, since))
         }
 
     @Test
@@ -145,6 +146,12 @@ class WatchEntryTest {
                         body.getValue("a").jsonPrimitive.content,
                         Instant.ofEpochSecond(body.getValue("t").jsonPrimitive.long),
                         body.getValue("f").jsonPrimitive.content == "1",
+                        // as the endpoint hands it on (WatchWritesTest)
+                        when (body["late"]?.jsonPrimitive?.content) {
+                            null -> phone?.get("since")?.let { Instant.ofEpochSecond(it.jsonPrimitive.long) } ?: since
+                            "0" -> Instant.EPOCH
+                            else -> Instant.MAX
+                        },
                     )
                 val expected =
                     when (got) {
@@ -275,11 +282,11 @@ class WatchEntryTest {
             val repo = InMemoryTreatmentsRepository()
             val m = module(repo, Sync(TreatmentWriter(key = null, throughOutbox = false)), emptyList())
             val id = "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b"
-            m.fromWatch(id, TreatmentKind.Carbs, "30", now, false)
+            m.fromWatch(id, TreatmentKind.Carbs, "30", now, false, since)
             assertTrue(repo.get(id)!!.fromWatch)
             assertEquals(UndoFromWatch.Done, m.undoFromWatch(id))
             assertEquals(UndoFromWatch.Gone, m.undoFromWatch(id))
             // and the same entry sent again is known, never logged twice
-            assertEquals(FromWatch.Known(null), m.fromWatch(id, TreatmentKind.Carbs, "30", now, false))
+            assertEquals(FromWatch.Known(null), m.fromWatch(id, TreatmentKind.Carbs, "30", now, false, since))
         }
 }

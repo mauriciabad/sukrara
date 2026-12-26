@@ -14,7 +14,8 @@
 
 Sukrara shows your continuous glucose monitor (CGM) readings live on your **Android phone**, at a glance: in the status
 bar, home screen widgets, lock screen and notifications, so you rarely need to open the app, and on your **Garmin
-watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, [other
+watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. Or on your **Pebble**, any of them: two watch
+faces, a watch app you log from and a plugin for other makers' faces. It reads a **FreeStyle Libre 3** straight from the sensor, [other
 sensors](#compatible-cgm-sensors) directly or through Juggluco, and shows your **insulin pump**
 beside it: a MiniMed 780G, any pump AAPS, Loop or Trio runs, or an Omnipod 5, not yet tried with a real one ([which pumps](#insulin-pumps)). It only
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
@@ -200,9 +201,13 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   pump, on the pump's own arrows as it shows them).
 - Unacknowledged very lows can alert the people who follow you.
 - Quick actions in notifications: Treatment, Remind less, Mute (15 min to 2 h, or a length you type).
-- On a Garmin watch with the Sukrara watch app: the alert on your wrist with the same three actions when it rings on
-  your locked phone (never twice with the phone in your hand, nor again once you've seen it), and Mute all alerts from
+- On a Garmin watch with the Sukrara watch app: the alert on your wrist when it rings on your locked phone (never
+  twice with the phone in your hand, nor again once you've seen it). Its actions and *Mute alerts* are [Planned]: no Sukrara for
+  Android out so far takes them from
   the watch.
+- On a Pebble: alerts that ring on your locked phone, from Sukrara's watch face or app where one is open (it vibrates and says why), else
+  as a notification with *Mute 30 min* and *Mute 1 h*. If you want, the phone opens Sukrara on the watch for an alert, it keeps vibrating, or it
+  vibrates in Quiet Time too: all off at first.
 - [Planned]: Predictions, more and cooler sound packs...
 
 ### Ready in a few steps
@@ -237,9 +242,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Your last 24 h of logs on the home screen, and a Treatments page with 31 days: each treatment with its chart marker,
   the glucose and trend when you logged it, and a mark only when it isn't in LibreView yet. Tap a treatment to
   edit it or add a note (pen doses too) in a sheet; swipe it away to delete, with Undo.
-- From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual amounts
-  a tap away, hold START to log, Undo for 10 s. With the phone out of reach the watch keeps the entry and sends it,
-  with its own time, when the phone is back.
+- [Planned]: From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual
+  amounts a tap away. No Sukrara for Android out so far takes them, so log on the phone. One that does gets each from the watch,
+  with its own time, when the phone is back; until then the app says what waits and since when, to send now or undo.
+- From a Pebble with the Sukrara watch app: rapid or long-acting insulin or carbs with the buttons, hold to log, Undo for 10 s. With the phone
+  out of reach the watch keeps the entry, says it isn't logged yet, and sends it once the app is open near the phone.
 - [Planned]: Logging through voice assistants and AI apps...
 
 ### Glucose always at a glance
@@ -280,6 +287,14 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   version, never an old value as current, the unit and LO / HI, typed fields; its own releases, `face-sdk-v<version>`
   with `SukraraFace-<version>.barrel`) and its JSON
   Schema (the developer page: sukrara.mauri.app/developers/garmin-faces/, with a sample face in `apps/garmin/sample`).
+- Watch faces for Pebble, for every model, round ones and those without colour too: Sukrara Hills, your last three hours as a landscape with
+  the sun at the latest reading, and Sukrara Tilt, your glucose in the largest digits with a line that leans with its trend. A range is
+  said by its word, its shape and its colour. Dark in Quiet Time.
+- Sukrara, the watch app for Pebble: your glucose with a graph of 3 to 24 hours, time in range, average glucose, GMI and variability over 1 to
+  30 days, logging, alerts and mute; one page (glucose, trend, graph) on the first Pebble and Pebble Steel. The watch faces and the app can't go online: they talk only
+  to Sukrara, through [Gravel](https://f-droid.org/packages/com.anopticlabs.gravel/) or Pebble's own app ([which does what](https://sukrara.mauri.app/pebble/#which-phone-app)).
+- Sukrara's plugin for Pebble's own app: your glucose with its trend and its time on other makers' watch faces that show readings from plugins.
+  Off until you connect it and Sukrara asks you.
 - Getting the Garmin apps going from the phone: a setup step when Garmin Connect is on the phone (what each app gives,
   sending on or off, each one's Connect IQ store link), and a home tip with *Turn on* when a watch has
   one of Sukrara's apps but sending is off.
@@ -295,7 +310,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,
   an amount of insulin, a name or a serial number. If Sukrara ever can't open, a page says so, says not to rely on it,
   and keeps trying in the background.
-- [Planned]: Home Assistant, Pebble...
+- [Planned]: Home Assistant...
 
 ### Data analysis and reports
 

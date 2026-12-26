@@ -157,6 +157,8 @@ sealed partial class LogicModel
         return shown.Task;
     }
 
+    public override void AskImportantNotifications() => rings.Notifier.AskImportant();
+
     // MARK: the source, the link, the pump
 
     public override async Task<bool> RetrySource() =>

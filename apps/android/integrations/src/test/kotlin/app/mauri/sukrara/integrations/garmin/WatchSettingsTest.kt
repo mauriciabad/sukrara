@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.garmin
 
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.graph.GraphConfig
@@ -19,8 +20,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /** A watch's own values (settings.json `apps.garmin.watch`): stored under the schema's keys, resolved in one place. */
 class WatchSettingsTest {
@@ -65,6 +68,44 @@ class WatchSettingsTest {
                 .split(",")
         assertEquals(keys.toSet(), Json.parseToJsonElement(json).jsonObject.keys)
     }
+
+    /** #429: what a watch sent too late to be logged stays until the person logs it or removes it, and leaves the watches as they are. */
+    @Test
+    fun whatWasntLoggedIsKeptOnceTheNewestFirst() =
+        runBlocking {
+            val store = WatchSettingsStore(Memory(GarminWatches()))
+            store.set(7, own, "Descent Mk3i 43mm")
+            val a = NotLogged("a", "rapid", "4.5", 1_000)
+            val b = NotLogged("b", "carbs", "30", 2_000)
+            assertTrue(store.keep(a))
+            assertTrue(store.keep(b))
+            assertFalse("the watch missed the answer and sent it again", store.keep(a.copy(a = "9")))
+            assertEquals(listOf(b, a), store.notLogged.first())
+            store.forget("b")
+            assertEquals(listOf(a), store.notLogged.first())
+            store.forget(null)
+            assertEquals(emptyList<NotLogged>(), store.notLogged.first())
+            assertEquals(mapOf(7L to own), store.displays.first())
+        }
+
+    /** The notification opens the page of the make of watch an entry came from, also after a restart. */
+    @Test
+    fun anEntryIsKeptWithTheMakeOfItsWatch() =
+        runBlocking {
+            val sent = WatchEntry("a", TreatmentKind.Carbs, "30", Instant.ofEpochSecond(1_000), force = false, since = Instant.MAX)
+            val kept = mutableListOf<NotLogged>()
+            val phone =
+                object : WatchEntries by WatchEntries.None {
+                    override suspend fun notLogged(e: WatchEntry) {
+                        kept += NotLogged.of(e)
+                    }
+                }
+            phone.notLogged(sent)
+            phone.from(WatchKind.Pebble).notLogged(sent)
+            assertEquals(listOf(WatchKind.Garmin, WatchKind.Pebble), kept.map { it.watch })
+            val stored = Json.encodeToString(GarminWatches.serializer(), GarminWatches(notLogged = kept))
+            assertEquals(kept, Json.decodeFromString(GarminWatches.serializer(), stored).notLogged)
+        }
 
     @Test
     fun storedAndReadBackTheSame() =

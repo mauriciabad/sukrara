@@ -1838,6 +1838,100 @@ put the translation next to the English, but every change of every app would nee
 To be seen on the real site: that the sign-in lasts between runs, that Garmin accepts the connected browser, the app
 page's *Version update pending*, and the first real upload.
 
+## Pebble's store
+
+Sukrara's Pebble apps ([68](68-pebble.md)): the watch app, the watch face and the plugin, each a listing of its own. Checked 2026-12-26 by reading
+only: Pebble's guides, the source of its `pebble` tool, public workflows and their runs, the store's public API. **Nothing is published yet, and
+nobody has signed in.**
+
+- Free, **no review**: a version is live at once. Pebble can take an app down later. No rule about health apps ([policies](https://developer.repebble.com/legal/program-policies/)).
+- One language (English), one listing for every watch. Only the newest version is given out, so each has to keep every watch.
+- What is published stays public: a [daily archive](https://appstore-api.repebble.com/) of the store goes to archive.org.
+
+### GitHub publishes, without a password
+
+**Yes, the store takes GitHub's own word for who is asking** (OpenID Connect, "trusted publishing"). Pebble's guides don't say it, they only name a
+token that lives an hour; the proof is outside them:
+
+| | |
+|---|---|
+| The tool | `publish.py` asks GitHub for the identity when no token is given, made out to `https://appstore-api.repebble.com` ([pebble-tool #92](https://github.com/coredevices/pebble-tool/pull/92), by Pebble's founder, 27 October): "The App Store API accepts these tokens from workflows registered as trusted publishers" |
+| Pebble itself | [its own apps](https://github.com/coredevices/pebble-apps/blob/main/.github/workflows/publish.yml) go out this way at every push; [the run of 26 December](https://github.com/coredevices/pebble-apps/actions/runs/51879577983) put Timer 1.2.10 in the store |
+| Others | [lslt 0.9.0](https://github.com/smndhm/watchfaces/actions/runs/51846876044) (25 December: `200`, `"success": true`, and the public listing shows it with the same time), [QuickBus 0.2.0](https://github.com/jsrijith/quickbus/actions/runs/46831936476). The file the store gives out for QuickBus is its GitHub release's, byte for byte |
+| Where it is linked | the dashboard, *Settings › Publish from GitHub Actions*: repository, workflow file, branch ([#92](https://github.com/coredevices/pebble-tool/pull/92), [one maker's notes](https://github.com/seqian/pebble-clickup-plugin#releases)). Some write of it as a setting of the app: not seen, it is behind the sign-in |
+| Not linked | `401 {"error":"Unauthorized"}`, on the first question already ([a run](https://github.com/arfct/arcminute-watchface/actions/runs/46550491827)). Nothing is changed by it |
+| A run that a tag or a release starts | refused: the entry names a branch ([one maker](https://github.com/Marrrrtthias/brebble-bring-for-pebble/pull/32), [another](https://github.com/HakierGrzonzo/pebbenote#readme)). Started on `main` it works |
+| A job with an `environment:` | nobody was seen to succeed with one. It takes the branch's place in what GitHub says of a run, so ours has none |
+| A new listing | refused with 401, one maker [writes](https://github.com/joshspicer/pebble-round-timeline/blob/main/.github/workflows/publish.yml), and Pebble's own workflow asks for it "once by hand" too: a workflow adds versions to an app that is there. **The first version is always a person's** |
+| Versions | three numbers are fine (1.2.10), each at most 255, each once |
+
+**The other way, not taken**: the *refresh token* that `pebble login` leaves, kept as a secret, from which each run makes a token for an hour. It
+[never runs out by itself](https://firebase.google.com/docs/auth/admin/manage-sessions), and whoever has it is the person at Pebble: they can publish any version of every app of
+theirs, make new ones, and read the account. GitHub's identity can add versions, from one file on one branch, for some minutes. If Pebble ever
+takes this away: the version by hand in the dashboard, from the GitHub release's file. Only if that becomes too much, the token, as a secret of a
+GitHub *environment* that only `main` may use.
+
+### How a version goes out
+
+`tools/release/release.py pebble-app …` ([DEVELOPMENT.md › Release](DEVELOPMENT.md#release)), as every app's:
+
+1. The release commit's Checks run builds the four files (job `pebble`), and GitHub signs that it did (job `pebble-release`). A `.pbw` has no
+   signature of its own.
+2. `github`: that file, checked again, on the app's own GitHub release (`pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…`).
+3. `pebble`: starts [`pebble-store.yml`](../.github/workflows/pebble-store.yml) on `main`. It takes the release's file, refuses one that GitHub
+   didn't build from that commit, sends it with the CHANGELOG entry and the screenshots, and reads the store until it gives out **that very
+   file** ([`pebble_store.py`](../tools/release/pebble_store.py)). `release.py` waits for the same.
+
+No push, tag or release ever publishes. *Actions › Pebble store › Run workflow* is a dry run unless told otherwise: everything but the sending, the
+store's answer to our identity included. Everything the store can answer is tested against a stand-in (`test_pebble_store.py`, in every Checks run).
+
+**Whoever can change `pebble-store.yml` on `main` can publish as us.** So nothing of others runs in it, and it must never be renamed or moved: the
+store knows it by its name.
+
+### The listings
+
+`apps/pebble/<app>/store`: `listing.json` and `description.txt`. `python3 tools/release/pebble_store.py check` says what is missing. A version sends its
+notes and screenshots; **name, text, category, icons and banner are changed by hand** in the dashboard, and the upload warns when the text there is another.
+
+| | |
+|---|---|
+| Names | *Sukrara* for the app, *Sukrara Hills* and *Sukrara Tilt* for the faces, *Sukrara glucose* for the plugin. No "Pebble" in a title: the [agreement](https://developer.repebble.com/legal/distribution/) (4.2) wants permission for that |
+| Category | *Health & Fitness* for the app; a face has none; a plugin's comes from its file |
+| Screenshots | PNG, exactly the screen (144×168, 180×180, 200×228, 260×260), no watch around it, at most 5 a watch: `assets/brand/sukrara/pebble/<app>/<watch>_<name>.png`. From the emulator, with made-up values, by [`pictures.py`](../apps/pebble/tools/pictures.py) (`uv run apps/pebble/tools/pictures.py <folder of shots>`): the listing's `screenshots` name them, on the first Pebble its one page takes their place. **Before the first publication, run it on the real app's pictures**: today's are the approved drawing's |
+| Icons | 80×80 and 144×144 for the app and the plugin. **Always ours**: the store draws one from the name when none is sent |
+| Banner | 720×320, optional; most of the best liked faces have one. By the same script, from the listing's `banner` |
+| Companion app | Sukrara for Android: name, Google Play, a 144×144 icon |
+
+**The other glucose listings** say what the number comes from and how it looks when old, then a line that it is no medical device; the best of them
+([Dexcom Monitor](https://apps.repebble.com/b5a5c53d284b4a3eadd902b0)) ends with where to look before treating. The liked faces open with one sentence and show the
+rest in pictures. Ours: one sentence, what you need, what it does, the permissions, what it is not. **Before they go
+out**: they say *the Pebble app, or Gravel*, true only once `pebble.json` has the Pebble app's certificate. Until then, *Gravel* alone for the app and the
+faces, since nearly everybody who reads them has Pebble's own app.
+
+### The first publication: the owner's steps
+
+Nothing here before the design is approved and the apps were tried on a wrist.
+
+| | Decide | Recommended |
+|---|---|---|
+| 1 | Which sign-in: GitHub, Google or Apple? | **GitHub.** It is public already, beside this code, so it tells nothing new, and it isn't the account of everyday life. The same one each time. (Apple hides the address, but whether Pebble's mail gets through is unknown) |
+| 2 | Which name do people see? | **`mauri.app`**, as on Garmin. It is beside every app and in the address of the maker's page. The files also carry *Maurici Abad* as author (`package.json`), as this code does |
+| 3 | May people write from the store? | **Yes.** No page shows the address: Pebble passes the message on. Answer from Sukrara's support address, since an answer shows the one it comes from (**?**) |
+| 4 | Who finds it at first? | **Unlisted**: only who has the link. *Listed* once it was installed from there and Sukrara for Android with the Pebble page is out |
+
+Then, in this order:
+1. **The owner** opens [the dashboard](https://developer.repebble.com/dashboard) in Chrome and signs in with GitHub. Everything after this can be done by an agent in that window.
+2. *Settings*: the name; then *Publish from GitHub Actions*: repository `mauriciabad/sukrara`, workflow `.github/workflows/pebble-store.yml`, branch `main`.
+3. `release.py pebble-app pebble-hills pebble-tilt pebble-plugin`: four GitHub releases with their files, and nothing in the store.
+4. *New* for the app and for each face, *New Plugin* for the plugin: `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
+5. Their ids into `pebble.json` (`store`): the website then leads to the store instead of the files; the button of `pebble-store.yml`, dry: it has to say that the
+   store takes the identity.
+6. Install all four from their links, on a phone that never had them. Then Android's release, then *Listed*.
+
+**What Pebble learns.** Of the owner: the address and the name of the account. Of people: the Pebble app and the store know which apps are on whose
+watch, and measure a face's use (the store publishes its battery cost and time on the wrist), so with Pebble's own app its maker can know that
+somebody wears a glucose app; the values never reach it from our app or face. Gravel, or a file from GitHub, tells it less.
+
 ## Web and update channels
 
 - **sukrara.mauri.app as the install hub**: one *Download* page that detects the platform: Play badge, "APK /

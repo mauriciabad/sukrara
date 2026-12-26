@@ -1,0 +1,26 @@
+---
+title: Nothing was connected
+description: Sukrara's plugin for Pebble opens this link in Sukrara for Android. You see this page because the browser opened it instead.
+template: splash
+editUrl: false
+lastUpdated: false
+pagefind: false
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import ForgetHash from '../../../components/ForgetHash.astro';
+
+<ForgetHash />
+
+Sukrara's plugin in the Pebble app opened this link so that Sukrara could ask whether it may give your glucose to other makers' watch
+faces. The browser opened it instead, so nobody asked and no glucose was given.
+
+<Steps>
+
+1. You need [Sukrara for Android](/android/) on this phone.
+2. In Android's settings, open **Apps › Sukrara › Open by default** and turn on **Open supported links**.
+3. In the Pebble app, open the plugin's settings and tap **Connect** again.
+
+</Steps>
+
+The part of the link after the `#` never left this phone, and it no longer works: each **Connect** makes a new one.

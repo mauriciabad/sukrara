@@ -210,6 +210,9 @@ class WatchPayloadFixtureTest {
         profile: WatchProfile,
     ): Map<String, Any?> {
         fun at(e: JsonElement?) = Instant.ofEpochSecond(now + e!!.jsonPrimitive.long)
+        // how often the source sends, and how late (its id's delay): when the glucose turns old (`g.old`)
+        val source = p["source"]?.jsonPrimitive?.content?.let(::SourceId) ?: SourceId.Libre3
+        val every = p["every"]?.jsonPrimitive?.long ?: 60
         val readings =
             p["readings"]?.jsonArray.orEmpty().map { it.jsonObject }.map { r ->
                 val rate = r["rate"]?.jsonPrimitive?.doubleOrNull
@@ -217,7 +220,7 @@ class WatchPayloadFixtureTest {
                     at(r["t"]),
                     r.getValue("mgdl").jsonPrimitive.int,
                     null,
-                    SourceId.Libre3,
+                    source,
                     rate?.let {
                         ReadingTrend(
                             it,
@@ -226,6 +229,7 @@ class WatchPayloadFixtureTest {
                             null,
                         )
                     },
+                    every = every,
                 )
             }
         val monitoring = p["monitoring"]?.jsonPrimitive?.booleanOrNull ?: true

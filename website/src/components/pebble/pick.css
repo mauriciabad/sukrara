@@ -1,0 +1,90 @@
+/* Sukrara — https://github.com/mauriciabad/sukrara · Copyright (C) 2026 Maurici Abad · SPDX-License-Identifier: GPL-3.0-or-later */
+/* The Pebble page's choices (PebbleWatches, PebbleStage): a named row of radio buttons drawn as chips. */
+.pk {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.sl-markdown-content > .pk {
+	margin-block: 1rem 1.5rem;
+}
+.pk > legend {
+	padding: 0;
+	margin-bottom: 0.4rem;
+	font: 600 var(--sl-text-xs) / 1.2 var(--__sl-font);
+	color: var(--sl-color-gray-3);
+}
+.pk__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+.pk label {
+	position: relative;
+	margin: 0;
+	cursor: pointer;
+}
+.pk input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.pk label > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.25rem;
+	padding: 0.3rem 0.75rem;
+	border: 1px solid var(--sk-surface-line);
+	border-radius: 999px;
+	background: var(--sl-color-black);
+	color: var(--sl-color-gray-2);
+	font-size: var(--sl-text-sm);
+	line-height: 1.2;
+	transition:
+		background-color 0.15s ease,
+		border-color 0.15s ease,
+		color 0.15s ease,
+		transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.pk label:hover > span {
+	border-color: var(--sl-color-accent);
+}
+.pk label:active > span {
+	transform: scale(0.95);
+}
+.pk input:checked + span {
+	border-color: var(--sl-color-accent);
+	background: var(--sl-color-accent);
+	color: var(--sl-color-black);
+	font-weight: 700;
+}
+.pk input:focus-visible + span {
+	outline: 2px solid var(--sl-color-accent);
+	outline-offset: 2px;
+}
+.pk__shape {
+	width: 0.8rem;
+	height: 0.9rem;
+	border: 1.5px solid currentcolor;
+	border-radius: 0.22rem;
+}
+.pk__shape.is-round {
+	height: 0.8rem;
+	border-radius: 50%;
+}
+@media (scripting: none) {
+	.pk {
+		display: none;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pk label > span {
+		transition: none;
+	}
+}

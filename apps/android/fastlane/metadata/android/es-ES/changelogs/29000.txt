@@ -1,4 +1,0 @@
-• Añadir por voz: el formulario de tratamientos tiene un micrófono. Di «6 de rápida y 18 de lenta»: el formulario se rellena y tú pulsas Guardar. En español, catalán o inglés.
-• Tu voz se entiende en el propio móvil, sin internet, o con el servicio del móvil, como el de Google. Lo eliges al tocarlo por primera vez.
-• Las alertas van primero: el micrófono se para cuando una va a sonar.
-Con root, Sukrara pide una vez reiniciar System UI.

@@ -4,6 +4,25 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.29.1 — 2026-12-26
+
+- **Your glucose on your Pebble**: two watch faces, Hills and Tilt, a watch app with a graph, logging and alerts, and a plugin for other
+  makers' watch faces. Turn it on in Settings › Share with apps › Pebble; how to get them: sukrara.mauri.app/pebble (#423).
+- **Add by voice** (#200): the treatment form has a microphone. Say *6 rapid and 18 long-acting*: the form fills in, and you press
+  *Save*. In Spanish, Catalan or English. The first tap asks which speech recognition to use before Android asks for the microphone: the phone itself, without the internet,
+  or the phone's own speech service, such as Google's. Catalan needs Google's.
+  - It works over the lock screen too, and touch and hold Sukrara's icon › *Add by voice* opens the form already listening.
+  - Two treatments with two times stay together, each with its own: *Long · 1 h ago*.
+  - What it doesn't understand fills in nothing: you see what was heard and what to say. An amount to look at, such as one that isn't usual for you or one that may have been cut off, is marked.
+  - Paused before the second one? The form asks *Anything else?*, and what you say next goes in beside the first.
+  - An alert comes first: the microphone stops as an alert is about to sound, and a moment later you can say what you ate for it.
+- **A damaged history comes back, also when the phone is busy just then.** When your saved readings are damaged, Sukrara begins a new history
+  and brings back everything it can still read. If the phone couldn't open the damaged one at that very moment, Sukrara gave up: an empty graph,
+  though the readings were still there. Now it tries again until it is done, also after a restart. If Sukrara gave up on yours since 0.25, or
+  brought back only a part, it tries again by itself with this version, also if you follow somebody. What you deleted since stays deleted.
+- **With root, Sukrara asks once to restart System UI after this update**, for the status bar and the lock screen.
+- **A glucose from a source that sends every 5 minutes no longer goes old too soon on a Garmin watch**: with a Dexcom, a MiniMed pump or Nightscout the watch struck a good value through at 5 minutes, before the next one could arrive, and a low could leave your wrist and buzz again with the next reading. Now the phone tells the watch when its glucose turns old, so both strike it at the same moment, once the next reading is overdue (7 to 8 minutes). On other watch faces, where nothing says how old a glucose is, it leaves within a minute of going old even when Garmin Connect loses Sukrara's messages; until now it could stay there until it was 10 minutes old, or be gone for hours. A Libre 3 sends every minute, and nothing changes with it. It needs the new version of Sukrara on the phone and on the watch; until you have both, the watch goes on as before ([#418](https://github.com/mauriciabad/sukrara/issues/418)).
+
 ## 0.28.6 — 2026-12-26
 
 - **Alerts reach a Pebble.** With Pebble's app, Gravel, microPebble or Gadgetbridge on the phone, Settings › Alerts now suggests *Separate alert

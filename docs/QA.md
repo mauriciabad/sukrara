@@ -1815,6 +1815,45 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] Waiting for your phone: a fresh install with no payload (Simulation › Delete app storage, no fake phone): the
       glance and the app say *Waiting for your phone*, START opens nothing but *Open on phone* (→ *Look at your phone*,
       5 s), the Log complication opens the same page; start `fake_phone.py`: page 1 replaces it within seconds.
+- [ ] **Closed: no Garmin watch gets a key** (#429; every phone version until the one that opens it). With the new watch app log 5 g of carbs, the phone near and unlocked:
+      *5g not logged yet* stays, its page says *Log it on your phone: can't be sent yet* with *Send now* greyed, and the phone has nothing of it after two readings, nor *Not
+      logged from your watch*. *Mute alerts*: *Not muted yet*, gone 10 minutes later, and the phone's alerts never went quiet. *Undo* takes the 5 g away.
+- [ ] **What you log and mute reaches the phone** (#429; a phone version that gives the watch its key: none is out yet; a real phone and watch, `adb logcat -s
+      Sukrara.Garmin` beside them). Only a real pair shows it:
+      - before the update, on the watch: log 1 g of carbs and press *Mute alerts › Until I unmute*; both say *Waiting for the phone*.
+      - **5 g logged on the watch before the update** (the owner's own, 26 December, about 11 am; both apps from before): install the new watch app first. Page 1 says *5g not logged
+        yet* over the glucose; the tap opens *5g carbs · 11:…*, how long it has waited, *Log it on your phone: can't be sent yet*, *Send now* greyed (so it stays with every phone version that gives no key yet). Leave it there and update the phone to the version that gives it. Within a minute of
+        the next reading page 1's line is gone, the watch says *Not logged*, and the phone *Not logged from your watch* with the 5 g at that time. **They must be listed, not logged**: home's list and
+        its graph have none at that time, and active insulin and the quiet after carbs don't change. *Log* there: once, at its own time. (After a day it can only be removed.)
+      - Update the phone alone, and don't touch the watch: within a minute of the next reading the log says *watch entry: When* and
+        *watch mute all: doesn't say when it was pressed, not done*; the watch's *Waiting for the phone* goes; **no alert is muted**
+        (home, the watch's pill); *Not logged from your watch* is up without a sound, and its tap opens the Garmin page with the carbs
+        and their time. *Log* → in home's list at that time, once.
+      - With the new watch app the same, but its *Waiting for the phone* turns into *Not logged* on the glance (high colour, beside the value or instead of
+        the pill), and opening the app says *Not logged*, the carbs with their time and *Log what's missing on your phone*. It stays until a press; then
+        it is gone from the glance too. In Spanish: *No registrado*, *Registra en tu móvil lo que falte*.
+      - A key on its way: remove the new watch app and install it again, open it the moment it is there and log 1 g of carbs: *Logged*, or, when
+        that came before the first message with the key, *Not logged* on the watch and in the phone's list. Never logged and listed both.
+      - Log 1 g of carbs on the watch: *Logged*, and in home's list within seconds; *Undo* takes it away on both. With the phone's
+        Bluetooth off for 15 minutes: *Not logged yet*, then logged at its own time.
+      - **What waits** (SPEC §6.1), the phone's Bluetooth off: log 5 g of carbs. *Not logged yet* with *Send now* and *Undo*; leave it alone for 10 s: page 1, *5g not logged yet* over
+        the value. START: the same words over the list, the first kind selected. UP and START: its page. *Send now*: *Sending*, and back. BACK, Bluetooth on, open it again: it turns into *Logged* by itself,
+        and home has it once, at its own time.
+      - The same with *Undo* instead: *Undone*, no line any more. Bluetooth on: nothing arrives, also 10 minutes later.
+      - On its way: Bluetooth on, Sukrara on the phone force-stopped, log 5 g: *No answer: open Sukrara on your phone*. *Undo*: *Not undone yet* or *Undone*. Open Sukrara: the line goes within 5 minutes, at
+        once with *Send now*, and home has no 5 g (or has had it for a moment; never after the line went).
+      - Two entries and *Mute lows › 30 min* with Bluetooth off: *3 not sent yet*; the list has three rows with their times. The mute's page: *Lows still ring until your phone is near*, *Waits … to …* 10
+        minutes later. *Undo* it: the other two stay. In Spanish: *3 sin enviar*, *Aún sin silenciar*, *Las bajas aún suenan: falta tu móvil*; no word cut.
+      - *Mute alerts* with the watch app from before: *Not sent*. With the new one: *Alerts muted*, the phone's pill too; *Unmute*
+        ends it. With the phone's Bluetooth off: *Not muted yet*; 15 minutes later on again: nothing is muted.
+      - On Garmin's notification of a low, *Mute lows 30m* (the new app): *Lows muted for 30 min* only after the phone did it, with a short
+        buzz, long enough to read before the app closes; with the phone's Bluetooth off, *Waiting for the phone* after 8 s.
+      - Restart the phone, unlock it, log again: *Logged* (the same key).
+      - With the phone's Bluetooth off, *Unmute* on the watch, mute the same alerts on the phone 6 minutes later, Bluetooth on: they stay
+        muted.
+      - With a pen's dose in the log and the phone's Bluetooth off, log the same insulin on the watch and leave the app; Bluetooth on: the
+        glance says *The phone has a question*, and the app asks *Already logged by your pen?* when it opens. *Cancel*: the glance's line
+        goes and nothing is logged.
 - [ ] The app's alert: with the app open, a payload whose `ring` gains a kind (`fake_phone.py --app-case 1`): the
       alert screen comes up with the backlight and a vibration (Simulation shows it), no Garmin notification as well;
       *Treatment* opens the amount on carbs (lows) / rapid (highs); *Remind less* → done with Undo, the button turns to
@@ -3007,7 +3046,9 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
 - [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
 
-**Widgets board**, once there is a package (docs/66 "The package, and the Widgets board"; its four questions first). Windows key + W:
+**The Microsoft Store's version**, installed: docs/66 "With the first installed package" from start to end, before anything else of it.
+
+**Widgets board**, with that package. Windows key + W:
 
 - [ ] The picker has the three, with names, pictures and texts in Windows' language; each at each size, light and dark, nothing cut, at text
       size 150 % too.
@@ -3039,3 +3080,81 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
       panel with the update's row; gone two minutes after the new version runs.
 - [ ] Installed, a notification shown, uninstalled → `HKCU\Software\Classes\AppUserModelId` has no `app.mauri.sukrara`, and nothing starts with Windows.
       Installed again over the data that stayed → the setup asks for *Start with Windows* again.
+
+## Q42 Pebble (phone → watch, the plugin)
+
+Nothing of it has been on a real phone or watch yet (docs/68). First an emulator with a stand-in app named `coredevices.coreapp`, then a
+phone with the Pebble app, then a wrist. Made-up glucose until the last step.
+
+**The link**
+- [ ] Turn Pebble on in Sukrara with Sukrara's face already open on the watch: it gets glucose after it is opened once more, not before.
+      The other way round (Pebble on, then the face opened): within seconds.
+- [ ] Android ends Sukrara (swiped away, then the phone locked for an hour): opening the face starts it again and brings the value.
+- [ ] Turn Pebble off: the face ages and strikes its value, nothing more arrives, and the Pebble app says that Sukrara is missing.
+- [ ] Each row of docs/68 "One ring, one way" that a wrist can show: 1, 3, 4, 5, 8, 12. Count the buzzes, never two for one ring, but row 6.
+- [ ] docs/68 "On a real watch, first": the seven questions.
+
+**The page** (a development build; a published one must not have it, nor find it)
+- [ ] Gravel on the phone: from off to a value on the wrist by what the page says alone, with no help. Each line under the switch goes by itself when it is solved, without leaving the page.
+- [ ] Its button opens Gravel; while not allowed, Sukrara's page in it (`pebble://permission-requests/…`, read in the source only).
+- [ ] Pebble's own app instead: does the notice read calmly, and is it clear what works? The row *Separate alert notifications* lands on that setting in Settings › Alerts, flashed, and says the new state on the way back.
+- [ ] Take the app's *notification access* away: the page says so on the way back; *Allow* opens Android's page.
+- [ ] Each of the four louder options, one at a time, on a wrist: does it do what its line says, no more?
+- [ ] **Not logged from your watch, with only a Pebble**: with Pebble off in Sukrara, log 1 g of carbs in its app on the watch; turn Pebble on and open the app there again. The
+      watch says that it wasn't logged, a silent notification comes, and its tap opens **the Pebble page** with the carbs and their time, also with Sukrara open on another page, and once more with a
+      second entry. *Log* → in home's list at that time, once; gone from the Garmin page too. With a Garmin as well: each entry's notification opens its own watch's page.
+- [ ] TalkBack: the question's number is read digit by digit; each greyed row says why; a watch's row with a problem reads the problem and then what it says of the connection.
+
+**A test build, and the store** ([DEVELOPMENT.md](DEVELOPMENT.md#a-test-build), [docs/20](20-publishing.md#pebbles-store))
+- [ ] The pre-release's text alone, on a phone that never had ours: from the link to a value on the wrist, in Gravel and in Pebble's app.
+- [ ] The next test build opened over the last one: its number shows, and what the app had kept is still there.
+- [ ] The store's app beside a test build: two apps, each keeps to itself; then the test one removed.
+- [ ] The first automatic version: installed from the store before, does it arrive by itself, and when? In Gravel too?
+
+**The plugin**
+- [ ] *Connect* in its page in the Pebble app: the Pebble app shows the address, *Open* brings Sukrara's question with **the same number** as
+      the page. *Not now*: the page stays "Waiting", then says not connected; the same link doesn't ask again. *Connect* once more, *Allow*:
+      within seconds the page says "Connected" with the value and its time.
+- [ ] **Who opened the link is Android's own record** (`PebblePlugin.openedBy`; docs/68 "A stranger's link"), read only in the source so far. The
+      same link from the browser, from a note, by `adb shell am start -d` and from a small app that writes
+      `android.intent.extra.REFERRER` = the Pebble app: the Pebble page opens and **nothing is asked**. From the Pebble app: it asks. On Android's oldest and newest that Sukrara runs on.
+- [ ] A question left alone goes away after five minutes; leaving it with Back is a no.
+- [ ] Another maker's face shows the glucose; one with internet access is asked about first. Sukrara stopped: when the value turns old the face
+      loses it at its next refresh, or keeps it (many do): the time says so.
+- [ ] The Pebble app's settings, *Complications*: the list of readings under *Health: glucose* with their values beside them, *Glucose with time* chosen first.
+      On Core's *Complication Face* and one of Modern, BlockFace or Tangent: each of the first four readings; is the text cut, does an empty box show
+      anywhere? *Trend* as a picture in Complication Face: it turns with the trend, and it goes when the value is old or Sukrara is closed.
+- [ ] *Disconnect* in Sukrara: the page says "Disconnected in Sukrara". *Disconnect* in the page: Sukrara says it isn't connected.
+- [ ] From another app on the phone, `http://127.0.0.1:17583/sukrara/plugin` answers 401 while connected, and nothing at all while not.
+- [ ] Sukrara stopped and another app on that port (`toybox nc -s 127.0.0.1 -p 17583 -L cat` in `adb shell`): its page says that Sukrara doesn't answer, faces
+      get `---`, and no question that arrives there has the key in it.
+- [ ] TalkBack through the plugin's page: the state is read when it changes, once, not every three seconds.
+
+## Q43 Sukrara on a Pebble's wrist (the watch app)
+
+One sitting of 20 minutes, in this order, with a Time 2 (it has colour, touch and a speaker). Needs Sukrara on the phone with *Send to your Pebble* and *Alerts on the watch* on, a source with a reading each minute, and the sensor's own app or a
+meter at hand: this moves a real limit and mutes real alerts. **To make an alert ring**: write down the *High* limit (Settings › Alerts), put it just under the glucose of now, lock the phone. To ring it again: the old limit, then the low one.
+
+**Alerts (11 min)**
+- [ ] The app open on the watch, it rings: one vibration, not two, and the alert with its reason, value and graph. No notification beside it.
+- [ ] Press a button the moment it comes: nothing happens. A second later, Up: the amount of rapid insulin; Back: the alert again.
+- [ ] Down, then Back: nothing is muted. Down, then Select: *Sending*, then *Highs muted* until the hour the phone says too. Select: unmuted, on both.
+- [ ] Ring it again. The middle button, *Repeat less*: the phone says so; Select within 10 s takes it back. Then answer the alert on the phone: it leaves the watch by itself.
+- [ ] *Keep vibrating* and *Sound* on, an amount half chosen from the list, ring it again: the alert covers it, and vibrates every 5 s with a tone until any button. Back returns to the amount.
+- [ ] The watch's Quiet Time on, ring it again: the alert shows, dark, without vibrating or sounding.
+- [ ] The phone on silent, ring it again: the watch vibrates as ever. In the phone's Do Not Disturb: it only shows the alert.
+- [ ] The app closed, ring it again: the alert comes as a notification. With *Open Sukrara for an alert* on, once more: the app opens at the alert, and Back leaves it.
+
+**Logging (5 min)**: 1 g of carbs, taken back each time. Out of reach = the watch's own Airplane Mode; the phone's Bluetooth off would stop a Libre 3 too.
+- [ ] A short press on the middle button goes to the time and back. Held halfway and let go: nothing logged. Held: the screen fills, *Sending*, *Logged*; the phone has it with the right time. Select: undone, gone on the phone.
+- [ ] Out of reach, hold again, with the finger over the edge of the glass too: *Not logged yet* at once, and it stays when the finger lets go. After Back it stands at the bottom of *Now*, first in the list, and, with the app closed, in the watch's list of apps.
+- [ ] A second one, opened from the list and taken back: gone. *Mute all alerts* for 15 min: *Not muted yet*, *All alerts still ring*; take it back.
+- [ ] In reach again, the app opened: the first is logged by itself, once, at its own time. Undo it on the phone.
+
+**Reading it (3 min)**
+- [ ] The four screens against the phone: the value, the arrow, time in range, the average. In daylight and in the dark, at arm's length.
+- [ ] A finger at the right edge does what the button beside it does, and nowhere else.
+- [ ] Out of reach for 5 minutes: the value says its age, then it is struck through; *Phone out of reach* below.
+
+**Before you stop (1 min)**
+- [ ] The *High* limit back, no alert muted (the phone and the watch's list), the three options and Quiet Time as before, nothing of these tests in the log.

@@ -35,7 +35,7 @@ hasn't got it either. `features.py gaps iphone` lists them, `matrix [text]` show
 
 | # | What happened | What catches it now |
 |---|---|---|
-| 1 | Garmin: a value turns old after 5 min whatever the source; the phone and the Mac changed on 12-13, [#296](https://github.com/mauriciabad/sukrara/issues/296) still open | question to Garmin (`wrist` link) |
+| 1 | Garmin: a value turns old after 5 min whatever the source; the phone and the Mac changed on 12-13, [#296](https://github.com/mauriciabad/sukrara/issues/296); Garmin since 12-26, [#418](https://github.com/mauriciabad/sukrara/issues/418) | question to Garmin (`wrist` link) |
 | 2 | Report over 90 days on Android and the Mac 12-13, Garmin still 30, #301 open | the same |
 | 3 | CareLink's 90 days by themselves: Android 12-13, Mac open (#305) | question to the Mac |
 | 4 | Help and feedback: Android 12-17, Mac open (#335) | a new section and tile need a line; the Mac has to say `todo #335` |

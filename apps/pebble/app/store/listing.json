@@ -1,0 +1,34 @@
+{
+  "about": "The watch app's listing in Pebble's store (docs/20-publishing.md › Pebble's store). description.txt is its text, plain; the store has one language. 'images' has icon-80.png, icon-144.png, <watch>_<name>.png for each name of 'screenshots' (in this order, at most 5 a watch, a watch without a page has no picture of it) and, if there is one, banner.png (720 × 320). Each version sends its notes and screenshots by itself; name, text, category, icons and banner are changed by hand in the dashboard. tools/release/pebble_store.py checks it all. 'screenshots' and 'banner' are drawn by apps/pebble/tools/pictures.py from the watches' own pictures. On the first Pebble a name stands for its one page (ONE there).",
+  "title": "Sukrara",
+  "category": "Health & Fitness",
+  "website": "https://sukrara.mauri.app/pebble/",
+  "source": "https://github.com/mauriciabad/sukrara",
+  "companion": {
+    "name": "Sukrara for Android",
+    "url": "https://play.google.com/store/apps/details?id=app.mauri.sukrara",
+    "icon": "assets/brand/sukrara/pebble/app/companion-144.png"
+  },
+  "images": "assets/brand/sukrara/pebble/app",
+  "screenshots": [
+    "now",
+    "graph-12",
+    "amount-rapid",
+    "alert-low",
+    "range"
+  ],
+  "banner": {
+    "title": "Sukrara",
+    "line": "Your glucose,\nlogging and alerts\non your wrist",
+    "screens": [
+      [
+        "emery",
+        "now"
+      ],
+      [
+        "gabbro",
+        "amount-rapid"
+      ]
+    ]
+  }
+}
