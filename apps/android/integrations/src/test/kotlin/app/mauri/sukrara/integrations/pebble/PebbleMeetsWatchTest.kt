@@ -234,7 +234,7 @@ class PebbleMeetsWatchTest {
     }
 
     private fun PebbleLink.ring(kind: String): Boolean {
-        val kept = takes(kind, locked = true)
+        val kept = takes(kind, locked = true, quiet = false)
         glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf(kind)))
         return kept
     }

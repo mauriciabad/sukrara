@@ -35,6 +35,7 @@ import app.mauri.sukrara.integrations.pebble.PebblePort
 import app.mauri.sukrara.integrations.pebble.PebbleSent
 import app.mauri.sukrara.integrations.pebble.PebbleSettings
 import app.mauri.sukrara.integrations.pebble.PebbleTrust
+import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
