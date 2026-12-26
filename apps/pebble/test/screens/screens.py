@@ -36,6 +36,7 @@ from scenes import KINDS, SCENES  # noqa: E402
 SMALL = {"aplite", "basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack
 EVENTS = {"basalt", "diorite", "emery", "flint"}  # a timeline event can cover the face
 FREE = 256
+FROZEN = 4  # so many emulators may freeze under one watch's pictures
 PAYLOAD, RING, SETUP, KEYS, SAID = 1, 4, 100, 101, 102
 NIGHT, SPANISH, TWELVE, WALK, FAR, CLEAR, LARGE = 1, 2, 4, 8, 16, 32, 64
 
@@ -73,7 +74,7 @@ class Watch:
         from libpebble2.services.appmessage import AppMessageService
         from pebble_tool.sdk.emulator import get_emulator_info
         self.watch, self.folder = watch, folder
-        self.log = open(os.path.join(folder, "log.txt"), "w")
+        self.log = open(os.path.join(folder, "log.txt"), "a")
         self.lines, self.heard = [], threading.Condition()
         with open(os.path.join(ROOT, "contracts/watchface/payload/pebble.json"), encoding="utf-8") as f:
             self.id = uuid.UUID(next(a["id"] for a in json.load(f)["apps"] if a["app"] == app))
@@ -146,9 +147,13 @@ class Watch:
                 break
         return rows
 
-    def picture(self):
+    def frozen(self):
+        """the watch itself answers nothing any more. After an app that has crashed it still does: that is never taken for this"""
+        return self.picture(1) is None
+
+    def picture(self, tries=4):
         from libpebble2.services.screenshot import Screenshot
-        for _ in range(4):
+        for _ in range(tries):
             try:
                 return [bytes(r) for r in Screenshot(self.pb).grab_image()]
             except Exception as e:  # noqa: BLE001 the tool's own errors, whatever they are: asked again
@@ -186,11 +191,15 @@ def run(app, watch, folder, only):
     os.makedirs(folder, exist_ok=True)
     m = gen.model(gen.from_disk)
     scenes = [s for s in SCENES[app](watch) if (not only or s.name in only) and (not s.event or watch in EVENTS)]
+    if os.path.exists(os.path.join(folder, "log.txt")):
+        os.remove(os.path.join(folder, "log.txt"))
     prints, wrong, w = {}, [], Watch(app, watch, folder)
     try:
         event = fresh = False
-        closed = 0
-        for number, s in enumerate(scenes, 1):
+        closed = frozen = 0
+        left = list(enumerate(scenes, 1))
+        while left:
+            number, s = left[0]
             if s.event and not event:
                 event = True
                 w.say("a timeline event over the face", pebble("emu-set-timeline-quick-view", "on", "--emulator", watch).returncode)
@@ -202,6 +211,7 @@ def run(app, watch, folder, only):
             if fresh:
                 w.opens()
             fresh = bool(steps) or s.payload["p"] == "app" and bool(s.payload["ring"])  # what a button did stays until the app closes
+            fault = rows = None
             for x, step, n in moments(s, number):
                 w.say("scene", n, x.name)
                 flags = (NIGHT if x.night else 0) | (SPANISH if x.es else 0) | (TWELVE if x.twelve else 0)
@@ -218,24 +228,35 @@ def run(app, watch, folder, only):
                 if step and step.said is not None:
                     parts[SAID] = bytes([step.said])
                 if not w.send(parts) or not w.drawn(n):
-                    wrong.append("%s: the app has closed or doesn't draw" % s.name)
+                    fault = "the app has closed or doesn't draw"
                     break
             else:
-                closed = 0
-            if wrong and wrong[-1].startswith(s.name + ": the app has closed"):
+                if s.payload["p"] == "app":
+                    rows = w.still()
+                else:
+                    time.sleep(.12)  # the screen follows the drawing
+                    rows = w.picture()
+                fault = None if rows else "the watch gives no picture"
+            if fault and frozen < FROZEN and w.frozen():
+                # Pebble's emulator of the Time and the Time Round freezes now and then (coredevices/qemu#26, their flash): the same
+                # scene once more, on another one
+                frozen += 1
+                w.say("frozen: another emulator")
+                before = [l for l in w.lines if not re.match(r"scene (%s) " % "|".join(str(n) for _, _, n in moments(s, number)), l)]
+                w.stop()
+                w = Watch(app, watch, folder)
+                w.lines[:0] = before
+                event, fresh = False, s.payload["p"] == "app"
+                continue
+            left.pop(0)
+            if fault:
+                wrong.append("%s: %s" % (s.name, fault))
                 closed += 1
                 if s.payload["p"] != "app" or closed > 3:  # it doesn't come back
                     return prints, wrong
                 fresh = True  # an app with buttons is opened anew, and the other scenes are still worth their pictures
                 continue
-            if s.payload["p"] == "app":
-                rows = w.still()
-            else:
-                time.sleep(.12)  # the screen follows the drawing
-                rows = w.picture()
-            if rows is None:
-                wrong.append("%s: the watch gives no picture" % s.name)
-                return prints, wrong
+            closed = 0
             prints[s.name] = hashlib.sha256(b"".join(rows)).hexdigest()[:16]
             save(rows, os.path.join(folder, s.name + ".png"), watch in ("chalk", "gabbro"))
         names = {n: s.name for n, s in enumerate(scenes, 1)}
@@ -254,7 +275,8 @@ def run(app, watch, folder, only):
             if k:
                 most, memory = max(most, (int(k[1]), name + " (its buttons and timers)")), max(memory, (int(k[2]), name))
         w.say("the most of the stack:", *most)
-        print("%s %s: %d screens; stack %d at the most (%s); memory %d (%s)" % (app, watch, len(prints), *most, *memory), flush=True)
+        print("%s %s: %d screens; stack %d at the most (%s); memory %d (%s)%s" % (
+            app, watch, len(prints), *most, *memory, "; %d frozen emulators replaced" % frozen if frozen else ""), flush=True)
         if watch in SMALL and 2016 - most[0] < FREE:
             wrong.append("%s: %d bytes of stack, less than %d free" % (most[1], most[0], FREE))
     finally:
