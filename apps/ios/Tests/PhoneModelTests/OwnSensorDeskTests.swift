@@ -9,7 +9,8 @@ import Testing
 @testable import PhoneModel
 
 /// This iPhone's own sensor at the desk: its keys decide whether it is paired, whatever became of the scan's sheet.
-@Suite(.timeLimit(.minutes(1))) struct OwnSensorDeskTests {
+// the limit is for one that hangs: all tests share the main thread, and in the whole set each waits minutes for the others
+@Suite(.timeLimit(.minutes(15))) struct OwnSensorDeskTests {
     private let life = SensorInfo(start: 1_000_000, end: 2_200_000, warmupEnd: 1_003_600)
 
     /// Signed in nowhere, *Sukrara reads your sensor* chosen.
@@ -48,6 +49,22 @@ import Testing
         #expect(told.source.pairing == .paired && told.history == "sensor-own")
         sensor.tell?(.readings([Reading(t: .now, mgdl: 62)]))
         #expect(told.readings.values.sorted() == [62])
+        await desk.end()
+    }
+
+    /// *Scan Again*, or another sensor in its place: the desk has had it as paired all the time, and says so all the same. The first
+    /// scan says first whose readings they are.
+    @Test func everyScanIsTold() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let (desk, told) = await chosen(servers, sensor)
+        sensor.during = {
+            sensor.isPaired = true
+            sensor.tell?(.scanned)
+        }
+        for scans in 1...2 {
+            #expect(await desk.scanSensor() == .success(.paired))
+            #expect(told.scans == Array(repeating: "sensor-own", count: scans))
+        }
         await desk.end()
     }
 

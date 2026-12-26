@@ -45,7 +45,6 @@
       "paths": ["apps/windows/"],
       "exclude": ["apps/windows/VERSION", "apps/windows/CHANGELOG.md", "apps/windows/README.md", "apps/windows/PORTING.md", "apps/windows/PARITY.md", "apps/windows/RELEASE.md", "apps/windows/twins.json"],
       "build": ["contracts/alerts/sounds/mac/", "assets/brand/sukrara/macos/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings", "apps/macos/Sources/SukraraApp/Resources/", "apps/android/core/model/", "apps/android/core/alerts/", "apps/android/core/protocol/", "apps/android/core/data/", "apps/android/core/graph/", "apps/android/core/designsystem/", "apps/android/share/", "apps/android/monitor/", "apps/android/integrations/", "apps/android/sensor/", "apps/android/feature/settings/", "apps/android/feature/treatments/", "apps/android/app/src/main/", "apps/android/gradle/"],
-      "unreleased": "waits for the owner's word on the first version",
       "channels": ["github", "sparkle"]
     },
     {

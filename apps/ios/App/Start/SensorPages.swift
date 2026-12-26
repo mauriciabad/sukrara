@@ -308,9 +308,15 @@ private struct AsksToForgetSensor: ViewModifier {
             Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(
-                "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
-            )
+            if model.sharing?.reachesSomebody == true {
+                Text(
+                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source, and whoever follows you gets no readings either. The readings stay."
+                )
+            } else {
+                Text(
+                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
+                )
+            }
         }
     }
 }
@@ -351,13 +357,15 @@ struct NumberedRow: View {
 
 /// *Check your alert levels*: nothing is saved until confirmed.
 struct LevelsPage: View {
+    /// Confirmed, or left for later.
+    let goOn: () -> Void
     @Environment(AppModel.self) private var model
     @State private var problem: Problem?
 
     private let kinds: [AlertKind] = [.extremelyHigh, .veryHigh, .high, .low, .veryLow, .noData]
 
     var body: some View {
-        LevelsList(model: model, kinds: kinds, problem: $problem)
+        LevelsList(model: model, kinds: kinds, goOn: goOn, problem: $problem)
             .problemAlert($problem)
     }
 }
@@ -365,13 +373,15 @@ struct LevelsPage: View {
 private struct LevelsList: View {
     let model: AppModel
     let kinds: [AlertKind]
+    let goOn: () -> Void
     @Binding var problem: Problem?
     @State private var draft: AlertsDraft
     @State private var work = PageWork()
 
-    init(model: AppModel, kinds: [AlertKind], problem: Binding<Problem?>) {
+    init(model: AppModel, kinds: [AlertKind], goOn: @escaping () -> Void, problem: Binding<Problem?>) {
         self.model = model
         self.kinds = kinds
+        self.goOn = goOn
         _problem = problem
         draft = AlertsDraft(model, isKept: false)
     }
@@ -397,13 +407,13 @@ private struct LevelsList: View {
                     await model.set(alerts: draft.rules)
                 } then: {
                     problem = $0
-                    if $0 == nil { Task { await model.finishSetUp() } }
+                    if $0 == nil { goOn() }
                 }
             } label: {
                 MainLabel(title: "Confirm Levels", isWorking: work.isRunning)
             }
             .mainButton()
-            Button("Later") { Task { await model.finishSetUp() } }.quietButton()
+            Button("Later", action: goOn).quietButton()
         }
         .ends(work)
     }

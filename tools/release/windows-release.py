@@ -41,6 +41,7 @@ import argparse
 import base64
 import email.utils
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -49,6 +50,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -332,15 +334,47 @@ DISTRUSTED = {
 }
 
 
-def fetch_jdk(out, jdk=None):
-    """Leaves JDK's zip at `out`; one with another checksum is refused, and not kept."""
+# the pauses between the tries (s): the makers' servers hand out an error page at times
+JDK_AGAIN = (5, 15, 40, 90)
+
+
+def fetch_jdk(out, jdk=None, sleep=time.sleep):
+    """Leaves JDK's zip at `out`. Anything else is refused and not kept, however often it is asked for: `what_came` says what it was,
+    for an error page is nothing to worry about, and a whole zip that is another one is."""
     jdk = jdk or JDK
-    with urllib.request.urlopen(jdk["url"], timeout=120) as answer, open(out, "wb") as f:
-        shutil.copyfileobj(answer, f)
-    if sha256(out) != jdk["sha256"]:
-        os.remove(out)
-        raise Refused("%s isn't the one it was: another checksum" % jdk["url"])
-    print("%s, %d MB, as its makers published it" % (jdk["url"], os.path.getsize(out) >> 20))
+    came = []
+    for pause in (0,) + JDK_AGAIN:
+        if pause:
+            print("%s; again in %d s" % (came[-1], pause), flush=True)
+            sleep(pause)
+        try:
+            with urllib.request.urlopen(jdk["url"], timeout=120) as answer:
+                with open(out, "wb") as f:
+                    shutil.copyfileobj(answer, f)
+                if sha256(out) == jdk["sha256"]:
+                    print("%s, %d MB, as its makers published it" % (jdk["url"], os.path.getsize(out) >> 20))
+                    return
+                came.append(what_came(out, answer))
+        except (OSError, http.client.HTTPException) as e:  # no answer, or one cut short; urllib's own errors are OSErrors
+            came.append("no file: %s" % e)
+        if os.path.exists(out):
+            os.remove(out)
+    raise Refused("%s isn't the one it was: another checksum, or none, %d times\n  %s" % (jdk["url"], len(came), "\n  ".join(came)))
+
+
+def what_came(path, answer):
+    """What was fetched in place of the file that was asked for."""
+    size, told = os.path.getsize(path), answer.headers.get("Content-Length")
+    with open(path, "rb") as f:
+        first = f.read(60)
+    if told and told.isdigit() and int(told) != size:
+        kind = "CUT SHORT, of %s bytes" % told
+    elif first[:4] == b"PK\x03\x04" and zipfile.is_zipfile(path):
+        kind = "A WHOLE ZIP, BUT ANOTHER ONE: compare it with what its makers publish before anything else"
+    else:
+        kind = "no zip, an error page by the look of it"
+    return "%s: %d bytes, HTTP %s, %s, from %s, checksum %s, begins with %r" % (
+        kind, size, getattr(answer, "status", None), answer.headers.get("Content-Type"), answer.geturl().split("?")[0], sha256(path), first)
 
 
 def distrusted(folder):

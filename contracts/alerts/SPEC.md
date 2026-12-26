@@ -51,6 +51,15 @@ counts as it is, never postponed to the start). So a sensor paired but silent fr
 after it started, and a new source never alerts at once because of an older source's last reading. The same start
 given again changes nothing. Before any source starts nothing counts (scenarios `other.txt`).
 
+**The same source started anew by hand** (#416: the sensor that a phone reads itself, each time a scan pairs it, the same one again or
+another in its place; scenarios `other.txt`, `sensor scanned`). A new start as above, and one that is up belongs to the old one: it
+ends at the scan, without a sound, never goes on in its rhythm, and rings `min` minutes after the scan if no reading taken since the
+scan came. What the sensor hands over from before it (its last values, newer than what the phone had) is no first reading. The person's
+Mute, Mute all and Remind less of no data stay until their time or the first reading: a scan is no sign that readings are back. No
+other alert changes: a level alert that is up goes on until no data takes its place, and one that no data had taken the place of by
+the scan doesn't come back. A scan that pairs nothing changes nothing. The scan's word comes before the sensor's own, for one that
+runs already would ring for the silence before it. A Mac and a PC read no sensor, so nothing of this happens there.
+
 **A source that must be asked** (#353; the owner, 2026-12-23). A Mac reads no sensor itself: it asks a service, a phone or
 another Sukrara. An iPhone does the same with an account (LibreLinkUp, Dexcom Share), a site (Nightscout) or another Sukrara; only
 the sensor it reads itself wakes it. Two rules of their own follow, not in the scenarios, whose sensor answers for itself
@@ -351,9 +360,14 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     nobody has stopped it. The person
     turned the glucose notification's channel off: Android drops every post on it, so the alerts are notifications of
     their own then, as with *Separate alert notifications* (below), what is up moved there at once, silently. With the monitoring service dead the alert's ring posts the same id itself (the service adopts it on its
-    start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's companion
-    app is installed): Wear OS never bridges an ongoing notification, so then every alert is also a notification of its
-    own (as before #36: one slot per group, these rules), and the glucose notification shows no alert. The plain alert
+    start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's
+    app is installed: Wear OS, Samsung, Pebble, Gadgetbridge): none of them sends an ongoing notification to the watch, so then every alert is
+    also a notification of its own (as before #36: one slot per group, these rules), and the glucose notification shows no alert.
+    **A watch whose app reads the notifications itself** (Pebble's, Gravel, microPebble, Gadgetbridge with *notification access*, none of
+    Android's own bridges installed: `WatchReaders`; #417, docs/36 §15) buzzes once for each ring: such an app takes a changed
+    text for news and one that says the same for none, so a post without sound is for the phone only (`FLAG_LOCAL_ONLY`), and one that
+    rings is a new notification, the last one removed first. It gets its own buttons, each a length of *Mute* or *Remind less*, and
+    never the muted note. No other phone's posts change. The plain alert
     and the *Monitoring problems* notice (§6) stay notifications of their own, the safety net. Android's Live Update
     guidance lists "alerts" as an inappropriate use; it is guidance, not enforced (docs/36 §8.4), and a monitoring Live
     Update whose state turns urgent is not a promotion to grab attention. The Mac has no ongoing notification (the
@@ -934,7 +948,9 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   on every reading, without it the readings have none; #204), `readings every <n>` (default 1 min), `sensor off|on`,
   `sensor ended` (the sensor reaches its end now; readings stop), `sensor started` (a new sensor starts now, 60 min
   warm-up; readings stay off until `sensor on`), `sensor warming` (the source says now that a sensor warms up, not until when,
-  §1 "A warm-up without its end"; readings stay off until `sensor on`), `source started` (the reading source starts now: no data counts from
+  §1 "A warm-up without its end"; readings stay off until `sensor on`), `sensor scanned` (the wearer scans the sensor again, or another
+  one, with the phone that reads it, and it pairs: the same source, started anew, §1; whether readings come is `sensor on|off`'s. A
+  driver of an app that reads no sensor may leave these timelines out), `source started` (the reading source starts now: no data counts from
   it, §1), `clock back <length>` / `clock forward <length>` (the wearer's clock is changed: from then on it gets the
   scenario's time minus / plus the length and stamps readings and treatments with it, and it is ticked at once, as the
   system's clock-change notice

@@ -264,10 +264,25 @@ class Logic(unittest.TestCase):
         jdk = {"url": pathlib.Path(there).as_uri(), "sha256": wr.sha256(there)}
         wr.fetch_jdk(out, jdk)
         self.assertEqual(wr.read("", out), "a JDK")
-        wr.write(there, "another")
-        with self.assertRaisesRegex(wr.Refused, "another checksum"):
-            wr.fetch_jdk(out, jdk)
+        waited = []
+        wr.write(there, "<html>try later</html>")
+        with self.assertRaisesRegex(wr.Refused, "another checksum(.|\n)*no zip, an error page(.|\n)*22 bytes(.|\n)*<html>try later"):
+            wr.fetch_jdk(out, jdk, waited.append)
+        self.assertEqual(waited, list(wr.JDK_AGAIN))
         self.assertFalse(os.path.exists(out))
+        with zipfile.ZipFile(there, "w") as z:
+            z.writestr("bin/java.exe", "somebody else's")
+        with self.assertRaisesRegex(wr.Refused, "A WHOLE ZIP, BUT ANOTHER ONE"):
+            wr.fetch_jdk(out, jdk, waited.append)
+        self.assertFalse(os.path.exists(out))
+        os.remove(there)
+        with self.assertRaisesRegex(wr.Refused, "no file: "):
+            wr.fetch_jdk(out, jdk, waited.append)
+        # it comes right at the third try
+        waited.clear()
+        wr.write(there, "<html>try later</html>")
+        wr.fetch_jdk(out, jdk, lambda s: (waited.append(s), len(waited) == 2 and wr.write(there, "a JDK")))
+        self.assertEqual((wr.read("", out), waited), ("a JDK", list(wr.JDK_AGAIN[:2])))
         self.assertTrue(wr.JDK["url"].startswith("https://") and re.fullmatch("[0-9a-f]{64}", wr.JDK["sha256"]))
 
     def test_a_name_that_only_sounds_made_up_is_the_logics_own(self):

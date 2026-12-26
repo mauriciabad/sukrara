@@ -45,6 +45,22 @@
         }
     }
 
+    /// `-page` with a name of a package's: its row of Settings, or one of its pictures.
+    struct PlacePicture: View {
+        let name: String
+        @Environment(AppModel.self) private var model
+
+        static var atLaunch: String? { DebugPage.atLaunch == nil ? UserDefaults.standard.string(forKey: "page") : nil }
+
+        var body: some View {
+            if let picture = AllPlaces.picture(name, model) {
+                picture
+            } else {
+                NavigationStack { PlacePageView(page: PlacePage(id: name)) }
+            }
+        }
+    }
+
     struct DebugPageView: View {
         let page: DebugPage
         @Environment(AppModel.self) private var model

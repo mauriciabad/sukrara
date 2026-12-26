@@ -7,7 +7,7 @@
 # apps/android/app/build/dist/Sukrara-<version>.apk
 # with its R8 mapping gzipped next to it, Sukrara-<version>-android-mapping.txt.gz, a release asset (crash traces from a
 # phone are unreadable without it; it isn't secret, the source is public; About lists only the Mac files as downloads),
-# and a copy in ~/.android/sukrara-mappings/<version>-mapping.txt.
+# and a copy in ~/.android/sukrara-mappings/<version>-mapping.txt.gz (gzipped: 175 MB each as text).
 # A release build (SUKRARA_RELEASE_BUILD=1, tools/release/build-info.sh): built only from the release commit, About says
 # "<version> · GitHub version"; verify-apk.sh --release checks it.
 # Refuses unless tools/check/strict exists. Prints the APK path on the last line.
@@ -37,10 +37,10 @@ unset SUKRARA_KEYSTORE_PASSWORD
 dist="$root/apps/android/app/build/dist"
 mkdir -p "$dist" "$HOME/.android/sukrara-mappings"
 cp "$apk" "$dist/Sukrara-$version.apk"
-cp "$mapping" "$HOME/.android/sukrara-mappings/$version-mapping.txt"
 # -n: no file name or time inside, so the same mapping gives the same .gz
 gzip -9 -n -c "$mapping" > "$dist/Sukrara-$version-android-mapping.txt.gz"
-echo "mapping: $dist/Sukrara-$version-android-mapping.txt.gz (release asset), copy in $HOME/.android/sukrara-mappings/$version-mapping.txt"
+cp "$dist/Sukrara-$version-android-mapping.txt.gz" "$HOME/.android/sukrara-mappings/$version-mapping.txt.gz"
+echo "mapping: $dist/Sukrara-$version-android-mapping.txt.gz (release asset), copy in $HOME/.android/sukrara-mappings/$version-mapping.txt.gz"
 # #81: a pre-release library in a release is recorded in its notes, with why (tools/check/allow.json prerelease_ok)
 python3 -I -c '
 import json, sys
