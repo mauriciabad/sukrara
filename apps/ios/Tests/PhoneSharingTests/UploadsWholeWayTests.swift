@@ -154,7 +154,7 @@ struct UploadsWholeWayTests {
         let carbs = p.world.entry(.carbs, 30, minutesAgo: 10)
         _ = await p.world.logic.log([carbs])
         try await until("the carbs") {
-            (try? await site.state(NightscoutState.self))?.log.contains { $0.identifier == carbs.id }
+            (try? await site.state(NightscoutState.self))?.log.contains { $0.identifier == carbs.id } == true
         }
 
         // what waits while another source is chosen, and iOS starts the app anew
@@ -196,7 +196,7 @@ struct UploadsWholeWayTests {
             try await tidepool.state(TidepoolState.self).data
                 .filter { $0.type == "cbg" && $0.record.hasPrefix("Sukrara-" + who) }.count
         }
-        try await until("the readings", got: { "\(p.log.lines)" }) { try await glucose("wearer") >= 6 }
+        try await until("the readings", got: { "\(p.log.lines)" }) { (try? await glucose("wearer")) ?? 0 >= 6 }
         let own = try await glucose("wearer")
 
         await p.world.tell([.source(.init(person: .theirs, kind: .sukrara)), .history("ana")])
@@ -207,7 +207,7 @@ struct UploadsWholeWayTests {
         var sends = p.account.sends
         sends.followed = true
         #expect(await p.tidepool.set(sends: sends).isDone)
-        try await until("theirs", got: { "\(p.log.lines)" }) { try await glucose("following") >= 4 }
+        try await until("theirs", got: { "\(p.log.lines)" }) { (try? await glucose("following")) ?? 0 >= 4 }
         #expect(try await glucose("wearer") == own)
         #expect(try await tidepool.state(TidepoolState.self).times.values.allSatisfy { $0 == 1 })
         #expect(!p.files.contains("correct-horse-7") && !p.files.contains("example.org"))
