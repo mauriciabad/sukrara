@@ -56,7 +56,7 @@ import Testing
             where parameter["name"] as? String != "request" {
                 titles.append(try #require(parameter["title"] as? [String: String]))
                 if let most = parameter["max"] as? Double {
-                    #expect(source.contains(", \(most.formatted(.number.grouping(.never)))))"), "\(parameter)")
+                    #expect(source.contains(", \(most.formatted(.number.grouping(.never))))"), "\(parameter)")
                 }
             }
             for title in titles {

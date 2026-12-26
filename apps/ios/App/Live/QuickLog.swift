@@ -142,7 +142,7 @@ final class QuickLog {
         if said.corrects { return .unclear(Unclear(why: .correction)) }
         // an odd amount is asked about like every other, and named in the question
         if let unclear = said.unclear, unclear.why != .odd { return .unclear(unclear) }
-        let now = now
+        let now = self.now
         var doses: [Dose] = []
         for one in said.treatments {
             guard let at = TreatmentForm.When(one.time ?? .now).resolve(now: now) else {
