@@ -115,7 +115,10 @@ def inventory(read):
     inv["docs"] = {h.strip(): None for h in re.findall(r"(?m)^## (.+)$", read(CATALOG) or "")}
     inv["tiles"] = {t: None for t in re.findall(r'<FeatureTile\b[^>]*?\stitle="([^"]+)"', read(TILES) or "")}
     known = [p["id"] for p in json.loads(read(REGISTRY))["platforms"]]
-    inv["settings"] = {s["id"]: {p for p in known if s.get(p)} for s in json.loads(read(SETTINGS) or "{}").get("settings", [])}
+    settings = json.loads(read(SETTINGS) or "{}").get("settings", [])
+    inv["settings"] = {s["id"]: {p for p in known if s.get(p)} for s in settings}
+    # why a platform has none of it ("iphoneNo")
+    inv["no"] = {s["id"]: {p: s[p + "No"] for p in known if s.get(p + "No")} for s in settings}
     surfaces = collections.defaultdict(set)
     for platform, part in json.loads(read(SURFACES) or "{}").items():
         for s in part.get("surfaces", []) if isinstance(part, dict) else []:
@@ -337,15 +340,22 @@ def gaps(reg, pid):
 
 
 def missing_settings(reg, pid, inv):
-    """The settings of the other apps that aren't on a platform, by feature, with what the registry says of it there."""
-    lines, by = [], collections.OrderedDict()
+    """The settings of the other apps that aren't on a platform, by feature, with what the registry says of it there; then,
+    by its reason, what it can't have or doesn't need."""
+    lines, by, no = [], collections.OrderedDict(), collections.OrderedDict()
     fam = platform_family(reg, pid)
     for entry, on in inv["settings"].items():
+        if inv["no"][entry].get(pid):
+            no.setdefault(inv["no"][entry][pid], []).append(entry)
+            continue
         for f in claimants(reg, "settings", entry) if pid not in on else ():
             if family(f, reg["platforms"]) == fam:
                 by.setdefault(f["id"], (f, []))[1].append(entry)
     for f, entries in by.values():
         lines.append("%s: %s\n    %s" % (f["id"], f.get(pid, "not there yet"), ", ".join(entries)))
+    if no:
+        lines.append("\nWhat it can't have or doesn't need:")
+        lines += ["%s\n    %s" % (why, ", ".join(entries)) for why, entries in no.items()]
     return "\n".join(lines)
 
 

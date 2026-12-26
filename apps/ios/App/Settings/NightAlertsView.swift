@@ -175,10 +175,11 @@ struct NightLines: View {
     let rules: AlertSettings
     let unit: GlucoseUnit
     let alarmsAllowed: Bool
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let rule = rules.night.applies ? rules.night[kind] : rules[kind]
-        let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed)
+        let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed, by: model.ringPreset)
         VStack(alignment: .leading, spacing: 2) {
             // beside the name alone: beside both lines it fits in some rows and not in others
             LabeledContent {
@@ -194,13 +195,6 @@ struct NightLines: View {
             }
         }
     }
-}
-
-extension AlertKind {
-    /// As Settings › Alerts lists them: the levels from the top down, the trend, the readings.
-    static let asListed: [AlertKind] = [
-        .extremelyHigh, .veryHigh, .high, .low, .veryLow, .risingFast, .fallingFast, .noData,
-    ]
 }
 
 extension Binding<Int> {

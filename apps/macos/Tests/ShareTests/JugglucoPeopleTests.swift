@@ -277,6 +277,84 @@ import Testing
         await last.set(nil)
     }
 
+    /// Theirs named its sensors; one that names none is somebody else's until they say so, and nobody is asked about it by itself.
+    @Test(arguments: [false, true]) func onlyAPhoneThatNamesItsSensorsIsTakenForTheirs(_ typed: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = open()
+        await source.set(LanConfig(address: typed ? Self.ana : ""))
+        #expect(await reads(source, at: Self.ana) != nil)
+        let host = typed ? Self.ana : Self.leo
+        phones[Self.ana] = nil
+        phones[host] = Self.leosPhone
+        phones[host]?.names = false
+        clock.advance(by: 600)
+        await source.retry()
+        let s = try #require(await wait(source) { $0.state == .another(host) })
+        #expect(!s.asks && s.readings.allSatisfy { $0.mgdl < 120 })
+        #expect(await only(110...116, first))
+        // they say that it is theirs: that holds until this is another network, or the next start
+        await source.answer(.samePerson, host: host)
+        #expect(await reads(source, at: host)?.person == LanPeople.first)
+        await source.set(nil)
+        let next = open()
+        await next.set(LanConfig(address: typed ? host : ""))
+        #expect(await wait(next) { $0.state == .another(host) } != nil)
+        await next.answer(.someoneElse, host: host)
+        #expect(await reads(next, at: host)?.person != LanPeople.first)
+        await next.set(nil)
+    }
+
+    /// The same by the other door: its history is empty, and stays so once it has sent a reading.
+    @Test func onePhoneThatListsNothingIsNotTakenForTheirs() async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = open()
+        await source.set(LanConfig())
+        #expect(await reads(source, at: Self.ana) != nil)
+        await source.set(nil)
+        let now = Int(clock.now.timeIntervalSince1970)
+        let empty = FakeLanHTTP(
+            answer: { url, _ in
+                guard url.host() == Self.ana else { return nil }
+                if url.path().hasSuffix("status.json") { return (200, Data(#"{"name": "Juggluco"}"#.utf8)) }
+                return url.path().hasSuffix(".json") ? (200, Data("[]".utf8)) : (404, Data())
+            },
+            live: {
+                guard $0.host() == Self.ana else { return nil }
+                return (200, ["event: glucose", "data: {\"timestamp\": \(now), \"glucoseMgDl\": 250}", ""])
+            })
+        let next = open(empty)
+        await next.set(LanConfig())
+        #expect(await wait(next) { $0.state == .another(Self.ana) } != nil)
+        #expect(await only(110...116, first))
+        await next.set(nil)
+    }
+
+    /// Whoever chooses the source says whose it is: the one that answered then is read, in a history of its own.
+    @Test func theOneThatWasChosenOpensItsOwnHistory() async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = open()
+        await source.set(LanConfig())
+        #expect(await reads(source, at: Self.ana) != nil)
+        #expect(await source.sensors == ["ANA1"])
+        // the same one: its history goes on
+        await source.reads(another: ["ANA1"])
+        #expect(await reads(source, at: Self.ana)?.person == LanPeople.first)
+        phones[Self.leo] = Self.leosPhone
+        await source.reads(another: ["LEO0", "LEO1"])
+        let leo = try #require(await reads(source, at: Self.leo))
+        #expect(leo.person != LanPeople.first && leo.readings.allSatisfy { $0.mgdl >= 200 })
+        #expect(await only(110...116, first))
+        await source.reads(another: ["ANA1"])
+        #expect(await reads(source, at: Self.ana)?.person == LanPeople.first)
+        // one that wasn't seen: nobody who was read before is taken for them
+        await source.reads(another: [])
+        let asked = await wait(source) { if case .another = $0.state { true } else { false } }
+        #expect(asked != nil && asked?.person != LanPeople.first)
+        await source.set(nil)
+        #expect(await only(110...116, first))
+        #expect(await only(200...206, KeptHistory.id(.lanJuggluco, leo.person)))
+    }
+
     /// The update to this version: the history is there and no sensor's name is. The phone it came from is known by its
     /// readings, any other is asked about.
     @Test(arguments: [true, false]) func aHistoryWithoutNamesIsKnownByItsReadings(_ same: Bool) async throws {
@@ -300,6 +378,29 @@ import Testing
         }
         await next.set(nil)
         #expect(await only(110...116, first))
+    }
+
+    /// What is deleted is said, also after a restart and while Juggluco is off: whoever has the entry hears it only from there. One that
+    /// this log never had can go too: on an iPhone a pen's dose is in another log until somebody changes it.
+    @Test func whatIsDeletedIsToldAsDeleted() async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var source = open()
+        await source.set(LanConfig())
+        #expect(await reads(source, at: Self.ana) != nil)
+        let t: Int64 = 1_800_000_000
+        var typed = Treatment(id: "typed", k: .rapid, a: 8, t: t, u: t * 1000, o: .here)
+        var pens = Treatment(id: "pen", k: .rapid, a: 6, t: t, u: t * 1000, o: .here, pen: "P")
+        #expect(await source.write(typed))
+        #expect(await wait(source) { $0.treatments.map(\.id) == ["typed"] && $0.deleted.isEmpty } != nil)
+        (typed.del, typed.u, pens.del, pens.u) = (true, typed.u + 1, true, pens.u + 1)
+        #expect(await source.write(typed))
+        #expect(await source.write(pens))
+        let gone = [pens, typed]
+        #expect(await wait(source) { $0.treatments.isEmpty && $0.deleted == gone } != nil)
+        await source.set(nil)
+        #expect(await wait(source) { $0.state == .off && $0.deleted == gone } != nil)
+        source = open()
+        #expect(await wait(source) { $0.deleted == gone } != nil)
     }
 
     @Test func theSensorsNamesAreReadFromTheEntries() {

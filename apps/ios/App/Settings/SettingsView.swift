@@ -6,64 +6,117 @@ import SwiftUI
 /// Settings' first page, pushed from home: iOS's grouped list with its search at the bottom.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var search = ""
+    @State private var search: String
+    @State private var isSearching: Bool
+
+    init(search: String = "", isSearching: Bool = false) {
+        (_search, _isSearching) = (State(initialValue: search), State(initialValue: isSearching))
+    }
 
     var body: some View {
-        let groups = SettingsRow.groups(SettingsFacts(model))
-        let found = { (rows: [SettingsRow]) in rows.filter { $0.matches(search) } }
+        let groups = SettingsRow.groups(SettingsFacts(model), AllPlaces.settings(model))
+        let found = { (rows: [SettingsRow]) in rows.flatMap { $0.found(search) } }
         let here = search.isEmpty ? [] : found(groups.here.flatMap(\.self))
         let later = search.isEmpty ? [] : found(groups.later)
         List {
             if search.isEmpty {
                 EarlyVersionSection(readsSensor: model.source.readsSensor)
                 ForEach(groups.here, id: \.first?.id) { rows in
-                    Section { SettingsRows(rows: rows, areHere: true) }
+                    Section { SettingsRows(found: rows.map { .init(row: $0) }, areHere: true) }
                 }
-                Section("Not in This Version Yet") { SettingsRows(rows: groups.later, areHere: false) }
+                if !groups.later.isEmpty {
+                    Section("Not in This Version Yet") {
+                        SettingsRows(found: groups.later.map { .init(row: $0) }, areHere: false)
+                    }
+                }
                 #if DEBUG
                     DebugSection()
                 #endif
             } else {
-                SettingsRows(rows: here, areHere: true)
-                SettingsRows(rows: later, areHere: false)
+                SettingsRows(found: here, areHere: true)
+                SettingsRows(found: later, areHere: false)
             }
         }
         .listSectionSpacing(20)
         .overlay { if !search.isEmpty, here.isEmpty, later.isEmpty { ContentUnavailableView.search(text: search) } }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $search)
+        .searchable(text: $search, isPresented: $isSearching)
+        .searchSuggestions { if search.isEmpty { RecentSearches(search: $search) } }
+        // a search counts once it led somewhere: to a page, or to what it shows
+        .onSubmit(of: .search) { remember(here + later) }
+        .onDisappear { remember(here + later) }
         .navigationDestination(for: SettingsPage.self) { SettingsDestination(page: $0) }
     }
 }
 
+extension SettingsView {
+    private func remember(_ found: [SettingsRow.Found]) {
+        if !found.isEmpty { model.doors.settings.searched(search) }
+    }
+}
+
+/// What was looked for before, while nothing is typed yet.
+private struct RecentSearches: View {
+    @Binding var search: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let door = model.doors.settings
+        if !door.kept.searches.isEmpty {
+            Section {
+                ForEach(door.kept.searches, id: \.self) { one in
+                    Button {
+                        search = one
+                    } label: {
+                        Label {
+                            Text(verbatim: one)
+                        } icon: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+                Button(.settings("Clear"), role: .destructive) { withAnimation { door.forgetSearches() } }
+                    .accessibilityLabel(Text(.settings("Clear Recent Searches")))
+            } header: {
+                Text(.settings("Recent Searches"))
+            }
+        }
+    }
+}
+
 private struct SettingsRows: View {
-    let rows: [SettingsRow]
+    let found: [SettingsRow.Found]
     let areHere: Bool
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ForEach(rows) { row in
-            if row.page == .report, let why = Greyed.noReadings(model) {
-                SettingsRowLabel(row: row).opacity(0.45).greyed(why)
-            } else if areHere {
-                NavigationLink(value: row.page) { SettingsRowLabel(row: row) }
+        ForEach(found) { one in
+            let label = SettingsRowLabel(found: one)
+            if !areHere {
+                label.opacity(0.45).greyed(.notYet)
+            } else if let why = one.row.page == .report ? Greyed.noReadings(model) : one.row.why {
+                label.opacity(0.45).greyed(why)
+            } else if let page = one.row.page {
+                NavigationLink(value: page) { label }
             } else {
-                SettingsRowLabel(row: row).opacity(0.45).greyed(.notYet)
+                NavigationLink(value: PlacePage(id: one.row.id)) { label }
             }
         }
     }
 }
 
 private struct SettingsRowLabel: View {
-    let row: SettingsRow
+    let found: SettingsRow.Found
 
     var body: some View {
-        HStack(spacing: 16) {
+        let row = found.row
+        Beside(spacing: 16) {
             IconTile(mark: row.mark, colour: row.colour)
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.title)
-                Text(row.line).font(.subheadline).foregroundStyle(.secondary)
+                Text(found.inside ?? row.title)
+                Text(found.inside == nil ? row.line : row.title).font(.subheadline).foregroundStyle(.secondary)
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
@@ -87,11 +140,13 @@ private struct SettingsDestination: View {
         case .widgets: WidgetsView()
         case .sensor: SensorView()
         case .sharing: SharingView()
+        case .apps: AppsView()
         case .about: AboutView()
         case .files: FilesView()
         case .report: ReportPage()
+        case .guides: GuidePage()
         // greyed in the list
-        case .profile, .pens, .pump, .set, .apps, .backup, .advanced, .guides, .help: EmptyView()
+        case .profile, .pens, .pump, .set, .backup, .advanced, .help: EmptyView()
         }
     }
 }

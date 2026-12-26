@@ -35,6 +35,8 @@ public enum CardSurface: String, CaseIterable, Sendable {
     /// The iPhone's Dynamic Island, opened: the combined widget's card in three boxes, the value and the slots beside the camera
     /// and the graph under them.
     case island = "island"
+    /// The iPhone's Live Activity where it is small, CarPlay and the Apple Watch: the value and the graph side by side.
+    case activitySmall = "activity-small"
     /// The Apple Watch app's first page: the whole card, on black, with one metric.
     case watchApp = "watch-app"
     /// The watch app's graph page, where the crown goes back in time: what was read stands alone over the graph.
@@ -78,22 +80,27 @@ final class CardLayout {
 /// Where the sensor's time left goes on a card (`GlucoseCard.sensorSpot`; SensorSpot in GlucoseCard.kt).
 enum SensorSpot: String { case graph, none }
 
-/// One placement's own choices over the app's graph settings (a widget's "Edit Widget" options); nil = follow the app.
-public struct PlaceOverrides: Equatable, Sendable {
+/// One placement's own choices over the app's graph settings (a widget's "Edit Widget" options, the iPhone's Live
+/// Activity); nil = follow the app.
+public struct PlaceOverrides: Codable, Equatable, Hashable, Sendable {
     public var hours: Int?
     /// Its own *Metrics shown*: at most this many beside the glucose, temporary ones included (0 = none).
     public var slots: Int?
     public var ringRange: TirRange?
     public var side: Bool?
     public var sensor: Bool?
+    /// The other times left beside the graph: the infusion set's, the reservoir's and the pump battery's.
+    public var set: Bool?, reservoir: Bool?, battery: Bool?
     public init(
-        hours: Int? = nil, slots: Int? = nil, ringRange: TirRange? = nil, side: Bool? = nil, sensor: Bool? = nil
+        hours: Int? = nil, slots: Int? = nil, ringRange: TirRange? = nil, side: Bool? = nil, sensor: Bool? = nil,
+        set: Bool? = nil, reservoir: Bool? = nil, battery: Bool? = nil
     ) {
         self.hours = hours
         self.slots = slots
         self.ringRange = ringRange
         self.side = side
         self.sensor = sensor
+        (self.set, self.reservoir, self.battery) = (set, reservoir, battery)
     }
 }
 
@@ -109,9 +116,12 @@ extension CardSurface {
         _ cfg: GraphConfig, _ overrides: PlaceOverrides = PlaceOverrides(), sensor: SensorInfo?,
         pause: CardPause? = nil, pump: PumpCard? = nil, words: CardWords = .en
     ) -> CardStyle {
-        var g = cfg.graphStyle(hours: overrides.hours)
-        g.side = overrides.side ?? cfg.side
         var rc = cfg
+        rc.setTime = overrides.set ?? cfg.setTime
+        rc.reservoir = overrides.reservoir ?? cfg.reservoir
+        rc.battery = overrides.battery ?? cfg.battery
+        var g = rc.graphStyle(hours: overrides.hours)
+        g.side = overrides.side ?? cfg.side
         rc.ringRange = overrides.ringRange ?? cfg.ringRange
         rc.sensorTime = overrides.sensor ?? cfg.sensorTime
         var st: CardStyle
@@ -121,7 +131,7 @@ extension CardSurface {
         case .widgetValue: st = rc.cardStyle(graph: nil)
         case .widgetGraph:
             st = CardStyle(graph: g, rings: [], value: false, sensorTime: rc.sensorTime, bands: cfg.bands)
-        case .widgetCombined, .island: st = rc.cardStyle(graph: g)
+        case .widgetCombined, .island, .activitySmall: st = rc.cardStyle(graph: g)
         case .watchApp, .watchLook:
             st = rc.cardStyle(graph: g)
             st.maxSlots = min(st.maxSlots, self == .watchApp ? 1 : 0)

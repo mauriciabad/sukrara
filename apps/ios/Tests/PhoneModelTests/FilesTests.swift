@@ -110,6 +110,17 @@ struct FilesTests {
         case future
         case broken
         case endless
+        /// All of it from an account and from a pump's report, to this minute, as no reader hands it over.
+        case tidepool
+        case careLink
+    }
+
+    private func read(_ what: Import, _ desk: FileDesk) async throws -> ImportShelf.Waiting {
+        switch what {
+        case .tidepool: try await desk.read(.madeUp(.tidepool, now: now, mgdl: 390)) { _ in }
+        case .careLink: try await desk.read(.madeUp(.careLink, now: now)) { _ in }
+        default: try await desk.read(try file(what), progress: { _ in })
+        }
     }
 
     private func file(_ what: Import) throws -> URL {
@@ -133,6 +144,7 @@ struct FilesTests {
         case .endless:
             let line = Self.row(now, 40, 0, "44")
             return try written(Self.head + [String](repeating: line, count: 4_000))
+        case .tidepool, .careLink: throw ImportRefusal.unreadable
         }
     }
 
@@ -185,7 +197,7 @@ struct FilesTests {
                 if minute == 20 || minute == 60 {
                     for what in files {
                         // whatever the file says of itself, a refusal too
-                        guard let found = try? await desk.read(try test.file(what), progress: { _ in }) else {
+                        guard let found = try? await test.read(what, desk) else {
                             continue
                         }
                         if minute == 20 { #expect(!found.about.isEmpty, "\(what)") }
@@ -212,7 +224,7 @@ struct FilesTests {
         let without = try await Self.play(course)
         // two at a time, the smaller first: the other would fill its times. A low and a high never together, they could
         // make up for each other
-        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated]] {
+        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated], [.tidepool], [.careLink]] {
             let with = try await Self.play(course, files)
             let other = zip(without, with).enumerated().first { $0.element.0 != $0.element.1 }
             #expect(without.count == with.count)
@@ -539,6 +551,38 @@ struct FilesTests {
         #expect(world.seen.values.count == 22 && world.seen.log.entries.count == 1)
     }
 
+    /// The same with the days further back that somebody had looked at in the graph: gone with the others, and there again.
+    @Test func theirGraphHasNoneOfItEither() async throws {
+        let mine = SourceFacts(person: .yours, kind: .libreLinkUp)
+        let model = AppModel(
+            logic: world.logic, phone: UnconnectedPhone(), clock: { [clock = world.clock] in clock.now })
+        await world.logic.settled()
+        await world.tell([.source(mine), .history("account")])
+        await world.reading(100)
+        let desk = try #require(model.fileDesk)
+        let day = 1440
+        try await desk.add(try await desk.read(try libreView(from: 60 * day, to: 60 * day - 100)) { _ in }).get()
+        let now = world.clock.now.timeIntervalSince1970
+        func first() async throws -> TimeInterval {
+            // asked of the store beside everything else
+            try await Task.sleep(for: .milliseconds(300))
+            return (now - model.graph.first(now: now)) / 86_400
+        }
+        #expect(try await first() > 59)
+        let reach = GraphReach(first: model.graph.first(now: now), now: now, usual: 3 * 3600, left: 0, width: 300)
+        model.graph.show(now - 59.9 * 86_400, reach)
+        for _ in 0..<200 where model.graph.older.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!model.graph.older.isEmpty)
+
+        await world.tell([
+            .source(SourceFacts(person: .theirs, kind: .libreLinkUp)), .history("account"),
+        ])
+        #expect(try await first() < 1)
+        #expect(model.graph.older.isEmpty)
+        await world.tell([.source(mine), .history("account")])
+        #expect(try await first() > 59)
+    }
+
     /// Nothing of a file goes to a follower, neither readings nor treatments: not when it is added, not when an entry of it
     /// is changed, not when the app starts again. The format can't say that they are from a file (contracts/alerts/SPEC.md).
     @Test func followersGetNothingOfIt() async throws {
@@ -708,7 +752,9 @@ struct FilesTests {
                 as? [String: Any])
         for row in try #require(schema["settings"] as? [[String: Any]]) {
             guard let id = row["id"] as? String, row["iphone"] is [String: Any], row["type"] as? String != "secret",
-                !id.hasPrefix("alerts.")
+                row["type"] as? String != "state", row["android"] is [String: Any],
+                // the alerts' are one setting of the file
+                (row["iphone"] as? [String: Any])?["store"] as? String != "alerts"
             else { continue }
             #expect(SettingsFile.ids.contains(id) != kept.contains(id), "\(id)")
         }
@@ -716,20 +762,31 @@ struct FilesTests {
         // what an iPhone writes is the contract's, read by Android's test too
         let iphone = try #require(contract["iphone"] as? [String: Any])
         let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
-        #expect(mine.count == 16)
+        #expect(mine.count == 72)
         #expect(mine.unused == 0)
         let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
         #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 16)
-        #expect(found.unused == 2)
+        #expect(found.count == 72)
+        #expect(found.stays == ["update.automaticChecks"] && found.unused == 1)
+        #expect(found.settings.pump.sets.map(\.id) == ["minimed-mio-advance"] && !found.settings.pump.reminders.daily)
+        #expect(found.settings.pens.offer == 12 && found.settings.libreViewEvery == 15)
         #expect(found.settings.look.unit == .mmol)
         #expect(found.settings.look.config.bands.low == 75)
         #expect(found.settings.look.config.hours == 6)
         #expect(found.settings.look.config.metricsShown == 2)
         #expect(!found.settings.look.config.side)
+        #expect(
+            found.settings.look.config.trend == .smooth && found.settings.look.config.arrows == .stacked)
+        #expect(found.settings.look.config.lastShown.rapid == 3.5 * 3600)
+        #expect(
+            found.settings.look.place
+                == PlaceOverrides(hours: 3, slots: 1, sensor: false, set: true, battery: false))
+        #expect(
+            found.settings.look.config.pump.shape == .cookie && found.settings.look.config.pump.scale.tipExtra == 0.25)
+        #expect(found.settings.look.config.pump.modeNames == [.less: "Gym"] && !found.settings.look.config.setTime)
         #expect(found.settings.alerts[.low].threshold == 80)
         #expect(!found.settings.alerts[.high].on)
         #expect(

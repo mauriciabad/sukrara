@@ -39,7 +39,8 @@ nonisolated struct SensorEndPlan {
     /// iOS keeps 64 notifications to come for the whole app: the next ones are given with the next look.
     private static let most = 6
 
-    private var calendar: Calendar {
+    private var calendar: Calendar { Self.calendar(zone) }
+    private static func calendar(_ zone: TimeZone) -> Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = zone
         return c
@@ -50,9 +51,33 @@ nonisolated struct SensorEndPlan {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 
-    private func at(_ day: Date, _ minute: Int, days: Int = 0) -> Date? {
+    private func at(_ day: Date, _ minute: Int, days: Int = 0) -> Date? { Self.at(day, minute, days: days, calendar) }
+    private static func at(_ day: Date, _ minute: Int, days: Int, _ calendar: Calendar) -> Date? {
         guard let day = calendar.date(byAdding: .day, value: days, to: day) else { return nil }
         return calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: day)
+    }
+
+    /// When a reminder comes for a sensor that ends at `end`, past or not.
+    static func time(of one: SensorEndSettings.Reminder, end: Date, zone: TimeZone = .current) -> Date? {
+        one.hours.map { end.addingTimeInterval(-Double($0) * 3600) }
+            ?? at(end, one.minute, days: -one.days, calendar(zone))
+    }
+
+    /// What becomes of a reminder for the sensor that is on.
+    enum Fate: Equatable {
+        case comes(Date)
+        /// It would have come before now, or comes after the end: it holds from the next sensor on.
+        case passed
+    }
+
+    /// nil = no end is known.
+    static func fate(
+        of one: SensorEndSettings.Reminder, _ sensor: SensorInfo?, now: Date, zone: TimeZone = .current
+    ) -> Fate? {
+        guard let sensor, sensor.end.isFinite, sensor.endedAt == nil else { return nil }
+        let end = Date(timeIntervalSince1970: sensor.end)
+        guard let at = time(of: one, end: end, zone: zone) else { return nil }
+        return at > now && at < end && at.timeIntervalSince1970 > sensor.start ? .comes(at) : .passed
     }
 
     func isNight(_ t: Date) -> Bool {
@@ -70,7 +95,7 @@ nonisolated struct SensorEndPlan {
     func reminders(after now: Date) -> [Due] {
         guard ended == nil else { return [] }
         var all = settings.reminders.compactMap { one in
-            (one.hours.map { end.addingTimeInterval(-Double($0) * 3600) } ?? at(end, one.minute, days: -one.days)).map {
+            Self.time(of: one, end: end, zone: zone).map {
                 Due(at: $0, note: calendar.isDate($0, inSameDayAs: end) && !isNight(end) ? .spare : .endsOn)
             }
         }
@@ -205,13 +230,13 @@ final class SensorNotices {
             if await system.add(request) == nil { next.given[id] = given } else { next.given[id] = nil }
         }
         let gone = next.given.filter { $0.value.at > now && !wanted.contains($0.key) }.map(\.key)
-        if !gone.isEmpty { system.removeWaiting(gone) }
+        if !gone.isEmpty { system.takeAway(gone) }
         for id in gone { next.given[id] = nil }
         // one at a time on the Lock Screen, and *Sensor ended* no longer than it is true. The last end stays known
         let newestPast = past.max { $0.value.at < $1.value.at }?.key
         let sends = told.map { told in newest.map { $0 > told } ?? false } ?? false
         let old = past.filter { $0.key != newestPast || $0.value.isEnd && sends }.map(\.key)
-        if !old.isEmpty { system.removeDelivered(old) }
+        if !old.isEmpty { system.takeAway(old) }
         for id in old where next.given[id]?.at != told { next.given[id] = nil }
         save(next)
     }
@@ -220,8 +245,7 @@ final class SensorNotices {
     private func leaveAll() async {
         guard book != Book() else { return }
         let ids = Array(book.given.keys)
-        system.removeWaiting(ids)
-        system.removeDelivered(ids)
+        system.takeAway(ids)
         save(Book())
     }
 

@@ -1,0 +1,15 @@
+{
+  "images": [
+    {
+      "filename": "novopen-6-silver.svg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true
+  }
+}

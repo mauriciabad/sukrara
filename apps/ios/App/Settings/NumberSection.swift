@@ -8,10 +8,14 @@ import SwiftUI
 /// with it, and a number that can't be says so in the footer.
 struct NumberSection: View {
     let title: LocalizedStringKey
+    /// Where its words are; nil = with most of the app's.
+    var table: String?
     let spec: NumberSpec
     var unit = GlucoseUnit.mgdl
     /// Between which others it must stay: what isn't can't be picked nor typed.
     var room = LevelRoom()
+    /// What narrows it are the alerts next to it.
+    var isBetweenAlerts = true
     /// "mg/dL", "minutes".
     let unitName: String
     /// The number with its unit, as a choice of the list.
@@ -27,13 +31,18 @@ struct NumberSection: View {
     var body: some View {
         Section {
             if let greyed {
-                LabeledContent(title) { Text(verbatim: shown(level)) }.greyed(greyed)
+                LabeledContent {
+                    Text(verbatim: shown(level))
+                } label: {
+                    name
+                }
+                .greyed(greyed)
             } else {
                 Picker(selection: pick) {
                     ForEach(presets, id: \.self) { preset in
                         Text(verbatim: shown(preset)).tag(Pick.preset(preset))
                     }
-                    Text("Custom").tag(Pick.custom)
+                    if spec.custom || isShowingField { Text("Custom").tag(Pick.custom) }
                 } label: {
                     EmptyView()
                 }
@@ -47,7 +56,7 @@ struct NumberSection: View {
                             .keyboardType(spec.inUnit(unit).decimals == 0 ? .numberPad : .decimalPad)
                             .focused($isTyping)
                             .onSubmit(keep)
-                            .accessibilityLabel(title)
+                            .accessibilityLabel(name)
                             // the number pad has no key of its own to say so; over the pad it would hide the unit
                             .toolbar {
                                 if isTyping {
@@ -61,12 +70,14 @@ struct NumberSection: View {
                 }
             }
         } header: {
-            if greyed == nil { Text(title) }
+            if greyed == nil { name }
         } footer: {
-            if isWrong {
+            if !spec.custom {
+                EmptyView()
+            } else if isWrong {
                 Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
                     .foregroundStyle(.low)
-            } else if entry.isNarrowed {
+            } else if entry.isNarrowed, isBetweenAlerts {
                 Text("In \(unitName), from \(limits.min) to \(limits.max). It can't pass the alerts next to it.")
             } else {
                 Text("In \(unitName), from \(limits.min) to \(limits.max).")
@@ -78,6 +89,8 @@ struct NumberSection: View {
         .onChange(of: level) { if !isTyping { typed = text(level) } }
         .onChange(of: unit) { typed = text(level) }
     }
+
+    private var name: Text { Text(title, tableName: table) }
 
     /// The least and the most, as they can be typed in this unit.
     private var limits: (min: String, max: String) {

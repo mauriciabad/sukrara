@@ -28,51 +28,16 @@ final class LookDraft {
     }
 }
 
-/// A page about the card: the person's own on top, as it is drawn on home, then its settings. The settings are the
-/// wearer's while theirs apply, except the unit.
-private struct CardPage<Rows: View>: View {
-    let title: LocalizedStringKey
-    @ViewBuilder let rows: (Bindable<LookDraft>, Greyed?) -> Rows
-    @Environment(AppModel.self) private var model
-    @State private var draft: LookDraft?
-
-    var body: some View {
-        EveryMinute { now in
-            List {
-                if !model.readings.isEmpty {
-                    Section {
-                        CardView(data: model.card(at: now), look: (draft?.look ?? model.look), actions: []) { _ in nil }
-                            .allowsHitTesting(false)
-                            .listRowInsets(EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8))
-                            .listRowBackground(Color.page)
-                    }
-                }
-                if let draft {
-                    rows(Bindable(draft), .unless(!model.alerts.mirroring, "Comes from their phone"))
-                }
-            }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if draft == nil { draft = LookDraft(model) } }
-        .problemAlert(
-            Binding {
-                draft?.problem
-            } set: {
-                draft?.problem = $0
-            })
-    }
-}
-
 /// Settings › Readings: the unit, and where each range of the card begins.
 struct ReadingsView: View {
     @Environment(AppModel.self) private var model
     @State private var problem: Problem?
 
     var body: some View {
-        CardPage(title: "Readings") { draft, theirs in
+        LookPage(title: Text("Readings")) { draft, theirs in
             Section { UnitRow(problem: $problem) }
                 .problemAlert($problem)
+            Section { TrendArrowRow(look: draft.look.wrappedValue) }
             Section {
                 ForEach(Edge.allCases, id: \.self) { edge in
                     let bands = draft.look.config.bands
@@ -149,8 +114,10 @@ struct ReadingsView: View {
 
 /// Settings › Graph.
 struct GraphView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
-        CardPage(title: "Graph") { draft, theirs in
+        LookPage(title: Text("Graph")) { draft, theirs in
             let config = draft.look.config
             Section {
                 Picker("Time Shown", selection: config.hours) {
@@ -174,39 +141,26 @@ struct GraphView: View {
             }
             Section {
                 Toggle("Time in Range Beside the Graph", isOn: config.side).greyed(theirs)
-                Toggle("Sensor Time Left", isOn: config.sensorTime).greyed(theirs)
+                Toggle(isOn: config.columnCrown) {
+                    Text(verbatim: L10n.t("Crown at \(Percent.text(100))"))
+                    Text(verbatim: L10n.t("Beside the graph, when all its readings are in range"))
+                }
+                .greyed(theirs ?? .bySwitch(config.wrappedValue.side))
+                Toggle("Sensor Time Left", isOn: config.sensorTime)
             }
+            Section {
+                PageRow(
+                    title: String(localized: .look("Pump on the Graph")), line: PumpGraphWords.row(config.wrappedValue),
+                    greyed: model.setNeeds
+                ) {
+                    PumpGraphPage()
+                } picture: {
+                }
+            }
+            GraphMore()
+            Section { NavigationLink(destination: GuidePage()) { Text(verbatim: GuideText.title) } }
         }
     }
 
     private func hours(_ spec: NumberSpec, _ now: Int) -> [Int] { Set(spec.presets.map { Int($0) } + [now]).sorted() }
-}
-
-/// Settings › Metrics: what stands beside the glucose.
-struct MetricsView: View {
-    var body: some View {
-        CardPage(title: "Metrics") { draft, theirs in
-            let config = draft.look.config
-            Section {
-                Picker("Metrics Shown", selection: config.metricsShown) {
-                    ForEach(0...3, id: \.self) { count in  // settings-ok: an enum's four values
-                        if count == 0 { Text("None").tag(0) } else { Text(verbatim: "\(count)").tag(count) }
-                    }
-                }
-                .greyed(theirs)
-                Toggle(isOn: config.lastOn) {
-                    Text("Last Treatment")
-                    Text("Its time and amount, for a while after it")
-                }
-                .greyed(theirs)
-                Toggle(isOn: config.ringMarks) {
-                    Text("Rewards")
-                    Text("A laurel, flowers or a crown for time in range")
-                }
-                .greyed(theirs)
-            } footer: {
-                if let theirs { Text(theirs.reason) } else { Text("As many as fit beside the glucose.") }
-            }
-        }
-    }
 }

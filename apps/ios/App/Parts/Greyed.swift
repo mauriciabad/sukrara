@@ -42,14 +42,48 @@ extension View {
     /// hint and finds the fix right after it.
     func greyed(_ why: Greyed?) -> some View { modifier(GreyedModifier(why: why)) }
 
+    /// For a row whose words iOS doesn't dim with it: plain text, an amount, a `Label`'s own.
+    func greyedWhole(_ why: Greyed?) -> some View { opacity(why == nil ? 1 : 0.45).greyed(why) }
+
     /// A greyed row says what it needs under itself too, not dimmed.
     func greyedRow(_ why: Greyed, says needs: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             opacity(0.45)
-            Text(needs).font(.subheadline).padding(.leading, 46).accessibilityHidden(true)
+            NeedsLine(needs: needs)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .greyed(why)
+    }
+}
+
+/// A section's footer that says first why something above it is greyed: nobody has to tap to know.
+struct GreyedFooter<Rest: View>: View {
+    let why: Greyed?
+    @ViewBuilder let rest: Rest
+
+    init(_ why: Greyed?, @ViewBuilder rest: () -> Rest = { EmptyView() }) {
+        (self.why, self.rest) = (why, rest())
+    }
+
+    var body: some View {
+        if let why {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(why.reason)
+                rest
+            }
+        } else {
+            rest
+        }
+    }
+}
+
+/// Under the row's own words, beside its picture (`PumpLabel`).
+private struct NeedsLine: View {
+    let needs: LocalizedStringResource
+    @ScaledMetric(relativeTo: .body) private var picture: CGFloat = 36
+
+    var body: some View {
+        Text(needs).font(.subheadline).padding(.leading, picture + 14).accessibilityHidden(true)
     }
 }
 

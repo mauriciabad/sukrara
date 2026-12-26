@@ -293,6 +293,28 @@ import Testing
         #expect(await eventually { r.waits.list.withLock { $0 }.last == due })
     }
 
+    /// CareLink gives only its last day: after longer with the Mac off, what was logged in between never came.
+    @Test func whatTheAnswersSpokeForEndsAtAHole() {
+        var log = CareLinkState()
+        log.spoke(for: nil, upload: 87_000)
+        #expect(log.spokenFor == nil)
+        log.spoke(for: 2800...87_000, upload: 87_000)
+        log.spoke(for: 3100...87_300, upload: 87_300)
+        log.spoke(for: nil, upload: 87_600)
+        #expect(log.spokenFor == 2800...87_300)
+        // blank, the phone offline: nothing new, and nothing lost
+        log.spoke(for: nil, upload: 87_300)
+        #expect(log.spokenFor == 2800...87_300)
+        // three days later: the first answer is blank too, and what was before must not pass as known till now
+        log.spoke(for: nil, upload: 346_500)
+        #expect(log.spokenFor == nil)
+        log.spoke(for: 262_200...346_800, upload: 346_800)
+        #expect(log.spokenFor == 262_200...346_800)
+        // a day and two hours: a hole of two hours is one
+        log.spoke(for: 355_800...440_400, upload: 440_400)
+        #expect(log.spokenFor == 355_800...440_400)
+    }
+
     @Test func closingThePageOrAForgedAnswerSavesNothing() async throws {
         let r = rig()
         defer { try? FileManager.default.removeItem(at: r.dir) }

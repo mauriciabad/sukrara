@@ -42,6 +42,7 @@ class HookCodeTest {
             "$graph/ArrowStack.kt",
             "$graph/CardStyle.kt",
             "$graph/CardModel.kt",
+            "$graph/TrendAngle.kt",
             "$graph/SensorBadge.kt",
             "$graph/stats/Bands.kt",
             "../core/data/src/main/kotlin/app/mauri/sukrara/core/data/settings/SurfaceSettings.kt",

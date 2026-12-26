@@ -29,21 +29,27 @@ let package = Package(
             ] + (kotlin ? ["SukraraKotlin"] : []),
             path: "App",
             // the app puts the parts together with what only iOS has
-            exclude: ["Live/Live.swift"],
+            // a folder of a language would make it a package of languages
+            exclude: ["Live/Live.swift", "Mac/FlowLine.swift", "Texts/es.lproj"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
+                "Outside/LookNotice.swift", "Outside/LockedStart.swift",
                 "Outside/SensorNotices.swift",
-                "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
-                "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
+                "Nearby/NearbyFacts.swift", "Nearby/NearbyPeripheral.swift", "Sending",
+                "Outside/SharingNotices.swift", "Outside/PumpNotices.swift", "Sharing/KotlinSharing.swift",
+                "Sharing/SharingPorts.swift",
+                "Outside/ActivityCard.swift", "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift",
+                "Outside/AtMost.swift", "Outside/Seats.swift",
                 "Outside/BackgroundTime.swift",
                 "WatchLink/WatchMessage.swift", "WatchLink/WatchBox.swift", "WatchLink/AgeNote.swift",
                 "WatchLink/WatchPace.swift", "WatchLink/WatchFeed.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
-                "Debug/ExampleDesk.swift",
+                "Debug/ScriptedLibreView.swift", "Debug/ScriptedPump.swift",
+                "Debug/ExampleDesk.swift", "Debug/ScriptedPumps.swift", "Debug/ScriptedNearby.swift",
             ],
             // what `canImport` said is compiled in: another flag has it asked again
-            swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN")] : [])),
+            swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN"), .define("PENS_YES")] : [])),
         .testTarget(
             name: "PhoneModelTests",
             dependencies: [

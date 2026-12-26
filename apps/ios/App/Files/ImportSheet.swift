@@ -9,6 +9,7 @@ import SwiftUI
 /// stays. On the app's page and on every sheet of the app; the uppermost shows it.
 struct TakesFiles: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     @State private var place = UUID()
     @State private var shown: ImportRun?
 
@@ -40,7 +41,8 @@ struct TakesFiles: ViewModifier {
                     })
             ) { run in
                 NavigationStack { ImportPage(run: run).navigationBarTitleDisplayMode(.inline) }
-                    .presentationDetents([.medium, .large])
+                    // the largest text: half a sheet would hold one alert of three
+                    .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
                     // not the glass of a half sheet: the page under it would show between these words
                     .presentationBackground(Color(uiColor: .systemGroupedBackground))
                     .id(run.id)
@@ -61,39 +63,86 @@ extension View {
     func takesFiles() -> some View { modifier(TakesFiles()) }
 }
 
-/// A file that waits because an alert rings: on home under the alerts, and where files are imported.
+/// A file that waits because an alert rings, or something was tapped outside the app: wherever the app may be then, and
+/// where files are imported.
 struct WaitingFile: View {
+    /// On a white page the group is grey, as home's others; else a list's own.
+    var isOnWhite = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let desk = model.fileDesk, let run = desk.incoming, desk.isAside {
+        if let desk = model.fileDesk, let run = desk.waiting {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "doc").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("A file is waiting").font(.headline).accessibilityAddTraits(.isHeader)
-                            Text(verbatim: run.name).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    ButtonPair {
-                        Button {
-                            desk.close()
-                        } label: {
-                            WideLabel("Don't Import")
-                        }.blockButton()
-                        Button {
-                            desk.show()
-                        } label: {
-                            WideLabel("Show")
-                        }.blockButton()
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
-                .listRowBackground(Color.group)
+                WaitingFileBlock(run: run, desk: desk)
+                    .listRowInsets(WaitingFileBlock.insets)
+                    .listRowBackground(isOnWhite ? Color.group : nil)
             }
         }
     }
+}
+
+private struct WaitingFileBlock: View {
+    let run: ImportRun
+    let desk: FileDesk
+
+    static let insets = EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "doc").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("A file is waiting").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: run.name).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            ButtonPair {
+                Button {
+                    desk.close()
+                } label: {
+                    WideLabel("Don't Import")
+                }.blockButton()
+                Button {
+                    desk.show()
+                } label: {
+                    WideLabel("Show")
+                }.blockButton()
+            }
+        }
+    }
+}
+
+/// The same on a page that is no list, which scrolls here: under it, or with the largest text after it, for there it would
+/// lie over half of the page.
+private struct WaitingFileBelow: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            VStack(spacing: 32) {
+                content
+                if size.isAccessibilitySize { block }
+            }
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .safeAreaInset(edge: .bottom) { if !size.isAccessibilitySize { block } }
+    }
+
+    @ViewBuilder private var block: some View {
+        if let desk = model.fileDesk, let run = desk.waiting {
+            WaitingFileBlock(run: run, desk: desk)
+                .padding(WaitingFileBlock.insets)
+                .background(Color.group, in: .rect(cornerRadius: 26))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
+    }
+}
+
+extension View {
+    /// Makes the page scroll, and shows below what waits (`WaitingFile`).
+    func scrollsOverWaitingFile() -> some View { modifier(WaitingFileBelow()) }
 }
 
 /// What an import adds, or added.
@@ -104,6 +153,13 @@ struct ImportAmounts: View {
         if let days = FileWords.days(one) { LabeledContent("Days", value: days) }
         LabeledContent("New Readings", value: FileWords.count(one.readings))
         LabeledContent("New Treatments", value: FileWords.count(one.entries))
+        if one.hasPump == true {
+            LabeledContent {
+                Text(.history("Included"))
+            } label: {
+                Text(.history("The Pump's Own History"))
+            }
+        }
     }
 }
 
@@ -112,13 +168,20 @@ struct ImportLeftOut: View {
     let one: KeptImport
 
     var body: some View {
-        if one.alreadyHere + one.skipped + one.tooNew > 0 {
+        if one.alreadyHere + one.skipped + one.tooNew + (one.noClock ?? 0) > 0 {
             Section("Left Out") {
                 if one.alreadyHere > 0 { LabeledContent("Here Already", value: FileWords.count(one.alreadyHere)) }
                 if one.tooNew > 0 {
                     LabeledContent("From the Last 15 Minutes or Later", value: FileWords.count(one.tooNew))
                 }
                 if one.skipped > 0 { LabeledContent("Fingersticks and Others", value: FileWords.count(one.skipped)) }
+                if let noClock = one.noClock {
+                    LabeledContent {
+                        Text(verbatim: FileWords.count(noClock))
+                    } label: {
+                        Text(.history("From a Pump Whose Clock Isn't Known"))
+                    }
+                }
             }
         }
     }
@@ -144,7 +207,12 @@ private struct ImportPage: View {
                     case .asks(let one) where !one.isEmpty:
                         Button("Add", role: .confirm) { Task { await run.add() } }.tint(.prominent)
                     case .asksSettings(let found) where found.count > 0:
-                        Button("Use", role: .confirm) { Task { await run.takeSettings() } }.tint(.prominent)
+                        Button(role: .confirm) {
+                            Task { await run.takeSettings() }
+                        } label: {
+                            if run.isStandard { Text(.history("Reset")) } else { Text("Use") }
+                        }
+                        .tint(.prominent)
                     case .added, .tookSettings:
                         Button(role: .confirm) { close() }.tint(.prominent).accessibilityLabel("Done")
                     case .asks, .asksSettings, .refused, .reading, .over: EmptyView()
@@ -171,20 +239,35 @@ private struct ImportPage: View {
 
     @ViewBuilder private var content: some View {
         switch run.stage {
-        case .reading(let done):
+        case .reading(let done, let reached):
             VStack(spacing: 20) {
-                ProgressView(value: done) { Text("Reading the file…") }
-                Button("Stop", role: .cancel) { close() }.buttonStyle(.bordered)
+                if run.source == nil {
+                    ProgressView(value: done ?? 0) { Text("Reading the file…") }
+                } else {
+                    ProgressView(value: done) {
+                        Text(.history("Asking \(run.name)…"))
+                    } currentValueLabel: {
+                        if let reached {
+                            Text(.history("Back to \(reached.formatted(date: .abbreviated, time: .omitted))"))
+                        }
+                    }
+                    .progressViewStyle(.linear)
+                }
+                // an account's: what came until then is asked about
+                Button("Stop", role: .cancel) { if run.source == nil { close() } else { run.enough() } }
+                    .buttonStyle(.bordered)
             }
             .padding(32)
             .frame(maxHeight: .infinity)
         case .asks(let one): preview(one)
         case .added(let one): done("Added", FileWords.amounts(one))
         case .asksSettings(let found): settings(found)
-        case .tookSettings(let count): done("Settings in Use", String(localized: "\(count) settings"))
+        case .tookSettings(let filed): took(filed)
         case .refused(let why):
             let words = FileWords.refusal(why)
-            ContentUnavailableView(words.title, systemImage: "doc.badge.ellipsis", description: Text(words.text))
+            ContentUnavailableView(
+                words.title, systemImage: run.source == nil ? "doc.badge.ellipsis" : "exclamationmark.icloud",
+                description: Text(words.text))
         case .over: Color.clear
         }
     }
@@ -192,8 +275,29 @@ private struct ImportPage: View {
     private func preview(_ one: KeptImport) -> some View {
         List {
             if one.isEmpty {
-                Section { Text("Nothing new: everything in it is here already.") }
+                Section {
+                    if one.noClock == nil {
+                        Text("Nothing new: everything in it is here already.")
+                    } else {
+                        Text(
+                            .history(
+                                "Nothing was added: Sukrara can't tell what time the pump's clock showed, and guessing could add everything twice. Import a file that reaches until today."
+                            ))
+                    }
+                }
             } else {
+                if one.isPart == true {
+                    Section {
+                        Label {
+                            Text(
+                                .history(
+                                    "Not everything came. Add this, and import again later for the rest: nothing is added twice."
+                                ))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.caution)
+                        }
+                    }
+                }
                 Section {
                     ImportAmounts(one: one)
                 } footer: {
@@ -209,37 +313,37 @@ private struct ImportPage: View {
 
     private func settings(_ found: SettingsFile.Found) -> some View {
         List {
+            let quieter = model.quieter(with: found.settings)
             // first of all, and not under a list of alerts that a half sheet cuts
-            QuieterRows(what: model.quieter(with: found.settings), unit: found.settings.look.unit)
+            QuieterRows(what: quieter, unit: found.settings.look.unit)
             if model.reachesFollowers(found.settings) {
                 Section {
                     Label {
-                        Text(verbatim: Words.followersToo.title)
-                        Text(verbatim: Words.followersToo.text)
+                        let words = Words.followersToo(areOn: found.settings.alerts.on)
+                        Text(verbatim: words.title)
+                        Text(verbatim: words.text)
                     } icon: {
                         Image(systemName: "person.2")
                     }
                 }
             }
-            Section {
-                LabeledContent("Settings for This iPhone", value: FileWords.count(found.count))
-                if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: FileWords.count(found.unused)) }
-            } footer: {
-                if found.count == 0 { Text("Nothing in this file is for this iPhone.") }
-            }
+            if found.count == 0 { Section { Text("Nothing in this file is for this iPhone.") } }
+            if let desk = model.fileDesk, found.count + found.unused > 0 { FiledRows(filed: desk.filed(found)) }
             if found.hasAlerts {
                 Section {
                     let now = model.fileDesk?.settings ?? found.settings
-                    ForEach(AlertKind.asListed, id: \.self) { kind in
-                        change(Words.alert(kind), level(kind, now, found.settings), level(kind, found.settings))
-                    }
+                    let alerts = FiledAlert.all(now.alerts, to: found.settings.alerts, found.settings.look.unit)
+                    ForEach(alerts.prefix(AlertKind.asListed.count), content: change)
+                    let night = [now, found.settings].map { Words.night($0.alerts.night, until: nil) }
                     change(
-                        String(localized: "Night Alerts"), Words.night(now.alerts.night, until: nil),
-                        Words.night(found.settings.alerts.night, until: nil))
+                        FiledAlert(
+                            name: String(localized: "Night Alerts"), then: night[1],
+                            now: night[0] == night[1] ? nil : night[0]))
+                    ForEach(alerts.dropFirst(AlertKind.asListed.count), content: change)
                 } header: {
-                    Text("Alerts from the File")
+                    if run.isStandard { Text(.history("The Standard Alerts")) } else { Text("Alerts from the File") }
                 } footer: {
-                    if model.alerts.settingsFromThem {
+                    if quieter.isByTheirs {
                         Text(
                             "This iPhone goes on with their levels, repeats and night, and these wait. How an alert rings here, and all of No Readings, is the file's from then on."
                         )
@@ -249,23 +353,34 @@ private struct ImportPage: View {
                 }
             }
         }
-        .navigationTitle("Settings File")
+        .navigationTitle(run.isStandard ? Text(.history("Standard Settings")) : Text("Settings File"))
     }
 
-    /// An alert as in the file, and how it is now where that is something else.
-    private func change(_ name: String, _ now: String, _ new: String) -> some View {
-        LabeledContent {
-            Text(verbatim: new).foregroundStyle(now == new ? .secondary : .primary)
-        } label: {
-            Text(verbatim: name)
-            if now != new { Text("Now: \(now)") }
+    /// What was done, setting by setting, and the way back.
+    private func took(_ filed: FiledSettings) -> some View {
+        List {
+            Section {
+                Label {
+                    Text("Settings in Use").font(.headline)
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+                Button("Undo", systemImage: "arrow.uturn.backward") { Task { await run.undo() } }
+            } footer: {
+                Text(.history("For 30 days you can put them back in Settings › Import and Export too."))
+            }
+            FiledRows(filed: filed, isDone: true)
         }
     }
 
-    /// In the unit of `shown`: the file's, for what is now too.
-    private func level(_ kind: AlertKind, _ settings: OwnSettings, _ shown: OwnSettings? = nil) -> String {
-        guard settings.alerts.on, settings.alerts[kind].on else { return String(localized: "Off") }
-        return Words.level(kind, settings.alerts[kind].threshold, (shown ?? settings).look.unit)
+    /// An alert as in the file, and how it is now where that is something else.
+    private func change(_ alert: FiledAlert) -> some View {
+        LabeledContent {
+            Text(verbatim: alert.then).foregroundStyle(alert.now == nil ? .secondary : .primary)
+        } label: {
+            Text(verbatim: alert.name)
+            if let now = alert.now { Text("Now: \(now)") }
+        }
     }
 
     private func done(_ title: LocalizedStringKey, _ text: String) -> some View {
@@ -291,12 +406,11 @@ private struct QuieterRows: View {
     var body: some View {
         if what.asked != nil || !what.ways.isEmpty {
             Section {
-                if let asked = what.asked {
-                    let words = Words.file(asked)
+                // one for each alert, by its name: read before *Use*, which a half sheet shows too
+                ForEach(what.asked.map(Words.file) ?? [], id: \.title) { line in
                     Label {
-                        // which alert it is about: the line alone doesn't say it
-                        Text(verbatim: words.title).fontWeight(.semibold)
-                        Text(verbatim: words.text)
+                        Text(verbatim: line.title).fontWeight(.semibold)
+                        Text(verbatim: line.text)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.low)
                     }
@@ -306,26 +420,28 @@ private struct QuieterRows: View {
                 Text("Quieter with These Settings")
             }
         }
-        if !what.later.isEmpty {
+        ForEach(what.later, id: \.when) { later in
             Section {
-                rows(what.later)
+                rows(later.ways)
             } header: {
-                Text("Quieter Later")
+                if later == what.later.first { Text("Quieter Later") }
             } footer: {
-                Text("From when you choose This iPhone in Settings From, or follow nobody.")
+                Text(verbatim: Words.when(later.when, inTheirs: what.isByTheirs))
             }
         }
     }
 
     private func rows(_ ways: [QuieterWay]) -> some View {
-        ForEach(ways, id: \.what) { way in
+        ForEach(ways, id: \.self) { way in
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: Words.name(way))
+                Text(verbatim: Words.name(way)).fontWeight(.semibold)
                 let change = Words.change(way, unit)
-                Text(verbatim: change.then)
-                if let now = change.now { Text("Now: \(now)").foregroundStyle(.secondary) }
+                Group {
+                    Text(verbatim: change.then)
+                    if let now = change.now { Text("Now: \(now)").foregroundStyle(.secondary) }
+                }
+                .font(.subheadline)
             }
-            .font(.subheadline)
             .accessibilityElement(children: .combine)
         }
     }

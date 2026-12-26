@@ -1,0 +1,156 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Last treatments in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Last treatments in ${applicationName}",
+              "What did I log in ${applicationName}",
+              "My last insulin in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Últimos tratamientos en ${applicationName}",
+              "Qué he apuntado en ${applicationName}",
+              "Mi última insulina en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Log a treatment in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Log a treatment in ${applicationName}",
+              "Log ${kind} in ${applicationName}",
+              "Log in ${applicationName}",
+              "Log insulin in ${applicationName}",
+              "Add a treatment in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Apunta un tratamiento en ${applicationName}",
+              "Apunta ${kind} en ${applicationName}",
+              "Apunta en ${applicationName}",
+              "Apunta insulina en ${applicationName}",
+              "Registra un tratamiento en ${applicationName}",
+              "Registra ${kind} en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "My time in range in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "My time in range in ${applicationName}",
+              "Glucose ${period} in ${applicationName}",
+              "My glucose ${period} in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mi tiempo en rango en ${applicationName}",
+              "Glucosa ${period} en ${applicationName}",
+              "Mi glucosa ${period} en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Read my insulin pen in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Read my insulin pen in ${applicationName}",
+              "Read my pen in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lee mi pluma de insulina en ${applicationName}",
+              "Lee mi pluma en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Undo the last treatment in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Undo the last treatment in ${applicationName}",
+              "Undo in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Deshaz el último tratamiento en ${applicationName}",
+              "Deshaz lo último en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "What's my glucose in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "What's my glucose in ${applicationName}",
+              "What's the glucose in ${applicationName}",
+              "Glucose in ${applicationName}",
+              "Read my glucose in ${applicationName}",
+              "How is my glucose in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Cuál es mi glucosa en ${applicationName}",
+              "Cuál es la glucosa en ${applicationName}",
+              "Glucosa en ${applicationName}",
+              "Lee mi glucosa en ${applicationName}",
+              "Cómo está mi glucosa en ${applicationName}",
+              "Cuánta glucosa tengo en ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

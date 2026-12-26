@@ -68,10 +68,13 @@ final class Spy {
 
     deinit { task?.cancel() }
 
-    /// Readings, alerts and whatever else this iPhone signs of the glucose: all but the list of followers and the backup, which
-    /// the identity signs. The first one it publishes is one of these two.
+    /// Who signs the list of followers and the backup. From the first *Allow* on the first one that goes out is one of these two; a
+    /// phone that shared before sends neither for days, so there the test says it (`Phone.identity`).
+    var identity: String?
+
+    /// Readings, alerts and whatever else this iPhone signs of the glucose: all but the list of followers and the backup.
     var glucose: Int {
-        let identity = events.first { $0.kind == 30078 }?.by
+        let identity = identity ?? events.first { $0.kind == 30078 }?.by
         return events.filter { $0.by != identity }.count
     }
 }
@@ -84,25 +87,35 @@ nonisolated final class Mutexed: Sendable {
 
 final class Phone {
     let log = MadeUpLog()
-    let secrets = LockableStore()
+    let secrets: LockableStore
     private(set) var sharing: KotlinSharing!
     private(set) var facts = SharingFacts()
     private let relay: LocalRelay
     private let handled = FileManager.default.temporaryDirectory.appending(
         path: "sukrara-sharing-\(UUID().uuidString).json")
 
-    init(_ relay: LocalRelay) {
-        self.relay = relay
-        open()
+    /// `isPutBack`: all of it came back with a backup.
+    init(_ relay: LocalRelay, _ secrets: LockableStore = LockableStore(), isPutBack: Bool = false) {
+        (self.relay, self.secrets) = (relay, secrets)
+        open(isPutBack: isPutBack)
     }
 
-    func open() {
+    func open(isPutBack: Bool = false) {
         facts = SharingFacts()
         sharing = KotlinSharing(
             log: log, secrets: secrets, handled: handled, testRelays: [relay.url], failed: { print("SURVIVED", $0) }
         ) { [weak self] in
             self?.facts = $0
         }
+        if isPutBack { sharing.wasPutBack() }
+    }
+
+    /// Who signs the list of its followers, also while nothing goes out.
+    func identity() async throws -> String {
+        let kept = Mutex<String?>(nil)
+        _ = await sharing.key { _, key in kept.withLock { $0 = key } }
+        let crypto = NostrSDKCrypto()
+        return try crypto.publicKey(of: crypto.nsecDecode(try #require(kept.withLock { $0 })))
     }
 
     deinit { try? FileManager.default.removeItem(at: handled) }
@@ -131,6 +144,13 @@ nonisolated final class LockableStore: SecretStoring {
         try store.write(data, account: account)
     }
     func delete(account: String) throws { try store.delete(account: account) }
+
+    /// As a backup of the iPhone holds it.
+    func copy() throws -> LockableStore {
+        let copy = LockableStore()
+        for one in accounts { if let data = try store.read(account: one) { try copy.write(data, account: one) } }
+        return copy
+    }
 }
 
 /// The hub's log: a history per person.
@@ -229,11 +249,11 @@ func treatment(_ id: String, _ amount: Double, _ kind: Treatment.Kind = .rapid, 
 
 struct NotInTime: Error { let what: String }
 
-/// Waits up to 20 s for it.
-func until(_ what: String, got: () async -> String = { "" }, _ holds: () async -> Bool) async throws {
-    let end = ContinuousClock.now + .seconds(20)
+/// Waits up to five minutes for it: all tests share the main thread, so in the whole set each waits for all the others too.
+func until(_ what: String, got: () async -> String = { "" }, _ holds: () async throws -> Bool) async throws {
+    let end = ContinuousClock.now + .seconds(300)
     while ContinuousClock.now < end {
-        if await holds() { return }
+        if try await holds() { return }
         try await Task.sleep(for: .milliseconds(50))
     }
     let had = await got()

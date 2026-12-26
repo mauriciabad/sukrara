@@ -64,7 +64,7 @@ private struct Life: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { FirstTouch { logic.touched() } }
+            .background { FirstTouch(touched: logic.touched, focusMoved: logic.focusMoved) }
             .onChange(of: phase, initial: true) {
                 switch phase {
                 case .active:
@@ -104,7 +104,12 @@ private struct Life: ViewModifier {
         var body: some View {
             Group {
                 if let page = DebugPage.atLaunch {
-                    DebugPageView(page: page).task { await stage.model.readPhone() }
+                    DebugPageView(page: page)
+                        // `-lower YES`: a page's lower end, for pictures
+                        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "lower") ? .bottom : nil)
+                        .task { await stage.model.readPhone() }
+                } else if let name = PlacePicture.atLaunch {
+                    PlacePicture(name: name).task { await stage.model.readPhone() }
                 } else {
                     RootView()
                 }
@@ -153,6 +158,7 @@ struct RootView: View {
             }
         }
         .modifier(StaysLit())
+        .modifier(ComparesNearbyCode())
         // an invite, also the one that started the app; the Live Activity and the widgets too; a CSV or a settings file
         .onOpenURL { if $0.isFileURL { model.open(file: $0) } else { model.open($0) } }
         .takesFiles()

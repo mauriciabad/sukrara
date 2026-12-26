@@ -100,6 +100,13 @@ final class Libre3Source: SensorSource {
             tell(.readings(readings))
             tell(.stored { release() })
         case .kept(let done): tell?(.stored(done))
+        case .said(let live, let fives):
+            guard let tell else { return }
+            tell(
+                .said(
+                    SensorSaid(live: live.map(Self.value), fives: fives.map(Self.value)),
+                    done: ThisApp.time.take("libreview")))
+        case .resent(let from): tell?(.resent(from: from))
         case .heard(let at):
             tell?(.answered(at))
             sayRefused()
@@ -112,6 +119,13 @@ final class Libre3Source: SensorSource {
                             warmupEnd: $0.warmupEnd.timeIntervalSince1970, renew: .here,
                             endedAt: $0.ended?.timeIntervalSince1970)
                     }))
+            tell?(
+                .worn(
+                    facts.map {
+                        WornSensor(
+                            serial: $0.serial, start: $0.start, warmupEnd: $0.warmupEnd, end: $0.end,
+                            scanned: $0.scanned)
+                    }))
         case .state(let state):
             quiet?.cancel()
             switch state {
@@ -122,6 +136,10 @@ final class Libre3Source: SensorSource {
             // iOS gives a woken app some ten seconds: enough for a value, not always for a new link
             if case .connecting = state { stayAwake() } else { sleep() }
         }
+    }
+
+    private static func value(_ said: MinuteValue) -> SensorSaid.Value {
+        SensorSaid.Value(minute: said.minute, mgdl: said.mgdl, at: said.at, rate: said.rate)
     }
 
     private func say(_ now: WhyFacts) {
@@ -295,4 +313,6 @@ final class Libre3Source: SensorSource {
     }
 
     func forget() async { reader.forget() }
+
+    func resend(from minute: Int) { reader.resend(from: minute) }
 }

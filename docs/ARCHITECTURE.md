@@ -196,6 +196,12 @@ phone is connected to Android Auto (`CarState.connected`): should `:car` go, `An
   Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
   headphones' *play* wakes (docs/58 "What our session must give back").
 
+### What a person said
+
+`TreatmentSentence` (`:core:model` `assistants/`, Windows' logic too; for the Mac and the iPhone `SukraraCore/Assistants`) reads a sentence by the rules of
+[`contracts/assistants`](../contracts/assistants/README.md): text, the clock, the form's amounts and the usual ones in, `Said` out. It is pure: it stores nothing and
+reads no store, so what is done with a sentence is always its caller's. `SentenceRules` is generated from the contract. The iPhone's Kotlin leaves the package out.
+
 ### Sharing
 
 **First-run setup and wearer sharing screens: `:feature:sharing`** (package `app.mauri.sukrara.feature.sharing`).
@@ -301,14 +307,24 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **The screens know one door**: `Logic` (`App/Model/Logic.swift`): facts go up (`AppModel`), what the person did goes down. Behind
   it stands `LiveLogic` (`App/Live`), the hub: whose glucose it is, readings, log, alert rules, settings, and what is told outside.
   Android's Kotlin core may take its place behind the same door ([63-shared-code.md](63-shared-code.md)).
+- **Parts** of the app that don't edit those files have a place of their own in each: `App/Live/LiveLogic+<Name>.swift` (`HubPart`: what
+  the hub tells it, its own state and files), `App/Model/Logic+<Name>.swift` (`model.doors.<name>`: what the screens see and ask),
+  `App/Places/Places+<Name>.swift` (rows of Settings and what its search finds, cards of home, steps of the first start) and
+  `App/Texts/<Name>.xcstrings` (its words, `.<name>("…")`; `TextTablesTests`). What the tests run lies in a folder of `App/Live` or `App/Model`.
 - **Sockets** (`App/Live/Ports.swift`): `LiveSource` (one source of glucose; `App/Sources`), `SensorSource` (the sensor this iPhone
   reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
   decides nothing about alerts.
 - **Alerts**: the Mac's `AlertController` and `Notifier` over `PhoneCenter`, which puts them into iOS: notifications, AlarmKit for
-  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep.
+  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep. **Nothing waits for iOS on the
+  main thread**: `removePendingNotificationRequests` isn't called while notifications are allowed, for it holds the queue that every
+  alert goes through until iOS answers; what is over is replaced under its id (`Seats`). AlarmKit's calls that wait, the widgets',
+  Live Activity's, the scheduler's and the permissions' have lines of their own (`IOSLine`), and no alarm's id is used twice, so an end
+  that comes late takes nothing newer.
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
-  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
-  Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `live/running.json`, `source.json`; secrets in the
+  Keychain. One file is readable before the first unlock too, and has nothing of the person in it: `before-unlock.json`. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **Apple Health**: `HealthRules` says what goes in, `HealthWriter` when (`App/Live`; `live/health.json`, `live/health-log.json`), `AppleHealth`
+  (`App/Health`) is the only file that knows HealthKit. It only writes, after everything of the alerts, and takes no background time.
 - **Apple Watch**: targets `SukraraWatch` (`Watch/`, embedded in the iPhone's app) and `SukraraWatchWidget` (`WatchWidget/`), both over
   `WatchShared/` and the Mac's `SukraraCore` and `SukraraGraph`, linked. `SUKRARA_WATCH` (Config/App.xcconfig, `NO`) decides whether the
   iPhone's app builds, carries and feeds them; the scheme *Watch* builds them alone. The message (`WatchMessage`, format `apple-watch`):

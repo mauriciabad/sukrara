@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AVFAudio
 @preconcurrency import ActivityKit
 import SukraraCore
 import SukraraGraph
@@ -12,7 +13,7 @@ import WidgetKit
 /// - Away from the screen all of it comes after the alerts: iOS may give the app only seconds, and what must ring goes first.
 /// - The widgets read one file. iOS draws a widget again only some 40 to 70 times a day while Sukrara isn't on the screen,
 ///   so in the background it is asked at once for what matters (another range, an alert, a mute) and every 20 minutes
-///   otherwise; in between the widget ages by itself (`WidgetTimeline`).
+///   otherwise, every 10 in a car with CarPlay; in between the widget ages by itself (`WidgetTimeline`).
 /// - iOS lets a Live Activity start only with Sukrara on the screen and ends it after 8 hours. So each time Sukrara comes
 ///   to the front an old one is replaced, and shortly before the 8 hours it is ended here, with what to do in the place of
 ///   the number (`ActivityLife`, also for one that was swiped away). The alerts don't depend on it.
@@ -20,14 +21,22 @@ final class OutsideTheApp: Outside {
     static let shared = OutsideTheApp()
 
     static let reloadsEvery: TimeInterval = 20 * 60
+    /// The day's few drives may take more of iOS's count: nobody can open Sukrara at the wheel.
+    static let reloadsInCar: TimeInterval = 10 * 60
     /// How long iOS may take with one of them before the next thing is asked.
     static let patience: TimeInterval = 3
 
     /// The reminders of the sensor's end.
     private let notices: SensorNotices = {
         let notices = SensorNotices(
-            system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
+            system: IPhoneRings.shared, clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
         notices.hold = { ThisApp.time.take("sensor end") }
+        return notices
+    }()
+    /// The set's reminders, a new reservoir, the pump's clock.
+    let pumpNotices: PumpNotices = {
+        let notices = PumpNotices(system: IPhoneRings.shared, clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
+        notices.hold = { ThisApp.time.take("pump care") }
         return notices
     }()
     private var last: OutsideFacts?
@@ -35,6 +44,12 @@ final class OutsideTheApp: Outside {
     /// The widgets' file: iOS can take seconds to say where it is.
     private var place: URL?
     private var line: Task<Void, Never>?
+    /// What of iOS's may keep whoever calls it waiting.
+    private static let widgets = IOSLine("widgets")
+    private static let route = IOSLine("route")
+    private static let activities = IOSLine("activities")
+    /// Whether the person lets Sukrara have Live Activities, as iOS said it last.
+    private(set) var areActivitiesAllowed = true
     private var newest = 0
     private static let lifeKey = "activity.life"
     private var life: ActivityLife {
@@ -51,7 +66,7 @@ final class OutsideTheApp: Outside {
     func show(_ facts: OutsideFacts) {
         last = facts
         // nobody's glucose any more: another person's doesn't stay in the widgets for whatever is being done
-        if !hasGlucose(facts) { handToWidgets(facts, nil, isInFront: false) }
+        if !hasGlucose(facts) { handToWidgets(facts, nil, isInFront: false, isInCar: false) }
         tell(facts)
     }
 
@@ -63,9 +78,7 @@ final class OutsideTheApp: Outside {
     /// The Live Activity was swiped away: until when it stays away. nil = it wasn't.
     func activityStaysAway() async -> Date? {
         await line?.value
-        life.look(
-            dismissed: Self.dismissed, isAllowed: ActivityAuthorizationInfo().areActivitiesEnabled, build: Self.build,
-            at: .now)
+        _ = await lookAtActivities()
         return life.staysAway(at: .now)
     }
 
@@ -76,8 +89,29 @@ final class OutsideTheApp: Outside {
         await line?.value
     }
 
-    private static var dismissed: [String] {
-        Activity<GlucoseActivity>.activities.filter { $0.activityState == .dismissed }.map(\.id)
+    /// Those there are; nil = iOS doesn't say.
+    private func lookAtActivities() async -> [Activity<GlucoseActivity>]? {
+        guard let (all, isAllowed) = await Self.allActivities() else { return nil }
+        areActivitiesAllowed = isAllowed
+        life.look(
+            dismissed: all.filter { $0.activityState == .dismissed }.map(\.id), isAllowed: isAllowed, build: Self.build,
+            at: .now)
+        return all
+    }
+
+    static func allActivities() async -> (all: [Activity<GlucoseActivity>], isAllowed: Bool)? {
+        let said = await atMost(patience) {
+            await activities.ask {
+                TheirOwn((Activity<GlucoseActivity>.activities, ActivityAuthorizationInfo().areActivitiesEnabled))
+            }
+        }
+        return said.map { ($0.value.0, $0.value.1) }
+    }
+
+    /// ActivityKit's own, which any thread may ask.
+    private nonisolated struct TheirOwn<T>: @unchecked Sendable {
+        let value: T
+        init(_ value: T) { self.value = value }
     }
 
     /// All that was asked of iOS is done.
@@ -101,8 +135,7 @@ final class OutsideTheApp: Outside {
 
     // MARK: widgets
 
-    private func handToWidgets(_ facts: OutsideFacts, _ snapshot: WidgetSnapshot?, isInFront: Bool) {
-        if place == nil { place = SukraraPaths.appGroupSnapshot() }
+    private func handToWidgets(_ facts: OutsideFacts, _ snapshot: WidgetSnapshot?, isInFront: Bool, isInCar: Bool) {
         guard let url = place else { return }
         if let snapshot, let bytes = try? snapshot.encoded() {
             try? bytes.write(
@@ -121,12 +154,21 @@ final class OutsideTheApp: Outside {
             "\(band) \(active) \(facts.alerts.quiets.count) \(facts.alerts.muteAll != nil) \(facts.why.state)"
         guard
             state != reloaded.state || isInFront
-                || Date.now.timeIntervalSince(reloaded.at) >= Self.reloadsEvery
+                || Date.now.timeIntervalSince(reloaded.at) >= (isInCar ? Self.reloadsInCar : Self.reloadsEvery)
         else {
             return
         }
         reloaded = (.now, state)
-        WidgetCenter.shared.reloadAllTimelines()
+        Self.widgets.tell { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    /// The iPhone's sound would come from the car: CarPlay is connected.
+    private static func isInCar() async -> Bool {
+        await atMost(patience) {
+            await route.ask {
+                AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
+            }
+        } ?? false
     }
 
     /// All of it, in its turn.
@@ -144,12 +186,21 @@ final class OutsideTheApp: Outside {
             // several at once: only the last one is worth iOS's time, and what may start a Live Activity
             guard mine == newest || inFront else { return }
             notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
+            pumpNotices.look(facts.pumpCare)
             let snapshot = snapshot(facts)
-            handToWidgets(facts, snapshot, isInFront: inFront)
+            if place == nil {
+                place =
+                    await atMost(Self.patience) { await Self.widgets.ask { SukraraPaths.appGroupSnapshot() } } ?? nil
+            }
+            let isInCar = await Self.isInCar()
+            guard mine == newest || inFront else { return }
+            handToWidgets(facts, snapshot, isInFront: inFront, isInCar: isInCar)
             WatchLink.shared.tell(facts, snapshot)
             let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
             let state = picture.flatMap { picture in
-                snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }
+                snapshot.flatMap { ActivityCard.packed($0, facts.look.place) }.map {
+                    GlucoseActivity.ContentState(card: $0, at: picture.at, needsOpenApp: facts.why.needsOpenApp)
+                }
             }
             await bring(
                 state, stale: picture?.stale, mayStart: inFront && picture?.starts == true, alertsGoOn: facts.ownSensor)
@@ -161,10 +212,8 @@ final class OutsideTheApp: Outside {
     private func bring(
         _ state: GlucoseActivity.ContentState?, stale: Date?, mayStart: Bool, alertsGoOn: Bool
     ) async {
-        let all = Activity<GlucoseActivity>.activities
+        guard let all = await lookAtActivities() else { return }
         var running = all.filter { $0.activityState == .active || $0.activityState == .stale }
-        let isAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
-        life.look(dismissed: Self.dismissed, isAllowed: isAllowed, build: Self.build, at: .now)
         guard let state else {
             life.ended()
             for a in all { await Self.end(a) }
@@ -172,8 +221,8 @@ final class OutsideTheApp: Outside {
         }
         let age = life.age(at: .now)
         let content = ActivityContent(state: state, staleDate: stale)
-        if mayStart, running.isEmpty || age > ActivityLife.old, life.staysAway(at: .now) == nil, isAllowed {
-            if let new = try? Activity.request(attributes: GlucoseActivity(), content: content) {
+        if mayStart, running.isEmpty || age > ActivityLife.old, life.staysAway(at: .now) == nil, areActivitiesAllowed {
+            if let new = await Self.request(content) {
                 life.started(new.id, at: .now, build: Self.build)
                 for a in all where a.id != new.id { await Self.end(a) }
                 return
@@ -194,6 +243,17 @@ final class OutsideTheApp: Outside {
         } else {
             _ = await atMost(Self.patience) { await a.update(content) }
         }
+    }
+
+    private static func request(_ content: ActivityContent<GlucoseActivity.ContentState>) async -> Activity<
+        GlucoseActivity
+    >? {
+        let new = await atMost(patience) {
+            await activities.ask {
+                TheirOwn(try? Activity.request(attributes: GlucoseActivity(), content: content))
+            }
+        }
+        return new?.value
     }
 
     private static func end(_ activity: Activity<GlucoseActivity>) async {

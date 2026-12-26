@@ -24,6 +24,8 @@ final class FileDesk {
     private(set) var incoming: ImportRun?
     /// An alert rings: no sheet covers it, and `incoming` waits until it is asked for.
     private(set) var isAside = false
+    /// Android's import: CareLink's file and what accounts have. nil in a build without Android's Kotlin.
+    @ObservationIgnored var engine: (any HistoryEngine)?
     /// The page and the sheets over it that can show the file, the uppermost last (`TakesFiles`).
     var places: [UUID] = []
     /// Where the files wait for the share sheet: only the last one of each kind, and none after a start.
@@ -43,8 +45,12 @@ final class FileDesk {
     func look() async {
         imports = await shelf.kept()
         let kept = await beforeFile.load()
-        before = kept.flatMap { clock.now.timeIntervalSince($0.at) < SettingsBefore.stays ? $0 : nil }
-        if kept != nil, before == nil { try? await beforeFile.save(nil) }
+        guard let kept else { return before = nil }
+        // those of now: the file was only half taken, and the start put them back itself
+        let now = await logic.settings()
+        let isOver = clock.now.timeIntervalSince(kept.at) >= SettingsBefore.stays || kept.settings == now
+        before = isOver ? nil : kept
+        if isOver { try? await beforeFile.save(nil) }
     }
 
     // MARK: in
@@ -57,11 +63,48 @@ final class FileDesk {
         run.start()
     }
 
+    /// What an account has: shown and asked about as a file.
+    func fetch(_ fetching: Fetching) {
+        close()
+        let run = ImportRun(fetching, self)
+        (incoming, isAside) = (run, false)
+        run.start()
+    }
+
+    /// *Reset All Settings*: the standard ones come as a file's do, with all they change said first, *Undo* and *Put Back* after it.
+    func openStandard() async {
+        let now = await logic.settings()
+        let file = outbox.appending(path: "standard/" + SettingsFile.name(clock.now))
+        var standard = OwnSettings()
+        // those that come with an account or a page of sharing begin with it
+        (standard.uploadsEvery, standard.libreViewEvery) = (
+            now.uploadsEvery.map { _ in Int(SettingsSpec.nostrInterval.default) },
+            now.libreViewEvery.map { _ in SettingsSpec.libreViewInterval.default }
+        )
+        guard let data = try? SettingsFile.write(standard, app: ""), (try? StoreFiles.write(data, to: file)) != nil
+        else {
+            return
+        }
+        close()
+        let run = ImportRun(file, self, isStandard: true)
+        (incoming, isAside) = (run, false)
+        run.start()
+    }
+
+    /// `found`, setting by setting, over those of now.
+    func filed(_ found: SettingsFile.Found) -> FiledSettings { FiledSettings(again(found), over: logic.ownSettings) }
+
     /// An alert came.
     func stepAside() {
         guard let incoming else { return }
         if incoming.isDone { close() } else { isAside = true }
     }
+
+    /// Its yes was done. The alert that came meanwhile, maybe by these settings, put it aside, but nothing is left to ask.
+    func finished(_ run: ImportRun) { if isAside, incoming === run, run.isDone { close() } }
+
+    /// The file that waits to be asked for. Not while its yes is being done: there is no more *Don't Import* then.
+    var waiting: ImportRun? { isAside && incoming?.isBusy == false ? incoming : nil }
 
     /// Asked for. The settings may have been changed since the file was read.
     func show() {
@@ -88,11 +131,14 @@ final class FileDesk {
         if let refusal { throw refusal }
         guard let own = await logic.ownHistory() else { throw ImportRefusal.noSource }
         let shelf = shelf
+        if let engine, let head = await PickedFile.head(file), engine.isCareLink(head) {
+            let text = try await PickedFile.open(file) { try PickedFile.text($0) }
+            return try await shelf.fetch(engine.careLink(text), beside: Self.beside(own)) { progress($0.done ?? 0) }
+        }
         do {
             return try await PickedFile.open(file) {
                 try await shelf.read(
-                    $0, zone: .current, beside: .init(readings: own.readings, entries: own.log.entries),
-                    progress: progress)
+                    $0, zone: .current, beside: Self.beside(own), progress: progress)
             }
         } catch let problem as HistoryFile.Problem {
             throw switch problem {
@@ -102,6 +148,20 @@ final class FileDesk {
             case .unreadable: ImportRefusal.unreadable
             }
         }
+    }
+
+    /// As `read`, of an account.
+    func read(_ fetching: Fetching, step: @escaping @Sendable (FetchStep) -> Void) async throws -> ImportShelf.Waiting {
+        await logic.settled()
+        if let refusal { throw refusal }
+        guard let own = await logic.ownHistory() else { throw ImportRefusal.noSource }
+        return try await shelf.fetch(fetching, beside: Self.beside(own), step: step)
+    }
+
+    private nonisolated static func beside(_ own: OwnHistory) -> ImportShelf.Own {
+        .init(
+            readings: own.readings, entries: own.log.entries, reader: own.reader,
+            pumps: Set(own.log.locks.filter { $0.value == .pump }.keys))
     }
 
     func add(_ waiting: ImportShelf.Waiting) async -> Answer {
@@ -230,10 +290,10 @@ final class FileDesk {
     // MARK: the settings
 
     func writeSettings() async throws -> URL {
-        await logic.settled()
+        let now = await logic.settings()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let file = outbox.appending(path: "settings/" + SettingsFile.name(clock.now))
-        do { try StoreFiles.write(SettingsFile.write(logic.ownSettings, app: version), to: file) } catch {
+        do { try StoreFiles.write(SettingsFile.write(now, app: version), to: file) } catch {
             throw ImportRefusal.notStored
         }
         return file
@@ -241,8 +301,7 @@ final class FileDesk {
 
     /// What the file would change; `take` does it.
     func readSettings(_ file: URL) async throws -> SettingsFile.Found {
-        await logic.settled()
-        let now = logic.ownSettings
+        let now = await logic.settings()
         do {
             return try await PickedFile.open(file) { url in
                 let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int
@@ -260,15 +319,16 @@ final class FileDesk {
         (try? SettingsFile.read(found.file, over: logic.ownSettings)) ?? found
     }
 
-    /// The rules that would alert here with `settings` as this iPhone's own: a follower's are the followed person's in
+    /// The rules that would alert here with `alerts` as this iPhone's own: a follower's are the followed person's in
     /// part.
-    func inForce(_ settings: OwnSettings) -> AlertSettings { logic.inForce(own: settings.alerts) }
+    func inForce(_ alerts: AlertSettings) -> AlertSettings { logic.inForce(own: alerts) }
 
     /// A file's settings from here on. Those before them are on the disk first: they can come back after the app was
     /// ended too.
     func take(_ found: SettingsFile.Found) async -> Answer {
+        let now = await logic.settings()
         let settings = again(found).settings
-        let old = SettingsBefore(at: clock.now, settings: logic.ownSettings)
+        let old = SettingsBefore(at: clock.now, settings: now)
         do { try await beforeFile.save(old) } catch { return .failure(.notStored) }
         let answer = await logic.set(settings)
         if case .failure = answer { try? await beforeFile.save(before) } else { before = old }
@@ -314,6 +374,8 @@ nonisolated struct OwnHistory: Sendable {
     var earlier: EarlierClock?
     /// It is the person's own: what was imported is part of it.
     var isWhole = false
+    /// Whose the readings are (contracts/sources).
+    var reader = ""
 
     func readings(from: Date, to: Date, with imports: ImportShelf?) async -> [Reading] {
         let stored = ((try? await readings.load(from: from, to: to)) ?? []).filter {
@@ -342,6 +404,34 @@ nonisolated enum PickedFile {
         }
         guard problem == nil, isThere else { throw ImportRefusal.unreadable }
         return try await body(file)
+    }
+
+    /// CareLink's export has 90 days at most: far bigger isn't one.
+    private static let mostText = 64 << 20
+
+    /// Its first characters; nil = it can't be read.
+    @concurrent static func head(_ file: URL) async -> String? {
+        try? await open(file) { url in
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            return decoded(try handle.read(upToCount: 1 << 16) ?? Data())
+        }
+    }
+
+    /// All of it.
+    static func text(_ file: URL) throws -> String {
+        let size = try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int
+        guard let size, size <= mostText else { throw ImportRefusal.notGlucoseData }
+        guard let data = try? Data(contentsOf: file) else { throw ImportRefusal.unreadable }
+        return decoded(data)
+    }
+
+    /// UTF-16 with its mark, else UTF-8.
+    private static func decoded(_ data: Data) -> String {
+        let isWide = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        // a part of a file may end in half a character
+        return isWide
+            ? String(data: data.prefix(data.count & ~1), encoding: .utf16) ?? "" : String(decoding: data, as: UTF8.self)
     }
 
     /// What it looks like from its first characters: a settings file is JSON.

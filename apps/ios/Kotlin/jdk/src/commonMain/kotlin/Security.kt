@@ -13,11 +13,12 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.refTo
 import kotlinx.cinterop.usePinned
 import platform.CoreCrypto.CC_MD5
+import platform.CoreCrypto.CC_SHA1
 import platform.CoreCrypto.CC_SHA256
 import platform.Security.SecRandomCopyBytes
 import platform.Security.kSecRandomDefault
 
-/** Apple's own SHA-256 and MD5. */
+/** Apple's own SHA-256, SHA-1 and MD5: the last two only where a service asks for them. */
 class MessageDigest private constructor(
     private val size: Int,
     private val hash: (CPointer<ByteVar>?, UInt, CPointer<UByteVar>) -> Unit,
@@ -34,6 +35,7 @@ class MessageDigest private constructor(
         fun getInstance(name: String): MessageDigest =
             when (name) {
                 "SHA-256" -> MessageDigest(32) { p, n, o -> CC_SHA256(p, n, o) }
+                "SHA-1" -> MessageDigest(20) { p, n, o -> CC_SHA1(p, n, o) }
                 "MD5" -> MessageDigest(16) { p, n, o -> CC_MD5(p, n, o) }
                 else -> error("no $name")
             }
