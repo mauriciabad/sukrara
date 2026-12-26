@@ -1,12 +1,82 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ didn't answer as expected. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no ha respondido como se esperaba. Sukrara lo reintenta sola."
+          }
+        }
+      }
+    },
+    "%@ is down for maintenance. What waits is sent by itself later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está en mantenimiento. Lo que espera se envía solo más tarde."
+          }
+        }
+      }
+    },
     "%@ isn't getting your glucose" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ no recibe tu glucosa"
+          }
+        }
+      }
+    },
+    "%@ refused it. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lo ha rechazado. Sukrara lo reintenta sola."
+          }
+        }
+      }
+    },
+    "%@ sends glucose there, so Sukrara waits: with both, each reading would show twice. Turn off the upload in the other app, or upload anyway." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envía glucosa allí, así que Sukrara espera: con las dos, cada lectura saldría dos veces. Desactiva la subida en la otra app o sube de todos modos."
+          }
+        }
+      }
+    },
+    "%@ takes too long to answer. Sukrara tries again by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tarda demasiado en responder. Sukrara lo reintenta sola."
+          }
+        }
+      }
+    },
+    "Address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección"
+          }
+        }
+      }
+    },
+    "Another app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra app"
           }
         }
       }
@@ -21,12 +91,102 @@
         }
       }
     },
+    "another app uploads there too" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "otra app también sube datos allí"
+          }
+        }
+      }
+    },
+    "Another app uploads to this Nightscout site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra app sube datos a este sitio de Nightscout"
+          }
+        }
+      }
+    },
     "Another device sends as %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otro dispositivo envía como %@"
+          }
+        }
+      }
+    },
+    "Best is an access token that may only upload: make it in Nightscout › Admin Tools › Subjects. The API secret works too, but it can change everything on the site. Either is kept in this iPhone's Keychain and sent only to your site." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo mejor es un token de acceso que solo pueda subir datos: créalo en Nightscout › Herramientas de administración › Sujetos. El secreto de la API también sirve, pero puede cambiarlo todo en el sitio. Los dos se guardan en el llavero de este iPhone y solo se envían a tu sitio."
+          }
+        }
+      }
+    },
+    "Change Address or Token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar dirección o token"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar"
+          }
+        }
+      }
+    },
+    "Connect Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a conectar"
+          }
+        }
+      }
+    },
+    "Connect again with one that may write to the site, and it goes on from where it stopped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a conectar con uno que pueda escribir en el sitio y sigue desde donde se paró."
+          }
+        }
+      }
+    },
+    "Connect it, and it goes on from where it stopped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conéctalo y sigue desde donde se paró."
+          }
+        }
+      }
+    },
+    "Connect your Nightscout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tu Nightscout"
           }
         }
       }
@@ -41,12 +201,122 @@
         }
       }
     },
+    "Edits and deletions too" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También los cambios y borrados"
+          }
+        }
+      }
+    },
+    "Every one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas"
+          }
+        }
+      }
+    },
+    "For the sensor's age there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para la edad del sensor allí"
+          }
+        }
+      }
+    },
+    "Glucose and Treatments from Nightscout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y tratamientos de Nightscout"
+          }
+        }
+      }
+    },
+    "Glucose from CareLink" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa de CareLink"
+          }
+        }
+      }
+    },
+    "Glucose from Dexcom" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa de Dexcom"
+          }
+        }
+      }
+    },
+    "Glucose from LibreLinkUp" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa de LibreLinkUp"
+          }
+        }
+      }
+    },
+    "Glucose Readings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecturas de glucosa"
+          }
+        }
+      }
+    },
     "Hide" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar"
+          }
+        }
+      }
+    },
+    "If CareLink sends it too, it counts twice there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si CareLink también la envía, allí cuenta dos veces"
+          }
+        }
+      }
+    },
+    "If Tidepool already gets your glucose from LibreView, turn Glucose Readings off, or each one shows twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Tidepool ya recibe tu glucosa de LibreView, desactiva Lecturas de glucosa o cada una saldrá dos veces."
+          }
+        }
+      }
+    },
+    "If your Nightscout site sends them too, they count twice there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu sitio de Nightscout también los envía, allí cuentan dos veces"
           }
         }
       }
@@ -61,12 +331,32 @@
         }
       }
     },
+    "iPhone Battery" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería del iPhone"
+          }
+        }
+      }
+    },
     "It stopped right after Sukrara signed in to LibreView, so Sukrara stopped too. In the Libre app, sign out and sign in again with the same account." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paró justo después de que Sukrara iniciara sesión en LibreView, así que Sukrara también paró. En la app Libre, cierra sesión y vuelve a iniciarla con la misma cuenta."
+          }
+        }
+      }
+    },
+    "Leave the token empty to keep the saved one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja el token vacío para mantener el guardado."
           }
         }
       }
@@ -111,12 +401,142 @@
         }
       }
     },
+    "Needs a glucose source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita una fuente de glucosa"
+          }
+        }
+      }
+    },
+    "needs a new token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita un token nuevo"
+          }
+        }
+      }
+    },
+    "Needs an access token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un token de acceso"
+          }
+        }
+      }
+    },
+    "needs your Nightscout site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita tu sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "needs your Tidepool account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita tu cuenta de Tidepool"
+          }
+        }
+      }
+    },
+    "Nightscout and LoopFollow show it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La muestran Nightscout y LoopFollow"
+          }
+        }
+      }
+    },
+    "Nightscout API" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API de Nightscout"
+          }
+        }
+      }
+    },
+    "Nightscout refuses the saved token or API secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nightscout rechaza el token o el secreto de la API guardado"
+          }
+        }
+      }
+    },
+    "Nightscout Site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "No connection to %@. What waits is sent by itself later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión con %@. Lo que espera se envía solo más tarde."
+          }
+        }
+      }
+    },
     "No internet. What waits is sent by itself once there is." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin internet. Lo que falta se envía solo en cuanto haya."
+          }
+        }
+      }
+    },
+    "Not Connected" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conectar"
+          }
+        }
+      }
+    },
+    "Nothing more is sent until you sign in again. Tidepool keeps what it has." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envía nada más hasta que vuelvas a iniciar sesión. Tidepool conserva lo que tiene."
+          }
+        }
+      }
+    },
+    "Nothing more is sent, and Sukrara forgets the address and the token. What is on the site stays there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envía nada más, y Sukrara olvida la dirección y el token. Lo que está en el sitio se queda allí."
           }
         }
       }
@@ -131,6 +551,16 @@
         }
       }
     },
+    "Off · for you and your clinic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada · para ti y tu clínica"
+          }
+        }
+      }
+    },
     "Off · for your clinic" : {
       "localizations" : {
         "es" : {
@@ -141,12 +571,112 @@
         }
       }
     },
+    "Off · for your own Nightscout site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada · para tu propio sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Off: CareLink may send it itself, and twice would count double" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada: CareLink puede enviarla por sí mismo, y dos veces contaría doble"
+          }
+        }
+      }
+    },
+    "Off: nothing of theirs is sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada: no se envía nada suyo"
+          }
+        }
+      }
+    },
+    "Off: Tidepool gets it from Dexcom itself" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada: Tidepool la recibe de Dexcom directamente"
+          }
+        }
+      }
+    },
+    "Off: Tidepool gets it from LibreView itself" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada: Tidepool la recibe de LibreView directamente"
+          }
+        }
+      }
+    },
+    "Off: your Nightscout site may send them itself, and twice would count double" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivados: tu sitio de Nightscout puede enviarlos por sí mismo, y dos veces contarían doble"
+          }
+        }
+      }
+    },
+    "One every 5 minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cada 5 minutos"
+          }
+        }
+      }
+    },
     "Only once you are signed in to the Libre app again. If it stops another time, Sukrara stops too." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo cuando hayas vuelto a iniciar sesión en la app Libre. Si vuelve a parar, Sukrara también para."
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      }
+    },
+    "Remove Nightscout Site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Remove this Nightscout site?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar este sitio de Nightscout?"
           }
         }
       }
@@ -171,6 +701,46 @@
         }
       }
     },
+    "Sensor Changes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambios de sensor"
+          }
+        }
+      }
+    },
+    "Sign in to Tidepool" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en Tidepool"
+          }
+        }
+      }
+    },
+    "Sign out of Tidepool?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar la sesión de Tidepool?"
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada"
+          }
+        }
+      }
+    },
     "Since %@. Sign in to it again." : {
       "localizations" : {
         "es" : {
@@ -181,12 +751,42 @@
         }
       }
     },
+    "Sukrara sends your data only encrypted, to an address with https://. A Nightscout site at home needs a certificate: Let's Encrypt and Tailscale give one for free." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara solo envía tus datos cifrados, a una dirección con https://. Un sitio de Nightscout en casa necesita un certificado: Let's Encrypt y Tailscale lo dan gratis."
+          }
+        }
+      }
+    },
+    "Test Connection" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar conexión"
+          }
+        }
+      }
+    },
     "That device, such as another phone or Juggluco, stops sending. The Libre app that sends your glucose goes on." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese dispositivo, como otro móvil o Juggluco, deja de enviar. La app Libre que envía tu glucosa sigue igual."
+          }
+        }
+      }
+    },
+    "The last 30 days are sent first, then all that is new by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero se envían los últimos 30 días; después, todo lo nuevo, sola."
           }
         }
       }
@@ -221,6 +821,196 @@
         }
       }
     },
+    "the Libre app stopped sending your glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app Libre dejó de enviar tu glucosa"
+          }
+        }
+      }
+    },
+    "The Nightscout site answers and lets Sukrara in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sitio de Nightscout responde y deja entrar a Sukrara."
+          }
+        }
+      }
+    },
+    "The Nightscout site didn't answer as expected. Check the address, or try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sitio de Nightscout no ha respondido como se esperaba. Revisa la dirección o vuelve a intentarlo más tarde."
+          }
+        }
+      }
+    },
+    "The password is sent once, only to Tidepool, and isn't kept. What Tidepool gives back for it stays in this iPhone's Keychain." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña se envía una vez, solo a Tidepool, y no se guarda. Lo que Tidepool da a cambio se queda en el llavero de este iPhone."
+          }
+        }
+      }
+    },
+    "Their data goes to the account below" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus datos van a la cuenta de abajo"
+          }
+        }
+      }
+    },
+    "Tidepool didn't answer as expected. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidepool no ha respondido como se esperaba. Vuelve a intentarlo más tarde."
+          }
+        }
+      }
+    },
+    "Tidepool keeps diabetes data in one place. If you choose to, the glucose and treatments of the person you follow go to a Tidepool account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidepool reúne los datos de diabetes en un solo sitio. Si lo eliges, la glucosa y los tratamientos de la persona a la que sigues van a una cuenta de Tidepool."
+          }
+        }
+      }
+    },
+    "Tidepool keeps your diabetes data in one place, for you and your clinic. The last 30 days are sent first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidepool reúne tus datos de diabetes en un solo sitio, para ti y tu clínica. Primero se envían los últimos 30 días."
+          }
+        }
+      }
+    },
+    "Tidepool signed you out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidepool ha cerrado tu sesión"
+          }
+        }
+      }
+    },
+    "Turn it off if your Tidepool account gets it from Dexcom (US): it would count twice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactívala si tu cuenta de Tidepool la recibe de Dexcom (EE. UU.): contaría dos veces"
+          }
+        }
+      }
+    },
+    "Turn it off if your Tidepool account gets it from LibreView (US): it would count twice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactívala si tu cuenta de Tidepool la recibe de LibreView (EE. UU.): contaría dos veces"
+          }
+        }
+      }
+    },
+    "Type the token or the API secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el token o el secreto de la API"
+          }
+        }
+      }
+    },
+    "Upload Anyway" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir de todos modos"
+          }
+        }
+      }
+    },
+    "Upload the Person You Follow" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir a la persona que sigues"
+          }
+        }
+      }
+    },
+    "Upload to Nightscout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir a Nightscout"
+          }
+        }
+      }
+    },
+    "Upload to Tidepool" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir a Tidepool"
+          }
+        }
+      }
+    },
+    "v1 (recommended)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v1 (recomendada)"
+          }
+        }
+      }
+    },
+    "v1 sends many readings at once, and every Nightscout site has it. v3 needs one request for each reading." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La v1 envía muchas lecturas a la vez, y todos los sitios de Nightscout la tienen. La v3 necesita una petición por lectura."
+          }
+        }
+      }
+    },
+    "waits for your choice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "espera a que elijas"
+          }
+        }
+      }
+    },
     "What Is Sent" : {
       "localizations" : {
         "es" : {
@@ -237,6 +1027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo que cambies o elimines aquí se corrige también en LibreView."
+          }
+        }
+      }
+    },
+    "With the account you use in the Tidepool app or on its website." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la cuenta que usas en la app de Tidepool o en su web."
           }
         }
       }
@@ -261,12 +1061,72 @@
         }
       }
     },
-    "the Libre app stopped sending your glucose" : {
+    "your glucose comes from there" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "la app Libre dejó de enviar tu glucosa"
+            "value" : "tu glucosa viene de allí"
+          }
+        }
+      }
+    },
+    "Your glucose comes from this Nightscout site, so nothing is sent back to it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa viene de este sitio de Nightscout, así que no se le devuelve nada."
+          }
+        }
+      }
+    },
+    "Your glucose, treatments and sensor changes go to your own Nightscout site, where LoopFollow, Nightguard and its reports see them from anywhere. The last 30 days are sent first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, tus tratamientos y los cambios de sensor van a tu propio sitio de Nightscout, donde LoopFollow, Nightguard y sus informes los ven desde cualquier lugar. Primero se envían los últimos 30 días."
+          }
+        }
+      }
+    },
+    "Your Nightscout site is missing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta tu sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Your other phone can send it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu otro móvil puede enviarla"
+          }
+        }
+      }
+    },
+    "Your own Nightscout site, and a token that may write to it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu propio sitio de Nightscout y un token que pueda escribir en él."
+          }
+        }
+      }
+    },
+    "Your Tidepool account is missing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta tu cuenta de Tidepool"
           }
         }
       }

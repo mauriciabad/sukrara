@@ -36,8 +36,6 @@ nonisolated struct Account: Equatable, Sendable {
     var answered: Date?
     /// Nightscout's token can only read: treatments stay on this iPhone.
     var isReadOnly = false
-    /// Nightscout's whole address, with its port and path: what is read from a site never goes back to it.
-    var address: String?
     /// Nightscout's: its treatments come, and what is logged goes there; nil = not a site's.
     var bothWays: Bool?
     /// CareLink's: where it was made, and that it follows somebody.

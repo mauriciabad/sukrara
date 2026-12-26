@@ -131,16 +131,19 @@ class NightscoutSending internal constructor(
             val kind = if (isToken) NsCredentialKind.Token else NsCredentialKind.Secret
             val new = secret.trim().ifEmpty { null }
             val api = uploader.settingsFlow.first().api
-            when (val r = uploader.test(site, kind, new, api)) {
-                is NsTestResult.Ok -> {
+            outcome(uploader.test(site, kind, new, api)).also {
+                if (it == UploadAnswer.Done) {
                     uploader.configure(site, kind, new, api)
-                    uploader.change { it.copy(on = true) }
-                    UploadAnswer.Done
+                    uploader.change { s -> s.copy(on = true) }
                 }
-
-                NsTestResult.AuthFailed -> UploadAnswer.WrongPassword
-                is NsTestResult.Failed -> answer(r.why)
             }
+        }
+
+    /** *Test Connection*: the site is asked with what is kept of it, and nothing changes, here or there. */
+    fun test(answer: (UploadAnswer) -> Unit) =
+        asks(answer) {
+            val s = uploader.settingsFlow.first()
+            outcome(uploader.test(s.url, NsCredentialKind.Token, null, s.api))
         }
 
     fun turn(on: Boolean, answer: (UploadAnswer) -> Unit) = changes(answer) { uploader.change { it.copy(on = on) } }
@@ -163,6 +166,13 @@ class NightscoutSending internal constructor(
         }
 
     private fun asks(answer: (UploadAnswer) -> Unit, what: suspend () -> UploadAnswer) = turns.asks(answer, { uploader.upload() }, what)
+
+    private fun outcome(r: NsTestResult) =
+        when (r) {
+            is NsTestResult.Ok -> UploadAnswer.Done
+            NsTestResult.AuthFailed -> UploadAnswer.WrongPassword
+            is NsTestResult.Failed -> answer(r.why)
+        }
 
     private fun answer(why: Trouble) =
         when (why) {

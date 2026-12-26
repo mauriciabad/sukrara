@@ -67,6 +67,29 @@ final class FileDesk {
         run.start()
     }
 
+    /// *Reset All Settings*: the standard ones come as a file's do, with all they change said first, *Undo* and *Put Back* after it.
+    func openStandard() async {
+        await logic.settled()
+        let file = outbox.appending(path: "standard/" + SettingsFile.name(clock.now))
+        var standard = OwnSettings()
+        // those that come with an account or a page of sharing begin with it
+        (standard.uploadsEvery, standard.libreViewEvery) = (
+            logic.ownSettings.uploadsEvery.map { _ in Int(SettingsSpec.nostrInterval.default) },
+            logic.ownSettings.libreViewEvery.map { _ in SettingsSpec.libreViewInterval.default }
+        )
+        guard let data = try? SettingsFile.write(standard, app: ""), (try? StoreFiles.write(data, to: file)) != nil
+        else {
+            return
+        }
+        close()
+        let run = ImportRun(file, self, isStandard: true)
+        (incoming, isAside) = (run, false)
+        run.start()
+    }
+
+    /// `found`, setting by setting, over those of now.
+    func filed(_ found: SettingsFile.Found) -> FiledSettings { FiledSettings(again(found), over: logic.ownSettings) }
+
     /// An alert came.
     func stepAside() {
         guard let incoming else { return }

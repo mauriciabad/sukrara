@@ -122,13 +122,12 @@ struct SendingTests {
         #expect(tidepool.open?.id == id)
         await world.tell(
             .accounts(
-                .init(known: [.nightscout: Account(login: "other.example.org", address: "https://other.example.org")])))
+                .init(known: [.nightscout: Account(login: "other.example.org")])))
         #expect(nightscout.open == nil, "another site's address")
-        await world.tell(.accounts(.init(known: [.nightscout: Account(login: "example.org", address: site)])))
+        await world.tell(.accounts(.init(known: [.nightscout: Account(login: NightscoutSite.parse(site).host)])))
         #expect(nightscout.open?.site == site)
         await world.tell([.source(.init(person: .yours, kind: .sensor, pairing: .paired)), .history("me")])
         #expect(nightscout.open?.before.first?.site == site)
-        #expect(NightscoutSnapshot().account(site: site, at: world.clock.now).address == site)
     }
 
     /// A sensor that ended and was forgotten: its last hours may still wait.
@@ -210,6 +209,7 @@ private final class HandPlace: NightscoutEngine, TidepoolEngine {
     func look(newest: Date?, done: @escaping @Sendable () -> Void) { looked(done) }
 
     func connect(site: String, secret: String) async -> Answer { .success(()) }
+    func test() async -> Answer { .success(()) }
     func set(on: Bool) async -> Answer { .success(()) }
     func set(sends: NightscoutUploadFacts.Choice) async -> Answer { .success(()) }
     func set(usesV3: Bool) async -> Answer { .success(()) }

@@ -6886,9 +6886,13 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   goes and the way back is in *Import and Export*.
 - **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
-- **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
-  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and
-  lists every alert's level, with how it is now where that differs.
+- **Settings file**, Android's own (`contracts/settings/settings-file.json`), from an iPhone to another or to and from Android: alerts with
+  *Fine-Tuning*, ranges, unit, graph, metrics, the Live Activity's own, the sensor's reminders and countdown, the infusion sets and their
+  reminders, how pens' doses are taken, the upload intervals. Before *Use* it lists every alert's level, with how it is now where that
+  differs, and **Setting by Setting** (`FiledSettings`): *What Changes* with each new value and the one of now, *The Same as Before*, and
+  *Left Out* with the reason: each phone's own (source, accounts, who follows, where alerts ring, the calendar, widgets), what only
+  Android has, a value that can't be, another version's. After *Use* the same lists say what was done.
+- **Reset All Settings** brings the standard ones the same way: all they change is said first, then *Reset*, *Undo*, and *Put Back* for 30 days.
 - **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
   low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
   by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
@@ -6904,14 +6908,14 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 - **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
   ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`); of a
   file with all alerts off, that their phones get no low or high either.
-- **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
-  for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
+- **What no file changes**: by whose settings a follower alerts, and where a pump's alarms ring. Longer waits near a level, *Sensor Ended* turned
+  off and alarms of a followed pump that are off with it are named with what gets quieter.
 - **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
 - **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
-  (PDF) to send, save or print, without a name. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
+  (PDF) to send, save or print, without a name. Home leads to it too, under the log. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
   grey, *No readings yet*.
 
-**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *Asking an account* → *Stop*
+**States and exits**: *Settings reset* → *Undo*, or *Put Back* as after a file. *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *Asking an account* → *Stop*
 offers what came until then; closing the sheet leaves nothing. *Tandem's page* → *Cancel*, or *Try Again* when it doesn't open. *What is new shown* →
 *Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
 rings) → *Show* or *Don't Import*, on home, in the first start and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back

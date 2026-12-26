@@ -1289,17 +1289,36 @@ final class LiveLogic: Logic {
 
     /// This iPhone's own settings, also while a followed person's show.
     var ownSettings: OwnSettings {
-        OwnSettings(look: ownLook, alerts: own, sensorEnd: sensorEnd, uploadsEvery: share?.every)
+        OwnSettings(
+            look: ownLook, alerts: own, sensorEnd: sensorEnd, pens: doors.pens.settings,
+            pump: pumpCare?.kept ?? .init(),
+            uploadsEvery: share?.every, libreViewEvery: upload?.facts.minutes)
     }
 
     /// All of them from here on, or none.
     func set(_ new: OwnSettings) async -> Answer {
         let before = ownSettings
+        // what others keep: each only if it is another one
         func uploads(_ settings: OwnSettings) async -> Bool {
-            guard let share, let every = settings.uploadsEvery, every != share.every else { return true }
-            return if case .success = await share.set(every: every) { true } else { false }
+            if let share, let every = settings.uploadsEvery, every != share.every,
+                case .failure = await share.set(every: every)
+            {
+                return false
+            }
+            if let upload, let every = settings.libreViewEvery, every != upload.facts.minutes,
+                case .failure = await upload.set(minutes: every)
+            {
+                return false
+            }
+            if let pumpCare, settings.pump.checked != pumpCare.kept, case .failure = await pumpCare.set(settings.pump) {
+                return false
+            }
+            return settings.pens == doors.pens.settings ? true : await parts.pens.set(settings.pens) == nil
         }
-        guard await uploads(new) else { return .failure(.notStored) }
+        guard await uploads(new) else {
+            _ = await uploads(before)
+            return .failure(.notStored)
+        }
         do {
             try files.save(new.alerts)
             try await lookFile.save(new.look)
