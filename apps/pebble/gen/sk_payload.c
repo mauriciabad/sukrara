@@ -59,7 +59,7 @@ static int32_t rd_time(Rd *r) {
 static int32_t rd_until(Rd *r) {
   return rd_most(r, 1) ? rd_time(r) : SK_NEVER;
 }
-static void rd_raw(Rd *r, void *o, uint16_t n) {
+static void __attribute__((unused)) rd_raw(Rd *r, void *o, uint16_t n) { // only some profiles have such a value
   if (r->n - r->i < n) {
     r->bad = true;
     return;
@@ -117,6 +117,7 @@ static void rd_SkSt(Rd *r, SkSt *o) {
       break;
   }
 }
+#if SK_PROFILES & 3
 static void rd_SkLastItems(Rd *r, SkLastItems *o) {
   o->on = 1;
   o->k = rd_most(r, 1);
@@ -124,6 +125,8 @@ static void rd_SkLastItems(Rd *r, SkLastItems *o) {
   o->t = rd_time(r);
   o->m = rd_until(r);
 }
+#endif
+#if SK_PROFILES & 3
 static void rd_SkLast(Rd *r, SkLast *o) {
   o->on = 1;
   o->t = rd_time(r);
@@ -133,12 +136,16 @@ static void rd_SkLast(Rd *r, SkLast *o) {
   }
   o->until = rd_until(r);
 }
+#endif
+#if SK_PROFILES & 3
 static void rd_SkPumpM(Rd *r, SkPumpM *o) {
   o->on = 1;
   o->k = rd_most(r, 7);
   rd_text(r, &o->w, 40);
   o->until = rd_until(r);
 }
+#endif
+#if SK_PROFILES & 3
 static void rd_SkPump(Rd *r, SkPump *o) {
   o->on = 1;
   o->t = rd_time(r);
@@ -152,6 +159,8 @@ static void rd_SkPump(Rd *r, SkPump *o) {
     rd_SkPumpM(r, &o->m);
   }
 }
+#endif
+#if SK_PROFILES & 3
 static void rd_SkSensor(Rd *r, SkSensor *o) {
   o->s = rd_most(r, 4);
   o->start = SK_NIL;
@@ -187,11 +196,14 @@ static void rd_SkSensor(Rd *r, SkSensor *o) {
       break;
   }
 }
+#endif
+#if SK_PROFILES & 1
 static void rd_SkTir(Rd *r, SkTir *o) {
   o->on = 1;
   o->pct = rd_in(r, 0, 100);
   o->until = rd_time(r);
 }
+#endif
 static void rd_SkRing(Rd *r, SkRing *o) {
   o->on = 1;
   o->k = rd_most(r, 7);
@@ -199,6 +211,7 @@ static void rd_SkRing(Rd *r, SkRing *o) {
   o->relaxed = rd_most(r, 1);
   o->less = rd_most(r, 1);
 }
+#if SK_PROFILES & 2
 static void rd_SkTx(Rd *r, SkTx *o) {
   o->on = 1;
   o->t_n = rd_most(r, 64);
@@ -218,6 +231,8 @@ static void rd_SkTx(Rd *r, SkTx *o) {
     rd_raw(r, o->i[i1], 8);
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkRanges(Rd *r, SkRanges *o) {
   o->on = 1;
   {
@@ -233,6 +248,8 @@ static void rd_SkRanges(Rd *r, SkRanges *o) {
     }
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkMetric(Rd *r, SkMetric *o) {
   o->k = rd_most(r, 4);
   o->w = SK_NIL;
@@ -269,11 +286,15 @@ static void rd_SkMetric(Rd *r, SkMetric *o) {
       break;
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkUsualQ(Rd *r, SkUsualQ *o) {
   o->on = 1;
   o->side = rd_most(r, 1);
   o->min = rd_int(r);
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkUsual(Rd *r, SkUsual *o) {
   o->on = 1;
   if (rd_most(r, 1)) {
@@ -288,6 +309,8 @@ static void rd_SkUsual(Rd *r, SkUsual *o) {
     o->usual[i1] = rd_int(r);
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkLog(Rd *r, SkLog *o) {
   o->on = 1;
   o->order_n = 3;
@@ -298,6 +321,8 @@ static void rd_SkLog(Rd *r, SkLog *o) {
   rd_SkUsual(r, &o->long_);
   rd_SkUsual(r, &o->carbs);
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkDsMarks(Rd *r, SkDsMarks *o) {
   o->on = 1;
   o->rapid_n = rd_most(r, 4);
@@ -317,6 +342,8 @@ static void rd_SkDsMarks(Rd *r, SkDsMarks *o) {
     o->note[i1] = rd_most(r, 3);
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkDs(Rd *r, SkDs *o) {
   o->on = 1;
   o->hours = rd_in(r, 1, 48);
@@ -324,6 +351,8 @@ static void rd_SkDs(Rd *r, SkDs *o) {
   o->side = rd_most(r, 1);
   o->crown = rd_most(r, 1);
 }
+#endif
+#if SK_PROFILES & 2
 static void rd_SkRep(Rd *r, SkRep *o) {
   o->on = 1;
   {
@@ -343,6 +372,7 @@ static void rd_SkRep(Rd *r, SkRep *o) {
   o->cv = rd_int(r);
   o->ok = rd_in(r, 0, 255);
 }
+#endif
 SkRead sk_read(const uint8_t *b, uint16_t n, uint8_t profile, SkPayload *p) {
   memset(p, 0, sizeof *p);
   if (n < SK_HEAD || b[1] != profile || !(SK_PROFILES >> profile & 1)) return SK_BAD;

@@ -1,0 +1,32 @@
+{
+  "about": "The memory every watch must have left for the heap once the app is loaded, bytes (tools/verify_pbw.py fails a build with less): a watch keeps an app's code, its data and its heap in one place, 24 KB on aplite, 64 on basalt, chalk, diorite and flint, 128 on emery and gabbro. The heap holds the message box (2,048 and a request), two payloads (the kept one and the one arriving), the windows and the drawing. What takes from it is decided here, not found on a wrist.",
+  "ram": {
+    "aplite": 24576,
+    "basalt": 65536,
+    "chalk": 65536,
+    "diorite": 65536,
+    "flint": 65536,
+    "emery": 131072,
+    "gabbro": 131072
+  },
+  "heap": {
+    "app": {
+      "aplite": 9000,
+      "basalt": 24000,
+      "chalk": 24000,
+      "diorite": 24000,
+      "flint": 24000,
+      "emery": 64000,
+      "gabbro": 64000
+    },
+    "face": {
+      "aplite": 9000,
+      "basalt": 32000,
+      "chalk": 32000,
+      "diorite": 32000,
+      "flint": 32000,
+      "emery": 80000,
+      "gabbro": 80000
+    }
+  }
+}

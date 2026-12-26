@@ -6,7 +6,7 @@
 // The contracts' cases as data, for test/check.c: cases.json, rings.json, entries.json, undos.json, mutes.json,
 // freshness.json, units.json and the two amounts.json. Test code: no app or face build has it.
 #include "sk_payload.h"
-enum { CK_GLUCOSE, CK_AGE, CK_RATE, CK_DEG, CK_TREND, CK_DOUBLE, CK_UNIT, CK_BANDS, CK_HISTORY, CK_STATUS, CK_SIDE, CK_LEFT, CK_LAST, CK_LAST_AGO, CK_SENSOR, CK_WARM, CK_READY, CK_SENSOR_LIFE, CK_SENSOR_LEFT, CK_TIR, CK_PUMP, CK_IOB, CK_IOB_AGO, CK_IOB_OLD, CK_IOB_TEXT, CK_MODE, CK_MODE_WORD };
+enum { CK_GLUCOSE, CK_AGE, CK_RATE, CK_DEG, CK_TREND, CK_DOUBLE, CK_UNIT, CK_BANDS, CK_HISTORY, CK_STATUS, CK_SIDE, CK_LEFT, CK_LAST, CK_LAST_AGO, CK_SENSOR, CK_WARM, CK_READY, CK_SENSOR_LIFE, CK_SENSOR_LEFT, CK_TIR, CK_PUMP, CK_IOB, CK_IOB_AGO, CK_FRESHNESS, CK_RING, CK_IOB_OLD, CK_IOB_TEXT, CK_MODE, CK_MODE_WORD };
 typedef struct {
   uint8_t key;
   int32_t n;

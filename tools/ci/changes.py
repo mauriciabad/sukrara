@@ -46,6 +46,7 @@ import sys
 # - website: it publishes docs/ (the reports and developer docs), shows copies of Android goldens and the brand,
 #   reads the alert contracts (the sound test page), draws the watch face with tools/watchface (the playground), and
 #   checks every site URL the apps' code opens and the release key App Links name (tools/release/android-cert.sha256).
+# - pebble: the Pebble apps and the contracts their files are generated from.
 # - garmin: the Garmin apps (apps/garmin: the face, the watch app, the data field), the contracts their tests read (the watchface spec's cases and expect.json, the
 #   words, settings), the brand assets (its icons), the reference renderer its screenshots are diffed against
 #   (tools/watchface: the tests draw their references, #254) and the CI setup it runs (tools/ci/garmin*,
@@ -99,6 +100,10 @@ GROUPS = {
                 "tools/ci/garmin-sdk.sh", "tools/ci/garmin.lock", ".github/actions/garmin/"],
                ["apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md", "apps/garmin/field/CHANGELOG.md",
                 "apps/garmin/sdk/CHANGELOG.md", "contracts/apps/apps.json"]),
+    "pebble": (["apps/pebble/", "contracts/watchface/payload/", "contracts/graph/freshness/", "contracts/settings/units.json",
+                "contracts/treatments/amounts.json", "contracts/pump/cases/amounts.json", "contracts/apps/formats.json",
+                "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/pebble/PebblePlan.kt"],
+               ["apps/pebble/README.md"] + ["apps/pebble/%s/CHANGELOG.md" % a for a in ("app", "face", "plugin")]),
     "garmin-upload": (["tools/release/garmin-upload.py", "tools/release/garmin-upload.py.lock",
                        "tools/release/test_garmin_upload.py", "tools/release/release.py", "tools/release/stores.py",
                        "tools/release/versions.py", "tools/formats/release_check.py", "contracts/apps/apps.json",

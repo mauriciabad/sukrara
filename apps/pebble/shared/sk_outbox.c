@@ -105,7 +105,7 @@ static void new_id(SkOutbox *o, uint8_t id[16], uint32_t seed) {
 }
 
 bool sk_outbox_entry(SkOutbox *o, uint8_t kind, int32_t tenths, int32_t at, uint32_t seed) {
-  if (tenths <= 0) return false;
+  if (tenths <= 0 || tenths > 99999) return false;
   SkItem *it = add(o, SK_ASK_ENTRY);
   if (!it) return false;
   new_id(o, it->id, seed);

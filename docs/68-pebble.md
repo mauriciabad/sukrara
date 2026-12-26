@@ -1,6 +1,6 @@
 # 68 · Pebble: an app, a watch face, and glucose for other faces
 
-Issue #201. Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
+Issue #423. Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
 Android 2, the whole store catalogue, and a bench on the seven emulated watches with synthetic values. **Nothing was
 tried on a real watch.** The first release is being built since 2026-12-26 ([decided](#decided)).
 
@@ -197,7 +197,25 @@ All of it is the first release; the steps say what waits for what.
 8. **First test on a wrist** with a `.pbw` file, before the store: the Pebble app opens such a file without a store, an account or a cable.
 9. **Store and CI**: listings, publishing from CI, README, FEATURES.md, QA.md, the website.
 
-Proposed layout: `apps/pebble/{app,face,plugin,shared,gen,test,tools}`, the phone's side beside Garmin's in `:integrations`, a side `pebble` in the parity group `watchface-link`.
+The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Garmin's in `:integrations` (`pebble`), a side `pebble` in the parity group `watchface-link`.
+
+### In Sukrara
+
+**Step 3, the ground** (2026-12-26), from the bench:
+
+| Brought in | Changed on the way |
+|---|---|
+| The packed payload | its own version (`watch-packed`), since a new key moves its bytes though JSON readers ignore it; the glucose's time and value once, in the head; a number outside the schema's range is a damaged message |
+| The generator | in Python; it stops at an expectation it doesn't know, at a list or a text without a limit, and at changed bytes under a version that is out |
+| The rules in C | with what rings, the outbox, its signature; when a glucose turns old comes from the payload (`g.old`, #418), 5 minutes where it doesn't say |
+| The plugin's rules | `health/glucose` instead of `glucose/reading`; the value with its own time (`112 14:35`); the history in mg/dL |
+
+| Left out | Why |
+|---|---|
+| The bench's drawing | the design isn't approved: a placeholder stands in its place |
+| The cases run on the watches themselves | the same C runs on a computer with stricter checks; the bench had shown six watches agree |
+| Writes without a signature | the link says who speaks, and still: one rule for every watch, and what changes a dose or silences an alert doesn't hang on one check (payload README "The watch's requests") |
+| The plugin inside the app's file | the app would then ask for the local network and carry JavaScript ([why](../apps/pebble/README.md#the-plugin-is-an-app-of-its-own)) |
 
 ### On a real watch, first
 1. A night with *Standby Mode* on, one with it off: when is Bluetooth gone?

@@ -79,6 +79,8 @@ static void look(const SkPayload *p, const SkLook *l) {
     switch (w->key) {
       case CK_GLUCOSE: is("glucose", r.mgdl, w->n); break;
       case CK_AGE: near("age", r.age_s, w->n, 3); break;
+      case CK_FRESHNESS: is("freshness", r.look, w->n); break;
+      case CK_RING: is("ring", sk_rings(p, &r), w->n); break;
       case CK_RATE: is("rate", r.rate, w->n); break;
       case CK_DEG: is("deg", r.deg, w->n); break;
       case CK_TREND: is("trend", r.rate != SK_NIL, w->n); break;

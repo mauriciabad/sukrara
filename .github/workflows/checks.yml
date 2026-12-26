@@ -58,6 +58,7 @@ jobs:
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
       garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
+      pebble: ${{ steps.plan.outputs.pebble }}
       range: ${{ steps.plan.outputs.range }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -636,12 +637,38 @@ jobs:
   # No PoC build jobs: poc/ is frozen (never edited; untouched since the monorepo began), so jobs that ran only when
   # poc/ changed never ran. Its Python reference still runs in `rules` (sync_crosscheck.py).
 
+  # The Pebble apps (apps/pebble; docs/DEVELOPMENT.md › Pebble). The rules first: they need no SDK and take seconds. Then the
+  # three files, every watch in each, with the memory each must have left. No account and no secret: nothing is published here.
+  pebble:
+    needs: changes
+    if: needs.changes.outputs.pebble == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The generated files, the contracts' cases and damaged messages over the C and the plugin
+        run: apps/pebble/test/run.sh
+      - name: The SDK, kept between runs
+        id: sdk
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pebble-sdk
+          key: pebble-sdk-4.44-tool-5.5.1
+      - name: The pebble tool and its SDK
+        run: |
+          pipx run uv==0.13.17 tool install --python 3.13 pebble-tool==5.5.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          [ -d ~/.local/share/pebble-sdk/SDKs/4.44 ] || "$HOME/.local/bin/pebble" sdk install 4.44
+      - name: The app, the face and the plugin
+        run: |
+          for app in app face plugin; do apps/pebble/build.sh "$app"; done
+
   gate:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
     needs: [changes, rules, android, android-lint, android-release, android-play, iphone, mac, windows, windows-logic, windows-logic-tests,
-            windows-release, website, garmin, garmin-upload]
+            windows-release, website, garmin, garmin-upload, pebble]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -660,7 +687,8 @@ jobs:
                     "windows-logic": out.get("windows-logic") == "true",
                     "windows-logic-tests": out.get("windows-logic") == "true",
                     "windows-release": out.get("windows-release") == "true", "website": out.get("website") == "true",
-                    "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
+                    "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true",
+                    "pebble": out.get("pebble") == "true"}
           bad = []
           for job, should in wanted.items():
               r = needs.get(job, {}).get("result")

@@ -12,6 +12,7 @@ decoder together.
 
   apps/pebble/gen/sk_payload.{h,c}   the payload as C structs and the decoder
   apps/pebble/gen/sk_contract.h      the freshness steps, the message keys, the watch's requests and the phone's answers
+  apps/pebble/gen/sk_words.h         apps/pebble/words.json, English and Spanish
   apps/pebble/gen/sk_cases.{h,c}     the contracts' cases as C data (test/check.c runs them)
   apps/pebble/plugin/gen/contract.js what the plugin's rules need
   …/integrations/pebble/PebblePlan.kt   what the phone's packer walks
@@ -37,6 +38,7 @@ GEN = "apps/pebble/gen/"
 KOTLIN = "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/pebble/PebblePlan.kt"
 OUT_CASES = PAYLOAD + "packed-cases.json"
 PLUGIN = "apps/pebble/plugin/gen/contract.js"
+WORDS = "apps/pebble/words.json"  # {English: Spanish}: every word of the app and the face
 PROFILES = ["face", "app", "field"]
 HEADER = ("Sukrara — https://github.com/mauriciabad/sukrara", "Copyright (C) 2026 Maurici Abad",
           "SPDX-License-Identifier: GPL-3.0-or-later")
@@ -703,8 +705,19 @@ class C:
             return ["f(c, %s_on ? sk_sum((const char *)%s, %d) : 0);" % (at, at, n["n"])]
         return ["f(c, %s);" % at]
 
+    def used(self, n, bits, out):
+        """which profiles read each struct"""
+        if n["t"] in ("obj", "alt"):
+            out[struct(n)] = out.get(struct(n), 0) | bits
+        inner = [n["of"]] if "of" in n else [q for _, q in n["props"]] if n["t"] == "obj" else list(n["fields"].values()) if n["t"] == "alt" else []
+        for q in inner:
+            self.used(q, bits, out)
+
     def build(self):
         members, reads, flats = [], [], []
+        used = {}
+        for k, profiles, n in self.m["fields"]:
+            self.used(n, self.bits(profiles), used)
         for k, profiles, n in self.m["fields"]:
             self.note_enum("SK", k, n)
             bits = self.bits(profiles)
@@ -715,6 +728,11 @@ class C:
             reads += wrap(["  " + l for l in self.read("p->" + cid(k), n)] if all_ else here)
             here = ["  if (%d >> p->p & 1) {" % bits] + ["    " + l for l in self.flat("p->" + cid(k), n)] + ["  }"]
             flats += wrap(["  " + l for l in self.flat("p->" + cid(k), n)] if all_ else here)
+
+        def only(name, text):  # a build leaves out what none of its profiles has
+            return text if used[name] == 7 else "#if SK_PROFILES & %d\n%s\n#endif" % (used[name], text)
+        self.reads = [only(re.match(r"static void rd_(\w+)", t).group(1), t) for t in self.reads]
+        self.flats = [only(re.match(r"static void fl_(\w+)", t).group(1), t) for t in self.flats]
         return members, reads, flats
 
 
@@ -819,7 +837,7 @@ def c_payload(m):
         "static int32_t rd_until(Rd *r) {",
         "  return rd_most(r, 1) ? rd_time(r) : SK_NEVER;",
         "}",
-        "static void rd_raw(Rd *r, void *o, uint16_t n) {",
+        "static void __attribute__((unused)) rd_raw(Rd *r, void *o, uint16_t n) { // only some profiles have such a value",
         "  if (r->n - r->i < n) {",
         "    r->bad = true;",
         "    return;",
@@ -948,13 +966,20 @@ SENSOR = ["none", "warmup", "almost", "ok", "ending", "ended"]
 FRESH = ["fresh", "late", "struck", "gone"]
 
 
+def ring_kinds(m):
+    ring = [f for f in m["fields"] if f[0] == "ring"][0][2]["of"]
+    return dict(ring["props"])["k"]["vals"]
+
+
 def checks(m):
     """a key of cases.json's `watch` expectations → its value as C data: a number (thousandths, seconds, a place in a list) or
     a text. A key nobody knows stops the generator, so a new expectation can't go unheard."""
     pump = [f for f in m["fields"] if f[0] == "pump"][0][2]
     mode = dict(dict(pump["props"])["m"]["props"])["k"]["vals"]
     sides = ["low", "high"]
+    kinds = ring_kinds(m)
     flag = lambda v: int(bool(v))
+    look = {"current": 0, "fresh": 0, "late": 1, "struck": 2, "gone": 3}
     n = lambda f: lambda v: (NIL, None) if v is None else (f(v), None)
     s = lambda f: lambda v: (0, f(v))
     return {
@@ -965,6 +990,8 @@ def checks(m):
         "last": s(lambda v: ",".join("%s:%d" % (i["k"], milli(i["a"])) for i in v or [])), "lastAgo": n(int),
         "sensor": n(SENSOR.index), "warm": n(milli), "ready": n(int), "sensorLife": n(lambda v: round(v * 86400)),
         "sensorLeft": n(lambda v: round(v * 3600)), "tir": n(int), "pump": n(flag), "iob": n(milli), "iobAgo": n(int),
+        "freshness": n(look.__getitem__),
+        "ring": n(lambda v: sum(1 << kinds.index(k) for k in v)),
         "iobOld": n(flag), "iobText": s(lambda v: v or ""), "mode": n(mode.index), "modeWord": s(lambda v: v or ""),
     }
 
@@ -1074,7 +1101,7 @@ def c_cases(read, m, packed, flat):
                 flatten(n, whole.get(k), values)
         out.append("static const int32_t F%d[] = {%s};" % (i, ",\n    ".join(
             ", ".join(cint(v) for v in values[j:j + 16]) for j in range(0, len(values), 16))))
-        looks = c.get("watch", []) if x["list"] == "cases" else []
+        looks = c.get("watch", [])
         now = cases["now"]
         lines = []
         for j, w in enumerate(looks):
@@ -1122,8 +1149,7 @@ def c_cases(read, m, packed, flat):
                                     for c in load(read, AMOUNTS)["cases"]])
     table("SkWords", "SK_UNITS", [[str(milli(c["a"])), "0", cstr(c["n"].replace("−", "-"))]
                                   for c in load(read, PUMP_AMOUNTS)["cases"] if c["k"] == "iob" and abs(c["a"]) < 1e6])  # more than a message holds
-    kinds = [f for f in m["fields"] if f[0] == "ring"][0][2]["of"]
-    kinds = dict(kinds["props"])["k"]["vals"]
+    kinds = ring_kinds(m)
     bit = lambda ks: str(sum(1 << kinds.index(k) for k in ks))
     table("SkRings", "SK_RINGS", [[cstr(c["name"]), cint(NIL if c["age"] is None else c["age"]), cint(c.get("old", NIL)), bit(c["ring"]),
                                    bit(c["seen"]), bit(c["rings"]), bit(c["new"])] for c in load(read, PAYLOAD + "rings.json")["cases"]])
@@ -1253,6 +1279,21 @@ def kotlin(m):
     return out
 
 
+def c_words(read):
+    w = load(read, WORDS)
+    names = ["SK_W_" + re.sub(r"[^A-Z0-9]+", "_", k.upper()).strip("_") for k in w]
+    return c_header([
+        "// words.json, in the watch's language: Spanish when it is set to it, else English",
+        "#include <pebble.h>",
+        "enum { " + ", ".join(names) + " };",
+        "static inline const char *sk_word(int w) {",
+        "  static const char *const en[] = {%s};" % ", ".join(cstr(k) for k in w),
+        "  static const char *const es[] = {%s};" % ", ".join(cstr(v) for v in w.values()),
+        "  return (strncmp(i18n_get_system_locale(), \"es\", 2) ? en : es)[w];",
+        "}",
+    ])
+
+
 def plugin(read, m):
     f, reg = m["freshness"], load(read, PAYLOAD + "apps.json")
     values = {"version": m["payload"], "late": f["late"], "old": f["old"], "gone": f["gone"], "factor": load(read, UNITS)["factor"],
@@ -1277,6 +1318,7 @@ def outputs(read):
         GEN + "sk_payload.h": h,
         GEN + "sk_payload.c": c,
         GEN + "sk_contract.h": c_contract(m),
+        GEN + "sk_words.h": c_words(read),
         GEN + "sk_cases.h": ch,
         GEN + "sk_cases.c": cc,
         KOTLIN: kotlin(m),

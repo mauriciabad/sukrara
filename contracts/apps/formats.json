@@ -62,7 +62,7 @@
       "name": "Watch payload and the watch's writes",
       "version": 7,
       "spec": "contracts/watchface/payload/README.md",
-      "apps": ["android", "aura", "garmin-app", "garmin-field", "face-sdk"],
+      "apps": ["android", "aura", "garmin-app", "garmin-field", "face-sdk", "pebble-plugin"],
       "first": ["aura", "garmin-app", "garmin-field", "face-sdk"],
       "reads": "current",
       "carries": "the payload every profile gets (push and fetch; the pump's active insulin and state, 7, docs/54 P3), the fetch's report, the entries, undo and mute writes and their answers",

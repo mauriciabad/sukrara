@@ -1,0 +1,46 @@
+{
+  "name": "sukrara-face",
+  "author": "Maurici Abad",
+  "version": "0.1.0",
+  "private": true,
+  "keywords": [
+    "pebble-app"
+  ],
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Sukrara",
+    "uuid": "b852af2f-932f-4709-be04-fd8b639f22f5",
+    "sdkVersion": "3",
+    "enableMultiJS": false,
+    "targetPlatforms": [
+      "aplite",
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "messageKeys": {
+      "PAYLOAD": 1,
+      "REQUEST": 2,
+      "ANSWER": 3
+    },
+    "resources": {
+      "media": []
+    },
+    "companionApp": {
+      "android": {
+        "url": "https://sukrara.mauri.app",
+        "apps": [
+          {
+            "package": "app.mauri.sukrara"
+          }
+        ]
+      }
+    }
+  }
+}

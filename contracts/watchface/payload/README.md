@@ -244,8 +244,9 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
   a JSON reader ignores it. THE VERSION RULE below holds with it: another version → the head's glucose alone, and which side to
   update. `gen.py` keeps the bytes' fingerprint (`layout`) and refuses other bytes under a version that is out (`released`).
 - **`ring` goes to the face too** (`also`): a Pebble face can vibrate. The phone adds it to the face's payload before packing.
-- **A key that may be missing** (`g.old`, from phones since #418) stays one here: one rule for all of them, and its absence
-  means the same as in JSON, 5 minutes.
+- **A key that may be missing** stays one here, by the rule above; one that must be there has no byte before it. When a
+  glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
+  so its glucose is struck at 5 minutes.
 - **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character;
   anything else too long isn't sent. No message is over 2,048 bytes; a full day with 64 treatments takes about 1,500.
 

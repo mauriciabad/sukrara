@@ -759,6 +759,20 @@ picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what th
 - *Screenshots*: the SDK has no command for them; `screencapture -l` of the window, as
   [garmin-simulator-crossplatform-mcp](https://github.com/wroblisko/garmin-simulator-crossplatform-mcp) does.
 
+## Pebble
+
+The apps are in [`apps/pebble`](../apps/pebble/README.md) (what is where, the generator, the tests: its README).
+
+- **The tests need no Pebble**: `apps/pebble/test/run.sh` (a C compiler, Node).
+- **The SDK**: `uv tool install --python 3.13 pebble-tool==5.5.1`, then `pebble sdk install 4.44` (about 700 MB in
+  `~/Library/Application Support/Pebble SDK`; installing it accepts Pebble's terms and developer licence). No account, no
+  `pebble login`. To remove it: `uv tool uninstall pebble-tool`, then that folder and `/var/tmp/pebble-sdk`.
+- **Build**: `apps/pebble/build.sh app | face | plugin [--test]` → `apps/pebble/dist/*.pbw`, for all seven watches, checked.
+- **In the emulator**: `apps/pebble/tools/emulator.sh app | face <watch> <folder>` installs it, sends the contract's cases and
+  takes the pictures. Always through `tools/qemu-quiet.sh`: by itself Pebble's emulator plays sounds on the Mac and opens its
+  ports to the network. Its pictures are the same at every start, so they can be compared exactly.
+- **On CI**: the job `pebble` runs the tests, then the three builds with the SDK from the cache.
+
 ## Windows VM
 
 A Windows 11 VM on the Mac for testing Windows apps (first used for Sugar Sense's tray app,

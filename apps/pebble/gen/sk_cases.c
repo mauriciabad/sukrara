@@ -38,12 +38,15 @@ static void fl_SkSt(const SkSt *o, void (*f)(void *, int32_t), void *c) {
       break;
   }
 }
+#if SK_PROFILES & 3
 static void fl_SkLastItems(const SkLastItems *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->k);
   f(c, o->a);
   f(c, o->t);
   f(c, o->m);
 }
+#endif
+#if SK_PROFILES & 3
 static void fl_SkLast(const SkLast *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->t);
   f(c, o->items_n);
@@ -52,11 +55,15 @@ static void fl_SkLast(const SkLast *o, void (*f)(void *, int32_t), void *c) {
   }
   f(c, o->until);
 }
+#endif
+#if SK_PROFILES & 3
 static void fl_SkPumpM(const SkPumpM *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->k);
   f(c, sk_sum(o->w.s, o->w.n));
   f(c, o->until);
 }
+#endif
+#if SK_PROFILES & 3
 static void fl_SkPump(const SkPump *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->t);
   f(c, o->old);
@@ -67,6 +74,8 @@ static void fl_SkPump(const SkPump *o, void (*f)(void *, int32_t), void *c) {
     fl_SkPumpM(&o->m, f, c);
   }
 }
+#endif
+#if SK_PROFILES & 3
 static void fl_SkSensor(const SkSensor *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->s);
   switch (o->s) {
@@ -85,16 +94,20 @@ static void fl_SkSensor(const SkSensor *o, void (*f)(void *, int32_t), void *c) 
       break;
   }
 }
+#endif
+#if SK_PROFILES & 1
 static void fl_SkTir(const SkTir *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->pct);
   f(c, o->until);
 }
+#endif
 static void fl_SkRing(const SkRing *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->k);
   f(c, o->side);
   f(c, o->relaxed);
   f(c, o->less);
 }
+#if SK_PROFILES & 2
 static void fl_SkTx(const SkTx *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->t_n);
   for (int i1 = 0; i1 < o->t_n; i1++) {
@@ -113,6 +126,8 @@ static void fl_SkTx(const SkTx *o, void (*f)(void *, int32_t), void *c) {
     f(c, sk_sum(o->i[i1], 8));
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkRanges(const SkRanges *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->w);
   f(c, o->pct);
@@ -121,6 +136,8 @@ static void fl_SkRanges(const SkRanges *o, void (*f)(void *, int32_t), void *c) 
     f(c, o->b[i1]);
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkMetric(const SkMetric *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->k);
   switch (o->k) {
@@ -146,10 +163,14 @@ static void fl_SkMetric(const SkMetric *o, void (*f)(void *, int32_t), void *c) 
       break;
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkUsualQ(const SkUsualQ *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->side);
   f(c, o->min);
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkUsual(const SkUsual *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->q.on ? 1 : SK_NIL);
   if (o->q.on) {
@@ -161,6 +182,8 @@ static void fl_SkUsual(const SkUsual *o, void (*f)(void *, int32_t), void *c) {
     f(c, o->usual[i1]);
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkLog(const SkLog *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->order_n);
   for (int i1 = 0; i1 < o->order_n; i1++) {
@@ -170,6 +193,8 @@ static void fl_SkLog(const SkLog *o, void (*f)(void *, int32_t), void *c) {
   fl_SkUsual(&o->long_, f, c);
   fl_SkUsual(&o->carbs, f, c);
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkDsMarks(const SkDsMarks *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->rapid_n);
   for (int i1 = 0; i1 < o->rapid_n; i1++) {
@@ -188,12 +213,16 @@ static void fl_SkDsMarks(const SkDsMarks *o, void (*f)(void *, int32_t), void *c
     f(c, o->note[i1]);
   }
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkDs(const SkDs *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->hours);
   fl_SkDsMarks(&o->marks, f, c);
   f(c, o->side);
   f(c, o->crown);
 }
+#endif
+#if SK_PROFILES & 2
 static void fl_SkRep(const SkRep *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->d);
   f(c, o->cov);
@@ -206,6 +235,7 @@ static void fl_SkRep(const SkRep *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->cv);
   f(c, o->ok);
 }
+#endif
 void sk_flat(const SkPayload *p, void (*f)(void *, int32_t), void *c) {
   f(c, p->g.on ? 1 : SK_NIL);
   if (p->g.on) {

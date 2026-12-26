@@ -1,0 +1,77 @@
+{
+  "name": "sukrara-plugin",
+  "author": "Maurici Abad",
+  "version": "0.1.0",
+  "private": true,
+  "keywords": [
+    "pebble-plugin"
+  ],
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Sukrara glucose",
+    "uuid": "44993526-5aa9-43bd-a0a3-060cafb80a91",
+    "sdkVersion": "3",
+    "projectType": "plugin",
+    "usesPermissions": [
+      {
+        "name": "LocalNetwork",
+        "reason": "To read your glucose from Sukrara on this phone",
+        "required": true
+      }
+    ],
+    "plugin": {
+      "description": "Your glucose from Sukrara, for the faces and apps you allow.",
+      "script": "src/plugin/index.js",
+      "definesPermissions": [
+        {
+          "name": "ReadGlucose",
+          "label": "Read your glucose",
+          "kind": "read"
+        }
+      ],
+      "sources": [
+        {
+          "category": "health",
+          "items": [
+            "glucose"
+          ],
+          "callerPermissions": [
+            "ReadGlucose"
+          ],
+          "properties": {
+            "name": [
+              "shortText"
+            ],
+            "glucose": [
+              "shortText",
+              "longText",
+              "numericValue"
+            ],
+            "reading": [
+              "shortText"
+            ],
+            "trend": [
+              "shortText"
+            ],
+            "level": [
+              "shortText"
+            ],
+            "time": [
+              "timestamp"
+            ],
+            "reading_time": [
+              "timestamp"
+            ],
+            "status": [
+              "shortText"
+            ],
+            "history": [
+              "series.numericValue"
+            ]
+          },
+          "suggestedRefreshIntervalSec": 60
+        }
+      ]
+    }
+  }
+}

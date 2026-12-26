@@ -53,6 +53,8 @@ Checks
   looks       the drawings of what a person wears: the Android drawables and the catalogue code are what tools/looks/gen.py
               makes of contracts/sensor/sensors.json, contracts/pump/{sets,pumps}.json, contracts/pens/pens.json and the
               Mac's SVGs
+  pebble      the Pebble apps (apps/pebble): the files gen.py writes from the contracts are current, no JavaScript, test
+              code or log line in the app and the face
   strings     new hardcoded UI text in Android Kotlin; each module's values/ and values-es/ keys in sync
   cleartext   the app permits cleartext only to loopback (network_security_config, for Juggluco): every
               http:// / ws:// literal or "http"/"ws" scheme in Android Kotlin and Mac Swift, and every place that opens a
@@ -177,6 +179,7 @@ import collections
 import fnmatch
 import functools
 import html
+import importlib.util
 import json
 import os
 import re
@@ -1470,6 +1473,44 @@ def normal_field(path, kinds):
     return ".".join(parts)
 
 
+PEBBLE = "apps/pebble/"
+PEBBLE_WATCH = re.compile(r"^apps/pebble/(app|face|shared)/")
+# what only the tests have: the contracts' cases as data
+PEBBLE_TEST_NAMES = re.compile(r"\b(sk_cases\.h|sk_flat|SK_CASES|SK_WRITES)\b")
+PEBBLE_LOG = re.compile(r"\b(APP_LOG|app_log|printf|console\.\w+)\s*\(")
+
+
+def check_pebble(ch, rep):
+    """pebble: the Pebble apps (apps/pebble, docs/68). Whole tree at the change's revision:
+    - what apps/pebble/tools/gen.py writes (the C decoder and cases, the phone's plan, the plugin's constants, the packed
+      bytes) is what the contracts say; a packed form that is out keeps its version's bytes;
+    - no JavaScript in the app or the face: nothing of ours there may go online or reach the Pebble app's log;
+    - no test code in them, and nothing written to the log: the Pebble app keeps it, and it goes out with a bug report."""
+    files = tree_files(ch)
+    if PEBBLE + "tools/gen.py" not in files:
+        return
+    spec = importlib.util.spec_from_file_location("pebble_gen", os.path.join(HERE, "..", "..", PEBBLE, "tools", "gen.py"))
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    try:
+        for path, want in gen.outputs(ch.blob).items():
+            if ch.blob(path) != want:
+                rep.add("FAIL", "pebble", "%s is stale or edited by hand: run python3 apps/pebble/tools/gen.py and commit it." % path)
+    except gen.Stop as e:
+        rep.add("FAIL", "pebble", "apps/pebble/tools/gen.py: %s" % e)
+    for p in files:
+        if PEBBLE_WATCH.match(p) and p.endswith((".js", ".mjs", ".ts")):
+            rep.add("FAIL", "pebble", "%s: no JavaScript in the Pebble app or face: with it the Pebble app logs our messages\n"
+                    "and could send them on (docs/68 \"The link\"). The plugin is apps/pebble/plugin." % p)
+        if not (PEBBLE_WATCH.match(p) and p.endswith((".c", ".h")) or p.startswith(PEBBLE + "plugin/src/")):
+            continue
+        for n, l in code_lines(ch.blob(p) or ""):
+            if PEBBLE_TEST_NAMES.search(l):
+                rep.add("FAIL", "pebble", "%s:%d names the tests' cases: made-up readings are never in a build (apps/pebble/test)." % (p, n))
+            if PEBBLE_LOG.search(l):
+                rep.add("FAIL", "pebble", "%s:%d writes to the log, which the Pebble app keeps and sends with a report: take it out." % (p, n))
+
+
 def check_settings(ch, rep):
     """settings: THE schema (contracts/settings/settings.json; the user, 2026-10-21: "make something that makes sure
     settings don't diverge across platforms"). Whole tree at the change's revision:
@@ -1885,6 +1926,7 @@ WORD_TEXTS = (
     ("apps/garmin/*/store/description-es.txt", "es", "lines"),
     ("apps/garmin/*/store/whats-new/es/*.txt", "es", "lines"),
     ("apps/garmin/*/store/listing.json", None, "json"),
+    ("apps/pebble/words.json", None, "pairs"),
 )
 # The switch: without this file the words check only prints NOTEs. Turn it on once the texts of #319 and #315 are fixed:
 #   git rev-parse HEAD > tools/check/words-strict
@@ -2288,6 +2330,7 @@ STATIC = (
     (check_trend, ("trend",)),
     (check_settings, ("settings",)),
     (check_looks, ("looks",)),
+    (check_pebble, ("pebble",)),
     (check_states, ("states",)),
     (check_reused, ("reused",)),
     (check_durations, ("durations",)),
