@@ -103,8 +103,15 @@
             tile(shown, 240, 78)
             tile(shown, 170, 78)
             title("Apple Watch")
-            tile(shown, 191, 81.5)
-            tile(shown, 152, 69.5)
+            HStack {
+                tile(shown, 198, 81.5); tile(shown, 165, 72.5)
+            }
+            HStack {
+                tile(shown, 194, 80.5); tile(shown, 152, 69.5)
+            }
+            HStack {
+                tile(nil, 198, 81.5); tile(nil, 152, 69.5)
+            }
             title("Ended")
             ActivityCardView(shown: nil, alertsGoOn: true)
                 .frame(width: 371)
@@ -115,7 +122,7 @@
         private func tile(_ shown: ActivityLook?, _ width: CGFloat, _ height: CGFloat) -> some View {
             SmallActivityView(shown: shown)
                 .frame(width: width, height: height)
-                .background(Color(cgColor: GlucoseCard.widgetBackground(dark: true)), in: .rect(cornerRadius: 16))
+                .clipShape(.rect(cornerRadius: 22))
                 .environment(\.colorScheme, .dark)
         }
 

@@ -576,10 +576,10 @@
       {
         "id": "activity-small",
         "kind": "card",
-        "entry": "SmallActivityView: two CardPicture (GlucoseCard.draw), one per part",
+        "entry": "SmallActivityView: two CardPicture (GlucoseCard.draw), one per part, in the boxes of SmallCard, each drawn smaller and shown up to 1.25 times as large",
         "parts": ["value", "graph"],
-        "size": "the Live Activity's small form, CarPlay's 170 x 78, 240 x 78 and 240 x 100 and the Apple Watch's 152 x 69.5 to 191 x 81.5, less 8 pt on each side: 'sizes' are the graph's, beside the value, which has 54 % of the width (69 x 54 on the smallest)",
-        "sizes": [[59, 54], [67, 62], [77, 66], [99, 62], [99, 84]],
+        "size": "the Live Activity's small form, one for both: the Apple Watch's 152 x 69.5 to 198 x 81.5 and CarPlay's 170 x 78, 240 x 78 and 240 x 100, less SmallCard.margins. 'sizes' are the graph's as the renderer draws it, beside the value, on forms with room for what was logged; the form itself shows no treatments (WidgetSnapshot.small), and every size, the smallest too, is drawn as it is in SmallCardTests (apps/ios)",
+        "sizes": [[57, 50], [61, 53], [66, 54], [81, 51], [81, 69]],
         "files": ["apps/ios/Shared/SmallActivity.swift", "apps/ios/Shared/CardPictures.swift"]
       },
       {

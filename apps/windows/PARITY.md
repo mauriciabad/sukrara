@@ -37,6 +37,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraCore/Import/ImportRules.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
+- `SukraraGraph/SmallCard.swift`: the iPhone's alone: where the parts stand in the Live Activity's small form, on an Apple Watch and in CarPlay; a PC shows it nowhere
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
 - `sukrara-snap/CardSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `sukrara-snap/PumpSnapshots.swift`: lists the made-up pump's states: on Windows the tests hold SyntheticPump.cs against contracts/pump/synthetic.json

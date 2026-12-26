@@ -61,16 +61,6 @@
         }
       }
     },
-    "Not updated any more" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya no se actualiza"
-          }
-        }
-      }
-    },
     "Open Sukrara" : {
       "localizations" : {
         "es" : {

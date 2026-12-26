@@ -93,6 +93,7 @@ struct LiveActivityView: View {
                             "Everyone in the car sees it. To hide it there, turn off Live Activities in Settings on the car's screen."
                         ))
                 }
+                WatchPlaceSection()
             }
         }
         .navigationTitle("Live Activity")
