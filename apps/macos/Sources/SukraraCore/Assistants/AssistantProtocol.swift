@@ -184,7 +184,7 @@ public struct AssistantTool: Sendable {
             ),
             choice: Choice(
                 name: "period", title: ("Period", "Periodo"),
-                values: AssistantPeriod.allCases.map(\.rawValue), standard: "today")),
+                values: AssistantQuestion.Period.allCases.map(\.rawValue), standard: "today")),
         AssistantTool(
             action: .lastTreatments, title: ("Last treatments", "Últimos tratamientos"),
             model: (

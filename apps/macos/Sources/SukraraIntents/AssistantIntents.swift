@@ -65,7 +65,7 @@ public struct GlucosePeriodIntent: AppIntent {
     public init() {}
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let text = try await said(.period(period))
+        let text = try await said(.period(AssistantQuestion.Period(rawValue: period.rawValue) ?? .today))
         return .result(value: text, dialog: "\(text)")
     }
 }
@@ -95,7 +95,15 @@ public struct LastTreatmentsIntent: AppIntent {
     }
 }
 
-extension AssistantPeriod: AppEnum {
+/// `AssistantQuestion.Period` again: the system reads a choice only from the module that has the actions.
+public enum AssistantPeriod: String, AppEnum {
+    case lastNight = "last_night"
+    case today, yesterday
+    case days7 = "7_days"
+    case days14 = "14_days"
+    case days30 = "30_days"
+    case days90 = "90_days"
+
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(
         name: LocalizedStringResource("Period", table: "Assistants"))
     public static let caseDisplayRepresentations: [AssistantPeriod: DisplayRepresentation] = [

@@ -11,7 +11,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| Asking from AI apps, Spotlight and Shortcuts | 1484 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
+| Asking from AI apps, Spotlight and Shortcuts | 1488 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
 | Home | 298 lines: Moment |  |
 
 ## Without a twin of their own
