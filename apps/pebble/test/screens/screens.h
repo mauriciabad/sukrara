@@ -18,6 +18,7 @@ void screens_tick(TimeUnits units, TickHandler f);
 AppTimer *screens_timer(uint32_t ms, AppTimerCallback f, void *data);
 void screens_timer_off(AppTimer *t);
 bool screens_near(void);
+PreferredContentSize screens_size(void);
 void screens_click(ButtonId b, ClickHandler f);
 void screens_long(ButtonId b, uint16_t ms, ClickHandler f, ClickHandler up);
 void screens_raw(ButtonId b, ClickHandler down, ClickHandler up, void *context);
@@ -44,4 +45,6 @@ void screens_text(GContext *g, const char *s, GFont font, GRect box, GTextOverfl
 #define window_long_click_subscribe(b, ms, f, up) screens_long(b, ms, f, up)
 #define window_raw_click_subscribe(b, down, up, context) screens_raw(b, down, up, context)
 #define malloc(n) screens_malloc(n)
+#undef preferred_content_size
+#define preferred_content_size() screens_size()
 #endif

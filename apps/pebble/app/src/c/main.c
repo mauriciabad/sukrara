@@ -26,6 +26,7 @@ static bool s_holding;
 static void draw(Layer *layer, GContext *g) {
   GRect b = layer_get_bounds(layer);
   kit_begin(g, b.size, b.size.h, quiet_time_is_active());
+  g_large = preferred_content_size() > (BIG ? PreferredContentSizeLarge : PreferredContentSizeMedium);
   graphics_context_set_antialiased(g, true);
   graphics_context_set_fill_color(g, PAPER);
   graphics_fill_rect(g, GRect(-b.origin.x, -b.origin.y, W, H), 0, GCornerNone);

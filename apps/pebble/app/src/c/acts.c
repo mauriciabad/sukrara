@@ -118,13 +118,13 @@ static SCREEN rows_round(int n, int sel) {
   for (int d = -1; d <= 1; d++) {
     if (sel + d < 0 || sel + d >= n) continue;
     line_of(&s_rows[sel + d]);
-    int y = CY + d * (h + other) / 2, font = s_line.off ? FM : FH, ty = !d && s_line.text[0] ? y - (BIG ? 12 : 9) : y;
+    int y = CY + d * (h + other) / 2, font = s_line.off ? UP(FM) : FH, ty = !d && s_line.text[0] ? y - (BIG ? 12 : 9) : y;
     GColor ink = d ? (s_line.off ? SOFT : INK) : PAPER, ground = d ? PAPER : INK;
     font = fitf(s_line.title, font, room(y) - s - 6 - (d ? 0 : 6));
     int x = CX - (txtw(font, s_line.title) + s + 6) / 2;
     line_sign(x + s / 2, ty, s, !d, ink, ground);
     txt(font, s_line.title, x + s + 6, ty, AT_LEFT, ink);
-    if (!d && s_line.text[0]) txt(fitf(s_line.text, FB, W - 16), s_line.text, CX, y + (BIG ? 17 : 13), AT_MIDDLE, ink);
+    if (!d && s_line.text[0]) txt(fitf(s_line.text, UP(FB), W - 16), s_line.text, CX, y + (BIG ? 17 : 13), AT_MIDDLE, ink);
   }
 }
 
@@ -139,9 +139,9 @@ static SCREEN rows_rect(int n, int sel, int top) {
     line_sign(x + s / 2, middle, s, chosen, ink, ground);
     if (down) icon(I_DOWN, W - (BIG ? 12 : 9), y + h - (BIG ? 8 : 7), 9, ink, ground);
     if (up) icon(I_UP, W - (BIG ? 12 : 9), y + (BIG ? 8 : 7), 9, ink, ground);
-    int font = fitf(s_line.title, s_line.off ? FM : FT, W - tx - 3 - (up || down ? 12 : 0));
+    int font = fitf(s_line.title, UP(s_line.off ? FM : FT), W - tx - 3 - (up || down ? 12 : 0));
     txt(font, s_line.title, tx, s_line.text[0] ? middle - (BIG ? 9 : 7) : middle, AT_LEFT, ink);
-    if (s_line.text[0]) txt(FR, s_line.text, tx, middle + (BIG ? 14 : 11), AT_LEFT, ink);
+    if (s_line.text[0]) txt(fitf(s_line.text, UP(FR), W - tx - 3), s_line.text, tx, middle + (BIG ? 14 : 11), AT_LEFT, ink);
   }
 }
 
@@ -181,7 +181,7 @@ void screen_pen(void) {
     bool chosen = st.pen == i;
     int y = top + i * h;
     if (chosen) rect(0, y, W, h, 0, INK);
-    int font = fitf(t, FT, ROUND ? room(y + h / 2) - 8 : W - (BIG ? 18 : 12));
+    int font = fitf(t, UP(FT), ROUND ? room(y + h / 2) - 8 : W - (BIG ? 18 : 12));
     txt(font, t, ROUND ? CX : BIG ? 12 : 8, y + h / 2, ROUND ? AT_MIDDLE : AT_LEFT, chosen ? PAPER : INK);
   }
   para(ROUND ? (BIG ? FT : FB) : BIG ? G28B : G18B, b, CX, ROUND ? (BIG ? 38 : 26) : BIG ? 16 : 10, ROUND ? W * 64 / 100 : W - 16, AT_MIDDLE, INK);
@@ -250,10 +250,10 @@ void screen_amount(void) {
   } else {
     strcpy(b, T(NOW));
   }
-  txt(fitf(b, st.ago ? FB : FT, w - 4), b, x, CY, AT_MIDDLE, !held && st.when ? kink(k) : INK);
+  txt(fitf(b, UP(st.ago ? FB : FT), w - 4), b, x, CY, AT_MIDDLE, !held && st.when ? kink(k) : INK);
   const char *hold = held ? T(KEEP_HOLDING) : BIG ? T(HOLD_TO_LOG) : T(HOLD_TO_LOG_SHORT);
-  txt(fitf(hold, FT, held ? W - BAR : w - 4), hold, x + (ROUND ? 2 : 0), hold_y + hh / 2, AT_MIDDLE, held ? INK : kit.night ? COLR(0xFFFFFF, GColorBlack) : GColorWhite);
-  if (mutes() && !(ROUND && !BIG && same)) txt(fitf(mutes(), FR, ROUND ? room(y) : W - BAR), mutes(), x, y, AT_MIDDLE, INK);
+  txt(fitf(hold, UP(FT), held ? W - BAR : w - 4), hold, x + (ROUND ? 2 : 0), hold_y + hh / 2, AT_MIDDLE, held ? INK : kit.night ? COLR(0xFFFFFF, GColorBlack) : GColorWhite);
+  if (mutes() && !(ROUND && !BIG && same)) txt(fitf(mutes(), UP(FR), ROUND ? room(y) : W - BAR), mutes(), x, y, AT_MIDDLE, INK);
   if (!held) return;
   icon(I_CHECK, W - BAR / 2, CY, BIG ? 26 : 20, INK, PAPER);
   flood(W, CY, corner() * held / 100);
@@ -275,7 +275,7 @@ void screen_sending(void) {
   int dots = BIG ? (ROUND ? 96 : 84) : ROUND ? 66 : 60, y = BIG ? (ROUND ? 140 : 128) : ROUND ? 100 : 94;
   for (int i = 0; i < 3; i++) disc(CX + (i - 1) * (BIG ? 26 : 19), dots, (g_dots % 3 == i ? 9 : 5) - (BIG ? 0 : 1), INK);
   txt(fitf(t, FH, W - 16), t, CX, y, AT_MIDDLE, INK);
-  txt(FB, T(SENDING_TO_YOUR_PHONE), CX, y + (BIG ? 30 : 24), AT_MIDDLE, INK);
+  txt(fitf(T(SENDING_TO_YOUR_PHONE), UP(FB), W - 16), T(SENDING_TO_YOUR_PHONE), CX, y + (BIG ? 30 : 24), AT_MIDDLE, INK);
 }
 
 static struct {
@@ -403,7 +403,7 @@ void screen_answer(void) {
   txt(fitf(s_a.title, FH, w), s_a.title, x, y, AT_MIDDLE, s_a.ink);
   y += BIG ? 30 : 23;
   if (s_a.what) {
-    txt(fitf(s_a.what, FT, w), s_a.what, x, y, AT_MIDDLE, s_a.ink);
+    txt(fitf(s_a.what, UP(FT), w), s_a.what, x, y, AT_MIDDLE, s_a.ink);
     y += BIG ? 28 : 21;
   }
   if (s_a.more) para(FR, s_a.more, x, y - 4, W - (ROUND ? W * 26 / 100 : BIG ? 40 : 32), AT_MIDDLE, s_a.ink);
@@ -417,7 +417,7 @@ void screen_mute(void) {
   icon(I_OFF, x, top, BIG ? 26 : 19, ink, ground);
   bar(I_PLUS, st.muted ? I_BELL : I_OFF, I_MINUS);
   const char *t = st.muted ? of_side(side, SK_W_ALL_ALERTS_MUTED, SK_W_LOWS_MUTED, SK_W_HIGHS_MUTED) : of_side(side, SK_W_MUTE_ALL_ALERTS, SK_W_MUTE_LOWS, SK_W_MUTE_HIGHS);
-  txt(fitf(t, FT, W - BAR - (ROUND ? 24 : 6)), t, x, top + (BIG ? 31 : 22), AT_MIDDLE, ink);
+  txt(fitf(t, UP(FT), W - BAR - (ROUND ? 24 : 6)), t, x, top + (BIG ? 31 : 22), AT_MIDDLE, ink);
   int32_t to = st.muted ? st.until : st_length() ? time(NULL) + st_length() * 60 : SK_NEVER;
   if (to == SK_NEVER) {
     para(FH, T(UNTIL_I_UNMUTE), x, y, W - BAR - (ROUND ? 40 : 12), AT_MIDDLE, ink);
@@ -430,10 +430,10 @@ void screen_mute(void) {
     num(f, n, from, y + g_bump, ink, AT_LEFT);
     txt(FT, unit, from + w + 5, y + f.cap - (BIG ? 8 : 6), AT_LEFT, ink);
     t = until(to);
-    txt(fitf(t, FT, W - BAR - (ROUND ? 16 : 6)), t, x, y + f.cap + (BIG ? 20 : 14), AT_MIDDLE, ink);
+    txt(fitf(t, UP(FT), W - BAR - (ROUND ? 16 : 6)), t, x, y + f.cap + (BIG ? 20 : 14), AT_MIDDLE, ink);
   }
   t = side == SK_MUTE_SIDE_HIGH ? T(VERY_HIGH_TOO) : T(VERY_LOW_TOO); // what is easily forgotten
-  txt(fitf(t, FB, W - BAR - (ROUND ? W * 22 / 100 : 6)), t, x, H - (ROUND ? (BIG ? 56 : 38) : BIG ? 34 : 24), AT_MIDDLE, ink);
+  txt(fitf(t, UP(FB), W - BAR - (ROUND ? W * 22 / 100 : 6)), t, x, H - (ROUND ? (BIG ? 56 : 38) : BIG ? 34 : 24), AT_MIDDLE, ink);
 }
 
 // ---- an alert: a value's range by its colour, word and shape; a trend's words are the reason, the colour stays the value's

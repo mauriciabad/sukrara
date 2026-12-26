@@ -17,6 +17,7 @@
 #undef window_long_click_subscribe
 #undef window_raw_click_subscribe
 #undef malloc
+#undef preferred_content_size
 
 #include "sk_payload.h"
 #if SK_PROFILES & 2
@@ -28,7 +29,7 @@
 enum { SETUP = 100, KEYS, SAID };
 // WALK: the clock stands where the scene says from the first moment, and waits longer than a frame's end when it gets there: a hold, an
 // answer that doesn't come. FAR: the phone is out of reach. CLEAR: the app forgets what it kept
-enum { NIGHT = 1, SPANISH = 2, TWELVE = 4, WALK = 8, FAR = 16, CLEAR = 32 };
+enum { NIGHT = 1, SPANISH = 2, TWELVE = 4, WALK = 8, FAR = 16, CLEAR = 32, LARGE = 64 };
 
 static struct __attribute__((packed)) {
   uint8_t flags;
@@ -63,6 +64,7 @@ const char *screens_locale(void) { return s.flags & SPANISH ? "es_ES" : "en_US";
 bool screens_24h(void) { return !(s.flags & TWELVE); }
 bool screens_quiet(void) { return s.flags & NIGHT; }
 bool screens_near(void) { return !(s.flags & FAR); }
+PreferredContentSize screens_size(void) { return s.flags & LARGE ? PreferredContentSizeExtraLarge : PreferredContentSizeMedium; }
 
 // ---- the stack: it ends where the app's own memory begins. It is filled before, and what stays filled was never used ----
 

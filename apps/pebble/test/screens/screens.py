@@ -36,7 +36,7 @@ SMALL = {"basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack; the fir
 EVENTS = {"basalt", "diorite", "emery", "flint"}  # a timeline event can cover the face
 FREE = 256
 PAYLOAD, RING, SETUP, KEYS, SAID = 1, 4, 100, 101, 102
-NIGHT, SPANISH, TWELVE, WALK, FAR, CLEAR = 1, 2, 4, 8, 16, 32
+NIGHT, SPANISH, TWELVE, WALK, FAR, CLEAR, LARGE = 1, 2, 4, 8, 16, 32, 64
 
 
 def pebble(*args, **kw):
@@ -183,7 +183,7 @@ def run(app, watch, folder, only):
                 w.say("scene", n, x.name)
                 flags = (NIGHT if x.night else 0) | (SPANISH if x.es else 0) | (TWELVE if x.twelve else 0)
                 if x.payload["p"] == "app":
-                    flags |= WALK | (FAR if x.far or step and step.far else 0)
+                    flags |= WALK | (FAR if x.far or step and step.far else 0) | (LARGE if x.large else 0)
                 parts = {SETUP: struct.pack("<BHiH", flags, n, x.now, step.ms if step else 0 if flags & WALK else x.ms)}
                 if x.has_payload and not step:
                     parts[PAYLOAD] = x.bytes(gen, m)

@@ -8,6 +8,7 @@
 View view;
 int g_bump;
 bool g_flash;
+bool g_large;
 uint8_t g_dots;
 
 // ---- what there is to show

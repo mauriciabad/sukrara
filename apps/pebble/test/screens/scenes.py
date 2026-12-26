@@ -168,9 +168,9 @@ class Step:
 class App(Scene):
     """steps: Step…; far = out of reach from the start; announce = (kinds, how) as the phone rings; one = the first Pebble's page"""
 
-    def __init__(self, name, *steps, far=False, announce=None, log=True, relaxed=False, less=True, goals=247, again=False, jagged=False, **x):
+    def __init__(self, name, *steps, far=False, announce=None, log=True, relaxed=False, less=True, goals=247, again=False, jagged=False, large=False, **x):
         super().__init__(name, **x)
-        self.steps, self.far, self.announce, self.again = steps, far, announce, again
+        self.steps, self.far, self.announce, self.again, self.large = steps, far, announce, again, large
         now, p = self.now, self.payload
         kind = CURVES.get(x.get("kind"), DAY)
         # 5 minutes each for 12 h, then every 10
@@ -264,6 +264,12 @@ def app():
     out += [App("alert-list", Step(1100, "S"), **low), App("alert-list-less", Step(1100, "S"), relaxed=True, **low), App("alert-list-high-es", Step(1100, "S"), es=True, **high),
             App("alert-over-amount", Step(0, "SS"), Step(1100, "U"), **low), App("less", Step(1100, "SS"), done(1200), Step(5200), **low),
             App("less-es", Step(1100, "SS"), done(1200), Step(5200), es=True, **low), App("usual", Step(1100, "SS"), done(1200), relaxed=True, **low)]
+    # the watch's texts set larger
+    out += [App("list-0-large", Step(0, "S"), large=True), App("list-es-3-large", Step(0, "SDDD"), es=True, large=True), App("list-off-es-large", Step(0, "S"), log=False, es=True, large=True),
+            App("amount-es-large", Step(0, "SS"), es=True, large=True), App("amount-when-es-large", Step(0, "SSSDDD"), es=True, large=True),
+            App("logged-es-large", *logs(), Step(1000, said=STORED), Step(4000), es=True, large=True), App("queued-es-large", *logs(), far=True, es=True, large=True),
+            App("pen-es-large", *logs(), Step(1000, said=PEN), es=True, large=True), App("mute-es-large", Step(0, "SDDDS"), es=True, large=True),
+            App("mute-lows-large", Step(1100, "D"), large=True, **low), App("sending-large", *logs(), Step(1200), large=True)]
     # the most memory: a payload as long as they get, every font a screen can load, and the same payload once more
     busy = [(m, (RAPID, CARBS)[m % 2], 12.5) for m in range(4, 1400, 22)][:64]
     out += [App("most", Step(0, "DSDDUUUSSBBB"), again=True, jagged=True, pump=PUMP, st=TAKEN, **dict(low, treatments=busy))]
