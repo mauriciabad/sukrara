@@ -35,7 +35,7 @@ final class SharingNotices {
     func look(_ facts: SharingFacts, shown: Set<FollowRequest.ID> = []) {
         // who asked isn't known now: what was told stays
         switch facts.state {
-        case .starting, .unreadable, .elsewhere: return
+        case .starting, .unreadable, .older, .elsewhere: return
         case .notYours, .never, .sharing: break
         }
         let before = last

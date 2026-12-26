@@ -9,7 +9,12 @@ import SukraraGraph
 /// (`KotlinSharing`), or a test's. `history` comes first, always; what names another history than that one is dropped.
 protocol SharingEngine: Sharing {
     /// What was chosen before this start, said before anything else.
-    func goesOn(isOn: Bool, name: String?)
+    func goesOn(isOn: Bool, me: Me?)
+    /// This iPhone was put back from a backup: who follows is asked of the relays before anything goes out (#410). Before `history`.
+    func wasPutBack()
+    /// The identity's own name, always the same, and its key, for the person's keychain; not at all without one.
+    func key(_ keep: @escaping @Sendable (_ name: String, _ key: String) -> Void) async
+    func bring(code: String, password: String?, replaces: Bool) async -> Result<Int, NotBrought>
     /// Whose glucose comes from here on, and from which source (contracts/sources); nil = nobody's, or someone else's. Before
     /// anything of the new one: nothing of the last one goes out after it (#402).
     func history(_ id: String?, from kind: String)

@@ -84,25 +84,27 @@ nonisolated final class Mutexed: Sendable {
 
 final class Phone {
     let log = MadeUpLog()
-    let secrets = LockableStore()
+    let secrets: LockableStore
     private(set) var sharing: KotlinSharing!
     private(set) var facts = SharingFacts()
     private let relay: LocalRelay
     private let handled = FileManager.default.temporaryDirectory.appending(
         path: "sukrara-sharing-\(UUID().uuidString).json")
 
-    init(_ relay: LocalRelay) {
-        self.relay = relay
-        open()
+    /// `isPutBack`: all of it came back with a backup.
+    init(_ relay: LocalRelay, _ secrets: LockableStore = LockableStore(), isPutBack: Bool = false) {
+        (self.relay, self.secrets) = (relay, secrets)
+        open(isPutBack: isPutBack)
     }
 
-    func open() {
+    func open(isPutBack: Bool = false) {
         facts = SharingFacts()
         sharing = KotlinSharing(
             log: log, secrets: secrets, handled: handled, testRelays: [relay.url], failed: { print("SURVIVED", $0) }
         ) { [weak self] in
             self?.facts = $0
         }
+        if isPutBack { sharing.wasPutBack() }
     }
 
     deinit { try? FileManager.default.removeItem(at: handled) }
@@ -131,6 +133,13 @@ nonisolated final class LockableStore: SecretStoring {
         try store.write(data, account: account)
     }
     func delete(account: String) throws { try store.delete(account: account) }
+
+    /// As a backup of the iPhone holds it.
+    func copy() throws -> LockableStore {
+        let copy = LockableStore()
+        for one in accounts { if let data = try store.read(account: one) { try copy.write(data, account: one) } }
+        return copy
+    }
 }
 
 /// The hub's log: a history per person.

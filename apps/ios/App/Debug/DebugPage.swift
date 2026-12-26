@@ -10,7 +10,7 @@
         case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil, source, sensor, sensorEnd,
             forget, whose, readings, graph, metrics, liveActivity, widgets
         case night, lowAtNight, veryLowAtNight, afterInsulin, afterCarbs, sound, soundPack
-        case sharing, follower, invite, inviteCode, request, sharedName
+        case sharing, follower, invite, inviteCode, request
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
         case files, imported, importing, importingSettings, importingOther, export, report
@@ -38,7 +38,7 @@
             case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
-                .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
+                .sharing, .follower, .invite, .inviteCode, .request,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
             }
@@ -101,7 +101,6 @@
                 case .soundPack: alerts(.sound(nil))
                 case .sharing: HomeView(route: .sharing)
                 case .follower: NavigationStack { FollowerView(id: "f1") }
-                case .sharedName: NavigationStack { SharedNamePage() }
                 case .invite: beginning { _ in .invite }
                 case .inviteCode: beginning { $0.invites.first.map(InviteSheet.Start.again) }
                 case .request: beginning { $0.requests.last.map(InviteSheet.Start.request) }

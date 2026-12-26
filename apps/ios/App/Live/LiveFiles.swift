@@ -76,6 +76,8 @@ nonisolated struct LiveFiles: Sendable {
     var settingsBefore: URL { file("settings-before.json") }
     /// The followers' messages that were handled.
     var sharingHandled: URL { file("sharing-handled.json") }
+    /// Not in a backup (`ThisIPhone`).
+    var thisIPhone: URL { file("this-iphone") }
     /// The rules' state for the followers (`FollowersAlerts`).
     var followersAlerts: URL { file("followers-alerts.json") }
 

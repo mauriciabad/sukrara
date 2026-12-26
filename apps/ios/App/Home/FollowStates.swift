@@ -14,7 +14,7 @@ struct WaitingView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                PersonPicture(name: who.name, side: 84).padding(.bottom, 10)
+                PersonPicture(name: who.name, picture: model.link.picture, side: 84).padding(.bottom, 10)
                 Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(line).foregroundStyle(.secondary)
                 if let code {
@@ -128,7 +128,11 @@ struct FollowingView: View {
                     }
                 }
                 LabeledContent("Arrives") { Text(path) }
-                if let me = model.link.me { LabeledContent("Your Name") { Text(verbatim: me) } }
+                NavigationLink {
+                    HowYouAppearView()
+                } label: {
+                    LabeledContent("How You Appear") { Text(verbatim: model.link.me ?? "") }
+                }
                 LabeledContent("Can Add Treatments") { Text(model.link.canWrite ? "Yes" : "No") }
             } footer: {
                 switch who.whose {

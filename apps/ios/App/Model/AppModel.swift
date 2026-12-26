@@ -352,7 +352,7 @@ final class AppModel {
         return switch sharing.state {
         // the switch is off: they get them with everything else, at *On*
         case .sharing, .elsewhere: desk.settings.alerts.asFollowed != new.alerts.asFollowed
-        case .starting, .notYours, .never, .unreadable: false
+        case .starting, .notYours, .never, .unreadable, .older: false
         }
     }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
@@ -445,7 +445,7 @@ final class AppModel {
 
     /// `name`: how they see you, when it was never said.
     func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<SentInvite, Problem.Error> {
-        if let name, let problem = await set(name: name) { return .failure(Problem.Error(problem: problem)) }
+        if let name, let problem = await set(me: Me(name: name)) { return .failure(Problem.Error(problem: problem)) }
         return await logic.sharing.invite(label: label, canAdd: canAdd)
             .map(\.invite)
             .mapError { Problem.Error(problem: Problem(doing: .inviteSomeone, why: $0)) }
@@ -462,12 +462,22 @@ final class AppModel {
     func set(canAdd: Bool, for follower: Follower) async -> Problem? {
         problem(.sharing, await logic.sharing.set(canAdd: canAdd, for: follower.id))
     }
-    func set(name: String) async -> Problem? { problem(.sharing, await logic.sharing.set(name: name)) }
+    /// How the others see you, whoever follows and whoever is followed.
+    func set(me: Me) async -> Problem? { problem(.sharing, await logic.set(me: me)) }
     func set(sharing isOn: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(on: isOn)) }
     func stopSharing() async -> Problem? { problem(.stopSharing, await logic.sharing.stop()) }
     func shareFromHere() async -> Problem? { problem(.sharing, await logic.sharing.goOn()) }
     func sawWhoLeft() async { if sharing?.left.isEmpty == false { await logic.sharing.sawWhoLeft() } }
     func forgetLost() async { await logic.sharing.forgetLost() }
+    func recoveryCode(password: String) async -> String? { await logic.sharing.recoveryCode(password: password) }
+    func codeIsKept() async { await logic.sharing.codeIsKept() }
+    func set(inCloud: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(inCloud: inCloud)) }
+    func bring(_ with: BringWith, replaces: Bool) async -> Result<Int, NotBrought> {
+        await logic.sharing.bring(with, replaces: replaces)
+    }
+    func startSharingAnew() async -> Problem? { problem(.sharing, await logic.sharing.startAnew()) }
+    func cancelReplace() { logic.sharing.cancelReplace() }
+    func goOnWithOlderList() async -> Problem? { problem(.sharing, await logic.sharing.goOnWithOlderList()) }
 
     // MARK: The phone
 

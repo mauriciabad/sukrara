@@ -6373,17 +6373,17 @@ relay; scanning a code or its picture hasn't been seen.
   another source goes on, with its alerts, until Ana's glucose comes. **One person at a time**: somebody followed already is left at
   *Follow Ana Instead* (asked once more), so there is no glucose and no alert until Ana allows it; a request to somebody else is
   cancelled. For who is followed or was asked already it says so, and *Done* closes it.
-- **While following** home's title is their name with *Last heard*. Their picture (a letter) opens **Following**: last heard, your
-  name, whether you can add treatments.
+- **While following** home's title is their name with *Last heard*. Their picture (a letter) opens **Following**: last heard, how
+  you appear, whether you can add treatments.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
-  of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac, with no
-  switch here.
+  of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac; for the
+  very low there is a switch in Settings › Alerts.
 
 **States and exits**: *An opened invite* → *Follow*, *Follow … Instead* or *Done*; ✕, back or *Cancel* leaves everything as it
 was. *Asked, no answer yet* → *Cancel Request* on home, or in Source beside another source; it shows the code they may ask for.
 *Declined*, *stopped sharing*, *invite used or too old*, *broken here* → home says which; *Start Again*. *Following* → *Stop
 Following* (asked first; again only with a new invite): their readings stay under *Also Kept on This iPhone*, this iPhone's own
-settings hold again. *Your name* → **no page changes it after *Follow***. *Your own other phone* → the same, *Settings From*
+settings hold again. *How you appear* → its page. *Your own other phone* → the same, *Settings From*
 too. *Another version* → home says which side has to update; the notification's *Update* only opens Sukrara.
 
 ## Sharing your glucose (iPhone)
@@ -6406,9 +6406,13 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
   told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The iPhone's exception*;
   `FirstTouch`, `LiveLogic.touched`). A tap on a notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer
-  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver,
-  moving to an element isn't seen as a touch: iOS says where its focus is, not whether the person or VoiceOver itself moved it.
-  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
+  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver
+  there are no touches, and iOS doesn't say whether the person or VoiceOver itself moved it. So the second move answers: from 1 to 15 s
+  after the first, with nothing new on the screen meanwhile or in the 2 s before (`FocusMoves`, #411). Not tried with a real VoiceOver yet;
+  Switch Control moves by itself, so its focus never answers.
+  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone. *Tell My Followers* in Settings › Alerts (`NoAnswerView`) turns it
+  off, or changes the 5 minutes to 30 at most; the page says what counts as an answer, and when nobody would be told: nobody follows, or
+  sharing is off. Who follows another Sukrara has the other side of it there, *Tell Me When They Don't Answer*.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
 - **What followers add** is in the log before it is confirmed to them, with who wrote it.
@@ -6433,15 +6437,32 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   somebody follows.
 - **Somebody stops following**: home's line, the row in Settings and one ordinary notification, in Android's words (*Berta stopped following
   you*). Sharing shows when; once that page was left it has been seen (`KeptSharing.seenLeft`).
-- **A new iPhone**: the backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
-  and nobody would know why. Home and Sharing name who followed and say that they need a new invite (`KeptSharing.follow`, `lost`), until
-  each of them follows again under that name or *Don't Remind Me*. The same after *Start Again*. The same iPhone, restored from an older
-  backup, gets the followers of then back: not noticed.
+- **A new iPhone**: its backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
+  and nobody would know why. Home and Sharing name who followed (`KeptSharing.follow`, `lost`), until each of them follows again under that
+  name, *Bring Followers from Your Last Phone*, or *Don't Remind Me*. The same after *Start Again*.
+- **Backup** (Settings › Backup, and in Sharing; `BackupView`, `LiveShare`): where the sharing identity is besides this iPhone. **iCloud Keychain**,
+  on unless it is turned off, there or with the first invite, which asks (`IdentityInCloud`: one item for each identity, synchronised, with
+  the name; off takes it out of there). Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
+  **Recovery code**: a password of 12 characters or more, seen while it is typed, then the code (NIP-49, some seconds) to copy; ten minutes in
+  the clipboard, never kept. It works on Android too, and Android's here. **List of Followers**: when the relays last got it, encrypted.
+  *New Sharing Identity* ends this one for everybody who follows it.
+- **Bring Followers Here** (`BringFollowersView`): from iCloud Keychain with one tap, or with a recovery code and its password, or the key an Android
+  phone keeps in its password manager. It needs a reading of one's own of the last 15 min, and asks first, for the last phone then stops reaching them. They come with
+  their names, what they may do and how they see you, each with a new key, and don't have to do anything. If this iPhone shares already, its
+  own followers are told first (*Telling your followers… 1 of 2*, *Cancel*). What can't be brought says why, and nothing has changed.
+- **The same iPhone, put back from an older backup** (#410; `ThisIPhone`: a file that no backup holds): the keychain comes back too, with the
+  followers of then. Before anything goes out the relays are asked for the newest list, and everybody on it gets a new key: who was removed since stays
+  out, who was allowed since is there. Until then nobody gets anything, home and Sharing say so, and *Use the Old List* goes on without it
+  (asked first, with the names).
+- **How You Appear** (Settings, in Sharing, and in *Following*; `HowYouAppearView`): your name and a picture, the same for your followers and for whoever you
+  follow. *Shuffle*, five shapes and eight colours, each shown as it would look; kept with ✓. The first invite picks one at random. Theirs show wherever they are
+  named (`PersonPicture`; the Mac's `AvatarDrawing`), a letter without one.
+- **Past Followers** (in Sharing): who followed, whether they stopped or you did, and when.
 - **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now and when a relay last took a reading, followers with what they may do, invites,
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
   follower's page says how to check it together (the time of the last reading).
-- **Not here**: recovery code and restore, another identity, pairing nearby, upload interval, their pictures, past followers.
+- **Not here**: pairing nearby, upload interval.
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
@@ -6451,8 +6472,10 @@ and all that was logged meanwhile. *No connection* → by itself. *A follower* �
 page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →
 turn it off there, *Share from This iPhone*. *This iPhone has no glucose of yours* → followers stay, *Source*. *Locked after a
 restart* → by itself; still locked with Sukrara in front, it is tried every 5 seconds and home says that nobody gets anything, without
-*Start Again*, for nothing is lost. *Somebody stopped following* → seen in Sharing, or a new invite. *Lost with the old iPhone* → *Invite
-Someone*, *Don't Remind Me*. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
+*Start Again*, for nothing is lost. *Somebody stopped following* → seen in Sharing, or a new invite. *Lost with the old iPhone* → *Bring Followers from Your Last Phone*,
+*Invite Someone*, *Don't Remind Me*. *Back from a backup* → by itself once the newest list is found, or *Use the Old List*. *Bringing them* → *Cancel*
+while the followers of now are told; it failed → the reason, and again. *A recovery code made* → *Copy*, or ✕: not copied it is no backup. *iCloud Keychain*
+→ its switch; iOS refused it → off and on again. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
 version* → which side has to update.
 
 ## Reading a Libre 3 (iPhone)

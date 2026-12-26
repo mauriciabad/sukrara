@@ -276,7 +276,7 @@ private struct FollowedTitle: ViewModifier {
                         Button {
                             path.append(HomeRoute.following)
                         } label: {
-                            PersonPicture(name: model.glucose.name, side: 40)
+                            PersonPicture(name: model.glucose.name, picture: model.link.picture, side: 40)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Following")

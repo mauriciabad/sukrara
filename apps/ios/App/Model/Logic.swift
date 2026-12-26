@@ -108,6 +108,8 @@ protocol Logic: AnyObject {
     var pumps: any Pumps { get }
     /// Your own glucose, for those who follow you.
     var sharing: any Sharing { get }
+    /// How the others see you: your followers, and whoever you follow.
+    func set(me: Me) async -> Answer
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
     /// What the packages add, one each.
@@ -116,6 +118,7 @@ protocol Logic: AnyObject {
 
 extension Logic {
     var fileDesk: FileDesk? { nil }
+    func set(me: Me) async -> Answer { await sharing.set(me: me) }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }

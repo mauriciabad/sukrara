@@ -27,7 +27,25 @@ final class HandSharing: SharingEngine {
 
     func clearLines() { (lines, alerts) = ([], []) }
 
-    func goesOn(isOn: Bool, name: String?) { lines.append("goes on \(isOn ? "on" : "off") \(name ?? "-")") }
+    /// How the followers would see the person now.
+    private(set) var me: Me?
+    func goesOn(isOn: Bool, me: Me?) {
+        self.me = me
+        lines.append("goes on \(isOn ? "on" : "off") \(me?.name ?? "-")")
+    }
+    func wasPutBack() { lines.append("was put back") }
+    /// The identity's name and key; nil = it has none.
+    var identity: (name: String, key: String)? = ("Sukrara · npub1a", "nsec1a")
+    func key(_ keep: @escaping @Sendable (String, String) -> Void) async {
+        if let identity { keep(identity.name, identity.key) }
+    }
+    /// With which codes the followers were asked for, and what comes of it.
+    private(set) var brought: [String] = []
+    var brings: Result<Int, NotBrought> = .success(2)
+    func bring(code: String, password: String?, replaces: Bool) async -> Result<Int, NotBrought> {
+        brought.append(code)
+        return brings
+    }
     func history(_ id: String?, from kind: String) { lines.append("history \(id ?? "nobody") \(kind)") }
     func readings(_ new: [Reading], from source: String, of history: String, whole: Bool) {
         lines.append("\(whole ? "all" : "new") \(history) \(new.map { Int($0.mgdl) })")
@@ -63,8 +81,9 @@ final class HandSharing: SharingEngine {
     func deny(_ request: FollowRequest.ID) async -> Answer { yes }
     func remove(_ follower: Follower.ID) async -> Answer { yes }
     func set(canAdd: Bool, for follower: Follower.ID) async -> Answer { yes }
-    func set(name: String) async -> Answer {
-        lines.append("name \(name)")
+    func set(me: Me) async -> Answer {
+        self.me = me
+        lines.append("name \(me.name)")
         return yes
     }
     func set(on: Bool) async -> Answer {

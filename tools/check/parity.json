@@ -13,7 +13,7 @@
       "apps/macos/Sources/SukraraApp/CardAlertsMapping.swift",
       "apps/macos/Sources/SukraraApp/Panel/ChartEase.swift",
       "apps/macos/Sources/SukraraApp/Panel/ChartScroll.swift",
-      "apps/macos/Sources/SukraraApp/System/Log.swift",
+      "apps/macos/Sources/SukraraApp/Identity/AvatarDrawing.swift", "apps/macos/Sources/SukraraApp/System/Log.swift",
       "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
       "apps/macos/Tests/AppTests/AlertPost.swift"
     ]

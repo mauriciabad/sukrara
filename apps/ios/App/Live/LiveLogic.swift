@@ -109,6 +109,7 @@ final class LiveLogic: Logic {
         zone: @escaping () -> TimeZone = { .current }, changes: NotificationCenter = .default,
         secrets: (any SecretStoring)? = nil, isMadeUp: Bool = false,
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)? = nil,
+        cloud: any IdentityKeeping = NoCloud(),
         hold: @escaping (String) -> @Sendable () -> Void = { _ in {} },
         followersWake: @escaping () -> any WakeScheduling = { TaskWake() }
     ) {
@@ -138,7 +139,8 @@ final class LiveLogic: Logic {
         alerts.setPumpSet(nil)
         if let shares {
             share = LiveShare(
-                engine: shares.engine, log: HubLog(self), secrets: shares.secrets,
+                engine: shares.engine, log: HubLog(self), secrets: shares.secrets, cloud: cloud,
+                thisIPhone: ThisIPhone(file: files.thisIPhone),
                 chosen: state.sharing ?? KeptSharing(),
                 hold: hold, keep: { [weak self] in await self?.keep(sharing: $0) ?? false },
                 note: { [weak self] change in
@@ -942,7 +944,13 @@ final class LiveLogic: Logic {
         await settled()
     }
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer {
-        await told(desk.join(invite, whose: whose, as: name))
+        desk.picture = state.sharing?.picture
+        return await told(desk.join(invite, whose: whose, as: name))
+    }
+    /// The same for whoever follows and for who is followed.
+    func set(me: Me) async -> Answer {
+        if case .failure(let why) = await sharing.set(me: me) { return .failure(why) }
+        return await told(desk.set(me: me))
     }
     func stopFollowing() async -> Answer { await told(desk.stopFollowing()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { await told(desk.scanSensor()) }
@@ -988,6 +996,7 @@ final class LiveLogic: Logic {
     private var isInFront = false
     /// In front, and nobody has touched it since it came there.
     private var isUntouched = false
+    private var focus = FocusMoves()
     private var wakes = 0
 
     /// A sensor wakes the app; anything else is only heard while iOS lets it run, and no data counts only that time.
@@ -998,6 +1007,7 @@ final class LiveLogic: Logic {
     func cameToFront() {
         isInFront = true
         isUntouched = true
+        focus.changed(at: clock.monotonic)
         readsAgain?()
         share?.isInFront = true
         listen()
@@ -1012,6 +1022,11 @@ final class LiveLogic: Logic {
         guard isUntouched else { return }
         isUntouched = false
         opened()
+    }
+
+    /// VoiceOver is on something else: that is a touch once it can only have been a person (#411).
+    func focusMoved() {
+        if isInFront, isUntouched, focus.moved(at: clock.monotonic) { touched() }
     }
 
     /// The person opened Sukrara by a tap that iOS tells of (`PhoneAlerts.opened`, `AppModel.tellsOpened`), all but the icon: that
@@ -1090,7 +1105,10 @@ final class LiveLogic: Logic {
         return facts
     }
 
-    private func tellGlucose() { tell(.glucose(glucose)) }
+    private func tellGlucose() {
+        focus.changed(at: clock.monotonic)
+        tell(.glucose(glucose))
+    }
 
     private var glucose: GlucoseFacts {
         // a request that waits beside another source has a name too: it isn't whose glucose this is
@@ -1224,6 +1242,7 @@ final class LiveLogic: Logic {
         facts.nightGoesByDay = alerts.mirroring && !own.night.isSet
         guard facts != toldAlerts else { return }
         toldAlerts = facts
+        focus.changed(at: clock.monotonic)
         tell(.alerts(facts))
     }
 

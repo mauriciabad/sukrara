@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 
 /// How sharing is worded.
@@ -107,7 +108,7 @@ extension Words {
     static func row(_ facts: SharingFacts?) -> String {
         guard let facts else { return String(localized: "Followers and devices") }
         switch facts.state {
-        case .unreadable where facts.page != .locked:
+        case .unreadable where facts.page != .locked, .older:
             return String(localized: "Nobody gets your glucose now")
         case .starting, .unreadable: return String(localized: "Starting…")
         case .elsewhere: return String(localized: "Another phone shares as you")
@@ -181,6 +182,7 @@ extension Words {
         case .starting: "Sharing is starting"
         case .notYours: "Needs your own glucose on this iPhone"
         case .unreadable: "This iPhone can't read what it kept of your sharing"
+        case .older: LocalizedStringResource.sharing("Your newest list of followers isn't here yet")
         case .elsewhere: "Another phone shares as you"
         case .off: "Needs sharing on"
         }
@@ -201,5 +203,23 @@ extension Words {
             localized:
                 "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Whoever has an invite that nobody used can still ask to follow you until it ends, and gets nothing unless you allow them."
         )
+    }
+}
+
+extension Words {
+    /// "After 5 min", or "Off".
+    static func noAnswer(_ rules: AlertSettings) -> String {
+        guard rules.on, rules.escalation.on else { return String(localized: "Off") }
+        return String(localized: .sharing("After \(Durations.text(rules.escalation.min))"))
+    }
+
+    /// Said where the followers are counted on, and none would get it now; nil = somebody does.
+    static func nobodyToTell(_ facts: SharingFacts?) -> String? {
+        guard let facts else { return nil }
+        if facts.followers.isEmpty {
+            return facts.state == .never
+                ? String(localized: "Nobody follows you yet") : String(localized: "Nobody follows you now")
+        }
+        return facts.isOn ? nil : String(localized: .sharing("Sharing is off, so nobody would be told now."))
     }
 }

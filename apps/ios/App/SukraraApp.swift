@@ -64,7 +64,7 @@ private struct Life: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { FirstTouch { logic.touched() } }
+            .background { FirstTouch(touched: logic.touched, focusMoved: logic.focusMoved) }
             .onChange(of: phase, initial: true) {
                 switch phase {
                 case .active:

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
+import SukraraShare
 
 /// Where every glucose comes from: it owns which source is chosen and runs one at a time. The hub gives the person's
 /// answers on and gets one stream of news back, always about one history.
@@ -23,6 +24,10 @@ protocol Desk: AnyObject {
     func open(invite: String) async -> Answer
     func forgetInvite() async
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer
+    /// How whoever is followed sees this phone's person, or will with the next `join`.
+    func set(me: Me) async -> Answer
+    /// That picture, as long as nobody is followed.
+    var picture: Avatar? { get set }
     func stopFollowing() async -> Answer
     func scanSensor() async -> Result<ScanOutcome, Refusal>
     func signInToLibreView(email: String, password: String) async -> Answer
@@ -35,4 +40,13 @@ protocol Desk: AnyObject {
     var accounts: any Accounts { get }
     /// Which pump, whose, and Medtrum's account (`Logic.pumps`).
     var pumps: any Pumps { get }
+}
+
+extension Desk {
+    // nobody is followed
+    func set(me: Me) async -> Answer { .success(()) }
+    var picture: Avatar? {
+        get { nil }
+        set {}
+    }
 }

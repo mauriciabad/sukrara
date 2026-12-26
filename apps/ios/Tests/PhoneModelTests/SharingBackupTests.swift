@@ -1,0 +1,213 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraShare
+import Testing
+
+@testable import PhoneModel
+
+/// What the hub does so that the followers come along to a new iPhone, and nobody who was removed comes back with a backup.
+struct SharingBackupTests {
+    private let engines = HandEngines()
+    private func begin() async -> LiveWorld {
+        let world = LiveWorld(shares: engines.shares)
+        await world.start()
+        return world
+    }
+
+    private func sharing(_ name: String = "Ana", _ followers: String...) -> SharingFacts {
+        SharingFacts(
+            state: .sharing, name: name, reach: .connected,
+            followers: followers.map { Follower(id: $0, name: $0, since: .now, canAdd: false) })
+    }
+
+    private func again(_ world: LiveWorld) async {
+        await world.logic.settled()
+        world.endAndMakeAgain()
+        await world.start()
+    }
+
+    private func soon(_ what: Comment, _ holds: () -> Bool) async {
+        for _ in 0..<200 where !holds() { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(holds(), what)
+    }
+
+    private let own = "Sukrara · npub1a"
+
+    // MARK: iCloud Keychain
+
+    @Test func theKeyGoesToTheKeychainOnceThereIsOne() async {
+        let world = await begin()
+        engines.engine.facts = SharingFacts(state: .never, name: "Ana")
+        await world.logic.settled()
+        #expect(world.cloud.items.isEmpty)
+        engines.engine.facts = sharing()
+        await soon("kept") { world.cloud.items == [own: .init(key: "nsec1a", name: "Ana")] }
+        #expect(world.seen.sharing.backup.isInCloud && world.seen.sharing.backup.isSafe)
+        #expect(world.seen.sharing.backup.others.isEmpty, "this iPhone's own is no other one")
+    }
+
+    @Test func offTakesItOutAndStaysOff() async {
+        let world = await begin()
+        engines.engine.facts = sharing()
+        await soon("kept") { !world.cloud.items.isEmpty }
+        #expect(await world.logic.sharing.set(inCloud: false).isDone)
+        #expect(world.cloud.items.isEmpty && !world.seen.sharing.backup.isInCloud)
+        #expect(!world.seen.sharing.backup.isSafe)
+        await again(world)
+        engines.engine.facts = sharing()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(world.cloud.items.isEmpty && !world.seen.sharing.backup.isInCloud)
+        #expect(await world.logic.sharing.set(inCloud: true).isDone)
+        #expect(world.cloud.items.keys.sorted() == [own])
+    }
+
+    @Test func aRefusalIsSaid() async {
+        let world = await begin()
+        world.cloud.refuses = true
+        engines.engine.facts = sharing()
+        await soon("said") { world.seen.sharing.backup.cloudFailed }
+        #expect(!world.seen.sharing.backup.isSafe)
+    }
+
+    /// A new iPhone: nobody has a new invite to send.
+    @Test func aNewIPhoneBringsThemFromTheKeychain() async throws {
+        let world = await begin()
+        world.cloud.items = [own: .init(key: "nsec1a", name: "Ana")]
+        engines.engine.facts = SharingFacts(state: .never)
+        world.logic.cameToFront()
+        #expect(world.seen.sharing.backup.others.map(\.name) == ["Ana"])
+        let mine = try #require(world.seen.sharing.backup.others.first)
+        #expect(try await world.logic.sharing.bring(.cloud(mine.id), replaces: false).get() == 2)
+        #expect(engines.engine.brought == ["nsec1a"])
+        engines.engine.facts = sharing("Ana", "Berta", "Pau")
+        await soon("it is the one in use") { world.seen.sharing.backup.others.isEmpty }
+        world.cloud.items = [:]
+        #expect(await world.logic.sharing.bring(.cloud(mine.id), replaces: true).failure == .notInCloud)
+    }
+
+    /// Those who were lost with the old iPhone are no longer, and a failure changes nothing.
+    @Test func whoWasLostIsBack() async {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        await again(world)
+        engines.engine.facts = SharingFacts(state: .never)
+        #expect(world.seen.sharing.lost == ["Berta"])
+        engines.engine.brings = .failure(.offline)
+        #expect(await world.logic.sharing.bring(.code("x", password: nil), replaces: false).failure == .offline)
+        #expect(world.seen.sharing.lost == ["Berta"])
+        engines.engine.brings = .success(1)
+        #expect(await world.logic.sharing.bring(.code("x", password: nil), replaces: false).isDone)
+        #expect(world.seen.sharing.lost.isEmpty)
+    }
+
+    // MARK: A backup of the same iPhone (#410)
+
+    private func mark(_ world: LiveWorld) -> URL { LiveFiles(paths: SukraraPaths(home: world.home)).thisIPhone }
+
+    @Test func anOrdinaryStartAsksNothing() async {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        await again(world)
+        #expect(!engines.engine.lines.contains("was put back"))
+        #expect(FileManager.default.fileExists(atPath: mark(world).path))
+    }
+
+    @Test func theMarkIsInNoBackup() async throws {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        let values = try mark(world).resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
+    }
+
+    @Test func aBackupIsNoticedUntilTheNewestListIsHere() async throws {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        await world.logic.settled()
+        try FileManager.default.removeItem(at: mark(world))
+        for _ in 1...2 {
+            world.endAndMakeAgain()
+            await world.start()
+            #expect(engines.engine.lines.first { $0.hasPrefix("was") || $0.hasPrefix("history") } == "was put back")
+            engines.engine.facts = SharingFacts(state: .older)
+            #expect(world.seen.sharing.olderList == ["Berta"] && world.seen.sharing.page == .older)
+            #expect(SharingSign.of(world.seen.sharing) == .older)
+            await world.logic.settled()
+        }
+        engines.engine.facts = sharing("Ana", "Carla")
+        #expect(world.seen.sharing.olderList.isEmpty)
+        await again(world)
+        #expect(!engines.engine.lines.contains("was put back"))
+    }
+
+    /// An iPhone that shared before there was a mark is not one that came back.
+    @Test func anUpdateIsNoBackup() async {
+        let world = await begin()
+        #expect(!engines.engine.lines.contains("was put back"))
+        #expect(!FileManager.default.fileExists(atPath: mark(world).path))
+    }
+
+    // MARK: How the others see you
+
+    @Test func thePictureStaysAndTheNameChanges() async {
+        let world = await begin()
+        let drop = Avatar.v1(c: 1, s: "drop", a: 0, n: 1)
+        #expect(await world.logic.set(me: Me(name: "Ana", picture: drop)).isDone)
+        #expect(await world.logic.sharing.set(name: "Anna").isDone)
+        #expect(engines.engine.lines.suffix(2) == ["name Ana", "name Anna"])
+        await again(world)
+        #expect(engines.engine.me == Me(name: "Anna", picture: drop))
+    }
+
+    /// Whoever brings the followers of another phone looks to them as before.
+    @Test func whatTheFollowersKnowComesAlong() async {
+        let world = await begin()
+        var facts = sharing("Ana", "Berta")
+        facts.picture = .v1(c: 5, s: "cube", a: 15, n: 9)
+        engines.engine.facts = facts
+        await again(world)
+        #expect(engines.engine.me == Me(name: "Ana", picture: facts.picture))
+    }
+}
+
+extension Result where Failure == NotBrought {
+    fileprivate var isDone: Bool { failure == nil }
+    fileprivate var failure: NotBrought? { if case .failure(let why) = self { why } else { nil } }
+}
+
+/// What the pages say.
+struct BackupWordsTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func theRowSaysWhetherANewPhoneWouldLoseThem() {
+        var facts = SharingFacts(state: .sharing)
+        #expect(Words.backup(facts) == "In iCloud Keychain")
+        facts.backup.cloudFailed = true
+        #expect(Words.backup(facts).hasPrefix("None"))
+        facts.backup.codeKept = now
+        #expect(Words.backup(facts) == "Recovery code")
+        #expect(Words.backup(nil) == "A new phone keeps your followers")
+    }
+
+    @Test func aCodeWithAPasswordIsToldFromAPlainOne() {
+        #expect(RecoveryPassword.isNeeded(for: "  ncryptsec1qqq"))
+        #expect(!RecoveryPassword.isNeeded(for: "nsec1qqq"))
+        #expect(!RecoveryPassword.isEnough("elevenchars") && RecoveryPassword.isEnough("twelve chars"))
+    }
+
+    @Test func whoIsReplacedIsNamed() {
+        var facts = SharingFacts(state: .sharing)
+        #expect(Words.replacing(facts) == nil)
+        facts.followers = ["Berta", "Pau"].map { Follower(id: $0, name: $0, since: now, canAdd: false) }
+        #expect(Words.replacing(facts)?.contains("Berta and Pau") == true)
+    }
+
+    @Test func everyFailureHasItsWords() {
+        let all: [NotBrought] = [
+            .needsPassword, .wrongPassword, .notACode, .offline, .noList, .unreadable, .otherShares, .same, .cancelled,
+            .notAllowed, .notStored, .notInCloud,
+        ]
+        #expect(Set(all.map(Words.notBrought)).count == all.count)
+    }
+}
