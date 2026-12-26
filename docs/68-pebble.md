@@ -1,0 +1,213 @@
+# 68 · Pebble: an app, a watch face, and glucose for other faces
+
+Issue #201. Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
+Android 2, the whole store catalogue, and a bench on the seven emulated watches with synthetic values. **Nothing was
+tried on a real watch.** Nothing is built in Sukrara yet.
+
+**Marks:** **C** read in the docs or the source · **P** proven on the bench · **R** reported by someone · **?** unknown.
+
+## In half a page
+
+- **Our own app and watch face come first, the plugin second.** Pebble's new plugins do put glucose on faces others made,
+  but most of those faces can't tell that a value is old. On our own screens Sukrara strikes it as everywhere else.
+- **Sukrara on the phone talks to the watch directly**, through PebbleKit Android 2: no server, no account, no internet
+  permission for our app or face. It works in Pebble's own app and in Gravel (its build without Google services, on F-Droid).
+- **Alerts: more control than on Garmin.** The phone can open our app on the watch, which vibrates its own pattern,
+  repeats, stops by itself and gets through Quiet Time. It also closes whatever was open there, so it is an option.
+- **Every Pebble**, round ones too: one code base in C drew the same payload on all seven. The first Pebble (24 KB) has
+  room for one page, not for the whole app.
+- **It can't drift from Garmin**: the payload, its rules and its cases are the ones Garmin has; the watch's decoder, the
+  phone's packer and the C tests are generated from them.
+- **The biggest unknown is the night.** A watch that lies still for 30 minutes turns Bluetooth and vibration off. Whether
+  a sleeping arm counts as still has to be tried on a wrist.
+- **Today, before any watch software**, Sukrara's glucose alerts don't reach a Pebble unless *Separate alert
+  notifications* is on ([below](#sukraras-alerts-on-a-pebble-today)).
+
+![The same payload on the seven watches: Time 2, Round 2, 2 Duo, Time; Time Round, Pebble 2, the first Pebble](img/pebble/bench-seven-watches.webp)
+
+*The bench's screens (synthetic data). They prove the platform; they are not a design.*
+
+## Decisions for the owner
+
+| | Question | Options | Recommended |
+|---|---|---|---|
+| **P1** | What is built first? | **a** a simple face and a one-page app together · **b** the whole app, as on Garmin · **c** the plugin | **a**: the number always in view needs a face (only the open app or face gets data), an answer to an alert needs the app, and both sit on the same shared code. The whole app follows on what the first test teaches |
+| **P2** | How does an alert reach the wrist, unless the person says otherwise? | **a** as a notification, or by our face when it is open; *Open Sukrara on the watch* is an option · **b** the phone always opens our app | **a**: it closes nothing and rings no more than the phone does. **b** is stronger; as an option it is one switch away |
+| **P3** | Are Sukrara's own notifications fixed for Pebble now, in the next Android version? | **a** now · **b** with the watch app | **a**: it helps every Pebble at once, needs no watch software, and P2a stands on it |
+
+Not asked, because they follow: **every watch** (the owner, 2026-12-26: "should also work for other pebble,s including
+round ones"), **C**, and the plugin's names from those already in use. Writing to the plugins' makers or to Core Devices is
+the owner's to decide once ours works.
+
+## The link
+
+| | PebbleKit Android 2 | Classic PebbleKit | A plugin or JavaScript reading Sukrara's local server |
+|---|---|---|---|
+| How | a bound service between the two apps | broadcasts | `fetch` to 127.0.0.1 |
+| Pebble's app / Gravel / Gadgetbridge | yes / yes / no | yes / off by default / yes | yes / no / no |
+| Internet permission off for the Pebble app | works by design (**?** on a phone) | the same | fails: GrapheneOS's permission [covers localhost too](https://grapheneos.org/features#network-permission-toggle) |
+| Can another app on the phone read the glucose? | no, one chosen app | yes, from the watch to the phone | only with the secret |
+
+**Chosen: PebbleKit Android 2** ([source](https://github.com/pebble-dev/PebbleKitAndroid2), Apache-2.0) **C**:
+- Sukrara sends to the open face or app and gets an answer per watch: taken, another app open, no permission, not
+  connected, no answer in 10 s. It can open and close our app, and see which watches are connected and what is open.
+- **Only what is open on the watch receives.** So the app asks for data when it opens, and the face is pushed to.
+- It can't say whether our app is installed; only a message from it proves that.
+- **The Pebble app is chosen and pinned** (package and signing certificate). The library's automatic choice takes the first
+  app that declares the service, so a false one would get the glucose.
+- Both apps have to be **in the same phone profile**.
+- **No JavaScript in our app or face.** Then nothing of ours in the Pebble app can go online, and the text of our
+  messages never reaches its log (with JavaScript it does, and a log can go out with a crash report).
+
+**iPhone:** no companion link today: the phone app's own source says PebbleKit iOS doesn't work through it, and since
+PebbleOS 4.48 the watch refuses other apps' Bluetooth services ([#3342](https://github.com/coredevices/PebbleOS/issues/3342)). What is left is mirrored notifications and
+JavaScript, whose timers were measured 4 to 8 minutes late in the background (**R**, [forum](https://forum.repebble.com/t/1557)). Looked at again once
+Sukrara's iPhone app is out.
+
+**Following over the internet:** the follower's own phone runs Sukrara as a follower and feeds the watch, with history,
+alerts, *No data* and mute already there. The Pebble side reading our relays by itself is possible, and discarded: a third
+implementation of the protocol and of the alert rules, with no reliable alert.
+
+## Alerts
+
+| Way | Its own pattern | Quiet Time | Over another app | Answered on the wrist |
+|---|---|---|---|---|
+| The phone's notification, mirrored | new watches only | shown, silent | yes | our buttons; "Done" is Android's word, not Sukrara's |
+| **Our face is open** | yes | gets through: we have to ask | only while it is open | no buttons on a face |
+| **The phone opens our app** | yes, repeats, stops by itself | the same | closes it | anything, with Sukrara's own answer |
+| A wakeup the watch set itself | yes | the same | closes it | the same; works with the phone away |
+| The background worker | can't vibrate, can open our app | – | – | – |
+| The speaker (Time 2, 2 Duo) | tones | plays unless the person mutes it for Quiet Time | with our app or face | – |
+
+All **C**, from the firmware and the phone app. On Garmin a background or a face can't vibrate at all ([47](47-garmin-apps.md) §5).
+
+- **The phone decides**, as everywhere: the watch has no limits of its own. Never two ways at once for one ring. The rule
+  of `contracts/alerts` "On the wrist" holds: only what rang while the phone was locked.
+- **Off by default, each its own option**: opening our app, repeating, sound, getting through Quiet Time, the watch's own
+  *No data* (a wakeup moved forward by every reading).
+- **Every buzz leaves its reason on the screen.** A buzz without one is what people complain about
+  ([example](https://github.com/andrewchilds/t1000-pebble-cgm/issues/6)). No mute by shaking: another maker took it out for its accidental ones.
+- **Standby Mode** (on by default) **C**: 30 minutes without movement turn off Bluetooth, vibration and light until the arm
+  moves. A wakeup ends it on the three new watches; a message from the phone can't. The person can turn it off in the
+  Pebble app.
+- A notification that comes while the watch is out of reach is dropped, not sent later: Sukrara posts it again when the
+  watch is back and the alert still stands.
+- On the charger, mirrored notifications don't vibrate.
+
+### Sukrara's alerts on a Pebble today
+
+Checked in both sources. By default an alert rings inside the ongoing glucose notification (`alerts.separate` off,
+`LiveNotification` `setOngoing(true)`), and the Pebble app ignores every ongoing notification
+([NotificationHandler.kt](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/notification/NotificationHandler.kt), "Don't even check (or persist) ongoing notifications"). So nothing reaches the wrist.
+
+What P3 changes:
+1. *Separate alert notifications* is suggested when a Pebble app is installed (Pebble, Gravel, Gadgetbridge), as it is for Wear OS and Samsung.
+2. Between rings the alert's title and text stay the same: the Pebble app takes each changed text as a new notification
+   and doesn't look at Android's *alert only once*, so a value that moves would buzz again.
+3. The watch gets buttons of its own, *Mute 30 min* and *Mute 1 h*: today's *Mute* takes a typed answer, and the watch
+   offers "Ok, Yes, No, Call me" for it.
+4. The alert is posted again when the watch comes back into reach.
+
+Points 2 to 4 are read in the source; how often it really buzzes has to be seen on a watch.
+
+## The plugin
+
+- **What it is**: JavaScript in the Pebble phone app that lends readings to any face, app or voice assistant that asks
+  ([guide](https://developer.repebble.com/guides/plugins/preview/)). Pebble's own app only; it runs only while something reads it, so it can't be an alarm.
+- **Reach** **C**: 252 faces and apps read plugins, 72 of them (Core's demos aside) show the readings the person picked. Glucose
+  would be on those with no work of their makers.
+- **Old values** **C**: about 59 of the 72 don't look at a reading's `validUntilMs`, nor does the phone app. Core's
+  [demo face](https://github.com/coredevices/pebble-apps/tree/main/complication-face) keeps the last value on the watch and shows it again after a restart. With the phone out of reach, an old number looks current.
+  (Counted by searching the published JavaScript, ±2; a few may age values on the watch by a rule of their own.)
+- **So**: the plugin stops serving a value the moment Sukrara would strike it, offers one reading that carries its own time
+  (`112 14:35`), and its page says plainly that other faces may keep an old value.
+- **Names**: three glucose plugins exist and disagree, `health/glucose` (two) and `glucose/reading` (one). **Take `health/glucose`**, which four
+  faces read by name: the number in mg/dL with its `unit`, the text in the person's unit. The bench used the other name; one word to change.
+- **Our own permission** guards it, so a face has to ask before it reads.
+- **Link**: Sukrara's local server, so it needs the Pebble app's network permission. Pebble plans PebbleKit for plugins; it
+  would then use the same link as our app.
+
+## What is shared, and what holds it
+
+| Shared with Garmin | Not shared |
+|---|---|
+| The payload: schema, cases, profiles, version and order rules | The code: C here, Monkey C there, held by the same cases |
+| Entries, undo, mutes: the contract and the phone's side | How messages travel |
+| Words, settings schema, the 64-colour palette, the reference drawings, the round 260 px class | Layouts, fonts for text, the system's menus, the store |
+
+- **C, not Pebble's JavaScript (Alloy)** **P**: Alloy runs on two of the seven watches. Our references don't run there either: `app.js` compiles to
+  134 KB for a heap of 122 KB, and Aura's layout runs out of memory.
+- **The payload travels packed** **P**: a full day is 612 bytes (2,006 as JSON), the fullest allowed 1,522 (4,173). Pebble's messages are flat, so the same dictionary isn't
+  possible. The parts that never move (`contracts/apps/formats.json`) come first, so any version can read the current value.
+- **Generated from `schema.json` and `cases.json`** **P**: the C decoder, the plan of the phone's packer, the C tests. 349 checks run on a computer in about a second and pass on six
+  watches (the test suite is too big for the first Pebble). A Kotlin packer gives the same bytes as the JavaScript one for all 32 cases. The plugin's rules pass
+  1,345 checks in Node.
+- **Gaps in the contract** found by breaking rules on purpose: `cases.json` doesn't notice a wrong strike time (`freshness.json` does, so it is generated too), and has no case for the rounding of mmol/L.
+- **Pictures** **P**: two boots gave identical ones, so a fingerprint per case works. 20 to 25 s per watch. GitHub's Linux runner: **?**, another project does it.
+
+**Garmin has a fault that this found:** the watches strike every value at 300 s (`SukraraFace.STRUCK_S`), while `contracts/graph/freshness` gives 420 to 480 s for sources that send every 5 minutes
+(Dexcom, MiniMed, Nightscout). The watch can strike a good value there while the phone doesn't. A Libre 3, every minute, isn't affected. The payload should say when its glucose turns old, as it already does for the pump: a new payload version, for Garmin and Pebble together.
+
+## The watches
+
+| | Time 2 | Round 2 | 2 Duo | Time | Time Round | Pebble 2 | First Pebble, Steel |
+|---|---|---|---|---|---|---|---|
+| Platform | emery | gabbro | flint | basalt | chalk | diorite | aplite |
+| Screen | 200×228 | **round** 260×260 | 144×168 | 144×168 | **round** 180×180 | 144×168 | 144×168 |
+| Colours | 64 | 64 | black, white | 64 | 64 | black, white | black, white |
+| Free beside the 24 h profile **P** | 119 KB | 119 KB | 54 KB | 54 KB | 54 KB | 54 KB | **13 KB** |
+| Storage per app | 1 MB | 1 MB | 1 MB | 4 KB | 4 KB | 4 KB | 4 KB |
+| Speaker / microphone | yes / yes | no / yes | yes / yes | no / yes | no / yes | no / yes | no / no |
+| New firmware | yes | yes | yes | no | no | no | no |
+
+- **Round**: the value centred high, the chart across the widest part, rows inside the circle.
+- **Without colour** a low and an in-range value look the same: a word or an inverted band has to say it.
+- **First Pebble**: value, arrow, age and chart. The list, the numbers and logging don't fit (the whole app's size is an estimate).
+- **Battery** with an update a minute: **?**. Start there, keep every 5 minutes as the fallback.
+
+## What people ask for
+
+In order, from forums, GitHub, Hacker News and store texts (Reddit and Discord couldn't be read):
+1. The number always in view, never an old one as new. "I have to click multiple buttons and wait" is said of other watches ([HN](https://news.ycombinator.com/item?id=42876702)).
+2. No server, no account, no internet permission. No glucose app found on Pebble offers a follower that.
+3. An alert decided by the phone, with its reason, stopped with one button.
+4. Glucose on the face they already like ([forum](https://forum.repebble.com/t/data-provider-plugins-for-the-pebble-app/1870)).
+5. The chart, how long the sensor has left, logging.
+
+**In Pebble's own style** ([guides](https://developer.repebble.com/guides/design-and-interaction/core-experience/)): one thing per screen, buttons first (Up and Down move, Select acts, Back leaves), the action bar, large bold type,
+few flat colours, short animations that explain, the past and the future as a timeline. Holding a button on any face opens our app (*Quick Launch*). From our Garmin design, Aura's glow, thin rings and
+small text would look foreign; the freshness steps, the person's limits, words before colour, the one list and undo stay.
+
+**Voice** (later): carbs, shown large and confirmed with a button. **Insulin never by voice alone.**
+
+## Plan
+
+1. **Sukrara for Android** (P3): the four points above.
+2. **Ground**: the generator, the packer, the link, the C rules with their tests; the glucose's own "turns old" time in the next payload version, Garmin's fault cured with it.
+3. **Design** with the owner: the face and the one-page app, for a rectangle and a circle, with and without colour.
+4. **First test**: both on every watch, given as `.pbw` files on a GitHub pre-release with their SHA-256. The Pebble app opens such a file without a store, an account or a cable; the next version is opened over it by hand.
+5. **The whole app**: chart, numbers, the list, logging, mute, the sensor's end on the timeline.
+6. **The plugin**, then the store (free, no review **C**), README, FEATURES.md, QA.md, the website.
+
+Proposed layout: `apps/pebble/{app,face,plugin,shared,gen,test,tools}`, the phone's side beside Garmin's in `:integrations`, a side `pebble` in the parity group `watchface-link`.
+
+### On a real watch, first
+1. A night with *Standby Mode* on, one with it off: when is Bluetooth gone?
+2. The phone locked for an hour: how long from Sukrara's start to the vibration, 20 times?
+3. The Pebble app without its network permission: pairing, notifications, our link both ways.
+4. *Separate alert notifications* on, during a long low: how many buzzes?
+5. What the watch shows after our app closes.
+6. Out of reach during an alert, and back.
+7. A week's battery with an update a minute, then every 5.
+
+## Discarded
+
+| What | Why |
+|---|---|
+| Only a plugin | not in Gravel, can't ring, most faces don't age a value |
+| Alloy, our JavaScript references on the watch | two watches of seven; they don't fit |
+| The Pebble side as a follower of its own | a third implementation, no reliable alert |
+| Classic PebbleKit, so also Gadgetbridge | any app on the phone can read what the watch sends |
+| Limits or alerts decided on the watch | two judges, and a buzz nobody can explain |
+| A set of names of our own for the plugin | three exist already |
+| Mute by shaking | accidental mutes, as others found |
