@@ -337,8 +337,15 @@ public sealed class OtherVersionTests : IDisposable
         LastUsed(store, DateTimeOffset.UtcNow.AddDays(1));
         Write(store.Settings, "mine");
         Directory.Move(store.Root, store.Root + ".before");
+        // another program holds a file of it: nothing goes, and nothing begins anew in its place
+        using (new FileStream(Path.Combine(store.Root + ".before", "settings.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            await Assert.ThrowsAsync<LaunchException>(() => start.Opened(byHand: false));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(store.Root + ".before", "settings.json")));
+        // meanwhile the widgets' program has made the folder anew
+        Write(Path.Combine(store.Logs, "widget.log"), "asked");
         Assert.Empty(await start.Opened(byHand: false));
         Assert.Equal("mine", File.ReadAllText(store.Settings));
+        Assert.All(OtherVersion.Beside(store), beside => Assert.False(Directory.Exists(beside)));
         // after them, before the sign-in was emptied in the other one
         foreach (var one in (SukraraPaths[])[website, store]) Write(Path.Combine(one.Root, OtherVersion.CareLink), "sealed");
         await start.Opened(byHand: false);

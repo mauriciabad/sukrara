@@ -52,7 +52,9 @@ sealed class OtherVersion(Distribution version, string localAppData)
     public bool IsWaiting => IsNew && File.Exists(theirs.Settings);
 
     /// <summary>Nobody has used this one. One without its settings file, which a disk can lose, may still have a history.</summary>
-    bool IsNew => !File.Exists(ours.Settings) && !Directory.Exists(Path.Combine(ours.Root, "logic"));
+    bool IsNew => !WasUsed(ours);
+
+    static bool WasUsed(SukraraPaths data) => File.Exists(data.Settings) || Directory.Exists(Path.Combine(data.Root, "logic"));
 
     /// <summary>Whether it is installed.</summary>
     public bool IsInstalled => version == Distribution.Store
@@ -192,6 +194,7 @@ sealed class OtherVersion(Distribution version, string localAppData)
     /// <param name="lastUsed">When they last used this one.</param>
     /// <param name="byHand">A person opened it (<see cref="WhoOpened"/>).</param>
     /// <returns>What goes on behind the app, which monitors meanwhile.</returns>
+    /// <exception cref="LaunchException"><see cref="PutsBack"/>.</exception>
     public Task Begins(Place place, bool brings, DateTimeOffset lastUsed, bool byHand, Talk talk)
     {
         // before any question: the other one, which Windows may start while it stands there, doesn't take the place of the one they opened
@@ -199,15 +202,7 @@ sealed class OtherVersion(Distribution version, string localAppData)
         // before what takes long: a PC that goes off meanwhile must start one of the two
         var login = place.TookOver == true ? talk.Login() : null;
         login?.Set(true);
-        // the PC went off between the two moves of a copy
-        if (!Directory.Exists(ours.Root) && Directory.Exists(Before))
-        {
-            StoreFiles.Attempt("what this version had stays beside its place", () => StoreFiles.Move(Before, ours.Root));
-            lastUsed = LastUsed(ours);
-        }
-        // or before or after them
-        if (Directory.Exists(ours.Root))
-            foreach (var beside in Beside(ours)) StoreFiles.Attempt("a part of a copy stays", () => StoreFiles.Remove(beside));
+        if (PutsBack()) lastUsed = LastUsed(ours);
         var alone = place.TookOver != null ? Alone.GoesOn : WhenAlone(lastUsed, byHand);
         if (brings || alone == Alone.Brings || alone == Alone.AsksToBring && talk.Asks(ComesAlong, false)
             || alone == Alone.AsksWhich && talk.Asks(TakesItsHistory, true))
@@ -232,6 +227,29 @@ sealed class OtherVersion(Distribution version, string localAppData)
             StandsIn(null);
             place.IsUsedNow();
         });
+    }
+
+    /// <summary>The PC went off in the middle of a copy (<see cref="BringOver"/>). Between its two moves what this one had is only beside its place:
+    /// it comes back, also where something has made the folder anew meanwhile, such as the widgets' log. Else what is left there goes.</summary>
+    /// <returns>Whether something came back.</returns>
+    /// <exception cref="LaunchException">It can't now. Going on without it would begin anew, and the next start would take it for what is
+    /// left.</exception>
+    bool PutsBack()
+    {
+        if (!IsNew)
+        {
+            foreach (var beside in Beside(ours)) StoreFiles.Attempt("a part of a copy stays", () => StoreFiles.Remove(beside));
+            return false;
+        }
+        if (!WasUsed(new SukraraPaths(Before))) return false;
+        if (!StoreFiles.Attempt("what this version had stays beside its place", () =>
+            {
+                StoreFiles.Remove(Coming);
+                if (Directory.Exists(ours.Root)) StoreFiles.Move(ours.Root, Coming);
+                StoreFiles.Move(Before, ours.Root);
+            })) throw new LaunchException(new LaunchError.SettingsUnreadable());
+        StoreFiles.Attempt("a part of a copy stays", () => StoreFiles.Remove(Coming));
+        return true;
     }
 
     /// <param name="since">When the person last used this one; null = they do now.</param>
