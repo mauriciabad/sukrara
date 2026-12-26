@@ -16,8 +16,8 @@ struct AskedGlucose {
     var sees: () async -> InSight = { .all }
     /// How long an answer waits for what is still to come (s): Siri gives up on an app that says nothing for about ten seconds.
     var patience: TimeInterval = 4
-    /// The language it answers in: the app's.
-    var words = CardWords.current
+    /// The language it answers in: the app's, its numbers as a voice reads them.
+    var words = CardWords.spoken
 
     enum InSight: Sendable {
         /// Unlocked, or locked with the Live Activity, which has the person's name.
@@ -33,7 +33,7 @@ struct AskedGlucose {
         let seen = await sees()
         guard seen != .nothing else { return QuickWords.unlockFirst }
         await freshen()
-        return model.spokenGlucose(named: seen == .all)
+        return model.spokenGlucose(named: seen == .all, words)
     }
 
     func answer(_ question: AssistantQuestion) async -> AssistantReply {

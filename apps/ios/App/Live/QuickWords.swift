@@ -119,15 +119,20 @@ nonisolated enum QuickWords {
         switch entry.k {
         case .rapid:
             entry.a == 1
-                ? t(.siri("1 unit of rapid insulin")) : t(.siri("\(Words.units(entry.a)) units of rapid insulin"))
+                ? t(.siri("1 unit of rapid insulin")) : t(.siri("\(units(entry.a)) units of rapid insulin"))
         case .long:
             entry.a == 1
                 ? t(.siri("1 unit of long-acting insulin"))
-                : t(.siri("\(Words.units(entry.a)) units of long-acting insulin"))
+                : t(.siri("\(units(entry.a)) units of long-acting insulin"))
         case .carbs:
             entry.a == 1 ? t(.siri("1 gram of carbs")) : t(.siri("\(AmountText.grams(entry.a)) grams of carbs"))
         case .note, .site: Words.treatment(entry)
         }
+    }
+
+    /// As a voice reads it (`AppLanguage.spoken`).
+    private static func units(_ amount: Double) -> String {
+        AmountText.of(amount, locale: AppLanguage.current.spoken)
     }
 
     /// The question, with whose log it is, the pen's doses and what is odd first: it is heard before the yes.
