@@ -170,7 +170,8 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (!silent && watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
+        // also without a sound: that post stays on the phone ([forWatch]), and is what a watch gets when it takes the alert later
+        if (watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
         if (onPage && !silent) {
             b.quietForTheEye(now)
         } else if (part.alarm && !silent && nm.fullScreenAllowed) {
