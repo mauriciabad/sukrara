@@ -66,7 +66,7 @@ nonisolated enum WatchOffer {
                 hasPump: model.pump.source != nil, now: model.now),
             now: Int64(model.now.timeIntervalSince1970))
         // as on the iPhone's first page: with lows quiet for less, the alert is back for more by then
-        offer.oneTapMin = min(15, model.alerts.rules.muteAfterCarbs.min)
+        offer.oneTapMin = Int(min(15, model.alerts.rules.muteAfterCarbs.min))
         return offer
     }
 }

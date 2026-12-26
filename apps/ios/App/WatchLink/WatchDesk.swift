@@ -142,14 +142,14 @@ final class WatchDesk {
     /// THE place where an act becomes something: each case answers for itself, and writes down what it did (`over`).
     private func perform(_ act: WatchAct) async -> WatchSaid.Outcome {
         switch act.what {
-        case .log(let entry, let pens): await log(entry, knows: pens, act)
-        case .edit(let id, let was, let to): await edit(id, was, to, act)
-        case .delete(let id, let was): await delete(id, was, act)
-        case .undo(let id): await undo(id, act)
-        case .mute, .unmute, .repeatLess, .repeatAsUsual: await answer(act)
+        case .log(let entry, let pens): return await log(entry, knows: pens, act)
+        case .edit(let id, let was, let to): return await edit(id, was, to, act)
+        case .delete(let id, let was): return await delete(id, was, act)
+        case .undo(let id): return await undo(id, act)
+        case .mute, .unmute, .repeatLess, .repeatAsUsual: return await answer(act)
         case .heard(let side):
             if isTheirs(act), let side = AlertSide(rawValue: side.rawValue) { app.heard(side) }
-            over(act, .done)
+            return over(act, .done)
         }
     }
 
