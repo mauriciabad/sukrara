@@ -245,7 +245,11 @@ struct FollowingRows: View {
             }
             .frame(minHeight: 28)
             Text(
-                last.map { L10n.t("Last reading \($0.formatted(.relative(presentation: .named)))") }
+                last.map {
+                    // by this Mac's own clock, which may be behind (#396)
+                    let at = $0.addingTimeInterval(-HeardClock.shared.put)
+                    return L10n.t("Last reading \(at.formatted(.relative(presentation: .named)))")
+                }
                     ?? L10n.t("No reading yet")
             )
             .foregroundStyle(.secondary)

@@ -68,8 +68,8 @@ class HeardClock(
         at: Instant,
         live: Boolean,
     ) {
-        if (own) return
         val here = device.now()
+        if (own || at > here + MOST) return
         val now = now(here)
         val server = if (live) null else server?.by(here)
         val was = mark
@@ -160,7 +160,10 @@ class HeardClock(
         /** A stored reading dated after now, at a start: nobody knows how old it is. As old as this: struck through, never a value of now. */
         val UNKNOWN_AGE: Duration = Duration.ofMinutes(10)
 
-        /** One dated further ahead than this says nothing about the clock. */
+        /** A stored one dated further ahead than this says nothing about the clock. */
         val KEPT: Duration = Duration.ofDays(2)
+
+        /** Nor does anything heard that is further ahead: no clock is set back this far, a damaged or absurd time is. */
+        val MOST: Duration = Duration.ofDays(366)
     }
 }

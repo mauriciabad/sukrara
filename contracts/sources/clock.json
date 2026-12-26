@@ -46,6 +46,8 @@
    {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 9, "live": 2, "now": 9, "behind": 30}, {"m": 10, "live": 10, "now": 10, "behind": 30}]},
   {"name": "Started again with the clock behind: how old the last reading is nobody knows, so it is never new", "steps": [
    {"m": 0, "clock": -30, "stored": -5, "now": 5}, {"m": 3, "now": 8}, {"m": 4, "live": 4, "now": 4, "behind": 30}]},
+  {"name": "A time no clock has: nothing", "steps": [
+   {"m": 0, "clock": -30, "live": 1000000, "now": -30}, {"m": 1, "live": 1, "now": 1, "behind": 30}]},
   {"name": "Another source: what the last one said counts no more", "steps": [
    {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 1, "forget": true, "now": -29}]},
   {"name": "This device's own sensor is read: its readings go by this clock, so nobody else's word counts, until another source is read", "steps": [

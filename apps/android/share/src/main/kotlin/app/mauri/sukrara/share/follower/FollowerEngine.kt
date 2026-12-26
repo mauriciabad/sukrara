@@ -306,7 +306,7 @@ class FollowerEngine(
     /** The wearer's phone stamps what it sends: with this phone's clock behind, the time goes by that one ([clock]). */
     private fun streamOf(state: FollowerState) =
         StreamFollower(crypto, state) { at, live ->
-            clock.heard(Instant.ofEpochSecond(at), live)
+            if (at in 0..LAST_SECOND) clock.heard(Instant.ofEpochSecond(at), live)
             now()
         }
 
@@ -1527,6 +1527,8 @@ class FollowerEngine(
     }
 
     companion object {
+        /** The year 9999: a time after it is none. */
+        private const val LAST_SECOND = 253_402_300_799L
         const val JOIN_TIMEOUT_MS = 25_000L
         private const val JOIN_RETRY_MS = 3_000L
 

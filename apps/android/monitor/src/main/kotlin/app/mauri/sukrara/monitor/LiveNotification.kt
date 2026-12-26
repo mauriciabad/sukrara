@@ -434,7 +434,8 @@ class LiveNotification(
                     },
                 ).setShowWhen(content.readingAt != null)
                 .setStyle(Notification.BigTextStyle().bigText(text))
-        content.readingAt?.let { builder.setWhen(it.toEpochMilli()) }
+        // Android says how long ago by the phone's own clock (#396)
+        content.readingAt?.let { builder.setWhen(clock.here(it).toEpochMilli()) }
         listOfNotNull(alert?.sub.takeUnless { hidden }, content.sharing?.let(::sharingText))
             .takeIf { it.isNotEmpty() }
             ?.let { builder.setSubText(it.joinToString(" · ")) }
@@ -503,7 +504,7 @@ class LiveNotification(
             .progress(warmup.perMille)
         warmup.until?.takeIf { warmup.timed }?.let {
             b
-                .setWhen(it.toEpochMilli())
+                .setWhen(clock.here(it).toEpochMilli())
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)

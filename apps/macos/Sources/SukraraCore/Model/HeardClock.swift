@@ -20,8 +20,10 @@ public final class HeardClock: TimeSource {
     static let agrees: TimeInterval = 30
     /// A stored reading dated after now, at a start: nobody knows how old it is. As old as this: struck through, never a value of now.
     static let unknownAge: TimeInterval = 600
-    /// One dated further ahead than this says nothing about the clock.
+    /// A stored one dated further ahead than this says nothing about the clock.
     static let kept: TimeInterval = 2 * 86_400
+    /// Nor does anything heard that is further ahead: no clock is set back this far, a damaged or absurd time is.
+    static let most: TimeInterval = 366 * 86_400
 
     /// It was `at` when this device's clock said `here` and the one that never jumps `steady`.
     private struct Mark {
@@ -99,7 +101,7 @@ public final class HeardClock: TimeSource {
     public func heard(_ at: Date, live: Bool) {
         let here = device.now, steady = device.monotonic
         known.withLock { k in
-            guard !k.own else { return }
+            guard !k.own, at < here.addingTimeInterval(Self.most) else { return }
             let now = k.now(here, steady)
             let server = live ? nil : k.server?.by(here, steady)
             func set(_ at: Date) {

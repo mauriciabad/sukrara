@@ -22,6 +22,7 @@ import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.AlarmsNow
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
@@ -29,6 +30,7 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -66,6 +68,8 @@ class AlertNotifier(
     private val rings: RingProof? = null,
     /** The person's glucose unit now (`general.unit`): the alert's value and rate are written in it. */
     private val unit: () -> GlucoseUnit = { GlucoseUnit.MGDL },
+    /** Android says how long ago, and counts down, by the phone's own clock ([Clock.here], #396). */
+    private val clock: Clock = SystemClock,
     /**
      * Whether this phone can add entries now (the wearer's; a follower with *Can add entries*): only then does a
      * low-side alert offer *Log carbs* (elsewhere the dialog would only open the app, which the tap already does).
@@ -140,7 +144,7 @@ class AlertNotifier(
             base(kind, part.alarm, silent, firing.id)
                 .setContentTitle(part.title)
                 .setContentText(text.takeUnless { hidden })
-                .setWhen((reading?.t ?: firing.at) * 1000)
+                .setWhen(here(reading?.t ?: firing.at))
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .lockScreen(part.channel, part.title)
@@ -326,7 +330,7 @@ class AlertNotifier(
         val b =
             base(kind, alarm, silent, firing.id)
                 .setContentTitle(title)
-                .setWhen(firing.at * 1000)
+                .setWhen(here(firing.at))
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.monitor_action_open_app), open).build())
@@ -380,7 +384,7 @@ class AlertNotifier(
             base(kind, part.alarm, silent = true)
                 .setContentTitle(part.title)
                 .setContentText(part.body)
-                .setWhen(until * 1000)
+                .setWhen(here(until))
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
@@ -594,6 +598,8 @@ class AlertNotifier(
         setWhen((now - TOO_OLD_TO_COME_DOWN_S) * 1000).setShowWhen(false)
 
     private fun clockTime(epochS: Long): String = ClockText.time(epochS)
+
+    private fun here(epochS: Long): Long = clock.here(Instant.ofEpochSecond(epochS)).toEpochMilli()
 
     /** The chips of *Mute* ([AlertActions.muteChoices]). */
     internal fun muteChoices(kind: AlertKind, minutes: List<Int>, words: AlertWords = words()): Array<CharSequence> =

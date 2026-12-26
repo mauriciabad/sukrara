@@ -195,6 +195,7 @@ class AlertsModule(
             ctx,
             rings,
             unit = { unitNow.value },
+            clock = clock,
             canLog = canLogTreatments,
             // LibreView's maintenance, from the source: no data says why (docs/45; the timing is the engine's, unchanged)
             maintenance = { hub.state.value.source.maintenance },
