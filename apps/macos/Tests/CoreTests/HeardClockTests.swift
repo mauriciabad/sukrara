@@ -70,16 +70,17 @@ struct HeardClockTests {
     @Test func whatAClockAheadHadDatedIsLeftOut() {
         let d = Device(), clock = HeardClock(d)
         var ahead = TakenAhead(clock)
-        for m in 0..<3 { #expect(!d.hears(m, 0, clock, &ahead)) }
-        for m in 3..<13 { #expect(!d.hears(m, 12, clock, &ahead)) }
-        #expect(d.hears(13, 0, clock, &ahead))
+        let moved = (0..<14).map { m in d.hears(m, (3..<13).contains(m) ? 12 : 0, clock, &ahead) }
+        #expect(moved == (0..<14).map { $0 == 13 })
         #expect(ahead.out == Set((3..<13).map { Self.date(Double($0 + 12)) }))
         let all = (0..<3).map { Double($0) } + (3..<13).map { Double($0 + 12) } + [13]
         #expect(ahead.shown(all.map { Reading(t: Self.date($0), mgdl: 100) }).map(\.t) == [0, 1, 2, 13].map(Self.date))
         // told again it stays out; another one at its time counts
-        #expect(!ahead.took([Reading(t: Self.date(15), mgdl: 100)], clock))
+        let again = ahead.took([Reading(t: Self.date(15), mgdl: 100)], clock)
+        #expect(!again)
         d.at.withLock { $0.m = 15 }
-        #expect(ahead.took([Reading(t: Self.date(15), mgdl: 62)], clock))
+        let another = ahead.took([Reading(t: Self.date(15), mgdl: 62)], clock)
+        #expect(another)
         #expect(!ahead.out.contains(Self.date(15)))
     }
 

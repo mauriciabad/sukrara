@@ -131,7 +131,7 @@ public enum NightscoutApi {
     public static func retryAfter(_ headers: [String: String], now: Date) -> TimeInterval? {
         guard let v = headers.first(where: { $0.key.lowercased() == "retry-after" })?.value else { return nil }
         if let s = Double(v.trimmingCharacters(in: .whitespaces)) { return AnswerNumber.sane(s).map { max(0, $0) } }
-        return date(v).map { max(0, $0.timeIntervalSince(now)) }
+        return HTTPDate.of(v).map { max(0, $0.timeIntervalSince(now)) }
     }
 
     /// How far ahead of `now` the service's own clock is: its answer's `Date` header (RFC 9110 §6.6.1); nil without one.
