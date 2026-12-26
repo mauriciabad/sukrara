@@ -109,6 +109,7 @@ extension SettingsModel.Pane {
         case .metrics: L10n.t("Metrics")
         case .pump: L10n.t("Insulin Pump")
         case .infusionSet: L10n.t("Infusion Set")
+        case .assistants: L10n.t("Assistants")
         }
     }
 
@@ -123,6 +124,7 @@ extension SettingsModel.Pane {
         case .metrics: "gauge.with.dots.needle.33percent"
         case .pump: "drop.circle"
         case .infusionSet: "bandage"
+        case .assistants: "sparkles"
         }
     }
 
@@ -147,6 +149,7 @@ extension SettingsModel.Pane {
         case .metrics: L10n.t("Time in range, GMI, average, variability and the last treatment beside the value")
         case .pump: L10n.t("Your insulin pump, its reservoir and battery, and your names for its modes")
         case .infusionSet: L10n.t("The set you wear, its days and the sets you use")
+        case .assistants: L10n.t("Asking for the glucose from ChatGPT, Claude, Spotlight and Shortcuts")
         }
     }
 
@@ -161,6 +164,7 @@ extension SettingsModel.Pane {
         case .metrics: 720
         case .pump: 640
         case .infusionSet: 700
+        case .assistants: 620
         }
     }
 }

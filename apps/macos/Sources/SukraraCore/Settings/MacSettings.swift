@@ -126,6 +126,8 @@ public enum MacSettings {
     /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.
     public static let menubarPumpIob = SettingSpec(
         key: SettingsSpec.Keys.menubarPumpIob, defaultValue: BarText.glucose.rawValue)
+    /// AI apps on this Mac may ask for the glucose (Settings › Assistants; off at first).
+    public static let assistantsAsk = SettingSpec(key: SettingsSpec.Keys.assistantsAsk, defaultValue: false)
     /// *Read Glucose Aloud* from any app with Control-Shift-Command-G (on by default; off when another app needs the keys).
     public static let readAloudShortcut = SettingSpec(key: SettingsSpec.Keys.readAloudShortcut, defaultValue: true)
     /// Let Sukrara through a Focus: alarm-level alerts post Time Sensitive (off by default; #184).

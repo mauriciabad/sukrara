@@ -1,6 +1,118 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A command for Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A command for Claude Code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un comando para Claude Code"
+          }
+        }
+      }
+    },
+    "AI apps can ask about %@'s glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI apps can ask about %@'s glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las apps de IA pueden preguntar por la glucosa de %@"
+          }
+        }
+      }
+    },
+    "AI apps can ask about the glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI apps can ask about the glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las apps de IA pueden preguntar por la glucosa"
+          }
+        }
+      }
+    },
+    "AI apps can ask about the glucose from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI apps can ask about the glucose from %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las apps de IA pueden preguntar por la glucosa de %@"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir"
+          }
+        }
+      }
+    },
+    "Allow Sukrara to add itself to ChatGPT's settings, in the folder “.codex”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Sukrara to add itself to ChatGPT's settings, in the folder “.codex”."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que Sukrara se añada a los ajustes de ChatGPT, en la carpeta «.codex»."
+          }
+        }
+      }
+    },
+    "Another app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra app"
+          }
+        }
+      }
+    },
     "Another Juggluco answers on this network" : {
       "localizations" : {
         "en" : {
@@ -13,6 +125,342 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Responde otro Juggluco en esta red"
+          }
+        }
+      }
+    },
+    "Any app that takes MCP servers, such as Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any app that takes MCP servers, such as Claude Code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier app que admita servidores MCP, como Claude Code"
+          }
+        }
+      }
+    },
+    "Apps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps"
+          }
+        }
+      }
+    },
+    "Asking for the glucose from ChatGPT, Claude, Spotlight and Shortcuts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asking for the glucose from ChatGPT, Claude, Spotlight and Shortcuts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar por la glucosa desde ChatGPT, Claude, Spotlight y Atajos"
+          }
+        }
+      }
+    },
+    "Assistants" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistants"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asistentes"
+          }
+        }
+      }
+    },
+    "ChatGPT's settings can't be changed from here. Use “Another app” below." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT's settings can't be changed from here. Use “Another app” below."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde aquí no se pueden cambiar los ajustes de ChatGPT. Usa «Otra app», abajo."
+          }
+        }
+      }
+    },
+    "ChatGPT, Claude and others on this Mac can read the glucose, summaries of up to 90 days, and the insulin and carbs logged. They can't log, change or mute anything." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT, Claude and others on this Mac can read the glucose, summaries of up to 90 days, and the insulin and carbs logged. They can't log, change or mute anything."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT, Claude y otras de este Mac pueden leer la glucosa, resúmenes de hasta 90 días y la insulina y los hidratos apuntados. No pueden apuntar, cambiar ni silenciar nada."
+          }
+        }
+      }
+    },
+    "Choose the folder “.codex”. Open ChatGPT once if it isn't there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the folder “.codex”. Open ChatGPT once if it isn't there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige la carpeta «.codex». Si no está, abre ChatGPT una vez."
+          }
+        }
+      }
+    },
+    "Claude didn't open. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude didn't open. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude no se ha abierto. Inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Click Install in Claude to finish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click Install in Claude to finish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Instalar en Claude para terminar"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar %@"
+          }
+        }
+      }
+    },
+    "Connect another app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect another app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar otra app"
+          }
+        }
+      }
+    },
+    "Connected, hasn't asked yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected, hasn't asked yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectada, aún no ha preguntado"
+          }
+        }
+      }
+    },
+    "Connect…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar…"
+          }
+        }
+      }
+    },
+    "Copied. Paste it in Terminal and press Return, then start Claude Code again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied. Paste it in Terminal and press Return, then start Claude Code again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Pégalo en Terminal y pulsa Retorno; luego abre Claude Code otra vez."
+          }
+        }
+      }
+    },
+    "Copied. Paste it in the app's MCP settings, then open the app again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied. Paste it in the app's MCP settings, then open the app again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Pégalo en los ajustes de MCP de la app y ábrela otra vez."
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Couldn't start. Quit Sukrara and open it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't start. Quit Sukrara and open it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido activar. Cierra Sukrara y ábrela otra vez."
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar"
+          }
+        }
+      }
+    },
+    "Disconnect %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar %@"
+          }
+        }
+      }
+    },
+    "It can't ask any more. Remove Sukrara in its own settings too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It can't ask any more. Remove Sukrara in its own settings too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no podrá preguntar. Quita también Sukrara en sus propios ajustes."
+          }
+        }
+      }
+    },
+    "It has a secret that is only for this app. Don't share it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has a secret that is only for this app. Don't share it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleva un secreto que es solo para esta app. No lo compartas."
           }
         }
       }
@@ -97,6 +545,86 @@
         }
       }
     },
+    "It's %@'s glucose: ask first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's %@'s glucose: ask first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es la glucosa de %@: pídele permiso antes."
+          }
+        }
+      }
+    },
+    "Last asked %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last asked %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última pregunta: %@"
+          }
+        }
+      }
+    },
+    "Move Sukrara to the Applications folder first" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Sukrara to the Applications folder first"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve antes Sukrara a la carpeta Aplicaciones"
+          }
+        }
+      }
+    },
+    "Needs the %@ app on this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs the %@ app on this Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita la app %@ en este Mac"
+          }
+        }
+      }
+    },
+    "Not connected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conectar"
+          }
+        }
+      }
+    },
     "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then." : {
       "localizations" : {
         "en" : {
@@ -109,6 +637,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin datos ya no suena entonces."
+          }
+        }
+      }
+    },
+    "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. The answer stays on this Mac, so they need no switch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. The answer stays on this Mac, so they need no switch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa ⌘ Espacio y escribe «Glucosa ahora», «Glucosa en un periodo» o «Últimos tratamientos». También están en la app Atajos. La respuesta se queda en este Mac, así que no necesitan interruptor."
+          }
+        }
+      }
+    },
+    "Quit ChatGPT and open it again to finish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit ChatGPT and open it again to finish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra ChatGPT y ábrela otra vez para terminar"
+          }
+        }
+      }
+    },
+    "Settings text (JSON)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings text (JSON)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto de ajustes (JSON)"
+          }
+        }
+      }
+    },
+    "Spotlight and Shortcuts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotlight and Shortcuts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotlight y Atajos"
           }
         }
       }
@@ -909,6 +1501,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "What they read goes to the company behind the app, such as OpenAI or Anthropic, and stays in that chat. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What they read goes to the company behind the app, such as OpenAI or Anthropic, and stays in that chat. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que leen va a la empresa de la app, como OpenAI o Anthropic, y se queda en ese chat. Tus ajustes allí dicen si puede entrenar su IA. Pueden equivocarse: mira Sukrara antes de tratar."
           }
         }
       }

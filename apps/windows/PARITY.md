@@ -5,12 +5,13 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **99 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **97 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
+| Asking from AI apps, Spotlight and Shortcuts | 1420 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
 | Home | 298 lines: Moment |  |
 
 ## Without a twin of their own
@@ -37,6 +38,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraCore/Import/ImportRules.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
+- `SukraraIntents/AssistantIntents.swift`: App Intents: Spotlight, Shortcuts and Siri are Apple's
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
 - `sukrara-snap/CardSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `sukrara-snap/PumpSnapshots.swift`: lists the made-up pump's states: on Windows the tests hold SyntheticPump.cs against contracts/pump/synthetic.json

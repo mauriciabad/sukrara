@@ -1005,6 +1005,14 @@ public final class AppModel {
         return name?.isEmpty == false ? name : nil
     }
 
+    /// Whose glucose an assistant is told it is: the person their source names, else the source (the Mac doesn't ask whose).
+    var glucoseWhose: AssistantFacts.Whose? {
+        if let name = shownName { return .person(name) }
+        guard let kind = runningKind else { return nil }
+        let source = LeaveLinkModel.sourceName(kind)
+        return .source(shownSite.map { "\(source) (\($0))" } ?? source)
+    }
+
     private var shownSite: String? {
         guard sourceKind == .nightscout, let site = nightscoutConfig?.site else { return nil }
         return NightscoutSite.parse(site).host

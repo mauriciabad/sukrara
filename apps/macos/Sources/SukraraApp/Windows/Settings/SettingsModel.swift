@@ -14,7 +14,7 @@ import SukraraShare
 public final class SettingsModel {
     /// The panes in toolbar order (schema `settings.pane`'s values); an unknown stored one opens General.
     public enum Pane: String, CaseIterable, Sendable {
-        case general, source, alerts, readings, graph, metrics, pump, infusionSet
+        case general, source, alerts, readings, graph, metrics, pump, infusionSet, assistants
 
         /// The toolbar's panes: the pump's two only in a build that has them (`pumpOffered`). HIG: a settings window's panes
         /// stay put, so they are there whether or not she uses a pump; greyed, they say what they need.
@@ -43,6 +43,8 @@ public final class SettingsModel {
     public let easyView: EasyViewModel
     /// Her infusion sets (Settings › Infusion Set); nil in a render that shows none.
     @ObservationIgnored public var sets: InfusionSetModel?
+    /// AI apps on this Mac that may ask (Settings › Assistants); a render's own is empty.
+    @ObservationIgnored var assistants = AssistantsModel()
     /// Whose glucose and where it comes from (Settings › Source, setup's two steps).
     public let source: SourceChoiceModel
     /// The sensor's start and wear length of a source that doesn't say them (Settings › Source › *Sensor*).
@@ -378,6 +380,12 @@ public final class SettingsModel {
     public var unit: GlucoseUnit {
         get { _ = revision; return store.unit }
         set { store.set(newValue.rawValue, for: MacSettings.unit); revision += 1 }
+    }
+
+    /// AI apps on this Mac can ask (schema `assistants.ask`); the app follows the change.
+    var assistantsAsk: Bool {
+        get { _ = revision; return store.value(MacSettings.assistantsAsk) }
+        set { store.set(newValue, for: MacSettings.assistantsAsk); revision += 1 }
     }
 
     /// Read Glucose Aloud from any app with its keys (schema `general.readAloudShortcut`); the app follows the change.
