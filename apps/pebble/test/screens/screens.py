@@ -40,8 +40,9 @@ NIGHT, SPANISH, TWELVE, WALK, FAR, CLEAR = 1, 2, 4, 8, 16, 32
 
 
 def pebble(*args, **kw):
-    vnc = ["--vnc"] if sys.platform.startswith("linux") else []  # a machine without a screen (their guide)
-    return subprocess.run(["pebble", *args, *vnc], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=kw.get("timeout", 150))
+    # never --vnc, which their guide names for a machine without a screen: every emulator then wants the same port, so only one of
+    # those that run side by side starts. tools/qemu-quiet.sh gives it no window, which needs no screen either
+    return subprocess.run(["pebble", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=kw.get("timeout", 150))
 
 
 class Watch:
