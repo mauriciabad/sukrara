@@ -139,7 +139,13 @@ struct HistorySettingsHalfTests {
             try await reading(110)
         }
 
-        // the app is ended there, and the disk is still full
+        // the app is ended there with the new ones in that file, and the disk is still full. The file can be read: beside one that can't be
+        // the old ones would be kept (`KeptFile`), and nothing would be half
+        let file = live.appending(path: "sensor-end.json")
+        try refuse("sensor-end.json", false)
+        try JSONEncoder().encode(quieter(old).sensorEnd).write(to: file)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
         world.endAndMakeAgain()
         world.notifier.clearLines()
         try await start()
@@ -152,6 +158,7 @@ struct HistorySettingsHalfTests {
         #expect(isHalf)
 
         // there is room again: they are as before without anybody asking
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
         try refuse("sensor-end.json", false)
         world.logic.beatOnce()
         #expect(try await settings() == old)

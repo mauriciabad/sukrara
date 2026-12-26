@@ -291,7 +291,7 @@ struct UnreadFilesTests {
         try lock([file], false)
         world.clock.advance(by: 11)
         await world.logic.lookAgain()
-        #expect(world.seen.sharing.isOn == saysItMeanwhile)
+        #expect(switched.last?.contains("off") == !saysItMeanwhile)
         await starts(world)
         #expect(switched == ["goes on \(saysItMeanwhile ? "on" : "off") Ana"])
     }
