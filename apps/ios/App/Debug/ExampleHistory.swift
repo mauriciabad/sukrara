@@ -95,7 +95,11 @@
         func careLink(_ text: String) -> Fetching { Self.pump(.careLink, days: 90) }
         func tidepool() -> Fetching? { nil }
         func tandem(isUnitedStates: Bool) -> TandemDoor? {
-            TandemDoor(page: URL(filePath: "/dev/null"), isBack: { _ in false }) { _ in Self.pump(.tandem, days: 400) }
+            // no page of Tandem's is imitated: *United States* is back at once, as after a sign-in, and *Elsewhere* finds nobody
+            TandemDoor(
+                page: URL(string: isUnitedStates ? "about:blank" : "https://tandem.invalid")!,
+                isBack: { $0.absoluteString == "about:blank" }
+            ) { _ in Self.pump(.tandem, days: 400) }
         }
 
         func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays {
@@ -148,12 +152,16 @@
 
         var body: some View {
             NavigationStack { if isThere { page } }
+                // what is fetched is asked about over it, as over the app's own pages
+                .takesFiles()
                 .task {
                     while !model.isReady { try? await Task.sleep(for: .milliseconds(50)) }
-                    let days = UserDefaults.standard.string(forKey: "days")
-                    if ExampleEngine.isReady(), let desk = model.fileDesk, desk.engine == nil || days != nil {
+                    // also in place of Android's own, which asks no real account in a debug build
+                    if ExampleEngine.isReady(), let desk = model.fileDesk {
                         desk.engine = ExampleEngine()
-                        if let days { ExampleLender.lend(to: desk, days) }
+                        if let days = UserDefaults.standard.string(forKey: "days") {
+                            ExampleLender.lend(to: desk, days)
+                        }
                     }
                     isThere = true
                 }
