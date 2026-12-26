@@ -47,7 +47,6 @@
           "type": "bitmap",
           "name": "MENU_ICON",
           "file": "images/menu_color.png",
-          "menuIcon": true,
           "targetPlatforms": [
             "basalt",
             "chalk",
