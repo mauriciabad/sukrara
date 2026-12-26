@@ -6327,13 +6327,13 @@ the readings of this iPhone's own sensor, once another source is read.
 
 ## Following (iPhone)
 
-Someone else's Sukrara, or your own on another phone (`FollowLive`), over the internet only. Tested with a made-up phone and
-relay; scanning a code or its picture hasn't been seen.
+Someone else's Sukrara, or your own on another phone (`FollowLive`), over the internet, and over Bluetooth when near
+(*Sharing over Bluetooth*). Tested with a made-up phone and relay; scanning a code or its picture hasn't been seen.
 
 - **To the invite**: a tap on its link (`sukrara.mauri.app/join`, `sukrara:join`) opens Sukrara and leads to *Follow Ana?* from
   wherever it is: the first start, home, a treatment form, which stays under it with what was typed; or *Scan Their QR Code* (iOS
   asks for the camera there), iOS's *Paste* for the link or a message with it, *Choose a Picture of the Code*. A newer invite takes
-  the place of the one that is open. **Not here**: pairing nearby.
+  the place of the one that is open. Beside the other phone: *Find Their Phone Nearby*, without a link.
 - **An invite that can't be used** says why: 2 s after it was found that it is too old, or that this Sukrara or theirs has to be
   updated; at once that there is no internet; after 25 s that it wasn't found.
 - ***Follow Ana?***: nothing is sent before *Follow*. Your own name may stay empty; they then see *iPhone*. The page says what ends:
@@ -6408,7 +6408,7 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
   follower's page says how to check it together (the time of the last reading).
-- **Not here**: recovery code and restore, another identity, pairing nearby, upload interval, their pictures, past followers.
+- **Not here**: recovery code and restore, another identity, upload interval, their pictures, past followers.
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
@@ -7219,6 +7219,23 @@ past the other app's event; blocks again if it's still running) or *Help*.
 - Mac follower: gift wraps (access request, rekey, history request) carry an absolute expiration (7 d; history 1 d); a key
   delivery naming another stream id is rejected; a chunk whose `c`/`d` tags don't match its hour is rejected; a rekey
   request goes out only for an unknown key on an event from the wearer's identity or device.
+
+- **iPhone, sharing** (Settings › Sharing › *Over Bluetooth*, on by default; Android's engine and `NearbyServerCore` over `NearbyPeripheral`,
+  `SwiftNearby.kt`): advertises only while somebody follows or a page lets somebody ask, and only with *Share Your Glucose* on.
+  Its page has the switch *Share over Bluetooth* with how it stands, *Nearby Devices*, and what an iPhone allows: in the background only
+  another iPhone finds it, maybe only while its screen is on; a link that is there stays (docs/62 *Bluetooth between phones*).
+- **iPhone, pairing**: *Invite Someone* › **Someone Beside You**. While that page is open (at most 10 minutes) a phone nearby can ask; its
+  request takes the page's place, with the six digits and *Allow*. Left, nobody can ask any more. No switch to forget.
+- **iPhone, following** (the Mac's `NearbyCentral`): *Follow someone* › **Find Their Phone Nearby** looks while it is open, shows whose phone it
+  is and *Ask to Follow*; then the six digits come over whatever page is there. The link stays when the app sleeps and the relays rest, and
+  wakes it. The *Following* page says whether it is connected. iOS asks for Bluetooth only on *Allow Bluetooth*.
+- **Without internet** (Mac, iPhone): the request, and entries nobody took yet, are written to the wearer's phone once it proved itself.
+- **Not tried with two real devices** (iPhone): made-up radio only.
+
+**States and exits** (iPhone): *Share over Bluetooth* → the switch; greyed with *Needs sharing on*. *Not asked* → *Allow Bluetooth*. *Refused* → *Open
+Settings*. *Bluetooth off* → Control Center, goes on by itself. *Someone Beside You* → back; needs your name → *Continue*; off → *Turn
+On*; *Nobody Asked* → *Try Again* or back. *Find Their Phone Nearby* → back; *You Follow Someone Already* → Settings › Source; another
+version → which side updates. *Asking* → *Cancel Request*. *Code* → *Same Code*, or *Different Code* (it ends, nobody is told).
 
 **States and exits**: wearer switch on/off (the row's switch on Sharing, or the page's main switch); the page
 *Over Bluetooth nearby* → Back; Bluetooth off → *Turn on Bluetooth* (Android settings,
