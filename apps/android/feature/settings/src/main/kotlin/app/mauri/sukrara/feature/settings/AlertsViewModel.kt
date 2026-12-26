@@ -12,8 +12,6 @@ import app.mauri.sukrara.alerts.QuietRule
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
-import app.mauri.sukrara.core.model.pump.PumpRings
-import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.alerts.QuietExit
 import app.mauri.sukrara.feature.settings.follower.readOnly
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,8 +48,6 @@ data class AlertsUi(
      * the pump's settings, while she uses a pump, one is linked or she answered (an answer always has its row).
      */
     val sources: Boolean = false,
-    /** No pump gets this glucose: this phone reads the sensor itself (`PumpRings.hears`), so none rings for it. */
-    val sensorHere: Boolean = false,
     /** The unexplained-high checklist's switch can be used (SPEC §9): this phone's own alerts, while she uses a pump. */
     val highCheck: Boolean = false,
 ) {
@@ -190,17 +186,6 @@ class AlertsViewModel(
             deps.pump,
         ) { user, pump -> user || pump.source != null }
 
-    /** One is in use, and it doesn't get the glucose this phone shows. */
-    private val sensorHere =
-        combine(
-            deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.System),
-            deps.pump,
-            deps.source,
-        ) { chosen, pump, spec ->
-            val system = PumpSystem.inUse(chosen, spec?.kind, pump.source?.id)
-            system != null && PumpRings.hears(system, spec?.kind) == null
-        }
-
     /** Edits go to this phone's own settings; the pages show the ones in use (a follower's mirrored rows). */
     val ui: StateFlow<AlertsUi?> =
         combine(
@@ -223,12 +208,10 @@ class AlertsViewModel(
                     owner =
                         spec?.owner == true,
                 )
-            }.combine(combine(pumpShown, sensorHere, ::Pair)) { ui, (pump, sensorHere) ->
+            }.combine(pumpShown) { ui, pump ->
                 ui.copy(
                     pumpRows = deps.pumpOffered,
-                    sources =
-                        deps.pumpOffered && !ui.follower && ui.owner && !sensorHere && (pump || ui.settings.rings.isNotEmpty()),
-                    sensorHere = sensorHere,
+                    sources = deps.pumpOffered && !ui.follower && ui.owner && (pump || ui.settings.rings.isNotEmpty()),
                     highCheck = deps.pumpOffered && !ui.follower && ui.owner && pump,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
