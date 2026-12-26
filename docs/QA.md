@@ -2884,3 +2884,30 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
       panel with the update's row; gone two minutes after the new version runs.
 - [ ] Installed, a notification shown, uninstalled → `HKCU\Software\Classes\AppUserModelId` has no `app.mauri.sukrara`, and nothing starts with Windows.
       Installed again over the data that stayed → the setup asks for *Start with Windows* again.
+
+## Q42 Pebble (phone → watch, the plugin)
+
+Nothing of it has been on a real phone or watch yet (docs/68). First an emulator with a stand-in app named `coredevices.coreapp`, then a
+phone with the Pebble app, then a wrist. Made-up glucose until the last step.
+
+**The link**
+- [ ] Turn Pebble on in Sukrara with Sukrara's face already open on the watch: it gets glucose after it is opened once more, not before.
+      The other way round (Pebble on, then the face opened): within seconds.
+- [ ] Android ends Sukrara (swiped away, then the phone locked for an hour): opening the face starts it again and brings the value.
+- [ ] Turn Pebble off: the face ages and strikes its value, nothing more arrives, and the Pebble app says that Sukrara is missing.
+- [ ] Each row of docs/68 "One ring, one way" that a wrist can show: 1, 3, 4, 5, 8, 12. Count the buzzes, never two for one ring, but row 6.
+- [ ] docs/68 "On a real watch, first": the seven questions.
+
+**The plugin**
+- [ ] *Connect* in its page in the Pebble app: the Pebble app shows the address, *Open* brings Sukrara's question with **the same number** as
+      the page. *Not now*: the page stays "Waiting", then says not connected; the same link doesn't ask again. *Connect* once more, *Allow*:
+      within seconds the page says "Connected" with the value and its time.
+- [ ] **Who opened the link is Android's own record** (`PebblePlugin.openedBy`; docs/68 "A stranger's link"), read only in the source so far. The
+      same link from the browser, from a note, by `adb shell am start -d` and from a small app that writes
+      `android.intent.extra.REFERRER` = the Pebble app: the Pebble page opens and **nothing is asked**. From the Pebble app: it asks. On Android's oldest and newest that Sukrara runs on.
+- [ ] A question left alone goes away after five minutes; leaving it with Back is a no.
+- [ ] Another maker's face shows the glucose; one with internet access is asked about first. Sukrara stopped: when the value turns old the face
+      loses it at its next refresh, or keeps it (many do): the time says so.
+- [ ] *Disconnect* in Sukrara: the page says "Disconnected in Sukrara". *Disconnect* in the page: Sukrara says it isn't connected.
+- [ ] From another app on the phone, `http://127.0.0.1:17583/sukrara/plugin` answers 401 while connected, and nothing at all while not.
+- [ ] TalkBack through the plugin's page: the state is read when it changes, once, not every three seconds.
