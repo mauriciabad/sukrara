@@ -76,6 +76,8 @@ nonisolated struct LiveFiles: Sendable {
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }
+    /// While those of a file take their place: all of them as they were (`LiveLogic.set(_:)`).
+    private var settingsHalf: URL { file("settings-half.json") }
     /// Whether the sensor's end goes into the calendar, and which have (`SensorCalendar`).
     var sensorCalendar: URL { file("sensor-calendar.json") }
     /// The last day's alerts (`PastAlerts`).
@@ -102,6 +104,10 @@ nonisolated struct LiveFiles: Sendable {
     }
     func sensorEnd(_ clock: any TimeSource) -> JSONFileStore<SensorEndSettings> {
         JSONFileStore(url: file("sensor-end.json"), clock: clock)
+    }
+
+    func settingsHalf(_ clock: any TimeSource) -> JSONFileStore<OwnSettings> {
+        JSONFileStore(url: settingsHalf, clock: clock)
     }
 
     func pumpCare(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
@@ -153,6 +159,11 @@ nonisolated struct LiveFiles: Sendable {
 
     func loadAlertSettings() -> AlertSettings {
         (try? Data(contentsOf: alertSettings)).map(AlertSettings.decode) ?? AlertSettings()
+    }
+
+    /// The app was ended while a file's settings were half taken: those of before. nil = it wasn't.
+    func loadSettingsHalf() -> OwnSettings? {
+        (try? Data(contentsOf: settingsHalf)).flatMap { try? JSONDecoder().decode(OwnSettings.self, from: $0) }
     }
 
     func save(_ settings: AlertSettings) throws { try StoreFiles.write(settings.encoded(), to: alertSettings) }

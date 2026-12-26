@@ -45,8 +45,12 @@ final class FileDesk {
     func look() async {
         imports = await shelf.kept()
         let kept = await beforeFile.load()
-        before = kept.flatMap { clock.now.timeIntervalSince($0.at) < SettingsBefore.stays ? $0 : nil }
-        if kept != nil, before == nil { try? await beforeFile.save(nil) }
+        guard let kept else { return before = nil }
+        await logic.settled()
+        // those of now: the file was only half taken, and the start put them back itself
+        let isOver = clock.now.timeIntervalSince(kept.at) >= SettingsBefore.stays || kept.settings == logic.ownSettings
+        before = isOver ? nil : kept
+        if isOver { try? await beforeFile.save(nil) }
     }
 
     // MARK: in

@@ -6978,6 +6978,10 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   file with all alerts off, that their phones get no low or high either.
 - **What no file changes**: by whose settings a follower alerts, and where a pump's alarms ring. Longer waits near a level, *Sensor Ended* turned
   off and alarms of a followed pump that are off with it are named with what gets quieter.
+- **A file's settings hold whole or not at all** (`LiveLogic.set`, `HistorySettingsHalfTests`). They are kept in a file for each part of the app, one after
+  the other; those of before are on the disk, whole, until the last one is. The app ended in between: the next start has all of them as they were, before
+  an alert is judged. The disk full in between: *Use* says it couldn't be done, the rules go by those of before, and nothing else is kept over them until
+  they are back.
 - **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
 - **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
   (PDF) to send, save or print, without a name. Home leads to it too, under the log. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
