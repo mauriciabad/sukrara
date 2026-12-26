@@ -10,8 +10,8 @@ import androidx.room.RoomDatabase
  * The pump stores (`databases/pump.db`; contracts/pump/README.md "The stores"): a database of their own beside
  * [SukraraDatabase], so pumps never touch the history and treatments people already have (docs/54 "A3: a database of
  * its own"). The same rule as the main one: no migrations, ever; a schema change bumps [version] and replaces the
- * exported `core/data/schemas/<this class>/<version>.json`, and a phone with another version gets an empty pump
- * database (`DataModule.pumpDatabase`: destructive replace, every table dropped). `PumpDatabaseTest` checks it.
+ * exported `core/data/schemas/<this class>/<version>.json`, and a phone with another version gets a new pump
+ * database, the other put aside whole. `PumpDatabaseTest` checks it.
  */
 @Database(
     entities = [
