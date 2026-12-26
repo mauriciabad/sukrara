@@ -57,6 +57,19 @@ final class SettingsPart: HubPart, SettingsAsks {
         return .success(())
     }
 
+    func filesAgain() async {
+        if let was = await file.back() {
+            door.tell(.joined(was, door.kept))
+            await file.taken()
+        }
+        if let was = await sensorFile.back() {
+            sensor = .joined(was, sensor)
+            await sensorFile.taken()
+            door.tell(sensor)
+            hub.applySensorChoices()
+        }
+    }
+
     /// In the order it was changed. A full disk loses it: then it is asked once more.
     func keep(_ kept: KeptSettings) { write { [file] in try? await file.save(kept) } }
 

@@ -134,6 +134,7 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
         case .inviterUpdates: .inviterUpdates
         case .alreadyFollowing: .alreadyFollowing
         case .keychain, .keyFailed: .keychain
+        case .historyWaits: .historyWaits
         case .cancelled: nil
         }
     }
@@ -177,6 +178,11 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
     /// The newest problem worth a line under the source, with what to do (nil = none).
     static func problem(_ snapshot: FollowerSnapshot) -> String? {
         if let issue = snapshot.storeIssues.last {
+            // damaged, and it couldn't even be copied: it is where it was, as one that can't be read
+            if issue.isUnread || issue.quarantined == nil {
+                return L10n.t(
+                    "\(issue.file) can't be read. What comes now is kept beside it, and Sukrara keeps trying.")
+            }
             return L10n.t("\(issue.file) couldn't be read and was moved aside; Sukrara started it again.")
         }
         if snapshot.link.isFollowing, snapshot.nearby == .unauthorized {

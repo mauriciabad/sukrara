@@ -38,6 +38,18 @@ final class RunningPart: HubPart, RunningAsks {
         if let opened { door.looks.opened(at: opened) }
     }
 
+    func filesAgain() async {
+        if let was = await looksFile.back() {
+            door.looks = .joined(was, door.looks)
+            await looksFile.taken()
+        }
+        if let was = await settingsFile.back() {
+            door.sayUnlooked = RunningSettings.joined(was, RunningSettings(sayUnlooked: door.sayUnlooked)).sayUnlooked
+            await settingsFile.taken()
+            plan()
+        }
+    }
+
     // MARK: How often iOS lets it look
 
     func cameToFront() {

@@ -614,6 +614,16 @@
         }
       }
     },
+    "A saved file can't be read. What comes now is kept beside it, and Sukrara keeps trying." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer un archivo guardado. Lo que llega ahora se guarda al lado, y Sukrara lo sigue intentando."
+          }
+        }
+      }
+    },
     "A new phone keeps your followers" : {
       "localizations" : {
         "es" : {

@@ -60,6 +60,8 @@ nonisolated struct KeptSource: Codable, Equatable, Sendable {
     var isOwn: Bool?
     /// What was chosen for followers.
     var sharing: KeptSharing?
+    /// A source has said it: nobody read is then what was chosen too, and nothing that isn't known.
+    var isSaid: Bool?
 }
 
 /// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first
@@ -94,9 +96,16 @@ nonisolated struct LiveFiles: Sendable {
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
-    func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }
+    /// What was read when the app ended, and where it is kept. `isKnown`: false = there was a file, and it can't be read or is damaged,
+    /// now or at an earlier start that ended before another one was written.
+    func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource, isKnown: Bool) {
+        var file = KeptFile<KeptSource>.json(sourceFile)
+        let now = file.read(now: clock.now)
+        let isKnown = !file.isUnread && (now != nil || !StoreFiles.hasDamagedCopy(sourceFile))
+        return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource(), isKnown)
+    }
     /// A package's own file, `live/<name>.json`: what must survive the app's end. A setting in it has its place in the schema.
-    func store<Value: Codable & Sendable>(_ name: String, _ clock: any TimeSource) -> JSONFileStore<Value> {
+    func store<Value: Codable & Sendable & Joinable>(_ name: String, _ clock: any TimeSource) -> JSONFileStore<Value> {
         JSONFileStore(url: file("\(name).json"), clock: clock)
     }
     func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
@@ -106,8 +115,11 @@ nonisolated struct LiveFiles: Sendable {
         JSONFileStore(url: file("sensor-end.json"), clock: clock)
     }
 
-    func settingsHalf(_ clock: any TimeSource) -> JSONFileStore<OwnSettings> {
-        JSONFileStore(url: settingsHalf, clock: clock)
+    /// `was`: the app was ended while a file's settings were half taken, and these are those of before; nil = it wasn't.
+    func openSettingsHalf(_ clock: any TimeSource) -> (store: JSONFileStore<OwnSettings>, was: OwnSettings?) {
+        var file = KeptFile<OwnSettings>.json(settingsHalf)
+        let was = file.read(now: clock.now)
+        return (JSONFileStore(file, read: was, clock: clock), was)
     }
 
     func pumpCare(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
@@ -145,26 +157,48 @@ nonisolated struct LiveFiles: Sendable {
                 )
             #endif
         }
+        if !fm.fileExists(atPath: unlocked.path) { _ = isUnlockedOnce }
     }
 
-    /// The iPhone was started and not unlocked yet: what is kept can't be read, and must not be taken for nothing.
+    /// The iPhone was started and not unlocked yet: nothing kept can be read, and must not be taken for nothing. Only that:
+    /// with a file that can't be read for another reason the app goes on (`KeptFile`), else it would never start again. iOS says it
+    /// with EPERM; with any other answer it counts as locked unless the iPhone was surely unlocked.
     var isLocked: Bool {
-        FileManager.default.fileExists(atPath: sourceFile.path) && (try? Data(contentsOf: sourceFile)) == nil
+        guard case .unread(let error) = StoreFiles.look(sourceFile) else { return false }
+        return StoreFiles.isLocked(error) || !isUnlockedOnce
     }
 
-    func loadSource() -> KeptSource {
-        (try? Data(contentsOf: sourceFile)).flatMap { try? JSONDecoder().decode(KeptSource.self, from: $0) }
-            ?? KeptSource()
+    /// Nothing but a file that iOS lets be read and written from the first unlock on.
+    var unlocked: URL { file("unlocked") }
+
+    /// The iPhone was unlocked since it was started: such a file can be read, or made.
+    private var isUnlockedOnce: Bool {
+        if case .data(let data) = StoreFiles.look(unlocked), !data.isEmpty { return true }
+        return (try? Data("1".utf8).write(to: unlocked, options: .completeFileProtectionUntilFirstUserAuthentication))
+            != nil
     }
 
-    func loadAlertSettings() -> AlertSettings {
-        (try? Data(contentsOf: alertSettings)).map(AlertSettings.decode) ?? AlertSettings()
+    func loadAlertSettings(now: Date = Date()) -> AlertSettings {
+        var file = alertFile
+        return file.read(now: now) ?? AlertSettings()
     }
 
-    /// The app was ended while a file's settings were half taken: those of before. nil = it wasn't.
-    func loadSettingsHalf() -> OwnSettings? {
-        (try? Data(contentsOf: settingsHalf)).flatMap { try? JSONDecoder().decode(OwnSettings.self, from: $0) }
+    /// The person's own alert settings. While their file can't be read the rules run with the defaults, every alert on.
+    var alertFile: KeptFile<AlertSettings> {
+        KeptFile(
+            alertSettings,
+            decode: {
+                guard try JSONSerialization.jsonObject(with: $0) is [String: Any] else {
+                    throw CocoaError(.coderInvalidValue)
+                }
+                return .decode($0)
+            }, encode: { $0.encoded() }, join: { .joined($0, $1) })
     }
 
-    func save(_ settings: AlertSettings) throws { try StoreFiles.write(settings.encoded(), to: alertSettings) }
+    /// There may be something to look at again (`LiveLogic.lookAgain`).
+    var hasUnread: Bool { UnreadFiles.shared.hasNews(in: paths.appSupport) }
+    /// What can't be read for long.
+    func unread(now: Date) -> [StoreIssue] {
+        UnreadFiles.shared.lasting(in: paths.appSupport, now: now)
+    }
 }

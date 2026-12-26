@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 
 /// When Sukrara was awake, for a source that can't wake it (an account, a site, another phone): iOS alone decides when it may look, and
 /// says to nobody how often that is. So it is written down, and Alert Reliability tells the person how it is on this iPhone.
@@ -47,6 +48,16 @@ nonisolated struct Looks: Codable, Equatable, Sendable {
         let from = now.addingTimeInterval(-Self.span)
         let asleep = zip(list, list.dropFirst()).filter { $1.from >= from }.map { $1.from.timeIntervalSince($0.to) }
         return Day(times: list.count { $0.isByItself && $0.to >= from }, longest: asleep.max().map { max(0, $0) })
+    }
+}
+
+nonisolated extension Looks: Joinable {
+    /// All times it was awake.
+    static func joined(_ kept: Looks, _ newer: Looks) -> Looks {
+        var all = newer
+        let since = Set(newer.list.map(\.from))
+        all.list = (kept.list.filter { !since.contains($0.from) } + newer.list).sorted { $0.from < $1.from }.suffix(500)
+        return all
     }
 }
 

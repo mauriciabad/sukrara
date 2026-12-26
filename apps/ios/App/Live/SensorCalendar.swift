@@ -54,14 +54,14 @@ final class SensorCalendar {
     @ObservationIgnored private var kept: Kept { didSet { isOn = kept.on } }
     @ObservationIgnored private var worn: SensorInfo?
     @ObservationIgnored private let calendar: any CalendarAdding
-    @ObservationIgnored private let file: URL
+    @ObservationIgnored private var file: KeptFile<Kept>
     @ObservationIgnored private let clock: any TimeSource
 
     init(_ file: URL, calendar: any CalendarAdding, clock: any TimeSource) {
-        self.file = file
+        self.file = .json(file)
         self.calendar = calendar
         self.clock = clock
-        let kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+        let kept = self.file.read(now: clock.now) ?? Kept()
         self.kept = kept
         isOn = kept.on
         access = calendar.access
@@ -92,6 +92,10 @@ final class SensorCalendar {
 
     /// The sensor of one's own that is on now; nil = none, or its end isn't known.
     func sensor(_ now: SensorInfo?) {
+        if file.look(now: clock.now), let was = file.owed {
+            kept = .joined(was, kept)
+            file.taken()
+        }
         worn = now
         add()
     }
@@ -134,8 +138,8 @@ final class SensorCalendar {
         var new = kept
         change(&new)
         guard new != kept else { return }
-        kept = new
-        if let data = try? JSONEncoder().encode(new) { try? StoreFiles.write(data, to: file) }
+        kept = (try? file.save(new, now: clock.now)) ?? new
+        file.taken()
     }
 }
 

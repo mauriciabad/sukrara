@@ -15,15 +15,17 @@ public struct FollowerStores: Sendable {
     public var leaves: LeaveOutboxStore
     /// Moves the wearer's readings and treatments aside as a kept history (`unfollow(keepHistory: true)`): the wearer's
     /// identity and name. nil = nothing to keep them in (they are wiped).
-    public var keep: (@Sendable (_ identity: String, _ name: String?) async -> Void)?
+    public var keep: (@Sendable (_ identity: String, _ name: String?) async -> Bool)?
     /// Takes a kept history of the wearer joined back into the (empty) stores: following the same person again shows
     /// what was kept at the leave (`KeptHistory`). nil = nothing kept.
     public var restore: (@Sendable (_ identity: String) async -> Void)?
+    /// The files that can't be read for long (`UnreadFiles`).
+    public var unread: @Sendable (_ now: Date) -> [StoreIssue] = { _ in [] }
 
     public init(
         readings: any ReadingsStoring, treatments: any TreatmentStoring, sensor: SensorStateStore,
         settings: WearerSettingsStore, leaves: LeaveOutboxStore,
-        keep: (@Sendable (_ identity: String, _ name: String?) async -> Void)? = nil,
+        keep: (@Sendable (_ identity: String, _ name: String?) async -> Bool)? = nil,
         restore: (@Sendable (_ identity: String) async -> Void)? = nil
     ) {
         self.readings = readings
@@ -38,7 +40,7 @@ public struct FollowerStores: Sendable {
     public static func files(_ paths: SukraraPaths, clock: any TimeSource) -> FollowerStores {
         let readings = ReadingsFileStore(directory: paths.appSupport, clock: clock)
         let treatments = TreatmentFileStore(directory: paths.appSupport, clock: clock)
-        return FollowerStores(
+        var stores = FollowerStores(
             readings: readings, treatments: treatments,
             sensor: SensorStateStore(url: paths.sensorFile, clock: clock),
             settings: WearerSettingsStore(url: paths.wearerSettingsFile, clock: clock),
@@ -50,15 +52,18 @@ public struct FollowerStores: Sendable {
             },
             restore: { identity in
                 let id = KeptHistory.id(.sukrara, identity)
-                let log = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
-                    .load()
-                // the kept ones go only once they are written here (a full disk refuses that)
+                let theirs = TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
+                // the kept ones go only once they are written here (a full disk refuses that, and so does a file of theirs that
+                // can't be read now)
                 do {
+                    let log = try await theirs.all()
                     try await KeptHistory.restore(id, into: readings, in: paths.kept)
                     if !log.entries.isEmpty { try await treatments.save(log) }
                 } catch { return }
                 KeptHistory.delete(id, in: paths.kept)
             })
+        stores.unread = { UnreadFiles.shared.lasting(in: paths.appSupport, now: $0) }
+        return stores
     }
 }
 
@@ -257,7 +262,7 @@ public actor FollowerRuntime: FollowerService {
         }
         endKeychainRetry()
         guard let data else {
-            await wipeStores()  // a crash between the wipe and the key removal in `unfollow` left data behind
+            await clearStores()  // a crash between the wipe and the key removal in `unfollow` left data behind
             return await publishSnapshot()
         }
         do {
@@ -541,7 +546,11 @@ public actor FollowerRuntime: FollowerService {
             throw .keyFailed
         }
         generation += 1
-        await wipeStores()  // never mix a previous person's history in
+        guard await clearStores(for: joined.state.identity) else {  // never mix a previous person's history in
+            link = .notFollowing
+            await publishSnapshot()
+            throw .historyWaits
+        }
         send(pump: pumpFeed.forget())
         await stores.restore?(joined.state.identity)  // the same person again: what was kept at the leave
         do {
@@ -603,12 +612,24 @@ public actor FollowerRuntime: FollowerService {
         await serially(.disconnect)
         // one person, one link: the history received may stay, moved aside as the wearer's (the wipe below then
         // finds nothing of it)
-        if keepHistory, let state = session?.state { await stores.keep?(state.identity, state.wearer?.name) }
+        if let state = session?.state {
+            if keepHistory {
+                waiting = Waiting(identity: state.identity, name: state.wearer?.name)
+                // before the move: a crash in the middle goes on at the next start
+                if let data = try? JSONEncoder().encode(waiting) {
+                    try? secrets.write(data, account: KeychainStore.followerKeptAccount)
+                }
+            } else {
+                // nobody is followed: then one that waits to be kept goes on waiting
+                waiting = nil
+                try? secrets.delete(account: KeychainStore.followerKeptAccount)
+            }
+        }
         session = nil
         persisted = nil
         lastHistoryRequest = nil
         // Stores first: a crash before the key removal is healed at the next start (no key → wipe).
-        await wipeStores()
+        await clearStores()
         send(pump: pumpFeed.forget())
         do {
             try secrets.delete(account: account)
@@ -644,11 +665,34 @@ public actor FollowerRuntime: FollowerService {
         }
     }
 
-    private func wipeStores() async {
+    /// Whose history is to be put aside (*Keep it*) and is in the stores still: nothing of it is deleted before it is there.
+    private struct Waiting: Codable {
+        var identity: String
+        var name: String?
+    }
+    private var waiting: Waiting?
+
+    /// Nothing of the person before stays in the stores. What is to be kept is put aside first; false = the disk refuses that, so it
+    /// stays, shown to nobody, until the next start or the next person (`next`: who that is; the same one goes on with it).
+    @discardableResult private func clearStores(for next: String? = nil) async -> Bool {
+        let account = KeychainStore.followerKeptAccount
+        do {
+            if waiting == nil, let data = try secrets.read(account: account) {
+                waiting = try? JSONDecoder().decode(Waiting.self, from: data)
+            }
+        } catch { return false }
+        await stores.sensor.remove()
+        await stores.settings.remove()
+        if let kept = waiting {
+            let goesOn = kept.identity == next
+            if !goesOn, await stores.keep?(kept.identity, kept.name) == false { return false }
+            waiting = nil
+            try? secrets.delete(account: account)
+            if goesOn { return true }
+        }
         try? await stores.readings.removeAll()
         try? await stores.treatments.removeAll()
-        try? await stores.sensor.save(nil)
-        try? await stores.settings.save(nil)
+        return true
     }
 
     // MARK: - connections
@@ -1071,13 +1115,15 @@ public actor FollowerRuntime: FollowerService {
             }
         }
         let since = clock.now.addingTimeInterval(-Self.snapshotWindow)
-        let log = (try? await stores.treatments.load()) ?? FollowedTreatments()
-        let issues = [
-            await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
-            await stores.settings.issue,
-        ].compactMap { $0 }
+        let isTheirs = waiting == nil || session != nil
+        let log = isTheirs ? (try? await stores.treatments.load()) ?? FollowedTreatments() : FollowedTreatments()
+        let issues =
+            [
+                await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
+                await stores.settings.issue,
+            ].compactMap { $0 }.filter { $0.quarantined != nil } + stores.unread(clock.now)
         var snapshot = FollowerSnapshot(
-            link: link, readings: (try? await stores.readings.load(since: since)) ?? [],
+            link: link, readings: isTheirs ? (try? await stores.readings.load(since: since)) ?? [] : [],
             sensor: await stores.sensor.load(), treatments: log.log.live.reversed(), unsentTreatments: log.unsentCount,
             deliveries: log.entries.compactMapValues(\.delivery), wearerSettings: await stores.settings.load(),
             storeIssues: issues, nearby: nearbyState, relaysConnected: connectedRelays?.count,

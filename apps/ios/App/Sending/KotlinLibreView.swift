@@ -228,10 +228,23 @@
             folder.appending(path: name + ".json", directoryHint: .notDirectory)
         }
 
-        func read(name: String) -> String? { try? String(contentsOf: file(name), encoding: .utf8) }
+        /// Those that were there and couldn't be read: the engine goes on as without them, so in this run nothing is written over them.
+        /// The next start reads them; what was sent meanwhile goes up once more, and is one value there.
+        private let unread = Mutex<Set<String>>([])
+
+        func read(name: String) -> String? {
+            switch StoreFiles.look(file(name)) {
+            case .data(let data): return String(data: data, encoding: .utf8)
+            case .none: return nil
+            case .unread:
+                unread.withLock { _ = $0.insert(name) }
+                return nil
+            }
+        }
 
         func write(name: String, text: String) -> Bool {
-            (try? StoreFiles.write(Data(text.utf8), to: file(name))) != nil
+            guard !unread.withLock({ $0.contains(name) }) else { return false }
+            return (try? StoreFiles.write(Data(text.utf8), to: file(name))) != nil
         }
     }
 #endif

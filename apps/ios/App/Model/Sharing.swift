@@ -35,6 +35,8 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var picture: Avatar?
     /// The switch. Off: nothing leaves this iPhone, and everyone stays allowed.
     var isOn = true
+    /// It is off only because whether it was on can't be read. Until it can be, or the person says.
+    var isUnknown = false
     var reach = Reach.off
     /// Allowed now, the first one first.
     var followers: [Follower] = []

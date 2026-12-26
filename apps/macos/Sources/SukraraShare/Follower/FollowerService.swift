@@ -17,7 +17,7 @@ public struct FollowerSnapshot: Sendable, Equatable {
     /// How far each treatment this Mac wrote has got, by id (the Treatments window's per-entry state).
     public var deliveries: [String: TreatmentDelivery] = [:]
     public var wearerSettings: MirroredSettings?
-    /// Files that were unreadable and moved aside.
+    /// Damaged files that were moved aside, and those that can't be read for long.
     public var storeIssues: [StoreIssue]
     /// nil when the Bluetooth path isn't running.
     public var nearby: NearbyState?
@@ -103,6 +103,8 @@ public enum FollowerJoinError: Error, Equatable, Sendable {
     case keychain
     /// This Mac's follower key couldn't be made.
     case keyFailed
+    /// The history of the person followed before is to be kept, and the disk still refuses that: nobody else's goes over it.
+    case historyWaits
 }
 
 public enum TreatmentSendResult: Equatable, Sendable {

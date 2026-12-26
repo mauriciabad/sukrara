@@ -5,7 +5,7 @@ import Foundation
 
 /// One identity's history open for reading and writing, in its own folder (`KeptHistory`): the readings, LibreLinkUp's
 /// graph points and the source's log (`state.json`), the log in memory too.
-public struct OpenHistory<Log: Codable & Sendable>: Sendable {
+public struct OpenHistory<Log: Codable & Sendable & Joinable>: Sendable {
     public let readings: any ReadingsStoring
     public let graph: any ReadingsStoring
     public let file: JSONFileStore<Log>
@@ -31,7 +31,7 @@ extension OpenHistory {
     public func empty() async {
         try? await readings.removeAll()
         try? await graph.removeAll()
-        try? await file.save(nil)
+        await file.remove()
     }
 }
 
@@ -39,7 +39,7 @@ extension OpenHistory {
 ///
 /// They stay open: one store per file, so a late answer still goes to its own person's and one who comes back finds what
 /// the disk had no room for.
-public struct Histories<Log: Codable & Sendable>: Sendable {
+public struct Histories<Log: Codable & Sendable & Joinable>: Sendable {
     private var opened: [String: OpenHistory<Log>] = [:]
     /// Whose it reads ("" = nobody's yet).
     public private(set) var key = ""
@@ -63,6 +63,12 @@ public struct Histories<Log: Codable & Sendable>: Sendable {
 
     /// Changes the log of `key`'s history (nothing when it isn't open).
     public mutating func setLog(_ log: Log, of key: String) { opened[key]?.log = log }
+
+    /// The log of `key`'s history couldn't be read when it was opened, and now it can (`JSONFileStore.back`): it and the one that
+    /// began without it become one. (The source then says `taken` to the file.)
+    public mutating func join(_ kept: Log, of key: String) {
+        opened[key].map { opened[key]?.log = .joined(kept, $0.log) }
+    }
 
     /// Reads nobody's.
     public mutating func readNobody() { key = "" }

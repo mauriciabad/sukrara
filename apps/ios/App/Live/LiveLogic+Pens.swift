@@ -73,6 +73,12 @@ final class PensPart: HubPart, PensAsks {
 
     func begin() async { door.settings = await file.load() ?? PenSettings() }
 
+    func filesAgain() async {
+        guard let was = await file.back() else { return }
+        door.settings = .joined(was, door.settings)
+        await file.taken()
+    }
+
     func heard(_ fact: Fact) {
         switch fact {
         case .treatments, .source, .glucose: lookAgain()
@@ -137,8 +143,11 @@ final class PensPart: HubPart, PensAsks {
     // MARK: the copy, and what comes of it
 
     private func copy() async -> Copy? {
-        let earlier = await hub.parts.sending.earlier()
-        guard let open, let history = hub.history, block == nil else { return nil }
+        // what is known of the pens may be in a log that can't be read now: without it a known pen would be a new one, and its last
+        // injection logged again. A pen keeps its doses, so it waits
+        guard let earlier = await hub.parts.sending.earlier(), let mine = hub.history?.files.file, await !mine.isUnread,
+            let open, let history = hub.history, block == nil
+        else { return nil }
         let log = history.files.log
         var insulin = TreatmentLog()
         for one in earlier + [log] { insulin.merge(Began.insulin(of: one)) }

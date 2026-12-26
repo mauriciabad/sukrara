@@ -46,6 +46,7 @@ final class HealthPart: HubPart, HealthAsks {
     }
 
     func added(_ readings: [Reading]) { writer?.added(readings) }
+    func filesAgain() async { await writer?.lookAgain() }
     func cameToFront() { writer?.cameToFront() }
     func woken() async { _ = await atMost(3) { [writer] in await writer?.settled() } }
     func wentAway() async { writer?.isInFront = false }

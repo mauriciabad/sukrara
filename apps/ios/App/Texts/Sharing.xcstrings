@@ -858,6 +858,16 @@
         }
       }
     },
+    "This iPhone can't read whether you were sharing, so nobody gets your glucose. To share it, turn this on. Your followers stay allowed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede leer si estabas compartiendo, así que tu glucosa no le llega a nadie. Para compartirla, activa esto. Tus seguidores conservan el acceso."
+          }
+        }
+      }
+    },
     "This iPhone can't share your glucose now." : {
       "localizations" : {
         "es" : {

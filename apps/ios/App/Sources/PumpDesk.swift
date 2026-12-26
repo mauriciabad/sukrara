@@ -25,7 +25,7 @@ final class PumpDesk: Pumps, TakesPumpPasts {
     }
 
     private let clock: any TimeSource
-    private let file: URL
+    private var file: KeptFile<PumpChoice>
     private let kept: URL
     private let easyView: any EasyViewSourcing
     /// The rows of every pump but CareLink's, which are in their person's own history (`KeptHistory`).
@@ -66,7 +66,7 @@ final class PumpDesk: Pumps, TakesPumpPasts {
     init(places: SourcePlaces, clock: any TimeSource) {
         self.clock = clock
         let support = places.paths.appSupport
-        file = support.appending(path: "pump.json", directoryHint: .notDirectory)
+        file = .json(support.appending(path: "pump.json", directoryHint: .notDirectory))
         kept = places.paths.kept
         store = PumpFileStore(directory: support.appending(path: "pump", directoryHint: .isDirectory), clock: clock)
         easyView = EasyViewPumpSource.files(
@@ -80,7 +80,7 @@ final class PumpDesk: Pumps, TakesPumpPasts {
 
     /// Once the files can be read. `follower`: the pump of whoever is followed.
     func start(_ follower: FollowerRuntime, telling tell: @escaping (SourceNews) -> Void) {
-        choice = (try? JSONDecoder().decode(PumpChoice.self, from: Data(contentsOf: file))) ?? PumpChoice()
+        choice = file.read(now: clock.now) ?? PumpChoice()
         self.tell = tell
         tasks = [
             Task { [weak self, easyView] in
@@ -116,6 +116,11 @@ final class PumpDesk: Pumps, TakesPumpPasts {
 
     /// What the hub was just told.
     func hears(_ news: SourceNews) {
+        if file.look(now: clock.now), let was = file.owed {
+            choice = .joined(was, choice)
+            file.taken()
+            follow()
+        }
         switch news {
         case .source(let now):
             source = now
@@ -470,8 +475,8 @@ final class PumpDesk: Pumps, TakesPumpPasts {
         var new = choice
         edit(&new)
         guard new != choice else { return true }
-        do { try StoreFiles.write(JSONEncoder().encode(new), to: file) } catch { return false }
-        choice = new
+        do { choice = try file.save(new, now: clock.now) } catch { return false }
+        file.taken()
         return true
     }
 

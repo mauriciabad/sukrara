@@ -68,6 +68,19 @@ final class HealthWriter {
         run()
     }
 
+    /// What its files had, once they can be read after all.
+    func lookAgain() async {
+        let (was, had) = (await stateFile.back(), await logFile.back())
+        guard was != nil || had != nil else { return }
+        if let was { state = .joined(was, state) }
+        if let had { log = .joined(had, log) }
+        // a round that goes on began without them
+        changes += 1
+        if was != nil { await stateFile.taken() }
+        if had != nil { await logFile.taken() }
+        run()
+    }
+
     // MARK: what the hub says
 
     /// New readings, or other values of known ones.
@@ -119,7 +132,7 @@ final class HealthWriter {
             }
         }
         let before = (state, log)
-        state.isOn = on
+        (state.isOn, state.isSaid) = (on, true)
         if on {
             (state.written, state.others, state.owed) = (MinuteRuns(), MinuteRuns(), MinuteRuns())
             (state.failed, state.failures, state.retry) = (nil, 0, nil)

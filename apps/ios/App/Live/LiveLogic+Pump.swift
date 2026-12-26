@@ -43,6 +43,8 @@ final class PumpHubPart: HubPart, PumpAsks {
         look()
     }
 
+    func filesAgain() async { await care.lookAgain() }
+
     func heard(_ fact: Fact) {
         switch fact {
         case .pumpUse(let now): take(PumpCare.PumpUse(now))

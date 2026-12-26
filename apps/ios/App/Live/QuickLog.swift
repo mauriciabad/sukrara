@@ -368,7 +368,9 @@ final class QuickLog {
     private var waiting: [Yes] {
         (try? Data(contentsOf: yeses)).flatMap { try? JSONDecoder().decode([Yes].self, from: $0) } ?? []
     }
+    /// Those of before may be in a file that can't be read now: it stays, and the person is told that this one wasn't saved.
     private func keep(_ waiting: [Yes]) throws {
+        guard !StoreFiles.isUnread(yeses) else { throw CocoaError(.fileReadUnknown) }
         guard !waiting.isEmpty else { return try FileManager.default.removeItem(at: yeses) }
         try StoreFiles.write(JSONEncoder().encode(waiting), to: yeses)
     }
@@ -397,7 +399,7 @@ final class QuickLog {
         }
     }
 
-    /// What was saved here last.
+    /// What was saved here last. Nothing joins it: unread, the last one just can't be taken back from here.
     private struct Last: Codable {
         var entries: [Treatment]
         var at: Int64

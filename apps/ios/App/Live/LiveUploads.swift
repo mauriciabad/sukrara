@@ -51,6 +51,8 @@ nonisolated struct OwnHistories: Codable, Equatable, Sendable {
     var open: EarlierGlucose?
     /// Before it, oldest first; one that was gone back to stands there more than once.
     var before: [EarlierGlucose] = []
+    /// Those the person said were never theirs: a file that couldn't be read for a while doesn't bring them back.
+    var disowned: Set<String>?
 
     /// Longer than that nothing waits: the uploads look 30 days back.
     static let keeps: TimeInterval = 31 * 86400
@@ -61,6 +63,9 @@ nonisolated struct OwnHistories: Codable, Equatable, Sendable {
             leaves(now: now)
             open = EarlierGlucose(id: id, kind: kind)
         }
+        disowned?.remove(id)
+        // it was the last one before a file could be read again
+        for i in before.indices where before[i].until == nil { before[i].until = now }
         if let site { open?.site = site }
         before.removeAll { now.timeIntervalSince($0.until ?? now) > Self.keeps }
     }
@@ -77,6 +82,7 @@ nonisolated struct OwnHistories: Codable, Equatable, Sendable {
     mutating func disowns(_ id: String) {
         before.removeAll { $0.id == id }
         if open?.id == id { open = nil }
+        disowned = (disowned ?? []).union([id])
     }
 
     func has(_ id: String) -> Bool { open?.id == id || before.contains { $0.id == id } }

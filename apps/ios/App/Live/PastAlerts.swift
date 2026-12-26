@@ -23,7 +23,7 @@ final class PastAlerts {
     /// A night at the edge of a level brings many.
     static let most = 200
 
-    @ObservationIgnored private let file: URL
+    @ObservationIgnored private var file: KeptFile<Kept>
     @ObservationIgnored private let clock: any TimeSource
     /// Keeps iOS from stopping the app while a line is written (`LiveLogic.hold`).
     @ObservationIgnored private let hold: (String) -> @Sendable () -> Void
@@ -33,8 +33,8 @@ final class PastAlerts {
     init(
         _ file: URL, clock: any TimeSource, hold: @escaping (String) -> @Sendable () -> Void = { _ in {} }
     ) {
-        (self.file, self.clock, self.hold) = (file, clock, hold)
-        kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+        (self.file, self.clock, self.hold) = (.json(file), clock, hold)
+        kept = self.file.read(now: clock.now) ?? Kept()
     }
 
     /// Those of the last 24 hours, the newest first.
@@ -68,15 +68,24 @@ final class PastAlerts {
         writing = Task {
             while isUnwritten {
                 isUnwritten = false
-                await Self.write(kept, to: file)
+                file = await Self.write(kept, to: file, now: clock.now)
+                // it couldn't be read until now
+                guard let was = file.owed else { continue }
+                kept = .joined(was, kept)
+                file.taken()
+                isUnwritten = true
             }
             writing = nil
             release()
         }
     }
 
-    @concurrent nonisolated private static func write(_ kept: Kept, to file: URL) async {
-        if let data = try? JSONEncoder().encode(kept) { try? StoreFiles.write(data, to: file) }
+    @concurrent nonisolated private static func write(
+        _ kept: Kept, to file: KeptFile<Kept>, now: Date
+    ) async -> KeptFile<Kept> {
+        var file = file
+        _ = try? file.save(kept, now: now)
+        return file
     }
 
     /// All of it is on the disk.

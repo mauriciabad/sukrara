@@ -608,7 +608,7 @@ public final class AppModel {
                 // a followed wearer's other pump starts clean, as on their own phone: one source of theirs carries every
                 // pump they ever shared, and an older version could share one that wasn't theirs
                 if id == PumpPerson.followed, let was = replay?.status?.model, let model = info.model, was != model {
-                    _ = try? await store.take(id)
+                    try? await store.forget(id)
                     try? await store.attach(info)
                     replay = nil
                 }
@@ -931,7 +931,7 @@ public final class AppModel {
         followDrop = Task {
             await before?.value
             await old?.value
-            _ = try? await store.take(FollowerPumpFeed.sourceId)
+            try? await store.forget(FollowerPumpFeed.sourceId)
         }
     }
 
