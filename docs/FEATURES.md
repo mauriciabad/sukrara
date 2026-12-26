@@ -6346,8 +6346,8 @@ the readings of this iPhone's own sensor, once another source is read.
 ## MiniMed CareLink and pumps (iPhone)
 
 `App/Sources/CareLinkLive.swift`, `App/Sources/PumpDesk.swift`, `App/Pumps`; the shared code is the Mac's
-([MiniMed as a source](#minimed-as-a-source-mac-carelink)). Written, not built or run yet. Its tests (`PumpsDeskTests`)
-use the made-up servers of `tools/`; no real account was tried.
+([MiniMed as a source](#minimed-as-a-source-mac-carelink)). Its tests (`PumpsDeskTests`)
+use the made-up servers of `tools/`; no real account was tried, and its pages weren't looked at on a screen yet.
 
 - **MiniMed CareLink as the source**: *Change Source* › *MiniMed CareLink*, or *MiniMed 780G* in *Choose Pump*. The page asks only where the
   account is from (*Outside the US* / *United States*) and opens **Medtronic's own page** in the system's sign-in sheet
