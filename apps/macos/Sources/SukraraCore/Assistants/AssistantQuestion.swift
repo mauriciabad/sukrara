@@ -98,11 +98,16 @@ extension AssistantReply {
         AssistantReply(language == .es ? es : en, error: true)
     }
 
+    /// The iPhone's is started by the question itself: it only wasn't ready in time.
     public static func closed(_ language: AppLanguage = .current) -> AssistantReply {
-        said(
-            "Sukrara isn't open on this Mac, so there is no glucose to tell. Open Sukrara and ask again.",
-            "Sukrara no está abierta en este Mac, así que no hay glucosa que decir. Abre Sukrara y pregunta otra vez.",
-            language)
+        #if os(iOS)
+            silent(language)
+        #else
+            said(
+                "Sukrara isn't open on this Mac, so there is no glucose to tell. Open Sukrara and ask again.",
+                "Sukrara no está abierta en este Mac, así que no hay glucosa que decir. Abre Sukrara y pregunta otra vez.",
+                language)
+        #endif
     }
 
     /// Sukrara has the question and didn't answer in time.

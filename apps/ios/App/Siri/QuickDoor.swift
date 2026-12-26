@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraIntents
 
 /// Where Siri, Shortcuts, the controls and an alert's text field reach the real app: set once at its start, on the screen or not.
 enum QuickDoor {
@@ -25,13 +26,15 @@ enum QuickDoor {
         ControlDoor.readAloud = { [weak logic, weak model] in
             guard let logic, let model else { return }
             try await voice.toggle {
-                await logic.settled()
-                // an account or a site is asked first, and a sensor that is due is waited for, a moment
-                if model.readings.last.map({ Date.now.timeIntervalSince1970 - $0.t > 75 }) ?? true {
-                    await logic.wake(atMost: 4)
-                }
+                await AskedGlucose(logic: logic, model: model).freshen()
                 return model.spokenGlucose
             }
+        }
+        AssistantDoor.answer = { [weak logic, weak model] question in
+            guard let logic, let model else { return .closed() }
+            let release = ThisApp.time.take("question")
+            defer { release() }
+            return await AskedGlucose(logic: logic, model: model).answer(question)
         }
     }
 }

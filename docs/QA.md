@@ -2627,8 +2627,10 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] A low with the iPhone locked: touch and hold it, *Log Carbs*, 15, *Save Carbs*, without unlocking: *Saved: 15g carbs*, the low goes, and
       *Undo* there brings it back. At a high *Log Rapid Insulin*, 4: *Save 4u rapid insulin?* first; swiped away, nothing is in the log. The same
       with Sukrara ended by iOS, and from an Apple Watch that shows the iPhone's notification.
-- [ ] *"Log in Sukrara"*, *"Apunta en Sukrara"*, locked and not: Siri asks what, says it back, and saves only after *Yes*. *18 de lenta y 4 de rápida* in one
-      breath. *No*, silence and *"100 g de pasta"* save nothing. *"Undo in Sukrara"* says what it took back.
+- [ ] *"Log carbs in Sukrara"*, *"Apunta hidratos en Sukrara"*, locked and not: Siri asks how many grams, says kind and amount back, and saves only after
+      *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* says what it took back.
+- [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
+      Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
 - [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
       Sukrara ended by iOS: it speaks, with the age; a second press stops it. *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap

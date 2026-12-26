@@ -6785,14 +6785,19 @@ Live Activity or a widget.
 (docs/69-assistants.md).
 
 - **On an alert's notification**: touch and hold it, *Log Carbs* (a low, falling fast) or *Log Rapid Insulin* (a high, rising fast), and type
-  the amount. A number of grams is saved with *Save Carbs*. Insulin, and any sentence (*20 carbs and 3 rapid*), is asked for once more: *Save 4u
-  rapid insulin?*, with the time and what goes quiet. Its time is when it was typed, however late the yes comes.
-- **Siri, Shortcuts, Spotlight, the Action button**: *"Log in Sukrara"* → *What did you take?* → *18 long-acting and 4 rapid* → Siri says it
-  back and asks → *Yes*. Siri can't take two amounts in a phrase, so it is two turns. In Shortcuts each amount has a field of its own, and the shortcut
-  asks all the same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
-- **Nothing is guessed, and nothing is saved before a yes**: a sentence with a word that the rules can't explain, a question, a plan, a *no* or a
-  correction isn't saved, and it says why. An amount that isn't this person's usual, or is that of their other insulin, is named in the
-  question.
+  the number. Grams of carbs are saved with *Save Carbs*. Insulin, and an unusual amount, is asked for once more: *Save 4u rapid insulin?*, with
+  the time and what goes quiet. Its time is when it was typed, however late the yes comes. The alert goes on until something is saved: it is
+  back without a sound, and rings again as before.
+- **Siri, Shortcuts, Spotlight, the Action button**: *"Log carbs in Sukrara"* (or rapid insulin, or long-acting insulin) → *How many grams of carbs?* →
+  *Save 45 grams of carbs?* → *Yes*. One kind at a time by voice. In Shortcuts each amount has a field of its own, and the shortcut asks all the
+  same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
+- **Nothing is guessed, and nothing is saved before a yes** that names kind and amount in full. **No sentence is read anywhere** (*18 long-acting and
+  4 rapid*): the rules for it got some wrong and called them clear, so they are off in every build (`QuickLog.readsSentences`) until they were
+  reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
+  too, and a question that waited while Sukrara went over to another log saves nothing.
+- **Asking**: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last treatments in
+  Sukrara"*: the Mac's actions and answers ([Asking from AI apps](#asking-from-ai-apps-spotlight-and-shortcuts-mac)), from the card, the Glucose
+  Report's readings and the log, with the age and, for somebody you follow, their name. No value → why, and no glucose.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min*, with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
@@ -6800,14 +6805,15 @@ Live Activity or a widget.
   you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
-- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment* asks for Face ID or the code. The rule is the Lock Screen's: what it
+- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment*, a past period and the last treatments ask for Face ID or the code. The rule is the Lock Screen's: what it
   shows anyway, anybody there can ask for. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
-- **Not seen yet**: Siri itself, the controls on a locked iPhone, the voice with the app in the background.
+- **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background.
+- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`.
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
 there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *It couldn't be stored* → the question
-stays, *Save* tries again. *Siri asks what you took* → say it, or cancel Siri. *Speaking* → it ends by itself, or press the control again.
+stays, *Save* tries again. *Siri asks which, or how much* → say it, or cancel Siri: nothing is saved. *Speaking* → it ends by itself, or press the control again.
 
 ## Live Activity and widgets (iPhone)
 

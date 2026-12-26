@@ -40,7 +40,13 @@ public struct GlucoseNowIntent: AppIntent {
     public static let title = LocalizedStringResource("Glucose now", table: "Assistants")
     public static let description = IntentDescription(
         LocalizedStringResource("The value, its trend, its range and how old it is.", table: "Assistants"))
-    public static let authenticationPolicy = IntentAuthenticationPolicy.requiresLocalDeviceAuthentication
+    #if os(iOS)
+        /// Whoever holds the locked iPhone can read it on its Lock Screen (widgets, Live Activity); whether Siri answers a locked
+        /// iPhone at all is iOS's own switch.
+        public static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
+    #else
+        public static let authenticationPolicy = IntentAuthenticationPolicy.requiresLocalDeviceAuthentication
+    #endif
 
     public init() {}
 
@@ -55,7 +61,12 @@ public struct GlucosePeriodIntent: AppIntent {
     public static let description = IntentDescription(
         LocalizedStringResource(
             "The average, the time in range, the lowest and highest value and the lows.", table: "Assistants"))
-    public static let authenticationPolicy = IntentAuthenticationPolicy.requiresLocalDeviceAuthentication
+    #if os(iOS)
+        /// Days of it, and the log, are on no Lock Screen.
+        public static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
+    #else
+        public static let authenticationPolicy = IntentAuthenticationPolicy.requiresLocalDeviceAuthentication
+    #endif
 
     @Parameter(title: LocalizedStringResource("Period", table: "Assistants"), default: .today)
     public var period: AssistantPeriod
@@ -75,7 +86,12 @@ public struct LastTreatmentsIntent: AppIntent {
     public static let description = IntentDescription(
         LocalizedStringResource(
             "The insulin and carbs logged in the last hours, with their totals.", table: "Assistants"))
-    public static let authenticationPolicy = IntentAuthenticationPolicy.requiresLocalDeviceAuthentication
+    #if os(iOS)
+        /// Days of it, and the log, are on no Lock Screen.
+        public static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
+    #else
+        public static let authenticationPolicy = IntentAuthenticationPolicy.requiresLocalDeviceAuthentication
+    #endif
 
     @Parameter(title: LocalizedStringResource("Hours back", table: "Assistants"), default: 24, inclusiveRange: (1, 72))
     public var hours: Int
