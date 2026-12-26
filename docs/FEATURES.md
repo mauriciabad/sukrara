@@ -6384,6 +6384,9 @@ use the made-up servers of `tools/`; no real account was tried.
   sign-in per login**: a login that nothing else uses, for somebody else's pump a care partner account. Several people behind it → *Whose
   glucose?*. The glucose comes about 2 min late, with the pump's boluses and meals in the log (only the pump changes them) and the
   pump's arrow (*Same as your pump*).
+- **What the pump gave is what CareLink says of it now**: it lists a bolus while it runs and puts its amount right afterwards, and one whose time it wrote
+  anew stands there as another one. Each such change is a newer version of the entry, and one it lists no more a deleted one (`CareLinkState.mirror`, Android's
+  rules), so followers, Apple Health and every upload have what the log here has. What only left its 24 hours stays.
 - **iOS and the session**: each answer brings a new key and the old one used again ends the session, so the app is kept awake from the
   question until the key is in the Keychain (`AwakeCareLinkHTTP`): the question has iOS's time from its own beginning, isn't begun in
   the background with under 10 s left, and gives up after 15 s. A network slower than that can still lose the answer. Opening the app doesn't ask CareLink more than every 2 min.
@@ -6422,6 +6425,8 @@ Juggluco tried, and iOS's question neither (the simulator has none).
   it is answered Sukrara looks again by itself. Refused → *Sukrara may not use the local network*, with *Open Settings*.
 - **Unencrypted, so only at home**: only to addresses of a home network, only over Wi-Fi or this iPhone's own hotspot, never over
   the phone company's (`allowsCellularAccess` off). The page says it.
+- **Juggluco keeps no log**, so what is logged is kept here (`JugglucoLanSource`). What is deleted stays there as deleted, so it goes from followers, Apple
+  Health and the uploads too, a pen's dose as well.
 - **Away from that Wi-Fi nothing comes**, and the page says so, beside *Alerts come only while Sukrara is open*. Back on a Wi-Fi it
   looks at once. Home says *Juggluco isn't on this network* once readings are missing for 15 min; No Readings rings as for
   [every source that must be asked](#alerts-outside-the-app-iphone).
@@ -6623,7 +6628,8 @@ tried on a real iPhone, nor with a real site or account**: only against made-up 
   notes. The last 30 days go first. Nothing goes twice, nor what was imported. A pen's dose waits until its injection is over
   (`PensPart.isOpen`).
 - **Only one's own** (#402): with somebody else's glucose, or your other phone's, nothing goes to Nightscout, and to Tidepool only after a choice of its
-  own (*Upload the Person You Follow*, off until then, in an upload record of its own). While the source is changing nobody's is open, and a
+  own (*Upload the Person You Follow*, off until then, in an upload record of its own), which holds for that person alone: with the next one who is
+  followed it is off, and back with the first it goes on. While the source is changing nobody's is open, and a
   history that is said to be somebody else's is forgotten at once.
 - **After another source was chosen** what still waited of the one before goes too. Android has one history for a person and the next source
   goes on with it; the iPhone has one for each source, so it remembers which were one's own (`OwnHistories`, 31 days) and Android's rule joins them
