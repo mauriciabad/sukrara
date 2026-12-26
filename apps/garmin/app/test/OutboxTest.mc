@@ -446,6 +446,15 @@ function outboxSaysWhatWaitedForItsKey(logger as Logger) as Boolean {
     Outbox.answer(it.get("id"), 200, {"id" => it.get("id"), "r" => "sig"}, now);
     Outbox.received({"sent" => now, "key" => other}, now);
     Test.assertEqualMessage(Outbox.params(Outbox.next(now) as Dictionary, now, other).get("late"), "1", "a key it didn't have");
+    // what silences was for the glucose the watch showed before that key, maybe another person's; what brings alerts back stays
+    Outbox.save([] as Array<Dictionary>);
+    Outbox.add(Outbox.mute("mute", "low", 30));
+    Outbox.add(Outbox.mute("unmute", "high", 0));
+    Outbox.received({"sent" => now, "key" => other}, now);
+    Test.assertEqualMessage(Outbox.items().size(), 2, "the same key again");
+    Outbox.received({"sent" => now, "key" => WriteCases.KEY}, now);
+    Test.assertEqualMessage((Outbox.next(now) as Dictionary).get("do"), "unmute", "the mute doesn't go");
+    Test.assertEqualMessage(Outbox.items().size(), 1, "nor stay");
     // the phone's question is answered now, by who sees it: no wait
     Outbox.reset();
     it = Outbox.entry("rapid", 4.0, now);
