@@ -146,7 +146,7 @@ import Testing
         guard d.form?.fields.long == "20", d.form?.cut == [.long], d.form?.odd.isEmpty == true else { return false }
         let shown = d.form ?? SaidForm()
         guard await !d.maySave(shown) else { return false }
-        try? await Task.sleep(for: .milliseconds(1600))
+        try? await Task.sleep(for: .milliseconds(3100))
         return await d.maySave(shown)
     }
 
@@ -156,7 +156,7 @@ import Testing
             patience: .init(
                 first: .seconds(60), last: .milliseconds(200), voice: .milliseconds(900), most: most,
                 // longer than the whole suite beside it may hold up this test between the mark and the press
-                reading: .milliseconds(1500)))
+                reading: .seconds(3)))
     }
 
     /// The words are slower than the voice: while it is heard it isn't over, and what came in time is whole.
@@ -216,7 +216,7 @@ import Testing
             listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
             patience: .init(
                 first: .seconds(60), last: .milliseconds(800), voice: .milliseconds(800), most: .milliseconds(1200),
-                reading: .milliseconds(1500)))
+                reading: .seconds(3)))
         listener.hangs = true
         listener.hearsVoice = true
         d.start(SaidForm())
@@ -263,9 +263,46 @@ import Testing
         }
     }
 
+    /// A tenth of a second at each level.
+    private struct Ears {
+        let loudness = Loudness()
+        func heard(_ level: Float?, at t: ContinuousClock.Instant) { loudness.heard(level, lasting: 0.1, at: t) }
+        func hearsVoice(at t: ContinuousClock.Instant) -> Bool? { loudness.hearsVoice(at: t) }
+        func begin() { loudness.begin() }
+    }
+
+    /// The room isn't one level: from one buffer of 10 ms to the next it goes up and down by some decibels, and none of that is a voice.
+    @Test func aRoomThatSwingsIsNoVoice() {
+        let ears = Loudness(), t = ContinuousClock.now
+        func hear(_ levels: [Float], from: Int, to: Int) {
+            for i in from..<to { ears.heard(levels[i % levels.count], lasting: 0.01, at: t + .milliseconds(10 * i)) }
+        }
+        let room: [Float] = [-50, -44, -53, -47, -56, -46, -51, -45, -58, -48]
+        hear(room, from: 0, to: 50)
+        hear([-27, -24, -31, -25, -29], from: 50, to: 150)
+        #expect(ears.hearsVoice(at: t + .milliseconds(1500)) == true)
+        hear(room, from: 150, to: 400)
+        #expect(ears.hearsVoice(at: t + .seconds(4)) == false)
+    }
+
+    /// A microphone that takes the noise out gives zeros in every pause: silence, not a dead one.
+    @Test func zerosBetweenTheWords() {
+        let ears = Ears(), t = ContinuousClock.now
+        func hear(_ level: Float, from: Int, to: Int) {
+            for i in from..<to { ears.heard(level, at: t + .milliseconds(100 * i)) }
+        }
+        hear(-90, from: 0, to: 8)
+        hear(-26, from: 8, to: 18)
+        #expect(ears.hearsVoice(at: t + .milliseconds(1800)) == true)
+        hear(-90, from: 18, to: 48)
+        #expect(ears.hearsVoice(at: t + .milliseconds(4800)) == false)
+        // and then nothing at all
+        #expect(ears.hearsVoice(at: t + .milliseconds(5500)) == nil)
+    }
+
     /// A voice is what stands out of the same room, loud or quiet.
     @Test func whatAVoiceIs() {
-        let ears = Loudness(), t = ContinuousClock.now
+        let ears = Ears(), t = ContinuousClock.now
         #expect(ears.hearsVoice(at: t) == nil)
         for i in 0..<20 { ears.heard(i % 2 == 0 ? -34 : -31, at: t + .milliseconds(20 * i)) }
         #expect(ears.hearsVoice(at: t + .milliseconds(400)) == nil)

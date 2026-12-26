@@ -105,7 +105,7 @@ public enum KeptHistory {
     public static func list(in kept: URL) -> [Info] { listed(in: kept, now: Date()).all }
 
     /// `list`, and whether it says of each what it goes on from: not while the folders or a `kept.json` can't be read (#426), nor for
-    /// the time asked about after one was damaged.
+    /// the time asked about after one was damaged or couldn't be written.
     public static func listed(in kept: URL, now: Date) -> (all: [Info], isWhole: Bool) {
         let folders: [URL]
         do {
@@ -126,7 +126,9 @@ public enum KeptHistory {
         let file = folder.appending(path: infoFile, directoryHint: .notDirectory)
         var isKnown = true
         switch StoreFiles.look(file) {
-        case .none: break
+        // a follow's is put here with it, all at once: a full disk refused it
+        case .none:
+            isKnown = Info(id: id, name: nil, keptAt: 0).kind != .sukrara || !StoreFiles.isRecent(folder, now: now)
         case .unread: isKnown = false
         case .data(let data):
             if let said = try? JSONDecoder().decode(Info.self, from: data) { return (said, true) }

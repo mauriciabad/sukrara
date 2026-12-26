@@ -555,6 +555,7 @@ public actor FollowerRuntime: FollowerService {
             throw .keyFailed
         }
         generation += 1
+        logRead.anotherPerson()
         guard await clearStores(for: joined.state.identity) else {  // never mix a previous person's history in
             link = .notFollowing
             await publishSnapshot()
@@ -963,7 +964,7 @@ public actor FollowerRuntime: FollowerService {
             var isNearby = false
             if case .nearby = way { isNearby = true }
             let entry = event.tag("d") ?? event.id
-            if isKnown { logRead.isKnown(entry) }
+            if isKnown { logRead.isKnown(entry, sentAt: event.createdAt) }
             if verdict == .rejected("version") {
                 logRead.isOfAnotherVersion(entry, sentAt: event.createdAt)
             } else if verdict == .ignored("unknown-epoch") {

@@ -211,7 +211,7 @@ nonisolated final class MicrophoneOpening: @unchecked Sendable {
                 return given ? nil : sound
             }
             if out.frameLength > 0 {
-                loudness.heard(Self.level(out))
+                loudness.heard(Self.level(out), lasting: Double(out.frameLength) / format.sampleRate)
                 feed.yield(AnalyzerInput(buffer: out))
             }
         }

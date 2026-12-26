@@ -161,8 +161,8 @@ solo, con el reconocimiento de voz de Apple en el propio dispositivo: ni el soni
 La primera vez que usas un idioma puede que haya que descargar su modelo de Apple, si tú lo aceptas.
 
 Las **apps de IA** de ese Mac, como ChatGPT y Claude, solo pueden preguntar a Sukrara cuando lo activas (Ajustes › Asistentes) y conectas cada
-una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, resúmenes de hasta 90 días con tu rango y las horas de tu noche, la insulina y los hidratos registrados de los últimos 3 días, y el nombre de
-la persona a quien sigues. Nunca una nota ni la dirección de un sitio. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
+una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, resúmenes de hasta 90 días con tu rango y las horas de tu noche, la insulina y los hidratos registrados de los últimos 3 días, el nombre de
+la persona a quien sigues o de la fuente, como Dexcom Share, y que una bomba da insulina por sí sola, si es así. Nunca una nota ni la dirección de un sitio. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
 usarse para entrenar su IA. *Desconectar*, o el interruptor, lo termina al momento; lo que ya tienen lo eliminas allí, el chat y sus recuerdos. Si este Mac pasa a mostrar la glucosa de otra persona, se desactiva solo. Las mismas preguntas en Spotlight y Atajos se responden en el Mac, y no van
 a ningún sitio salvo que preguntes a través de Siri, que Apple puede entonces procesar, o que un atajo tuyo las envíe. Cualquier app de ese Mac, también las de IA, puede ejecutar un atajo que hayas creado y leer su respuesta, aunque el interruptor esté desactivado.
 

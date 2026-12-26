@@ -309,6 +309,17 @@ import Testing
             #expect(model.assistantFacts.log == (isKnown ? .arrives(read: true) : .unread))
             #expect(model.assistantFacts.readingsUnread == !isKnown)
         }
+        // it waits to be gone on from, and the disk refuses to note by whom
+        info.awaitingNext = true
+        info.continuedBy = nil
+        KeptHistory.write(info, in: kept)
+        for (mode, isKnown) in [(0o555, false), (0o755, true)] {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: mode], ofItemAtPath: KeptHistory.folder(before, in: kept).path)
+            clock.advance(by: 61)
+            await model.refreshHistory()
+            #expect(model.assistantFacts.log == (isKnown ? .arrives(read: true) : .unread))
+        }
         // somebody else's file says nothing of this one
         let other = KeptHistory.folder(KeptHistory.id(.libreLinkUp, "p2"), in: kept).appending(
             path: KeptHistory.stateFile)

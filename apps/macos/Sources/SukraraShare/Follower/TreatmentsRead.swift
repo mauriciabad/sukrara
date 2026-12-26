@@ -95,8 +95,12 @@ struct TreatmentsRead: Equatable, Sendable {
         otherVersion[entry] = max(sentAt, otherVersion[entry] ?? 0)
     }
 
-    /// `entry` came readable.
-    mutating func isKnown(_ entry: String) { otherVersion[entry] = nil }
+    /// `entry` came readable: as it is now only if it was sent after the one that can't be read, which may have corrected it.
+    mutating func isKnown(_ entry: String, sentAt: Int) {
+        if let other = otherVersion[entry], sentAt > other { otherVersion[entry] = nil }
+    }
+
+    mutating func anotherPerson() { otherVersion = [:] }
 
     /// Its key isn't here yet.
     mutating func cantRead(_ id: String, sentAt: Int, now: Int, nearby: Bool) {

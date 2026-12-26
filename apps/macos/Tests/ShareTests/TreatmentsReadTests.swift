@@ -32,13 +32,24 @@ import Testing
                 case (let relay, "end"): read.ended(relay)
                 case (let relay, "lost"): read.lost(relay)
                 case (_, "other"): read.isOfAnotherVersion("y", sentAt: 100)
-                case (_, "readable"): read.isKnown("y")
+                case (_, "readable"): read.isKnown("y", sentAt: 200)
+                case (_, "older"): read.isKnown("y", sentAt: 50)
                 case (_, "unreadable"): read.cantRead("x", sentAt: 100, now: 100, nearby: false)
                 default: Issue.record("\(step)?")
                 }
             }
             #expect(read.isWhole(of: c["relays"] as! Int) == c["read"] as! Bool, "\(c["name"]!)")
         }
+    }
+
+    /// Somebody else is followed now: what couldn't be read of the one before isn't missing from their log.
+    @Test func theNextPersonsLogIsTheirs() {
+        var read = TreatmentsRead()
+        read.isOfAnotherVersion("y", sentAt: 100)
+        read.anotherPerson()
+        read.treatment("t", from: "a")
+        read.ended("a")
+        #expect(read.isWhole(of: 1))
     }
 
     /// Relays that say only what the test has them say.

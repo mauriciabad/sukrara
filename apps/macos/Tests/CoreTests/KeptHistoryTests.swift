@@ -59,6 +59,12 @@ import Testing
         #expect(isWhole())
         try Data("{".utf8).write(to: file)
         #expect(!isWhole() && isWhole(now.addingTimeInterval(73 * 3600)))
+        // left with *Keep it* on a full disk: its files are there, and it says nothing of itself
+        try fm.removeItem(at: file)
+        #expect(isWhole(), "nothing in it")
+        let left = KeptHistory.folder("sukrara-ana", in: kept)
+        try StoreFiles.write(Data("t_ms,mgdl,rate\n".utf8), to: left.appending(path: ReadingsFileStore.fileName))
+        #expect(!isWhole() && isWhole(now.addingTimeInterval(73 * 3600)))
     }
 
     /// A damaged log of one it goes on from counts as long as the copy that a store makes of one: three days, not for good.
