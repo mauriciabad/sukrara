@@ -293,7 +293,13 @@ final class LiveLogic: Logic {
             let waited = early
             early = []
             await add(waited)
-        case .wearerAlert(let theirs): alerts.wearerAlert(theirs)
+        case .wearerAlert(let theirs):
+            alerts.wearerAlert(theirs)
+            // its alarm hangs on what iOS says once it has a plan, and theirs may come without a reading
+            if theirs.fires, !isPlanHeld {
+                holdPlan()
+                planNow()
+            }
         }
         tellAlerts()
         tellOutsideAfterAll()

@@ -455,7 +455,7 @@ final class PhoneCenter: NotificationPosting {
         }
         guard isAllowed else {
             // of two in one turn the worse one, as it is with alarms
-            if let (other, nil, ring) = unsure, other.identifier != place, rings[other.identifier] == ring,
+            if case (let other, nil, let ring)? = unsure, other.identifier != place, rings[other.identifier] == ring,
                 !gone.contains(other.identifier), let worse = other.content.userInfo[Notifier.alarmKey] as? String,
                 Self.rank(worse) < Self.rank(kind)
             {
