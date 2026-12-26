@@ -62,9 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -73,6 +71,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -136,10 +135,8 @@ class OwnerEngine(
     private val _state = MutableStateFlow<OwnerShareState>(OwnerShareState.Loading)
     val state: StateFlow<OwnerShareState> = _state.asStateFlow()
 
-    private val _added = MutableSharedFlow<String>(extraBufferCapacity = 16)
-
-    /** A relay, each time it has given all it keeps of what the writers logged, and all of that is in the log ([askAdded]). */
-    val added: SharedFlow<String> = _added.asSharedFlow()
+    /** A relay, each time it has given all it keeps of what the writers logged, and all of that is in the log ([untilAdded]). */
+    private val added = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
     /** The relays that gave something newer than [ADDED_REACH] of the writers' since their last end that isn't in the log. */
     private val withMissing = HashSet<String>()
@@ -551,7 +548,7 @@ class OwnerEngine(
             }
 
             is RelayInbound.EndOfStored -> {
-                if (m.subscription == WRITERS && !withMissing.remove(m.relay)) _added.tryEmit(m.relay)
+                if (m.subscription == WRITERS && !withMissing.remove(m.relay)) added.tryEmit(m.relay)
             }
 
             else -> {
@@ -560,8 +557,17 @@ class OwnerEngine(
         }
     }
 
-    /** The relays are asked again for all that the writers logged. */
-    fun askAdded() = transport.check(WRITERS)
+    /**
+     * The relays are asked again for all that the writers logged. Comes back once two of them, or the only one, gave all they keep of
+     * it and it is in the log: one alone may have lost some.
+     */
+    suspend fun untilAdded() {
+        val enough =
+            transport.status.value.size
+                .coerceIn(1, ENOUGH_RELAYS)
+        val ended = HashSet<String>()
+        added.onSubscription { transport.check(WRITERS) }.first { ended.add(it) && ended.size >= enough }
+    }
 
     /**
      * A gift wrap to the identity, handled once across relays, Bluetooth and restarts (the relays send every one they
@@ -1159,6 +1165,7 @@ class OwnerEngine(
 
         /** No question about the log reaches further back (`AssistantQuestion`; the followers' side: `TreatmentsRead.reach`). */
         const val ADDED_REACH = 3 * Wire.DAY
+        const val ENOUGH_RELAYS = 2
         const val NEARBY_VIA = "ble"
         const val SETTINGS_DEBOUNCE_MS = 3_000L
         const val CONTROL_REFRESH = 6 * Wire.DAY

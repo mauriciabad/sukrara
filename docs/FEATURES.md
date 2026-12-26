@@ -7176,16 +7176,17 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   current with the clock behind, or *none logged* where nothing had arrived (#200). Siri, Shortcuts and Spotlight have no such action, no phrase works and the
   page names none. Built for it: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last
   treatments in Sukrara"*, each a finished sentence (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) with its age and, for somebody you
-  follow, their name (no surname of LibreLinkUp's or CareLink's) or *the person you follow*.
+  follow, their name.
+- ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
+  voice, a yes) opens it.
 - **What an answer about treatments doesn't know, it says first**, and then it gives neither *none* nor a total as if it were all. Another source took
   the place of the last one: *What was logged before … may be missing*, for each has a log of its own (`SourceFacts.since`). A follower may add
   treatments: the relays are asked again at each question, up to 4 seconds; until two of them (the only one, where there is one) gave all they keep
-  and all of it is in the log, *What was logged may not all have arrived yet* (`OwnerEngine.added`), also with *Over the Internet* off. MiniMed's
+  and all of it is in the log, *What was logged may not all have arrived yet* (`OwnerEngine.untilAdded`), also with *Over the Internet* off. MiniMed's
   answers bring new glucose and nothing of the pump: *What was logged since … may be missing*. With nothing missing, what comes from elsewhere (a
   Sukrara, MiniMed, Nightscout) is told *as of 14:32*: a dose of the last minutes may be on its way. **Not known to it**: a dose that two relays
-  lost and only another one keeps.
-- ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
-  voice, a yes) opens it.
+  lost and only another one keeps. For somebody you follow an answer has
+  their name, never a surname of LibreLinkUp's or CareLink's, or *the person you follow*.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too. A question isn't replaced: each stays until it is answered, and only the same one typed again takes its place.
 - **iOS starts Sukrara for just the answer** when it had ended it: nothing is saved or said before Sukrara knows where the log is and whether it may be

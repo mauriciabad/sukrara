@@ -23,12 +23,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.time.Instant
 
 /**
- * [OwnerEngine.added]: the wearer's device says that all the writers logged is here only when it is in the log, so that an answer about the
+ * [OwnerEngine.untilAdded]: the wearer's device says that all the writers logged is here only when it is in the log, so that an answer about the
  * treatments leaves none out unsaid. The events are those of contracts/protocol/sync/other-version.json.
  */
 class WritersLogTest {
@@ -59,10 +61,7 @@ class WritersLogTest {
             )!!,
         )!!
 
-    private val relay = FakeRelayTransport()
-    private val told = mutableListOf<String>()
-
-    private suspend fun TestScope.starts(log: TreatmentsRepository, at: Long = now) {
+    private suspend fun TestScope.starts(log: TreatmentsRepository, relay: FakeRelayTransport, at: Long = now): OwnerEngine {
         val w = key("W").public.hex
         val store = OwnerIdentityStore(InMemorySecureStore())
         store.save(
@@ -80,61 +79,85 @@ class WritersLogTest {
         val clock = FakeClock(Instant.ofEpochSecond(at))
         val dispatcher = StandardTestDispatcher(testScheduler)
         val engine = OwnerEngine(OwnerFixtures.context(), store, relay, FakeHub(), SeenWraps.None, log, clock, dispatcher)
-        backgroundScope.launch { engine.added.collect { told += it } }
         engine.start(backgroundScope)
         runCurrent()
+        return engine
     }
 
-    /** A relay gives [events] and comes to its end; how often the engine said until then that all is here. */
-    private suspend fun TestScope.given(vararg events: String): Int {
+    /** Asked for all of it, the relay gives [events] and comes to its end: whether the engine says that all is here. */
+    private suspend fun TestScope.isAllHere(engine: OwnerEngine, relay: FakeRelayTransport, vararg events: String): Boolean {
+        val all = backgroundScope.launch { engine.untilAdded() }
+        runCurrent()
+        assertFalse("before the end", all.isCompleted)
         events.forEach { relay.deliver("writers", event(it)) }
         relay.ended("writers")
         runCurrent()
-        return told.size
+        return all.isCompleted.also { all.cancel() }
     }
 
     @Test fun allIsHereOnceItIsInTheLog() =
         runTest {
             val log = InMemoryTreatmentsRepository()
-            starts(log)
-            assertEquals(1, given("writer-readable"))
+            val relay = FakeRelayTransport()
+            val engine = starts(log, relay)
+            assertTrue(isAllHere(engine, relay, "writer-readable"))
             assertEquals(30.0, log.get("e0000000-0000-4000-8000-00000000000e")!!.treatment.amount, 0.0)
-            assertEquals("again, and it is there already", 2, given("writer-readable"))
-            assertEquals("none", 3, given())
+            assertTrue("again, and it is there already", isAllHere(engine, relay, "writer-readable"))
+            assertTrue("none", isAllHere(engine, relay))
+            assertEquals("asked each time", 3, relay.checks)
+        }
+
+    /** One relay may have lost the newest: another one has to come to its end too. */
+    @Test fun oneOfSeveralRelaysIsNotEnough() =
+        runTest {
+            val relay = FakeRelayTransport(hosts = listOf("a.relay", "b.relay", "c.relay"))
+            val engine = starts(InMemoryTreatmentsRepository(), relay)
+            val all = backgroundScope.launch { engine.untilAdded() }
+            runCurrent()
+            relay.ended("writers", "a.relay")
+            relay.ended("writers", "a.relay")
+            relay.ended("inbox", "b.relay")
+            runCurrent()
+            assertFalse(all.isCompleted)
+            relay.deliver("writers", event("writer-readable"), "b.relay")
+            relay.ended("writers", "b.relay")
+            runCurrent()
+            assertTrue(all.isCompleted)
         }
 
     @Test fun oneOfAnotherVersionIsMissing() =
         runTest {
-            starts(InMemoryTreatmentsRepository())
-            assertEquals(0, given("writer-older", "writer-readable"))
-            assertEquals("each end speaks for what came before it", 1, given("writer-readable"))
+            val relay = FakeRelayTransport()
+            val engine = starts(InMemoryTreatmentsRepository(), relay)
+            assertFalse(isAllHere(engine, relay, "writer-older", "writer-readable"))
+            assertTrue("each end speaks for what came before it", isAllHere(engine, relay, "writer-readable"))
         }
 
     @Test fun oneThatNoQuestionReachesBackToIsNotMissed() =
         runTest {
-            starts(InMemoryTreatmentsRepository(), at = now + 4 * 86_400)
-            assertEquals(1, given("writer-older"))
+            val relay = FakeRelayTransport()
+            assertTrue(isAllHere(starts(InMemoryTreatmentsRepository(), relay, at = now + 4 * 86_400), relay, "writer-older"))
         }
 
     @Test fun oneThatTheLogDidNotTakeIsMissing() =
         runTest {
             val none = InMemoryTreatmentsRepository()
-            starts(
+            val relay = FakeRelayTransport()
+            val full =
                 object : TreatmentsRepository by none {
                     override suspend fun upsertIfNewer(record: TreatmentRecord) = false
-                },
-            )
-            assertEquals(0, given("writer-readable"))
+                }
+            assertFalse(isAllHere(starts(full, relay), relay, "writer-readable"))
         }
 
     @Test fun oneThatFailedIsMissing() =
         runTest {
             val none = InMemoryTreatmentsRepository()
-            starts(
+            val relay = FakeRelayTransport()
+            val fails =
                 object : TreatmentsRepository by none {
                     override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean = throw IOException("full")
-                },
-            )
-            assertEquals(0, given("writer-readable"))
+                }
+            assertFalse(isAllHere(starts(fails, relay), relay, "writer-readable"))
         }
 }

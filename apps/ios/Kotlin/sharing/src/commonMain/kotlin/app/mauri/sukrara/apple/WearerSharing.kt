@@ -40,10 +40,8 @@ import app.mauri.sukrara.share.transport.RelayPool
 import app.mauri.sukrara.share.transport.RelaySocket
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -52,7 +50,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -258,23 +255,10 @@ class WearerSharing(
             pool.check(INBOX)
         }
 
-    /**
-     * Whether all that followers logged is here, told once it is or [atMost] ms later: the relays are asked for it again, and two of
-     * them, or the only one, gave it to its end. One alone may have lost some.
-     */
+    /** Whether all that followers logged is here, told once it is or [atMost] ms later ([OwnerEngine.untilAdded]). */
     fun added(atMost: Long, answer: (Boolean) -> Unit) =
         next({ answer(false) }) {
-            scope.launch {
-                val enough = pool.status.value.size.coerceIn(1, 2)
-                answer(
-                    withTimeoutOrNull(atMost) {
-                        val ended = HashSet<String>()
-                        val all = async(start = CoroutineStart.UNDISPATCHED) { engine.added.first { ended.add(it) && ended.size >= enough } }
-                        engine.askAdded()
-                        all.await()
-                    } != null,
-                )
-            }
+            scope.launch { answer(withTimeoutOrNull(atMost) { engine.untilAdded() } != null) }
         }
 
     /**
