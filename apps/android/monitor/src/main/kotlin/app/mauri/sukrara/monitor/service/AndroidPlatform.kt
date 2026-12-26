@@ -229,7 +229,7 @@ class AndroidAlarms(
         return SensorEndAlarm { event, tick ->
             exact.set(event)
             val pi = alertIntent(SENSOR_END_TICK)
-            runCatching { if (tick == null) am.cancel(pi) else set(Wakeup.SensorTick, tick * 1000, pi) }
+            runCatching { if (tick == null) am.cancel(pi) else set(Wakeup.SensorTick, clock.here(Instant.ofEpochSecond(tick)).toEpochMilli(), pi) }
                 .onFailure { Log.w(TAG, "sensor tick not scheduled: ${it.javaClass.simpleName}") }
         }
     }

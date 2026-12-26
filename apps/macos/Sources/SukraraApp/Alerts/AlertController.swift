@@ -1345,15 +1345,19 @@ protocol WakeScheduling {
 final class TaskWake: WakeScheduling {
     private static let maxStep: TimeInterval = 60
     private var task: Task<Void, Never>?
+    /// The rules' own: by a clock that is behind, the ring would come as much later (#396).
+    private let clock: any TimeSource
+
+    init(_ clock: any TimeSource = HeardClock.shared) { self.clock = clock }
 
     func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {
         task?.cancel()
         task = nil
         guard let date else { return }
-        task = Task {
+        task = Task { [clock] in
             // short steps re-checked against the wall clock: a monotonic sleep alone can stretch over a sleeping Mac
-            while date.timeIntervalSinceNow > 0 {
-                let step = min(Self.maxStep, date.timeIntervalSinceNow)
+            while case let left = date.timeIntervalSince(clock.now), left > 0 {
+                let step = min(Self.maxStep, left)
                 do { try await Task.sleep(for: .seconds(step), tolerance: .seconds(1)) } catch { return }
             }
             fire()

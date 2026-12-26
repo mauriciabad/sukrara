@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.service
 
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.cardInfo
 import app.mauri.sukrara.graph.sensorNextChangeAt
@@ -49,6 +51,8 @@ class HealthCheck(
  */
 class FreshnessTicker(
     private val alarms: Alarms,
+    /** The alarm goes by the phone's own clock ([Clock.here]). */
+    private val clock: Clock = SystemClock,
 ) {
     private var planned: Instant? = null
 
@@ -64,7 +68,7 @@ class FreshnessTicker(
         staleS: Long? = null,
         pump: Instant? = null,
     ) {
-        val at = listOfNotNull(nextStep(latest, now, sensor, staleS), pump?.takeIf { it > now }).minOrNull()
+        val at = listOfNotNull(nextStep(latest, now, sensor, staleS), pump?.takeIf { it > now }).minOrNull()?.let(clock::here)
         if (at == planned) return
         planned = at
         alarms.scheduleFreshnessStep(at)

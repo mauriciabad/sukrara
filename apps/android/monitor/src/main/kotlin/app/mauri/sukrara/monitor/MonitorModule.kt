@@ -164,7 +164,7 @@ class MonitorModule(
         )
 
     val healthCheck = HealthCheck(alarms, starter)
-    val freshnessTicker = FreshnessTicker(alarms)
+    val freshnessTicker = FreshnessTicker(alarms, clock)
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 

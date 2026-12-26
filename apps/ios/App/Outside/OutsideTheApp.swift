@@ -187,7 +187,8 @@ final class OutsideTheApp: Outside {
             return
         }
         let age = life.age(at: .now)
-        let content = ActivityContent(state: state, staleDate: stale)
+        // iOS goes by its own clock (#396)
+        let content = ActivityContent(state: state, staleDate: stale?.addingTimeInterval(-HeardClock.shared.put))
         if mayStart, running.isEmpty || age > ActivityLife.old, life.staysAway(at: .now) == nil, isAllowed {
             if let new = try? Activity.request(attributes: GlucoseActivity(), content: content) {
                 life.started(new.id, at: .now, build: Self.build)
