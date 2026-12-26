@@ -64,8 +64,18 @@ MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Package.swift", "Package.resolved", "Sources/SukraraCore/", "Sources/SukraraAlerts/", "Sources/SukraraGraph/",
     "Sources/SukraraShare/", "Sources/SukraraApp/Alerts/", "Sources/SukraraApp/CardAlertsMapping.swift",
     "Sources/SukraraApp/Panel/ChartEase.swift", "Sources/SukraraApp/Panel/ChartScroll.swift",
-    "Sources/SukraraApp/System/Log.swift", "Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
-    "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift")]
+    "Sources/SukraraApp/System/Log.swift", "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift",
+    "Bundle/es.lproj/Assistants.strings", "Sources/SukraraApp/Identity/AvatarDrawing.swift",
+    "Sources/SukraraApp/Resources/", "Sources/SukraraApp/Windows/Flow/FlowLine.swift",
+    "Sources/SukraraApp/Windows/Flow/FlowTexts.swift", "Sources/SukraraApp/Windows/Guide/GuidePicture.swift",
+    "Sources/SukraraApp/Windows/Guide/GuideText.swift", "Sources/SukraraApp/Windows/Pump/PumpPageText.swift",
+    "Sources/SukraraApp/Windows/Sets/SetTypeLook.swift", "Sources/SukraraApp/Windows/Sets/SetWords.swift",
+    "Sources/SukraraApp/Windows/Settings/AlertSourcesText.swift",
+    "Sources/SukraraApp/Windows/Settings/ExamplePicture.swift",
+    "Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
+    "Sources/SukraraApp/Windows/Settings/MetricChoices.swift", "Sources/SukraraApp/Windows/Settings/PumpSays.swift",
+    "Sources/SukraraApp/Windows/Settings/PumpWords.swift", "Sources/SukraraApp/Windows/Settings/RingOrder.swift",
+    "Sources/SukraraApp/Windows/Settings/TrendPreview.swift", "Sources/SukraraIntents/")]
 IPHONE_NOT_BUILT = ["apps/ios/CHANGELOG.md", "apps/ios/Config/Version.xcconfig"]
 GROUPS = {
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",

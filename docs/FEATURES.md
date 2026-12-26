@@ -6740,7 +6740,7 @@ way back to another phone. Written and tested; Sensor End and its notifications 
   3; followed, what their phone says; an account or a site doesn't say, so *Choose Sensor* has the 30, by brand and with a search
   that also finds the ones no longer made. *Another sensor* takes it back. Kept by whose glucose it is (schema `source.sensorLook`),
   so another person never has it. Choosing one also sets how long it lasts.
-- **A sensor that an account or a site reads** ([Sensor start and length](#sensor-start-and-length), `SensorChoices`): *Started*, *Lasts* and
+- **A sensor that an account or a site reads** ([Sensor start and length](#sensor-start-and-length-when-the-source-doesnt-say-both-apps), `SensorChoices`): *Started*, *Lasts* and
   *Ends* under it. How long it lasts can be said for each source that doesn't say it (LibreLinkUp 14 or 15 days, Dexcom 10 or 15, any with
   Nightscout and CareLink), also of the person you follow; when it started only of one's own, with Dexcom Share, Nightscout and CareLink. The
   card, the reminders and *Sensor ended* go by it at once, and what your followers get. *A start set by hand* → *Change Start*, and there *Remove Start*; another account or person begins without
