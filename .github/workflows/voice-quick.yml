@@ -23,9 +23,15 @@ jobs:
         run: |
           ./gradlew --no-daemon --continue :feature:treatments:spotlessApply
           git diff > format.patch; wc -l format.patch
-      - name: Tests and pictures
+      - name: Tests
         working-directory: apps/android
-        run: ./gradlew --no-daemon --continue :feature:treatments:testDebugUnitTest -Proborazzi.test.record=true
+        run: ./gradlew --no-daemon --continue :feature:treatments:testDebugUnitTest
+      - name: Pictures
+        if: always()
+        working-directory: apps/android
+        env:
+          JAVA_TOOL_OPTIONS: -Droborazzi.test.record=true
+        run: ./gradlew --no-daemon :feature:treatments:testDebugUnitTest --rerun --tests '*VoiceGallery'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
