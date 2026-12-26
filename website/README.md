@@ -100,6 +100,12 @@ twin of `ShowcaseSnapshots.swift` yet, so they came from a throwaway debug build
 that day, at 19:00, with plain window backgrounds: Windows' see-through ones let the PC's own desktop shine in. `panel` has the
 floating glucose under it. The language is Windows' own; a .NET startup hook that sets the culture gave the other one.
 
+The glucose on the taskbar (`src/assets/windows/bar`, `winBar…` in `screens.ts`) came from a throwaway program named
+`Sukrara.App.Tests`, so that it sees the app's own drawing code: `MenubarTitle.Sample` or the example day through `MenubarPicture`,
+`GlancePicture`, `TrayPicture` and `GlancePlace`, at 3 or 4 pixels a point, to lossless WebP with SkiaSharp. The desktop, the window
+and the taskbar around it are plain shapes and Segoe Fluent Icons, never a real screen; draw them again when the value, its arrow,
+its mini graph or the icon changes visibly.
+
 **Android Auto's card** (`src/assets/car/{en,es}`, by day and by night): cut out of the test head unit's screen, made-up glucose, only the card
 ([docs/58](../docs/58-android-auto.md#the-websites-pictures) says how).
 

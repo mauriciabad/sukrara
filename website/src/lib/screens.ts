@@ -374,15 +374,15 @@ export const SCREENS = {
 	winBarText: {
 		pictures: { en: { light: winBarTextLight, dark: winBarTextDark } },
 		alt: {
-			en: 'The value as text in four ranges, each with its trend arrow: 51 and 63 in red, 125 in the taskbar’s own colour and 276 in orange.',
-			es: 'El valor como texto en cuatro rangos, cada uno con su flecha de tendencia: 51 y 63 en rojo, 125 en el color de la barra de tareas y 276 en naranja.',
+			en: 'The value as text in four ranges, each with its trend arrow: 51 and 63 in shades of red, 125 in the taskbar’s own colour and 276 in orange.',
+			es: 'El valor como texto en cuatro rangos, cada uno con su flecha de tendencia: 51 y 63 en tonos rojos, 125 en el color de la barra de tareas y 276 en naranja.',
 		},
 	},
 	winBarPill: {
 		pictures: { en: { light: winBarPillLight, dark: winBarPillDark } },
 		alt: {
-			en: 'The value always in a pill, in four ranges, each with its trend arrow: 51 and 63 in red, 125 in the taskbar’s own colour and 276 in orange.',
-			es: 'El valor siempre en una píldora, en cuatro rangos, cada uno con su flecha de tendencia: 51 y 63 en rojo, 125 en el color de la barra de tareas y 276 en naranja.',
+			en: 'The value always in a pill, in four ranges, each with its trend arrow: 51 and 63 in shades of red, 125 in the taskbar’s own colour and 276 in orange.',
+			es: 'El valor siempre en una píldora, en cuatro rangos, cada uno con su flecha de tendencia: 51 y 63 en tonos rojos, 125 en el color de la barra de tareas y 276 en naranja.',
 		},
 	},
 	winBarMixed: {
