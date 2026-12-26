@@ -18,12 +18,24 @@ nonisolated enum Reach: Comparable, Sendable {
 }
 
 nonisolated extension AlertSettings {
-    /// `alarmsAllowed`: iOS lets Sukrara ring alarms.
-    func reach(_ kind: AlertKind, atNight: Bool, alarmsAllowed: Bool) -> Reach {
+    /// `alarmsAllowed`: iOS lets Sukrara ring alarms. `preset`: what *Where Alerts Ring* does now (`AppModel.ringPreset`).
+    func reach(_ kind: AlertKind, atNight: Bool, alarmsAllowed: Bool, by preset: RingPreset = .asSet) -> Reach {
         let rule = atNight && night.applies ? night[kind] : self[kind]
         guard on, rule.on else { return .off }
         if soundPack(for: kind) == "none" { return .silent }
-        return rule.alarm && alarmsAllowed ? .alarm : .notification
+        let isSoftened = !RingPreset.safetyNet.contains(kind)
+        if isSoftened, preset == .quiet { return .silent }
+        return rule.alarm && alarmsAllowed && !(isSoftened && preset == .beside) ? .alarm : .notification
+    }
+}
+
+nonisolated extension AlertSettings {
+    /// The rules to try `kind` by: without a sound when only the pump rings for it now.
+    func asItComes(_ kind: AlertKind, by preset: RingPreset) -> AlertSettings {
+        guard preset == .quiet, !RingPreset.safetyNet.contains(kind) else { return self }
+        var rules = self
+        rules.sounds.kinds[kind.rawValue] = "none"
+        return rules
     }
 }
 
@@ -114,4 +126,11 @@ enum SoundChoice {
         guard case .pack(let name) = SoundLibrary.pick(kind, settings, last: last, using: &rng) else { return nil }
         return name
     }
+}
+
+nonisolated extension AlertKind {
+    /// As Settings › Alerts lists them: the levels from the top down, the trend, the readings.
+    static let asListed: [AlertKind] = [
+        .extremelyHigh, .veryHigh, .high, .low, .veryLow, .risingFast, .fallingFast, .noData,
+    ]
 }

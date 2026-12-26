@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 
 // What the screens know: plain values, each one whole. They are the states of docs/67 (how Sukrara for Windows and the
 // same Kotlin talk), so one logic can fill both. No rule is worked out from them here: what rings, what is quiet and why
@@ -191,15 +192,21 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     /// Whom `state` is about, as `InviteFacts.of`; nil = nobody.
     var of: String?
     var name: String?
+    var picture: Avatar?
     /// The name they see for this phone.
     var me: String?
+    var myPicture: Avatar?
     /// They let you add treatments.
     var canWrite = false
     var path = Path.internet
     var heard: Date?
+    /// What their phone last said of its source and its sensor; nil = nothing yet.
+    var status: WearerStatus?
     /// The invite whose link was opened and that nobody answered yet, already looked up. It goes with the app: the link
     /// is still where it was.
     var opened: InviteFacts?
+    /// Bluetooth to their phone, and what is asked beside it.
+    var nearby = NearbyLinkFacts()
 }
 
 /// An invite that was looked up: its own words, not proven.
@@ -208,6 +215,7 @@ nonisolated struct InviteFacts: Hashable, Sendable {
     var by: String
     /// Their sharing identity: the same person's next invite has the same.
     var of: String?
+    var picture: Avatar?
 }
 
 /// What an invite asks of this iPhone, which follows one person at a time.
@@ -235,7 +243,7 @@ nonisolated enum InviteQuestion: Equatable, Sendable {
 
 /// Where the glucose can come from (`contracts/sources`): the choices of the first start.
 nonisolated enum SourceKind: String, Codable, Hashable, CaseIterable, Sendable {
-    case sensor, libreLinkUp, dexcomShare, careLink, nightscout, sukrara
+    case sensor, libreLinkUp, dexcomShare, careLink, nightscout, lanJuggluco, sukrara
 }
 
 /// `sources`: what was chosen; nil = not answered.
@@ -275,6 +283,16 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
 nonisolated struct LookFacts: Codable, Equatable, Sendable {
     var unit = GlucoseUnit.mgdl
     var config = GraphConfig()
+    /// Which sensor (`SensorCatalog`) a person wears whose source doesn't say it, by whose glucose it is
+    /// (`GlucoseFacts.history`): another person never has it.
+    var wears: [String: String]?
+    /// What the Live Activity shows otherwise than the app (Settings › Live Activity), this iPhone's own also while
+    /// following; nil = nothing.
+    var activity: PlaceOverrides?
+    var place: PlaceOverrides {
+        get { activity ?? PlaceOverrides() }
+        set { activity = newValue == PlaceOverrides() ? nil : newValue }
+    }
 }
 
 /// What iOS lets Sukrara do, and whether the first start is over. The app's own, never the logic's.

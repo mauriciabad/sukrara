@@ -393,7 +393,7 @@ struct HandOverTests {
         let it = Sharer()
         await it.world.start()
         await it.world.reading(100)
-        #expect(it.world.held.taken == 0)  // nobody follows: nothing to wait for
+        #expect(it.world.held.taken(for: "sharing") == 0)  // nobody follows: nothing to wait for
         it.isFollowed()
         var order: [String] = []
         it.world.notifier.heard = { firing, _ in
@@ -403,7 +403,7 @@ struct HandOverTests {
         #expect(order == ["rings, handed over: false"])
         #expect(it.engine.lines.contains("new me [60]") && it.engine.alerts.map(\.kind) == ["low"])
         await it.world.logic.wake(atMost: 0)
-        #expect(it.world.held.taken > 0 && it.world.held.open == 0)
+        #expect(it.world.held.taken(for: "sharing") > 0 && it.world.held.open == 0)
     }
 
     /// No internet for hours: the battery isn't spent on waiting, and the relays are tried again.

@@ -13,7 +13,9 @@ for home in /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home "$JAV
     [ -x "$java/bin/java" ] || java="$home"
 done
 # the compiler doesn't ask `canImport` again by itself once the framework is there, or is gone
-again() { touch "$PROJECT_DIR/App/Live/Live.swift" "$PROJECT_DIR"/App/Sharing/{KotlinSharing,SharingPorts}.swift; }
+again() { touch "$PROJECT_DIR/App/Live/Live.swift" "$PROJECT_DIR"/App/Sharing/{KotlinSharing,SharingPorts}.swift \
+    "$PROJECT_DIR"/App/Live/{LiveLogic+Pens,Pens/KotlinPens}.swift "$PROJECT_DIR"/App/Live/LiveLogic+{Sending,History}.swift \
+    "$PROJECT_DIR"/App/Sending/{KotlinLibreView,KotlinUploads,KotlinHistory}.swift; }
 if [ ! -x "$java/bin/java" ]; then
     [ -d "$to" ] && rm -rf "$to" && again
     say="Sukrara without sharing: Android's Kotlin needs a JDK 21 (brew install openjdk@21; docs/DEVELOPMENT.md)"
@@ -31,7 +33,13 @@ Kind=$([ "$CONFIGURATION" = Release ] && echo Release || echo Debug)
 cd "$PROJECT_DIR/Kotlin" || exit 1
 # Xcode's own settings (SDKROOT, the deployment target …) are for its compiler, not for this one
 env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 JAVA_HOME="$java" DEVELOPER_DIR="$DEVELOPER_DIR" ${CI:+CI="$CI"} \
-    ./build.sh -q --console=plain ":sharing:link${Kind}Framework$target" || { echo "error: Android's Kotlin didn't build"; exit 1; }
+    ./build.sh -q --console=plain "-Psukrara.pens=$SUKRARA_PENS" ":sharing:link${Kind}Framework$target" || { echo "error: Android's Kotlin didn't build"; exit 1; }
+made="sharing/build/bin/$folder/${kind}Framework/SukraraKotlin.framework"
+# in what is given away nothing may be of the pens' reader, a port of xDrip+'s: asked of what was built, whatever the lists above it say
+if [ "$SUKRARA_PENS" != YES ] && grep -aq 'sukrara\.pen\.opennov' "$made/SukraraKotlin"; then
+    echo "error: the insulin pens' reader is in a build without SUKRARA_PENS (Config/Shared.xcconfig)"
+    exit 1
+fi
 [ -d "$to" ] || again
 mkdir -p "$BUILT_PRODUCTS_DIR"
-exec rsync -a --delete "sharing/build/bin/$folder/${kind}Framework/SukraraKotlin.framework" "$BUILT_PRODUCTS_DIR/"
+exec rsync -a --delete "$made" "$BUILT_PRODUCTS_DIR/"

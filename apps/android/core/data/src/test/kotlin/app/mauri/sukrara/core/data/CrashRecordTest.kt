@@ -57,7 +57,8 @@ class CrashRecordTest {
         assertTrue(record, "java.lang.IllegalStateException" in record)
         assertTrue(record, "app: 0.24.0 (24000) release" in record)
         assertTrue(record, "CrashRecordTest" in record)
-        assertFalse("an error's own words may be anything", "182" in record || "Anna" in record)
+        // "182" alone may be a line's number or a moment
+        assertFalse("an error's own words may be anything", "glucose" in record || "182 of" in record || "Anna" in record)
         assertNotNull(CrashRecord.lastCrash(context))
     }
 

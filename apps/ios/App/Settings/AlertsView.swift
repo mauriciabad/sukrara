@@ -42,6 +42,7 @@ private struct AlertsList: View {
             AlertRows(title: "Levels", kinds: [.extremelyHigh, .veryHigh, .high, .low, .veryLow], rules: draft.rules)
             AlertRows(title: "Trend", kinds: [.risingFast, .fallingFast], rules: draft.rules)
             AlertRows(title: "Connection", kinds: [.noData], rules: draft.rules)
+            SensorEndedSection(draft: draft)
             Section("Night") {
                 NavigationLink(value: AlertsPage.night) {
                     LabeledContent {
@@ -55,13 +56,25 @@ private struct AlertsList: View {
                     }
                 }
             }
+            NoAnswerRows(draft: draft)
             AutomaticMuteRows(title: "Automatic Mute", rules: draft.rules)
+            PumpWearerRows()
+            TheirPumpRow()
             Section("Sounds") {
                 NavigationLink(value: AlertsPage.sound(nil)) {
                     LabeledContent("Sound Pack") { Text(verbatim: Words.sound(draft.rules.sounds.pack)) }
                 }
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
+            Section {
+                NavigationLink {
+                    FineTuningView(draft: draft)
+                } label: {
+                    TitleAndLine(
+                        .settings("Fine-Tuning"), .settings("Waits near an alert level, and an alert's buttons"))
+                }
+            }
+            PastAlertsRow()
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
@@ -79,6 +92,7 @@ enum AlertsPage: Hashable {
     case mute(AutomaticMute)
     /// nil = the pack of every alert without a sound of its own.
     case sound(AlertKind?)
+    case noAnswer
 }
 
 extension View {
@@ -91,6 +105,7 @@ extension View {
             case .byDay(let kind): AlertView(kind: kind, draft: draft)
             case .mute(let mute): AutomaticMuteView(mute: mute, draft: draft)
             case .sound(let kind): SoundView(kind: kind, draft: draft)
+            case .noAnswer: NoAnswerView(draft: draft)
             }
         }
     }
@@ -196,7 +211,13 @@ struct ReliabilityView: View {
                     }
                 }
             }
-            if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
+            if model.source.mustBeAsked {
+                LateNote()
+                LooksSection()
+            } else if model.source.readsSensor {
+                KeepOpenNote()
+            }
+            WatchSection()
             TryAlertSection(kind: .veryLow, isAlarm: true, rules: model.alerts.rules)
             Section {
                 Button("Open Settings") {

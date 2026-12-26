@@ -3,9 +3,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import app.mauri.sukrara.jdk.formatted
+import app.mauri.sukrara.jdk.locked
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.lang.Character
 import java.lang.Math
 import java.math.BigInteger
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
+import java.net.UnknownHostException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.Duration
@@ -13,6 +20,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import java.util.Locale
 import java.util.TreeMap
@@ -20,10 +30,17 @@ import java.util.TreeSet
 import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import javax.net.ssl.SSLException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Every answer here is the JDK's own (jshell, 21). */
 class JdkTest {
@@ -46,7 +63,7 @@ class JdkTest {
     fun daysAndZones() {
         assertEquals(19_782, LocalDate.parse("2024-02-29").toEpochDay())
         assertEquals("2024-03-01", LocalDate.ofEpochDay(19_783).toString())
-        assertFailsWith<IllegalArgumentException> { LocalDate.parse("2023-02-29") }
+        assertFailsWith<DateTimeParseException> { LocalDate.parse("2023-02-29") }
         // summer time: 02:30 on 29 March 2026 doesn't exist and becomes 03:30; on 25 October it comes twice, the first counts
         fun at(day: String, minute: Int) = LocalDate.parse(day).atTime(LocalTime.ofSecondOfDay(minute * 60L)).atZone(madrid).toEpochSecond()
         assertEquals(1_774_747_800, at("2026-03-29", 150))
@@ -54,6 +71,67 @@ class JdkTest {
         assertEquals(1_792_888_200, at("2026-10-25", 150))
         assertEquals(1_792_888_200 + 7200, at("2026-10-25", 210))
         assertEquals(150, Instant.ofEpochSecond(1_792_888_200).atZone(madrid).let { it.hour * 60 + it.minute })
+    }
+
+    /** The four that a LibreView upload writes, east and west of Greenwich, with half hours, and in the hour that comes twice. */
+    @Test
+    fun datesAsText() {
+        val utcMinute = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm':00Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
+        val utc = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
+        val minute = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm':00'xxx", Locale.ROOT)
+        val second = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000'xxx", Locale.ROOT)
+        val autumn = Instant.ofEpochSecond(1_792_888_205)
+        val spring = Instant.ofEpochSecond(1_774_746_059)
+
+        fun at(f: DateTimeFormatter, zone: String, t: Instant = autumn) = f.format(t.atZone(ZoneId.of(zone)))
+        assertEquals("2026-10-25T00:30:00Z", utcMinute.format(autumn))
+        assertEquals("2026-10-25T00:30:05.000Z", utc.format(autumn))
+        assertEquals("1969-12-31T23:59:59.000Z", utc.format(Instant.ofEpochSecond(-1)))
+        assertEquals("2026-10-25T06:00:00+05:30", at(minute, "Asia/Kolkata"))
+        assertEquals("2026-10-25T06:00:05.000+05:30", at(second, "Asia/Kolkata"))
+        assertEquals("2026-10-24T22:00:05.000-02:30", at(second, "America/St_Johns"))
+        assertEquals("1969-12-31T20:29:00-03:30", at(minute, "America/St_Johns", Instant.ofEpochSecond(-1)))
+        assertEquals("2026-10-24T20:30:05.000-04:00", at(second, "America/New_York"))
+        assertEquals("2026-10-25T02:30:00+02:00", at(minute, "Europe/Madrid"))
+        assertEquals("2026-03-29T03:00:59.000+02:00", at(second, "Europe/Madrid", spring))
+        assertEquals("2026-03-29T01:00:59.000+00:00", second.format(spring.atZone(ZoneOffset.UTC)))
+        assertFailsWith<IllegalArgumentException> { DateTimeFormatter.ofPattern("EEE d MMM", Locale.ROOT) }
+    }
+
+    /** `UserErrors` tells them apart by their kind, and what fails for the network is an IOException. */
+    @Test
+    fun whatTheNetworkSays() {
+        val all: List<Any> = listOf(UnknownHostException(), ConnectException(), NoRouteToHostException(), InterruptedIOException(), SSLException("no"))
+        assertTrue(all.all { it is IOException })
+        assertEquals(listOf(false, true, true, false, false), all.map { it is SocketException })
+        val why = IllegalStateException("why")
+        assertSame(why, SSLException("no", why).cause)
+        assertEquals("Network is unreachable", ConnectException("Network is unreachable").message)
+    }
+
+    /** The JVM's `synchronized`: one at a time, whoever has it may ask again, and an error gives it back. */
+    @Test
+    fun oneAtATime() {
+        var n = 0
+        var inside = false
+        runBlocking {
+            repeat(8) {
+                launch(Dispatchers.Default) {
+                    repeat(5_000) {
+                        locked {
+                            assertFalse(inside)
+                            inside = true
+                            locked { n++ }
+                            inside = false
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(40_000, n)
+        assertFailsWith<IllegalStateException> { locked { error("no") } }
+        runBlocking { launch(Dispatchers.Default) { locked { n++ } }.join() }
+        assertEquals(40_001, n)
     }
 
     @Test
@@ -99,6 +177,40 @@ class JdkTest {
         assertEquals(listOf(5L, 9L), m.keys.toList())
         m.keys.retainAll(setOf(9L))
         assertEquals(9, m.lastEntry()?.value)
+        assertEquals(9L, m.lastKey())
+        assertFailsWith<NoSuchElementException> { TreeMap<Int, Int>().lastKey() }
         assertEquals(listOf(3, 2, 1), TreeSet(listOf(2, 3, 1)).descendingSet().toList())
+        val s = TreeSet(listOf(5, 1, 9, 3))
+        assertEquals(listOf(listOf(5, 9), listOf(5, 9), emptyList()), listOf(s.tailSet(4), s.tailSet(5), s.tailSet(10)).map { it.toList() })
+    }
+
+    /** Answers of JDK 21. */
+    @Test
+    fun addresses() {
+        fun host(s: String) = runCatching { java.net.URI(s).host }.getOrNull()
+        assertEquals(listOf("ns.example.org", "127.0.0.1", "[::1]", null, null, null), listOf("https://ns.example.org:1337/a?b=c", "http://127.0.0.1", "https://[::1]:8", "https://a_b.org", "ns.example.org", "mailto:a@b.org").map(::host))
+        val u = java.net.URI("https://user:p%20w@ns.example.org:1337/api/v1/?token=a%20b&c=#x")
+        assertEquals(listOf("https", "user:p w", "user:p%20w", "1337", "/api/v1/", "token=a%20b&c=", "token=a b&c=", "x"), listOf(u.scheme, u.userInfo, u.rawUserInfo, "${u.port}", u.rawPath, u.rawQuery, u.query, u.fragment))
+        assertEquals(-1, java.net.URI("https://ns.example.org/").port)
+        for (bad in listOf("https://ns example.org", "https://", "https://a.org/%zz", "https://a.org/<b>", "")) assertTrue(bad.isEmpty() || runCatching { java.net.URI(bad) }.isFailure, bad)
+        assertEquals("a+b%2Fc%3D%C3%B1.-*_%7E", java.net.URLEncoder.encode("a b/c=ñ.-*_~", "UTF-8"))
+        assertEquals("a b/ñ+", java.net.URLDecoder.decode("a+b%2F%C3%B1%2B", "UTF-8"))
+    }
+
+    @Test
+    fun timesWithTheirOffset() {
+        fun at(s: String) = java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
+        assertEquals(listOf(1_798_200_000_000, 1_798_200_000_678, 1_798_196_400_000, 1_798_219_800_000), listOf("2026-12-25T12:00:00Z", "2026-12-25T12:00:00.678Z", "2026-12-25T12:00:00.000+01:00", "2026-12-25T12:00:00-05:30").map(::at))
+        assertFailsWith<DateTimeParseException> { at("2026-12-25 12:00:00") }
+        val z = ZoneId.of("Europe/Madrid")
+        val t = Instant.ofEpochMilli(1_798_200_000_678)
+        assertEquals("2026-12-25T13:00:00.678+01:00", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(t.atZone(z)))
+        assertEquals("2026-12-25T12:00:00.678Z", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(t.atZone(ZoneOffset.UTC)))
+        assertEquals("2026-12-25T12:00:00.678Z", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).withZone(ZoneOffset.UTC).format(t))
+        assertEquals("2026-12-25T13:00:00", java.time.LocalDateTime.ofInstant(t, z).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")))
+        assertEquals(3600, z.rules.getOffset(t).totalSeconds)
+        assertEquals("a9993e364706816aba3e25717850c26c9cd0d89d", MessageDigest.getInstance("SHA-1").digest("abc".encodeToByteArray()).toHexString())
+        assertEquals("00000000-0000-0001-ffff-ffffffffffff", UUID(1, -1).toString())
+        assertEquals("+/8=", Base64.getEncoder().encodeToString(byteArrayOf(-5, -1)))
     }
 }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SukraraCore
+import SukraraShare
 import SwiftUI
 
 /// Settings › Sharing: who sees your glucose, who asks to, whether it goes out, and the ways to begin and to end it.
@@ -11,11 +12,14 @@ struct SharingView: View {
     @State private var problem: Problem?
     @State private var work = PageWork()
     @State private var isStopping = false
+    @State private var isGoingOn = false
 
     enum Page: Hashable {
         case follower(Follower.ID)
         case name
         case source
+        case interval
+        case backup, bring, past
     }
 
     var body: some View {
@@ -26,6 +30,7 @@ struct SharingView: View {
                 case .locked: locked
                 case .stuck: stuck
                 case .broken: broken
+                case .older: older(facts)
                 case .nobody(let isYours): nobody(facts, isYours: isYours)
                 case .people: people(facts)
                 }
@@ -33,13 +38,7 @@ struct SharingView: View {
         }
         .navigationTitle("Sharing")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: Page.self) { page in
-            switch page {
-            case .follower(let id): FollowerView(id: id)
-            case .name: SharedNamePage()
-            case .source: SourceView()
-            }
-        }
+        .sharingPages()
         .sheet(item: $sheet) { InviteSheet(start: $0) }
         .problemAlert($problem)
         .ends(work)
@@ -71,6 +70,56 @@ struct SharingView: View {
                 .mainButton()
             } else {
                 NavigationLink(value: Page.source) { Text("Choose Source").fontWeight(.semibold) }.mainButton()
+            }
+            // a new iPhone, or a phone before this one
+            if facts.state == .never { bringLink.quietButton() }
+            if !facts.past.isEmpty { pastLink.quietButton() }
+        }
+    }
+
+    private var bringLink: some View {
+        NavigationLink(value: Page.bring) { Text(.sharing("Bring Followers from Your Last Phone")) }
+    }
+    private var pastLink: some View { NavigationLink(value: Page.past) { Text(.sharing("Past Followers")) } }
+
+    /// Back from a backup, whose list of followers may be an old one: somebody may have been removed since (#410).
+    private func older(_ facts: SharingFacts) -> some View {
+        ContentUnavailableView {
+            Label("Nobody Gets Your Glucose Now", systemImage: "person.2.slash")
+        } description: {
+            Text(
+                .sharing(
+                    "This iPhone was restored from a backup, so its list of followers may be old. Sukrara looks for the newest one, which needs the internet. If another phone shares as you, turn that off."
+                ))
+        } actions: {
+            // whoever was removed since could read again: never the first thing to tap
+            if facts.olderIsSought {
+                Label {
+                    Text(.sharing("Looking for the newest list…"))
+                } icon: {
+                    ProgressView()
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
+            Button {
+                isGoingOn = true
+            } label: {
+                Text(.sharing("Use the Old List"))
+            }
+            .quietButton()
+            .greyed(.unless(!facts.olderIsSought, .sharing("Looking for the newest list…")))
+            .confirmationDialog(
+                Text(.sharing("Share with the old list?")), isPresented: $isGoingOn, titleVisibility: .visible
+            ) {
+                Button {
+                    ask { await model.goOnWithOlderList() }
+                } label: {
+                    Text(.sharing("Use the Old List"))
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(verbatim: Words.olderList(facts.olderList))
             }
         }
     }
@@ -127,14 +176,55 @@ struct SharingView: View {
                 if !facts.followers.isEmpty { theSwitch(facts, now) }
                 followers(facts)
                 if !facts.invites.isEmpty { invites(facts, now) }
+                SharingNearbySection()
                 Section {
                     NavigationLink(value: Page.name) {
-                        LabeledContent("Your Name") { Text(verbatim: Words.name(facts.name ?? "")) }
+                        HStack(spacing: 14) {
+                            PersonPicture(
+                                name: Words.given(facts.name ?? ""), picture: facts.picture, look: .you, side: 40)
+                            Text(verbatim: Words.name(facts.name ?? ""))
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 } footer: {
                     Text("How your followers see you.")
                 }
+                if facts.state == .sharing, facts.backup.asksForCloud { offer }
+                Section {
+                    NavigationLink(value: Page.backup) {
+                        LabeledContent("Backup") { Text(verbatim: Words.backup(facts)) }
+                    }
+                    if !facts.past.isEmpty {
+                        NavigationLink(value: Page.past) {
+                            LabeledContent {
+                                Text(facts.past.count, format: .number)
+                            } label: {
+                                Text(.sharing("Past Followers"))
+                            }
+                        }
+                    }
+                }
                 if !facts.hasNobody { stopAll(facts) }
+            }
+        }
+    }
+
+    /// To whoever shared before the first invite asked it. Either answer ends it, and *Backup* changes that answer.
+    private var offer: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(.sharing("Bring Your Followers to a New iPhone")).font(.headline)
+                Text(
+                    .sharing(
+                        "Turned on, what a new iPhone needs for it is in your iCloud Keychain, which nobody but you can read, not even Apple."
+                    ))
+            }
+            .accessibilityElement(children: .combine)
+            Button("Turn On") { ask { await model.set(inCloud: true) } }
+            Button {
+                ask { await model.set(inCloud: false) }
+            } label: {
+                Text(.sharing("Not Now"))
             }
         }
     }
@@ -175,7 +265,7 @@ struct SharingView: View {
                 .accessibilityElement(children: .combine)
                 NavigationLink(value: Page.source) { Text("Source") }
             }
-        case .starting, .never, .unreadable, .sharing: EmptyView()
+        case .starting, .never, .unreadable, .older, .sharing: EmptyView()
         }
     }
 
@@ -184,7 +274,9 @@ struct SharingView: View {
         if !facts.left.isEmpty {
             Section {
                 ForEach(facts.left) { one in
-                    PersonRow(name: one.name, title: Words.left(one), line: Words.moment(one.at, now: now))
+                    PersonRow(
+                        name: one.name, picture: one.picture, title: Words.left(one),
+                        line: Words.moment(one.at, now: now))
                 }
             } footer: {
                 Text(verbatim: Words.whatLeftMeans(facts.left))
@@ -197,6 +289,7 @@ struct SharingView: View {
                     Text(verbatim: Words.whyLost(facts.lost))
                 }
                 .accessibilityElement(children: .combine)
+                bringLink
                 Button("Don't Remind Me") { Task { await model.forgetLost() } }
             }
         }
@@ -208,7 +301,9 @@ struct SharingView: View {
                 Button {
                     sheet = .request(request)
                 } label: {
-                    PersonRow(name: request.name, title: Words.asks(request), line: Words.used(request, now: now))
+                    PersonRow(
+                        name: request.name, picture: request.picture, title: Words.asks(request),
+                        line: Words.used(request, now: now))
                 }
                 .tint(.primary)
             }
@@ -224,6 +319,13 @@ struct SharingView: View {
                 if facts.lock == nil { Text(verbatim: Words.goesOut(facts, now: now)) }
             }
             .greyed(why(facts.lock))
+            NavigationLink(value: Page.interval) {
+                LabeledContent {
+                    Text(verbatim: Words.uploads(every: facts.every))
+                } label: {
+                    Text(.sharing("Upload Interval"))
+                }
+            }
         } footer: {
             if facts.lock == nil { Text(verbatim: Words.whileClosed(facts, model.source)) }
         }
@@ -233,7 +335,9 @@ struct SharingView: View {
         Section {
             ForEach(facts.followers) { follower in
                 NavigationLink(value: Page.follower(follower.id)) {
-                    PersonRow(name: follower.name, title: Words.name(follower.name), line: Words.may(follower))
+                    PersonRow(
+                        name: follower.name, picture: follower.picture, title: Words.name(follower.name),
+                        line: Words.may(follower))
                 }
                 .modifier(StopsSharing(follower: follower, count: facts.followers.count, swipes: facts.lock == nil))
             }
@@ -305,6 +409,21 @@ extension Greyed {
 }
 
 extension View {
+    /// The pages behind Settings › Sharing and Settings › Backup.
+    func sharingPages() -> some View {
+        navigationDestination(for: SharingView.Page.self) { page in
+            switch page {
+            case .follower(let id): FollowerView(id: id)
+            case .name: HowYouAppearView()
+            case .source: SourceView()
+            case .interval: UploadIntervalView()
+            case .backup: BackupView()
+            case .bring: BringFollowersView()
+            case .past: PastFollowersView()
+            }
+        }
+    }
+
     /// A list draws a disabled button's words as plain text: dimmed here, as a greyed row is.
     func greyedInList(_ why: Greyed?) -> some View { opacity(why == nil ? 1 : 0.45).greyed(why) }
 }
@@ -312,12 +431,13 @@ extension View {
 /// Somebody in a list: their picture, who or what, and a second line.
 struct PersonRow: View {
     let name: String
+    var picture: Avatar?
     let title: String
     let line: String
 
     var body: some View {
         HStack(spacing: 14) {
-            PersonPicture(name: Words.given(name), side: 40)
+            PersonPicture(name: Words.given(name), picture: picture, side: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title)
                 Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary)

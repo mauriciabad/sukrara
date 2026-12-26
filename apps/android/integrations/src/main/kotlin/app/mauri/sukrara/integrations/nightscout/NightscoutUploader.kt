@@ -274,6 +274,9 @@ class NightscoutUploader(
 
     fun kick() = loop.kick()
 
+    /** What waits goes up now, on a phone that has nobody to keep the loop ([UploadLoop.run]). */
+    suspend fun upload() = loop.run()
+
     // MARK: the cycle
 
     /** One cycle (internal for tests). */

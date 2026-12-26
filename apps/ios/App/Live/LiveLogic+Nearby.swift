@@ -18,3 +18,7 @@ final class NearbyPart: HubPart, NearbyAsks {
         door.hub = self
     }
 }
+
+extension LiveLogic {
+    var nearby: any NearbyFollowing { desk.nearby }
+}

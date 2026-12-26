@@ -36,6 +36,7 @@ struct FollowSomeonePage: View {
                         IconTile(mark: .symbol("link"), colour: .tileNavy)
                     }
                 }
+                FindNearbyRow(whose: whose)
                 PhotosPicker(selection: $picture, matching: .images) {
                     ChoiceLabel(title: "Choose a Picture of the Code") {
                         IconTile(mark: .symbol("photo"), colour: .tilePurple)
@@ -150,7 +151,7 @@ struct FollowPage: View {
         List {
             Section {
                 VStack(spacing: 8) {
-                    PersonPicture(name: invite.by, side: 96).padding(.bottom, 8)
+                    PersonPicture(name: invite.by, picture: invite.picture, side: 96).padding(.bottom, 8)
                     Text(title(question)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(line(question)).foregroundStyle(.secondary)
                 }

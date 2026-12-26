@@ -5,7 +5,8 @@ import SukraraAlerts
 
 /// What a change of the alerts' settings makes quieter of the two that keep a person safe, a very low and no readings: asked
 /// before it holds (the owner, 2026-12-25). Whatever changed it: what would ring at each minute of a day is compared before
-/// and after. Levels, repeats and the other alerts are no part of it.
+/// and after. So is a low that would wait longer, and one that the pump would ring for, alone or louder than Sukrara. Levels,
+/// repeats and the other alerts are no part of it.
 nonisolated struct Quieter: Equatable, Sendable {
     /// One alert that comes more quietly then.
     struct Loss: Hashable, Sendable {
@@ -24,6 +25,11 @@ nonisolated struct Quieter: Equatable, Sendable {
     /// The switch of all alerts.
     var allOff = false
     var losses: [Loss]
+    /// How a low that rang here comes with the pump in *Alert sources*: without Sukrara as `.silent`, and so do highs and fast
+    /// changes; beside Sukrara one that rang like an alarm as `.notification` (SPEC §2). nil = as before.
+    var lowsByPump: Reach?
+    /// A low alerts later than before: only after this many minutes in a row. nil = no later.
+    var lowWaits: Int?
 
     static let kinds: [AlertKind] = [.veryLow, .noData]
 
@@ -31,7 +37,29 @@ nonisolated struct Quieter: Equatable, Sendable {
     static func from(_ old: AlertSettings, to new: AlertSettings, alarmsAllowed: Bool) -> Quieter? {
         let losses = kinds.flatMap { losses($0, old, new, alarmsAllowed) }
         let allOff = old.on && !new.on
-        return losses.isEmpty && !allOff ? nil : Quieter(allOff: allOff, losses: losses)
+        let lowWaits = lowWaits(old, new)
+        let lowsByPump = lowsByPump(old, new, alarmsAllowed)
+        guard !losses.isEmpty || allOff || lowsByPump != nil || lowWaits != nil else { return nil }
+        return Quieter(allOff: allOff, losses: losses, lowsByPump: lowsByPump, lowWaits: lowWaits)
+    }
+
+    /// Only what the answer about the pump takes: what else changed with it is told by itself.
+    private static func lowsByPump(_ old: AlertSettings, _ new: AlertSettings, _ alarmsAllowed: Bool) -> Reach? {
+        let comes = [false, true].map { atNight in
+            { (preset: RingPreset) in
+                new.reach(.low, atNight: atNight, alarmsAllowed: alarmsAllowed, by: preset)
+            }
+        }
+        return comes.compactMap { $0(new.preset) < $0(old.preset) ? $0(new.preset) : nil }.min()
+    }
+
+    /// Only a low that comes at some time of the day, before and after, can come later.
+    private static func lowWaits(_ old: AlertSettings, _ new: AlertSettings) -> Int? {
+        let comes = { (rules: AlertSettings) in
+            rules.on && (rules[.low].on || rules.night.applies && rules.night[.low].on)
+        }
+        let minutes = new.persistence.lowMin
+        return minutes > old.persistence.lowMin && comes(old) && comes(new) ? minutes : nil
     }
 
     private static func losses(
@@ -83,6 +111,8 @@ nonisolated struct Quieter: Equatable, Sendable {
 /// What a person touches to change what rings: a question comes out of it.
 nonisolated enum AlertControl: Hashable, Sendable {
     case alerts, source, night, nightStart, nightEnd, sound
+    /// *Where should your alerts ring?*
+    case rings
     case alert(AlertKind, atNight: Bool)
     case alarm(AlertKind, atNight: Bool)
 }

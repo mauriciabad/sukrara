@@ -3,8 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-// Its places on the screens, each a function or list of `Places` written here: rows of Settings, what the search finds, cards of home, steps of
-// the first start, pages for `-page`. Example: `static func settings(_ model: AppModel) -> [SettingsRow] { [SettingsRow("look", …)] }`.
-
-/// What the card shows: on the screens.
-enum LookPlaces: Places {}
+/// What the card shows: on the screens. Its pages are inside Readings, Metrics and Sensor, where the search finds them.
+enum LookPlaces: Places {
+    static let finds: [SettingsPage: [LocalizedStringResource]] = [
+        .readings: [.look("Trend Arrow")],
+        .metrics: [
+            "Metrics Shown", .look("Metrics Order"), .look("Pump Status"), "Last Treatment",
+            .look("Time in Range Ring"),
+            .look("Reset Metrics…"),
+        ],
+        .sensor: [.look("Choose Sensor")],
+    ]
+}

@@ -22,7 +22,8 @@ struct FilesView: View {
                     Button("Import History", systemImage: "square.and.arrow.down") {
                         pick([.commaSeparatedText, .plainText])
                     }
-                    .greyedInList(why(model.importRefusal))
+                    .greyedInList(.imports(model.importRefusal))
+                    ImportPlaceRows()
                     NavigationLink {
                         ExportView(desk: desk)
                     } label: {
@@ -39,6 +40,9 @@ struct FilesView: View {
                 Section {
                     Button("Import Settings", systemImage: "square.and.arrow.down") { pick([.json, .plainText]) }
                     SettingsExportRow(desk: desk)
+                    Button(.history("Reset All Settings"), systemImage: "arrow.counterclockwise") {
+                        Task { await desk.openStandard() }
+                    }
                     if let before = desk.before {
                         Button("Put Back the Settings from Before", systemImage: "arrow.uturn.backward") {
                             asksBack = true
@@ -98,7 +102,7 @@ struct FilesView: View {
                 localized:
                     "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)), and what you changed since goes."
             ),
-            quieter.asked.map { Words.file($0) }.map { "\($0.title) \($0.text)" },
+            quieter.asked.map { Words.file($0).map { "\($0.title). \($0.text)" }.joined(separator: "\n") },
             names.isEmpty
                 ? nil : String(localized: "Quieter then: \(Set(names).sorted().formatted(.list(type: .and)))."),
             desk.old.map(model.reachesFollowers) == true ? followers.map { "\($0.title). \($0.text)" } : nil,
@@ -115,13 +119,6 @@ struct FilesView: View {
         Task { if case .failure(let why) = await work() { problem = Problem(doing: .settings, why: why) } }
     }
 
-    private func why(_ refusal: ImportRefusal?) -> Greyed? {
-        switch refusal {
-        case .theirs: .unless(false, "Their history comes from them")
-        case .noSource: .unless(false, "Choose where the glucose comes from first")
-        default: nil
-        }
-    }
 }
 
 /// One import: what it brought, and the way to take it out again.
@@ -255,9 +252,14 @@ struct ExportView: View {
             } header: {
                 if size.isAccessibilitySize { Text("Period") }
             } footer: {
-                Text(
-                    "A spreadsheet file (CSV) in LibreView's format, for your clinic, Tidepool or another Sukrara: a row every 5 minutes, with insulin, carbs and notes. It has no name in it, and whoever gets it can read it."
-                )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        "A spreadsheet file (CSV) in LibreView's format, for your clinic, Tidepool or another Sukrara: a row every 5 minutes, with insulin, carbs and notes. It has no name in it, and whoever gets it can read it."
+                    )
+                    if model.glucose.whose == .theirs {
+                        Text(.history("Only what this iPhone has received: it is their data, not yours."))
+                    }
+                }
             }
             Section("In the File") {
                 if let made {

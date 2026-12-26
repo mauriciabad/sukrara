@@ -59,6 +59,18 @@
 
         func secret(nsec: String) -> String? { (try? sdk.nsecDecode(nsec))?.hex }
 
+        func npub(key: String) -> String? { try? sdk.npubEncode(key) }
+
+        func ncryptsec(secret: String, password: String, logN: Int32, security: Int32) -> String? {
+            with(secret) {
+                try sdk.ncryptsecEncode($0, password: password, logN: UInt8(logN), security: Int(security))
+            }
+        }
+
+        func secret(ncryptsec: String, password: String) -> String? {
+            (try? sdk.ncryptsecDecode(ncryptsec, password: password))?.hex
+        }
+
         private func with<T>(_ secret: String, _ work: (SecretKeyHex) throws -> T) -> T? {
             guard let key = SecretKeyHex(secret) else { return nil }
             return try? work(key)

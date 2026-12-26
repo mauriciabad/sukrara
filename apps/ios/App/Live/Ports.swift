@@ -23,6 +23,8 @@ nonisolated enum SourceNews: Sendable {
     case scanned
     /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
     case readings([Reading])
+    /// The source keeps older days now than it did (`Desk.stored`): there is more to look back at.
+    case olderStored
     /// Run once all told before is on this iPhone's disk, and not at all if the disk refuses it: a source that asks for a
     /// reading only once (a sensor) counts it as told then. iOS may end the app at any moment before.
     case stored(@MainActor () -> Void)
@@ -31,11 +33,22 @@ nonisolated enum SourceNews: Sendable {
     /// Why nothing comes, `.live` once it does.
     case why(WhyFacts)
     case sensor(SensorInfo?)
+    /// The sensor that this iPhone reads itself, by its serial: at every start and at every change of it, before what it says. nil =
+    /// none any more.
+    case worn(WornSensor?)
+    /// What it said in its own words, after the readings made of it: LibreView gets these. `done` gives iOS's time back.
+    case said(SensorSaid, done: @Sendable () -> Void)
+    /// It sent again all that it keeps from that minute of its life on (`SensorSource.resend`), and all of it was said.
+    case resent(from: Int)
+    /// The glucose comes from LibreLinkUp: the app that uploads it to LibreView, at every answer. nil = none.
+    case libreApp(LibreApp?)
     /// Whose glucose it is, as the source says it (nil = yours).
     case name(String?)
     /// Entries that came with the glucose, and which of them can't be changed here.
     case treatments(LogFacts)
     case pump(PumpState)
+    /// Which pump is used, whose it is, and why it doesn't show.
+    case pumpUse(PumpFacts)
     /// Following: the alarms open on their pump now, from its newest event (SPEC §8).
     case pumpAlarms(PumpAlarmsNow)
     /// Following another Sukrara: how it stands, all that the Mac's follower code knows of the wearer (settings, alerts
@@ -47,6 +60,42 @@ nonisolated enum SourceNews: Sendable {
     case accounts(AccountFacts)
     /// The person deleted what was kept of this history: the hub's files of it go too.
     case forgotten(String)
+}
+
+/// A sensor of this iPhone's own. Its serial is for LibreView alone: never on a screen, nor in a log.
+nonisolated struct WornSensor: Equatable, Sendable {
+    var serial: String
+    var start: Date
+    var warmupEnd: Date
+    var end: Date
+    /// When it was scanned here last; nil = with a version that didn't keep it. What it told before somebody else may have sent.
+    var scanned: Date?
+}
+
+/// The app that uploads a person's glucose to LibreView while it comes from LibreLinkUp.
+nonisolated struct LibreApp: Equatable, Sendable {
+    /// Which one: LibreLinkUp's device type (`dtid`); nil = it doesn't say.
+    var type: Int?
+    /// Its newest reading there, and when LibreLinkUp last answered: whether its upload goes on.
+    var newest: Date?
+    var answered: Date?
+}
+
+/// Values as the sensor said them, each by the minute of its life that it was measured in.
+nonisolated struct SensorSaid: Equatable, Sendable {
+    struct Value: Equatable, Sendable {
+        var minute: Int
+        /// Its own number, over 400 too.
+        var mgdl: Int
+        var at: Date
+        /// mg/dL a minute.
+        var rate: Double?
+    }
+
+    /// The value of this minute; nil = none, or a *Low*, which has no number.
+    var live: Value?
+    /// Its 5-minute values, told before or not.
+    var fives: [Value] = []
 }
 
 /// One source of glucose, for as long as it is the chosen one. The hub never runs two at once.
@@ -76,6 +125,9 @@ protocol SensorSource: LiveSource {
     func signInToLibreView(email: String, password: String) async -> Answer
     /// Lets go of the sensor and forgets its keys.
     func forget() async
+    /// Has it send its 5-minute values again from that minute of its life on, once nothing else is asked of it (`SourceNews.resent`).
+    /// Nothing happens without a connection: it is asked for again.
+    func resend(from minute: Int)
 }
 
 /// What shows outside the app: the Live Activity, the widgets, the badge. Alerts ring through the Mac's `AlertNotifying`,
@@ -100,6 +152,8 @@ nonisolated struct OutsideFacts: Sendable {
     var sensorEnd = SensorEndSettings()
     /// The person's night, minutes after midnight.
     var night = (from: NightSettings().from, to: NightSettings().to)
+    /// The set's reminders and what is asked about the pump.
+    var pumpCare = PumpToTell.unchanged
     /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
     var ownSensor = false
 }

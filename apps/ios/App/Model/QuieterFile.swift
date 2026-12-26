@@ -9,6 +9,8 @@ import SukraraCore
 /// too, its level, how often it repeats, the automatic mutes and the sensor's reminders, now and once what is off or
 /// waits comes into force: nothing of that may be found out by an alert that didn't come.
 struct QuieterFile: Equatable {
+    /// What was compared are the followed person's rules, in part: those this iPhone goes by then.
+    var isByTheirs = false
     /// A very low, no readings, or every alert at once: said in words, above the rest.
     var asked: AlertsDraft.Asked?
     var ways: [QuieterWay] = []
@@ -17,8 +19,10 @@ struct QuieterFile: Equatable {
     /// What nobody would hear of when it comes to hold.
     struct Later: Equatable {
         enum When: Equatable {
-            /// What is off with these settings is turned on: all alerts, Night Alerts, one alert. On a follower's iPhone the
-            /// followed person turns on most of them, and nothing is touched here.
+            /// All alerts are off with these settings, and are turned on again.
+            case alertsOn
+            /// What is off with these settings is turned on: Night Alerts, one alert. On a follower's iPhone the followed person
+            /// turns on most of them, and nothing is touched here.
             case turnedOn
             /// *Settings From* is this iPhone: a follower alerts by the followed person's levels until then.
             case ownSettings
@@ -39,42 +43,24 @@ extension QuieterFile {
     ) {
         let (before, after) = (inForce(old.alerts), inForce(new.alerts))
         let asked = Quieter.from(before, to: after, alarmsAllowed: alarmsAllowed)
-            .map { AlertsDraft.Asked(of: $0, before: before, rules: after) }
+            .map { AlertsDraft.Asked(by: nil, what: $0, before: before, rules: after) }
         // all of them off: of the alerts there is no more to say now
         var said = asked?.what.allOff == true ? [] : QuieterWay.all(before, to: after)
         self.init(
-            asked: asked,
+            isByTheirs: after.source == .wearer, asked: asked,
             // the sensor's reminders come with the alerts off too
             ways: said.compactMap { $0.without(asked?.what) } + QuieterWay.all(old.sensorEnd, to: new.sensorEnd)
                 + QuieterWay.all(old.alerts.night, to: new.alerts.night))
-        var waiting: [(when: Later.When, old: AlertSettings, new: AlertSettings)] = [(.turnedOn, before, after)]
-        if after.source == .wearer { waiting.append((.ownSettings, old.alerts, new.alerts)) }
+        var waiting: [(when: Later.When, old: AlertSettings, new: AlertSettings)] = [
+            (after.on ? .turnedOn : .alertsOn, before, after)
+        ]
+        if isByTheirs { waiting.append((.ownSettings, old.alerts, new.alerts)) }
         for one in waiting {
             let ways = QuieterWay.later(one.old, to: one.new).filter { way in !said.contains { $0.covers(way) } }
             guard !ways.isEmpty else { continue }
             said += ways
             later.append(Later(when: one.when, ways: ways))
         }
-    }
-}
-
-extension AlertsDraft.Asked {
-    /// What a file, and no touch, makes quieter: worded as if that one alert had been touched, so that its name is
-    /// said.
-    init(of what: Quieter, before: AlertSettings, rules: AlertSettings) {
-        var by: AlertControl?
-        let isAtNight = what.losses.allSatisfy { $0.when == .night }
-        if what.allOff {
-            by = .alerts
-        } else if Set(what.losses.map(\.to)).count == 1, let first = what.losses.first {
-            switch (first.to, Set(what.losses.map(\.kind)).count) {
-            case (.silent, _): by = .sound
-            case (.off, 1): by = .alert(first.kind, atNight: isAtNight)
-            case (.notification, 1): by = .alarm(first.kind, atNight: isAtNight)
-            default: break
-            }
-        }
-        self.init(by: by, what: what, before: before, rules: rules)
     }
 }
 
@@ -98,6 +84,28 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         case fewerReminders
         /// They wait for the end of a longer night, whether or not it has alerts of its own.
         case remindersWait
+        /// Of a very low that nobody answers: one's own followers hear later or not at all, or this iPhone doesn't of the followed
+        /// person's.
+        case noAnswer(toFollowers: Bool)
+        /// Lows, or highs, near their level come later.
+        case waits(AlertSide)
+        /// More of a move back into range is taken for none.
+        case bounces
+        /// What *Mute* and *Repeat Less* do lasts longer: the one that was pressed before the file too, so the next low or high
+        /// may come without a word.
+        case pressed(Pressed)
+        case sensorEnded
+        /// *High That Won't Come Down*: whether the infusion set still works is asked no more.
+        case highCheck
+        /// Alarms of a followed person's pump.
+        case pumpAlarms(Set<PumpAlertKind>)
+    }
+
+    /// How long the buttons of an alert hold.
+    enum Pressed: Hashable, Sendable {
+        case mute, repeatLess
+        /// How far back in range, and for how long, glucose must be before both end by themselves.
+        case backBy, backFor
     }
 
     enum Part: Hashable, Sendable {
@@ -109,6 +117,12 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         case repeats(Int)
         /// nil = it is off.
         case mute(minutes: Double?)
+        /// Minutes without an answer; nil = nobody is told.
+        case told(after: Int?)
+        /// Minutes; 0 = none.
+        case wait(Int)
+        case margin(Int)
+        case isOn(Bool)
     }
 
     var what: What
@@ -117,6 +131,7 @@ nonisolated struct QuieterWay: Hashable, Sendable {
 
     /// Without what the words of `asked` say already; nil = nothing is left.
     func without(_ asked: Quieter?) -> QuieterWay? {
+        if what == .waits(.low), asked?.lowWaits != nil { return nil }
         guard case .alert(let kind, _) = what, !isInstead else { return self }
         let said = Set((asked?.losses ?? []).filter { $0.kind == kind }.map { Part.reach($0.to) })
         guard let i = then.firstIndex(where: said.contains) else { return self }
@@ -148,6 +163,56 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         let day = Day(old.night, new.night)
         let alerts = order.flatMap { ways($0, old, new, day) }
         return alerts + AutomaticMute.allCases.compactMap { way($0, old, new) }
+            + ways(old.escalation, to: new.escalation) + rest(old, to: new)
+    }
+
+    /// What no alert has of its own.
+    private static func rest(_ old: AlertSettings, to new: AlertSettings) -> [QuieterWay] {
+        var ways: [QuieterWay] = []
+        func wait(_ what: What, _ at: KeyPath<PersistenceSettings, Int>) {
+            let (before, after) = (old.persistence[keyPath: at], new.persistence[keyPath: at])
+            if after > before { ways.append(.init(what: what, now: [.wait(before)], then: [.wait(after)])) }
+        }
+        wait(.waits(.low), \.lowMin)
+        wait(.waits(.high), \.highMin)
+        if new.persistence.marginMgdl > old.persistence.marginMgdl {
+            ways.append(
+                .init(
+                    what: .bounces, now: [.margin(old.persistence.marginMgdl)],
+                    then: [.margin(new.persistence.marginMgdl)]))
+        }
+        func pressed(_ what: Pressed, _ at: KeyPath<NotificationActionSettings, Int>, _ part: (Int) -> Part) {
+            let (before, after) = (old.notificationActions[keyPath: at], new.notificationActions[keyPath: at])
+            if after > before { ways.append(.init(what: .pressed(what), now: [part(before)], then: [part(after)])) }
+        }
+        pressed(.mute, \.muteMin) { .wait($0) }
+        pressed(.repeatLess, \.relaxMin) { .wait($0) }
+        pressed(.backBy, \.backMgdl) { .margin($0) }
+        pressed(.backFor, \.backMin) { .wait($0) }
+        if old.sensorEnded, !new.sensorEnded {
+            ways.append(.init(what: .sensorEnded, now: [.isOn(true)], then: [.isOn(false)]))
+        }
+        if old.highCheck, !new.highCheck {
+            ways.append(.init(what: .highCheck, now: [.isOn(true)], then: [.isOn(false)]))
+        }
+        let gone = old.pump.subtracting(new.pump)
+        if !gone.isEmpty { ways.append(.init(what: .pumpAlarms(gone), now: [.isOn(true)], then: [.isOn(false)])) }
+        return ways
+    }
+
+    private static func ways(_ old: EscalationSettings, to new: EscalationSettings) -> [QuieterWay] {
+        var ways: [QuieterWay] = []
+        if old.on, !new.on || new.min > old.min {
+            ways.append(
+                QuieterWay(
+                    what: .noAnswer(toFollowers: true), now: [.told(after: old.min)],
+                    then: [.told(after: new.on ? new.min : nil)]))
+        }
+        if old.follow, !new.follow {
+            ways.append(
+                QuieterWay(what: .noAnswer(toFollowers: false), now: [.told(after: 0)], then: [.told(after: nil)]))
+        }
+        return ways
     }
 
     private static func way(_ mute: AutomaticMute, _ old: AlertSettings, _ new: AlertSettings) -> QuieterWay? {

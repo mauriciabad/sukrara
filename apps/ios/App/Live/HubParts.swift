@@ -6,6 +6,8 @@ import SukraraCore
 
 /// What a package adds to the hub (`LiveLogic`), in a file of its own: `LiveLogic+<Name>.swift`. It writes the functions it needs. The alerts were
 /// always first: whatever takes long goes into a `Task` of its own.
+/// A part holds its hub `unowned`: what goes on by itself (a `Task`, an answer to an upload) takes the hub weakly and keeps it until it has
+/// ended, else a hub that went meanwhile ends the whole app.
 protocol HubPart: AnyObject {
     /// Once, before the source tells anything: reads its own files (`hub.files.store`), and waits for nothing else.
     func begin() async
@@ -36,7 +38,7 @@ extension HubPart {
 /// All of them, for the hub.
 final class HubParts {
     let careLink: CareLinkPart
-    let pump: PumpPart
+    let pump: PumpHubPart
     let look: LookPart
     let widgets: WidgetsPart
     let siri: SiriPart
@@ -57,7 +59,7 @@ final class HubParts {
 
     init(_ hub: LiveLogic, _ doors: Doors) {
         careLink = CareLinkPart(hub, doors.careLink)
-        pump = PumpPart(hub, doors.pump)
+        pump = PumpHubPart(hub, doors.pump)
         look = LookPart(hub, doors.look)
         widgets = WidgetsPart(hub, doors.widgets)
         siri = SiriPart(hub, doors.siri)
