@@ -204,6 +204,21 @@ class LogicProcess(
     /** The ids of the entries the window has. */
     fun logged() = got.mapNotNull { it.m as? Treatments }.last().entries.map { it.getValue("id").jsonPrimitive.content }
 
+    /** The window has the entries [ids] and no others, now or within [s] s. */
+    fun awaitLogged(
+        ids: List<String>,
+        s: Long = 60,
+    ) {
+        val end = System.nanoTime() + s * 1_000_000_000
+        while (logged() != ids) {
+            check(System.nanoTime() < end) { "${logged()} are here, not $ids, after $s s; ${files()}; its log: ${log()}" }
+            Thread.sleep(50)
+        }
+    }
+
+    /** What stands in the history's folder. */
+    fun files() = File(dir, "histories/1").list()?.sorted()
+
     /** A time without a line, and between which two it was. */
     data class Silence(val ms: Long, val from: String, val to: String) {
         override fun toString() = "$ms ms between $from and $to"

@@ -70,7 +70,11 @@ class DesktopStorage(
         val file = database(name)
         file.parentFile.mkdirs()
         val noted = noted(name)
-        if (file.exists() && (noted.exists() || !whole(file))) damaged.opener()(file)
+        if (file.exists() && (noted.exists() || !whole(file) || strange(file))) {
+            val moved = damaged.opener()(file)
+            // opened as another version's, it would be put aside with nothing of it coming back
+            check(moved || !strange(file)) { "$name can't be set aside" }
+        }
         noted.delete()
         val own = if (type == PumpDatabase::class) PumpDatabase.VERSION else SukraraDatabase.VERSION
         versionOf(file)?.takeIf { it != own }?.let { other ->
@@ -115,6 +119,9 @@ class DesktopStorage(
         return sqlite.open(file.path).use { c -> c.prepare("PRAGMA user_version").use { if (it.step()) it.getLong(0).toInt() else 0 } }.takeIf { it != 0 }
     }
 
+    /** Its version is a number that no Sukrara has: those four bytes are damaged, which SQLite's own look doesn't see. */
+    private fun strange(file: File) = versionOf(file)?.let { it !in VERSIONS } == true
+
     private fun read(file: File) {
         val buffer = ByteArray(1 shl 20)
         runCatching {
@@ -135,8 +142,9 @@ class DesktopStorage(
         tables: List<String>,
         without: () -> Set<String>?,
     ): Int {
-        val old = runCatching { sqlite.open(damaged.path) }.getOrNull() ?: return 0
-        return old.use { tables.sumOf { table -> copy(it, into, table, without) } }
+        // the person's data was deleted meanwhile; opened, it would be there again, and empty
+        if (!damaged.exists()) return 0
+        return sqlite.open(damaged.path).use { old -> tables.sumOf { table -> copy(old, into, table, without) } }
     }
 
     /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on a page's rows later. */
@@ -212,7 +220,8 @@ class DesktopStorage(
             else -> bindText(i, v.toString())
         }
 
-    private fun <T> readable(block: () -> T): T? = try { block() } catch (_: SQLiteException) { null }
+    /** null = damaged there. A file that can't be opened just now says nothing of its rows: the whole of it is tried again ([DamagedDatabase]). */
+    private fun <T> readable(block: () -> T): T? = try { block() } catch (e: SQLiteException) { if (e.passing) throw e else null }
 
     /** Windows' performance counter goes on through sleep. */
     override fun elapsedMs() = System.nanoTime() / 1_000_000
@@ -220,6 +229,9 @@ class DesktopStorage(
     companion object {
         const val FIRST = "1"
         private const val ROWID = "salvage_rowid"
+
+        /** The versions a database of Sukrara's may be of, later ones too. */
+        private val VERSIONS = 1..999
         private const val BATCH = 200
 
         /** Two seconds for a program that has a database open. */
@@ -231,7 +243,12 @@ class DesktopStorage(
 }
 
 /** SQLITE_CORRUPT or SQLITE_NOTADB, by the bundled SQLite's message. */
-private val SQLiteException.damage get() = message.orEmpty().let { m -> m.startsWith("Error code: 11,") || m.startsWith("Error code: 26,") }
+private val SQLiteException.damage get() = code in setOf(11, 26)
+
+/** SQLITE_BUSY, SQLITE_LOCKED or SQLITE_CANTOPEN: somebody has the file for a moment, as a virus scanner does. */
+private val SQLiteException.passing get() = code in setOf(5, 6, 14)
+
+private val SQLiteException.code get() = Regex("Error code: (\\d+),").matchAt(message.orEmpty(), 0)?.groupValues?.get(1)?.toInt()
 
 /** [driver], telling [damaged] when any statement runs into a damaged page. */
 internal class Noticing(private val driver: SQLiteDriver, private val damaged: () -> Unit) : SQLiteDriver {
