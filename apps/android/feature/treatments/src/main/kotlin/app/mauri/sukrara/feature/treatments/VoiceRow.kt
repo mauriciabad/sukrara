@@ -153,7 +153,14 @@ private fun VoiceButton(
             border = if (highContrast()) BorderStroke(1.dp, colors.outline) else null,
         ) {
             // inside the button, where no scrolling cuts it
-            val inside = Modifier.fillMaxSize().drawBehind { if (loud > 0f) drawCircle(ink, this.size.minDimension / 2 * loud, alpha = 0.24f) }
+            val inside =
+                Modifier.fillMaxSize().drawBehind {
+                    if (loud >
+                        0f
+                    ) {
+                        drawCircle(ink, this.size.minDimension / 2 * loud, alpha = 0.24f)
+                    }
+                }
             Box(inside, contentAlignment = Alignment.Center) {
                 if (waiting) {
                     CircularProgressIndicator(Modifier.size(24.dp), color = ink, strokeWidth = 2.dp)
@@ -334,7 +341,12 @@ internal fun Modifier.justFilled(
 }
 
 /** The last sentence left a warning about this kind's amount. */
-internal fun VoiceInput?.doubts(kind: TreatmentKind): Boolean = this?.result?.odd.orEmpty().any { it.kind == kind }
+internal fun VoiceInput?.doubts(kind: TreatmentKind): Boolean =
+    this
+        ?.result
+        ?.odd
+        .orEmpty()
+        .any { it.kind == kind }
 
 /** An amount to look at has it at its field too, not only in the box, which may be scrolled away. */
 @Composable
@@ -592,7 +604,11 @@ internal fun voiceGo(voice: VoiceInput): Pair<String, Greyed?> {
         greyedUnless(offer != null, stringResource(R.string.voice_looking))
             ?: greyedUnless(!here || offer?.phone != OnPhone.Coming, stringResource(R.string.voice_here_coming))
             ?: greyedUnless(!here || offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not))
-            ?: cannot(voice, voice.hears, offer?.service?.name?.takeIf { !here } ?: stringResource(R.string.voice_this_phone)).takeIf { !askElsewhere }
+            ?: cannot(
+                voice,
+                voice.hears,
+                offer?.service?.name?.takeIf { !here } ?: stringResource(R.string.voice_this_phone),
+            ).takeIf { !askElsewhere }
             ?: greyedUnless(!voice.waits || words != R.string.voice_listen, stringResource(R.string.voice_alert_ahead))
     return stringResource(words) to greyed
 }

@@ -862,7 +862,7 @@ class VoiceInputTest {
             v.alertAhead(true)
             assertEquals(1, ears.gaveWay)
             assertFalse(v.listening)
-            assertEquals(VoiceResult("me he puesto 1", fail = VoiceFail.Alert, language = VoiceLanguage.Spanish), v.result)
+            assertEquals(VoiceResult("me he puesto 1", fail = VoiceFail.Alert, language = VoiceLanguage.Spanish, kept = true), v.result)
             // over the lock screen the time begins anew: to read that nothing was filled in
             assertEquals(listOf(true to false, false to true), host.listening)
             assertTrue(v.unsaid)

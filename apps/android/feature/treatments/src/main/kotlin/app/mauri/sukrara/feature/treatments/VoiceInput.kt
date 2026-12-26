@@ -82,7 +82,12 @@ data class VoiceResult(
     val put: Set<TreatmentKind> get() = filledIn + said?.removes.orEmpty()
 
     /** The kinds it gave an amount. */
-    val filledIn: Set<TreatmentKind> get() = said?.treatments.orEmpty().map { it.kind }.toSet()
+    val filledIn: Set<TreatmentKind> get() =
+        said
+            ?.treatments
+            .orEmpty()
+            .map { it.kind }
+            .toSet()
 
     /** Nothing was filled in, and there is a reason to read. */
     val failed: Boolean get() = fail != null || (said != null && !changed)
@@ -415,7 +420,10 @@ class VoiceInput(
     private fun failed(
         why: VoiceFail,
         heard: String = "",
-    ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd(), kept = holds()).also { filledIn = form().amounts() }
+    ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd(), kept = holds()).also {
+        filledIn =
+            form().amounts()
+    }
 
     private fun holds() = form().entries?.isNotEmpty() == true
 

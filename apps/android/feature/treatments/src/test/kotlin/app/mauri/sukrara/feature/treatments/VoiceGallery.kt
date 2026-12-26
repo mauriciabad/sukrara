@@ -159,7 +159,11 @@ class VoiceGallery {
                 ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
                 alertAhead(true)
             },
-            Shot("4-google-cannot", VoiceOffer(OnPhone.No, TestEars.GOOGLE), choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google")) { ears ->
+            Shot(
+                "4-google-cannot",
+                VoiceOffer(OnPhone.No, TestEars.GOOGLE),
+                choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google"),
+            ) { ears ->
                 tap()
                 ears.hear(Heard.Failed(VoiceFail.NotAllowed))
             },

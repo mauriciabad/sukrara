@@ -684,11 +684,20 @@ fun TreatmentDialogContent(
                     // words only, in the sheet too (#315)
                     if (speaks != null && options) {
                         val (words, why) = voiceGo(speaks)
-                        DialogActions(why, lock, null, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words, ring = false)
+                        DialogActions(
+                            why,
+                            lock,
+                            null,
+                            speaks::cancel,
+                            speaks::go,
+                            cancelWord = stringResource(R.string.voice_back),
+                            saveWord = words,
+                            ring = false,
+                        )
                     } else {
                         // the countdown stands still while it listens: a ring that doesn't move looks broken
                         val runs = speaks?.listening != true
-                        DialogActions(greyed, lock, onOpenApp, onCancel, save, ring = runs, saves = Modifier.pressed(voice))
+                        DialogActions(greyed, lock, onOpenApp, onCancel, save, Modifier.pressed(voice), ring = runs)
                     }
                 }
             },
@@ -916,12 +925,16 @@ private fun AmountFields(
             )
         }
     }
-    val names = listOf(rapid, long, carbs)
+    val names = mapOf(TreatmentKind.RapidInsulin to rapid, TreatmentKind.LongInsulin to long, TreatmentKind.Carbs to carbs)
     val style = MaterialTheme.typography.bodySmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val marks = if (voice?.result?.odd.isNullOrEmpty()) 0.dp else 20.dp
-    val longest = with(density) { names.maxOf { measurer.measure(it, style, maxLines = 1).size.width } + (LABEL_ROOM + marks).roundToPx() }
+    val longest =
+        with(density) {
+            names.maxOf { (kind, name) ->
+                measurer.measure(name, style, maxLines = 1).size.width + (LABEL_ROOM + if (voice.doubts(kind)) MARK else 0.dp).roundToPx()
+            }
+        }
     // one layout for both, so the fields exist as soon as the dialog does: the cursor waits in one of them
     Layout({ fields(Modifier) }, Modifier.padding(top = GAP).fillMaxWidth()) { all, c ->
         val gap = 8.dp.roundToPx()
@@ -981,12 +994,12 @@ private fun DialogActions(
     onOpenApp: (() -> Unit)?,
     onCancel: () -> Unit,
     save: () -> Unit,
+    /** Around *Save*, greyed or not. */
+    modifier: Modifier = Modifier,
     cancelWord: String = stringResource(R.string.treatment_cancel),
     saveWord: String = stringResource(R.string.treatment_save),
     /** The countdown shows on *Cancel*; it stands still behind the microphone's options. */
     ring: Boolean = true,
-    /** Around *Save*, greyed or not. */
-    saves: Modifier = Modifier,
 ) {
     Box {
         DialogActionRow(
@@ -1003,7 +1016,7 @@ private fun DialogActions(
         ) {
             CountdownCancel(lock.takeIf { ring }, cancelWord, onCancel)
             Spacer(Modifier.width(8.dp))
-            Greyable(greyed, saves) { usable ->
+            Greyable(greyed, modifier) { usable ->
                 Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
                     Text(saveWord)
                 }
@@ -1411,6 +1424,9 @@ private val LABEL_ROOM = 42.dp
 
 /** The note's byte count shows from this many bytes before the limit. */
 private const val NOTE_COUNT_FROM = 20
+
+/** What the warning beside a label takes. */
+private val MARK = 20.dp
 
 /** The longest that an amount takes into sight, the time folding away before it (ms). */
 private const val SHOW_MS = 1_000L
