@@ -196,17 +196,13 @@ static __attribute__((noinline)) void land(int end, int moved) {
 }
 
 static __attribute__((noinline)) void flags(void) {
-  int s = BIG ? 13 : 9, up = BIG ? 14 : 9, last = -99;
+  int s = BIG ? 13 : 9, up = BIG ? 14 : 9, last = W + 99;
+  // the newest first, each at its time. An older one beside it makes room to the left: at the right nothing has happened yet
   for (int i = 0; i < f->marks; i++) {
     int v = face_past(f, f->mark[i].ago), kind = f->mark[i].kind;
     if (!v || f->mark[i].ago >= FACE_HOURS * 60 - 10) continue;
     int x = l.now - f->mark[i].ago * l.now / (FACE_HOURS * 60), y = height(v);
-    // two at one time stand side by side
-    if (x > last - s - 3 && x <= last) {
-      x = last - s - 3;
-    } else if (x > last && x < last + s + 3) {
-      x = last + s + 3;
-    }
+    if (x > last - s - 3) x = last - s - 3;
     if (x < s / 2 || (ROUND && x < CX - chord(y - up) + s)) continue;
     line(x, y, x, y - up, 2, rim);
     mark_edge(kind, x, y - up, s, f->rings && COLOUR ? GColorWhite : sky);
