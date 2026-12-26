@@ -21,9 +21,10 @@
   "odd": {"en": "Check the amount", "es": "Comprueba la cantidad"}
  },
  "odd": {
-  "far": {"en": "{amount} of {kind}? Not your usual amount", "es": "¿{amount} de {kind}? No es tu cantidad habitual"},
+  "far": {"en": "{amount} of {kind}? You don't usually log that amount", "es": "¿{amount} de {kind}? No sueles registrar esa cantidad"},
   "other_insulin": {"en": "{amount} of {kind}? That's what you usually take of {other}", "es": "¿{amount} de {kind}? Es lo que sueles ponerte de {other}"},
   "kind": {"en": "Is it {kind}? Only the amount was said", "es": "¿Es {kind}? Solo se ha dicho la cantidad"},
+  "amount": {"en": "Still {amount}? Only what it is was said", "es": "¿Siguen siendo {amount}? Solo se ha dicho de qué es"},
   "half": {"en": "Is it {amount}? It was heard as a time", "es": "¿Son {amount}? Se ha oído como una hora"},
   "few": {"en": "Only {amount}? If you meant portions of 10 g, change it", "es": "¿Solo {amount}? Si eran raciones de 10 g, cámbialo"}
  }

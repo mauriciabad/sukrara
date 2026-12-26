@@ -22,7 +22,8 @@ public struct SaidTreatment: Equatable, Sendable {
     public var kind: Treatment.Kind
     /// Units to 0.1 or whole grams, within the treatment form's limits.
     public var amount: Double
-    /// When it happened, as the form holds it: `.ago` or `.at`; nil = not said, so now.
+    /// When it happened, as the form holds it. `.now`: that was said (*ahora*, *acabo de*), whatever time the form has; nil: nothing
+    /// was, so the form's time, or now.
     public var time: TreatmentForm.When.Pick?
     /// To be looked at, and why.
     public var odd: OddAmount?
@@ -40,11 +41,14 @@ public enum OddAmount: String, CaseIterable, Sendable {
     /// Not what this person usually logs, or what they take of the other insulin.
     case far
     case otherInsulin = "other_insulin"
-    /// *9 unidades*, and nothing is known yet of what they usually take: the kind may be a word that wasn't heard.
+    /// *9 unidades*, beside carbs or while it isn't known what they usually take of both insulins: the kind may be a word that wasn't
+    /// heard. Or *it was 3*, which may have been a time.
     case kind
+    /// *No, de lenta*: the amount is the one that was there.
+    case amount
     /// *4:30*, which is how recognisers write *cuatro y media*.
     case half
-    /// *4 hidratos*: grams, or raciones?
+    /// *4 hidratos*, or *no, 4*: grams, or raciones?
     case few
 }
 
@@ -66,10 +70,13 @@ public enum Why: String, CaseIterable, Sendable {
 /// The amounts this person logged in the last 30 days, in any order; empty = not known.
 public struct UsualAmounts: Equatable, Sendable {
     public var rapid: [Double], long: [Double], carbs: [Double]
+    /// false: on a pump, so an amount without its kind can't be the long-acting's.
+    public var takesLong: Bool
 
-    public init(rapid: [Double] = [], long: [Double] = [], carbs: [Double] = []) {
+    public init(rapid: [Double] = [], long: [Double] = [], carbs: [Double] = [], takesLong: Bool = true) {
         self.rapid = rapid
         self.long = long
         self.carbs = carbs
+        self.takesLong = takesLong
     }
 }

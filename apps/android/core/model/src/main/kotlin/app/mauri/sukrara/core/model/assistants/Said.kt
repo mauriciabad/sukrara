@@ -25,7 +25,10 @@ data class SaidTreatment(
     val kind: TreatmentKind,
     /** Units to 0.1 or whole grams, within the treatment form's limits. */
     val amount: Double,
-    /** When it happened; null = not said, so now. */
+    /**
+     * When it happened. [SaidTime.Now]: that was said (*ahora*, *acabo de*), whatever time the form has. Null: nothing was, so the form's
+     * time, or now.
+     */
     val time: SaidTime? = null,
     /** To be looked at, and why. */
     val odd: OddAmount? = null,
@@ -33,6 +36,9 @@ data class SaidTreatment(
 
 /** A time as the treatment form holds it. */
 sealed interface SaidTime {
+    data object Now : SaidTime
+
+    /** [minutes] before saving, 1 or more. */
     data class Ago(
         val minutes: Int,
     ) : SaidTime
@@ -50,13 +56,19 @@ enum class OddAmount(val id: String) {
     Far("far"),
     OtherInsulin("other_insulin"),
 
-    /** *9 unidades*, and nothing is known yet of what they usually take: the kind may be a word that wasn't heard. */
+    /**
+     * *9 unidades*, beside carbs or while it isn't known what they usually take of both insulins: the kind may be a word that wasn't
+     * heard. Or *it was 3*, which may have been a time.
+     */
     Kind("kind"),
+
+    /** *No, de lenta*: the amount is the one that was there. */
+    Amount("amount"),
 
     /** *4:30*, which is how recognisers write *cuatro y media*. */
     Half("half"),
 
-    /** *4 hidratos*: grams, or raciones? */
+    /** *4 hidratos*, or *no, 4*: grams, or raciones? */
     Few("few"),
 }
 
@@ -88,4 +100,6 @@ data class UsualAmounts(
     val rapid: List<Double> = emptyList(),
     val long: List<Double> = emptyList(),
     val carbs: List<Double> = emptyList(),
+    /** False: on a pump, so an amount without its kind can't be the long-acting's. */
+    val takesLong: Boolean = true,
 )

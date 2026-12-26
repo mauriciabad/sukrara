@@ -39,13 +39,14 @@ public enum TreatmentSentence {
 
         let (readings, stuck) = grammar.read(words.map(\.word))
         let reader = SentenceReader(now: now, zone: zone, usual: usual, before: before)
-        let all = readings.map { reader.said(Command($0)) }
-        // one that can't be what was meant leaves the other: *la lenta treinta y dos unidades* isn't 30 and two units
-        let good = all.filter { $0.unclear == nil || $0.unclear?.why == .odd }
-        if let said = good.first, good.allSatisfy({ $0 == said }) { return said }
-        if good.isEmpty, let why = Why.allCases.first(where: { why in all.contains { $0.unclear?.why == why } }) {
+        // *la lenta treinta y dos unidades* isn't 30 and two units. Any other second way to read it may be what was meant, so it
+        // asks: *lantus twenty five minutes ago* has no amount
+        let commands = readings.map(Command.init), whole = commands.filter(\.isWhole)
+        let all = (whole.isEmpty ? commands : whole).map(reader.said)
+        if let why = Why.allCases.first(where: { why in why != .odd && all.contains { $0.unclear?.why == why } }) {
             return Said(unclear: Unclear(why: why))
         }
+        if let said = all.first, all.allSatisfy({ $0 == said }) { return said }
         let from = all.isEmpty && stuck < words.count ? words[stuck].piece : 0
         return Said(unclear: Unclear(why: .unknown, words: pieces[from...].joined(separator: " ")))
     }
@@ -57,15 +58,28 @@ private struct Command {
 
     /// `what`: a kind; `units` or `bare` when only the amount was said.
     var doses: [(what: String, amount: Double?, odd: OddAmount?)] = []
-    /// None, one for all, or one for each dose. `hour`: of a clock time; nil = minutes ago. `within`: *de la tarde*.
+    /// None, one for all, or one for each dose. `hour`: of a clock time (-1: it has none); nil = minutes ago. `within`: *de la tarde*.
     var times: [(minutes: Double, hour: Double?, within: Hours?)] = []
-    /// *He cenado*: said without a time, it is only true at that time of the day.
+    /// *He cenado*: it was at that time of the day.
     var meals: [Hours] = []
+    /// *Acabo de*: now, unless a time is said.
+    var isNow = false
     var corrects = false
+    /// *Cambia la lenta a 6* is about the long-acting, *no, 6 de lenta* about whatever was heard.
+    var changes = false
     /// A kind, `insulin`, `it` or `all`.
     var removes: String?
     /// *He comido 45 gramos y me he puesto 5 de rápida*: one time isn't for both.
     var hasTwoVerbs = false
+
+    /// Each amount has a kind of its own, else a number was cut in two; *9 unidades* are rapid when nothing but carbs is beside them.
+    /// And one time isn't for two verbs.
+    var isWhole: Bool {
+        let kinds = Set(doses.map(\.what))
+        return kinds.count == doses.count && !(hasTwoVerbs && times.count == 1 && times[0].minutes > 0)
+            && (doses.count < 2
+                || !kinds.contains("bare") && (!kinds.contains("units") || kinds == ["units", "carbs"]))
+    }
 
     init(_ notes: [String]) {
         var sum: Double?, what = "", odd: OddAmount?, hour: Double?, within: Hours?
@@ -79,16 +93,19 @@ private struct Command {
                 hour = sum
                 sum = (sum ?? 0) * times
             } else if note == "dose" {
-                doses.append((what, sum, odd))
+                // *it was 3* may have been *it was at 3*
+                doses.append((what, sum, odd == .kind && what != "bare" ? nil : odd))
                 meals += [within].compactMap { $0 }
                 (sum, what, odd, within) = (nil, "", nil, nil)
             } else if note == "ago" || note == "clock" {
-                times.append((sum ?? 0, note == "ago" ? nil : hour, within))
+                times.append((sum ?? 0, note == "ago" ? nil : hour ?? -1, within))
                 (sum, within) = (nil, nil)
             } else if note == "remove" {
                 (removes, what) = (what, "")
-            } else if note == "fix" {
-                corrects = true
+            } else if note == "fix" || note == "change" {
+                (corrects, changes) = (true, note == "change")
+            } else if note == "now" {
+                isNow = true
             } else if note == "verb" {
                 hasTwoVerbs = hasTwoVerbs || !doses.isEmpty
             } else if let mark = OddAmount(rawValue: note) {
@@ -121,20 +138,27 @@ private struct SentenceReader {
         if command.corrects && form.isEmpty { return not(.correction) }
 
         let count = command.doses.count, insulin = form.filter { $0.kind != .carbs }
+        // *no, de lenta* corrects what was heard; anywhere else a kind alone lacks its amount
+        let isKindOnly = command.corrects && count == 1 && command.doses[0].amount == nil
+        if !isKindOnly && command.isWhole && command.doses.contains(where: { $0.amount == nil }) {
+            return not(.noAmount)
+        }
         for dose in command.doses {
-            // *no, 9 unidades* is of the insulin that is there; *9 unidades*, and nothing else, is rapid
+            // *no, 9 unidades* is of the insulin that is there
             let there = dose.what == "bare" ? form : insulin
             let old = command.corrects && there.count == 1 ? there[0] : nil
             let named = Treatment.Kind(rawValue: dose.what)
-            let isAlone = dose.what == "units" && !command.corrects && count == 1
-            guard let kind = named ?? old?.kind ?? (isAlone ? .rapid : nil) else {
+            let isRapid = dose.what == "units" && !command.corrects && command.isWhole
+            guard let kind = named ?? old?.kind ?? (isRapid ? .rapid : nil) else {
                 return not(command.corrects ? .correction : .kind)
             }
             guard let amount = dose.amount ?? old?.amount, amount > 0 else {
                 return not(command.corrects ? .correction : .noAmount)
             }
-            guard var said = treatment(kind, amount, dose.odd) else { return not(.limit) }
+            let odd = isKindOnly ? .amount : kind == .carbs && dose.what == "bare" ? dose.odd ?? .few : dose.odd
+            guard var said = treatment(kind, amount, odd) else { return not(.limit) }
             if named == nil, kind != .carbs, !isSure(&said, form, command.corrects) { return not(.kind) }
+            if isRapid && count > 1 && said.odd == nil { said.odd = .kind }
 
             let isThere = form.contains { $0.kind == kind }
             if out.treatments.contains(where: { $0.kind == kind }) || isThere && !command.corrects {
@@ -142,8 +166,9 @@ private struct SentenceReader {
             }
             if command.corrects && !isThere {
                 // the kind was heard wrong: it is the amount of the other one. Else all that is there is said again
-                if count == 1, kind != .carbs, let old, old.amount == said.amount {
+                if count == 1, kind != .carbs, !command.changes, let old, old.amount == said.amount {
                     out.removes.insert(old.kind)
+                    said.time = old.time
                 } else if !form.allSatisfy({ f in command.doses.contains { $0.what == f.kind.rawValue } }) {
                     return not(.correction)
                 }
@@ -158,18 +183,20 @@ private struct SentenceReader {
         }
         if !same.isEmpty { return not(command.corrects ? .correction : .sameAmount) }
 
-        let times = command.times.map(pick), isEach = times.count == count
-        guard !times.contains(nil), isEach || times.isEmpty || times.count == 1 && !command.hasTwoVerbs,
-            !times.isEmpty || command.meals.allSatisfy({ isWithin($0, minuteNow) })
+        let meals = command.meals, isEach = command.times.count == count
+        var times = command.times.map { pick($0, meals) }
+        guard !times.contains(nil),
+            isEach || times.isEmpty || times == [.now] || times.count == 1 && !command.hasTwoVerbs,
+            !times.isEmpty || meals.allSatisfy({ isWithin($0, minuteNow) })
         else { return not(.time) }
+        if times.isEmpty && command.isNow { times = [.now] }
         if command.corrects && count == 0 {
             // *no, hace una hora* over two that each have their own time: which?
-            guard form.allSatisfy({ $0.time == form[0].time }) else { return not(.correction) }
+            guard form.allSatisfy({ ($0.time ?? .now) == (form[0].time ?? .now) }) else { return not(.correction) }
             out.treatments = form.map { SaidTreatment(kind: $0.kind, amount: $0.amount) }
         }
         for i in out.treatments.indices where !times.isEmpty {
-            let time = times[isEach ? i : 0]
-            out.treatments[i].time = time == .ago(0) ? nil : time
+            out.treatments[i].time = times[times.count > 1 ? i : 0]
         }
         if out.treatments.contains(where: { $0.odd != nil }) { out.unclear = Unclear(why: .odd) }
         return out
@@ -182,7 +209,7 @@ private struct SentenceReader {
         let amount = kind == .carbs ? (value + 0.5).rounded(.down) : (value * 10 + 0.5).rounded(.down) / 10
         guard value <= (kind == .carbs ? SentenceRules.carbs : SentenceRules.insulin) else { return nil }
         let isEnough = odd == .few && amount >= SentenceRules.oddFew
-        return SaidTreatment(kind: kind, amount: amount, odd: (isEnough ? nil : odd) ?? self.odd(kind, amount))
+        return SaidTreatment(kind: kind, amount: amount, odd: self.odd(kind, amount) ?? (isEnough ? nil : odd))
     }
 
     private func known(_ kind: Treatment.Kind) -> [Double] {
@@ -192,17 +219,21 @@ private struct SentenceReader {
     /// Unlike what they usually take, or a lot while that isn't known.
     private func odd(_ kind: Treatment.Kind, _ amount: Double) -> OddAmount? {
         typealias R = SentenceRules
-        let more = kind == .carbs ? R.oddUsualCarbsMore : R.oddUsualRapidMore
         let most = kind == .rapid ? R.oddRapid : kind == .long ? R.oddLong : R.oddCarbs
         let isTheirs = known(kind).contains {
-            kind == .long ? isNear($0, amount) : amount <= max($0 * R.oddUsualTimes, $0 + more)
+            let more =
+                kind == .carbs ? R.oddUsualCarbsMore : $0 < R.oddUsualSmall ? R.oddUsualSmallMore : R.oddUsualMore
+            return kind == .long ? isNear($0, amount, more) : amount <= max($0 * R.oddUsualTimes, $0 + more)
         }
         if isTheirs { return nil }
         if isOthers(kind, amount) { return .otherInsulin }
         return isKnown(kind) || amount > most ? .far : nil
     }
 
-    private func isKnown(_ kind: Treatment.Kind) -> Bool { Double(known(kind).count) >= SentenceRules.oddUsualNeeds }
+    /// The long-acting is about the same every day, so one is enough.
+    private func isKnown(_ kind: Treatment.Kind) -> Bool {
+        Double(known(kind).count) >= (kind == .long ? SentenceRules.oddUsualNeedsLong : SentenceRules.oddUsualNeeds)
+    }
 
     /// About what they take of the other insulin.
     private func isOthers(_ kind: Treatment.Kind, _ amount: Double) -> Bool {
@@ -211,18 +242,20 @@ private struct SentenceReader {
     }
 
     /// About this dose of the long-acting.
-    private func isNear(_ long: Double, _ amount: Double) -> Bool {
-        abs(long - amount) <= max(SentenceRules.oddUsualLongMore, long * SentenceRules.oddUsualLongShare)
+    private func isNear(_ long: Double, _ amount: Double, _ more: Double = SentenceRules.oddUsualMore) -> Bool {
+        abs(long - amount) <= max(more, long * SentenceRules.oddUsualLongShare)
     }
 
     /// An amount without its kind may be what was heard of *9 unidades de Toujeo*, so it has to fit. While nobody knows what
-    /// this person takes, it is to be looked at.
+    /// this person takes of both, it is to be looked at.
     private func isSure(_ t: inout SaidTreatment, _ form: [SaidTreatment], _ corrects: Bool) -> Bool {
-        let isKnown = isKnown(t.kind)
-        if isOthers(t.kind, t.amount) || t.odd == .far { return false }
-        if !corrects && !isKnown && t.amount > SentenceRules.oddUnitsOnly { return false }
-        if !corrects && form.contains(where: { $0.kind == .long && isNear($0.amount, t.amount) }) { return false }
-        if !isKnown && t.odd == nil { t.odd = .kind }
+        let isKnown = isKnown(t.kind), kind = corrects ? t.kind : .long
+        let isNearForm = form.contains { $0.kind == kind && isNear($0.amount, t.amount) }
+        // a correction is near what it corrects, anything else isn't near the long-acting that is there
+        if isOthers(t.kind, t.amount) || t.odd == .far && (isKnown || !corrects || !isNearForm) { return false }
+        if !corrects && isNearForm { return false }
+        let isBothKnown = isKnown && (corrects || !usual.takesLong || !usual.long.isEmpty)
+        if !isBothKnown && t.odd == nil { t.odd = .kind }
         return true
     }
 
@@ -242,14 +275,19 @@ private struct SentenceReader {
         Double(from(Int(hours.lowerBound) * 60, to: minute)) < (hours.upperBound - hours.lowerBound) * 60
     }
 
-    /// The last time a clock showed it, in the part of the day that was said; nil = too long ago to be sure.
-    private func pick(_ time: (minutes: Double, hour: Double?, within: Command.Hours?)) -> TreatmentForm.When.Pick? {
+    /// The last time a clock showed it, in the part of the day that was said or that is the meal's; nil = too long ago to be sure.
+    private func pick(
+        _ time: (minutes: Double, hour: Double?, within: Command.Hours?), _ meals: [Command.Hours]
+    ) -> TreatmentForm.When.Pick? {
         let minutes = Int(time.minutes.rounded())
-        guard let hour = time.hour else { return time.minutes <= SentenceRules.minutesAgo ? .ago(minutes) : nil }
-        guard 0..<1440 ~= minutes, hour == hour.rounded() else { return nil }
+        guard let hour = time.hour else {
+            return !(0...SentenceRules.minutesAgo ~= time.minutes) ? nil : minutes == 0 ? .now : .ago(minutes)
+        }
+        guard 0..<1440 ~= minutes, hour >= 0, hour == hour.rounded() else { return nil }
         // both halves of the day, unless it says which one
-        let ways = (hour == 0 || hour > 12 ? [minutes] : [minutes % 720, minutes % 720 + 720])
-            .filter { minute in time.within.map { isWithin($0, minute) } ?? true }
+        let isOne = hour == 0 || hour > 12, within = time.within.map { [$0] } ?? (isOne ? [] : meals)
+        let ways = (isOne ? [minutes] : [minutes % 720, minutes % 720 + 720])
+            .filter { minute in within.allSatisfy { isWithin($0, minute) } }
         let most = ways.count > 1 ? SentenceRules.clockHours : SentenceRules.clockHoursNamed
         guard let ago = ways.map({ from($0, to: minuteNow) }).min(), Double(ago) <= 60 * most else { return nil }
         let today = TreatmentForm.Day(now, zone: zone)

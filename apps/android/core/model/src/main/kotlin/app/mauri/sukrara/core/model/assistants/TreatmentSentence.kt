@@ -54,12 +54,18 @@ object TreatmentSentence {
                 en
             }
         val readings = grammar.read(words.map { it.first })
-        val all = readings.notes.map { SentenceReader(now, usual, before).said(Command(it)) }
-        // one that can't be what was meant leaves the other: *la lenta treinta y dos unidades* isn't 30 and two units
-        val good = all.filter { it.unclear == null || it.unclear.why == Why.Odd }.distinct()
-        if (good.size == 1) return good[0]
-        val why = all.mapNotNull { it.unclear?.why }.minOrNull()
-        if (good.isEmpty() && why != null) return Said(unclear = Unclear(why))
+        // *la lenta treinta y dos unidades* isn't 30 and two units. Any other second way to read it may be what was meant, so it asks:
+        // *lantus twenty five minutes ago* has no amount
+        val commands = readings.notes.map { Command(it) }
+        val all =
+            commands
+                .filter { it.isWhole }
+                .ifEmpty { commands }
+                .map { SentenceReader(now, usual, before).said(it) }
+                .distinct()
+        val why = all.mapNotNull { it.unclear?.why }.filter { it != Why.Odd }.minOrNull()
+        if (why != null) return Said(unclear = Unclear(why))
+        if (all.size == 1) return all[0]
         val from = if (all.isEmpty()) words.getOrNull(readings.stuck)?.second ?: 0 else 0
         return Said(unclear = Unclear(Why.Unknown, pieces.drop(from).joinToString(" ")))
     }
@@ -73,7 +79,7 @@ private class Command(notes: List<String>) {
     /** Hours of the day, from one up to the other; past 24 = the next day's. */
     class Hours(val from: Int, val to: Int)
 
-    /** [hour]: of a clock time; null = minutes ago. [within]: *de la tarde*. */
+    /** [hour]: of a clock time (-1: it has none); null = minutes ago. [within]: *de la tarde*. */
     class Time(val minutes: Double, val hour: Double?, val within: Hours?)
 
     val doses = mutableListOf<Dose>()
@@ -81,9 +87,17 @@ private class Command(notes: List<String>) {
     /** None, one for all, or one for each dose. */
     val times = mutableListOf<Time>()
 
-    /** *He cenado*: said without a time, it is only true at that time of the day. */
+    /** *He cenado*: it was at that time of the day. */
     val meals = mutableListOf<Hours>()
+
+    /** *Acabo de*: now, unless a time is said. */
+    var isNow = false
+        private set
     var corrects = false
+        private set
+
+    /** *Cambia la lenta a 6* is about the long-acting, *no, 6 de lenta* about whatever was heard. */
+    var changes = false
         private set
 
     /** A kind, `insulin`, `it` or `all`. */
@@ -93,6 +107,18 @@ private class Command(notes: List<String>) {
     /** *He comido 45 gramos y me he puesto 5 de rápida*: one time isn't for both. */
     var hasTwoVerbs = false
         private set
+
+    /**
+     * Each amount has a kind of its own, else a number was cut in two; *9 unidades* are rapid when nothing but carbs is beside them. And
+     * one time isn't for two verbs.
+     */
+    val isWhole: Boolean
+        get() {
+            val kinds = doses.map { it.what }.toSet()
+            return kinds.size == doses.size &&
+                !(hasTwoVerbs && times.size == 1 && times[0].minutes > 0) &&
+                (doses.size < 2 || ("bare" !in kinds && ("units" !in kinds || kinds == setOf("units", "carbs"))))
+        }
 
     init {
         var sum: Double? = null
@@ -118,7 +144,8 @@ private class Command(notes: List<String>) {
                 }
 
                 note == "dose" -> {
-                    doses += Dose(what, sum, odd)
+                    // *it was 3* may have been *it was at 3*
+                    doses += Dose(what, sum, odd.takeIf { it != OddAmount.Kind || what == "bare" })
                     within?.let { meals += it }
                     sum = null
                     what = ""
@@ -127,7 +154,7 @@ private class Command(notes: List<String>) {
                 }
 
                 note == "ago" || note == "clock" -> {
-                    times += Time(sum ?: 0.0, hour.takeIf { note == "clock" }, within)
+                    times += Time(sum ?: 0.0, if (note == "ago") null else hour ?: -1.0, within)
                     sum = null
                     within = null
                 }
@@ -137,8 +164,13 @@ private class Command(notes: List<String>) {
                     what = ""
                 }
 
-                note == "fix" -> {
+                note == "fix" || note == "change" -> {
                     corrects = true
+                    changes = note == "change"
+                }
+
+                note == "now" -> {
+                    isNow = true
                 }
 
                 note == "verb" -> {
@@ -177,22 +209,28 @@ private class SentenceReader(
         val count = command.doses.size
         val insulin = form.filter { it.kind != TreatmentKind.Carbs }
         var out = emptyList<SaidTreatment>()
+        // *no, de lenta* corrects what was heard; anywhere else a kind alone lacks its amount
+        val isKindOnly = corrects && count == 1 && command.doses[0].amount == null
+        if (!isKindOnly && command.isWhole && command.doses.any { it.amount == null }) return not(Why.NoAmount)
         for (dose in command.doses) {
-            // *no, 9 unidades* is of the insulin that is there; *9 unidades*, and nothing else, is rapid
+            // *no, 9 unidades* is of the insulin that is there
             val old = (if (dose.what == "bare") form else insulin).singleOrNull().takeIf { corrects }
             val named = NAMES.entries.firstOrNull { it.value == dose.what }?.key
-            val alone = TreatmentKind.RapidInsulin.takeIf { dose.what == "units" && !corrects && count == 1 }
-            val kind = named ?: old?.kind ?: alone ?: return not(if (corrects) Why.Correction else Why.Kind)
+            val rapid = TreatmentKind.RapidInsulin.takeIf { dose.what == "units" && !corrects && command.isWhole }
+            val kind = named ?: old?.kind ?: rapid ?: return not(if (corrects) Why.Correction else Why.Kind)
             val amount = (dose.amount ?: old?.amount)?.takeIf { it > 0 } ?: return not(if (corrects) Why.Correction else Why.NoAmount)
-            var said = treatment(kind, amount, dose.odd) ?: return not(Why.Limit)
+            val few = OddAmount.Few.takeIf { kind == TreatmentKind.Carbs && dose.what == "bare" }
+            var said = treatment(kind, amount, if (isKindOnly) OddAmount.Amount else dose.odd ?: few) ?: return not(Why.Limit)
             if (named == null && kind != TreatmentKind.Carbs) said = sure(said, form, corrects) ?: return not(Why.Kind)
+            if (rapid != null && count > 1 && said.odd == null) said = said.copy(odd = OddAmount.Kind)
 
             val isThere = form.any { it.kind == kind }
             if (out.any { it.kind == kind } || (isThere && !corrects)) return not(Why.Twice)
             if (corrects && !isThere) {
                 // the kind was heard wrong: it is the amount of the other one. Else all that is there is said again
-                if (count == 1 && kind != TreatmentKind.Carbs && old != null && old.amount == said.amount) {
+                if (count == 1 && kind != TreatmentKind.Carbs && !command.changes && old != null && old.amount == said.amount) {
                     removes += old.kind
+                    said = said.copy(time = old.time)
                 } else if (!form.all { f -> command.doses.any { it.what == NAMES[f.kind] } }) {
                     return not(Why.Correction)
                 }
@@ -205,17 +243,19 @@ private class SentenceReader(
             form.any { f -> f.kind !in removes && out.any { it.amount == f.amount && (it.kind == f.kind || f.kind !in kinds) } }
         if (isSame) return not(if (corrects) Why.Correction else Why.SameAmount)
 
-        val times = command.times.map { pick(it) ?: return not(Why.Time) }
-        val isEach = times.size == count
-        val isTimed = isEach || times.isEmpty() || (times.size == 1 && !command.hasTwoVerbs)
-        if (!isTimed || (times.isEmpty() && !command.meals.all { isWithin(it, minuteNow) })) return not(Why.Time)
+        val justNow = listOf(SaidTime.Now)
+        val meals = command.meals
+        var times = command.times.map { pick(it, meals) ?: return not(Why.Time) }
+        val isTimed = times.size == count || times.isEmpty() || times == justNow || (times.size == 1 && !command.hasTwoVerbs)
+        if (!isTimed || (times.isEmpty() && !meals.all { isWithin(it, minuteNow) })) return not(Why.Time)
+        if (times.isEmpty() && command.isNow) times = justNow
         if (corrects && count == 0) {
             // *no, hace una hora* over two that each have their own time: which?
-            if (form.any { it.time != form[0].time }) return not(Why.Correction)
+            if (form.any { (it.time ?: SaidTime.Now) != (form[0].time ?: SaidTime.Now) }) return not(Why.Correction)
             out = form.map { SaidTreatment(it.kind, it.amount) }
         }
         if (times.isNotEmpty()) {
-            out = out.mapIndexed { i, t -> t.copy(time = times[if (isEach) i else 0].takeIf { it != SaidTime.Ago(0) }) }
+            out = out.mapIndexed { i, t -> t.copy(time = times[if (times.size > 1) i else 0]) }
         }
         val odd = Unclear(Why.Odd).takeIf { out.any { it.odd != null } }
         return Said(out, odd, corrects || command.removes != null, removes)
@@ -229,7 +269,7 @@ private class SentenceReader(
         val amount = if (isCarbs) floor(value + 0.5) else floor(value * 10 + 0.5) / 10
         if (value > if (isCarbs) SentenceRules.carbs else SentenceRules.insulin) return null
         val isEnough = odd == OddAmount.Few && amount >= SentenceRules.oddFew
-        return SaidTreatment(kind, amount, odd = odd.takeIf { !isEnough } ?: odd(kind, amount))
+        return SaidTreatment(kind, amount, odd = odd(kind, amount) ?: odd.takeIf { !isEnough })
     }
 
     private fun known(kind: TreatmentKind) =
@@ -241,7 +281,6 @@ private class SentenceReader(
 
     /** Unlike what they usually take, or a lot while that isn't known. */
     private fun odd(kind: TreatmentKind, amount: Double): OddAmount? {
-        val more = if (kind == TreatmentKind.Carbs) SentenceRules.oddUsualCarbsMore else SentenceRules.oddUsualRapidMore
         val most =
             when (kind) {
                 TreatmentKind.LongInsulin -> SentenceRules.oddLong
@@ -250,7 +289,17 @@ private class SentenceReader(
             }
         val isTheirs =
             known(kind).any {
-                if (kind == TreatmentKind.LongInsulin) isNear(it, amount) else amount <= max(it * SentenceRules.oddUsualTimes, it + more)
+                val more =
+                    when {
+                        kind == TreatmentKind.Carbs -> SentenceRules.oddUsualCarbsMore
+                        it < SentenceRules.oddUsualSmall -> SentenceRules.oddUsualSmallMore
+                        else -> SentenceRules.oddUsualMore
+                    }
+                if (kind == TreatmentKind.LongInsulin) {
+                    isNear(it, amount, more)
+                } else {
+                    amount <= max(it * SentenceRules.oddUsualTimes, it + more)
+                }
             }
         return when {
             isTheirs -> null
@@ -259,7 +308,9 @@ private class SentenceReader(
         }
     }
 
-    private fun isKnown(kind: TreatmentKind) = known(kind).size >= SentenceRules.oddUsualNeeds
+    /** The long-acting is about the same every day, so one is enough. */
+    private fun isKnown(kind: TreatmentKind) =
+        known(kind).size >= if (kind == TreatmentKind.LongInsulin) SentenceRules.oddUsualNeedsLong else SentenceRules.oddUsualNeeds
 
     /** About what they take of the other insulin. */
     private fun isOthers(kind: TreatmentKind, amount: Double) =
@@ -270,20 +321,23 @@ private class SentenceReader(
         }
 
     /** About this dose of the long-acting. */
-    private fun isNear(long: Double, amount: Double) =
-        abs(long - amount) <= max(SentenceRules.oddUsualLongMore, long * SentenceRules.oddUsualLongShare)
+    private fun isNear(long: Double, amount: Double, more: Double = SentenceRules.oddUsualMore) =
+        abs(long - amount) <= max(more, long * SentenceRules.oddUsualLongShare)
 
     /**
      * An amount without its kind may be what was heard of *9 unidades de Toujeo*, so it has to fit: null = it doesn't. While nobody knows
-     * what this person takes, it is to be looked at.
+     * what this person takes of both, it is to be looked at.
      */
     private fun sure(t: SaidTreatment, form: List<SaidTreatment>, corrects: Boolean): SaidTreatment? {
         val isKnown = isKnown(t.kind)
+        // a correction is near what it corrects, anything else isn't near the long-acting that is there
+        val kind = if (corrects) t.kind else TreatmentKind.LongInsulin
+        val isNearForm = form.any { it.kind == kind && isNear(it.amount, t.amount) }
+        val isBothKnown = isKnown && (corrects || !usual.takesLong || usual.long.isNotEmpty())
         return when {
-            isOthers(t.kind, t.amount) || t.odd == OddAmount.Far -> null
-            !corrects && !isKnown && t.amount > SentenceRules.oddUnitsOnly -> null
-            !corrects && form.any { it.kind == TreatmentKind.LongInsulin && isNear(it.amount, t.amount) } -> null
-            !isKnown && t.odd == null -> t.copy(odd = OddAmount.Kind)
+            isOthers(t.kind, t.amount) || (t.odd == OddAmount.Far && (isKnown || !corrects || !isNearForm)) -> null
+            !corrects && isNearForm -> null
+            !isBothKnown && t.odd == null -> t.copy(odd = OddAmount.Kind)
             else -> t
         }
     }
@@ -294,16 +348,20 @@ private class SentenceReader(
 
     private fun isWithin(hours: Command.Hours, minute: Int) = (minute - hours.from * 60).mod(DAY) < (hours.to - hours.from) * 60
 
-    /** The last time a clock showed it, in the part of the day that was said; null = too long ago to be sure. */
-    private fun pick(time: Command.Time): SaidTime? {
-        if (time.minutes > DAY) return null
+    /** The last time a clock showed it, in the part of the day that was said or that is the meal's; null = too long ago to be sure. */
+    private fun pick(time: Command.Time, meals: List<Command.Hours>): SaidTime? {
+        if (time.minutes < 0 || time.minutes > DAY) return null
         val minutes = floor(time.minutes + 0.5).toInt()
-        val hour = time.hour ?: return SaidTime.Ago(minutes).takeIf { time.minutes <= SentenceRules.minutesAgo }
-        if (minutes !in 0..<DAY || hour != floor(hour)) return null
+        val hour =
+            time.hour
+                ?: return (if (minutes == 0) SaidTime.Now else SaidTime.Ago(minutes)).takeIf { time.minutes <= SentenceRules.minutesAgo }
+        if (minutes !in 0..<DAY || hour < 0 || hour != floor(hour)) return null
         // both halves of the day, unless it says which one
+        val isOne = hour == 0.0 || hour > 12
+        val within = time.within?.let(::listOf) ?: if (isOne) emptyList() else meals
         val ways =
-            (if (hour == 0.0 || hour > 12) listOf(minutes) else listOf(minutes % HALF_DAY, minutes % HALF_DAY + HALF_DAY))
-                .filter { time.within == null || isWithin(time.within, it) }
+            (if (isOne) listOf(minutes) else listOf(minutes % HALF_DAY, minutes % HALF_DAY + HALF_DAY))
+                .filter { minute -> within.all { isWithin(it, minute) } }
         val most = if (ways.size > 1) SentenceRules.clockHours else SentenceRules.clockHoursNamed
         val ago = ways.minOfOrNull { (minuteNow - it).mod(DAY) }?.takeIf { it <= 60 * most } ?: return null
         val today = now.toLocalDate()

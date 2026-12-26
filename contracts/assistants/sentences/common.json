@@ -4,7 +4,7 @@
  "spelling": [
   ["’", "'"],
   ["½", " 1/2"],
-  ["(?<![a-z0-9])([dl])'(?=[a-z])", "$1' "],
+  ["(?<![a-z0-9])([dl])'(?=[a-z0-9])", "$1' "],
   ["(?<=[a-z])-(?=[a-z])", " "],
   ["(?<=[0-9])(?=[a-z])", " "],
   ["(?<=[0-9])[,'](?=[0-9])", "."],
@@ -12,37 +12,37 @@
   ["[.,:](?![0-9])|[;!¡…]", " , "]
  ],
  "places": {
-  "command": "[<opening> [,]] (<tell> | <fix> | <undo>) [[,] <closing>]",
+  "command": "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
 
-  "tell": "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]])",
-  "list": "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>]",
+  "tell": "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
+  "list": "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
   "timed": "<when> [<then>] <one> | <one> [,] <when> | <took> <when> [,] (<dose> | <dose-last> | <units>) | <ate> <when> [,] <food> | <just> (<dose> | <dose-last>) {0} {ago}",
   "one": "<first> | <last>",
-  "first": "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
-  "last": "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | [(<took> | <just>) {verb}] [<the>] <insulin> {dose}",
+  "first": "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+  "last": "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
+  "alone": "[(<took> | <just> | <ate>) {verb}] <amountless>",
+  "amountless": "[<the>] (<insulin> | <carbs> {carbs}) {dose}",
   "join": "[,] <and> | ,",
 
-  "dose": "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
-  "dose-last": "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
-  "units": "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
-  "insulin": "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
+  "dose": "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
+  "dose-last": "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
+  "units": "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>) | <correction> <amount>) {units} {dose}",
+  "insulin": "[<any-insulin>] (<rapid> {rapid} | <long> {long}) | <any-insulin> <fast> {rapid}",
   "food": "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
   "food-last": "[<the>] <carbs> [, | <been>] [<about>] <carb-amount> {carbs} {dose}",
   "carb-amount": "<amount> (<grams> | <few>) | <rations>",
   "amount": "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
-  "when": "<past> | <now> {0} {ago}",
-  "past": "<ago> {ago} | <clock> {clock}",
+  "when": "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
 
-  "fix": "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+  "fix": "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
   "named": "<dose> | <dose-last> | <food> | <food-last>",
 
   "undo": "[<no> , | <sorry> [,]] (<remove> [<the>] (<insulin> | <carbs> {carbs} | <any-insulin> {insulin}) | [<the>] <insulin> [,] <remove-it> | <remove-it> {it} | <remove-all> {all}) {remove} [[,] <and> <log> <named>]"
  },
  "limits": {"insulin": 99, "carbs": 500, "minutesAgo": 720, "clockHours": 6, "clockHoursNamed": 12},
  "odd": {
-  "rapid": 25, "long": 40, "carbs": 200,
-  "unitsOnly": 15,
+  "rapid": 15, "long": 20, "carbs": 150,
   "few": 10,
-  "usual": {"needs": 3, "times": 1.5, "rapidMore": 2, "carbsMore": 20, "longShare": 0.25, "longMore": 2, "same": 0.1}
+  "usual": {"needs": 3, "needsLong": 1, "times": 1.5, "longShare": 0.25, "more": 2, "small": 4, "smallMore": 1, "carbsMore": 20, "same": 0.1}
  }
 }

@@ -11,24 +11,25 @@ internal object SentenceRules {
     const val minutesAgo = 720.0
     const val clockHours = 6.0
     const val clockHoursNamed = 12.0
-    const val oddRapid = 25.0
-    const val oddLong = 40.0
-    const val oddCarbs = 200.0
-    const val oddUnitsOnly = 15.0
+    const val oddRapid = 15.0
+    const val oddLong = 20.0
+    const val oddCarbs = 150.0
     const val oddFew = 10.0
     const val oddUsualNeeds = 3.0
+    const val oddUsualNeedsLong = 1.0
     const val oddUsualTimes = 1.5
-    const val oddUsualRapidMore = 2.0
-    const val oddUsualCarbsMore = 20.0
     const val oddUsualLongShare = 0.25
-    const val oddUsualLongMore = 2.0
+    const val oddUsualMore = 2.0
+    const val oddUsualSmall = 4.0
+    const val oddUsualSmallMore = 1.0
+    const val oddUsualCarbsMore = 20.0
     const val oddUsualSame = 0.1
     const val SPACES = "[\\u0000-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]+"
     val spelling =
         listOf(
             "’" to "'",
             "½" to " 1/2",
-            "(?<![a-z0-9])([dl])'(?=[a-z])" to "\$1' ",
+            "(?<![a-z0-9])([dl])'(?=[a-z0-9])" to "\$1' ",
             "(?<=[a-z])-(?=[a-z])" to " ",
             "(?<=[0-9])(?=[a-z])" to " ",
             "(?<=[0-9])[,'](?=[0-9])" to ".",
@@ -38,29 +39,33 @@ internal object SentenceRules {
     val es =
         mapOf(
             "command" to
-                "[<opening> [,]] (<tell> | <fix> | <undo>) [[,] <closing>]",
+                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]])",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
             "list" to
-                "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>]",
+                "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
                 "<when> [<then>] <one> | <one> [,] <when> | <took> <when> [,] (<dose> | <dose-last> | <units>) | <ate> <when> [,] <food> | <just> (<dose> | <dose-last>) {0} {ago}",
             "one" to
                 "<first> | <last>",
             "first" to
-                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
             "last" to
-                "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | [(<took> | <just>) {verb}] [<the>] <insulin> {dose}",
+                "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
+            "alone" to
+                "[(<took> | <just> | <ate>) {verb}] <amountless>",
+            "amountless" to
+                "[<the>] (<insulin> | <carbs> {carbs}) {dose}",
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
-                "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
+                "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
-                "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
+                "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>) | <correction> <amount>) {units} {dose}",
             "insulin" to
-                "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
+                "[<any-insulin>] (<rapid> {rapid} | <long> {long}) | <any-insulin> <fast> {rapid}",
             "food" to
                 "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
             "food-last" to
@@ -70,17 +75,17 @@ internal object SentenceRules {
             "amount" to
                 "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
-                "<past> | <now> {0} {ago}",
-            "past" to
-                "<ago> {ago} | <clock> {clock}",
+                "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
                 "[<no> , | <sorry> [,]] (<remove> [<the>] (<insulin> | <carbs> {carbs} | <any-insulin> {insulin}) | [<the>] <insulin> [,] <remove-it> | <remove-it> {it} | <remove-all> {all}) {remove} [[,] <and> <log> <named>]",
             "opening" to
-                "vale | venga | oye | mira | hola | buenas | buenos días | buenas tardes | buenas noches | a ver | pues | vale pues | bueno | ok | sí | y | también | además | al final",
+                "vale | venga | oye | mira | hola | buenas | buenos días | buenas tardes | buenas noches | a ver | pues | vale pues | bueno | ok | eh",
+            "also" to
+                "y [también | además] | también | además | sí | al final",
             "closing" to
                 "por favor | porfa | gracias | vale | ya está | y ya está | apúntalo | anótalo | guárdalo | regístralo",
             "log" to
@@ -88,11 +93,11 @@ internal object SentenceRules {
             "took" to
                 "[ya | yo | solo | luego | después | también] (me he (puesto | pinchado | inyectado | metido | chutado | dado | administrado) | me e puesto | me (puse | pinché | inyecté | metí) | he puesto | he pinchado)",
             "just" to
-                "[ya] (acabo de (ponerme | pincharme | inyectarme | meterme | poner | pinchar) | me acabo de (poner | pinchar | inyectar | meter))",
+                "[ya] (acabo de (ponerme | pincharme | inyectarme | meterme | poner | pinchar) | me acabo de (poner | pinchar | inyectar | meter)) {now}",
             "ate" to
-                "[ya | yo | solo | luego | después | también] ([me] he (comido | tomado | bebido) | [me] (comí | tomé | bebí) | acabo de (comer | tomar | comerme | tomarme) | me acabo de (comer | tomar) | ([me] (he desayunado | desayuné) | acabo de desayunar) {5to13} | ([me] (he almorzado | almorcé) | acabo de almorzar) {9to17} | ([me] (he merendado | merendé) | acabo de merendar) {16to21} | ([me] (he cenado | cené) | acabo de cenar) {19to27} | [la] (comida | almuerzo) [de | <been> | ,] | [la] cena [de | <been> | ,] {19to27} | [el] desayuno [de | <been> | ,] {5to13} | [la] merienda [de | <been> | ,] {16to21})",
+                "[ya | yo | solo | luego | después | también] ([me] he (comido | tomado | bebido) | [me] (comí | tomé | bebí) | (acabo de (comer | tomar | comerme | tomarme) | me acabo de (comer | tomar)) {now} | ([me] (he desayunado | desayuné) | acabo de desayunar {now}) {5to13} | ([me] (he almorzado | almorcé) | acabo de almorzar {now}) {9to17} | ([me] (he merendado | merendé) | acabo de merendar {now}) {16to21} | ([me] (he cenado | cené) | acabo de cenar {now}) {18to27} | [la] (comida | almuerzo) [de | <been> | ,] | [la] cena [de | <been> | ,] {18to27} | [el] desayuno [de | <been> | ,] {5to13} | [la] merienda [de | <been> | ,] {16to21})",
             "and" to
-                "y [también] | e | pero | así que | con",
+                "y [también] | e | pero | así que | con | para",
             "of" to
                 "de [la | mi]",
             "the" to
@@ -102,9 +107,11 @@ internal object SentenceRules {
             "together" to
                 "(los | las) dos | todo | ambas",
             "rapid" to
-                "[de acción] (rápida | ultrarrápida | ultrarápida) | bolo | novorapid | novorrapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+                "rápida | rápidas | ultrarrápida | ultrarápida | bolo | novorapid | novorrapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+            "fast" to
+                "de acción (rápida | ultrarrápida | ultrarápida)",
             "long" to
-                "[de acción] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
+                "[de acción] (lenta | prolongada) | lentas | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
             "insulin-of" to
                 "[un] bolo de {rapid} | [una] basal de {long}",
             "any-insulin" to
@@ -116,11 +123,15 @@ internal object SentenceRules {
             "for-meal" to
                 "para (comer | la comida) | para (cenar | la cena) {17to27} | para (desayunar | el desayuno) {5to13} | para (merendar | la merienda) {15to21}",
             "to-correct" to
-                "[una] corrección de | [me] he corregido con",
+                "[una] corrección de | [me] he corregido [con]",
+            "correction" to
+                "[una] corrección de | [me] he corregido",
             "unit" to
                 "unidades | uds | ud | u",
             "counted" to
-                "(una {1} | un {1} | 1 {1}) (unidad | u) | (<amount> unidades | una {1} unidad | 1 {1} unidad) y media {0.5} | media {0.5} unidad | un par de {2} unidades",
+                "(una {1} | un {1} | 1 {1}) (unidad | u) | (<amount> unidades | una {1} unidad | 1 {1} unidad) y media {0.5} | unidad {1} y media {0.5} | media {0.5} unidad | un par de {2} unidades",
+            "a-single" to
+                "una {1}",
             "carbs" to
                 "hidratos [de carbono] | carbohidratos | carbos | hc",
             "few" to
@@ -130,7 +141,7 @@ internal object SentenceRules {
             "grams" to
                 "gramos | gramo | gr | g",
             "rations" to
-                "(<amount> raciones [y media {0.5}] | una {1} ración | (una {1} | {1}) ración y media {0.5} | media {0.5} ración) {x10}",
+                "(<amount> raciones [y media {0.5}] | (una | 1) {1} ración | [una | 1] {1} ración y media {0.5} | media {0.5} ración) {x10}",
             "number" to
                 "<digits> | <teen> | <ten> [y <one-to-nine>] | cien {100} | ciento {100} (<teen> | <ten> [y <one-to-nine>]) | doscientos {200}",
             "one-to-nine" to
@@ -148,7 +159,7 @@ internal object SentenceRules {
             "ago" to
                 "(hace | hará) [unos | unas | como] (<number> (minutos | minuto | min) | (<number> | una {1}) (horas | hora | h) {x60} [y media {30} | y cuarto {15} | y <number> minutos] | media hora {30} | hora y media {90} | un cuarto de hora {15} | tres cuartos de hora {45})",
             "clock" to
-                "[esta (mañana {4to13} | tarde {12to21} | noche {19to29})] (a | sobre) (las <number> | la (una {1} | 1)) {x60} [y media {30} | y cuarto {15} | menos cuarto {-15} | h <digits> | y <fives> | menos ((cinco | 5) {-5} | (diez | 10) {-10} | (veinte | 20) {-20} | (veinticinco | 25) {-25})] [(de | por) la (mañana {4to13} | tarde {12to21} | noche {19to29} | madrugada {0to7}) | del mediodía {12to16}]",
+                "[esta (mañana {4to13} | tarde {12to21} | noche {19to29})] (a | sobre) (las <number> | la (una | 1) {1}) {x60} [y media {30} | y cuarto {15} | menos cuarto {-15} | h <digits> | y <fives> | menos ((cinco | 5) {-5} | (diez | 10) {-10} | (veinte | 20) {-20} | (veinticinco | 25) {-25})] [(de | por) la (mañana {4to13} | tarde {12to21} | noche {19to29} | madrugada {0to7}) | del mediodía {12to16}]",
             "fives" to
                 "(cinco | 5) {5} | (diez | 10) {10} | (veinte | 20) {20} | (veinticinco | 25) {25}",
             "no" to
@@ -162,7 +173,7 @@ internal object SentenceRules {
             "no-was" to
                 "(<no> , | <sorry> [,]) <was>",
             "meant" to
-                "[(ay | ai | uy) [,]] (eran | era | quería decir | quise decir | he dicho | digo | en realidad [eran | son | han sido])",
+                "[(ay | ai | uy) [,]] (eran | era | quería decir | quise decir | he dicho | digo | en realidad [eran | son | han sido] | mejor | que sean)",
             "it-was" to
                 "[eso] (fue | ha sido | era)",
             "change" to
@@ -181,29 +192,33 @@ internal object SentenceRules {
     val ca =
         mapOf(
             "command" to
-                "[<opening> [,]] (<tell> | <fix> | <undo>) [[,] <closing>]",
+                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]])",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
             "list" to
-                "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>]",
+                "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
                 "<when> [<then>] <one> | <one> [,] <when> | <took> <when> [,] (<dose> | <dose-last> | <units>) | <ate> <when> [,] <food> | <just> (<dose> | <dose-last>) {0} {ago}",
             "one" to
                 "<first> | <last>",
             "first" to
-                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
             "last" to
-                "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | [(<took> | <just>) {verb}] [<the>] <insulin> {dose}",
+                "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
+            "alone" to
+                "[(<took> | <just> | <ate>) {verb}] <amountless>",
+            "amountless" to
+                "[<the>] (<insulin> | <carbs> {carbs}) {dose}",
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
-                "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
+                "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
-                "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
+                "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>) | <correction> <amount>) {units} {dose}",
             "insulin" to
-                "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
+                "[<any-insulin>] (<rapid> {rapid} | <long> {long}) | <any-insulin> <fast> {rapid}",
             "food" to
                 "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
             "food-last" to
@@ -213,17 +228,17 @@ internal object SentenceRules {
             "amount" to
                 "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
-                "<past> | <now> {0} {ago}",
-            "past" to
-                "<ago> {ago} | <clock> {clock}",
+                "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
                 "[<no> , | <sorry> [,]] (<remove> [<the>] (<insulin> | <carbs> {carbs} | <any-insulin> {insulin}) | [<the>] <insulin> [,] <remove-it> | <remove-it> {it} | <remove-all> {all}) {remove} [[,] <and> <log> <named>]",
             "opening" to
-                "va | vinga | escolta | mira | hola | bones | bon dia | bona tarda | bona nit | a veure | doncs | bé | bueno | ok | sí | i | també | a més | al final",
+                "va | vinga | escolta | mira | hola | bones | bon dia | bona tarda | bona nit | a veure | doncs | bé | bueno | ok | eh",
+            "also" to
+                "i [també | a més] | també | a més | sí | al final",
             "closing" to
                 "si us plau | sisplau | gràcies | val | ja està | i ja està | apunta-ho | anota-ho | guarda-ho | registra-ho",
             "log" to
@@ -231,11 +246,11 @@ internal object SentenceRules {
             "took" to
                 "[ja | jo | només | després | també] (m'he (posat | punxat | injectat | ficat | administrat | fotut) | me posat | em vaig (posar | punxar | injectar) | he posat | he punxat)",
             "just" to
-                "[ja] (acabo de (posar-me | punxar-me | injectar-me | ficar-me | posar | punxar) | m'acabo de (posar | punxar | injectar | ficar))",
+                "[ja] (acabo de (posar-me | punxar-me | injectar-me | ficar-me | posar | punxar) | m'acabo de (posar | punxar | injectar | ficar)) {now}",
             "ate" to
-                "[ja | jo | només | després | també] ((he | m'he) (menjat | pres | begut) | acabo de (menjar | prendre | menjar-me | prendre'm) | m'acabo de (menjar | prendre) | ((he | m'he) esmorzat | acabo d'esmorzar) {5to13} | ((he | m'he) dinat | acabo de dinar) {12to18} | ((he | m'he) berenat | acabo de berenar) {16to21} | ((he | m'he) sopat | acabo de sopar) {19to27} | [el] dinar [de | <been> | ,] {12to18} | [el] sopar [de | <been> | ,] {19to27} | [l'] esmorzar [de | <been> | ,] {5to13} | [el] berenar [de | <been> | ,] {16to21})",
+                "[ja | jo | només | després | també] ((he | m'he) (menjat | pres | begut) | (acabo de (menjar | prendre | menjar-me | prendre'm) | m'acabo de (menjar | prendre)) {now} | ((he | m'he) esmorzat | acabo d'esmorzar {now}) {5to13} | ((he | m'he) dinat | acabo de dinar {now}) {12to18} | ((he | m'he) berenat | acabo de berenar {now}) {16to21} | ((he | m'he) sopat | acabo de sopar {now}) {18to27} | [el] dinar [de | <been> | ,] {12to18} | [el] sopar [de | <been> | ,] {18to27} | [l'] esmorzar [de | <been> | ,] {5to13} | [el] berenar [de | <been> | ,] {16to21})",
             "and" to
-                "i [també] | però | així que | amb",
+                "i [també] | però | així que | amb | per",
             "of" to
                 "de [la | l' | el | meva] | d' | del",
             "the" to
@@ -245,7 +260,9 @@ internal object SentenceRules {
             "together" to
                 "(els | les) dos | les dues | tot | totes dues",
             "rapid" to
-                "[d'acció] (ràpida | ultraràpida) | bolus | bol | novorapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+                "ràpida | ultraràpida | bolus | bol | novorapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+            "fast" to
+                "d'acció (ràpida | ultraràpida)",
             "long" to
                 "[d'acció] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
             "insulin-of" to
@@ -259,11 +276,15 @@ internal object SentenceRules {
             "for-meal" to
                 "per (dinar | al dinar) {12to18} | per (sopar | al sopar) {17to27} | per (esmorzar | a l'esmorzar) {5to13} | per (berenar | al berenar) {15to21}",
             "to-correct" to
-                "[una] correcció de | (he | m'he) corregit amb",
+                "[una] correcció de | (he | m'he) corregit [amb]",
+            "correction" to
+                "[una] correcció de | (he | m'he) corregit",
             "unit" to
                 "unitats | uts | ut",
             "counted" to
-                "(una {1} | 1 {1}) unitat | (<amount> unitats | una {1} unitat | 1 {1} unitat) i mitja {0.5} | mitja {0.5} unitat | un parell d' {2} unitats",
+                "(una {1} | 1 {1}) unitat | (<amount> unitats | una {1} unitat | 1 {1} unitat) i mitja {0.5} | unitat {1} i mitja {0.5} | mitja {0.5} unitat | un parell d' {2} unitats",
+            "a-single" to
+                "una {1}",
             "carbs" to
                 "hidrats [de carboni] | carbohidrats | hc",
             "few" to
@@ -273,7 +294,7 @@ internal object SentenceRules {
             "grams" to
                 "grams | gram | gr | g",
             "rations" to
-                "(<amount> racions [i mitja {0.5}] | una {1} ració | (una {1} | {1}) ració i mitja {0.5} | mitja {0.5} ració) {x10}",
+                "(<amount> racions [i mitja {0.5}] | (una | 1) {1} ració | [una | 1] {1} ració i mitja {0.5} | mitja {0.5} ració) {x10}",
             "number" to
                 "<digits> | <teen> | vint i <one-to-nine> {20} | <ten> [<one-to-nine>] | cent {100} [<teen> | vint i <one-to-nine> {20} | <ten> [<one-to-nine>]] | dos cents {200}",
             "one-to-nine" to
@@ -291,7 +312,7 @@ internal object SentenceRules {
             "ago" to
                 "(fa | farà) [uns | unes | com] (<number> (minuts | minut | min) | (<number> | una {1}) (hores | hora | h) {x60} [i mitja {30} | i quart {15} | i <number> minuts] | mitja hora {30} | hora i mitja {90} | un quart d'hora {15} | tres quarts d'hora {45})",
             "clock" to
-                "[aquest matí {4to13} | aquesta (tarda {12to21} | nit {19to29})] (a | sobre) (les <number> {x60} [i mitja {30} | i quart {15} | menys quart {-15} | h <digits> | i <fives>] | la (una {1} | 1) {x60} [i mitja {30} | i quart {15} | h <digits> | i <fives>] | un quart <of-hour> {-45} | dos quarts <of-hour> {-30} | tres quarts <of-hour> {-15}) [(del matí | de la matinada) {0to13} | de la tarda {12to21} | del vespre {18to24} | de la nit {19to29} | del migdia {12to16}]",
+                "[aquest matí {4to13} | aquesta (tarda {12to21} | nit {19to29})] (a | sobre) (les <number> {x60} [i mitja {30} | i quart {15} | menys quart {-15} | h <digits> | i <fives>] | la (una | 1) {1} {x60} [i mitja {30} | i quart {15} | h <digits> | i <fives>] | un quart <of-hour> {-45} | dos quarts <of-hour> {-30} | tres quarts <of-hour> {-15}) [(del matí | de la matinada) {0to13} | de la tarda {12to21} | del vespre {18to24} | de la nit {19to29} | del migdia {12to16}]",
             "of-hour" to
                 "(de | d') (una {1} | <number>) {x60}",
             "fives" to
@@ -326,29 +347,33 @@ internal object SentenceRules {
     val en =
         mapOf(
             "command" to
-                "[<opening> [,]] (<tell> | <fix> | <undo>) [[,] <closing>]",
+                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]])",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
             "list" to
-                "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>]",
+                "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
                 "<when> [<then>] <one> | <one> [,] <when> | <took> <when> [,] (<dose> | <dose-last> | <units>) | <ate> <when> [,] <food> | <just> (<dose> | <dose-last>) {0} {ago}",
             "one" to
                 "<first> | <last>",
             "first" to
-                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
             "last" to
-                "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | [(<took> | <just>) {verb}] [<the>] <insulin> {dose}",
+                "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
+            "alone" to
+                "[(<took> | <just> | <ate>) {verb}] <amountless>",
+            "amountless" to
+                "[<the>] (<insulin> | <carbs> {carbs}) {dose}",
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
-                "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
+                "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
-                "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
+                "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>) | <correction> <amount>) {units} {dose}",
             "insulin" to
-                "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
+                "[<any-insulin>] (<rapid> {rapid} | <long> {long}) | <any-insulin> <fast> {rapid}",
             "food" to
                 "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
             "food-last" to
@@ -358,29 +383,29 @@ internal object SentenceRules {
             "amount" to
                 "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
-                "<past> | <now> {0} {ago}",
-            "past" to
-                "<ago> {ago} | <clock> {clock}",
+                "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
                 "[<no> , | <sorry> [,]] (<remove> [<the>] (<insulin> | <carbs> {carbs} | <any-insulin> {insulin}) | [<the>] <insulin> [,] <remove-it> | <remove-it> {it} | <remove-all> {all}) {remove} [[,] <and> <log> <named>]",
             "opening" to
-                "ok | okay | right | hey | hi | hello | good morning | good afternoon | good evening | well | so | yes | alright | and | also",
+                "ok | okay | right | hey | hi | hello | good morning | good afternoon | good evening | well | alright | um",
+            "also" to
+                "and [also] | also | so | yes",
             "closing" to
                 "please | thanks | thank you | that's it | log it | save it | log that | save that",
             "log" to
                 "(log | record | add | note | note down | put down | write down | save | enter | (please | I want to) (log | record | add | note down) | can you (log | record | add | note down)) [that]",
             "took" to
-                "[then] ((I | I've | I have) [also | only | already] (took | taken | injected | had | jabbed | bolused | given myself) | I gave myself | took | injected | gave myself | jabbed | bolused | did)",
+                "[then] ((I | I've | I have) [also | only | already] (took | taken | injected | had | jabbed | bolused | given myself | did) | I gave myself | took | injected | gave myself | jabbed | bolused | did)",
             "just" to
-                "(I just | just | I've just | I have just) (took | taken | injected | had | jabbed | bolused | given myself | gave myself | did)",
+                "(I just | just | I've just | I have just) (took | taken | injected | had | jabbed | bolused | given myself | gave myself | did) {now}",
             "ate" to
-                "[then] ((I | I've | I have) [also | only | already] (ate | eaten | had) | ate | had | (I just | just | I've just) (ate | eaten | had) | (I had | I've had | had) breakfast [of] {5to12} | (I had | I've had | had) lunch [of] {11to17} | (I had | I've had | had) dinner [of] {17to26} | lunch [of | was | ,] {11to17} | dinner [of | was | ,] {17to26} | breakfast [of | was | ,] {5to12} | snack [of | was | ,])",
+                "[then] ((I | I've | I have) [also | only | already] (ate | eaten | had) | ate | had | (I just | just | I've just) (ate | eaten | had) {now} | (I had | I've had | had) breakfast [of] {5to12} | (I had | I've had | had) lunch [of] {11to17} | (I had | I've had | had) dinner [of] {17to26} | lunch [of | was | ,] {11to17} | dinner [of | was | ,] {17to26} | breakfast [of | was | ,] {5to12} | snack [of | was | ,])",
             "and" to
-                "and [also] | plus | but | so | with",
+                "and [also] | plus | but | so | with | for",
             "of" to
                 "of [the | my]",
             "the" to
@@ -390,7 +415,9 @@ internal object SentenceRules {
             "together" to
                 "both | all",
             "rapid" to
-                "(rapid | fast | quick) acting [insulin] | rapid [insulin] | bolus | novorapid | novo rapid | novolog | humalog | fiasp | apidra | lyumjev | admelog | trurapi | aspart | lispro | glulisine",
+                "rapid [acting] [insulin] | (fast | quick) acting insulin | bolus | novorapid | novo rapid | novolog | humalog | fiasp | apidra | lyumjev | admelog | trurapi | aspart | lispro | glulisine",
+            "fast" to
+                "(fast | quick) acting",
             "long" to
                 "(long | slow) acting [insulin] | long [insulin] | (basal | background) [insulin] | lantus | toujeo | tresiba | levemir | basaglar | abasaglar | semglee | glargine | degludec | detemir",
             "insulin-of" to
@@ -404,11 +431,17 @@ internal object SentenceRules {
             "for-meal" to
                 "for (the meal | my meal | food) | (for | with) lunch {11to17} | (for | with) dinner {17to26} | (for | with) breakfast {5to12}",
             "to-correct" to
-                "[a] correction of | I corrected with | I've corrected with",
+                "[a] correction of | (I | I've) corrected with",
+            "correction" to
+                "[a] correction of",
             "unit" to
                 "units | u",
             "counted" to
-                "(one {1} | a {1} | 1 {1}) unit | (<number> units | one {1} unit | 1 {1} unit) and a half {0.5} | half {0.5} a unit | a half {0.5} unit | a couple of {2} units",
+                "(one | 1) {1} unit | (<number> units | one {1} unit | 1 {1} unit) and a half {0.5} | half {0.5} a unit | a half {0.5} unit | a couple of {2} units",
+            "a-single" to
+                "a {1} unit",
+            "unit-bolus" to
+                "[a] <amount> unit (bolus | correction [bolus])",
             "carbs" to
                 "[net] (carbs | carb | carbohydrates | carbohydrate)",
             "few" to
@@ -432,9 +465,11 @@ internal object SentenceRules {
             "now" to
                 "now | just now | right now",
             "ago" to
-                "[about] (<number> (minutes | minute | mins | min) | (<number> | an {1} | one {1}) (hours | hour) {x60} [and <number> minutes] | half an hour {30} | (an | one) hour and a half {90} | [a] quarter of an hour {15} | three quarters of an hour {45} | <number> and a half hours {x60} {30} | a couple of {2} hours {x60}) ago",
+                "[about] (<number> (minutes | minute | mins | min) | (<number> | an {1} | one {1}) (hours | hour) {x60} [and <number> minutes] | half an hour {30} | [a] half hour {30} | (an | one) hour and a half {90} | [a] quarter of an hour {15} | three quarters of an hour {45} | <number> and a half hours {x60} {30} | a couple of {2} hours {x60}) ago",
             "clock" to
-                "((at | around) <hour> [o'clock | h <digits>] [<part>] | <hour> [h <digits>] (am {0to12} | pm {12to24}) | [at | around] (half [past] <twelve> {30} | [a] quarter past <twelve> {15} | [a] quarter to <twelve> {-15} | five past <twelve> {5} | ten past <twelve> {10} | twenty past <twelve> {20} | twenty five past <twelve> {25} | five to <twelve> {-5} | ten to <twelve> {-10} | twenty to <twelve> {-20} | twenty five to <twelve> {-25}) [<part>] | this (morning {4to12} | afternoon {12to19} | evening {17to24}) at <hour> [h <digits>])",
+                "((at | around) <hour> [o'clock | h <digits>] [<part>] | <hour> [h <digits>] (am {0to12} | pm {12to24}) | [at | around] (half [past] <twelve> {30} | [a] quarter past <twelve> {15} | [a] quarter to <twelve> {-15} | five past <twelve> {5} | ten past <twelve> {10} | twenty past <twelve> {20} | twenty five past <twelve> {25} | five to <twelve> {-5} | ten to <twelve> {-10} | twenty to <twelve> {-20} | twenty five to <twelve> {-25}) [<part>] | this (morning {4to12} | afternoon {12to19} | evening {17to24}) at <hour> [o'clock | h <digits>])",
+            "bare-hour" to
+                "<twelve>",
             "hour" to
                 "(<number> | one {1}) {x60}",
             "twelve" to
@@ -448,21 +483,21 @@ internal object SentenceRules {
             "been" to
                 "were",
             "was" to
-                "it was | it's | that was | that's | I meant | I said | make it | make that",
+                "(it was | that was) {kind} | it's | that's | I meant | I said | make it | make that",
             "no-was" to
                 "<no> [,] <was>",
             "meant" to
-                "[oh [,]] [actually [,]] (it was | that was | I meant | I said | make it | make that)",
+                "[oh [,]] ([actually [,]] ((it was | that was) {kind} | I meant | I said | make it | make that) | actually [,])",
             "it-was" to
                 "it was | that was",
             "change" to
                 "change | set | correct",
             "change-it" to
-                "change it",
+                "change (it | that)",
             "to" to
                 "to",
             "remove" to
-                "remove | delete | scratch | take out | clear",
+                "remove | delete | scratch | take out | get rid of | clear",
             "remove-it" to
                 "(remove | delete | scratch | scrap | cancel) (it | that)",
             "remove-all" to

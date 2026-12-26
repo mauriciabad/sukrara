@@ -32,7 +32,9 @@ import Testing
         let before = c["before"] as? [[Any]] ?? []
         return TreatmentSentence.read(
             c["t"] as! String, language: c["l"] as! String, now: now(doc, c), zone: zone,
-            usual: UsualAmounts(rapid: usual["rapid"] ?? [], long: usual["long"] ?? [], carbs: usual["carbs"] ?? []),
+            usual: UsualAmounts(
+                rapid: usual["rapid"] ?? [], long: usual["long"] ?? [], carbs: usual["carbs"] ?? [],
+                takesLong: c["pump"] == nil),
             before: before.map {
                 SaidTreatment(
                     kind: Treatment.Kind(rawValue: $0[0] as! String)!, amount: $0[1] as! Double,
@@ -40,11 +42,12 @@ import Testing
             })
     }
 
-    /// As a case writes it: `rapid 9`, `long 18 -20`, `carbs 45 21:00`.
+    /// As a case writes it: `rapid 9`, `rapid 9 now`, `long 18 -20`, `carbs 45 21:00`.
     static func got(_ said: Said, _ doc: Json, _ c: Json) -> [String] {
         let today = TreatmentForm.Day(now(doc, c), zone: zone)
         return said.treatments.map { s in
             var time = ""
+            if s.time == .now { time = " now" }
             if case .ago(let m)? = s.time { time = " -\(m)" }
             if case .at(let day, let m)? = s.time {
                 time = String(format: " %02d:%02d", m / 60, m % 60)
@@ -118,6 +121,50 @@ import Testing
         for (l, n) in try #require(doc["reads"] as? [String: Int]) {
             #expect(reads[l, default: 0] >= n, "\(l): \(reads)")
         }
+    }
+
+    /// Every way a time of the clock is said (cases/clock.json), against a clock that is walked back from now minute by minute.
+    @Test func everyTimeOfTheClockIsTheLastOneThatHasBeen() throws {
+        let doc = try Self.file("cases/clock.json"), nows = try #require(doc["now"] as? [String])
+        var i = 0
+        for l in TreatmentSentence.languages.sorted() {
+            let language = try #require(doc[l] as? Json)
+            for group in try #require(language["groups"] as? [Json]) {
+                let hours = group["hours"] as! [String: Int], ways = group["at"] as! [String: Int]
+                let after = (language["after"] as! [String: [Int]]).map { ("", $0.key, $0.value) }
+                let before = (group["before"] as? [String: [Int]] ?? [:]).map { ($0.key, "", $0.value) }
+                let parts = (after + before).sorted { $0.0 + $0.1 < $1.0 + $1.1 }
+                for (hour, h) in hours.sorted(by: { $0.key < $1.key }) {
+                    for (way, minutes) in ways.sorted(by: { $0.key < $1.key }) {
+                        for part in [("", "", [0, 24]), parts[i % parts.count]] {
+                            i += 1
+                            let c: Json = [
+                                "l": l, "now": "2026-06-15T\(nows[i % nows.count])",
+                                "t":
+                                    "\(language["dose"]!) \(part.0)\(way.replacingOccurrences(of: "{h}", with: hour))\(part.1)",
+                            ]
+                            let said = Self.read(doc, c)
+                            let want = Self.lastTime(h, minutes, part.2, nows[i % nows.count])
+                            #expect(Self.got(said, doc, c) == (want.map { ["rapid 6.0 \($0)"] } ?? []), "\(c): \(said)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The last time before `now` a clock showed `hour` and `minutes` (up to 12: one of 12 hours), as `got` writes it; nil = more than
+    /// 6 hours ago while it may be another half of the day, else more than 12.
+    static func lastTime(_ hour: Int, _ minutes: Int, _ part: [Int], _ now: String) -> String? {
+        let now = Int(now.prefix(2))! * 60 + Int(now.suffix(2))!, wanted = hour * 60 + minutes
+        let been = (0..<1440).filter { ago in
+            let minute = (now - ago + 1440) % 1440
+            let isIn = [minute, minute + 1440].contains { part[0] * 60 <= $0 && $0 < part[1] * 60 }
+            return isIn && (hour > 12 ? minute == wanted : minute % 720 == wanted % 720)
+        }
+        guard let ago = been.first, ago <= (been.count > 1 ? 360 : 720) else { return nil }
+        let minute = (now - ago + 1440) % 1440
+        return String(format: "%02d:%02d", minute / 60, minute % 60) + (ago > now ? " 2026-06-14" : "")
     }
 
     /// Whatever is said, nothing in this code can save, show or send it: it can only return an answer.

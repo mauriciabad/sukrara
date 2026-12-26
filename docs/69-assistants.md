@@ -185,9 +185,9 @@ What each part of the first step brought in, and what it left out.
 ### The list, and how a sentence is read (`contracts/assistants`)
 
 **In:** the [list of actions](../contracts/assistants/actions.json); **a list of whole commands** in Spanish, Catalan and English, as data that can be read
-([`common.json`](../contracts/assistants/sentences/common.json) and a file of words per language); one small engine in Kotlin and one in Swift, which give the same answer to 7,000 known sentences and to 52,000 made or broken by chance. How it works and what can be said: [README](../contracts/assistants/README.md).
+([`common.json`](../contracts/assistants/sentences/common.json) and a file of words per language); one small engine in Kotlin and one in Swift, which give the same answer to 8,500 known sentences and to 60,000 made or broken by chance. How it works and what can be said: [README](../contracts/assistants/README.md).
 
-**A sentence is one of the commands word for word, or nothing is filled in** and the form says what can be said. Two readings: nobody knows, so nothing either.
+**A sentence is one of the commands word for word, or nothing is filled in** and the form says what can be said. Two readings that differ: nobody knows, so nothing either, also when only one of them would do.
 
 **What was tried before, and is out: rules for flexible wording, built three times.** Three independent reviews broke each build within an hour (29, 22 and 22 findings).
 
@@ -202,22 +202,30 @@ Whatever understands many wordings has to throw words away or give them a second
 
 | | Flexible rules, last build | Commands |
 |---|---|---|
-| Lines of an engine, Swift / Kotlin | 735 / 749 | 347 / 424, of code 273 / 318; the answer's types not counted |
-| Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences |
-| … filled in without a mark though the file says *ask* | | 14, which say what is read; listed in `known.json` for somebody else to judge |
-| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 290 |
-| The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 175 / 0 |
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 385 / 482, of code 300 / 361; the answer's types not counted |
+| Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences, and of the fourth reviewer's 1,668 since his findings are closed |
+| … filled in without a mark though the file says *ask* | | 11, which say what is read; listed in `known.json` for somebody else to judge |
+| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 304 |
+| The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 192 / 0 |
 
-The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**: a fourth reviewer decides. Real voices will be worse.
+The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**, so a fourth reviewer looked: 1 of 1,350 everyday sentences was clear and wrong, and four holes had to be closed.
+
+| The fourth review's holes | What came back | Now |
+|---|---|---|
+| *"A la 1 y media"*, one o'clock in digits | 30 minutes ago | 1:30 |
+| A meal at an hour of the other half of the day: *"he cenado a las 9"*, said the morning after | 9 this morning | 9 pm yesterday, with the day; over 12 hours ago it asks |
+| A kind without its amount, before another number in words: *"I took my rapid twenty five minutes ago"* | 20 of rapid, 5 minutes ago | asks how much |
+| *"Me he puesto 9 unidades"*, when no long-acting was ever logged | rapid, without a mark | rapid, marked |
 
 **Decided while building:**
 - **A number alone is never an amount.** Apple's recogniser loses nearly every brand name: *"20 de Toujeo"* came out as *"20"* in Catalan (**M**). *"9 unidades"* and nothing else stays rapid, as the owner wants; near a usual long-acting dose, unlike their
-  rapid doses, or over 15 while nothing is known, it asks; else, while nothing is known, it is marked.
+  rapid doses, or over 15 while nothing is known, it asks; else it is marked while their rapid or their long-acting isn't known. Beside carbs, *"45 gramos y 6 unidades"*, it is read the same way and always marked.
 - **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting. With another amount too, nobody knows, so it asks.
-- **One time for each amount**: *"5 de rápida ahora y 18 de lenta hace una hora"*. One time with two verbs asks.
+- **One time for each amount**: *"5 de rápida ahora y 18 de lenta hace una hora"*. One time with two verbs asks. *Ahora* and *acabo de* are said back as now, or a form that still has another sentence's time would keep it.
 
 **Left out, and why:**
-- *"He comido 45 gramos y me he puesto 5 unidades"*: 5 of what, when a kind can get lost? It would add 9 of the 794.
+- *"15 de acción rápida"*, *"15 fast acting"*, *"he corregido con 15"*: said of the sugar for a low as much as of insulin. *"6 de rápida antes de comer"*: when was that?
+- *"Le he puesto 3 de rápida"*, a parent speaking: not decided.
 - *Me pongo* (a habit, a plan), *la lenta son 20* (what somebody always takes), another person's doses, ranges, *".5"*: two readings.
 - Foods, glucose values and reasons: they would have to be words that are passed over.
 - *"10, no, perdón, 12"*, *"otras 5"*, *"5 y luego 3 más"*, *"al revés"*, and free conversation: for the form, or for a language model if it is turned on (Q3).

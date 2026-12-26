@@ -48,7 +48,7 @@ class TreatmentSentenceTest {
             c.text("t")!!,
             c.text("l")!!,
             LocalDateTime.parse(c.text("now") ?: doc.text("now")),
-            UsualAmounts(amounts("rapid"), amounts("long"), amounts("carbs")),
+            UsualAmounts(amounts("rapid"), amounts("long"), amounts("carbs"), takesLong = "pump" !in c),
             before.map { it.jsonArray }.map {
                 val ago = it.getOrNull(2)?.jsonPrimitive?.int
                 SaidTreatment(kinds.getValue(it[0].jsonPrimitive.content), it[1].jsonPrimitive.double, ago?.let { m -> SaidTime.Ago(-m) })
@@ -56,11 +56,12 @@ class TreatmentSentenceTest {
         )
     }
 
-    /** As a case writes it: `rapid 9`, `long 18 -20`, `carbs 45 21:00`. */
+    /** As a case writes it: `rapid 9`, `rapid 9 now`, `long 18 -20`, `carbs 45 21:00`. */
     private fun written(s: SaidTreatment, now: LocalDateTime): String {
         val time =
             when (val t = s.time) {
                 null -> ""
+                SaidTime.Now -> " now"
                 is SaidTime.Ago -> " -${t.minutes}"
                 is SaidTime.At -> " %02d:%02d".format(t.minute / 60, t.minute % 60) + if (t.day == now.toLocalDate()) "" else " ${t.day}"
             }
@@ -152,6 +153,76 @@ class TreatmentSentenceTest {
     private fun assertReads(doc: JsonObject, reads: Map<String, Int>) {
         val least = doc.getValue("reads").jsonObject.mapValues { it.value.jsonPrimitive.int }
         assertTrue("$reads, not $least", least.all { (l, n) -> reads.getValue(l) >= n })
+    }
+
+    /** Every way a time of the clock is said (cases/clock.json), against a clock that is walked back from now minute by minute. */
+    @Test
+    fun `every time of the clock is the last one that has been`() {
+        val doc = file("cases/clock.json")
+        val nows = doc.getValue("now").jsonArray.map { it.jsonPrimitive.content }
+        val wrong = mutableListOf<String>()
+        var i = 0
+        for (l in TreatmentSentence.LANGUAGES) {
+            val language = doc.getValue(l).jsonObject
+            for (group in language.getValue("groups").jsonArray.map { it.jsonObject }) {
+                val after = language.getValue("after").jsonObject.map { (words, hours) -> Triple("", words, hours) }
+                val before =
+                    group["before"]
+                        ?.jsonObject
+                        .orEmpty()
+                        .map { (words, hours) -> Triple(words, "", hours) }
+                val parts = after + before
+                for ((hour, h) in group.getValue("hours").jsonObject) {
+                    for ((way, minutes) in group.getValue("at").jsonObject) {
+                        for ((first, last, hours) in listOf(after[0], parts[i % parts.size])) {
+                            i++
+                            val now = nows[i % nows.size]
+                            val text = "${language.text("dose")} $first${way.replace("{h}", hour)}$last"
+                            val at = LocalDateTime.parse("2026-06-15T$now")
+                            val said = TreatmentSentence.read(text, l, at)
+                            val part = hours.jsonArray.map { it.jsonPrimitive.int }
+                            val want = lastTime(h.jsonPrimitive.int, minutes.jsonPrimitive.int, part, at)
+                            if (said.treatments.map { written(it, at) } != listOfNotNull(want)) wrong += "$l $text, $now: $said, not $want"
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    /**
+     * The last time before [now] a clock showed [hour] and [minutes] (up to 12: one of 12 hours); null = more than 6 hours ago while it may
+     * be another half of the day, else more than 12.
+     */
+    private fun lastTime(hour: Int, minutes: Int, part: List<Int>, now: LocalDateTime): String? {
+        val been =
+            (0L..<24 * 60).map(now::minusMinutes).filter { t ->
+                val minute = t.hour * 60 + t.minute
+                val isIn = listOf(minute, minute + 24 * 60).any { it >= part[0] * 60 && it < part[1] * 60 }
+                val wanted = LocalDateTime.of(2026, 1, 1, hour % 24, 0).plusMinutes(minutes.toLong())
+                isIn && t.minute == wanted.minute && if (hour > 12) t.hour == wanted.hour else t.hour % 12 == wanted.hour % 12
+            }
+        val last = been.firstOrNull()?.takeIf { it >= now.minusHours(if (been.size > 1) 6 else 12) } ?: return null
+        val day = if (last.toLocalDate() == now.toLocalDate()) "" else " ${last.toLocalDate()}"
+        return "rapid 6.0 %02d:%02d".format(last.hour, last.minute) + day
+    }
+
+    /** A new word of a clock time has its line in cases/clock.json. */
+    @Test
+    fun `every word of a time of the clock is tried`() {
+        val doc = file("cases/clock.json")
+        for (l in TreatmentSentence.LANGUAGES) {
+            val places = file("$l.json").getValue("places").jsonObject
+
+            fun words(place: String): List<String> {
+                val text = places.text(place).orEmpty()
+                val inner = Regex("<([a-z-]+)>").findAll(text).map { it.groupValues[1] } - "number"
+                return text.replace(Regex("[<{][^>}]*[>}]|[()\\[\\]|]"), " ").split(' ') + inner.flatMap(::words)
+            }
+            val tried = SentenceGrammar.words(doc.getValue(l).toString().replace(Regex("[\"{}\\[\\],]"), " ")).toSet()
+            assertEquals(l, emptySet<String>(), words("clock").flatMap(SentenceGrammar::words).toSet() - tried)
+        }
     }
 
     /** Whatever is said, nothing in this code can save, show or send it: it can only return an answer. */
