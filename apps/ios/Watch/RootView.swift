@@ -10,6 +10,7 @@ struct RootView: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
+        let _ = Self._logChanges()
         @Bindable var model = model
         NavigationStack {
             switch model.read {
@@ -21,7 +22,13 @@ struct RootView: View {
                         TreatmentsPage(card: card).asPictured().tag(WatchPage.treatments)
                     }
                     .tabViewStyle(.verticalPage)
-                    .navigationDestination(isPresented: $model.looksBack) { GraphPage(card: card).asPictured() }
+                    .navigationDestination(isPresented: $model.looksBack) {
+                        if TryCrown.without == "page" {
+                            Text(verbatim: "pushed")
+                        } else {
+                            GraphPage(card: card).asPictured()
+                        }
+                    }
                     .navigationDestination(isPresented: $model.showsBell) { BellPage(name: card.name).asPictured() }
                 } else {
                     NothingYet(
@@ -48,11 +55,15 @@ struct RootView: View {
             }
         }
         .sheet(item: $model.sheet) { sheet in
-            switch sheet {
-            case .lengths(let side): MuteLengths(side: side).asPictured()
-            case .answer(let id, let what): AnswerPage(id: id, what: what).asPictured()
-            default: LogSheet(sheet: sheet).asPictured()
+            Group {
+                switch sheet {
+                case .lengths(let side): MuteLengths(side: side).asPictured()
+                case .answer(let id, let what): AnswerPage(id: id, what: what).asPictured()
+                default: LogSheet(sheet: sheet).asPictured()
+                }
             }
+            // the page under it would shine through its buttons
+            .presentationBackground(.black)
         }
         .onOpenURL { url in
             model.showsBell = false

@@ -14,6 +14,7 @@ struct OverviewPage: View {
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
+        let _ = Self._logChanges()
         TimelineView(.periodic(from: PageClock.began, by: isDimmed ? 60 : 5)) { time in
             // the watch draws a lowered wrist about once a minute: the value has its time then
             let data = isDimmed ? card.said(at: time.date) : card.data(at: time.date)

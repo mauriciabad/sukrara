@@ -55,6 +55,12 @@ def made():
     return watches()
 
 
+def used(pid):
+    """Seconds of a processor so far."""
+    t = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return sum(float(x) * 60**k for k, x in enumerate(reversed(t.split(":")))) if t else 0
+
+
 def parse(spec):
     spec, _, more = spec.partition("?")
     parts = spec.split(":")
@@ -106,7 +112,15 @@ def main():
                         before = now
                         time.sleep(0.8)
                     os.kill(pid, 0)
-                    if page.startswith("graph"):  # it hung here once: where the time goes
+                    said = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "8s", "--info", "--debug", "--style", "compact",
+                                           "--predicate", 'subsystem == "com.apple.SwiftUI"'], capture_output=True, text=True, timeout=90).stdout
+                    open(path[:-4] + ".log.txt", "w").write(said[-60000:])
+                    busy = used(pid)
+                    time.sleep(1)
+                    busy = used(pid) - busy
+                    if busy > 0.5:  # it has no rest: a page that hangs lives on and leaves no crash report
+                        bad += 1
+                        print(f"HANGS: {name} {size} {look}, {busy * 100:.0f} % of a processor")
                         subprocess.run(["sample", str(pid), "1", "-file", path[:-4] + ".sample.txt"], capture_output=True, timeout=60)
                     shots.append((f"{size} {LOOKS[look]}", path))
                 except (OSError, ValueError, subprocess.SubprocessError) as e:
