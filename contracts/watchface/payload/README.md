@@ -231,7 +231,7 @@ waited for a key*).
 | `id` | the entry's id, a lowercase UUID v4 the watch makes when the person confirms (`Cryptography.randomBytes(16)`, version and variant bits set): it becomes the treatment's id in the log (contracts/treatments: created once by the device that creates it) |
 | `k` | `rapid` / `long` / `carbs` |
 | `a` | the amount as the phone stores it: insulin with at most one decimal (`4.5`, `14`), carbs in whole grams (`30`) |
-| `t` | when it was taken, epoch s on the phone's clock (the watch clock + `lead`, below) |
+| `t` | when it was taken, epoch s on the phone's clock (the watch clock + `lead`, below, as it is when the entry is sent: a wrong one of before never moves a dose) |
 | `s` | when this try is sent, epoch s on the phone's clock, new on every try |
 | `f` | `1` = log it although a pen entry is near (the person said *Log anyway* after `pen`), else `0` |
 | `mac` | HMAC-SHA256 with the key (its 32 bytes) over `id|k|a|t|s|f` (the strings exactly as sent, joined by `|`), lowercase hex |
@@ -241,7 +241,7 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 
 | `r` | When | Stored? | The watch |
 |---|---|---|---|
-| `sig` | no key on the phone, or `mac` doesn't match | no | keeps it; sends it again once a push brought a key (another app on the phone can't sign) |
+| `sig` | `mac` doesn't match (or the phone takes no writes at all) | no | keeps it; sends it again once a push brought another key (another app on the phone can't sign) |
 | `clock` | `s` more than 300 s from the phone's clock; the answer has `now` (the phone's clock) | no | sets `lead` from `now` and sends it again at once (a replay outside that window also ends here) |
 | `id` | `id` isn't a lowercase UUID v4 | no | drops it (a bug) |
 | `kind` | `k` isn't one of the three (notes stay the phone's) | no | drops it |
@@ -249,12 +249,13 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 | `amount` | not a number, zero, over 100 u / 500 g, or more decimals than the phone stores (the phone's Add treatment limits, `TreatmentForm`; never rounded behind the person's back) | no | drops it |
 | `when` | `t` more than 1439 min before the phone's clock (a day), before this phone made its key (below), or more than 300 s after the phone's clock | no: the phone lists it as *Not logged from your watch* | drops it, says *Not logged: too old* |
 | `off` | this phone takes no entries now (as `log` null) | no | drops it, says so |
-| `pen` | rapid or long insulin a pen entry of the same insulin already logged near `t` (the phone's *Already logged by your pen?*), `f` 0: `pen: {t, a}` | no | asks the person; *Log anyway* sends it again with `f` = 1 (a new `s` and `mac`), *Cancel* drops it |
+| `pen` | rapid or long insulin a pen entry of the same insulin already logged near `t` (the phone's *Already logged by your pen?*), `f` 0: `pen: {t, a}` | no | asks the person, at once or, when nobody looks, when the app is next opened; *Log anyway* sends it again with `f` = 1 (a new `s` and `mac`), *Cancel* drops it |
 | `stored` | everything else: stored exactly as the phone's own Add treatment stores it (the same log, sync, quiet rules and uploads); `e` = `{t, k, a}` (`t` no later than the phone's clock) | yes | removes it from the outbox, says *Logged* |
 
 A request that isn't one (another path: 404; another method: 405; over 1 KB: 413; no parseable body or a field
-missing: 400 with `{r: bad}`) stores nothing. What the phone couldn't do (its storage failed, no time) is a 503 without an
-answer: the watch keeps the write and sends it again.
+missing: 400 with `{r: bad}`) stores nothing. What the phone couldn't do (its key can't be read for now, its storage failed, no
+time) is a 503 without an answer: the watch keeps the write and sends it again. Never `sig` for a key that can't be read: the
+watch would wait for another one, and this phone's stays the same.
 
 **The outbox** (the watch): an entry goes into storage when the person confirms it, with its id; it leaves only on
 `stored` / `known` or a drop above, **or when a payload's `tx.i` has its id's first 8 characters** (an answer lost after the phone stored it).
@@ -341,14 +342,15 @@ the alert notification and home offer (`AlertControls`), never a rule of its own
 | `mac` | HMAC-SHA256 with the key over `id|do|side|min|s|c`, lowercase hex (without `c`: over the first five) |
 
 Answers (HTTP 200, `{id, r, …}`), checked in this order: `sig`, `clock` (with `now`), `id` as for entries; `action` = not
-one of the combinations above (nothing changes; the watch drops it); `known` = this action id was done in the last 10
-minutes (a retry, a replay: done once); `when` = **no alert is ever silenced by an old press** (nothing changes; the watch drops
+one of the combinations above (nothing changes; the watch drops it); `known` = this action id was done in the last
+day (a retry, a replay: done once); `when` = **no alert is ever silenced by an old press** (nothing changes; the watch drops
 it and says *Not sent*):
 
 - `mute` and `less`, which silence, count for 10 minutes from `c`: a moment without the phone, one or two of the watch's
   own tries. The watch lets them go by itself after that, so it never says *Waiting for the phone* for a mute that won't come.
 - `unmute` and `usual`, which bring alerts back, count for a day, as an entry does: who pressed *Unmute* wants to be woken,
-  also when the phone was away meanwhile.
+  also when the phone was away meanwhile. But not over a later word: when that side (or all) was muted on the phone more than 300 s
+  after the press (for `usual`: asked to remind less), nothing they muted since rings for it.
 - None from before this phone made its key (*What waited for a key*), and none more than 300 s after the phone's clock.
 - One without `c` is answered `when` always: it was pressed now or a month ago, and nothing in it says which. **Muting from the
   watch needs the watch app that says it**. An older one (0.20.0) shows *Not sent* on its own screens; its actions on Garmin's

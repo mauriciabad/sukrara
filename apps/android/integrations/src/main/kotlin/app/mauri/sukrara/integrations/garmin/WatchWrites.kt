@@ -6,6 +6,8 @@ package app.mauri.sukrara.integrations.garmin
 import app.mauri.sukrara.core.data.reasonOf
 import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.AlertControls
+import app.mauri.sukrara.core.model.AlertNote
+import app.mauri.sukrara.core.model.AlertNoteType
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.Treatment
@@ -233,15 +235,20 @@ class WatchWrites(
     private val alerts: AlertControls?,
     private val clock: Clock,
     private val log: (String) -> Unit = {},
+    /** The alerts' recent history (*Lately*): what the person muted on this phone since a press on the watch. */
+    private val lately: suspend () -> List<AlertNote> = { emptyList() },
     /** A mute came: whether it says when it was pressed. One that doesn't is never done: the watch app needs its update. */
     private val dated: (Boolean) -> Unit = {},
 ) {
     private val lock = Mutex()
 
-    /** Mute actions already done (by id) in the last [CLOCK_S] × 2: a replay inside the send window does nothing. */
+    /** Mute actions already done (by id) in the last [DAY_S], as long as any of them counts: the same one again does nothing. */
     private val doneMutes = LinkedHashMap<String, Long>()
 
-    /** The answer to [req]; what the phone couldn't do (its storage failed, no time) is none, and the watch keeps the write. */
+    /**
+     * The answer to [req]; what the phone couldn't do (its key couldn't be read, its storage failed, no time) is none, and the
+     * watch keeps the write.
+     */
     fun answer(req: HttpRequest): HttpAnswer =
         runBlocking {
             try {
@@ -275,7 +282,7 @@ class WatchWrites(
         if (!UUID_V4.matches(id)) return ok(id, "id")
         val kind = KINDS[k] ?: return ok(id, "kind")
         val at = t.toLongOrNull()?.let(Instant::ofEpochSecond) ?: return ok(id, "when")
-        val since = key?.since() ?: return ok(id, "sig")
+        val since = checkNotNull(key?.since()) { "no key" }
         val e = WatchEntry(id, kind, a, at, force == "1", since)
         val done = lock.withLock { entries.add(e) }
         // ids and outcomes only, never an amount or the key
@@ -337,10 +344,14 @@ class WatchWrites(
         val controls = alerts ?: return ok(id, "off")
         return lock.withLock {
             val now = clock.now().epochSecond
-            doneMutes.entries.removeAll { now - it.value > 2 * CLOCK_S }
+            doneMutes.entries.removeAll { now - it.value > DAY_S }
             if (id in doneMutes) return@withLock ok(id, "known")
             if (!inTime(act, pressed?.toLongOrNull(), now)) {
                 log("watch $act $side: ${if (pressed == null) "doesn't say when it was pressed" else "pressed too long ago"}, not done")
+                return@withLock ok(id, "when")
+            }
+            if (silencedSince(act, side, pressed?.toLongOrNull())) {
+                log("watch $act $side: muted on this phone since it was pressed, not done")
                 return@withLock ok(id, "when")
             }
             // the alert runtime's own actions, the ones the notification and home offer
@@ -375,6 +386,29 @@ class WatchWrites(
     }
 
     /**
+     * Whether the person silenced on this phone, after they pressed *Unmute* or *Remind as usual* on the watch ([act], [pressed]),
+     * what it would bring back: their later word counts, and nothing they muted since rings for an old press. Later by more than
+     * [CLOCK_S], as the watch only estimates this phone's clock: *Undo* right after a mute is never taken for older than it.
+     */
+    private suspend fun silencedSince(
+        act: String,
+        side: String,
+        pressed: Long?,
+    ): Boolean {
+        if (pressed == null || act !in BRING_BACK) return false
+        return lately().any { n ->
+            val same =
+                when (n.type) {
+                    AlertNoteType.AllMuted -> act == "unmute" && side == "all"
+                    AlertNoteType.Muted -> act == "unmute" && WatchPayload.sideOf(n.kind) == side
+                    AlertNoteType.RemindLess -> act == "usual" && WatchPayload.sideOf(n.kind) == side
+                    else -> false
+                }
+            same && n.at.epochSecond > pressed + CLOCK_S
+        }
+    }
+
+    /**
      * THE VERSION RULE, before anything else is read: a write of another version (its `v`; none =
      * [UNVERSIONED]) is answered `r: v` with this phone's version, and nothing else of it is read (the watch keeps it
      * until the versions match). Null = this version.
@@ -386,14 +420,17 @@ class WatchWrites(
         return ok(f["id"].orEmpty(), "v", "v" to JsonPrimitive(WatchPayload.VERSION))
     }
 
-    /** The signature and the send time: null when both hold, else the answer. */
+    /**
+     * The signature and the send time: null when both hold, else the answer. A key that can't be read now is no wrong signature:
+     * after `sig` the watch waits for another key, which never comes, so there is no answer then and it sends the write again.
+     */
     private suspend fun checked(
         id: String,
         signed: List<String>,
         s: String,
         mac: String,
     ): HttpAnswer? {
-        val k = key?.get() ?: return ok(id, "sig")
+        val k = checkNotNull((key ?: return ok(id, "sig")).get()) { "no key" }
         if (!MessageDigest.isEqual(sign(k, signed).toByteArray(), mac.lowercase().toByteArray())) return ok(id, "sig")
         val now = clock.now().epochSecond
         val sent = s.toLongOrNull()
@@ -439,6 +476,7 @@ class WatchWrites(
         /** The mute lengths the watch offers (minutes; 0 = until turned off). */
         val MUTE_MINUTES = setOf(15, 30, 60, 120, 0)
         val SIDES = setOf("all", "low", "high")
+        private val BRING_BACK = setOf("unmute", "usual")
 
         private const val TIMEOUT_MS = 4_000L
 

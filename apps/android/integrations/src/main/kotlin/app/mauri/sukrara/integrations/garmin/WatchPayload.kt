@@ -229,6 +229,9 @@ object WatchPayload {
             "no_data" to "none",
         )
 
+    /** The side (`low`, `high`) of alert kind [kind]; null = none of ours. */
+    internal fun sideOf(kind: String?): String? = RING_KINDS.firstOrNull { it.first == kind }?.second
+
     private val LOGGED = setOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
 
     private fun live(

@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -405,7 +406,10 @@ class GarminLink(
 
     @Volatile private var force = false
 
-    val writes = WatchWrites(key, entries, alerts, clock, ::trace) { dated -> _state.update { it.copy(undatedMute = !dated) } }
+    val writes =
+        WatchWrites(key, entries, alerts, clock, ::trace, lately = { glucose.first().alerts.lately }) { dated ->
+            _state.update { it.copy(undatedMute = !dated) }
+        }
 
     /** What was last said of the key ([secret]): said once, not at every reading. */
     @Volatile private var keyTrouble: String? = null

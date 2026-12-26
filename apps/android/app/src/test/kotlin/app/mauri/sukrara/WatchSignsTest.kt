@@ -10,6 +10,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.model.AlertControls
+import app.mauri.sukrara.core.model.AlertNote
+import app.mauri.sukrara.core.model.AlertNoteType
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.SourceSpec
@@ -169,10 +171,13 @@ class WatchSignsTest {
         return WatchTreatments({ treatments }) { late += it }
     }
 
-    private fun TestScope.link(entries: WatchTreatments) =
+    private fun TestScope.link(
+        entries: WatchTreatments,
+        glucose: MutableStateFlow<GlucoseState> = MutableStateFlow(GlucoseState.Initial.copy(spec = SourceSpec.YourSensor)),
+    ) =
         GarminLink(
             InMemorySettingsRepository(),
-            MutableStateFlow(GlucoseState.Initial.copy(spec = SourceSpec.YourSensor)),
+            glucose,
             log,
             InMemoryReadingsRepository(),
             watch,
@@ -220,11 +225,12 @@ class WatchSignsTest {
         side: String,
         minutes: String,
         pressed: Long?,
+        act: String = "mute",
     ) = write(
         WatchWrites.MUTE,
         *listOfNotNull(
             "id" to id,
-            "do" to "mute",
+            "do" to act,
             "side" to side,
             "min" to minutes,
             "s" to "$now",
@@ -260,6 +266,31 @@ class WatchSignsTest {
             assertTrue(entries.add(e) is WatchLogged.Known)
             assertEquals(listOf(4.5, 1.0, 2.0), stored().map { it.amount })
             assertTrue(stored().all { it.kind == TreatmentKind.RapidInsulin })
+            link.stop()
+        }
+
+    @Test
+    fun `an unmute that waited on the watch leaves what was muted on the phone since`() =
+        runTest {
+            val glucose = MutableStateFlow(GlucoseState.Initial.copy(spec = SourceSpec.YourSensor))
+            val link = link(entries(), glucose)
+            clock.advance(Duration.ofHours(3))
+            val since = AlertNote(clock.now() - Duration.ofMinutes(20), AlertNoteType.Muted, "very_low", minutes = 120)
+            val less = since.copy(type = AlertNoteType.RemindLess, kind = "high", minutes = null)
+            glucose.value = glucose.value.copy(alerts = glucose.value.alerts.copy(lately = listOf(since, less)))
+
+            fun GarminLink.back(
+                n: Int,
+                act: String,
+                side: String,
+                pressed: Long,
+            ) = mute(uuid(n), side, "0", pressed, act)
+            assertEquals("the lows were muted since", "when", link.back(1, "unmute", "low", now - 3600))
+            assertEquals("and the highs asked to remind less", "when", link.back(2, "usual", "high", now - 3600))
+            assertEquals("not muted, though", "done", link.back(3, "unmute", "high", now - 3600))
+            assertEquals("and Mute all wasn't touched", "done", link.back(4, "unmute", "all", now - 3600))
+            assertEquals("pressed after that mute", "done", link.back(5, "unmute", "low", now - 60))
+            assertEquals(listOf("high back", "all back", "low back"), alarms)
             link.stop()
         }
 

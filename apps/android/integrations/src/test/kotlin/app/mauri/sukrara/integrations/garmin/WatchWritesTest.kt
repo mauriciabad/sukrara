@@ -232,11 +232,75 @@ class WatchWritesTest {
     fun noKeyOnThePhoneSignsNothing() {
         val c = entries.getValue("cases").jsonArray[0].jsonObject
         val port = Port()
-        for (none in listOf(null, WatchKey(Refusing(IllegalArgumentException("unknown secret")), clock))) {
-            val a = WatchWrites(none, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.ENTRIES, c))
-            assertTrue(a.body.contains("\"r\":\"sig\""))
-        }
+        val a = WatchWrites(null, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.ENTRIES, c))
+        assertTrue(a.body.contains("\"r\":\"sig\""))
         assertTrue(port.got.isEmpty())
+    }
+
+    /**
+     * After `sig` the watch waits for another key, and this phone's stays the same: a dose sent while the Keystore was busy would
+     * never leave the watch, and nobody would hear of it. So it gets no answer, and the watch sends it again.
+     */
+    @Test
+    fun aKeyThatCantBeReadForNowLeavesTheDoseOnTheWatch() {
+        val c = entries.getValue("cases").jsonArray[0].jsonObject
+        val port = Port()
+        val answer = c.getValue("answer").jsonObject
+        val id = answer.getValue("id").jsonPrimitive.content
+        port.outcome = WatchLogged.Stored(treatment(answer.getValue("e").jsonObject, id)!!)
+        val secure = Refusing(null)
+        runBlocking { secure.write(WatchKey.NAME, bytes + ByteBuffer.allocate(8).putLong(made).array()) }
+        secure.why = SecretUnreadableException(WatchKey.NAME, transient = true, cause = null)
+        val writes = WatchWrites(WatchKey(secure, clock), port, null, clock, log = { SentLog.line(it) })
+        assertEquals("503 Service Unavailable", writes.answer(request(WatchWrites.ENTRIES, c)).status)
+        assertTrue(port.got.isEmpty())
+        secure.why = null
+        assertTrue(writes.answer(request(WatchWrites.ENTRIES, c)).body.contains("\"r\":\"stored\""))
+    }
+
+    /** Its answer was lost, so the watch sends it again hours later: a treatment logged since keeps the lows quiet. */
+    @Test
+    fun anUnmuteDoneOnceIsNeverDoneAgainWhileItCounts() {
+        var back = 0
+        val controls =
+            object : AlertControls {
+                override suspend fun mute(
+                    kind: String,
+                    minutes: Int,
+                ) = Unit
+
+                override suspend fun unmute(kind: String) {
+                    back++
+                }
+
+                override suspend fun remindLess(kind: String) = Unit
+
+                override suspend fun remindAsUsual(kind: String) = Unit
+
+                override suspend fun muteAll(minutes: Int?) = Unit
+
+                override suspend fun unmuteAll() = Unit
+            }
+        val writes = WatchWrites(key(made), Port(), controls, clock, log = { SentLog.line(it) })
+        val pressed = clock.now().epochSecond
+
+        fun send(): String {
+            val s = clock.now().epochSecond
+            val fields = listOf("d6b71945-0a6a-4972-8788-b35001122340", "unmute", "low", "0", "$s", "$pressed")
+            val body = listOf("id", "do", "side", "min", "s", "c").zip(fields).toMap()
+            val json = JsonObject((body + ("mac" to WatchWrites.sign(bytes, fields)) + ("v" to "7")).mapValues { JsonPrimitive(it.value) })
+            val type = mapOf("content-type" to "application/json")
+            val a = writes.answer(HttpRequest("POST", WatchWrites.MUTE, emptyMap(), type, body = json.toString()))
+            return Json
+                .parseToJsonElement(a.body)
+                .jsonObject
+                .getValue("r")
+                .jsonPrimitive.content
+        }
+        assertEquals("done", send())
+        clock.advance(Duration.ofHours(3))
+        assertEquals("known", send())
+        assertEquals(1, back)
     }
 
     /** A full phone: no answer at all, so the watch keeps the dose; never one that lets it go. */
