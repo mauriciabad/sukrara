@@ -98,8 +98,7 @@ final class FollowersAlerts {
         let kept = Kept(history: history, engine: engine.snapshot, watch: watch)
         // a disk that refuses costs an alert told twice after a restart, never one that isn't told
         _ = try? file.save(kept, now: clock.now)
-        let next = [engine.nextCheck(after: clock.now), watch.due(engine.settings.escalation)]
-            .compactMap { $0 }.min()
+        let next = [engine.nextCheck(after: clock.now), watch.due(engine.settings.escalation)].compactMap { $0 }.min()
         wake.schedule(at: next) { [weak self] in self?.take(.heard(.tick)) }
     }
 
