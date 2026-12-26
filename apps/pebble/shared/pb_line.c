@@ -5,6 +5,12 @@
 
 // ---- the line ----
 
+#if SK_PROFILES & 2
+#define SIGN icon // the app's lines have signs of its own too: no phone, time in range
+#else
+#define SIGN line_icon
+#endif
+
 static bool plain(const Part *p) { return p->icon < 0 && p->mark < 0; }
 static int sign(int font) { return font >= G28 ? 22 : font >= G24 ? 19 : font >= G18 ? (BIG ? 15 : 14) : 11; }
 // what goes before a part that isn't the first
@@ -47,7 +53,7 @@ void parts_at(const Part *p, int n, int x, int y, int at, int font, GColor c, GC
   for (int i = 0; i < n; i++, p++) {
     if (i) x += gap(p, font);
     if (p->icon >= 0) {
-      line_icon(p->icon, x + s / 2, y, s, own && p->icon == I_DROP ? kcol(RAPID) : own && p->icon == I_STATE ? SOFT : c, ground);
+      SIGN(p->icon, x + s / 2, y, s, own && p->icon == I_DROP ? kcol(RAPID) : own && p->icon == I_STATE ? SOFT : c, ground);
     } else if (p->mark >= 0) {
       markc(p->mark, x + s / 2, y, s - 1, own ? kcol(p->mark) : c);
     }

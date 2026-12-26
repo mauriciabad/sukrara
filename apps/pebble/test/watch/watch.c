@@ -5,6 +5,20 @@
 
 #include "sk_contract.h"
 
+#undef malloc
+#undef free
+bool watch_tight;
+static int s_blocks;
+void *watch_malloc(size_t n) {
+  if (watch_tight && s_blocks) return NULL;
+  s_blocks++;
+  return malloc(n);
+}
+void watch_free(void *p) {
+  s_blocks -= p != NULL;
+  free(p);
+}
+
 int32_t watch_clock;
 int watch_asked, watch_buzzes;
 bool watch_quiet, watch_full, watch_far;

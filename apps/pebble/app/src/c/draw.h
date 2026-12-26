@@ -13,6 +13,9 @@
 #define FR (BIG ? G18 : G14)   // their details
 #define FH (BIG ? G28B : G24B) // what the screen says
 #define FM (BIG ? G24 : G18)
+// the watch's texts are set larger than its model's own: what the person does is written one size up, where it fits
+extern bool g_large;
+#define UP(font) ((font) + (g_large && (font) < G28 ? 2 : 0))
 #define BAR (ROUND ? (BIG ? 42 : 36) : BIG ? 34 : 30) // the action bar's width
 // the numbers' sizes, by the screen and the unit, never by the reading
 #if PBL_DISPLAY_WIDTH >= 200
@@ -34,11 +37,13 @@ typedef struct {
   Value v;
   Part line[PARTS], foot[PARTS];
   uint8_t line_n, foot_n;
+  uint8_t loud;    // what stands at the bottom has to be seen: LOUD_…
   bool out;        // out of range, and current
   int16_t hist[SK_PROFILES & 2 ? 220 : 40];
   uint8_t hist_n;
   uint16_t rings;
 } View;
+enum { LOUD_AWAY = 1, LOUD_WAITS }; // the phone is out of reach, something waits for it
 enum { V_VALUE, V_WAITING, V_NO_SENSOR, V_NONE, V_WARMING, V_ENDED };
 extern View view;
 void view_update(void);

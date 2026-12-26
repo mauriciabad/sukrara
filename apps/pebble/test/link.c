@@ -235,6 +235,12 @@ int main(void) {
   phone(broken, c->n - 1, NULL);
   is("a damaged message after it changes nothing", pb_data()->payload.sent, t0);
   is("the glucose stays", pb_data()->payload.g.on, true);
+  watch_tight = true;
+  phone(broken, c->n - 1, NULL);
+  is("nor where there is no memory for a second one", pb_data()->payload.sent, t0);
+  phone(broken, c->n, NULL);
+  is("a whole one takes the kept one's place", pb_data()->payload.sent == t0 + 60 && pb_data()->payload.g.on, true);
+  watch_tight = false;
   pb_link_close();
   watch_asked = 0;
   pb_link_open(SK_PROFILE_FACE, changed);
