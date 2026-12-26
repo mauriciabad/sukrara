@@ -103,6 +103,8 @@ public enum FollowerJoinError: Error, Equatable, Sendable {
     case keychain
     /// This Mac's follower key couldn't be made.
     case keyFailed
+    /// The history of the person followed before is to be kept, and the disk still refuses that: nobody else's goes over it.
+    case historyWaits
 }
 
 public enum TreatmentSendResult: Equatable, Sendable {

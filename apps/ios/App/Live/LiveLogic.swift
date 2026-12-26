@@ -84,6 +84,8 @@ final class LiveLogic: Logic {
 
     /// Who sends one's own glucose to followers; nil = this version can't.
     private var share: LiveShare?
+    /// Where the second copy of what was chosen for them is (`LiveShare.known`).
+    private let sharingSecrets: (any SecretStoring)?
     /// The rules as the followers hear them, while the glucose that is open is one's own.
     private var followersAlerts: FollowersAlerts?
     /// Answered here before `followersAlerts` was there.
@@ -127,7 +129,12 @@ final class LiveLogic: Logic {
         self.outside = outside
         (self.secrets, self.isMadeUp) = (secrets, isMadeUp)
         self.changes = changes
-        (kept, state) = files.openSource(clock)
+        let opened = files.openSource(clock)
+        (kept, state) = (opened.store, opened.now)
+        sharingSecrets = shares?.secrets
+        if let shares {
+            state.sharing = LiveShare.known(state.sharing, isRead: opened.isKnown, in: shares.secrets)
+        }
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
         alertFile = files.alertFile
@@ -222,10 +229,15 @@ final class LiveLogic: Logic {
             await sensorEndFile.taken()
             tell(.sensorEnd(sensorEnd))
         }
+        let chosen = state.sharing
         if let was = await kept.back() {
             state = .joined(was, state)
             await kept.taken()
-            if let chosen = state.sharing { share?.goesOn(with: chosen) }
+        }
+        if let secrets = sharingSecrets, state.sharing != chosen || chosen?.isUnknown == true {
+            // the second copy may have been locked for that moment too
+            state.sharing = LiveShare.known(state.sharing, isRead: true, in: secrets)
+            if let now = state.sharing, now != chosen { share?.goesOn(with: now) }
         }
         await historyAgain()
         let lasts = !files.unread(now: clock.now).isEmpty
@@ -258,6 +270,8 @@ final class LiveLogic: Logic {
 
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
     private func resume() async {
+        // a damaged file is gone by now: that nobody knows the switch must not be
+        if state.sharing?.isUnknown == true { try? await kept.save(state) }
         ownLook = await lookFile.load() ?? LookFacts()
         sensorEnd = await sensorEndFile.load() ?? SensorEndSettings()
         tell(.look(look))
@@ -379,6 +393,7 @@ final class LiveLogic: Logic {
     private func take(_ now: SourceFacts) async {
         let before = state.source
         state.source = now
+        state.isSaid = true
         // somebody else's from now on: nothing more goes out, before anything else is done. That it is one's own again only its
         // history says (`read`)
         if !Self.isOwn(now) { endSharing() }
@@ -937,8 +952,10 @@ final class LiveLogic: Logic {
         guard next != (state.sharing ?? KeptSharing()) else { return true }
         let before = state.sharing
         state.sharing = next
+        if let secrets = sharingSecrets { LiveShare.keepCopy(next, in: secrets) }
         do { try await kept.save(state) } catch {
             state.sharing = before
+            if let secrets = sharingSecrets { LiveShare.keepCopy(before ?? KeptSharing(), in: secrets) }
             return false
         }
         return true

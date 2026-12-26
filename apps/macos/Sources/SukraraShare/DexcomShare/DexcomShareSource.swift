@@ -231,7 +231,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
-        self.heldFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
+        self.heldFile = JSONFileStore(
+            url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock)
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
@@ -490,7 +491,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
             // its *Delete*
             shelve()
             histories.readNobody()
-            try? await heldFile.save(Held())
+            // the person's own word: what the file had doesn't come back, if it couldn't be read until now
+            await heldFile.remove()
             snap = current
             snap.held = ""
             snap.treatments = []
@@ -901,6 +903,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
 
     /// The log of `account`'s history couldn't be read when it was opened: once it can be, it and the one of since are one.
     private func lookAgain(_ account: String) async {
+        // whose it holds now is known better here
+        if await heldFile.back() != nil { await heldFile.taken() }
         guard let file = histories[account]?.file, let kept = await file.back() else { return }
         histories.join(kept, of: account)
         await file.taken()

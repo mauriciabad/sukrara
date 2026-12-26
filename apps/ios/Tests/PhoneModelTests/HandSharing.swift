@@ -81,7 +81,7 @@ final class HandSharing: SharingEngine {
 final class HandEngines {
     /// The one of the last start.
     private(set) var engine: HandSharing!
-    private let secrets = InMemorySecretStore()
+    let secrets = InMemorySecretStore()
 
     var shares: LiveWorld.Shares {
         { [self] _ in

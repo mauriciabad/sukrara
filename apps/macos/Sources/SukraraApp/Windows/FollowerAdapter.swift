@@ -134,6 +134,7 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
         case .inviterUpdates: .inviterUpdates
         case .alreadyFollowing: .alreadyFollowing
         case .keychain, .keyFailed: .keychain
+        case .historyWaits: .historyWaits
         case .cancelled: nil
         }
     }

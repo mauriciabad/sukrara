@@ -354,6 +354,55 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         await h.runtime.stop()
     }
 
+    /// *Keep it* while the disk refuses to put the history aside: nothing of it is deleted, nobody sees it meanwhile, nobody else's goes
+    /// over it, and the next start puts it aside. The same person followed again goes on with it.
+    @Test func aHistoryToKeepIsntDeletedWhenItCantBePutAside() async throws {
+        let v = v
+        let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+        let hub = FakeRelayHub(stored: [v.event("invite")])
+        let h = RuntimeHarness(now: v.now, hub: hub)
+        defer { try? FileManager.default.removeItem(at: h.directory) }
+        await h.runtime.start()
+        try await h.runtime.lookUpAndFollow(link: link)
+        try await h.stores.readings.merge([Reading(t: Date(timeIntervalSince1970: Double(v.now)), mgdl: 120)])
+        let kept = h.paths.kept
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: on ? 0o555 : 0o755], ofItemAtPath: kept.path)
+        }
+        try lock(true)
+        await h.runtime.unfollow(keepHistory: true)
+        #expect(await h.runtime.currentLink == .notFollowing)
+        #expect(try h.secrets.read(account: KeychainStore.followerAccount) == nil)
+        for await s in await h.runtime.snapshots() {
+            #expect(s.readings.isEmpty)
+            break
+        }
+        #expect(try await h.stores.readings.load(since: .distantPast).map(\.mgdl) == [120])
+        await h.runtime.stop()
+
+        // the disk refuses it still, also at the next start; the same person goes on with it
+        let again = RuntimeHarness(now: v.now, hub: hub, secrets: h.secrets, directory: h.directory)
+        await again.runtime.start()
+        #expect(await again.runtime.currentLink == .notFollowing)
+        #expect(try await again.stores.readings.load(since: .distantPast).map(\.mgdl) == [120])
+        try await again.runtime.lookUpAndFollow(link: link)
+        #expect(try await again.stores.readings.load(since: .distantPast).map(\.mgdl) == [120])
+        await again.runtime.unfollow(keepHistory: true)
+        await again.runtime.stop()
+
+        try lock(false)
+        let last = RuntimeHarness(now: v.now, hub: hub, secrets: h.secrets, directory: h.directory)
+        await last.runtime.start()
+        let id = KeychainStore.followerKeptAccount
+        #expect(await eventually { (try? h.secrets.read(account: id)) == .some(nil) })
+        #expect(try await last.stores.readings.load(since: .distantPast).isEmpty)
+        let all = KeptHistory.list(in: kept)
+        #expect(all.count == 1)
+        #expect(await KeptHistory.readings(try #require(all.first).id, in: kept).map(\.mgdl) == [120])
+        await last.runtime.stop()
+    }
+
     @Test func aLinkWithoutAnInviteOnTheRelaysIsNotFound() async throws {
         let h = RuntimeHarness(now: v.now)
         let runtime = FollowerRuntime(

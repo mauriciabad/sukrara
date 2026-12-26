@@ -8,7 +8,7 @@ import Foundation
 ///
 /// - `pump.json`: each source (who it is, attached or not, its status and maximum) with its recent rows, what the
 ///   hub keeps (`PumpFeed.window`) when it was written (bolus details are rows of the update);
-/// - `pump-log.jsonl`: every change since, one JSON line each (an update as the hub keeps it, an attach, a detach),
+/// - `pump-log.jsonl`: every change since, one JSON line each (an update as the hub keeps it, an attach, a detach, a forget),
 ///   so a new update a few minutes apart appends a line instead of rewriting the file;
 /// - `pump-months/YYYY-MM.json`: the older rows (UTC months by the row's time), per source.
 ///
@@ -57,6 +57,7 @@ public actor PumpFileStore: PumpStoring {
         var info: PumpSourceInfo?
         var attach: Bool?
         var detach: String?
+        var forget: String?
     }
 
     private var loaded = false
@@ -153,6 +154,22 @@ public actor PumpFileStore: PumpStoring {
         return (info, all)
     }
 
+    /// Source `id` and every row of it go. Of a file that can't be read now they go as soon as it can be, before anything of the
+    /// same source that came since (the next followed person's).
+    public func forget(_ id: String) throws {
+        load()
+        // which months there are isn't known: their rows wait for it too
+        if held == nil, !isMonthsListed {
+            held = Held(
+                ops: [], standIn: StoreFiles.newStandIn(of: logURL, now: clock.now), spent: [], lookedAt: clock.now)
+            UnreadFiles.shared.add(monthsURL, now: clock.now)
+        }
+        let op = Op(forget: id)
+        // from the months that can be read now, too: until the rest can, only new rows are to show
+        if held != nil { try? coverSealed(op) }
+        try keep(op)
+    }
+
     /// Rows taken out earlier (`take`) back in, under `info`'s source, not attached.
     public func put(_ info: PumpSourceInfo, _ rows: PumpUpdate) throws {
         load()
@@ -190,6 +207,8 @@ public actor PumpFileStore: PumpStoring {
             sources[info.id] = (feed, true, s?.sealedUntil)
         } else if let id = op.detach {
             sources[id]?.attached = false
+        } else if let id = op.forget {
+            sources[id] = nil
         }
     }
 
@@ -217,13 +236,17 @@ public actor PumpFileStore: PumpStoring {
         ops += held?.ops ?? []
         for op in ops { apply(op) }
         // a cover of months that `pump.json` alone says are sealed
-        let isCovered = isSnapshotRead && isLogRead && ops.allSatisfy { (try? coverSealed($0)) != nil }
+        let areMonthsListed = isMonthsListed || ops.allSatisfy { $0.forget == nil }
+        let isCovered =
+            isSnapshotRead && isLogRead && areMonthsListed && ops.allSatisfy { (try? coverSealed($0)) != nil }
         guard isCovered else {
             let before = held == nil && !read.isEmpty
             held = Held(
                 ops: ops, standIn: held?.standIn ?? StoreFiles.newStandIn(of: logURL, now: now), spent: read,
                 lookedAt: now)
-            for (url, isRead) in [(snapshotURL, isSnapshotRead), (logURL, isLogRead)] where !isRead {
+            for (url, isRead) in [
+                (snapshotURL, isSnapshotRead), (logURL, isLogRead), (monthsURL, areMonthsListed),
+            ] where !isRead {
                 UnreadFiles.shared.add(url, now: now, before: before)
             }
             return
@@ -231,7 +254,7 @@ public actor PumpFileStore: PumpStoring {
         if let held { read.append(held.standIn) }
         held = nil
         spent = read
-        for url in [snapshotURL, logURL] { UnreadFiles.shared.remove(url) }
+        for url in [snapshotURL, logURL, monthsURL] { UnreadFiles.shared.remove(url) }
         if lines > 0 || !ops.isEmpty { unsaved = true }
         if unsaved { try? compact() } else { dropSpent() }
     }
@@ -330,6 +353,13 @@ public actor PumpFileStore: PumpStoring {
         if let info = op.info, let c = op.store?.covers, let sealed = sources[info.id]?.sealedUntil, c.from <= sealed {
             try cover(info, c)
         }
+        if let id = op.forget {
+            for month in months() {
+                let stored = readMonth(month)
+                guard stored.isUnread || stored.rows[id] != nil else { continue }
+                try change(month, [op])
+            }
+        }
     }
 
     private func append(_ op: Op) throws {
@@ -337,12 +367,16 @@ public actor PumpFileStore: PumpStoring {
         encoder.outputFormatting = [.sortedKeys]
         var data = try encoder.encode(op)
         data.append(0x0A)
-        if let handle = try? FileHandle(forWritingTo: logURL) {
+        do {
+            let handle = try FileHandle(forWritingTo: logURL)
             defer { try? handle.close() }
             try handle.seekToEnd()
             try handle.write(contentsOf: data)
-        } else {
+        } catch  where lines == 0 && StoreFiles.isNoFile(error) {
             try StoreFiles.write(data, to: logURL)
+        } catch {
+            // it has changes that nothing else has, and the memory has them all: never a new log in its place
+            return try compact()
         }
         lines += 1
         if lines >= Self.compactEvery { try compact() }
@@ -407,10 +441,18 @@ public actor PumpFileStore: PumpStoring {
     private static func changed(_ rows: [String: PumpUpdate], by ops: [Op]) -> [String: PumpUpdate] {
         var rows = rows
         for op in ops {
+            if let id = op.forget { rows[id] = nil }
             guard let info = op.info, let u = op.store else { continue }
             rows[info.id] = PumpFeed(info: info).merge(rows[info.id] ?? PumpUpdate()).merge(u).toUpdate()
         }
         return rows
+    }
+
+    private var isMonthsListed: Bool {
+        do { _ = try FileManager.default.contentsOfDirectory(atPath: monthsURL.path) } catch {
+            return StoreFiles.isNoFile(error)
+        }
+        return true
     }
 
     private func months() -> [String] {

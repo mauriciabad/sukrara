@@ -73,23 +73,45 @@ extension LeaveOutbox: Joinable {
 }
 
 extension LanPeople: Joinable {
-    /// `newer` read somebody it couldn't name (`JugglucoLanSource.readBack`). Their sensors say who it is: a person known before,
-    /// or, with none of theirs, one of their own.
+    /// `newer` began without `kept`: a key of its own is somebody it couldn't name, or somebody the person said is someone else. Its
+    /// sensors say who that is: a person known before (their histories become one, `moved`), or one of their own. One without a
+    /// sensor is whoever was read.
     public static func joined(_ kept: LanPeople, _ newer: LanPeople) -> LanPeople {
         var all = kept
-        let theirs = newer.sensors[newer.read] ?? []
-        for (who, sensors) in newer.sensors where who != newer.read { all.sensors[who, default: []].formUnion(sensors) }
-        all.declined.formUnion(newer.declined)
-        let known = kept.sensors.filter { !$0.value.isDisjoint(with: theirs) }.keys
-        if theirs.isEmpty || newer.read == kept.read || known.contains(kept.read) {
-            all.read = kept.read
-        } else {
-            all.read = known.count == 1 ? known.first! : newer.read
+        var moved = (kept.moved ?? [:]).merging(newer.moved ?? [:]) { $1 }
+        let known = kept.sensors.filter { moved[$0.key] == nil }
+        let unnamed = newer.unnamed ?? []
+        func person(_ who: String) -> String {
+            if let person = moved[who] { return person }
+            if who == kept.read || known[who] != nil { return who }
+            let theirs = newer.sensors[who] ?? []
+            if theirs.isEmpty { return unnamed.contains(who) ? kept.read : who }
+            let those = known.filter { !$0.value.isDisjoint(with: theirs) }.keys
+            return those.contains(kept.read) ? kept.read : those.count == 1 ? those.first! : who
         }
-        if !theirs.isEmpty { all.sensors[all.read, default: []].formUnion(theirs) }
-        var turns = newer.turns ?? [:]
-        if let now = turns.removeValue(forKey: newer.read) { turns[all.read] = now }
-        if !turns.isEmpty { all.turns = (kept.turns ?? [:]).merging(turns) { $1 } }
+        for who in unnamed.union(newer.sensors.keys).union([newer.read]) where person(who) != who {
+            moved[who] = person(who)
+        }
+        // one that goes to somebody who goes on to somebody else
+        moved = moved.mapValues { moved[$0] ?? $0 }
+        all.sensors = known
+        for (who, sensors) in newer.sensors {
+            all.sensors[person(who), default: []].formUnion(sensors)
+            all.declined.subtract(sensors)
+        }
+        all.declined.formUnion(newer.declined)
+        // read by what the folders say alone, and nothing came: the file knows it better
+        let isGuess = (newer.sensors[newer.read] ?? []).isEmpty && known[newer.read] != nil
+        all.read = isGuess ? kept.read : person(newer.read)
+        for (who, turns) in newer.turns ?? [:] {
+            let before = kept.turns?[person(who)]?.turns ?? []
+            let first = turns.turns.first?.from ?? .infinity
+            all.turns = (all.turns ?? [:]).merging([
+                person(who): JugglucoTurns(before.filter { $0.from < first } + turns.turns)
+            ]) { $1 }
+        }
+        all.moved = moved.isEmpty ? nil : moved
+        all.unnamed = kept.unnamed?.subtracting(moved.keys)
         return all
     }
 }

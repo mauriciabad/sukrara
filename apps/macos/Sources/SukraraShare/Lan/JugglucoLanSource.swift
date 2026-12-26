@@ -277,9 +277,19 @@ public actor JugglucoLanSource: LanSourcing {
         if let known = await peopleFile?.load() {
             people = known
         } else if await peopleFile?.isUnread == true {
-            // whose it is can't be known now: what comes is nobody's yet, never another person's (`lookAgain`)
-            people.read = Self.newPerson()
+            let id = kept.flatMap { KeptHistory.inUse(.lanJuggluco, in: $0) }
+            if let who = id?.dropFirst(SourceKind.lanJuggluco.rawValue.count + 1) {
+                // the folders say whom it read. Only their sensors aren't known: their Juggluco is known by its readings (`whose`)
+                people.read = String(who)
+            } else {
+                // whose it is can't be known now: what comes is nobody's yet, never another person's (`lookAgain`)
+                people.read = Self.newPerson()
+                people.unnamed = [people.read]
+                await savePeople()
+            }
         }
+        await bringAll()
+        if let kept { KeptHistory.reading(KeptHistory.id(.lanJuggluco, people.read), in: kept) }
         let live = await log(people.read).live
         current.person = people.read
         current.treatments = live
@@ -287,21 +297,40 @@ public actor JugglucoLanSource: LanSourcing {
 
     private static func newPerson() -> String { String(UUID().uuidString.lowercased().prefix(8)) }
 
-    /// Whom it reads couldn't be read when it started, or how far back their history was: once it can be, what came since joins
-    /// it. False = it reads them anew, as the person they are.
+    /// What couldn't be read when it started (whom it reads, their log, how far back their history was read) is looked at again; once
+    /// it can be, what came since joins it. False = it reads anew, as the person they are.
     private func lookAgain() async -> Bool {
         let who = people.read
-        if let fill = history(who).fill, let was = await fill.back() {
+        let mine = history(who)
+        if let fill = mine.fill, let was = await fill.back() {
             memories[who] = memories[who].map { .joined(was, $0) }
             await fill.taken()
         }
+        if let file = mine.log, await file.back() != nil {
+            await file.taken()
+            let live = await log(who).live
+            guard people.read == who else { return true }
+            var s = current
+            s.treatments = live
+            publish(s)
+        }
+        if await mine.readings.cameBack() { await refreshReadings(mine, gen: generation) }
         guard let was = await peopleFile?.back(), people.read == who else { return true }
         people = .joined(was, people)
         await peopleFile?.taken()
         let now = people.read
-        guard now != who else { return true }
+        let isNobodys = people.moved?[who] != nil
+        if now == who, let turns = people.turns?[who] { tracker.turns = turns }
         await savePeople()
-        await bring(who, to: now)
+        if now != who {
+            // a page of the read-back still on its way goes in first, and no more of them come
+            let reading = backTask
+            endBack()
+            await reading?.value
+        }
+        await bringAll()
+        guard now != who else { return true }
+        if !isNobodys { await listed(who) }
         if let kept { KeptHistory.reading(KeptHistory.id(.lanJuggluco, now), in: kept) }
         let live = await log(now).live
         guard people.read == now else { return true }
@@ -311,22 +340,43 @@ public actor JugglucoLanSource: LanSourcing {
         return false
     }
 
-    /// The history of `who` is `person`'s. One that the disk refuses stays, listed as one of its own.
-    private func bring(_ who: String, to person: String) async {
+    /// What was read under a key of its own, while nobody could say whose it is, goes into that person's history. Until it is there it
+    /// stays known, over a restart too: a disk that refuses it is asked again at the next start.
+    private func bringAll() async {
+        for (who, person) in people.moved ?? [:] where await bring(who, to: person) {
+            people.moved?[who] = nil
+            if people.moved?.isEmpty == true { people.moved = nil }
+            await savePeople()
+        }
+    }
+
+    /// The history of `who` is `person`'s; false = it couldn't be, and stays, listed as one of its own.
+    private func bring(_ who: String, to person: String) async -> Bool {
         do {
             let readings = try await history(who).readings.all()
-            if !readings.isEmpty { try await history(person).readings.merge(readings) }
             let entries = await log(who).entries
+            guard await history(who).log?.isUnread != true else { throw CocoaError(.fileReadUnknown) }
+            if !readings.isEmpty { try await history(person).readings.merge(readings) }
             if !entries.isEmpty {
                 var log = await log(person)
                 log.merge(Array(entries.values))
                 try await history(person).log?.save(log)
             }
-        } catch { return await listed(who) }
+        } catch {
+            await listed(who)
+            return false
+        }
         await histories[who]?.empty()
         histories[who] = nil
         memories[who] = nil
         if let kept { KeptHistory.delete(KeptHistory.id(.lanJuggluco, who), in: kept) }
+        return true
+    }
+
+    /// Whom it reads can't be known now, nor by which readings: a Juggluco that answers may be anybody's.
+    private func isAnybodys(_ who: String, _ history: LanHistory) async -> Bool {
+        guard people.sensors[who]?.isEmpty != false, await peopleFile?.isUnread == true else { return false }
+        return await Self.newest(history) == nil
     }
 
     private func log(_ who: String) async -> TreatmentLog { await history(who).log?.load() ?? TreatmentLog() }
@@ -403,7 +453,8 @@ public actor JugglucoLanSource: LanSourcing {
 
     public func deleted(_ id: String) async {
         await load()
-        let who = Set(histories.keys).union(people.sensors.keys).first { KeptHistory.id(.lanJuggluco, $0) == id }
+        let who = Set(histories.keys).union(people.sensors.keys).union(people.moved?.keys.map { $0 } ?? [])
+            .first { KeptHistory.id(.lanJuggluco, $0) == id }
         guard let who else { return }
         let read = who == people.read
         if read {
@@ -413,6 +464,12 @@ public actor JugglucoLanSource: LanSourcing {
         }
         people.sensors[who] = nil
         people.turns?[who] = nil
+        // what was theirs under another key, too
+        for (key, person) in people.moved ?? [:] where [key, person].contains(who) {
+            people.moved?[key] = nil
+            await histories[key]?.empty()
+            if let kept { KeptHistory.delete(KeptHistory.id(.lanJuggluco, key), in: kept) }
+        }
         memories[who] = nil
         await histories[who]?.empty()
         await savePeople()
@@ -445,9 +502,11 @@ public actor JugglucoLanSource: LanSourcing {
         // a list without sensors' names can't be told from any other
         if names.isEmpty, !JugglucoApi.isEmptyList(body) { return .theirs([]) }
         let last = await Self.newest(history)
+        let isAnybodys = await isAnybodys(who, history)
         // the first one this Mac reads
-        if known.isEmpty && last == nil { return .theirs(names) }
+        if known.isEmpty && last == nil && !isAnybodys { return .theirs(names) }
         if names.isEmpty { return .unsaid }
+        if isAnybodys { return .stranger(names) }
         // a new sensor: the same Juggluco still has the one this Mac read last, at the time it read it
         let before = Int64((last?.t ?? clock.now).timeIntervalSince1970 + 1) * 1000
         let (status, page) = try await http.get(
@@ -549,9 +608,17 @@ public actor JugglucoLanSource: LanSourcing {
         }
         // it had no reading at all, then sent one, and still lists none: not a Juggluco that can be asked whose it is
         var listsNothing = false
+        var hasWaited = false
         await refreshReadings(mine, gen: gen)
         while !Task.isCancelled && gen == generation {
             guard await lookAgain() else { return }
+            if !hasWaited, await isAnybodys(who, mine) {
+                // most often it was only for a moment, and then nobody needs to be asked
+                hasWaited = true
+                publish(state: .looking, gen: gen)
+                try? await sleep(StoreFiles.lookEvery)
+                continue
+            }
             let base: URL
             let typed = config.address.trimmingCharacters(in: .whitespaces)
             if !typed.isEmpty {
@@ -672,7 +739,9 @@ public actor JugglucoLanSource: LanSourcing {
                         }
                         try await onLive(r, data, link)
                     } else {
-                        // Juggluco sends a line every 20 s, also with nothing to say: the other sensor's turn may have come
+                        // Juggluco sends a line every 20 s, also with nothing to say
+                        guard await lookAgain() else { return }
+                        // the other sensor's turn may have come
                         if tracker.due(.init(clock)) != nil { try await both(nil, link) }
                         await remember(link)
                         if typed.isEmpty, looksOn(base, newest) { break }

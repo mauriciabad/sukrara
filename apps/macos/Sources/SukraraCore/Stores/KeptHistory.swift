@@ -63,27 +63,42 @@ public enum KeptHistory {
 
     /// Moves `files` (with what stands in for one that can't be read, `KeptFile`) from `directory` into `kept/<info.id>/` and
     /// writes its `kept.json`. A file that isn't there is skipped. An earlier history of the same identity still there couldn't be
-    /// read when it was to come back (`restore`): it stays, as one of its own.
-    public static func keep(from directory: URL, files: [String], as info: Info, in kept: URL) {
+    /// read when it was to come back (`restore`): it stays, as one of its own. false = the disk refused it, and `directory`
+    /// has all of them still.
+    @discardableResult
+    public static func keep(from directory: URL, files: [String], as info: Info, in kept: URL) -> Bool {
         let fm = FileManager.default
         let folder = folder(info.id, in: kept)
+        let there = files.flatMap { name in
+            let from = directory.appending(path: name, directoryHint: .notDirectory)
+            return ([from] + StoreFiles.standIns(of: from)).filter { fm.fileExists(atPath: $0.path) }
+        }
         if holdsData(folder) || holdsLog(folder) {
+            // kept already, and the app ended before that was noted
+            if there.isEmpty { return true }
             let aside = StoreFiles.free(info.id, beside: folder)
             var earlier = Self.info(info.id, in: kept) ?? info
-            guard (try? fm.moveItem(at: folder, to: aside)) != nil else { return }
+            guard (try? fm.moveItem(at: folder, to: aside)) != nil else { return false }
             earlier.id = aside.lastPathComponent
             write(earlier, in: kept)
         }
         try? fm.removeItem(at: folder)
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in files {
-            let from = directory.appending(path: name, directoryHint: .notDirectory)
-            for one in [from] + StoreFiles.standIns(of: from) where fm.fileExists(atPath: one.path) {
-                try? fm.moveItem(
-                    at: one, to: folder.appending(path: one.lastPathComponent, directoryHint: .notDirectory))
+        var moved: [(from: URL, to: URL)] = []
+        for one in there {
+            let to = folder.appending(path: one.lastPathComponent, directoryHint: .notDirectory)
+            guard (try? fm.moveItem(at: one, to: to)) != nil else {
+                for one in moved { try? fm.moveItem(at: one.to, to: one.from) }
+                // only an empty one goes
+                if (try? fm.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
+                    try? fm.removeItem(at: folder)
+                }
+                return false
             }
+            moved.append((one, to))
         }
         write(info, in: kept)
+        return true
     }
 
     /// The kept histories, newest first.
@@ -178,6 +193,28 @@ public enum KeptHistory {
     /// Deletes a kept history (Settings › Source's *Delete*).
     public static func delete(_ id: String, in kept: URL) {
         try? FileManager.default.removeItem(at: folder(id, in: kept))
+    }
+
+    /// The history of `kind` that is being read, as the folders alone say it: the one without `kept.json`; the one written last when
+    /// a crash or a full disk left that out of another.
+    public static func inUse(_ kind: SourceKind, in kept: URL) -> String? {
+        let fm = FileManager.default
+        let files = ReadingsFileStore.files + [TreatmentFileStore.fileName, stateFile]
+        func written(_ folder: URL) -> Date {
+            let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+            return names.compactMap {
+                (try? fm.attributesOfItem(atPath: folder.appending(path: $0).path))?[.modificationDate] as? Date
+            }.max() ?? .distantPast
+        }
+        return ((try? fm.contentsOfDirectory(atPath: kept.path)) ?? [])
+            .filter { id in
+                let folder = folder(id, in: kept)
+                return id.hasPrefix("\(kind.rawValue)-")
+                    && !fm.fileExists(atPath: folder.appending(path: infoFile).path)
+                    && (holdsData(folder) || holdsLog(folder)
+                        || files.contains { fm.fileExists(atPath: folder.appending(path: $0).path) })
+            }
+            .max { written(folder($0, in: kept)) < written(folder($1, in: kept)) }
     }
 
     // MARK: - continuing

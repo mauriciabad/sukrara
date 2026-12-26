@@ -25,9 +25,18 @@ nonisolated extension KeptLog: Joinable {
 nonisolated extension KeptSource: Joinable {
     /// What is read is what the source has said since; nothing yet: what was.
     static func joined(_ kept: KeptSource, _ newer: KeptSource) -> KeptSource {
-        var all = newer.source.kind == nil && newer.history == nil ? kept : newer
-        all.sharing = StoreFiles.joined(
-            kept.sharing ?? KeptSharing(), newer.sharing ?? KeptSharing(), since: KeptSharing())
+        var all = newer.isSaid != true && newer.source.kind == nil && newer.history == nil ? kept : newer
+        all.sharing = newer.sharing.map { .joined(kept.sharing ?? KeptSharing(), $0) } ?? kept.sharing
+        return all
+    }
+}
+
+nonisolated extension KeptSharing: Joinable {
+    /// The switch is the newer one's, on or off, unless that wasn't known then.
+    static func joined(_ kept: KeptSharing, _ newer: KeptSharing) -> KeptSharing {
+        var all = StoreFiles.joined(kept, newer, since: KeptSharing())
+        let known = newer.isUnknown == true ? kept : newer
+        (all.isOn, all.isUnknown) = (known.isOn, known.isUnknown)
         return all
     }
 }

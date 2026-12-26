@@ -1435,7 +1435,14 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   person deletes that history. The app goes on as with a new one, alerts too; what comes is saved beside it
   (`<file>.meanwhile-<unix s>`), also over a restart. The file is tried again every 10 s or more while Sukrara uses it, and at each start; then the two become
   one: every reading and entry of both, a deletion stays one, and where they differ what came later counts. The alerts start with
-  nothing muted then, and a *Mute* from before doesn't come back by itself: an alert may ring once more, none is silent. A damaged file goes only once its
+  nothing muted then, and a *Mute* from before doesn't come back by itself: an alert may ring once more, none is silent.
+  What the person took away stays away: signed out, or a followed person's pump, also when the file held it. **Whom Juggluco on the
+  network belongs to** (`reads.json`) is read from the folders meanwhile (`KeptHistory.inUse`): the same person goes on, and a Juggluco
+  whose readings aren't theirs is asked about, one answered with *Cancel* once more. If the folders can't say it either, no Juggluco is
+  taken without the question, after a second look 10 s later. **On the iPhone, *Share Your Glucose*** is kept a second time in the Keychain, so it goes on as it was, on or off; if
+  that can't be read either (or the file is damaged), it is off, home and Settings › Sharing say so, and it is as before once the file can be
+  read, or as the person sets it. A file that can't be read counts as one that iOS keeps locked until the first unlock, and Sukrara
+  waits for iOS to start it again, unless something shows that the iPhone was unlocked since it started. A damaged file goes only once its
   copy (`<file>.corrupt-<unix s>`) is there; until then it stays the same way. A person hears of it when it lasts 5 minutes or is
   still so at the next start: the Mac's line under the source while following and *Recent activity*; on the iPhone Settings › Source,
   until it can be read. While the disk has no room, new readings and pump rows stay in memory (they show, and the
@@ -1486,7 +1493,8 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   LibreLinkUp by patient, Dexcom Share by account, Nightscout by site, Juggluco on the network by the sensors it has. The source holds the identity it reads;
   every other one is kept under `kept/<source>-<identity>/` (`KeptHistory`): a follow left with *Keep it*, the
   LibreLinkUp person or Nightscout site read before, a site forgotten. Reading a kept identity again takes it back
-  (following the same person again with a new invite too). **Continues**: leaving a link with *Keep it* (the leave
+  (following the same person again with a new invite too). With *Keep it*, a disk that refuses to put it aside loses nothing: it stays where it is, shown to
+  nobody, and is put aside at the next start; until then nobody else can be followed, and the invite says why. **Continues**: leaving a link with *Keep it* (the leave
   sheet's *The next source continues it: for when it reads the same person.*) marks the kept follow; the next identity
   this Mac reads continues it (`kept.json` `continuedBy`), so the panel's chart, the rings, the report and the CSV export
   count over the kept readings and then the new source's, merged by the fence (`LinkRules.continuing`: the new source's
@@ -6426,7 +6434,8 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
-or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch; inviting and
+or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch (off since
+this iPhone can't read whether it was on: the same, or by itself once it can, #426); inviting and
 *Allow* are greyed with *Turn On Sharing*; an end chosen meanwhile is told once it is on; it says that *On* sends the last day of glucose
 and all that was logged meanwhile. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
 page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →

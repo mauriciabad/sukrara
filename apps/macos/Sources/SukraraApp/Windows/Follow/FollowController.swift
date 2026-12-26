@@ -10,6 +10,8 @@ import SukraraShare
 public enum FollowFailure: Error, Equatable, Sendable {
     // an invite another device already used isn't known before the request: it arrives as the link's `inviteUsed`
     case invalidLink, notFound, expired, offline, fingerprintMismatch, alreadyFollowing, keychain, noQRCode
+    /// The history kept from the person before couldn't be put aside yet.
+    case historyWaits
     /// A nearby join the person ended because the two devices showed different pairing codes.
     case codesDiffered
     /// The invite is of a newer version (docs/48 "When versions differ"): this Mac updates (*Update…*).
@@ -48,6 +50,10 @@ public enum FollowFailure: Error, Equatable, Sendable {
                 "This Mac already follows someone. Stop following in Settings › Following first, then open the link again."
             )
         case .keychain: L10n.t("Sukrara couldn't save the follow key in the Keychain. Try again.")
+        case .historyWaits:
+            L10n.t(
+                "The history you kept before can't be saved yet. Make some room on this Mac's disk, then open the link again."
+            )
         case .noQRCode: L10n.t("No Sukrara invite QR code found in that image.")
         case .codesDiffered:
             L10n.t("The codes didn't match, so nothing was shared. Try again next to their phone.")

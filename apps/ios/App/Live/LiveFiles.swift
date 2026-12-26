@@ -56,6 +56,8 @@ nonisolated struct KeptSource: Codable, Equatable, Sendable {
     var isOwn: Bool?
     /// What was chosen for followers.
     var sharing: KeptSharing?
+    /// A source has said it: nobody read is then what was chosen too, and nothing that isn't known.
+    var isSaid: Bool?
 }
 
 /// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first
@@ -79,11 +81,12 @@ nonisolated struct LiveFiles: Sendable {
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
-    /// What was read when the app ended, and where it is kept.
-    func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource) {
+    /// What was read when the app ended, and where it is kept. `isKnown`: false = there was a file, and it can't be read or is damaged.
+    func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource, isKnown: Bool) {
         var file = KeptFile<KeptSource>.json(sourceFile)
         let now = file.read(now: clock.now)
-        return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource())
+        let isKnown = !file.isUnread && (now != nil || file.issue == nil)
+        return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource(), isKnown)
     }
     /// A package's own file, `live/<name>.json`: what must survive the app's end. A setting in it has its place in the schema.
     func store<Value: Codable & Sendable & Joinable>(_ name: String, _ clock: any TimeSource) -> JSONFileStore<Value> {
@@ -124,16 +127,25 @@ nonisolated struct LiveFiles: Sendable {
                 )
             #endif
         }
+        if !fm.fileExists(atPath: unlocked.path) { _ = isUnlockedOnce }
     }
 
     /// The iPhone was started and not unlocked yet: nothing kept can be read, and must not be taken for nothing. Only that:
-    /// with a file that can't be read for another reason the app goes on (`KeptFile`), else it would never start again.
+    /// with a file that can't be read for another reason the app goes on (`KeptFile`), else it would never start again. iOS says it
+    /// with EPERM; with any other answer it counts as locked unless the iPhone was surely unlocked.
     var isLocked: Bool {
-        if case .unread(let error) = StoreFiles.look(sourceFile) {
-            StoreFiles.isLocked(error)
-        } else {
-            false
-        }
+        guard case .unread(let error) = StoreFiles.look(sourceFile) else { return false }
+        return StoreFiles.isLocked(error) || !isUnlockedOnce
+    }
+
+    /// Nothing but a file that iOS lets be read and written from the first unlock on.
+    var unlocked: URL { file("unlocked") }
+
+    /// The iPhone was unlocked since it was started: such a file can be read, or made.
+    private var isUnlockedOnce: Bool {
+        if case .data(let data) = StoreFiles.look(unlocked), !data.isEmpty { return true }
+        return (try? Data("1".utf8).write(to: unlocked, options: .completeFileProtectionUntilFirstUserAuthentication))
+            != nil
     }
 
     func loadAlertSettings(now: Date = Date()) -> AlertSettings {

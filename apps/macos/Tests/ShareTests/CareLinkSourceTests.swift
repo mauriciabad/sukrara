@@ -428,6 +428,31 @@ import Testing
         #expect(!snap.running)
     }
 
+    /// #426: whom it read couldn't be read when Sukrara started, and was signed out later: neither they nor the sign-in come back.
+    @Test func signedOutAfterItCouldntBeReadStaysSignedOut() async throws {
+        let r = rig()
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        let (_, callback) = try await signIn(r)
+        _ = await r.source.finish(callback: callback)
+        await r.source.set(CareLinkConfig(patient: ""))
+        #expect(await wait(r.source) { $0.monitoring } != nil)
+        await r.source.set(nil)
+        func again() -> CareLinkSource {
+            CareLinkSource(
+                http: r.http, directory: r.dir, kept: r.kept, secrets: r.secrets, clock: clock,
+                sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        }
+        let file = r.dir.appending(path: "reads.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        let source = again()
+        #expect(await wait(source) { $0.whose.isEmpty } != nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+        clock.advance(by: 60)
+        await source.signOut()
+        let next = try #require(await wait(again()) { _ in true })
+        #expect(next.whose.isEmpty && next.nobody && !next.accountLost)
+    }
+
     @Test func noNetworkSaysOffline() async throws {
         let r = rig(offline: true)
         defer { try? FileManager.default.removeItem(at: r.dir) }

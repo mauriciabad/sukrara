@@ -19,6 +19,10 @@ public struct LanPeople: Codable, Equatable, Sendable {
     public var declined: Set<String> = []
     /// Whose readings counted while Juggluco read two sensors at once (#374), by the person's key (nil = saved before that).
     public var turns: [String: JugglucoTurns]?
+    /// Keys for whom it read while this file couldn't be read and nothing else said who that is.
+    public var unnamed: Set<String>?
+    /// Whose history the one of such a key is, until it is in theirs (`JugglucoLanSource.bringAll`).
+    public var moved: [String: String]?
 
     public init() {}
 

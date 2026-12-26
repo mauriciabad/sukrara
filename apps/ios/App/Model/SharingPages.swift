@@ -132,7 +132,7 @@ nonisolated enum SharingSign: Equatable, Sendable {
     case left([LeftFollower])
     /// Their names: they count on this iPhone, and it can't reach them any more.
     case lost([String])
-    /// The switch is off, by the person's own hand, and somebody follows: easy to forget.
+    /// The switch is off, by the person's own hand (or `isUnknown`), and somebody follows: easy to forget.
     case off
 
     static func of(_ facts: SharingFacts?) -> SharingSign? {

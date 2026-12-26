@@ -386,6 +386,55 @@ import Testing
         #expect(try standIns() == [])
     }
 
+    /// The log had the changes since the last fold, and no new one takes its place when it can't be opened for the next.
+    @Test func aPumpsLogThatCantBeOpenedInTheMiddle() async throws {
+        let store = PumpFileStore(directory: folder, clock: clock)
+        try await store.attach(Self.pump)
+        try await store.store(Self.pump, insulin(0.3, 1))
+        try await store.store(Self.pump, insulin(0.2, 2))
+        try lock(file("pump-log.jsonl"))
+        try await store.store(Self.pump, insulin(0.1, 3))
+        #expect(try await units(PumpFileStore(directory: folder, clock: clock)) == [1, 2, 3])
+        try await store.store(Self.pump, insulin(0.05, 4))
+        #expect(try await units(PumpFileStore(directory: folder, clock: clock)) == [1, 2, 3, 4])
+    }
+
+    /// A followed person's rows go when they are followed no more, whichever file can't be read then: the next one has the same id.
+    @Test(arguments: ["pump.json", "pump-log.jsonl", "a month", "pump-months"], [false, true])
+    func aForgottenPumpIsGone(_ name: String, _ endsMeanwhile: Bool) async throws {
+        let first = PumpFileStore(directory: folder, clock: clock)
+        try await first.attach(Self.pump)
+        try await first.store(Self.pump, insulin(90, 1))
+        _ = try await PumpFileStore(directory: folder, clock: clock).attached()
+        let theirs = PumpFileStore(directory: folder, clock: clock)
+        try await theirs.store(Self.pump, insulin(0.3, 2))
+        var url = file(name)
+        if name == "a month" {
+            let months = file("pump-months")
+            url = months.appending(
+                path: try #require(try FileManager.default.contentsOfDirectory(atPath: months.path).first))
+        }
+        func lock(_ on: Bool) throws {
+            let mode = on ? 0 : name == "pump-months" ? 0o755 : 0o644
+            try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+        }
+        try lock(true)
+        var store = PumpFileStore(directory: folder, clock: clock)
+        try await store.forget("a")
+        #expect(try await units(store) == [])
+        #expect(try await store.attached().isEmpty)
+        clock.advance(by: 60)
+        try await store.store(Self.pump, insulin(0.1, 3))
+        try await store.store(Self.pump, insulin(80, 4))
+        if endsMeanwhile { store = PumpFileStore(directory: folder, clock: clock) }
+        #expect(try await store.replay("a", now: Int64(clock.now.timeIntervalSince1970))?.iob.map(\.units) == [3])
+        try lock(false)
+        clock.advance(by: 11)
+        #expect(try await units(store) == [4, 3], "in the same run")
+        #expect(try await units(PumpFileStore(directory: folder, clock: clock)) == [4, 3])
+        #expect(try standIns() == [])
+    }
+
     /// An answer that lists an old day in full, while that day's month can't be read: its rows still go, later.
     @Test func aPumpsOldDayReplacedMeanwhile() async throws {
         let first = PumpFileStore(directory: folder, clock: clock)
@@ -470,6 +519,24 @@ import Testing
         #expect(KeptHistory.list(in: kept).count == 2)
         #expect(await KeptHistory.readings("sukrara-ana", in: kept).map(\.mgdl) == [110])
         #expect(await KeptHistory.readings("sukrara-ana-2", in: kept).map(\.mgdl) == [101, 102])
+    }
+
+    /// *Keep it* on a disk that refuses: all of it stays where it was, and whoever asked hears it.
+    @Test func whatCantBeKeptStaysWhereItIs() async throws {
+        let kept = folder.appending(path: "kept", directoryHint: .isDirectory)
+        let info = KeptHistory.Info(id: "sukrara-ana", name: "Ana")
+        let store = ReadingsFileStore(directory: folder, clock: clock)
+        try await store.merge([reading(200 * 1440, 100), reading(30, 101)])
+        // the second of its files can't be moved: a folder that may not be written to
+        let months = file(ReadingsFileStore.monthsFolder)
+        let moves = FileManager.default
+        try moves.setAttributes([.posixPermissions: 0o555], ofItemAtPath: months.path)
+        #expect(!KeptHistory.keep(from: folder, files: ReadingsFileStore.files, as: info, in: kept))
+        try moves.setAttributes([.posixPermissions: 0o755], ofItemAtPath: months.path)
+        #expect(try await values(ReadingsFileStore(directory: folder, clock: clock)) == [100, 101])
+        #expect(KeptHistory.list(in: kept).isEmpty)
+        #expect(KeptHistory.keep(from: folder, files: ReadingsFileStore.files, as: info, in: kept))
+        #expect(await KeptHistory.readings(info.id, in: kept).map(\.mgdl) == [100, 101])
     }
 
     @Test func aLogNobodyCouldReadIsntTakenForEmpty() throws {

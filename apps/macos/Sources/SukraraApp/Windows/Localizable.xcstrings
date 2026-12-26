@@ -305,6 +305,22 @@
         }
       }
     },
+    "The history you kept before can't be saved yet. Make some room on this Mac's disk, then open the link again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The history you kept before can't be saved yet. Make some room on this Mac's disk, then open the link again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El historial que guardaste antes aún no se puede guardar. Haz sitio en el disco de este Mac y vuelve a abrir el enlace."
+          }
+        }
+      }
+    },
     "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again." : {
       "localizations" : {
         "en" : {

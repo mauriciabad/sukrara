@@ -181,7 +181,7 @@ extension KeptFile where Value: Codable & Joinable {
 
 extension StoreFiles {
     /// How long a file that couldn't be read is left alone.
-    static let lookEvery: TimeInterval = 10
+    public static let lookEvery: TimeInterval = 10
 }
 
 /// The files that are there and can't be read now, of every store of this process: the person hears of one only if it lasts.
