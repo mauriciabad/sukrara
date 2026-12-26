@@ -91,6 +91,8 @@ final class AppModel {
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
     var answersAlert: TreatmentKind? { didSet { if answersAlert != nil { fileDesk?.stepAside() } } }
+    /// A notification about the pump was tapped: home opens its page.
+    var opensPump: PumpNotices.Subject? { didSet { if opensPump != nil { fileDesk?.stepAside() } } }
     /// *Forget This Sensor* was chosen on one: home asks, as wherever else it is chosen.
     var asksToForgetSensor = false { didSet { if asksToForgetSensor { fileDesk?.stepAside() } } }
 
@@ -122,6 +124,8 @@ final class AppModel {
     var now: Date { clock() }
     /// The history and the settings as files.
     var fileDesk: FileDesk? { logic.fileDesk }
+    /// The infusion set, its reminders and the pump's clock.
+    var pumpCare: PumpCare? { logic.pumpCare }
     /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
     /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
     func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
@@ -231,7 +235,7 @@ final class AppModel {
     func card(at now: Date) -> CardData {
         CardData.of(
             readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why, pump: pump,
-            now: now)
+            params: pumpCare?.params(look.config) ?? PumpParams(), now: now)
     }
 
     /// The reading nearest to `entry`, at most 15 min away.
@@ -266,6 +270,14 @@ final class AppModel {
         let entry = Treatment(k: .carbs, a: grams, t: Int64(now.timeIntervalSince1970), u: stamp, o: origin)
         if let problem = problem(.log, await logic.log([entry])) { return problem }
         oneTap = LogChange(.added, [entry])
+        return nil
+    }
+
+    /// A set change, new or again as it was meant (`old`).
+    func log(set entry: Treatment, instead old: Treatment? = nil) async -> Problem? {
+        if let old { return await edit(old, to: entry) }
+        if let problem = problem(.log, await logic.log([entry])) { return problem }
+        change = LogChange(.added, [entry])
         return nil
     }
 

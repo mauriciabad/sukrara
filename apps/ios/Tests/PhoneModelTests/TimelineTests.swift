@@ -24,9 +24,6 @@ import Testing
     /// What a timeline needs that an iPhone hasn't; nil = nothing.
     nonisolated static func needs(_ sc: Scenario) -> String? {
         let events = sc.lines.flatMap(\.events)
-        if events.contains(where: { ["set day", "set changed", "set unknown"].contains(where: $0.hasPrefix) }) {
-            return "the infusion set of one's own pump: an iPhone reads no pump of its own yet (SPEC §9)"
-        }
         if events.contains("sensor warming") { return "MiniMed Mobile's message, which only an Android phone reads" }
         return nil
     }
@@ -50,7 +47,7 @@ import Testing
         let left = Scenario.all().compactMap { sc in Self.needs(sc).map { "\(sc.description) — \($0)" } }
         print("LEFT OUT \(left.count) of \(Scenario.all().count)\n" + left.joined(separator: "\n"))
         #expect(Self.only != nil || Self.part != nil || Self.played.count == Scenario.all().count - left.count)
-        #expect(Set(left.map { $0.prefix { $0 != ":" } }) == ["prompts.txt", "other.txt"])
+        #expect(Set(left.map { $0.prefix { $0 != ":" } }) == ["other.txt"])
     }
 
     private func run(_ sc: Scenario, restarts: Bool) async throws {

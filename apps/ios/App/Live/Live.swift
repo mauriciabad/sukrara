@@ -59,7 +59,7 @@ final class Live {
             settings: { made?.alerts.ringSettings ?? kept })
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, shares: shares,
-            hold: { ThisApp.time.take($0) })
+            hold: { ThisApp.time.take($0) }, pumpRules: pumpRules)
         made = logic
         return logic
     }
@@ -86,6 +86,15 @@ final class Live {
         #endif
     }
 
+    /// When a set's reminders come; nil in a build without Kotlin: their rows stay greyed.
+    private static var pumpRules: (any PumpCareRules)? {
+        #if canImport(SukraraKotlin)
+            KotlinPumpCareRules()
+        #else
+            nil
+        #endif
+    }
+
     private static var isSimulator: Bool {
         #if targetEnvironment(simulator)
             true
@@ -106,7 +115,9 @@ final class Live {
     /// The alerts' answers reach the rules, and *Treatment* on one of them opens the form.
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
-        logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
+        logic.alerts.openAddTreatment = { [weak model] side in
+            model?.answersAlert = side.mainKind.treatment
+        }
         PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
             guard let model, await logic?.canForgetSensor() == true else { return }
             if model.asksToForgetSensor {
@@ -118,6 +129,7 @@ final class Live {
         }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         model.tellsOpened = { [weak logic] in logic?.opened() }
+        connectPump(logic, model)
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
@@ -134,6 +146,18 @@ final class Live {
         }
     }
 
+    /// What is answered on the notifications about the pump, and on *Still high after your bolus* (SPEC §9).
+    private static func connectPump(_ logic: LiveLogic, _ model: AppModel) {
+        PhoneAlerts.shared.logSetChange = { [weak logic] in
+            Task { _ = await logic?.answerPump(.changed) }
+        }
+        PhoneAlerts.shared.turnHighCheckOff = { [weak logic] in
+            Task { await logic?.turnHighCheckOff() }
+        }
+        PhoneAlerts.shared.answerPump = { [weak logic] in _ = await logic?.answerPump($0) }
+        PhoneAlerts.shared.openPump = { [weak model] in model?.opensPump = $0 }
+    }
+
     #if DEBUG
         /// The hub of `example`.
         private(set) static var exampleLogic: LiveLogic?
@@ -148,7 +172,8 @@ final class Live {
                 // `-rings 1`: to try the alerts themselves, never on a person's iPhone
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(
-                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared, shares: shares)
+                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared,
+                        shares: shares)
                     exampleLogic = logic
                     let model = AppModel(logic: logic, phone: ThisPhone())
                     connect(logic, model)

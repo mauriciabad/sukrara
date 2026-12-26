@@ -100,6 +100,8 @@ nonisolated struct OutsideFacts: Sendable {
     var sensorEnd = SensorEndSettings()
     /// The person's night, minutes after midnight.
     var night = (from: NightSettings().from, to: NightSettings().to)
+    /// The set's reminders and what is asked about the pump.
+    var pumpCare = PumpToTell.unchanged
     /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
     var ownSensor = false
 }

@@ -21,6 +21,9 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// The person logged a set change from the unexplained-high question, or turned that question off.
     var logSetChange: (() -> Void)?
     var turnHighCheckOff: (() -> Void)?
+    /// An answer to a notification about the pump (`PumpNotices`), and one of them was opened: its page.
+    var answerPump: ((PumpAnswer) async -> Void)?
+    var openPump: ((PumpNotices.Subject) -> Void)?
     /// *Forget This Sensor* on a No data that says another phone may have it: it opened Sukrara, which asks.
     var forgetSensor: (() async -> Void)?
     /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
@@ -45,7 +48,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         notifier.eventLog = RotatingFileLog(directory: paths.logs)
         let system = UNUserNotificationCenter.current()
         system.delegate = self
-        system.setNotificationCategories(Notifier.categories(.preferred()))
+        system.setNotificationCategories(Notifier.categories(.preferred()).union(PumpNotices.categories))
         Task { await rings.refresh() }
         return notifier
     }
@@ -148,6 +151,19 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
                 if isOpened {
                     opened?()
                     openRequest?()
+                }
+                done()
+            }
+            return
+        }
+        if let subject = (info[PumpNotices.key] as? String).flatMap(PumpNotices.Subject.init(rawValue:)) {
+            let action = response.actionIdentifier
+            nonisolated(unsafe) let done = done
+            Task { @MainActor in
+                if let answer = PumpNotices.answer(action, subject) { await answerPump?(answer) }
+                if action == UNNotificationDefaultActionIdentifier {
+                    opened?()
+                    openPump?(subject)
                 }
                 done()
             }
