@@ -25,7 +25,7 @@ nonisolated struct WornSensor: Equatable, Sendable {
         case .sensor: return family("libre3")
         // the phone that reads it says it, and no other word counts
         case .sukrara: return family(link.status?.sensor)
-        case .libreLinkUp, .dexcomShare, .careLink, .nightscout:
+        case .libreLinkUp, .dexcomShare, .careLink, .nightscout, .lanJuggluco:
             let chosen = history.flatMap { SensorCatalog.of(wears?[$0]) }
             return WornSensor(
                 look: chosen?.look ?? .other, name: chosen?.name,
