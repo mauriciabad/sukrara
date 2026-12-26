@@ -149,6 +149,8 @@ class NightscoutSendingTest {
             val before = listOf(phone.before(OWN))
             phone.knew("llu", 80)
             sending.history("llu", true, "libreLinkUp", "librelinkup", null, before)
+            // within two minutes of the sensor's last one it is the same measurement (`ReadingRank`), and stays away
+            phone.time += 120
             phone.reads("llu", 10)
             site.isThere = true
             // a try that failed waits a while for the next

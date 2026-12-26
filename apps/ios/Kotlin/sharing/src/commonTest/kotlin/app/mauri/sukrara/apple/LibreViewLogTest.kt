@@ -147,7 +147,8 @@ class LibreViewLogTest {
             for (type in listOf(0, 40069)) {
                 phone.libreApp(2, type)
                 assertEquals(UploadAnswer.NoAnswer, phone.signIn())
-                assertEquals(UploadAnswer.NoAnswer, phone.takeOver())
+                // nobody is signed in, so there is nothing to take over with
+                assertEquals(UploadAnswer.WrongPassword, phone.takeOver())
             }
             assertEquals(0, site.askedForTokens)
             phone.libreApp(1)
