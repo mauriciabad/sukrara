@@ -8,10 +8,11 @@ import Download from '../../components/Download.astro';
 import Gallery from '../../components/Gallery.astro';
 import OnWindows from '../../components/OnWindows.astro';
 import PictureGrid from '../../components/PictureGrid.astro';
+import Scene from '../../components/Scene.astro';
 import VersionBefore from '../../components/VersionBefore.astro';
 import WindowsSources from '../../components/WindowsSources.astro';
 
-Your glucose on the taskbar, beside the clock, with the same alerts as the phone. It follows a phone with
+Your glucose on the taskbar, with the same alerts as the phone. It follows a phone with
 [Sukrara for Android](/android/): yours, or the person you look after. Without one, it can read
 [another source](#where-your-glucose-comes-from). It's free: [get it](#get-it).
 
@@ -19,29 +20,62 @@ Your glucose on the taskbar, beside the clock, with the same alerts as the phone
   <p slot="before"><strong>Sukrara for Windows isn’t out yet.</strong> This page says what it will do and how you will get it. Until then you can follow someone on an [Android phone](/android/) or [a Mac](/mac/).</p>
 </OnWindows>
 
-<Gallery shots={[['winPanel', 244], ['winHome', 460]]} />
-
-The panel opens with a click on your glucose. The window has everything, larger.
+<Scene
+  name="winDesktop"
+  side="left"
+  narrow="1 / 1"
+  eager
+  line="One click on your glucose opens the panel: your graph, what needs your attention and your treatments."
+/>
 
 ## Where you see your glucose
 
-There are three places. Setup asks you for yours, and **Settings › Taskbar** changes it any time.
+There are three places: on the taskbar, floating, or only the icon. Setup asks you for yours, and **Settings › Taskbar** changes it
+any time.
+
+### On the taskbar
+
+You start with this one. Rest the mouse on it to see its range and the time of the reading.
+
+<Scene
+  name="winBarTaskbar"
+  side="right"
+  narrow="5 / 2"
+  title="Beside the clock"
+  line="Where it stands with a few apps open."
+/>
+
+<Scene
+  name="winBarStart"
+  side="left"
+  narrow="5 / 2"
+  title="At the left, before Start"
+  line="Where it goes with many apps open, when more of it fits there. It stays while it does, so it doesn’t jump as you open and close them."
+/>
 
 <PictureGrid
-  rows
-  width={432}
+  width={352}
   pictures={[
-    ['winBarTaskbar', 'On the taskbar', 'You start with this one. Beside the clock, or before Start when your open apps leave more room there. Drag it off and it floats.'],
-    ['winBarFloating', 'Floating', 'Over your other windows, wherever you leave it. Drag it back to the taskbar when you like.'],
-    ['winBarSizes', 'Floating, in three sizes', 'Right-click it › <strong>Size</strong>: small, medium or large. It can go on another screen too, but nobody has tried that yet.'],
-    ['winBarIcon', 'Only the icon', 'The number on Sukrara’s icon, with small triangles over it when it rises and under it when it falls. Windows puts it behind the <strong>^</strong> at first: drag it out.'],
+    ['winBarRoom', 'With little room', 'The mini graph goes first, then the arrow, never the number. If not even that fits, it floats above the clock.'],
+    ['winBarSide', 'With the taskbar at the side of the screen', 'Above the clock, with the arrow under the number. Nobody has tried it yet on a real PC.'],
+    ['winBarOld', 'When a reading is old', 'After about 5 minutes without a new one it’s grey, with a line through it: an old number never looks new.'],
+    ['winBarNone', 'When there are no readings', 'After 20 minutes it says so, instead of the number.'],
   ]}
 />
 
-- **Little room?** The mini graph goes first, then the arrow, never the number.
-- **Rest the mouse on it** to see its range and the time of the reading.
-- **An old number never looks new.** After about 5 minutes without a reading it's grey, with a line through it. After 20 it says
-  *No readings*.
+### Floating, or only the icon
+
+Drag it off the taskbar and it floats. Drag it back when you like.
+
+<PictureGrid
+  width={352}
+  pictures={[
+    ['winBarFloating', 'Floating', 'Over your other windows, wherever you leave it. It can go on another screen too, but nobody has tried that yet.'],
+    ['winBarSizes', 'In three sizes', 'Right-click it › <strong>Size</strong>: small, medium or large.'],
+    ['winBarIcon', 'Only the icon', 'The number on Sukrara’s icon. Windows puts it behind the <strong>^</strong> at first: drag it out.'],
+    ['winBarIcons', 'The icon, close up', 'In range, rising and falling, with more triangles the faster it goes. Below: very low, very high and no readings.'],
+  ]}
+/>
 
 ### How it looks there
 
@@ -133,20 +167,36 @@ With a MiniMed 780G and Sukrara on your phone, follow the phone: a CareLink logi
 
 ## What it does
 
-- **The panel, one click away:** your graph, what needs your attention, and buttons to add a treatment, mute all alerts and see the report.
-- **The window**, in Start › Sukrara: the graph as large as you like, your treatments, the report and your pump. Close it and Sukrara
-  goes on beside the clock. **Quit Sukrara**, with a right-click on its icon, ends it, and its alerts.
-- Insulin, carbs and notes, logged from the PC, if the phone you follow allows it.
-- A glucose report over 1 to 90 days, with a CSV export.
+<Scene
+  name="winHome"
+  title="The window, in Start › Sukrara"
+  line="The graph as large as you like, your treatments, the report and your pump. Close it and your glucose stays on the taskbar."
+/>
+
+<PictureGrid
+  width={352}
+  pictures={[
+    ['winTreatment', 'Add treatment', 'Insulin, carbs and notes, logged from the PC, if the phone you follow allows it.'],
+    ['winReport', 'Glucose report', 'Over 1 to 90 days, with a CSV export.'],
+  ]}
+/>
+
+- **From the panel, one click away:** add a treatment, mute all alerts, or open the report or the window.
 - [Your insulin pump](/pumps/): the one your phone shows, or straight from CareLink, Nightscout or Medtrum EasyView.
 - Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
 - In mg/dL or mmol/L, light or dark, English or Spanish.
-
-<Gallery shots={[['winTreatment', 352], ['winReport', 352]]} />
+- **Quit Sukrara**, with a right-click on its icon, ends it, and its alerts.
 
 ## When it alerts you
 
 A Windows notification with your glucose in large, what is happening, and the phone's [sounds](/sounds/).
+
+<Scene
+  name="winAlert"
+  side="right"
+  narrow="5 / 4"
+  line="A very low. Your glucose is red on the taskbar too."
+/>
 
 - **Very low and extremely high ring like an alarm:** they stay on screen and ring until you answer. The others show, sound once and
   repeat while they last. You choose which ones ring like that.
@@ -247,7 +297,7 @@ only glucose, needs internet, and stops when Dexcom changes something; Sukrara t
 <details>
 <summary>I can't see my glucose on the taskbar. Where is it?</summary>
 
-It hides over a full screen, and when you choose **Hide for 1 h** or **Hide until tomorrow**: right-click Sukrara's icon ›
+With many apps open it stands at the left, before Start. It hides over a full screen, and when you choose **Hide for 1 h** or **Hide until tomorrow**: right-click Sukrara's icon ›
 **Show glucose again**. Windows puts new icons behind the **^**, beside the clock: drag Sukrara's from there onto the taskbar.
 
 </details>

@@ -92,10 +92,16 @@ const column = Math.max(...items.map((item) => item.width));
 		color: var(--sl-color-white);
 	}
 
-	/* As many in a row as fit, two at least: the names under the pictures. */
+	/* As many in a row as fit, two at least of the small strips: the names under the pictures. */
 	.is-grid {
+		grid-template-columns: repeat(auto-fill, minmax(min(var(--column), 100%), 1fr));
+		gap: 1.5rem 1rem;
+	}
+	.is-grid.is-strips {
 		grid-template-columns: repeat(auto-fill, minmax(min(var(--column), 50% - 0.5rem), 1fr));
-		gap: 1.25rem 1rem;
+	}
+	.is-grid:not(.is-strips) .sk-pics__shot :global(img) {
+		width: 100%;
 	}
 	.is-grid figcaption {
 		margin-top: 0.5rem;
