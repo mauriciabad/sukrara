@@ -89,7 +89,10 @@ struct SourceView: View {
                         }
                     }
                 }
-                if account.isReadOnly {
+                if let bothWays = account.bothWays {
+                    BothWaysRow(isOn: bothWays, problem: $problem)
+                }
+                if account.isReadOnly, account.bothWays != false {
                     Text("The token can only read: what you log stays on this iPhone.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

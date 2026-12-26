@@ -1427,6 +1427,17 @@
         }
       }
     },
+    "Logged at %@. Change it here, or delete it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrado a las %@. Corrígelo aquí o elimínalo."
+          }
+        }
+      }
+    },
     "Manual mode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1687,6 +1698,17 @@
         }
       }
     },
+    "Note, such as where it went in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota, como dónde lo pusiste"
+          }
+        }
+      }
+    },
     "Nothing from your pump yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1771,6 +1793,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Patch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parche"
           }
         }
       }
@@ -2551,6 +2584,17 @@
         }
       }
     },
+    "Treatment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamiento"
+          }
+        }
+      }
+    },
     "Turn Off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2696,6 +2740,17 @@
         }
       }
     },
+    "What to Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué registrar"
+          }
+        }
+      }
+    },
     "When" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2798,6 +2853,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Con una bomba de insulina"
+          }
+        }
+      }
+    },
+    "With the new reservoir at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el reservorio nuevo de las %@"
           }
         }
       }

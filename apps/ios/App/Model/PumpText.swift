@@ -7,6 +7,15 @@ import SukraraGraph
 
 /// The words of the pump's pages and notifications, from their own table (App/Texts/Pump.xcstrings).
 nonisolated enum PumpText {
+    /// What **+** calls the set's side: *Set*, or a pod or a patch by the pump's model.
+    static func set(_ care: PumpCare?) -> String {
+        switch PumpSets.word(model: care?.model, look: care?.worn?.look) {
+        case .set: t("Set")
+        case .pod: t("Pod")
+        case .patch: t("Patch")
+        }
+    }
+
     static let table = "Pump"
 
     static func t(_ key: String.LocalizationValue) -> String { String(localized: key, table: table) }

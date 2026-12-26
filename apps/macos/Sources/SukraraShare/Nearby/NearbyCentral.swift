@@ -404,7 +404,8 @@ public actor NearbyCentral: NearbyTransport {
         }
 
         func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
-            let phones = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+            // used on the queue it comes on, which is the actor's
+            nonisolated(unsafe) let phones = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
             owner?.assumeIsolated { $0.restore(phones) }
         }
 

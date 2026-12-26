@@ -56,7 +56,7 @@ nonisolated extension LibreViewFacts {
         return switch source.kind {
         case .sensor: .noSensor
         case .libreLinkUp: .libreApp
-        case .sukrara, .dexcomShare, .careLink, .nightscout, nil: .otherSource
+        case .sukrara, .dexcomShare, .careLink, .nightscout, .lanJuggluco, nil: .otherSource
         }
     }
 }

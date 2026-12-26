@@ -60,6 +60,31 @@ import Testing
         #expect(world.logic.doors.pens.pens.map(\.serial) == ["P"])
     }
 
+    /// The dose and the carbs of its meal are one write: both are in the log, or neither is, and the page says that nothing was.
+    @Test func theCarbsAreLoggedWithTheDoseOrNotAtAll() async throws {
+        let world = await world(), pens = world.logic.parts.pens
+        let choices = PenChoices(carbs: .init(grams: 40, t: now - 60))
+        _ = try await pens.scan(by: HandScanner(try RecordedPen())).get()
+        try world.refuseWrites(in: world.readingsFolder, true)
+        let refused = await pens.save(choices)
+        try world.refuseWrites(in: world.readingsFolder, false)
+        #expect(refused == .notStored)
+        #expect(world.seen.log.entries.isEmpty)
+        world.endAndMakeAgain()
+        write(world)
+        await world.start()
+        await world.logic.parts.pens.settled()
+        #expect(world.seen.log.entries.isEmpty && world.logic.history?.files.log.pens == nil, "nor on the disk")
+
+        let again = world.logic.parts.pens
+        _ = try await again.scan(by: HandScanner(try RecordedPen())).get()
+        #expect(await again.save(choices) == nil)
+        await again.settled()
+        #expect(world.seen.log.entries.first { $0.k == .rapid } == dose)
+        let carbs = world.seen.log.entries.filter { $0.k == .carbs }
+        #expect(carbs.map(\.a) == [40] && carbs.first?.t == now - 60 && world.seen.log.entries.count == 2)
+    }
+
     @Test func aLogThatChangedMeanwhileIsNotWrittenOver() async throws {
         let world = await world(), pens = world.logic.parts.pens
         _ = try await pens.scan(by: HandScanner(try RecordedPen())).get()

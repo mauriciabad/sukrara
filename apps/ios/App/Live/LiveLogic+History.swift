@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import OSLog
 import SukraraAlerts
 import SukraraCore
 
@@ -16,6 +17,7 @@ final class HistoryPart: HubPart, HistoryAsks {
     init(_ hub: LiveLogic, _ door: HistoryDoor) {
         (self.hub, self.door) = (hub, door)
         door.hub = self
+        hub.fileDesk?.engine = androids(hub)
         door.pastAlerts = PastAlerts(hub.files.pastAlerts, clock: hub.clock, hold: hub.hold)
         door.sensorCalendar = SensorCalendar(
             hub.files.sensorCalendar, calendar: Self.calendar(hub.isMadeUp), clock: hub.clock)
@@ -27,6 +29,33 @@ final class HistoryPart: HubPart, HistoryAsks {
             if !isMadeUp { return PhoneCalendar() }
         #endif
         return NoCalendar()
+    }
+
+    /// Android's import, where its Kotlin is built in. `TIDEPOOL_URL`: a debug build and a simulator ask only a made-up service.
+    private func androids(_ hub: LiveLogic) -> (any HistoryEngine)? {
+        #if canImport(SukraraKotlin)
+            #if DEBUG
+                let isDebug = true
+            #else
+                let isDebug = false
+            #endif
+            #if targetEnvironment(simulator)
+                let isSimulator = true
+            #else
+                let isSimulator = false
+            #endif
+            let line = Logger(subsystem: SukraraIDs.appBundleID, category: "import")
+            return KotlinHistory(
+                .of(
+                    isMadeUp: hub.isMadeUp, isDebug: isDebug, isSimulator: isSimulator,
+                    url: ProcessInfo.processInfo.environment["TIDEPOOL_URL"]),
+                version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+                clock: hub.clock,
+                account: { [weak hub] in (hub?.parts.sending.uploads.tidepool as? KotlinTidepool)?.engine },
+                log: { line.notice("\($0, privacy: .public)") })
+        #else
+            return nil
+        #endif
     }
 
     func begin() async { hub.alerts.onNote = { [weak self] in self?.note($0) } }

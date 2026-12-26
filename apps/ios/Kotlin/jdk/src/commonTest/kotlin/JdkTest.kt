@@ -62,7 +62,7 @@ class JdkTest {
     fun daysAndZones() {
         assertEquals(19_782, LocalDate.parse("2024-02-29").toEpochDay())
         assertEquals("2024-03-01", LocalDate.ofEpochDay(19_783).toString())
-        assertFailsWith<IllegalArgumentException> { LocalDate.parse("2023-02-29") }
+        assertFailsWith<DateTimeParseException> { LocalDate.parse("2023-02-29") }
         // summer time: 02:30 on 29 March 2026 doesn't exist and becomes 03:30; on 25 October it comes twice, the first counts
         fun at(day: String, minute: Int) = LocalDate.parse(day).atTime(LocalTime.ofSecondOfDay(minute * 60L)).atZone(madrid).toEpochSecond()
         assertEquals(1_774_747_800, at("2026-03-29", 150))

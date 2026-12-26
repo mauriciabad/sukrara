@@ -88,7 +88,8 @@ final class PumpCare {
     /// The person reads their own glucose here, so this iPhone reminds of their set.
     var isWearers: Bool { now.history != nil && !now.isTheirs && !now.isLinked }
     /// They use a pump: one shows, or somebody said so.
-    var usesPump: Bool { now.pump.source != nil || now.use.isUsed == true }
+    /// Of somebody followed only what they share counts: the pump this iPhone's person chose is their own.
+    var usesPump: Bool { now.pump.source != nil || !now.isTheirs && now.use.isUsed == true }
     var entries: [SiteEntry] { now.changes.compactMap(SiteEntry.init) }
     /// The pump's model id, when its source says it.
     var model: String? { now.pump.status?.model ?? now.pump.source?.model }
@@ -207,6 +208,17 @@ final class PumpCare {
         }
         changed()
         return .success(())
+    }
+
+    /// **+** has a side for the set: a pump is used, or a set was changed in the last month.
+    var offersSet: Bool {
+        usesPump || now.changes.contains { !$0.del && $0.t >= seconds - 31 * 86_400 }
+    }
+
+    /// The change logged a moment ago: **+** corrects it, so that it isn't logged twice; nil = a new one.
+    var correcting: Treatment? {
+        let known = now.changes.compactMap { one in SiteEntry(one).map { (one, $0) } }
+        return PumpSets.correct(known.map(\.1), now: seconds).map { known[$0].0 }
     }
 
     // MARK: what is told outside

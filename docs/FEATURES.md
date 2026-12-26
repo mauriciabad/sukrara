@@ -6842,6 +6842,15 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
   (fingersticks, ketones, servings, what is from the last 15 minutes or later). Nothing is added before *Add*. Only for one's own glucose, read here;
   with somebody else's, or before a source is chosen, the row is grey and says so.
+- **From CareLink, Tidepool and Tandem Source** (written, not compiled nor seen yet; rows under *Import History*): CareLink's *Data export
+  (CSV)*, all of the Tidepool account signed in under Share with Apps, and what a Tandem pump sent to Tandem Source. Android's own import reads
+  them (`HistoryImporter`, `CareLinkCsv`, `TidepoolHistory`, `TandemHistory` and the rules of `HistoryImport`, through `apps/ios/Kotlin`:
+  `HistoryImports`, `KotlinHistory`), into the same sheet and the same list of imports as a file. Unlike on Android it asks first and only adds:
+  a pump's report never moves or removes what is here. *Stop* on an account, or one that stops answering, offers what came until then and says
+  that it isn't all. A pump's boluses and meals from CareLink's file can't be changed here. A pump's own history (basal, automatic doses, sets,
+  alarms) comes with it and fills the pump's past (`ImportShelf.pumps`, `PumpDesk.imported`): it never says what the pump does now. A pump whose
+  clock can't be told is left out and counted. Tandem's sign-in is Tandem's own page (`TandemSignInView`): Sukrara never sees the password and
+  keeps no session. With CareLink as the source its last 90 days come by themselves (`CareLinkSource`).
 - **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
   readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
   (`FilesTests.neverChangesAnAlert`: an hour and a half of alerts with and without six such files, the app ended in between). The source goes on while
@@ -6887,7 +6896,8 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   (PDF) to send, save or print, without a name. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
   grey, *No readings yet*.
 
-**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
+**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *Asking an account* → *Stop*
+offers what came until then; closing the sheet leaves nothing. *Tandem's page* → *Cancel*, or *Try Again* when it doesn't open. *What is new shown* →
 *Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
 rings) → *Show* or *Don't Import*, on home, in the first start and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
 the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed*, or
@@ -7920,8 +7930,8 @@ Kotlin compiled for Apple (`apps/ios/Kotlin`: `PenBook`; Android's own tests of 
 - **Nothing is logged before the person has seen it** (Android logs a read at once, with *Undo*). The read's page shows what ✓ will log: each injection on its
   own, large, never a sum, with its time, what was primed, its doses when it had several (*2 doses within 7 min: one injection*), the dose typed by hand whose
   place it takes, and what it was before when an injection only grew. *Also took* logs the meal's carbs at the injection's time. ✕ logs nothing and the pen
-  keeps its doses, so the next read brings them again. ✓ writes the treatments and what is known of the pen in one file, or neither (`KeptLog.pens`,
-  `PensPart.store`); if the log changed meanwhile, nothing is written and the page says so.
+  keeps its doses, so the next read brings them again. ✓ writes the doses, the carbs and what is known of the pen in one write, all of it or nothing
+  (`KeptLog.pens`, `PensPart.store`): if iPhone can't store it, or the log changed meanwhile, nothing is logged and the page says so.
 - **A pen never seen before**: its model and serial number, *Rapid* or *Long-acting*, and its last injection (under *Last injection of a new pen*, 24 h) with a
   switch, on at first. *Add it only if it's yours*: ✕ keeps nothing of somebody else's pen. Doses from before are left out.
 - **Questions** are on the same page: *Priming or injected?* and *Same injection?* (each typed dose it may be, or *Another injection*). One that isn't answered

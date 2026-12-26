@@ -38,6 +38,8 @@ nonisolated struct Account: Equatable, Sendable {
     var isReadOnly = false
     /// Nightscout's whole address, with its port and path: what is read from a site never goes back to it.
     var address: String?
+    /// Nightscout's: its treatments come, and what is logged goes there; nil = not a site's.
+    var bothWays: Bool?
     /// CareLink's: where it was made, and that it follows somebody.
     var careLink: CareLink?
 
@@ -172,10 +174,13 @@ protocol Accounts: AnyObject {
     /// Deletes what was kept of someone who isn't read.
     func delete(_ kept: KeptPerson) async
     func tellJuggluco(_ ask: JugglucoAsk) async
+    /// Whether the Nightscout site's treatments come, and what is logged here goes there.
+    func set(nightscoutTreatments isOn: Bool) async -> Answer
 }
 
 extension Accounts {
     func tellJuggluco(_ ask: JugglucoAsk) async {}
+    func set(nightscoutTreatments isOn: Bool) async -> Answer { .failure(.noLogic) }
 }
 
 /// None: a build without sources.

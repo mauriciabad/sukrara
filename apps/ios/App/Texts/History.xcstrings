@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ Said No" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha dicho que no"
+          }
+        }
+      }
+    },
+    "%@ asks you to sign in again. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ te pide que inicies sesión otra vez. No se ha añadido nada."
+          }
+        }
+      }
+    },
     "%@ muted for %@" : {
       "localizations" : {
         "es" : {
@@ -141,6 +161,16 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta"
+          }
+        }
+      }
+    },
     "Add Sensor End to Calendar" : {
       "localizations" : {
         "es" : {
@@ -181,6 +211,16 @@
         }
       }
     },
+    "Asking %@…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntando a %@…"
+          }
+        }
+      }
+    },
     "Back in range: %@ as usual" : {
       "localizations" : {
         "es" : {
@@ -191,12 +231,72 @@
         }
       }
     },
+    "Back to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta el %@"
+          }
+        }
+      }
+    },
     "Calendar" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calendario"
+          }
+        }
+      }
+    },
+    "CareLink's file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo de CareLink"
+          }
+        }
+      }
+    },
+    "Check the internet and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la conexión a internet y reintenta."
+          }
+        }
+      }
+    },
+    "Choose LibreView's file (Download glucose data), CareLink's (Data export) or a Sukrara export. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el archivo de LibreView (Descargar datos de glucosa), el de CareLink (Exportar datos) o una exportación de Sukrara. No se ha añadido nada."
+          }
+        }
+      }
+    },
+    "Choose the File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir el archivo"
+          }
+        }
+      }
+    },
+    "Connect and import again. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conéctate e importa otra vez. No se ha añadido nada."
           }
         }
       }
@@ -221,6 +321,26 @@
         }
       }
     },
+    "Data export (CSV), at the bottom." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar datos (CSV), abajo del todo."
+          }
+        }
+      }
+    },
+    "Elsewhere" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro país"
+          }
+        }
+      }
+    },
     "Ended %@" : {
       "localizations" : {
         "es" : {
@@ -241,12 +361,82 @@
         }
       }
     },
+    "Everything your account has" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que tiene tu cuenta"
+          }
+        }
+      }
+    },
+    "From CareLink" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De CareLink"
+          }
+        }
+      }
+    },
+    "From Tandem Source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Tandem Source"
+          }
+        }
+      }
+    },
+    "From Tidepool" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Tidepool"
+          }
+        }
+      }
+    },
+    "From a Pump Whose Clock Isn't Known" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De una bomba con un reloj desconocido"
+          }
+        }
+      }
+    },
     "GMI, glucose management indicator: an estimate of HbA1c." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "GMI, indicador de gestión de la glucosa: una estimación de la HbA1c."
+          }
+        }
+      }
+    },
+    "Glucose, insulin, carbs, notes and a pump's history, as far back as the account goes. Years take some minutes: keep Sukrara open. You see what is new before anything is added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa, insulina, carbohidratos, notas y el historial de una bomba, hasta el primer día de la cuenta. Años enteros tardan unos minutos: deja Sukrara abierta. Ves lo nuevo antes de que se añada nada."
+          }
+        }
+      }
+    },
+    "Import from Tidepool" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar de Tidepool"
           }
         }
       }
@@ -261,12 +451,42 @@
         }
       }
     },
+    "Included" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluido"
+          }
+        }
+      }
+    },
     "Is there a calendar on this iPhone? Turn it on again to try once more." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Hay algún calendario en este iPhone? Actívalo de nuevo para volver a intentarlo."
+          }
+        }
+      }
+    },
+    "It doesn't let Sukrara have your history now. It may have changed: try again after an update of Sukrara. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no deja que Sukrara tenga tu historial. Puede que haya cambiado: inténtalo después de una actualización de Sukrara. No se ha añadido nada."
+          }
+        }
+      }
+    },
+    "It has the sensor's glucose, your boluses and meals, automatic insulin, set changes and alarms. The boluses and meals are the pump's: they can't be changed here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene la glucosa del sensor, tus bolos y comidas, la insulina automática, los cambios de equipo y las alarmas. Los bolos y las comidas son de la bomba: aquí no se pueden cambiar."
           }
         }
       }
@@ -321,6 +541,26 @@
         }
       }
     },
+    "No Answer from %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no responde"
+          }
+        }
+      }
+    },
+    "No Internet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin internet"
+          }
+        }
+      }
+    },
     "No alerts" : {
       "localizations" : {
         "es" : {
@@ -351,12 +591,52 @@
         }
       }
     },
+    "Not Signed In" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin sesión iniciada"
+          }
+        }
+      }
+    },
+    "Not everything came. Add this, and import again later for the rest: nothing is added twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ha llegado todo. Añade esto e importa otra vez más tarde para el resto: nada se añade dos veces."
+          }
+        }
+      }
+    },
+    "Not in this build of Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está en esta versión de Sukrara"
+          }
+        }
+      }
+    },
     "Nothing alerted on this iPhone in the last 24 hours." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En las últimas 24 horas no ha sonado ninguna alerta en este iPhone."
+          }
+        }
+      }
+    },
+    "Nothing was added: Sukrara can't tell what time the pump's clock showed, and guessing could add everything twice. Import a file that reaches until today." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha añadido nada: Sukrara no puede saber qué hora marcaba el reloj de la bomba, y suponerla podría añadirlo todo dos veces. Importa un archivo que llegue hasta hoy."
           }
         }
       }
@@ -401,12 +681,42 @@
         }
       }
     },
+    "Only the past, never live: the pump sends a few times a day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el pasado, nunca en directo: la bomba envía unas pocas veces al día."
+          }
+        }
+      }
+    },
     "Only what this iPhone has received: it is their data, not yours." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo lo que ha recibido este iPhone: son sus datos, no los tuyos."
+          }
+        }
+      }
+    },
+    "Open CareLink" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir CareLink"
+          }
+        }
+      }
+    },
+    "Open CareLink and sign in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre CareLink e inicia sesión."
           }
         }
       }
@@ -427,6 +737,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recordatorio eliminado"
+          }
+        }
+      }
+    },
+    "Reports › Custom: from %@ to today." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informes › Personalizado: del %@ a hoy."
+          }
+        }
+      }
+    },
+    "Save the file, then choose it here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda el archivo y elígelo aquí."
           }
         }
       }
@@ -471,6 +801,26 @@
         }
       }
     },
+    "Sign In to Tandem" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión en Tandem"
+          }
+        }
+      }
+    },
+    "Sign In to Tidepool First" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en Tidepool primero"
+          }
+        }
+      }
+    },
     "Started on %@. Added by Sukrara, which can't change it afterwards: delete it if you change the sensor before." : {
       "localizations" : {
         "es" : {
@@ -481,12 +831,62 @@
         }
       }
     },
+    "Tandem's Page Didn't Open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha abierto la página de Tandem"
+          }
+        }
+      }
+    },
+    "Tandem's terms don't allow other apps to read Tandem Source, so Tandem could block your account. You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las condiciones de Tandem no permiten que otras apps lean Tandem Source, así que Tandem podría bloquear tu cuenta. Inicias sesión en la página de Tandem: Sukrara nunca ve tu contraseña ni guarda la sesión."
+          }
+        }
+      }
+    },
+    "The Pump's Own History" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El historial de la bomba"
+          }
+        }
+      }
+    },
+    "The history of a t:slim X2 or Mobi" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El historial de una t:slim X2 o Mobi"
+          }
+        }
+      }
+    },
     "The hours of Night Alerts, also while those are off." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las horas de Alertas de noche, también cuando están desactivadas."
+          }
+        }
+      }
+    },
+    "The last 90 days, from its file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los últimos 90 días, de su archivo"
           }
         }
       }
@@ -511,6 +911,26 @@
         }
       }
     },
+    "Try Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Try again later. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba más tarde. No se ha añadido nada."
+          }
+        }
+      }
+    },
     "Turn Off" : {
       "localizations" : {
         "es" : {
@@ -527,6 +947,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "United States" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estados Unidos"
+          }
+        }
+      }
+    },
+    "What your pump sent to Tandem Source: the sensor's readings, your boluses and carbs, basal, automatic boluses, Sleep and Exercise, cartridge and site changes, and alarms." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que tu bomba envió a Tandem Source: las lecturas del sensor, tus bolos y carbohidratos, la basal, los bolos automáticos, Sueño y Ejercicio, los cambios de cartucho y de equipo, y las alarmas."
           }
         }
       }
@@ -551,6 +991,16 @@
         }
       }
     },
+    "While CareLink is your source, its last 90 days come by themselves. Other days, or another pump's, come with this file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras CareLink es tu fuente, sus últimos 90 días llegan solos. Otros días, o los de otra bomba, llegan con este archivo."
+          }
+        }
+      }
+    },
     "You have this reminder already." : {
       "localizations" : {
         "es" : {
@@ -567,6 +1017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu noche"
+          }
+        }
+      }
+    },
+    "Your Tandem Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta de Tandem"
           }
         }
       }

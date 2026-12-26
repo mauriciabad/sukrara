@@ -218,6 +218,7 @@ nonisolated enum ReportWords {
         case .dexcomShare: "Dexcom Share"
         case .careLink: "MiniMed CareLink"
         case .nightscout: "Nightscout"
+        case .lanJuggluco: "Juggluco"
         case .sukrara: String(localized: .settings("Another Sukrara"))
         }
     }

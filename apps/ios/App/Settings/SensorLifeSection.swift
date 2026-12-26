@@ -164,6 +164,41 @@ private struct StartPicker: View {
     }
 }
 
+/// *Treatments Both Ways*, of a Nightscout site.
+struct BothWaysRow: View {
+    let isOn: Bool
+    @Binding var problem: Problem?
+    @Environment(AppModel.self) private var model
+    /// Shown at once, while it is being kept.
+    @State private var picked: Bool?
+
+    var body: some View {
+        Toggle(
+            isOn: Binding {
+                picked ?? isOn
+            } set: { new in
+                picked = new
+                Task {
+                    problem = await model.set(nightscoutTreatments: new)
+                    picked = nil
+                }
+            }
+        ) {
+            Text(.settings("Treatments Both Ways"))
+            Text(
+                picked ?? isOn
+                    ? .settings("The site's show here, and what you log goes there")
+                    : .settings("What you log stays on this iPhone, and the site's no longer come"))
+        }
+    }
+}
+
+extension AppModel {
+    func set(nightscoutTreatments isOn: Bool) async -> Problem? {
+        problem(.settings, await logic.accounts.set(nightscoutTreatments: isOn))
+    }
+}
+
 extension Problem {
     /// What a setting couldn't be kept for; nil = it was.
     static func settings(_ answer: Answer) -> Problem? {
