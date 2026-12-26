@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Android's own files: :core:model, :core:protocol and share's owner side. Nothing is copied. What stays out is what only
-// Android has: OkHttp's sockets, its Bluetooth server and notifications, the readers of other apps' screens, its sleep.
+// Android's own files: :core:model, :core:protocol, share's owner side and an insulin pen's reading. Nothing is copied. What stays
+// out is what only Android has: OkHttp's sockets, its Bluetooth server and notifications, the readers of other apps' screens, its sleep.
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -21,6 +21,7 @@ kotlin {
                 "$android/core/model/src/main/kotlin",
                 "$android/core/protocol/src/main/kotlin",
                 "$android/share/src/main/kotlin",
+                "$android/pen/src/main/kotlin",
             )
             kotlin.exclude(
                 // the iPhone reads a sentence with the Mac's Swift
@@ -39,6 +40,19 @@ kotlin {
                 "**/share/owner/requests/**",
                 "**/share/transport/AndroidNetworkWatch.kt",
                 "**/share/transport/OkHttpWebSockets.kt",
+                // an insulin pen's: its protocol, the rules and its record stay; Android's NFC, words, notices and screens go
+                "**/pen/Components.kt",
+                "**/pen/PenAlsoTook.kt",
+                "**/pen/PenCardText.kt",
+                "**/pen/PenDialogRead.kt",
+                "**/pen/PenGlucoseChip.kt",
+                "**/pen/PenMoment*.kt",
+                "**/pen/PenNotices.kt",
+                "**/pen/PenPageRead.kt",
+                "**/pen/PenReadingHere.kt",
+                "**/pen/PenTag*.kt",
+                "**/pen/PensModule.kt",
+                "**/pen/PensPortImpl.kt",
             )
             dependencies {
                 api(project(":jdk"))
@@ -46,5 +60,33 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
             }
         }
+        // Android's own tests of an insulin pen's reading, over the recorded exchanges and contracts/pens
+        commonTest {
+            kotlin.srcDirs("$android/pen/src/test/kotlin", "../testing")
+            kotlin.exclude(
+                "**/pen/FakePensPort.kt",
+                "**/pen/PenAlsoTookTest.kt",
+                "**/pen/PenCardTextTest.kt",
+                // names a test with a comma, which Kotlin outside the JVM refuses
+                "**/pen/PenCatalogTest.kt",
+                "**/pen/PenMomentTest.kt",
+                "**/pen/PenPageReadTest.kt",
+                "**/pen/PenQuestionsTest.kt",
+                "**/pen/PenSaveButtonTest.kt",
+                "**/pen/PenSecondTryTest.kt",
+                "**/pen/PenShotsTest.kt",
+                "**/pen/PenTagReadTest.kt",
+            )
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+            }
+        }
     }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+    val contracts = rootDir.resolve("../../../contracts")
+    inputs.dir(contracts.resolve("pens")).withPathSensitivity(PathSensitivity.RELATIVE)
+    environment("SUKRARA_CONTRACTS", contracts.canonicalPath)
 }

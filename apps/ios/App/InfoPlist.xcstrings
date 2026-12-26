@@ -27,8 +27,8 @@
     },
     "NFCReaderUsageDescription" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it, and your insulin pen to log its doses." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo, y tu pluma de insulina para registrar sus dosis." } }
       }
     }
   },

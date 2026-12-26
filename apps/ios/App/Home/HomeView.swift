@@ -61,6 +61,7 @@ struct HomeView: View {
             .navigationDestination(for: PlacePage.self) { PlacePageView(page: $0) }
         }
         .modifier(ShakeToUndo())
+        .readsPen(Bindable(model.doors.pens).asksToRead)
         .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
         .onChange(of: model.answersAlert, initial: true) {
@@ -83,7 +84,7 @@ struct HomeView: View {
         }
         .sheet(isPresented: $isInvited) { ChangeSourceFlow(start: .invite) }
         .sheet(item: $job) { job in
-            TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
+            TreatmentSheet(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }
     }
 }

@@ -11,5 +11,6 @@ struct SukraraWidgetBundle: WidgetBundle {
         GlucoseLiveActivity()
         ReadAloudControl()
         AddTreatmentControl()
+        ReadPenControl()
     }
 }

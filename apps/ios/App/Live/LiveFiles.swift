@@ -23,6 +23,8 @@ nonisolated struct KeptLog: Codable, Sendable {
     var readsSince: Date?
     /// The readings a clock set back leaves out; nil = never set back.
     var earlier: EarlierClock?
+    /// What is known of the insulin pens whose doses are in `own` (`PensPart`), as Android's rules write it; nil = none was read.
+    var pens: String?
     /// Who else wrote an entry of `own`, by its id: followers who may add; nil = nobody ever did.
     var writers: [String: Writers]?
 
