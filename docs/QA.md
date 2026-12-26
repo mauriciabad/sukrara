@@ -2651,10 +2651,16 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       corrected in Sukrara before that, it stays, and Siri offers to open it.
 - [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
       Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
-- [ ] **Before anybody can dictate: a very low rings as loud and as soon while the microphone is open** (Say a treatment; a build with `QuickLog.readsSentences` on). On a real iPhone, with *Try an
-      Alarm in 10 Seconds* and with a real alert, once as an alarm and once as a notification, silent mode on and off, volume as at night: *Add Treatment*, the microphone tapped 8, 1 and 0 s
-      before it rings, and closed 1 s before. The same with AirPods, with music playing, and in a car. Each time: is it heard at once and as loud as without the microphone, does the phone vibrate, and does
-      the line say *Dictation was interrupted*? One silent or late ring = the microphone stays off.
+- [ ] **Before anybody can dictate: an alert rings as loud and as soon while the microphone is open** (*Say a treatment*). Ten minutes, on any real iPhone from iOS 26.1. The glucose is made up and marked, the
+      alerts say *Test*, nothing is stored.
+  1. A debug build for that iPhone (Xcode, scheme *iPhone*, with `-xcconfig Config/ExamplePhone.xcconfig`). Start it with `-page voiceAlarm` (`xcrun devicectl device process launch --terminate-existing --device <id>
+     app.mauri.sukrara -page voiceAlarm`). Allow notifications, alarms and, at the first tap, the microphone; if a language has to be downloaded, do that and start again. Ringer volume at half, no Focus.
+  2. The page counts down five times and says what to do: no microphone (this is how it has to sound), tapped 8 s before, 1 s before, just as it rings, and tapped and closed again. Keep talking while it is open. Stop each alarm.
+  3. The same page with **silent mode on**; then `-page voiceNotification` with silent mode off (with it on a notification only vibrates, also without a microphone). Then both pages with **Bluetooth headphones** on, once with music playing.
+  4. **Passed** when every ring of a round is as loud, as long and as early as that round's first one, by ear, and comes from the same place (speaker, headphones); it vibrates as then; an open microphone closes before it (iOS's orange
+     dot goes) and the line says *Dictation was interrupted*; just before and while it rings the microphone is grey; music goes on afterwards.
+     **Not passed** by a single ring that is missing, quieter, cut short, from the earpiece, or more than half a second late. Then `QuickLog.readsSentences` stays off.
+  5. Write down: iPhone, iOS, each round heard or not, and the log's lines *an alert waited … for the microphone* (Console, subsystem `app.mauri.sukrara`, category `alerts`): how long the microphone takes to close.
 - [ ] Say a treatment: *Registra 18 de insulina lenta y 4 de rápida*, *ay perdón, 9 de rápida*, *6 de rápida hace 25 minutos*, *me pongo 6?*, in Spanish, Catalan and English, with one hand, in a kitchen. *Don't
       Allow* first. A call, Siri, locking the iPhone and earphones taken out while it listens. Music goes on afterwards. VoiceOver is silent while it listens and then reads the amounts. ✓ while still
       speaking saves nothing.

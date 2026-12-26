@@ -8,9 +8,10 @@ import SwiftUI
 /// Saying a treatment, in *Add Treatment*: no page or row of its own.
 enum VoicePlaces: Places {
     #if DEBUG
-        /// The states of the form's microphone, with made-up words: no picture opens one.
+        /// The states of the form's microphone, with made-up words: no picture opens one. On an iPhone also the check
+        /// of docs/QA.md Q41, which does.
         static func pictures(_ model: AppModel) -> [String: AnyView] {
-            [
+            var all: [String: AnyView] = [
                 // a tap listens to the made-up sentence
                 "voice": picture { _ in },
                 "voiceListening": picture { $0.show(.listening, saying: ["Registra 18 de insulina lenta"]) },
@@ -26,6 +27,11 @@ enum VoicePlaces: Places {
                 "voiceCheck": picture(then: { $0.showCheck() }) { $0.show(saying: ["18 de lenta y 4 de rápida"]) },
                 "voiceAlert": picture(then: { $0.alarms([.init(rings: true, at: nil)]) }) { _ in },
             ]
+            #if !targetEnvironment(simulator)
+                all["voiceAlarm"] = AnyView(VoiceCheck(isAlarm: true))
+                all["voiceNotification"] = AnyView(VoiceCheck(isAlarm: false))
+            #endif
+            return all
         }
 
         private static func picture(
