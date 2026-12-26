@@ -6,7 +6,7 @@
 # (tools/ci/iphone-quick/worker.py; how one asks: docs/DEVELOPMENT.md, iPhone). Three at most, one per place. GitHub gives us five Macs at a time.
 # It lives on the branch `ios-quick` and is started there: no other branch needs anything of it.
 name: iPhone quick
-run-name: "iPhone quick, Mac ${{ inputs.place }}"
+run-name: "iPhone quick, ${{ inputs.kind }}, place ${{ inputs.place }}"
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
         type: choice
         options: ["1", "2", "3"]
         required: true
+      kind: # xcode-27 machines are few; macos-26 ones come at once, but their Xcode 26 can't read the app's project
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
   push: # only so that GitHub knows the workflow, which isn't on the default branch
     branches: [ios-quick]
     paths: [.github/workflows/iphone-quick.yml]
@@ -24,10 +28,11 @@ concurrency:
 jobs:
   mac:
     if: inputs.place
-    runs-on: xcode-27
+    runs-on: ${{ inputs.kind }}
     timeout-minutes: 180
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_${{ inputs.kind == 'macos-26' && '26.6' || '27.1' }}.app/Contents/Developer
+      TAKES: ${{ inputs.kind == 'macos-26' && 'tests' || 'tests pictures' }}
       NSUnbufferedIO: "YES"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

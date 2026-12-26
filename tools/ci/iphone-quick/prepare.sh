@@ -12,6 +12,7 @@ import artifact from "@actions/artifact";
 const [name, root, ...files] = process.argv.slice(2);
 await new artifact.DefaultArtifactClient().uploadArtifact(name, files, root, { retentionDays: 1 });
 J
+[[ $TAKES = *pictures* ]] || exit 0
 id=$(python3 "$here/shots.py" simulator)
 xcrun simctl boot "$id"
 python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow

@@ -170,7 +170,7 @@ def main():
         asks = refs("refs/quick/ask/*")
         for ref, sha in sorted(asks or []):
             q = Question(ref, sha)
-            if q.take(ref):
+            if q.what in os.environ["TAKES"] and q.take(ref):
                 try:
                     shooting = work(q, shooting)
                 except Exception as e:  # the next question isn't to blame
