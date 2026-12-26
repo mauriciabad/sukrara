@@ -81,6 +81,8 @@ class Duration private constructor(val seconds: Long, val nano: Int) : Comparabl
 
     fun toHours(): Long = seconds / 3600
 
+    fun toDays(): Long = seconds / DAY
+
     val isNegative: Boolean get() = seconds < 0
 
     override fun compareTo(other: Duration): Int = compareValuesBy(this, other, { it.seconds }, { it.nano })
@@ -104,7 +106,7 @@ class Duration private constructor(val seconds: Long, val nano: Int) : Comparabl
 
         fun ofMillis(ms: Long): Duration = Duration(floorDiv(ms, 1000), floorMod(ms, 1000).toInt() * 1_000_000)
 
-        fun between(from: LocalDateTime, to: LocalDateTime): Duration = Duration(to.toEpochSecond(ZoneOffset.UTC) - from.toEpochSecond(ZoneOffset.UTC), 0)
+        fun between(from: LocalDateTime?, to: LocalDateTime?): Duration = Duration(to!!.toEpochSecond(ZoneOffset.UTC) - from!!.toEpochSecond(ZoneOffset.UTC), 0)
 
         fun between(from: Instant, to: Instant): Duration {
             val nanos = to.nano - from.nano

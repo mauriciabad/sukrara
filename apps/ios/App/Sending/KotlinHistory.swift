@@ -6,7 +6,6 @@
     import SukraraCore
     import SukraraKotlin
     import SukraraShare
-    import Synchronization
 
     /// `HistoryEngine` by Android's own import: its readers, its walk back through an account, its rules of what is new.
     final class KotlinHistory: HistoryEngine {
@@ -76,24 +75,28 @@
             _ source: ImportSource, _ make: @escaping Make, _ begin: @escaping @Sendable (HistoryImports) -> Void
         ) -> Fetching {
             Fetching(source: source) { folder, step in
-                let (told, telling) = AsyncStream.makeStream(of: FetchStep.self, bufferingPolicy: .bufferingNewest(1))
-                let end = Mutex<FetchEnd?>(nil)
+                enum Said: Sendable { case step(FetchStep), end(FetchEnd) }
+                let (told, telling) = AsyncStream.makeStream(of: Said.self)
                 nonisolated(unsafe) let engine = make(ImportPort(folder)) { now in
-                    if now.stage == .reading {
-                        telling.yield(FetchStep(now))
-                    } else {
-                        end.withLock { $0 = FetchEnd(now, of: source) }
-                        telling.finish()
-                    }
+                    if now.stage == .reading { return _ = telling.yield(.step(FetchStep(now))) }
+                    telling.yield(.end(FetchEnd(now, of: source)))
+                    telling.finish()
                 }
-                await withTaskCancellationHandler {
+                return await withTaskCancellationHandler {
                     begin(engine)
                     // its end always comes, after `stop` too: not a loop that a cancelled task leaves at once
-                    await Task.detached { for await now in told { step(now) } }.value
+                    return await Task.detached {
+                        for await said in told {
+                            switch said {
+                            case .step(let now): step(now)
+                            case .end(let how): return how
+                            }
+                        }
+                        return FetchEnd(refusal: .unreadable)
+                    }.value
                 } onCancel: {
                     engine.stop()
                 }
-                return end.withLock { $0 } ?? FetchEnd(refusal: .unreadable)
             }
         }
     }
