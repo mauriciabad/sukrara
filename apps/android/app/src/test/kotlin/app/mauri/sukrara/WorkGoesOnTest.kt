@@ -329,12 +329,11 @@ class WorkGoesOnTest {
             graph.ready.start()
             withTimeout(30_000) { graph.ready.await() }
             val work = running.keep("glucose hub", vital = true) { throw IOException() }
-            val seen =
-                withTimeout(20_000) {
-                    graph.alerts.readiness.readiness
-                        .first { AlertRequirement.AlertDelivery in it.missing }
-                }
-            assertTrue("${seen.failedSteps}", seen.failedSteps.any { "glucose hub" in it })
+            // its own: what an earlier test left failing can still be there on a slow machine
+            withTimeout(20_000) {
+                graph.alerts.readiness.readiness
+                    .first { r -> AlertRequirement.AlertDelivery in r.missing && r.failedSteps.any { "glucose hub" in it } }
+            }
             work.cancel()
             withTimeout(10_000) {
                 graph.alerts.readiness.readiness
