@@ -28,6 +28,12 @@
                         Text(verbatim: "Sharing")
                     }
                     .pickerStyle(.navigationLink)
+                    Picker(selection: Bindable(stage).upload) {
+                        ForEach(LibreViewScene.allCases) { Text(verbatim: $0.name).tag($0) }
+                    } label: {
+                        Text(verbatim: "LibreView")
+                    }
+                    .pickerStyle(.navigationLink)
                 } header: {
                     Text(verbatim: "Debug")
                 } footer: {
@@ -42,6 +48,7 @@
     final class DebugStage {
         var scene: DebugScene { didSet { renew() } }
         var sharing = SharingScene.atLaunch { didSet { renew() } }
+        var upload = LibreViewScene.atLaunch { didSet { renew() } }
         private(set) var model: AppModel
         /// Another number is another model: everything on screen starts anew.
         private(set) var run = 0
@@ -71,7 +78,7 @@
         }
 
         func renew() {
-            model = throughHub ? Self.hubModel() : scene.model(sharing: sharing)
+            model = throughHub ? Self.hubModel() : scene.model(sharing: sharing, upload: upload)
             run += 1
             began = .now
         }

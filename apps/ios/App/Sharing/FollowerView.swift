@@ -29,7 +29,7 @@ struct FollowerView: View {
         return List {
             Section {
                 VStack(spacing: 8) {
-                    PersonPicture(name: Words.given(follower.name), side: 84)
+                    PersonPicture(name: Words.given(follower.name), picture: follower.picture, side: 84)
                     Text(verbatim: name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity)
@@ -73,64 +73,6 @@ struct FollowerView: View {
                     .modifier(
                         StopsSharing(follower: follower, count: facts.followers.count, isAsking: $isStopping))
             }
-        }
-    }
-}
-
-/// How the followers see you: kept with ✓.
-struct SharedNamePage: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var work = PageWork()
-    @State private var problem: Problem?
-    @FocusState private var isTyping: Bool
-
-    var body: some View {
-        let now = model.sharing?.name ?? ""
-        let new = SharedName.clean(name)
-        List {
-            Section {
-                TextField("Your Name", text: $name)
-                    .textContentType(.givenName)
-                    .submitLabel(.done)
-                    .focused($isTyping)
-                    .onSubmit(keep)
-                    .greyed(Greyed(model.sharing?.lock) {})
-            } footer: {
-                if new.isEmpty {
-                    Text("Your followers need a name to know whose glucose it is.")
-                } else {
-                    Text("Your followers see it as soon as you change it.")
-                }
-            }
-        }
-        .navigationTitle("Your Name")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if !new.isEmpty, new != now {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm, action: keep).tint(.prominent)
-                }
-            }
-        }
-        .onAppear {
-            name = now
-            isTyping = model.sharing?.lock == nil
-        }
-        .problemAlert($problem)
-        .ends(work)
-    }
-
-    private func keep() {
-        let new = SharedName.clean(name)
-        guard !new.isEmpty else { return }
-        guard new != model.sharing?.name else { return dismiss() }
-        work.run {
-            await model.set(name: new)
-        } then: {
-            problem = $0
-            if $0 == nil { dismiss() }
         }
     }
 }

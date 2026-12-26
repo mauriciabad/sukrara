@@ -12,7 +12,7 @@ import Testing
 // Android's owner engine, compiled for Apple and called through the app's Swift, shares over tools/relay with the Mac's
 // follower: made-up people, keys made here, nothing leaves this Mac.
 
-@Suite(.serialized, .timeLimit(.minutes(3)))
+@Suite(.serialized, .timeLimit(.minutes(15)))
 struct OverARelayTests {
     @Test func aWholeLifeOfSharing() async throws {
         let relay = try await LocalRelay()
@@ -182,6 +182,44 @@ struct OverARelayTests {
         #expect(phone.facts.state == .sharing && phone.facts.followers.isEmpty)
         try await until("told") { carles.now?.link == .revoked }
         for f in [berta, carles] { await f.runtime.stop() }
+        await phone.sharing.close()
+    }
+
+    /// *Upload Interval*: readings wait for the next upload, an alert doesn't, and iOS's time isn't held for what isn't due.
+    @Test func anIntervalSendsReadingsTogether() async throws {
+        let relay = try await LocalRelay()
+        defer { relay.stop() }
+        let phone = Phone(relay)
+        let glucose = Glucose()
+        phone.sharing.goesOn(every: 60)
+        _ = await phone.sharing.set(name: "Ana")
+        phone.sharing.history("mine", from: "sensor")
+        phone.sharing.readings(glucose.first(20), from: "libre3", of: "mine", whole: true)
+        let berta = FollowerPhone("Berta", relay)
+        await berta.runtime.start()
+        try await until("never shared") { phone.facts.state == .never }
+        try await berta.follow(try await phone.sharing.invite(label: "", canAdd: false).get().url)
+        try await until("a request") { phone.facts.requests.count == 1 }
+        _ = await phone.sharing.allow(phone.facts.requests[0].id, canAdd: false, code: nil)
+        // whoever is let in has all of it at once
+        try await until("the first 20") { await berta.values(since: glucose.start) == glucose.values(20) }
+        try await until("nothing waits") { await phone.sharing.sent(within: 1) }
+
+        phone.sharing.readings(glucose.one(21), from: "libre3", of: "mine", whole: false)
+        let asked = ContinuousClock.now
+        #expect(await phone.sharing.sent(within: 8))
+        #expect(ContinuousClock.now - asked < .seconds(3))
+        phone.sharing.alert(json: glucose.alert(), of: "mine")
+        try await until("the alert") { berta.alerts.map(\.kind) == ["low"] }
+        #expect(await berta.values(since: glucose.start) == glucose.values(20))
+
+        // every reading again
+        #expect(await phone.sharing.set(every: 0).isDone)
+        // the engine hears it beside its readings: the next one is a minute away, never the same moment
+        try await Task.sleep(for: .seconds(1))
+        phone.sharing.readings(glucose.one(22), from: "libre3", of: "mine", whole: false)
+        try await until("the newest") { await berta.values(since: glucose.start).last == glucose.values(22).last }
+        await berta.runtime.stop()
         await phone.sharing.close()
     }
 

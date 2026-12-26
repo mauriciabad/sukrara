@@ -6,6 +6,8 @@ import SukraraCore
 
 /// What a package adds to the hub (`LiveLogic`), in a file of its own: `LiveLogic+<Name>.swift`. It writes the functions it needs. The alerts were
 /// always first: whatever takes long goes into a `Task` of its own.
+/// A part holds its hub `unowned`: what goes on by itself (a `Task`, an answer to an upload) takes the hub weakly and keeps it until it has
+/// ended, else a hub that went meanwhile ends the whole app.
 protocol HubPart: AnyObject {
     /// Once, before the source tells anything: reads its own files (`hub.files.store`), and waits for nothing else.
     func begin() async
@@ -21,6 +23,8 @@ protocol HubPart: AnyObject {
     func woken() async
     /// The app went to the background, and may be stopped at any moment.
     func wentAway() async
+    /// Some file couldn't be read, maybe one of its own: what it had joins what the part goes on with (`JSONFileStore.back`).
+    func filesAgain() async
 }
 
 extension HubPart {
@@ -31,12 +35,13 @@ extension HubPart {
     func cameToFront() {}
     func woken() async {}
     func wentAway() async {}
+    func filesAgain() async {}
 }
 
 /// All of them, for the hub.
 final class HubParts {
     let careLink: CareLinkPart
-    let pump: PumpPart
+    let pump: PumpHubPart
     let look: LookPart
     let widgets: WidgetsPart
     let siri: SiriPart
@@ -57,7 +62,7 @@ final class HubParts {
 
     init(_ hub: LiveLogic, _ doors: Doors) {
         careLink = CareLinkPart(hub, doors.careLink)
-        pump = PumpPart(hub, doors.pump)
+        pump = PumpHubPart(hub, doors.pump)
         look = LookPart(hub, doors.look)
         widgets = WidgetsPart(hub, doors.widgets)
         siri = SiriPart(hub, doors.siri)
@@ -90,6 +95,7 @@ final class HubParts {
     func cameToFront() { tell { $0.cameToFront() } }
     func woken() async { await together(ready) { await $0.woken() } }
     func wentAway() async { await together(ready) { await $0.wentAway() } }
+    func filesAgain() async { await together(ready) { await $0.filesAgain() } }
 
     private var ready: [any HubPart] { all.filter { begun.contains(ObjectIdentifier($0)) } }
 

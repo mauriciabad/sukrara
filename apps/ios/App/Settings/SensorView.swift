@@ -19,6 +19,8 @@ struct SensorView: View {
     var body: some View {
         EveryMinute { _ in
             List {
+                WornSensorSection()
+                if !isRead, model.source.kind != nil { SensorLifeSection() }
                 Section {
                     if isPaired {
                         if let sensor = model.sensor {

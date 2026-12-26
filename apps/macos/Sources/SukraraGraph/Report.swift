@@ -91,13 +91,21 @@ public struct GlucoseReport: Equatable, Sendable {
     public static func of(
         _ readings: [GraphReading], days: Int, now: TimeInterval, config: GraphConfig, unit: GlucoseUnit
     ) -> GlucoseReport {
-        let b = config.bands.sane()
         let to = end(now)
-        let m = GlucoseMetrics.of(readings, from: to - TimeInterval(days) * 86400, to: to, bands: b)
+        return of(readings, from: to - TimeInterval(days) * 86400, to: to, days: days, config: config, unit: unit)
+    }
+
+    /// The same between two times that aren't whole days back from now (a night: `AssistantAnswer`).
+    static func of(
+        _ readings: [GraphReading], from: TimeInterval, to: TimeInterval, days: Int, config: GraphConfig,
+        unit: GlucoseUnit, words: CardWords = .current
+    ) -> GlucoseReport {
+        let b = config.bands.sane()
+        let m = GlucoseMetrics.of(readings, from: from, to: to, bands: b)
         let t = m.tir
         // every number in the card's language, like the values: "5,2", "6,8 %" in Spanish
-        let locale = CardWords.current.locale
-        func u(_ mg: Int) -> String { unit.cardText(mg) }
+        let locale = words.locale
+        func u(_ mg: Int) -> String { unit.format(mg, locale: locale) }
         /// A band's whole values, a limit in the range beyond it ("180–249", "≥ 250"; Android ReportCard the same).
         func span(_ band: Band) -> String {
             switch b.span(band) {

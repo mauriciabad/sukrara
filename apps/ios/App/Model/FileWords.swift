@@ -10,6 +10,9 @@ nonisolated enum FileWords {
         switch source {
         case .libreView: String(localized: "LibreView's file")
         case .file: String(localized: "Sukrara export")
+        case .careLink: String(localized: .history("CareLink's file"))
+        case .tidepool: "Tidepool"
+        case .tandem: "Tandem Source"
         }
     }
 
@@ -50,7 +53,9 @@ nonisolated enum FileWords {
             (
                 String(localized: "Not a Glucose File"),
                 String(
-                    localized: "Choose LibreView's file (Download glucose data) or a Sukrara export. Nothing was added."
+                    localized: .history(
+                        "Choose LibreView's file (Download glucose data), CareLink's (Data export) or a Sukrara export. Nothing was added."
+                    )
                 )
             )
         case .unknownDates(let first):
@@ -90,6 +95,29 @@ nonisolated enum FileWords {
             (
                 String(localized: "Set Up Sukrara First"),
                 String(localized: "Choose where the glucose comes from, then open the file again.")
+            )
+        case .signedOut(let source):
+            (
+                String(localized: .history("Not Signed In")),
+                String(localized: .history("\(title(source)) asks you to sign in again. Nothing was added."))
+            )
+        case .refused(let source):
+            (
+                String(localized: .history("\(title(source)) Said No")),
+                String(
+                    localized: .history(
+                        "It doesn't let Sukrara have your history now. It may have changed: try again after an update of Sukrara. Nothing was added."
+                    ))
+            )
+        case .unavailable(let source):
+            (
+                String(localized: .history("No Answer from \(title(source))")),
+                String(localized: .history("Try again later. Nothing was added."))
+            )
+        case .offline:
+            (
+                String(localized: .history("No Internet")),
+                String(localized: .history("Connect and import again. Nothing was added."))
             )
         case .notSettings:
             (

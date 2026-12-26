@@ -10,7 +10,7 @@ import SukraraGraph
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
-        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
+        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing, uploading, takeOver
     /// A package's, by the title of what didn't work: "Not Sent".
     case other(LocalizedStringResource)
 }
@@ -67,12 +67,16 @@ final class AppModel {
     private(set) var link = LinkFacts()
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
+    /// Which pump is used, whose it is, and why it doesn't show.
+    private(set) var pumpUse = PumpFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
     /// `Fact.unread`.
     private(set) var cannotReadFile = false
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
+    /// nil = this build can't send to LibreView.
+    private(set) var libreView: LibreViewFacts?
     /// The links of the invites that wait, to show one again.
     var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
@@ -107,8 +111,8 @@ final class AppModel {
     /// Where home's graph looks.
     @ObservationIgnored let graph: GraphLook
 
-    @ObservationIgnored private let logic: any Logic
-    @ObservationIgnored private let device: any Phone
+    @ObservationIgnored let logic: any Logic
+    @ObservationIgnored let device: any Phone
     @ObservationIgnored private let clock: () -> Date
 
     init(logic: any Logic, phone: any Phone, clock: @escaping () -> Date = { Date.now }) {
@@ -139,7 +143,7 @@ final class AppModel {
     /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
     var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
     /// The alerts that ring now: a quiet one doesn't.
-    private var ringing: Set<AlertKind> {
+    var ringing: Set<AlertKind> {
         guard alerts.rules.on, alerts.muteAll?.isOver(at: now) ?? true else { return [] }
         return Set(alerts.active.map(\.kind).filter { alerts.quiet($0, at: now) == nil })
     }
@@ -156,6 +160,7 @@ final class AppModel {
         case .olderReadings: graph.olderChanged()
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
+        case .pumpUse(let it): pumpUse = it
         case .treatments(let it):
             treatments = it.entries.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
             locks = it.locks
@@ -176,6 +181,7 @@ final class AppModel {
             look = it
         case .sensorEnd(let it): sensorEnd = it
         case .unread(let it): cannotReadFile = it
+        case .libreView(let it): libreView = it
         case .sharing(let it):
             sharing = it
             tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))
@@ -200,6 +206,11 @@ final class AppModel {
 
     /// Someone else's glucose. Your own from your other phone isn't.
     var isFollowing: Bool { glucose.whose == .theirs }
+
+    /// What *Where Alerts Ring* does to the alerts now (SPEC §2): as they are set while its answer doesn't hold.
+    var ringPreset: RingPreset {
+        pumpCare?.holds(alerts.rules, at: .now) == true ? alerts.rules.preset : .asSet
+    }
 
     /// Whom this phone follows, in the words of `Words.person`.
     var followed: Followed { Followed(whose: glucose.whose, name: glucose.name) }
@@ -241,7 +252,7 @@ final class AppModel {
     func card(at now: Date) -> CardData {
         CardData.of(
             readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why, pump: pump,
-            now: now)
+            params: pumpCare?.params(look.config) ?? PumpParams(), now: now)
     }
 
     /// The reading nearest to `entry`, at most 15 min away.
@@ -265,10 +276,30 @@ final class AppModel {
 
     /// New entries, all at `t` (epoch s).
     func add(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) async -> Problem? {
-        let new = entries.map { Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin) }
-        if let problem = problem(.log, await logic.log(new)) { return problem }
-        change = LogChange(.added, new)
+        if case .failure(let failure) = await add(made(entries, at: t)) { return failure.problem }
         return nil
+    }
+
+    /// The same, before anybody stores them: each has its id from here on.
+    func made(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) -> [Treatment] {
+        entries.map { Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin) }
+    }
+
+    /// Those said to Siri or typed at an alert (`QuickLog`), each at its own time and with its id from the yes on.
+    func add(quick entries: [Treatment]) async -> Result<LogChange, Problem.Error> {
+        await add(
+            entries.map {
+                var entry = $0
+                entry.o = origin
+                return entry
+            })
+    }
+
+    func add(_ new: [Treatment]) async -> Result<LogChange, Problem.Error> {
+        if let problem = problem(.log, await logic.log(new)) { return .failure(Problem.Error(problem: problem)) }
+        let added = LogChange(.added, new)
+        change = added
+        return .success(added)
     }
 
     /// *15g carbs* in a low's block: saved at once.
@@ -341,7 +372,7 @@ final class AppModel {
         return switch sharing.state {
         // the switch is off: they get them with everything else, at *On*
         case .sharing, .elsewhere: desk.settings.alerts.asFollowed != new.alerts.asFollowed
-        case .starting, .notYours, .never, .unreadable: false
+        case .starting, .notYours, .never, .unreadable, .older: false
         }
     }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
@@ -416,6 +447,10 @@ final class AppModel {
         problem(.choose, await logic.accounts.read(person, from: kind))
     }
     func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
+    /// Which pump, whose, and Medtrum's account.
+    var pumps: any Pumps { logic.pumps }
+    func tellJuggluco(_ ask: JugglucoAsk) async { await logic.accounts.tellJuggluco(ask) }
+    var foundJuggluco: FoundJuggluco? { logic.accounts.foundJuggluco }
     func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
     func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }
@@ -428,11 +463,36 @@ final class AppModel {
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
 
+    // MARK: Your glucose and treatments, for your clinic
+
+    /// Signed in, it is on: that is what the person signs in for.
+    func signInToUpload(email: String, password: String) async -> Problem? {
+        if let problem = problem(.signIn, await logic.libreView.signIn(email: email, password: password)) {
+            return problem
+        }
+        return await set(uploading: true)
+    }
+    func set(uploading isOn: Bool) async -> Problem? { problem(.uploading, await logic.libreView.set(on: isOn)) }
+    func takeOverUpload() async -> Problem? { problem(.takeOver, await logic.libreView.takeOver()) }
+    func sendEarlier() async -> Problem? { problem(.uploading, await logic.libreView.sendEarlier()) }
+    func sendAgain() async -> Problem? { problem(.uploading, await logic.libreView.sendAgain()) }
+    func set(sends: LibreViewFacts.Choice) async -> Problem? {
+        problem(.uploading, await logic.libreView.set(sends: sends))
+    }
+    func set(uploadMinutes minutes: Double) async -> Problem? {
+        problem(.uploading, await logic.libreView.set(minutes: minutes))
+    }
+    /// Off first: without an account it would stay on and ask for one.
+    func signOutOfUpload() async -> Problem? {
+        if let problem = await set(uploading: false) { return problem }
+        return problem(.signOut, await logic.libreView.signOut())
+    }
+
     // MARK: Your own glucose, for others
 
     /// `name`: how they see you, when it was never said.
     func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<SentInvite, Problem.Error> {
-        if let name, let problem = await set(name: name) { return .failure(Problem.Error(problem: problem)) }
+        if let name, let problem = await set(me: Me(name: name)) { return .failure(Problem.Error(problem: problem)) }
         return await logic.sharing.invite(label: label, canAdd: canAdd)
             .map(\.invite)
             .mapError { Problem.Error(problem: Problem(doing: .inviteSomeone, why: $0)) }
@@ -449,12 +509,25 @@ final class AppModel {
     func set(canAdd: Bool, for follower: Follower) async -> Problem? {
         problem(.sharing, await logic.sharing.set(canAdd: canAdd, for: follower.id))
     }
-    func set(name: String) async -> Problem? { problem(.sharing, await logic.sharing.set(name: name)) }
+    /// How the others see you, whoever follows and whoever is followed.
+    func set(me: Me) async -> Problem? { problem(.sharing, await logic.set(me: me)) }
     func set(sharing isOn: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(on: isOn)) }
     func stopSharing() async -> Problem? { problem(.stopSharing, await logic.sharing.stop()) }
     func shareFromHere() async -> Problem? { problem(.sharing, await logic.sharing.goOn()) }
     func sawWhoLeft() async { if sharing?.left.isEmpty == false { await logic.sharing.sawWhoLeft() } }
     func forgetLost() async { await logic.sharing.forgetLost() }
+    func recoveryCode(password: String) async -> String? { await logic.sharing.recoveryCode(password: password) }
+    func codeIsKept() async { await logic.sharing.codeIsKept() }
+    func set(uploadsEvery minutes: Int) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(every: minutes))
+    }
+    func set(inCloud: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(inCloud: inCloud)) }
+    func bring(_ with: BringWith, replaces: Bool) async -> Result<Int, NotBrought> {
+        await logic.sharing.bring(with, replaces: replaces)
+    }
+    func startSharingAnew() async -> Problem? { problem(.sharing, await logic.sharing.startAnew()) }
+    func cancelReplace() { logic.sharing.cancelReplace() }
+    func goOnWithOlderList() async -> Problem? { problem(.sharing, await logic.sharing.goOnWithOlderList()) }
 
     // MARK: The phone
 
@@ -487,7 +560,7 @@ final class AppModel {
         await readPhone()
     }
 
-    private func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
+    func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
         if case .failure(let why) = answer { Problem(doing: doing, why: why) } else { nil }
     }
 }

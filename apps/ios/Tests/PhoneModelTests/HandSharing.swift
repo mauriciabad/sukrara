@@ -25,17 +25,58 @@ final class HandSharing: SharingEngine {
         (self.log, self.telling) = (log, telling)
     }
 
-    func clearLines() { (lines, alerts) = ([], []) }
+    func clearLines() { (lines, alerts, stored) = ([], [], []) }
 
-    func goesOn(isOn: Bool, name: String?) { lines.append("goes on \(isOn ? "on" : "off") \(name ?? "-")") }
+    /// How the followers would see the person now.
+    private(set) var me: Me?
+    func goesOn(isOn: Bool, me: Me?) {
+        self.me = me
+        lines.append("goes on \(isOn ? "on" : "off") \(me?.name ?? "-")")
+    }
+    /// *Upload Interval*, once it was said.
+    private(set) var every: Int?
+    func goesOn(every minutes: Int) { every = minutes }
+    func set(every minutes: Int) async -> Answer {
+        every = minutes
+        return yes
+    }
+    /// Whether anything may go out over Bluetooth, once it was said.
+    private(set) var isNearby: Bool?
+    func goesOn(nearby: Bool) { isNearby = nearby }
+    func set(nearby: Bool) async -> Answer {
+        isNearby = nearby
+        return yes
+    }
+    func wasPutBack() { lines.append("was put back") }
+    /// The identity's name and key; nil = it can't be read now.
+    var identity: (name: String, key: String)? = ("Sukrara · npub1a", "nsec1a")
+    func key(_ keep: @escaping @Sendable (String, String) -> Void) async -> Bool {
+        // none before the first invite
+        if facts.state == .never { return true }
+        if let identity { keep(identity.name, identity.key) }
+        return identity != nil
+    }
+    /// With which codes the followers were asked for, and what comes of it.
+    private(set) var brought: [String] = []
+    var brings: Result<Int, NotBrought> = .success(2)
+    func bring(code: String, password: String?, replaces: Bool) async -> Result<Int, NotBrought> {
+        brought.append(code)
+        return brings
+    }
     func history(_ id: String?, from kind: String) { lines.append("history \(id ?? "nobody") \(kind)") }
     func readings(_ new: [Reading], from source: String, of history: String, whole: Bool) {
         lines.append("\(whole ? "all" : "new") \(history) \(new.map { Int($0.mgdl) })")
     }
+    /// Every version of an entry that went to the followers.
+    private(set) var stored: [Treatment] = []
     func stored(_ entry: SharedEntry, in history: String) {
+        stored.append(entry.treatment)
         lines.append("\(entry.treatment.del ? "gone" : "entry") \(history) \(entry.treatment.a)")
     }
     func source(says state: String, until: Date?, of history: String) { lines.append("source \(history) \(state)") }
+    /// One's own pump each time it was handed over, and of which history; nil = none shows any more.
+    private(set) var pumps: [(said: String?, history: String)] = []
+    func pump(_ said: String?, of history: String) { pumps.append((said, history)) }
     func sensor(_ life: SensorInfo?, of history: String) {
         lines.append("sensor \(history) \(life == nil ? "none" : "on")")
     }
@@ -63,8 +104,9 @@ final class HandSharing: SharingEngine {
     func deny(_ request: FollowRequest.ID) async -> Answer { yes }
     func remove(_ follower: Follower.ID) async -> Answer { yes }
     func set(canAdd: Bool, for follower: Follower.ID) async -> Answer { yes }
-    func set(name: String) async -> Answer {
-        lines.append("name \(name)")
+    func set(me: Me) async -> Answer {
+        self.me = me
+        lines.append("name \(me.name)")
         return yes
     }
     func set(on: Bool) async -> Answer {
@@ -73,6 +115,7 @@ final class HandSharing: SharingEngine {
     }
     func stop() async -> Answer { yes }
     func goOn() async -> Answer { yes }
+    func startAnew() async -> Answer { yes }
     func sawWhoLeft() async {}
     func forgetLost() async {}
 }

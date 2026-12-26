@@ -123,6 +123,8 @@ public protocol NightscoutSourcing: HistoryKeeping {
     func timeChanged() async
     /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
+    /// The same as they are kept, to look back in without holding years of them; nil = no site is read.
+    var store: (any ReadingsStoring)? { get async }
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (read-only from the site, or off).
     func write(_ treatment: Treatment) async -> Bool
     /// Settings › Source's *Forget* while another source is read: the site's history stays, listed with its *Delete*.
@@ -136,6 +138,10 @@ public protocol NightscoutSourcing: HistoryKeeping {
     func stopBringingBack() async
     /// The site's pump updates (docs/54 I1): the newest at once, then each read's; ends when the source is switched off.
     func pumpUpdates() async -> AsyncStream<PumpUpdate>
+}
+
+extension NightscoutSourcing {
+    public var store: (any ReadingsStoring)? { get async { nil } }
 }
 
 /// Reads a Nightscout site (docs/44 step 1): the last 24 hours of glucose at first and after a gap, then what's new,
@@ -355,6 +361,8 @@ public actor NightscoutSource: NightscoutSourcing {
     public func readings(since: Date) async -> [Reading] {
         await Self.readings(histories.current, since: since)
     }
+
+    public var store: (any ReadingsStoring)? { histories.current?.readings }
 
     private static func readings(_ history: OpenHistory<NightscoutState>?, since: Date) async -> [Reading] {
         (try? await history?.readings.load(since: since)) ?? []

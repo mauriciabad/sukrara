@@ -46,6 +46,14 @@ nonisolated struct Readings: Sendable {
         return TrendRate.annotate(counted, trend).drop { $0.t < from }.map(GraphReading.init)
     }
 
+    /// The same as readings, for the uploads (`UploadHistories`): the arrow a Nightscout site gets is the card's.
+    @concurrent static func outgoing(_ stored: [Reading], from: Date, _ earlier: EarlierClock?, _ trend: TrendUse) async
+        -> [Reading]
+    {
+        let counted = stored.filter { !(earlier?.leavesOut($0.t) ?? false) }.map(GlucoseRange.normalised)
+        return TrendRate.annotate(counted, trend).filter { $0.t >= from }
+    }
+
     /// The one that came last: with the clock set back, those from before are left out.
     var newest: Reading? { all.last }
     /// Up to when the source needs to fill nothing.

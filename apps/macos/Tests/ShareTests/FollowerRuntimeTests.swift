@@ -386,6 +386,9 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         await again.runtime.start()
         #expect(await again.runtime.currentLink == .notFollowing)
         #expect(try await again.stores.readings.load(since: .distantPast).map(\.mgdl) == [120])
+        // the app ended before it had written that nobody is followed: it says it once more
+        await again.runtime.unfollow(keepHistory: true)
+        #expect(try h.secrets.read(account: KeychainStore.followerKeptAccount) != nil)
         try await again.runtime.lookUpAndFollow(link: link)
         #expect(try await again.stores.readings.load(since: .distantPast).map(\.mgdl) == [120])
         await again.runtime.unfollow(keepHistory: true)

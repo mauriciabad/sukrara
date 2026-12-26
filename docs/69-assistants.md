@@ -238,6 +238,32 @@ By the owner, 2026-12-26. The work and its state: #200.
 | 6 | *"Pon mi glucosa en Sukrara"* and *"Abre Glucosa"* with Gemini | 20 tries each. The first worked in about 70 % of 56 tries with a music app (**R**), and Google Play may refuse it |
 | 7 | Does a speaker play an alert in Do Not Disturb? | an hour, a real speaker |
 
+## In Sukrara
+
+What each part of the first step brought in, and what it left out.
+
+### The list, and how a sentence is read (`contracts/assistants`)
+
+**In:** the [list of actions](../contracts/assistants/actions.json); the rules in three languages as data; one engine in Kotlin and one in Swift that
+give the same answer to 1,350 sentences. How it works and what was decided: [README](../contracts/assistants/README.md).
+
+**New since the prototype:**
+- The sentence becomes a row of letters that tiles have to cover from end to end, instead of 400 lines of conditions. A new wording is data, not code.
+- What the form gets when a sentence isn't clear, why it isn't, and in the person's own words.
+- A clock time is used or asked about. An amount this person never takes is marked. *"10, no, perdón, 12"* is 12.
+- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting.
+- What Apple's recogniser writes, measured with synthetic voices: *"mai he posat"* is *m'he posat*, *"3.04"* is *tres i quatre* glued together, so nobody's dose.
+
+**How well** (made-up sentences the rules had never seen, two sets, **M**): right 282 of 384, asked about the rest, wrong 0, and none of the 96 that mustn't be
+logged came out clear. In a form 340 of the 384 come out filled in right. The first reading of the second set filled in *rapid* for an amount of long-acting three
+times, marked as unclear: a rule was made of it. Real voices will be worse.
+
+**Left out, and why:**
+- The prototype's Python: a third engine to keep in step.
+- *"40 gramos de pan"* as carbs, which the prototype took: it is the bread's weight.
+- Brand names a recogniser turns into other words (*Tokio, Malón*): a guess at the kind of insulin.
+- *"5 y luego 3 más"*, a time alone as a correction, and free conversation: for the form, or a language model if it's turned on.
+
 ## Discarded
 
 | | Why |

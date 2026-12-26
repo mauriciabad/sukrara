@@ -218,6 +218,22 @@ import Testing
 
     // MARK: the step
 
+    /// What a source keeps beside its own file while that can't be read is no leftover of 0.23.0 (#426).
+    @Test(arguments: ["librelinkup", "carelink", "juggluco"]) func aStandInStaysWithItsFile(_ folder: String)
+        async throws
+    {
+        let home = Home()
+        defer { home.delete() }
+        let names = ["reads.json", "reads.json.meanwhile-1800000000", "reads.json.corrupt-1800000000"]
+        for name in names {
+            try StoreFiles.write(Data("{}".utf8), to: home.support.appending(path: folder + "/" + name))
+        }
+        let old = OldHistories(paths: home.paths, clock: clock)
+        #expect(!old.isThere)
+        await old.carryOver()
+        #expect(home.files == Set(names.map { folder + "/" + $0 }))
+    }
+
     @Test func everythingGoesToItsPerson() async throws {
         let home = Home()
         defer { home.delete() }

@@ -140,7 +140,7 @@ struct StopAlarm: LiveActivityIntent {
     init(id: UUID) { alarm = id.uuidString }
 
     func perform() async throws -> some IntentResult {
-        await PhoneAlerts.shared.alarmAnswered()
+        await PhoneAlerts.shared.alarmAnswered(UUID(uuidString: alarm))
         return .result()
     }
 }
@@ -157,8 +157,9 @@ struct OpenFromAlarm: LiveActivityIntent {
     init(id: UUID) { alarm = id.uuidString }
 
     func perform() async throws -> some IntentResult {
-        if let id = UUID(uuidString: alarm) { try? AlarmManager.shared.stop(id: id) }
-        await PhoneAlerts.shared.alarmOpened()
+        let id = UUID(uuidString: alarm)
+        if let id { try? AlarmManager.shared.stop(id: id) }
+        await PhoneAlerts.shared.alarmOpened(id)
         return .result()
     }
 }

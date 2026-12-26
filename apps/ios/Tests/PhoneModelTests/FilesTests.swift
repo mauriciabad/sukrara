@@ -110,6 +110,17 @@ struct FilesTests {
         case future
         case broken
         case endless
+        /// All of it from an account and from a pump's report, to this minute, as no reader hands it over.
+        case tidepool
+        case careLink
+    }
+
+    private func read(_ what: Import, _ desk: FileDesk) async throws -> ImportShelf.Waiting {
+        switch what {
+        case .tidepool: try await desk.read(.madeUp(.tidepool, now: now, mgdl: 390)) { _ in }
+        case .careLink: try await desk.read(.madeUp(.careLink, now: now)) { _ in }
+        default: try await desk.read(try file(what), progress: { _ in })
+        }
     }
 
     private func file(_ what: Import) throws -> URL {
@@ -133,6 +144,7 @@ struct FilesTests {
         case .endless:
             let line = Self.row(now, 40, 0, "44")
             return try written(Self.head + [String](repeating: line, count: 4_000))
+        case .tidepool, .careLink: throw ImportRefusal.unreadable
         }
     }
 
@@ -185,7 +197,7 @@ struct FilesTests {
                 if minute == 20 || minute == 60 {
                     for what in files {
                         // whatever the file says of itself, a refusal too
-                        guard let found = try? await desk.read(try test.file(what), progress: { _ in }) else {
+                        guard let found = try? await test.read(what, desk) else {
                             continue
                         }
                         if minute == 20 { #expect(!found.about.isEmpty, "\(what)") }
@@ -212,7 +224,7 @@ struct FilesTests {
         let without = try await Self.play(course)
         // two at a time, the smaller first: the other would fill its times. A low and a high never together, they could
         // make up for each other
-        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated]] {
+        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated], [.tidepool], [.careLink]] {
             let with = try await Self.play(course, files)
             let other = zip(without, with).enumerated().first { $0.element.0 != $0.element.1 }
             #expect(without.count == with.count)
@@ -740,7 +752,9 @@ struct FilesTests {
                 as? [String: Any])
         for row in try #require(schema["settings"] as? [[String: Any]]) {
             guard let id = row["id"] as? String, row["iphone"] is [String: Any], row["type"] as? String != "secret",
-                !id.hasPrefix("alerts.")
+                row["type"] as? String != "state", row["android"] is [String: Any],
+                // the alerts' are one setting of the file
+                (row["iphone"] as? [String: Any])?["store"] as? String != "alerts"
             else { continue }
             #expect(SettingsFile.ids.contains(id) != kept.contains(id), "\(id)")
         }
@@ -748,20 +762,26 @@ struct FilesTests {
         // what an iPhone writes is the contract's, read by Android's test too
         let iphone = try #require(contract["iphone"] as? [String: Any])
         let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
-        #expect(mine.count == 16)
+        #expect(mine.count == 49)
         #expect(mine.unused == 0)
         let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
         #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 16)
-        #expect(found.unused == 2)
+        #expect(found.count == 49)
+        #expect(found.stays == ["update.automaticChecks"] && found.unused == 1)
+        #expect(found.settings.pump.sets.map(\.id) == ["minimed-mio-advance"] && !found.settings.pump.reminders.daily)
+        #expect(found.settings.pens.offer == 12 && found.settings.libreViewEvery == 15)
         #expect(found.settings.look.unit == .mmol)
         #expect(found.settings.look.config.bands.low == 75)
         #expect(found.settings.look.config.hours == 6)
         #expect(found.settings.look.config.metricsShown == 2)
         #expect(!found.settings.look.config.side)
+        #expect(
+            found.settings.look.config.trend == .smooth && found.settings.look.config.arrows == .stacked)
+        #expect(found.settings.look.config.lastShown.rapid == 3.5 * 3600)
+        #expect(found.settings.look.place == PlaceOverrides(hours: 3, slots: 1, sensor: false))
         #expect(found.settings.alerts[.low].threshold == 80)
         #expect(!found.settings.alerts[.high].on)
         #expect(

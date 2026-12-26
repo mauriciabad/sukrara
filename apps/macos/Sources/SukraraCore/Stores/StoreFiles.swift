@@ -11,6 +11,12 @@ public enum StoreFiles {
         try data.write(to: url, options: [.atomic])
     }
 
+    /// `url` was damaged once (`quarantine`): without the file, that there never was one isn't true.
+    public static func hasDamagedCopy(_ url: URL) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path)) ?? []
+        return names.contains { $0.hasPrefix(url.lastPathComponent + ".corrupt-") }
+    }
+
     /// Copies the damaged `url` to `<name>.corrupt-<unix s>` next to it (`-2`… when that name is taken) and returns the issue
     /// to show. Without `quarantined` there is no copy: the file is the only one of what it holds, and stays.
     public static func quarantine(_ url: URL, now: Date) -> StoreIssue {

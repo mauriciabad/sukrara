@@ -37,14 +37,37 @@ enum AllPlaces {
         SettingsPlaces.self, RunningPlaces.self,
     ]
 
-    static func settings(_ model: AppModel) -> [SettingsRow] { all.flatMap { $0.settings(model) } }
-    static func finds(_ page: SettingsPage) -> [LocalizedStringResource] { all.flatMap { $0.finds[page] ?? [] } }
-    static func home(_ model: AppModel, now: Date) -> [HomeCard] { all.flatMap { $0.home(model, now: now) } }
-    static func start(_ model: AppModel) -> [StartPlace] { all.flatMap { $0.start(model) } }
+    private static let turns = Turns()
+
+    /// `without`: a package that looks at the others' rows for its own answer leaves itself out.
+    static func settings(_ model: AppModel, without itself: (any Places.Type)? = nil) -> [SettingsRow] {
+        ask("rows", all.filter { itself == nil || $0 != itself! }) { $0.settings(model) }
+    }
+    /// One of each: two packages may name the same row.
+    static func finds(_ page: SettingsPage) -> [LocalizedStringResource] {
+        var known: Set<String> = []
+        return all.flatMap { $0.finds[page] ?? [] }.filter { known.insert($0.key).inserted }
+    }
+    /// A dose that isn't in the log and the alert levels before what was never chosen, an upload under them.
+    static func home(_ model: AppModel, now: Date) -> [HomeCard] {
+        let cards = ask("home", all) { $0.home(model, now: now) }
+        let (first, last) = (["penQuestion", "levels"], ["upload"])
+        return first.flatMap { id in cards.filter { $0.id == id } }
+            + cards.filter { !(first + last).contains($0.id) } + cards.filter { last.contains($0.id) }
+    }
+    static func start(_ model: AppModel) -> [StartPlace] { ask("start", all) { $0.start(model) } }
+
+    private static func ask<Answer>(
+        _ what: String, _ places: [any Places.Type], _ answer: (any Places.Type) -> [Answer]
+    ) -> [Answer] {
+        places.flatMap { place in turns.take("\(place).\(what)") { answer(place) } }
+    }
+
     #if DEBUG
         static func picture(_ name: String, _ model: AppModel) -> AnyView? {
             all.lazy.compactMap { $0.pictures(model)[name] }.first
         }
+        static func pictures(_ model: AppModel) -> [String] { all.flatMap { $0.pictures(model).keys }.sorted() }
     #endif
 }
 
@@ -54,8 +77,13 @@ struct PlacePage: Hashable { let id: String }
 struct PlacePageView: View {
     let page: PlacePage
     @Environment(AppModel.self) private var model
+    /// Its row may go while the page is open: the page stays.
+    @State private var last: (() -> AnyView)?
 
-    var body: some View { AllPlaces.settings(model).first { $0.id == page.id }?.view?() }
+    var body: some View {
+        let view = AllPlaces.settings(model).first { $0.id == page.id }?.view
+        (view ?? last)?().onAppear { last = view }
+    }
 }
 
 /// A card or a banner of home, as its blocks are drawn (`Block`).

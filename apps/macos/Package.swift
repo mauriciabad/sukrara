@@ -25,6 +25,8 @@ let package = Package(
         .executable(name: "SukraraAppStore", targets: ["SukraraAppStore"]),
         .executable(name: "SukraraWidget", targets: ["SukraraWidget"]),
         .executable(name: "SukraraRestart", targets: ["SukraraRestart"]),
+        // the questions an assistant may ask: the iPhone app's Siri phrases stand on them
+        .library(name: "SukraraIntents", targets: ["SukraraIntents"]),
         .executable(name: "sukrara-snap", targets: ["sukrara-snap"]),
         // What the iPhone and Apple Watch apps (apps/ios) link.
         .library(name: "SukraraCore", targets: ["SukraraCore"]),
@@ -63,6 +65,8 @@ let package = Package(
         // The helper that starts the app again after a crash (#321): Contents/Helpers/SukraraRestart in both versions.
         .executableTarget(
             name: "SukraraRestart", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
+        // The questions of contracts/assistants as App Intents, for the iPhone. The Mac app has none of them yet (#200).
+        .target(name: "SukraraIntents", dependencies: ["SukraraCore"]),
         // The menu bar app: AppDelegate, AppModel, windows, launch plan.
         .target(
             name: "SukraraApp",

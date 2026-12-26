@@ -72,8 +72,12 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var monitoring: Bool
     /// This Mac's own treatment log (live entries, oldest first).
     public var treatments: [Treatment]
+    /// Those of the log that were deleted. Only this says it, never that one isn't in `treatments` any more.
+    public var deleted: [Treatment] = []
     /// The pump's manual boluses and meals (read-only, D4), oldest first.
     public var fromPump: [CareLinkTreatment]
+    /// The same as a log others follow, those that went as deleted ones (`CareLinkState.pumpLog`).
+    public var pumpLog: [Treatment] = []
     public var lastAnswer: Date?
     /// The sensor CareLink says (its end and state; nil = unknown).
     public var sensor: CareLinkSensor?
@@ -84,6 +88,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     /// answer that had one, so the app feeds each once.
     public var pump: PumpUpdate?
     public var pumpSeq: Int
+    /// The pump's own clock as CareLink last placed it (nil = not known): seconds to add to its times, and until when that held.
+    public var clock: CareLinkAnchor?
     /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
     /// and on Try Again.
     public var keychainUnreadable = false
@@ -562,7 +568,9 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.patient = ""
             snap.name = ""
             snap.treatments = []
+            snap.deleted = []
             snap.fromPump = []
+            snap.pumpLog = []
             snap.sensor = nil
             snap.readings = []
             current = snap
@@ -665,6 +673,7 @@ public actor CareLinkSource: CareLinkSourcing {
         guard histories.key == whose else { return true }
         var snap = current
         snap.treatments = s.live
+        snap.deleted = s.deleted
         publish(snap)
         return true
     }
@@ -727,7 +736,7 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     /// The patient part of a `whose` ("" = the account's own).
-    static func patient(of whose: String) -> String {
+    public static func patient(of whose: String) -> String {
         let parts = whose.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2, parts[0] != parts[1] else { return "" }
         return parts[1]
@@ -808,7 +817,10 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.name = log.name
         snap.sensor = log.sensor
         snap.treatments = log.live
+        snap.deleted = log.deleted
+        snap.clock = log.clocks?.anchors.last
         snap.fromPump = log.pumpEntries
+        snap.pumpLog = log.pumpLog
     }
 
     /// `whose` history: open already in this run, else its folder's.
@@ -950,8 +962,7 @@ public actor CareLinkSource: CareLinkSourcing {
             guard gen == generation, let now = histories[whose]?.log else { return Cycle(outcome: .ok) }
             s = now
             if let sensor = d.sensor { s.sensor = sensor }
-            // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
-            s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
+            s.mirror(d, at: clock.now)
             // the pump's data for the hub; her boluses' details point at the treatments the log keeps
             let (u, memory) = CareLinkPumpMap.update(d, memory: s.pumpMemory ?? CareLinkPumpMemory())
             s.pumpMemory = memory
@@ -980,7 +991,9 @@ public actor CareLinkSource: CareLinkSourcing {
         var snap = current
         snap.readings = day
         snap.sensor = s.sensor
+        snap.clock = s.clocks?.anchors.last
         snap.fromPump = s.pumpEntries
+        snap.pumpLog = s.pumpLog
         snap.name = s.name
         snap.outcome = .ok
         snap.online = true

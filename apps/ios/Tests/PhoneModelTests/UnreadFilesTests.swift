@@ -236,6 +236,146 @@ struct UnreadFilesTests {
         #expect(!files.isLocked)
     }
 
+    /// The app ends before anything was written in the place of a damaged file: that nobody knows holds at the next start too.
+    @Test(arguments: [false, true]) func aDamagedFileIsNoFirstStart(_ hasCopy: Bool) async throws {
+        let (world, file) = try await shares(false, hasCopy: hasCopy, damaged: true)
+        try? FileManager.default.removeItem(at: file)
+        await starts(world)
+        #expect(switched == ["goes on off \(hasCopy ? "Ana" : "-")"] && world.seen.sharing.isUnknown == !hasCopy)
+    }
+
+    /// The Keychain refused the last choice: the file has it, and counts once it can be read. What the person says meanwhile does more.
+    @Test(arguments: [false, true]) func anOlderCopyDoesntBeatTheFile(_ saysItMeanwhile: Bool) async throws {
+        let (world, file) = try await shares(false, hasCopy: true)
+        var older = KeptSharing()
+        older.name = "Ana"
+        LiveShare.keepCopy(older, in: engines.secrets)
+        await starts(world)
+        #expect(switched == ["goes on on Ana"])
+        if saysItMeanwhile { #expect(await world.logic.sharing.set(on: true).isDone) }
+        try lock([file], false)
+        world.clock.advance(by: 11)
+        await world.logic.lookAgain()
+        #expect(world.seen.sharing.isOn == saysItMeanwhile)
+        await starts(world)
+        #expect(switched == ["goes on \(saysItMeanwhile ? "on" : "off") Ana"])
+    }
+
+    // MARK: the parts' own files
+
+    private func file(_ world: LiveWorld, _ name: String) -> URL { live(world).appending(path: name + ".json") }
+
+    /// What is set meanwhile and what was before are one once the files can be read, in the same run and after a restart.
+    @Test func thePartsJoinTheirs() async throws {
+        let world = LiveWorld()
+        await world.start()
+        let (doors, parts) = (world.logic.doors, world.logic.parts)
+        doors.settings.close(.night)
+        #expect(await parts.running.say(.h2))
+        var pens = PenSettings()
+        pens.primeBelow += 1
+        #expect(await parts.pens.set(pens) == nil)
+        #expect(await parts.pump.care.set(sets: [MySet(id: "own-a", days: 3, name: "A")]).isDone)
+        await parts.settings.wentAway()
+        let files = ["settings", "running", "pens", "pump-care"].map { file(world, $0) }
+        try lock(files, true)
+        world.endAndMakeAgain()
+        await world.start()
+        let now = world.logic.doors
+        #expect(now.settings.kept.closed.isEmpty && now.running.sayUnlooked == .off)
+        now.settings.close(.widget)
+        await world.logic.parts.settings.wentAway()
+        #expect(await world.logic.parts.pump.care.set(clockPrompt: false).isDone)
+        try lock(files, false)
+        world.clock.advance(by: 11)
+        func has(_ what: Comment) {
+            let (doors, care) = (world.logic.doors, world.logic.parts.pump.care)
+            #expect(doors.settings.kept.closed == ["night", "widget"], what)
+            #expect(doors.running.sayUnlooked == .h2 && doors.pens.settings == pens, what)
+            #expect(care.kept.sets.map(\.id) == ["own-a"] && !care.kept.clockPrompt, what)
+        }
+        await world.logic.lookAgain()
+        await world.logic.partsLooked()
+        has("in the same run")
+        world.endAndMakeAgain()
+        await world.start()
+        has("after a restart")
+    }
+
+    /// A file's settings were half taken when the app was ended, and that can't be read at the start: those of before come back all the
+    /// same, but for what the person changed since.
+    @Test func halfASettingsFileComesBackLate() async throws {
+        let world = LiveWorld()
+        await world.start()
+        let before = world.logic.ownSettings
+        var quieter = before
+        quieter.alerts[.low].threshold = 60
+        quieter.look.config.hours = 12
+        #expect(await world.logic.set(quieter).isDone)
+        let half = file(world, "settings-half")
+        try StoreFiles.write(try JSONEncoder().encode(before), to: half)
+        try lock([half], true)
+        world.endAndMakeAgain()
+        await world.start()
+        #expect(world.logic.own[.low].threshold == 60)
+        var mine = world.logic.own
+        mine[.high].threshold = 220
+        #expect(await world.logic.set(alerts: mine).isDone)
+        try lock([half], false)
+        world.clock.advance(by: 11)
+        await world.logic.lookAgain()
+        await world.logic.partsLooked()
+        #expect(world.logic.own[.low].threshold == before.alerts[.low].threshold)
+        #expect(world.logic.own[.high].threshold == 220 && world.logic.ownSettings.look == before.look)
+        #expect(!FileManager.default.fileExists(atPath: half.path))
+        world.endAndMakeAgain()
+        await world.start()
+        #expect(world.logic.own[.low].threshold == before.alerts[.low].threshold)
+        #expect(world.logic.own[.high].threshold == 220)
+    }
+
+    /// Health is on, and its file can't be read: nothing goes in meanwhile, and all that came does afterwards.
+    @Test func healthGoesOnOnceItsFileCanBeRead() async throws {
+        let (world, health) = (LiveWorld(), HandHealth())
+        world.logic.parts.health.store = health
+        await world.start()
+        #expect(await world.logic.doors.health.set(on: true).isDone)
+        await world.reading(120)
+        await world.logic.parts.health.writer?.settled()
+        try lock([file(world, "health")], true)
+        world.endAndMakeAgain()
+        world.logic.parts.health.store = health
+        await world.start()
+        world.clock.advance(by: 300)
+        await world.reading(118)
+        await world.logic.parts.health.writer?.settled()
+        #expect(health.glucose == [120])
+        try lock([file(world, "health")], false)
+        world.clock.advance(by: 11)
+        await world.logic.lookAgain()
+        await world.logic.partsLooked()
+        await world.logic.parts.health.writer?.settled()
+        #expect(health.glucose == [120, 118])
+        #expect(world.logic.doors.health.facts?.isOn == true)
+    }
+
+    /// The pump they chose isn't written over by what is said meanwhile.
+    @Test func thePumpThatWasChosenComesBack() throws {
+        let url = URL.temporaryDirectory.appending(path: "pump-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var file = KeptFile<PumpChoice>.json(url)
+        try file.save(PumpChoice(pump: "tandem"), now: now)
+        try lock([url], true)
+        var next = KeptFile<PumpChoice>.json(url)
+        #expect(next.read(now: now) == nil)
+        try next.save(PumpChoice(whose: ["x": .mine]), now: now)
+        try lock([url], false)
+        #expect(next.look(now: now.addingTimeInterval(11)))
+        var last = KeptFile<PumpChoice>.json(url)
+        #expect(last.read(now: now) == PumpChoice(pump: "tandem", whose: ["x": .mine]))
+    }
+
     /// What was chosen while the settings couldn't be read counts, and the rest is as it was.
     @Test func settingsChangedMeanwhile() throws {
         var kept = AlertSettings()

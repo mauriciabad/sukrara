@@ -23,6 +23,10 @@ nonisolated struct KeptLog: Codable, Sendable {
     var readsSince: Date?
     /// The readings a clock set back leaves out; nil = never set back.
     var earlier: EarlierClock?
+    /// What is known of the insulin pens whose doses are in `own` (`PensPart`), as Android's rules write it; nil = none was read.
+    var pens: String?
+    /// When that was written: the pens are the person's, and of their histories the last one written knows most of them.
+    var pensAt: Date?
     /// Who else wrote an entry of `own`, by its id: followers who may add; nil = nobody ever did.
     var writers: [String: Writers]?
 
@@ -74,18 +78,30 @@ nonisolated struct LiveFiles: Sendable {
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }
+    /// While those of a file take their place: all of them as they were (`LiveLogic.set(_:)`).
+    private var settingsHalf: URL { file("settings-half.json") }
+    /// Whether the sensor's end goes into the calendar, and which have (`SensorCalendar`).
+    var sensorCalendar: URL { file("sensor-calendar.json") }
+    /// The last day's alerts (`PastAlerts`).
+    var pastAlerts: URL { file("past-alerts.json") }
     /// The followers' messages that were handled.
     var sharingHandled: URL { file("sharing-handled.json") }
+    /// Not in a backup (`ThisIPhone`).
+    var thisIPhone: URL { file("this-iphone") }
     /// The rules' state for the followers (`FollowersAlerts`).
     var followersAlerts: URL { file("followers-alerts.json") }
 
+    /// Where what LibreView has and still lacks is kept (`KotlinLibreView`): no password, no token.
+    var libreView: URL { folder }
+
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
-    /// What was read when the app ended, and where it is kept. `isKnown`: false = there was a file, and it can't be read or is damaged.
+    /// What was read when the app ended, and where it is kept. `isKnown`: false = there was a file, and it can't be read or is damaged,
+    /// now or at an earlier start that ended before another one was written.
     func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource, isKnown: Bool) {
         var file = KeptFile<KeptSource>.json(sourceFile)
         let now = file.read(now: clock.now)
-        let isKnown = !file.isUnread && (now != nil || file.issue == nil)
+        let isKnown = !file.isUnread && (now != nil || !StoreFiles.hasDamagedCopy(sourceFile))
         return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource(), isKnown)
     }
     /// A package's own file, `live/<name>.json`: what must survive the app's end. A setting in it has its place in the schema.
@@ -97,6 +113,20 @@ nonisolated struct LiveFiles: Sendable {
     }
     func sensorEnd(_ clock: any TimeSource) -> JSONFileStore<SensorEndSettings> {
         JSONFileStore(url: file("sensor-end.json"), clock: clock)
+    }
+
+    /// `was`: the app was ended while a file's settings were half taken, and these are those of before; nil = it wasn't.
+    func openSettingsHalf(_ clock: any TimeSource) -> (store: JSONFileStore<OwnSettings>, was: OwnSettings?) {
+        var file = KeptFile<OwnSettings>.json(settingsHalf)
+        let was = file.read(now: clock.now)
+        return (JSONFileStore(file, read: was, clock: clock), was)
+    }
+
+    func pumpCare(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
+        JSONFileStore(url: file("pump-care.json"), clock: clock)
+    }
+    func pumpCareMemory(_ clock: any TimeSource) -> JSONFileStore<PumpCareMemory> {
+        JSONFileStore(url: file("pump-care-memory.json"), clock: clock)
     }
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).

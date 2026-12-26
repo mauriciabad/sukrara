@@ -22,35 +22,45 @@ final class LiveWorld {
     /// Who sends to the followers; made anew with each start of the app, as the real one.
     typealias Shares = (LiveFiles) -> (engine: LiveShare.Engine, secrets: any SecretStoring)?
     private let shares: Shares
+    /// Who sends the sensor's words to LibreView; made anew as well.
+    typealias Uploads = (LiveFiles) -> LiveLibreView.Engine?
+    private let uploads: Uploads
     /// The wake of the followers' alerts.
     private(set) var followersWake = HandWake()
     /// How often the app asked iOS for time, and how many pieces it hasn't given back.
     let held = Held()
+    /// The person's keychain in iCloud.
+    let cloud = MadeUpCloud()
 
     /// What the widgets and the Live Activity get, for the tests that look there.
     private let outside: (any Outside)?
 
     init(
         at now: Date = Date(timeIntervalSince1970: 1_800_000_000), outside: (any Outside)? = nil,
-        shares: @escaping Shares = { _ in nil }
+        shares: @escaping Shares = { _ in nil }, uploads: @escaping Uploads = { _ in nil }
     ) {
         clock = FakeClock(now, steady: true)
         self.outside = outside
         self.shares = shares
-        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
+        self.uploads = uploads
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
     private static func make(
         _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL,
-        _ outside: (any Outside)?, _ shares: Shares, _ followersWake: HandWake, _ held: Held
+        _ outside: (any Outside)?, _ shares: Shares, _ uploads: Uploads, _ followersWake: HandWake, _ held: Held,
+        _ cloud: MadeUpCloud
     ) -> LiveLogic {
         let files = LiveFiles(paths: SukraraPaths(home: home))
-        return LiveLogic(
+        let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside,
-            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files),
-            hold: { _ in held.take() }, followersWake: { followersWake })
+            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files), cloud: cloud,
+            uploads: uploads(files),
+            hold: { held.take(for: $0) }, followersWake: { followersWake }, pumpRules: SimplePumpRules())
+        logic.partsPatience = 60
+        return logic
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.
@@ -75,7 +85,7 @@ final class LiveWorld {
         wake = HandWake()
         seen = Seen()
         followersWake = HandWake()
-        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
     }
 
     func tell(_ news: SourceNews) async { await tell([news]) }
@@ -136,13 +146,19 @@ final class LiveWorld {
 }
 
 nonisolated final class Held: Sendable {
-    private let counts = Mutex((taken: 0, open: 0))
-    var taken: Int { counts.withLock { $0.taken } }
-    var open: Int { counts.withLock { $0.open } }
+    private let counts = Mutex([String: (taken: Int, open: Int)]())
+    var taken: Int { counts.withLock { $0.values.map(\.taken).reduce(0, +) } }
+    var open: Int { counts.withLock { $0.values.map(\.open).reduce(0, +) } }
+    /// What was taken for one thing (`hold`'s word for it), whatever else goes on.
+    func taken(for what: String) -> Int { counts.withLock { $0[what]?.taken ?? 0 } }
+    func open(for what: String) -> Int { counts.withLock { $0[what]?.open ?? 0 } }
 
-    func take() -> @Sendable () -> Void {
-        counts.withLock { $0 = ($0.taken + 1, $0.open + 1) }
-        return { [self] in counts.withLock { $0.open -= 1 } }
+    func take(for what: String = "") -> @Sendable () -> Void {
+        counts.withLock {
+            $0[what, default: (0, 0)].taken += 1
+            $0[what, default: (0, 0)].open += 1
+        }
+        return { [self] in counts.withLock { $0[what, default: (0, 0)].open -= 1 } }
     }
 }
 
@@ -152,11 +168,13 @@ final class Seen {
     var glucose = GlucoseFacts()
     var why = WhyFacts()
     var values: [Int] = []
+    var olderTold = 0
     var sensorEnd: TimeInterval?
     var log = LogFacts()
     var alerts = AlertFacts()
     var source = SourceFacts()
     var link = LinkFacts()
+    var libreView: LibreViewFacts?
     var isReady = false
     var cannotReadFile = false
 
@@ -166,12 +184,14 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look, .sensorEnd, .accounts, .olderReadings: break
+        case .olderReadings: olderTold += 1
+        case .pump, .pumpUse, .look, .sensorEnd, .accounts: break
         case .sharing(let it): sharing = it
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
         case .link(let it): link = it
         case .source(let it): source = it
+        case .libreView(let it): libreView = it
         case .ready: isReady = true
         case .unread(let it): cannotReadFile = it
         }
@@ -193,11 +213,16 @@ final class HandDesk: Desk {
     var looked = 0
     /// What it says of entries (nil = the hub's own log).
     var takes: Answer?
+    /// What it was asked to keep, each time.
+    private(set) var logged: [[Treatment]] = []
     func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
         self.tell = tell
         self.newest = newest
     }
     func look() { looked += 1 }
+    /// What it keeps by itself, by history.
+    var keeps: [String: any ReadingsStoring] = [:]
+    func stored(of history: String) async -> (any ReadingsStoring)? { keeps[history] }
     /// What happens while iOS lets the app look, and how long that may take (s).
     var during: () async -> Void = {}
     private(set) var given: Double = 0
@@ -223,7 +248,12 @@ final class HandDesk: Desk {
         forgets()
         return .success(())
     }
-    func log(_ entries: [Treatment]) async -> Answer? { takes }
+    var resends: [Int] = []
+    func resend(from minute: Int) { resends.append(minute) }
+    func log(_ entries: [Treatment]) async -> Answer? {
+        logged.append(entries)
+        return takes
+    }
 }
 
 final class HandWake: WakeScheduling {
@@ -245,7 +275,11 @@ final class Rings: AlertNotifying {
     var aheadKinds: Set<String> {
         Set(ahead.map { if case .alert(let firing, _) = $0.what { firing.kind.rawValue } else { "sensor ended" } })
     }
-    func plan(_ rings: [RingAhead]) { ahead = rings }
+    func plan(_ rings: [RingAhead]) {
+        ahead = rings
+        planned?()
+    }
+    var planned: (() -> Void)?
     var rang: [String] { lines.filter { !$0.hasPrefix("(") && !$0.hasPrefix("-") } }
     var heard: ((AlertFiring, _ sound: Bool) -> Void)?
     var gone: ((AlertGroup) -> Void)?
@@ -262,9 +296,79 @@ final class Rings: AlertNotifying {
     }
     func postMuted(_ side: AlertSide, until: Date, category: String) {}
     func removeMuted(_ side: AlertSide) {}
-    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {}
-    func clearPump(_ kind: PumpAlertKind) {}
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {
+        lines.append(sound ? kind.rawValue : "(\(kind.rawValue))")
+    }
+    func clearPump(_ kind: PumpAlertKind) { lines.append("-\(kind.rawValue)") }
     func postTest(_ kind: AlertKind) {}
     func log(_ line: String) { noted?(line) }
     func monitoringStopped(_ reason: String?) {}
+}
+
+/// A person's keychain in iCloud, of all their devices.
+nonisolated final class MadeUpCloud: IdentityKeeping {
+    struct Item: Equatable, Sendable {
+        var key: String
+        var name: String?
+    }
+    struct Refused: Error {}
+
+    private let state = Mutex<(items: [String: Item], refuses: Bool)>(([:], false))
+    var items: [String: Item] {
+        get { state.withLock { $0.items } }
+        set { state.withLock { $0.items = newValue } }
+    }
+    /// iOS doesn't let it write.
+    var refuses: Bool {
+        get { state.withLock { $0.refuses } }
+        set { state.withLock { $0.refuses = newValue } }
+    }
+
+    func all() throws -> [KeptIdentity] {
+        items.sorted { $0.key < $1.key }.map { KeptIdentity(id: $0.key, name: $0.value.name) }
+    }
+    func key(of id: KeptIdentity.ID) throws -> String? { items[id]?.key }
+    func keep(_ key: String, as id: KeptIdentity.ID, name: String?) throws {
+        if refuses { throw Refused() }
+        items[id] = Item(key: key, name: name)
+    }
+    func forget(_ id: KeptIdentity.ID) throws {
+        if refuses { throw Refused() }
+        items[id] = nil
+    }
+}
+
+/// Reminders on the due day and each day after it, in UTC: enough to see what Sukrara makes of them. Android's own rules, compiled
+/// for Apple, have their tests beside the Kotlin (`KotlinPumpCareTests`, `SetDailyReminderTest`).
+final class SimplePumpRules: PumpCareRules {
+    func slots(
+        start: Int64, lifeDays: Int, _ reminders: SetReminders, dayStartMin: Int, zone: TimeZone,
+        now: Int64,
+        reminded: Int64
+    ) -> [Int64] {
+        guard reminders.on else { return [] }
+        let due = PumpDays.due(start: start, lifeDays: lifeDays, dayStartMin: dayStartMin, zone: zone)
+        let listed = reminders.reminders.map { (due - Int64($0.days)) * 86_400 + Int64($0.minute) * 60 }
+        let today = now / 86_400
+        let daily =
+            reminders.daily ? [today, today + 1].filter { $0 > due }.map { $0 * 86_400 + 20 * 3600 } : []
+        return Set(listed + daily).filter {
+            $0 > start && (reminded == 0 || $0 / 86_400 != reminded / 86_400)
+        }.sorted()
+    }
+
+    func snoozed(at now: Int64, night: Night, zone: TimeZone) -> Int64 { now + 3600 }
+
+    func clock(
+        _ pump: PumpClock?, _ asked: ClockAsked, phoneOffsetS: Int64, now: Int64, on: Bool,
+        apartS: Int64
+    )
+        -> ClockAsked
+    {
+        guard on, let pump, abs(phoneOffsetS - pump.offsetS) >= apartS else { return ClockAsked() }
+        let key = "\(pump.offsetS)/\(phoneOffsetS)"
+        return ClockAsked(
+            asked: asked.seen == key ? "" : key, seen: asked.seen == key ? key : "",
+            apartS: phoneOffsetS - pump.offsetS)
+    }
 }

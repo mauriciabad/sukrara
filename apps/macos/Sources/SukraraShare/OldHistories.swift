@@ -74,8 +74,8 @@ public struct OldHistories: Sendable {
     /// Something is in an old place.
     var isThere: Bool {
         Self.sources.contains { kind in
-            !contents(place(kind)).filter { $0 != Self.readsFile }.isEmpty || !oldNames(kind).isEmpty
-        } || !contents(juggluco).filter { $0 != Self.readsFile }.isEmpty || !continuedByOldNames().isEmpty
+            !contents(place(kind)).filter { !Self.isReads($0) }.isEmpty || !oldNames(kind).isEmpty
+        } || !contents(juggluco).filter { !Self.isReads($0) }.isEmpty || !continuedByOldNames().isEmpty
             || sharedPumpHasMiniMed
     }
 
@@ -228,7 +228,7 @@ public struct OldHistories: Sendable {
             if let said, !said.holds { try remove(file(KeptHistory.stateFile, in: from)) }
             let graph = from.appending(path: KeptHistory.graphFolder, directoryHint: .isDirectory)
             if exists(graph), contents(graph).isEmpty { try remove(graph) }
-            if contents(from).contains(where: { $0 != Self.readsFile }) {
+            if contents(from).contains(where: { !Self.isReads($0) }) {
                 try await bring(from, to: nobodys(kind), kind)
             }
         }
@@ -259,7 +259,8 @@ public struct OldHistories: Sendable {
         }
         try await bringPump(from, to: to)
         // what else is there is theirs too: copies of files that were damaged
-        for name in contents(from) where ![KeptHistory.stateFile, KeptHistory.infoFile, Self.readsFile].contains(name) {
+        for name in contents(from)
+        where ![KeptHistory.stateFile, KeptHistory.infoFile].contains(name) && !Self.isReads(name) {
             try move(name, from: from, to: to)
         }
         switch kind {
@@ -373,9 +374,14 @@ public struct OldHistories: Sendable {
     /// It had one history, of whoever's Juggluco answered: the first person's, or whom this Mac read when it went back to
     /// 0.23.0.
     private func carryJuggluco() async throws {
-        guard contents(juggluco).contains(where: { $0 != Self.readsFile }) else { return }
-        let people = (try? Data(contentsOf: file(Self.readsFile, in: juggluco)))
-            .flatMap { try? JSONDecoder().decode(LanPeople.self, from: $0) }
+        guard contents(juggluco).contains(where: { !Self.isReads($0) }) else { return }
+        let people: LanPeople?
+        switch StoreFiles.look(file(Self.readsFile, in: juggluco)) {
+        case .none: people = nil
+        case .data(let data): people = try? JSONDecoder().decode(LanPeople.self, from: data)
+        // whose it is can't be read now: it stays for the next start
+        case .unread(let error): throw error
+        }
         let to = KeptHistory.folder(KeptHistory.id(.lanJuggluco, people?.read ?? LanPeople.first), in: kept)
         try makeFolder(to)
         try await bringReadings(juggluco, to: to, miniMed: false)
@@ -392,7 +398,7 @@ public struct OldHistories: Sendable {
         // the new one's own mark of how far back it read goes on
         let fill = file(LanHistory.fillFile, in: juggluco)
         if exists(fill), exists(file(LanHistory.fillFile, in: to)) { try remove(fill) }
-        for name in contents(juggluco) where name != Self.readsFile { try move(name, from: juggluco, to: to) }
+        for name in contents(juggluco) where !Self.isReads(name) { try move(name, from: juggluco, to: to) }
         if contents(juggluco).isEmpty { try remove(juggluco) }
     }
 
@@ -591,6 +597,8 @@ public struct OldHistories: Sendable {
     // MARK: - files
 
     private static let readsFile = "reads.json"
+    /// The source's own, which it joins or keeps itself (`KeptFile`): the file, what stands in for it, a copy of a damaged one.
+    private static func isReads(_ name: String) -> Bool { name.hasPrefix(readsFile) }
     private var seconds: Int { Int(clock.now.timeIntervalSince1970) }
 
     /// Where `kind`'s person of the moment was.

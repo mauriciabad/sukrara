@@ -19,7 +19,17 @@ ENABLE_USER_SCRIPT_SANDBOXING = YES
 DEAD_CODE_STRIPPING = YES
 ONLY_ACTIVE_ARCH[config=Debug] = YES
 ENABLE_TESTABILITY[config=Debug] = YES
-SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG
+// insulin pens by NFC: their reader is a port of xDrip+'s (GPL-3, not the owner's alone), so no build that is given away has it (TestFlight,
+// the store). YES in a debug build and in the owner's own (xcodebuild … SUKRARA_PENS=YES); NO: Settings greys the pens, and neither the
+// Kotlin nor the control and the shortcut are in the app
+SUKRARA_PENS = NO
+SUKRARA_PENS[config=Debug] = YES
+// asking Siri, Shortcuts and Spotlight for the glucose now, a period or the last treatments: NO in every build until the review's faults in
+// the answers are cured (#200): an old value could be told as current, and "none logged" where nothing had arrived. NO: no such action,
+// phrase or line on the page. YES also wants the Mac's product SukraraIntents linked again (Sukrara.xcodeproj, the app)
+SUKRARA_ASKS = NO
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = PENS_$(SUKRARA_PENS) ASKS_$(SUKRARA_ASKS)
+SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG PENS_$(SUKRARA_PENS) ASKS_$(SUKRARA_ASKS)
 SWIFT_OPTIMIZATION_LEVEL[config=Debug] = -Onone
 SWIFT_OPTIMIZATION_LEVEL[config=Release] = -O
 SWIFT_COMPILATION_MODE[config=Release] = wholemodule

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 
 /// How sharing is worded.
@@ -26,6 +27,7 @@ extension Words {
     /// Which invite they used, and when they asked.
     static func used(_ request: FollowRequest, now: Date) -> String {
         let asked = moment(request.asked, now: now)
+        if request.isNearby { return String(localized: "Beside this iPhone · \(asked)", table: "Nearby") }
         return request.label.isEmpty
             ? String(localized: "An invite of yours · \(asked)") : "\(invite(for: request.label)) · \(asked)"
     }
@@ -107,7 +109,7 @@ extension Words {
     static func row(_ facts: SharingFacts?) -> String {
         guard let facts else { return String(localized: "Followers and devices") }
         switch facts.state {
-        case .unreadable where facts.page != .locked:
+        case .unreadable where facts.page != .locked, .older:
             return String(localized: "Nobody gets your glucose now")
         case .starting, .unreadable: return String(localized: "Starting…")
         case .elsewhere: return String(localized: "Another phone shares as you")
@@ -139,7 +141,9 @@ extension Words {
         let isConnected = facts.reach == .connected
         guard let taken = facts.taken else {
             return isConnected
-                ? String(localized: "Connected · each reading goes out as it comes")
+                ? facts.every > 0
+                    ? String(localized: .sharing("Connected · readings go out every \(Durations.text(facts.every))"))
+                    : String(localized: "Connected · each reading goes out as it comes")
                 : String(localized: "Waiting for a connection")
         }
         let at = moment(taken, now: now, calendar: calendar)
@@ -187,6 +191,7 @@ extension Words {
         case .starting: "Sharing is starting"
         case .notYours: "Needs your own glucose on this iPhone"
         case .unreadable: "This iPhone can't read what it kept of your sharing"
+        case .older: LocalizedStringResource.sharing("Your newest list of followers isn't here yet")
         case .elsewhere: "Another phone shares as you"
         case .off: "Needs sharing on"
         }
@@ -207,5 +212,38 @@ extension Words {
             localized:
                 "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Whoever has an invite that nobody used can still ask to follow you until it ends, and gets nothing unless you allow them."
         )
+    }
+}
+
+extension Words {
+    /// "After 5 min", or "Off".
+    static func noAnswer(_ rules: AlertSettings) -> String {
+        guard rules.on, rules.escalation.on else { return String(localized: "Off") }
+        return noAnswer(after: rules.escalation.min)
+    }
+    nonisolated static func noAnswer(after minutes: Int) -> String {
+        String(localized: .sharing("After \(Durations.text(minutes))"))
+    }
+
+    /// A follower's *No Readings*, unless they changed it, comes before the next upload.
+    static func outlastsNoReadings(_ minutes: Int) -> Bool {
+        Double(minutes) >= AlertSettings()[.noData].threshold
+    }
+
+    /// *Upload Interval*: "Every reading", "Every 15 min".
+    static func uploads(every minutes: Int) -> String {
+        minutes == 0
+            ? String(localized: .sharing("Every reading"))
+            : String(localized: .sharing("Every \(Durations.text(minutes))"))
+    }
+
+    /// Said where the followers are counted on, and none would get it now; nil = somebody does.
+    static func nobodyToTell(_ facts: SharingFacts?) -> String? {
+        guard let facts else { return nil }
+        if facts.followers.isEmpty {
+            return facts.state == .never
+                ? String(localized: "Nobody follows you yet") : String(localized: "Nobody follows you now")
+        }
+        return facts.isOn ? nil : String(localized: .sharing("Sharing is off, so nobody would be told now."))
     }
 }

@@ -14,7 +14,7 @@ final class NoSharing: Sharing {
     func deny(_ request: FollowRequest.ID) async -> Answer { no }
     func remove(_ follower: Follower.ID) async -> Answer { no }
     func set(canAdd: Bool, for follower: Follower.ID) async -> Answer { no }
-    func set(name: String) async -> Answer { no }
+    func set(me: Me) async -> Answer { no }
     func set(on: Bool) async -> Answer { no }
     func stop() async -> Answer { no }
     func goOn() async -> Answer { no }
@@ -24,7 +24,7 @@ final class NoSharing: Sharing {
 
 /// Why nobody can be let in or changed now.
 nonisolated enum SharingLock: Equatable, Sendable {
-    case starting, notYours, unreadable, elsewhere
+    case starting, notYours, unreadable, older, elsewhere
     /// The switch, by the person's own hand.
     case off
 }
@@ -38,6 +38,8 @@ nonisolated enum SharingPage: Equatable, Sendable {
     case stuck
     /// Not to be read any more: nobody gets anything until it is begun again.
     case broken
+    /// Back from a backup: nobody gets anything until the newest list of followers is here.
+    case older
     /// Nobody follows, asks or was invited. `isYours`: there is glucose of one's own to share.
     case nobody(isYours: Bool)
     case people
@@ -49,6 +51,7 @@ nonisolated extension SharingFacts {
         case .starting: .starting
         case .unreadable(passes: true): isStuck ? .stuck : .locked
         case .unreadable(passes: false): .broken
+        case .older: .older
         case .never: hasNews ? .people : .nobody(isYours: true)
         case .notYours: hasNobody ? .nobody(isYours: false) : .people
         // another phone shares as you: that is said also with nobody here
@@ -69,6 +72,7 @@ nonisolated extension SharingFacts {
         case .starting: .starting
         case .notYours: .notYours
         case .unreadable: .unreadable
+        case .older: .older
         case .elsewhere: .elsewhere
         case .never, .sharing: nil
         }
@@ -127,6 +131,8 @@ nonisolated struct AsksInFront: Equatable, Sendable {
 nonisolated enum SharingSign: Equatable, Sendable {
     case asks([FollowRequest])
     case broken
+    /// It was put back from a backup, and who follows isn't known yet.
+    case older
     case elsewhere
     /// They stopped following, and the person may still count on them.
     case left([LeftFollower])
@@ -140,6 +146,7 @@ nonisolated enum SharingSign: Equatable, Sendable {
         return switch facts.state {
         case .unreadable(passes: false): .broken
         case .unreadable where facts.isStuck: .broken
+        case .older: .older
         case .elsewhere(reaches: false): .elsewhere
         case .sharing where !facts.requests.isEmpty: .asks(facts.requests)
         case .sharing where !facts.left.isEmpty: .left(facts.left)

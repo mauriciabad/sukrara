@@ -35,6 +35,9 @@ public struct SensorPairing: Codable, Equatable, Sendable {
     public var ended: TimeInterval?
     /// From the scan until its first value was here; nil since then.
     var wait: FirstWait?
+    /// When it was scanned here last (epoch s): what it told before, whoever read it then has. nil: scanned with a version that
+    /// didn't keep it.
+    var scanned: TimeInterval?
     /// Since when it turns this iPhone away (epoch s), though it had said yes before; nil once it says yes again.
     var refused: TimeInterval?
 
