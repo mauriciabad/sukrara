@@ -351,6 +351,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       in the login keychain. *Stop following* → relaunch → still not following. The web invite link clicked in Safari,
       Mail or Messages (once the site serves `/.well-known/apple-app-site-association`) opens the Follow step with
       *Follow* / *Cancel*, never following by itself; while launching, it waits for the launch.
+- [ ] Say a treatment (#200; only a build installed with `tools/install.sh mac` opens the microphone): *Add Treatment* → the microphone. First time → macOS asks (in
+      Spanish with the Mac in Spanish); *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*. *Registra 18 de insulina lenta y 4 de rápida* →
+      18 long, 4 rapid, tinted, and nothing in the log until *Save*. Then: *ay perdón, 9 de rápida*; *no, 18 de lenta* over 18 rapid; *6 de rápida hace 20 minutos*; *me pongo
+      6?* fills in nothing; a brand name; *cuatro y media*; the same in Catalan (its download first) and English; a kitchen with the radio on. Return while still speaking saves
+      nothing that wasn't on screen. macOS's orange mark goes out 3 s after the last word, with Escape, a typed digit, the window closed, minimized or covered. Earphones taken out
+      while it listens. A real low that rings meanwhile sounds as always. VoiceOver is silent while it listens and then reads the amounts. macOS 15: the button is dimmed and says
+      why. Synthetic: `sukrara-snap windows` → `treatment-voice-*.png`.
 - [ ] QR scanner (#172; only a build installed with `tools/install.sh mac` may open the camera, a dev run shows the
       made-up feed): the Follow step's *Scan QR Code…* and Settings › Source › *Scan QR Code…*. First time →
       *Allow Camera* → macOS asks (in Spanish with the Mac in Spanish) → the live picture, mirrored; the phone's Share ›

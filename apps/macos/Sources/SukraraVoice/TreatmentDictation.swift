@@ -1,0 +1,268 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import Observation
+import SukraraCore
+
+/// A treatment said into the Add Treatment form, on the Mac and the iPhone: the form fills in while the person speaks,
+/// and *Save* stays a press. It never saves, and never changes what was typed by hand: typing in the form ends it.
+@Observable
+public final class TreatmentDictation {
+    public enum State: Equatable {
+        case off
+        /// The microphone or the language's model is being got ready.
+        case starting
+        case downloading(Double)
+        case listening
+        /// The microphone is closed and the last words are on their way.
+        case finishing
+    }
+
+    public enum Problem: Equatable {
+        case microphoneDenied, noMicrophone
+        /// Apple's model for the language isn't on the device yet: *Download*.
+        case needsDownload
+        case downloadFailed
+        case languageUnavailable
+        case nothingHeard
+        case failed
+    }
+
+    public struct Patience: Sendable {
+        var first: Duration, last: Duration, most: Duration, reading: Duration
+        public init(
+            first: Duration = .seconds(8), last: Duration = .seconds(3), most: Duration = .seconds(60),
+            reading: Duration = .milliseconds(700)
+        ) {
+            self.first = first
+            self.last = last
+            self.most = most
+            self.reading = reading
+        }
+    }
+
+    public private(set) var state: State = .off
+    public private(set) var problem: Problem?
+    /// What was heard, which the person can also type or correct.
+    public private(set) var sentence = ""
+    /// The form with the sentence in it; nil = nothing said since it was last typed in.
+    public private(set) var form: SaidForm?
+    /// The language spoken: one of `SpokenLanguage.languages`.
+    public private(set) var language: String
+
+    /// When the sentence last changed the form.
+    @ObservationIgnored private var changed: ContinuousClock.Instant?
+    /// The form as it was before the sentence.
+    @ObservationIgnored private var before = SaidForm()
+    @ObservationIgnored private let listener: any SpeechListener
+    @ObservationIgnored private let usual: () -> UsualAmounts
+    @ObservationIgnored private let numbers: Locale
+    /// The language was picked.
+    @ObservationIgnored private let picked: (String) -> Void
+    /// How long it waits for the first words, after the last ones, and at most (a television never pauses); and how
+    /// long an amount has to have been on screen before *Save* takes it.
+    @ObservationIgnored private let patience: Patience
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var silence: Task<Void, Never>?
+
+    public init(
+        listener: any SpeechListener, language: String, numbers: Locale,
+        usual: @escaping () -> UsualAmounts = { UsualAmounts() },
+        patience: Patience = Patience(),
+        picked: @escaping (String) -> Void = { _ in }
+    ) {
+        self.listener = listener
+        self.language = language
+        self.numbers = numbers
+        self.usual = usual
+        self.patience = patience
+        self.picked = picked
+    }
+
+    /// There is something to show: it is on, or has something to say.
+    public var isShown: Bool { state != .off || problem != nil || !sentence.isEmpty }
+    /// The microphone is open, or about to be.
+    public var isOn: Bool { state == .starting || state == .listening }
+
+    /// Listens, filling in `form` as it is now. Asks for the microphone the first time.
+    public func start(_ form: SaidForm) {
+        guard state == .off else { return }
+        before = SaidForm(fields: form.fields, when: form.when)
+        self.form = nil
+        changed = nil
+        problem = nil
+        sentence = ""
+        state = .starting
+        work = Task { await listen() }
+    }
+
+    /// Ends the listening; the last words still come in. Returns once they have.
+    public func finish() async {
+        guard isOn else {
+            if state == .finishing { await work?.value }
+            return
+        }
+        if state == .starting {
+            cancel()
+            return
+        }
+        state = .finishing
+        silence?.cancel()
+        listener.stop()
+        // *Save* waits for the last words, but not for a recogniser that hangs
+        let limit = Task {
+            try? await Task.sleep(for: patience.last)
+            if !Task.isCancelled, state == .finishing { cancel() }
+        }
+        await work?.value
+        limit.cancel()
+    }
+
+    /// *Save* was pressed on `shown`, the form as it is on screen: true = save it. An amount that came from a sentence is
+    /// never saved unseen: while it listens the press ends that, and it counts only if the last words changed nothing and
+    /// what is there had been there long enough to be read. Else the person sees the form and presses again.
+    public func maySave(_ shown: SaidForm) async -> Bool {
+        let read = changed.map { ContinuousClock.now - $0 >= patience.reading } ?? true
+        await finish()
+        guard let form else { return true }
+        return read && form.fields == shown.fields && form.when == shown.when
+    }
+
+    /// Off at once, whatever it was doing. What is filled in stays.
+    public func cancel() {
+        guard state != .off else { return }
+        listener.stop()
+        work?.cancel()
+        silence?.cancel()
+        state = .off
+    }
+
+    /// The form was saved: a new one starts empty.
+    public func close() {
+        typed()
+        sentence = ""
+    }
+
+    /// The form was typed in by hand: that is what counts from now on. What was heard stays in sight.
+    public func typed() {
+        cancel()
+        form = nil
+        changed = nil
+        problem = nil
+    }
+
+    /// The sentence was typed or corrected by hand; `form` = the one on screen when nothing was said before.
+    public func type(_ text: String, in form: SaidForm) {
+        if self.form == nil { before = SaidForm(fields: form.fields, when: form.when) }
+        cancel()
+        problem = nil
+        sentence = text
+        read([text])
+    }
+
+    /// Another language: what it heard in the wrong one goes, and it listens again.
+    public func pick(_ language: String) {
+        guard language != self.language else { return }
+        let listened = isOn
+        cancel()
+        problem = nil
+        self.language = language
+        picked(language)
+        guard listened else { return }
+        start(before)
+        form = before
+    }
+
+    /// Downloads the language's model, then listens.
+    public func download() {
+        guard state == .off else { return }
+        problem = nil
+        state = .downloading(0)
+        work = Task {
+            do {
+                try await listener.download(language) { done in
+                    if case .downloading = self.state { self.state = .downloading(done) }
+                }
+                guard !Task.isCancelled else { return }
+                state = .starting
+                await listen()
+            } catch {
+                end(Task.isCancelled ? nil : .downloadFailed)
+            }
+        }
+    }
+
+    private func listen() async {
+        if listener.microphone == .notAsked { _ = await listener.requestMicrophone() }
+        guard !Task.isCancelled else { return }
+        guard listener.microphone == .allowed else { return end(.microphoneDenied) }
+        switch await listener.readiness(language) {
+        case .ready: break
+        case .needsDownload: return end(.needsDownload)
+        case .unavailable: return end(.languageUnavailable)
+        }
+        guard !Task.isCancelled else { return }
+        state = .listening
+        wait(patience.first)
+        let most = Task {
+            try? await Task.sleep(for: patience.most)
+            if !Task.isCancelled { await finish() }
+        }
+        defer { most.cancel() }
+        do {
+            for try await parts in listener.listen(language) {
+                guard !Task.isCancelled else { return }
+                let text = parts.joined(separator: " ")
+                guard text != sentence else { continue }
+                sentence = text
+                read(parts)
+                if state == .listening { wait(patience.last) }
+            }
+            end(sentence.isEmpty ? .nothingHeard : nil)
+        } catch SpeechError.noMicrophone {
+            end(.noMicrophone)
+        } catch {
+            end(.failed)
+        }
+    }
+
+    private func read(_ parts: [String]) {
+        let old = form ?? before
+        let new =
+            parts.contains { !$0.isEmpty }
+            ? before.saying(parts, language: language, usual: usual(), numbers: numbers) : before
+        if new.fields != old.fields || new.when != old.when { changed = .now }
+        form = new
+    }
+
+    private func wait(_ time: Duration) {
+        silence?.cancel()
+        silence = Task {
+            try? await Task.sleep(for: time)
+            if !Task.isCancelled { await finish() }
+        }
+    }
+
+    private func end(_ problem: Problem?) {
+        guard !Task.isCancelled else { return }
+        silence?.cancel()
+        listener.stop()
+        self.problem = problem
+        state = .off
+    }
+
+    #if DEBUG
+        /// Snapshots and previews: as if this had been said, or this had gone wrong.
+        public func show(
+            _ state: State = .off, saying parts: [String] = [], into form: SaidForm = SaidForm(),
+            problem: Problem? = nil
+        ) {
+            before = form
+            sentence = parts.joined(separator: " ")
+            if !parts.isEmpty { read(parts) }
+            self.state = state
+            self.problem = problem
+        }
+    #endif
+}
