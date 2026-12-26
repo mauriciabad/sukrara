@@ -1,5 +1,9 @@
 # Assistants: what they can do, and how a sentence is read
 
+> **Not to be landed yet (26 December 2026).** The second independent review found nine more sentences or ways that come out clear and wrong, such as
+> *"6 unidades lantus 18 unidades"* → 18 of rapid and 6 of long-acting. What *clear* means is being built anew, as a short list of allowed shapes. Until then
+> nothing may take `unclear` = null as a reason to skip the form, and "How it reads" below describes what is being replaced. `actions.json` isn't affected.
+
 Why and where: [docs/69](../../docs/69-assistants.md). Nothing here is medical advice, and nothing here ever says how much insulin to take.
 
 | File | What |

@@ -197,8 +197,9 @@ give the same whole answer to 1,470 sentences (`cases/answers.txt`). How it work
 **How well** (made-up sentences the rules had never seen, two sets, **M**): right 272 of 378, asked about the rest, wrong 0, and none of the 95 that mustn't be
 logged came out clear. In a form 335 of the 378 come out filled in right. The first reading of the second set filled in *rapid* for an amount of long-acting three
 times, marked as unclear: a rule was made of it. **An independent review then found ten sentences of its own that came out clear and wrong**, though these sets
-had none: *"no, eran 20 unidades"* over long-acting, *"I had my lantis, 18 units"*, *"Lantus 100, 18 unidades"*. So 0 wrong here isn't 0 wrong, and *clear* alone is no
-reason to log without the form. Real voices will be worse.
+had none: *"no, eran 20 unidades"* over long-acting, *"I had my lantis, 18 units"*, *"Lantus 100, 18 unidades"*. After those were cured a second
+one found nine more: of its 2,090 sentences, many varied around a hole, 739 were right and clear and 192 clear and wrong. So 0 wrong here isn't 0 wrong. *Clear* is
+being built anew as a short list of allowed shapes, and until then it is no reason to log without the form. Real voices will be worse.
 
 **Left out, and why:**
 - The prototype's Python: a third engine to keep in step.
