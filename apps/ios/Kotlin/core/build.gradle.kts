@@ -16,10 +16,13 @@ val picked =
     mapOf(
         "core/data" to listOf("libreview/LibreViewLogin", "secure/SecretName").map { "app/mauri/sukrara/core/data/$it" },
         "core/designsystem" to listOf("app/mauri/sukrara/designsystem/errors/UserErrors"),
+        "core/graph" to listOf("app/mauri/sukrara/graph/TrendAngle"),
         "integrations" to
             listOf(
                 "net/Http", "upload/Uploads", "CurrentSensor", "librelinkup/LluUploader", "libreview/LibreViewClient", "libreview/LibreViewIdentity",
                 "libreview/LibreViewPayload", "libreview/LibreViewQueue", "libreview/LibreViewUploader", "libreview/LibreViewWatchdog",
+                "nightscout/NsClient", "nightscout/NsConfig", "nightscout/NsDocs", "nightscout/NightscoutQueue", "nightscout/NightscoutUploader",
+                "nightscout/site/NightscoutSite", "tidepool/TidepoolClient", "tidepool/TidepoolData", "tidepool/TidepoolQueue", "tidepool/TidepoolUploader",
             ).map { "app/mauri/sukrara/integrations/$it" },
     ).map { (module, files) -> file("$android/$module/src/main/kotlin") to files.map { "$it.kt" } }.toMap()
 

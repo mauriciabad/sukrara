@@ -45,7 +45,8 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.time.Instant
 
-enum class UploadState { Off, SignIn, SignInAgain, OtherDevice, Waiting, Sent, Behind, Failing }
+/** [SameAsSource]: the Nightscout site is where the glucose comes from, so it gets nothing back. */
+enum class UploadState { Off, SignIn, SignInAgain, OtherDevice, SameAsSource, Waiting, Sent, Behind, Failing }
 
 /** Why something didn't go up; the words are Swift's. */
 enum class UploadTrouble { Offline, Busy, Maintenance, Password, Refused, NoAnswer }
@@ -75,8 +76,8 @@ data class LibreViewNow internal constructor(
 /** One value of the sensor by its own minute. */
 class SensorValue(val minute: Int, val mgdl: Int, val at: Long, val rate: Double?)
 
-/** What came of a sign-in or a takeover. */
-enum class UploadAnswer { Done, OtherDevice, WrongPassword, Offline, Maintenance, NoAnswer }
+/** What came of a sign-in or a takeover. [NotThere]: no Nightscout site answers at that address. */
+enum class UploadAnswer { Done, OtherDevice, WrongPassword, Offline, Maintenance, NotThere, NoAnswer }
 
 /**
  * The sensor's glucose on its way to LibreView: Android's [LibreViewUploader] with iOS under it. There is no loop: an iPhone
@@ -387,16 +388,6 @@ class LibreViewSending internal constructor(
             behind,
         )
     }
-
-    private fun trouble(t: Trouble) =
-        when (t) {
-            Trouble.NoInternet, Trouble.ServerNotFound, Trouble.CantConnect -> UploadTrouble.Offline
-            Trouble.TimedOut, Trouble.ServerError -> UploadTrouble.Busy
-            Trouble.Maintenance -> UploadTrouble.Maintenance
-            Trouble.SignIn -> UploadTrouble.Password
-            Trouble.Refused -> UploadTrouble.Refused
-            else -> UploadTrouble.NoAnswer
-        }
 
     private companion object {
         /** The newest 5-minute value is about 17 minutes old, one more is never missed. */

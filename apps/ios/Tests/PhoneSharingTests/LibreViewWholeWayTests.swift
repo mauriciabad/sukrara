@@ -207,7 +207,7 @@ struct LibreViewWholeWayTests {
         let schema = try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("settings/settings.json")))
         let rows = try #require((schema as? [String: Any])?["settings"] as? [[String: Any]])
         let keys = rows.compactMap { $0["iphone"] as? [String: Any] }.filter { $0["store"] as? String == "sending" }
-            .compactMap { $0["key"] as? String }
+            .compactMap { $0["key"] as? String }.map { "apps." + $0 }
         let file = LiveFiles(paths: SukraraPaths(home: p.world.home)).libreView.appending(path: "sending.json")
         let kept = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))
         #expect(Set(kept.keys) == Set(keys) && keys.count == 2)

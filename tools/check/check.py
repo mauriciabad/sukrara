@@ -81,7 +81,7 @@ Checks
               lines, or a fifth `Reading(` argument; Swift `Reading(… trend:`; the
               Mac's setter is internal to SukraraCore) outside
               TrendRate; `TrendRate.annotate(` outside 'trend_annotate_ok'; a Nightscout direction name or a trend arrow
-              glyph in a string literal outside the TrendAngle files (Android graph/CardModel.kt, Mac SukraraGraph
+              glyph in a string literal outside the TrendAngle files (Android graph/TrendAngle.kt, Mac SukraraGraph
               Freshness.swift) and allow.json 'trend_names_ok' (the xDrip+ broadcast's own rule). Whole tree.
   clock       every clock time goes through THE clock formatter with the one 24-hour setting (Android :core:graph
               ClockText.kt, Mac SukraraCore Clock.swift, Windows Sukrara.Core Clock.cs; no own hour24 flag or time
@@ -1090,7 +1090,7 @@ TREND_KT = KT_MODEL + "TrendRate.kt"
 TREND_SWIFT = MAC_SOURCES + "SukraraCore/Model/TrendRate.swift"
 TREND_CS = WIN_SOURCES + "Sukrara.Core/Model/TrendRate.cs"
 # the TrendAngle files: the one place a band becomes a text arrow or a Nightscout direction name
-TREND_ANGLE = (ANDROID + "core/graph/src/main/kotlin/app/mauri/sukrara/graph/CardModel.kt",
+TREND_ANGLE = (ANDROID + "core/graph/src/main/kotlin/app/mauri/sukrara/graph/TrendAngle.kt",
                MAC_SOURCES + "SukraraGraph/Freshness.swift",
                WIN_SOURCES + "Sukrara.Graph/Freshness.cs")
 SENSOR_RATE = re.compile(r"\b[sS]ensorRate\b")

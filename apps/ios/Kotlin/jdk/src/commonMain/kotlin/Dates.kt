@@ -6,11 +6,15 @@
 package java.time.format
 
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
 
-/** Of java.time's patterns the ones the shared files write: `yyyy MM dd HH mm ss`, `xxx` for the offset, and words in quotes. */
+/**
+ * Of java.time's patterns the ones the shared files write: `yyyy MM dd HH mm ss`, `SSS` for the milliseconds, `xxx` for the offset
+ * (`XXX`: with a `Z` for none), and words in quotes.
+ */
 class DateTimeFormatter private constructor(
     private val pattern: String,
     private val zone: ZoneId?,
@@ -23,7 +27,11 @@ class DateTimeFormatter private constructor(
 
     fun format(at: Instant): String = format(at.atZone(requireNotNull(zone) { "no zone" }))
 
-    fun format(at: ZonedDateTime): String {
+    fun format(at: ZonedDateTime): String = text(at.toLocalDateTime(), at.nano, at.offsetSeconds)
+
+    fun format(at: LocalDateTime): String = text(at, 0, null)
+
+    private fun text(at: LocalDateTime, nano: Int, offset: Int?): String {
         val day = at.toLocalDate().toString().split('-')
         return PART.replace(pattern) { m ->
             when (m.value) {
@@ -33,7 +41,9 @@ class DateTimeFormatter private constructor(
                 "HH" -> two(at.hour)
                 "mm" -> two(at.minute)
                 "ss" -> two(at.toLocalTime().toSecondOfDay() % 60)
-                "xxx" -> offset(at.offsetSeconds)
+                "SSS" -> (nano / 1_000_000).toString().padStart(3, '0')
+                "xxx" -> offset(requireNotNull(offset) { "no offset" })
+                "XXX" -> if (requireNotNull(offset) { "no offset" } == 0) "Z" else offset(offset)
                 else -> m.value.trim('\'')
             }
         }
@@ -44,9 +54,11 @@ class DateTimeFormatter private constructor(
     private fun offset(s: Int) = (if (s < 0) "-" else "+") + (if (s < 0) -s else s).let { "${two(it / 3600)}:${two(it / 60 % 60)}" }
 
     companion object {
-        private val PART = Regex("'[^']*'|yyyy|MM|dd|HH|mm|ss|xxx")
+        private val PART = Regex("'[^']*'|yyyy|MM|dd|HH|mm|ss|SSS|xxx|XXX")
 
         @Suppress("UNUSED_PARAMETER")
         fun ofPattern(pattern: String, locale: Locale): DateTimeFormatter = DateTimeFormatter(pattern, null)
+
+        fun ofPattern(pattern: String): DateTimeFormatter = DateTimeFormatter(pattern, null)
     }
 }

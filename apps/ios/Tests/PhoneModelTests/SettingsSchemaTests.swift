@@ -36,7 +36,10 @@ struct SettingsSchemaTests {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
-        #expect(stores == ["alerts", "look", "sensorEnd", "source", "keychain", "sending"])
+        #expect(
+            stores == [
+                "alerts", "look", "sensorEnd", "source", "keychain", "sending", "sendingNightscout", "sendingTidepool",
+            ])
     }
 
     @Test func alerts() throws {

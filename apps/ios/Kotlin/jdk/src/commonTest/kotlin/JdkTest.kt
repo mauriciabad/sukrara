@@ -182,4 +182,34 @@ class JdkTest {
         val s = TreeSet(listOf(5, 1, 9, 3))
         assertEquals(listOf(listOf(5, 9), listOf(5, 9), emptyList()), listOf(s.tailSet(4), s.tailSet(5), s.tailSet(10)).map { it.toList() })
     }
+
+    /** Answers of JDK 21. */
+    @Test
+    fun addresses() {
+        fun host(s: String) = runCatching { java.net.URI(s).host }.getOrNull()
+        assertEquals(listOf("ns.example.org", "127.0.0.1", "[::1]", null, null, null), listOf("https://ns.example.org:1337/a?b=c", "http://127.0.0.1", "https://[::1]:8", "https://a_b.org", "ns.example.org", "mailto:a@b.org").map(::host))
+        val u = java.net.URI("https://user:p%20w@ns.example.org:1337/api/v1/?token=a%20b&c=#x")
+        assertEquals(listOf("https", "user:p w", "user:p%20w", "1337", "/api/v1/", "token=a%20b&c=", "token=a b&c=", "x"), listOf(u.scheme, u.userInfo, u.rawUserInfo, "${u.port}", u.rawPath, u.rawQuery, u.query, u.fragment))
+        assertEquals(-1, java.net.URI("https://ns.example.org/").port)
+        for (bad in listOf("https://ns example.org", "https://", "https://a.org/%zz", "https://a.org/<b>", "")) assertTrue(bad.isEmpty() || runCatching { java.net.URI(bad) }.isFailure, bad)
+        assertEquals("a+b%2Fc%3D%C3%B1.-*_%7E", java.net.URLEncoder.encode("a b/c=ñ.-*_~", "UTF-8"))
+        assertEquals("a b/ñ+", java.net.URLDecoder.decode("a+b%2F%C3%B1%2B", "UTF-8"))
+    }
+
+    @Test
+    fun timesWithTheirOffset() {
+        fun at(s: String) = java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
+        assertEquals(listOf(1_798_200_000_000, 1_798_200_000_678, 1_798_196_400_000, 1_798_219_800_000), listOf("2026-12-25T12:00:00Z", "2026-12-25T12:00:00.678Z", "2026-12-25T12:00:00.000+01:00", "2026-12-25T12:00:00-05:30").map(::at))
+        assertFailsWith<IllegalArgumentException> { at("2026-12-25 12:00:00") }
+        val z = ZoneId.of("Europe/Madrid")
+        val t = Instant.ofEpochMilli(1_798_200_000_678)
+        assertEquals("2026-12-25T13:00:00.678+01:00", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(t.atZone(z)))
+        assertEquals("2026-12-25T12:00:00.678Z", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(t.atZone(ZoneOffset.UTC)))
+        assertEquals("2026-12-25T12:00:00.678Z", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).withZone(ZoneOffset.UTC).format(t))
+        assertEquals("2026-12-25T13:00:00", java.time.LocalDateTime.ofInstant(t, z).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")))
+        assertEquals(3600, z.rules.getOffset(t).totalSeconds)
+        assertEquals("a9993e364706816aba3e25717850c26c9cd0d89d", MessageDigest.getInstance("SHA-1").digest("abc".encodeToByteArray()).toHexString())
+        assertEquals("00000000-0000-0001-ffff-ffffffffffff", UUID(1, -1).toString())
+        assertEquals("+/8=", Base64.getEncoder().encodeToString(byteArrayOf(-5, -1)))
+    }
 }

@@ -25,13 +25,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import java.io.IOException
-import java.io.InterruptedIOException
-import java.net.ConnectException
-import java.net.UnknownHostException
-import java.security.cert.CertificateException
 import java.time.Instant
-import javax.net.ssl.SSLException
 import kotlin.coroutines.resume
 
 /** The uploads' way out, written in Swift: no redirect followed, no cookie, nothing cached. */
@@ -40,8 +34,8 @@ interface Web {
     fun ask(method: String, url: String, headers: Map<String, String>, body: String?, answer: (Answered) -> Unit)
 }
 
-/** [failure]: no answer came; [code] and [body] say nothing then. */
-class Answered(val code: Int, val body: String, val failure: WebFailure?)
+/** [failure]: no answer came; the rest says nothing then. The names of [headers] are in lower case. */
+class Answered(val code: Int, val body: String, val headers: Map<String, String>, val failure: WebFailure?)
 
 enum class WebFailure { NoInternet, NotFound, CantConnect, TimedOut, Secure, Untrusted, Other }
 
@@ -61,16 +55,8 @@ internal class SwiftWeb(private val swift: Web) : Http {
             suspendCancellableCoroutine { c ->
                 swift.ask(ask.method, ask.url, ask.headers.toMap(), ask.body) { if (c.isActive) c.resume(it) }
             }
-        when (a.failure) {
-            null -> return HttpAnswer(a.code, a.body)
-            WebFailure.NoInternet -> throw ConnectException("Network is unreachable")
-            WebFailure.NotFound -> throw UnknownHostException()
-            WebFailure.CantConnect -> throw ConnectException()
-            WebFailure.TimedOut -> throw InterruptedIOException()
-            WebFailure.Secure -> throw SSLException("no secure connection")
-            WebFailure.Untrusted -> throw SSLException("not trusted", CertificateException())
-            WebFailure.Other -> throw IOException()
-        }
+        a.failure?.let { throw it.thrown() }
+        return HttpAnswer(a.code, a.body)
     }
 }
 
@@ -103,9 +89,9 @@ internal class KeptState<T>(
     }
 }
 
-/** The upload's settings, by their id in the schema: numbers and texts in one file. */
-internal class KeptSettings(files: Files) : SettingsRepository {
-    private val kept = KeptState(files, "sending", MapSerializer(String.serializer(), String.serializer()), emptyMap())
+/** One upload's settings, by their id in the schema: numbers and texts in one file, which only that upload writes. */
+internal class KeptSettings(files: Files, name: String = "sending") : SettingsRepository {
+    private val kept = KeptState(files, name, MapSerializer(String.serializer(), String.serializer()), emptyMap())
 
     override fun <T> flow(spec: SettingSpec<T>): Flow<T> = kept.data.map { read(it, spec) }.distinctUntilChanged()
 

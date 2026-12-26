@@ -34,9 +34,9 @@ internal class MadeUpLibreView : Web {
     fun times() = rows.values.toList()
 
     override fun ask(method: String, url: String, headers: Map<String, String>, body: String?, answer: (Answered) -> Unit) {
-        if (!isThere) return answer(Answered(0, "", WebFailure.NoInternet))
+        if (!isThere) return answer(Answered(0, "", emptyMap(), WebFailure.NoInternet))
         asked++
-        answer(Answered(200, say(url.removePrefix(BASE), body?.let { Json.parseToJsonElement(it).jsonObject }), null))
+        answer(Answered(200, say(url.removePrefix(BASE), body?.let { Json.parseToJsonElement(it).jsonObject }), emptyMap(), null))
     }
 
     private fun JsonObject.text(k: String) = getValue(k).jsonPrimitive.content
