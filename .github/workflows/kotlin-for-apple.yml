@@ -12,6 +12,8 @@ on:
       - apps/android/core/model/src/main/**
       - apps/android/core/protocol/src/main/**
       - apps/android/share/src/main/**
+      - apps/android/pen/src/**
+      - contracts/pens/**
       - apps/android/gradle/**
 permissions:
   contents: read
@@ -27,7 +29,7 @@ jobs:
       # the runner's own Java 21: none is fetched
       - run: JAVA_HOME=$JAVA_HOME_21_X64 apps/ios/Kotlin/build.sh --no-daemon --console=plain --continue :sharing:compileKotlinIosArm64
 
-  # The JDK's names it uses (apps/ios/Kotlin/jdk) answer as the JDK does. The engine itself is tried in the iPhone's hub, over a relay
+  # The JDK's names it uses (apps/ios/Kotlin/jdk) answer as the JDK does, and an insulin pen is read here as Android reads it. The engine itself is tried in the iPhone's hub, over a relay
   # of its own, by the job `iphone` of checks.yml: the app needs Xcode 27, which these Macs don't have.
   jdk:
     needs: compile
@@ -35,4 +37,4 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Kotlin/build.sh --no-daemon --console=plain :jdk:macosArm64Test :sharing:macosArm64Test
+      - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Kotlin/build.sh --no-daemon --console=plain :jdk:macosArm64Test :core:macosArm64Test :sharing:macosArm64Test

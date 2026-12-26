@@ -257,4 +257,6 @@ class ZonedDateTime internal constructor(private val local: LocalDateTime, val z
     fun toLocalDateTime(): LocalDateTime = local
 
     fun toEpochSecond(): Long = at
+
+    companion object
 }
