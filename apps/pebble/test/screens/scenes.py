@@ -237,7 +237,7 @@ def app():
     out += [App("list-low", Step(0, "S"), **LOW), App("list-muted", Step(0, "SDDD"), st=ALL_MUTED), App("list-lowsmuted", Step(0, "SDDD"), st=muted_lows),
             App("list-waits", *logs(), Step(1000, "BS"), far=True, **HIGH), App("list-waits-es", *logs(), Step(1000, "BS"), far=True, es=True, **HIGH),
             App("list-off", Step(0, "S"), log=False), App("list-off-es", Step(0, "S"), log=False, es=True),
-            App("list-less", Step(1100, "BSDDDD"), relaxed=True, **low), App("list-less-es", Step(1100, "BSDDDD"), relaxed=True, es=True, **low),
+            App("list-less", Step(1100, "BSDDD"), relaxed=True, **low), App("list-less-es", Step(1100, "BSDDD"), relaxed=True, es=True, **low),
             App("list-es", Step(0, "S"), es=True), App("list-es-3", Step(0, "SDDD"), es=True), App("list-night", Step(0, "S"), night=True)]
     out += [App("amount-rapid", Step(0, "SS")), App("amount-long", Step(0, "SDS")), App("amount-carbs", Step(0, "SDDS")),
             App("amount-when", Step(0, "SSSDDD")), App("amount-twice", Step(0, "SS"), treatments=[(3, RAPID, 4.5)]), App("amount-es", Step(0, "SS"), es=True),
@@ -281,7 +281,7 @@ def app():
             App("less-waits", Step(1100, "SS"), far=True, **low), App("less-waits-es", Step(1100, "SS"), far=True, es=True, **low),
             App("list-less-waits-es", Step(1100, "SS"), Step(1200, "BS"), far=True, es=True, **low),
             App("less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), es=True, **low),
-            App("undo-unsure", *logs(), Step(11000, "S"), Step(21500)), App("undo-unsure-es", *logs(), Step(11000, "S"), Step(21500), es=True),
+            App("undo-unsure", *logs(), Step(11500), Step(11600, "S"), Step(22500)), App("undo-unsure-es", *logs(), Step(11500), Step(11600, "S"), Step(22500), es=True),
             App("setup-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", **nothing)), far=True),
             App("setup-waits-es", *logs(), Step(1000, "B"), Step(1100, then=App("", es=True, **nothing)), far=True, es=True),
             App("update-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", version=0)), far=True)]

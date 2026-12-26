@@ -234,9 +234,16 @@ void screen_range(void) {
   if (y < least) y = least;
   txt(FT, period(), BIG ? 10 : 7, BIG ? 17 : 12, AT_LEFT, INK);
   const char *s = with_n("%d%%", above);
+  int w;
+#if PBL_DISPLAY_WIDTH >= 200
+  w = numw(N_A28, s);
+  num(N_A28, s, x, y - N_A28.cap / 2, INK, AT_LEFT);
+#else // our numbers have no size so small
+  w = txtw(G24B, s);
   txt(G24B, s, x, y, AT_LEFT, INK);
-  goal(x + txtw(G24B, s) + 14, y, MET(1));
-  txt(FR, T(ABOVE_RANGE), x, y + (BIG ? 20 : 16), AT_LEFT, INK);
+#endif
+  goal(x + w + 14, y, MET(1));
+  txt(FR, T(ABOVE_RANGE), x, y + (BIG ? 23 : 16), AT_LEFT, INK);
   NumFont f = NUM_BIG;
   int middle = top + ha + (h - ha) * 42 / 100, after = y + (BIG ? 34 : 26) + f.cap / 2; // never into what stands above it
   if (middle < after) middle = after;
