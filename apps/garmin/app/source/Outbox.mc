@@ -395,8 +395,8 @@ module Outbox {
             tell("stored", it, now);
         } else if ("u".equals(it.get("w")) && ("gone".equals(r) || "unknown".equals(r))) {
             tell("done", it, now); // deleted already, or never there: as done
-        } else if ("known".equals(r) || "done".equals(r) || "when".equals(r) || "off".equals(r) || "e".equals(it.get("w"))) {
-            tell(r as String, it, now);
+        } else {
+            tell(r instanceof String ? r : "bad", it, now);
         }
         return true;
     }

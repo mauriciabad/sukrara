@@ -285,8 +285,8 @@ function outboxIds(logger as Logger) as Boolean {
 function outboxUndo(logger as Logger) as Boolean {
     var now = WriteCases.NOW;
     var u = WriteCases.undos();
-    // done / gone / unknown (it never arrived): Undone; off: Not undone; foreign: dropped silently
-    var said = {"done" => "done", "gone" => "done", "off" => "off", "unknown" => "done", "foreign" => null};
+    // done / gone / unknown (it never arrived): Undone; off / foreign: Not undone, and never sent once more
+    var said = {"done" => "done", "gone" => "done", "off" => "off", "unknown" => "done", "foreign" => "foreign"};
     var rs = said.keys();
     for (var i = 0; i < rs.size(); i++) {
         var c = OutboxCases.answered(u, rs[i] as String);
@@ -296,7 +296,16 @@ function outboxUndo(logger as Logger) as Boolean {
         Test.assertMessage(Outbox.answer(it.get("id"), 200, c.get("answer"), now), rs[i] + ": goes on");
         Test.assertEqualMessage(Outbox.items().size(), 0, rs[i] + ": leaves the outbox");
         var r = Outbox.said(it.get("id") as String);
-        Test.assertMessage(said.get(rs[i]) == null ? r == null : (said.get(rs[i]) as String).equals(r), rs[i] + ": told " + r);
+        Test.assertMessage((said.get(rs[i]) as String).equals(r), rs[i] + ": told " + r);
+        var v = new LogView("rapid", 0);
+        v.id = it.get("id") as String;
+        v.item = it;
+        v.state = "undoing";
+        v.undone();
+        v.stopTimer();
+        Test.assertEqualMessage(v.state, "said", rs[i] + ": the screen's word");
+        Test.assertEqualMessage(v.saidText, "done".equals(r) ? "Undone" : "Not undone", rs[i] + ": which");
+        Test.assertEqualMessage(Outbox.items().size(), 0, rs[i] + ": not sent again");
     }
     // sig: kept until a key
     var c = OutboxCases.answered(u, "sig");
@@ -359,6 +368,7 @@ function muteSaysWhatBecameOfIt(logger as Logger) as Boolean {
         Test.assertMessage(AppMute.failed(id) == Rez.Strings.SendWait, rs[i] + ": waiting before the answer");
         Outbox.answer(id, 200, c.get("answer"), now);
         Test.assertMessage(AppMute.failed(id) == said.get(rs[i]), rs[i] + ": said after it");
+        Test.assertEqualMessage(Outbox.said(id), rs[i], rs[i] + ": the phone's word is kept");
     }
     Outbox.reset();
     return true;

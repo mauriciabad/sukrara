@@ -643,13 +643,13 @@ class LogView extends WatchUi.View {
             return;
         }
         var r = Outbox.said(id as String);
-        if (item != null && !"done".equals(r) && !"off".equals(r) && !"foreign".equals(r)) {
-            // no answer to it, and gone: the background wrote the outbox as it was just before. It goes again
+        if (item != null && (r == null || "stored".equals(r) || "known".equals(r))) {
+            // no answer to it (that is the entry's own), and gone: the background wrote the outbox as it was just before. It goes again
             Outbox.add(item as Dictionary);
             undoing();
             return;
         }
-        say("off".equals(r) || "foreign".equals(r) ? Rez.Strings.NotUndone : Rez.Strings.Undone);
+        say("done".equals(r) ? Rez.Strings.Undone : Rez.Strings.NotUndone);
     }
 
     // a short word for 3 s, then the flow ends
