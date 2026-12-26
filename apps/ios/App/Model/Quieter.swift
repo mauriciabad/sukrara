@@ -58,9 +58,9 @@ nonisolated struct Quieter: Equatable, Sendable {
         }
     }
 
-    private static let day = 1440
+    static let day = 1440
 
-    private static func when(_ span: (from: Int, to: Int), _ night: NightSettings) -> When {
+    static func when(_ span: (from: Int, to: Int), _ night: NightSettings) -> When {
         if span.from == span.to { return .always }
         if night.applies {
             if span == (night.from, night.to) { return .night }
@@ -70,7 +70,7 @@ nonisolated struct Quieter: Equatable, Sendable {
     }
 
     /// The stretches of a day where `isIn`, one over midnight in one piece; the whole day ends where it begins.
-    private static func spans(_ isIn: [Bool]) -> [(from: Int, to: Int)] {
+    static func spans(_ isIn: [Bool]) -> [(from: Int, to: Int)] {
         if isIn.allSatisfy(\.self) { return [(0, 0)] }
         return isIn.indices.filter { isIn[$0] && !isIn[($0 + day - 1) % day] }.map { from in
             var to = from

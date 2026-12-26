@@ -324,9 +324,19 @@ class NearbyServerCore(
         if (roster?.isExpired(now) == true) roster = null
         if (live?.isExpired(now) == true) live = null
         enqueue(p, BleMessages.info(sid, nonce, host.pairing(), now), urgent = true)
-        val ordered = listOfNotNull(roster) + others.values + treatments.values + listOfNotNull(live) + wraps
-        ordered.forEach { enqueue(p, BleMessages.event(it)) }
+        kept().forEach { enqueue(p, BleMessages.event(it)) }
         return pump(peer, p)
+    }
+
+    /**
+     * The backlog in the order it is sent (PROTOCOL-v2 "Bluetooth link"). What an alert depends on goes before the glucose: a follower
+     * with its own rules knows of the carbs when it hears of the low. Of the glucose the newest goes first, the live event and then the
+     * hours, as the live one may have no reading: one of hours ago would ring *No data* there.
+     */
+    internal fun kept(): List<SignedEvent> {
+        val glucose = host.sid()?.let(Wire::glucoseC)
+        val (hours, rest) = others.values.partition { glucose != null && it.tag("c") == glucose }
+        return listOfNotNull(roster) + rest + treatments.values + listOfNotNull(live) + hours.sortedByDescending { it.createdAt } + wraps
     }
 
     /** The backlog slot an event takes (B§6): roster, treatments, live and wraps apart, the rest by `d` / kind. */

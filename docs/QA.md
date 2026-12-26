@@ -2635,6 +2635,13 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.
+- [ ] LibreView's own file, saved from Safari and opened with Sukrara from Files, Mail and AirDrop, with Sukrara closed and with a treatment
+      half typed: what is new, *Add*, the graph days back, *Undo*. The same file again: nothing new. A low on its way meanwhile rings on time.
+- [ ] A file opened while a low rings: the alert stays in sight, *A file is waiting* under it; *Show* and *Don't Import*.
+- [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
+- [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
+      alerts by them; what was imported before never shows on their phone.
+- [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
       and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one
       and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the

@@ -109,6 +109,22 @@ Sleep Focus, Low Power, after a restart; every state has a way out. Until then t
 | **B3** | Cloud sources (they say that alerts can come late), pump data, uploads, Apple Health, import, export | sources module |
 | **B4** | Insulin pens | pens module |
 
+**Import, export, report and settings file, from the person's life** (B3, `docs/FEATURES.md` "Import, export and report (iPhone)"):
+
+1. A new phone: the history and the settings come along without typing.
+2. Years of LibreView come in once, never twice.
+3. The wrong file goes again whole, a year later too.
+4. Nothing imported rings, or keeps quiet what should.
+5. A doctor gets one page, on paper or by mail.
+6. A clinic or Tidepool gets the CSV it knows.
+7. A parent sends it by AirDrop from the sofa.
+8. No name is in any file.
+9. The alert levels of a file are seen before they count, and the old ones come back.
+10. A long file never holds the glucose or an alert back.
+
+Out for now: LibreView's own page inside the app, Tidepool, CareLink and Tandem (accounts and pumps the iPhone doesn't have yet), several files at
+once, *Reset all settings*, AGP (#202).
+
 **Before B1 reaches anyone else's phone**: the owner's decision on Abbott's certificate and key (docs/60, decision 1), whether it ships in the app or is fetched, and legal advice.
 **Done when**: seven nights beside Android; what a swipe, a restart, Airplane Mode and Bluetooth off do is known, shown and told.
 

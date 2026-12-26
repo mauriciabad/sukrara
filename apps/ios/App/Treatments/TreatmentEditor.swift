@@ -108,6 +108,7 @@ struct TreatmentEditor: View {
         .sensoryFeedback(.success, trigger: saved)
         .sensoryFeedback(.selection, trigger: moment)
         .problemAlert($problem)
+        .takesFiles()
         .onAppear { focus = first }
         .onChange(of: fields) { wantsMore = false }
     }

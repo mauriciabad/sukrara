@@ -152,6 +152,7 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
+            WaitingFile()
             SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }

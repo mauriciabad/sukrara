@@ -282,6 +282,16 @@
         "android": ["apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/history/HistoryFill.kt"],
         "mac": ["apps/macos/Sources/SukraraCore/Model/HistoryFill.swift"]
       }
+    },
+    {
+      "name": "history-files",
+      "level": "fail",
+      "why": "What of LibreView's file or a Sukrara export is imported is the same on Android and the iPhone (contracts/history/glucose-files.json: Android GlucoseFilesTest, SukraraCore GlucoseFilesTests)",
+      "sides": {
+        "cases": ["contracts/history/glucose-files.json"],
+        "android": ["apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/HistoryCsv.kt", "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/FileDates.kt", "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/FileClock.kt", "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/storage/HistoryImport.kt"],
+        "mac": ["apps/macos/Sources/SukraraCore/Import/*"]
+      }
     }
   ],
   "features": {

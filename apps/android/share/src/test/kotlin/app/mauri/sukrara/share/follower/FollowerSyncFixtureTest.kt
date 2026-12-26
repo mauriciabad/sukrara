@@ -53,8 +53,8 @@ class FollowerSyncFixtureTest {
             .listFiles { f -> f.extension == "json" }!!
             .map { it.nameWithoutExtension }
             // the wearer's side (IdentityConflictTest); the follower's leave and the wearer's side of it (LeaveFixtureTest,
-            // FollowerEngineTest, LeaveWearerTest)
-            .filter { it != "owner-conflict" && it != "leave" }
+            // FollowerEngineTest, LeaveWearerTest); the order of the first hours (FirstHoursTest)
+            .filter { it != "owner-conflict" && it != "leave" && it != "first-hours" }
             .sorted()
 
     @Test fun everyFollowerSequenceLeavesTheExpectedState() {

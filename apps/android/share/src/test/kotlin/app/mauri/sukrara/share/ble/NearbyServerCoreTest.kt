@@ -95,34 +95,46 @@ class NearbyServerCoreTest {
         fun events() = received.filter { it.type == "EVENT" }.map { SignedEvent.parse(it.body.toString())!! }
     }
 
-    private fun event(kind: Int, tags: List<List<String>> = emptyList(), expires: Long = nowS + Wire.HOUR, n: Int = 0) =
+    private fun event(
+        kind: Int,
+        tags: List<List<String>> = emptyList(),
+        expires: Long = nowS + Wire.HOUR,
+        n: Int = 0,
+        at: Long = nowS,
+    ) =
         SignedEvent(
             id = "%064x".format(kind * 1000 + n + tags.hashCode().toLong().and(0xffff)),
             pubkey = identity.hex,
-            createdAt = nowS,
+            createdAt = at,
             kind = kind,
             tags = tags + listOf(listOf("expiration", expires.toString())),
             content = "c".repeat(200),
             sig = "0".repeat(128),
         )
 
-    private fun data(d: String, c: String? = null, expires: Long = nowS + Wire.DAY) =
-        event(Wire.KIND_DATA, listOfNotNull(listOf("d", d), c?.let { listOf("c", it) }), expires)
+    private fun data(d: String, c: String? = null, expires: Long = nowS + Wire.DAY, at: Long = nowS) =
+        event(Wire.KIND_DATA, listOfNotNull(listOf("d", d), c?.let { listOf("c", it) }), expires, at = at)
+
+    /** The hour [ago] hours ago, as the wearer's phone stamps it. */
+    private fun hour(ago: Long, expires: Long = nowS + Wire.DAY) =
+        data(Wire.chunkD(sid, Wire.hourOf(nowS) - ago * Wire.HOUR), Wire.glucoseC(sid), expires, nowS - ago)
 
     @Test fun helloGetsInfoThenTheBacklogInOrderWithoutExpiredEvents() {
-        val chunk = data(Wire.chunkD(sid, 0))
+        val (now, before, first) = listOf(hour(0), hour(1), hour(2))
         val roster = data(Wire.rosterD(sid))
+        val settings = data(Wire.settingsD(sid))
+        val alert = event(Wire.KIND_ALERT)
         val treatment = data(Wire.treatmentD(sid, "t1"), c = Wire.treatmentsC(sid))
         val live = event(Wire.KIND_LIVE)
         val wrap = event(Wire.KIND_WRAP)
-        val stale = data(Wire.chunkD(sid, 3600), expires = nowS - 1)
-        listOf(chunk, live, treatment, wrap, roster, stale).forEach { core.publish(it) }
+        // as after a start: the day's hours at once, the newest first, then the one of now as it goes on
+        listOf(before, first, now, live, settings, alert, treatment, wrap, roster, hour(3, expires = nowS - 1)).forEach { core.publish(it) }
 
         val mac = Device("mac")
         mac.connect()
         assertEquals("INFO", mac.received.first().type)
         assertTrue(mac.link.verified)
-        assertEquals(listOf(roster, chunk, treatment, live, wrap), mac.events())
+        assertEquals(listOf(roster, settings, alert, treatment, live, now, before, first, wrap), mac.events())
     }
 
     /** Somebody was removed before their phone came near: what waited for them stays here, the rest is there. */

@@ -1,13 +1,14 @@
 # contracts/history — bringing history back
 
 What a file (or a service) brought back by *Import history* becomes on the phone, and the automatic fill that brings
-missing days back by itself. The readers are **Android only**: the Mac has no Import history (the wearer's Mac follows
-her phone, docs/52 D11); when it gets one, it reads these same cases. That is why these files are not under `sources/`
+missing days back by itself. The readers are **Android only**, but for `glucose-files.json`, which the iPhone reads too: the Mac has no
+Import history (the wearer's Mac follows her phone, docs/52 D11); when it gets one, it reads these same cases. That is why these files are not under `sources/`
 or `export/`, whose parity groups need both apps. `fill.json` is read by **both** apps (its own parity group,
 `history-fill`): the Nightscout and Juggluco sources of both apps fill by the same rules.
 
 | File | What | Read by |
 |---|---|---|
+| `glucose-files.json` (+ `glucose_files.py`, `python3 -I glucose_files.py > glucose-files.json`) | LibreView's *Download glucose data* and a Sukrara export → readings, entries with their ids, rows left out, or why a file is refused; which readings fill a gap beside the stored ones; which entries are new (its own parity group, `history-files`) | `GlucoseFilesTest` (Android `:integrations`), `GlucoseFilesTests` (Mac `CoreTests`, of `SukraraCore`, which the iPhone app is built from) |
 | `carelink-csv.json` (+ `generate.py`, `python3 -I generate.py`) | CareLink's *Data export (CSV)* → readings, the manual boluses and the wizard's carbs, the pump's own history for the hub (`pump`: automatic doses, stops, parts, alarms, bolus details), and what is counted instead (daily totals, other pump rows, sensor rows without a reading); each pump's clock anchored by the readings already stored, else the live CareLink channel's pump clock (`live`), else the phone's zone; New Device Time changes walked; the allow-list of manual bolus sources; files never read as CareLink's (docs/52) | `CareLinkCsvTest`, `CareLinkImportTest` (Android `:integrations`) |
 | `fill.json` (hand-written: rules and small cases) | the automatic fill (#299, docs/52 "Automatic"): which days of the kept history miss readings (older than the live 24 hours, under 80 % of their 5-minute stretches, not settled), when a fill may start by itself (a stop sticks, the back-off, 30 min between starts), which days an ask settles, what a source that keeps more than the 90 days reads next (`plan`: its whole history once, going on where it got to, then missing days; the person's ask), and what the person sees (`FillStatus`, when home's tip may show) | `HistoryFillTest` (Android `:integrations`), `HistoryFillTests` (Mac `CoreTests`) |
 | `tidepool-pump.json` (hand-written, made-up datums in the shape of Tidepool's documented examples) | the Tidepool download's pump records → the imported pump history: `basal` → intervals, `automated` boluses → automatic doses, her boluses' pump details, `deviceEvent` (reservoir and set changes, alarms, a pause by hand, overrides) → parts, alarms, modes, `dosingDecision` → active insulin; unknown types left out (docs/54 I7) | `TidepoolPumpTest` (Android `:integrations`) |

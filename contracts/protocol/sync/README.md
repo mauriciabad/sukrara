@@ -12,6 +12,7 @@ test keys (the OGS draft-1 vector keys plus `D2` = sha256("sukrara/sync/D2")); a
 |---|---|
 | `join-readings.json` | key delivery → roster with the wearer's profile → hour chunk → live (reading + sensor), a 1-minute jump from 80 to 300 accepted unchanged (followers make no plausibility check) → reading-less sensor update → outsider rejected → a roster without a profile (the wearer's is kept) |
 | `sensor-life.json` | the wearer's sensor without readings: ended early, removed (`{"v":3}`), a new one warming up (reading-less live events), its first reading, a late backlog copy of an old reading that can't bring the old sensor back, a live event from a clock more than 5 min ahead rejected whole (its `ss` / `se` / `sw` don't change the sensor) |
+| `first-hours.json` | somebody is let in: the order and the `created_at` of the hours the wearer's phone sends again (`sent`), and what a follower without a source before rings by the hour that comes first (`runs`): newest first nothing, the oldest first (as relays handed out a day of one `created_at`, 25 Dec 2026) *No data* until the newest comes, a phone silent for hours *No data*. Android `FirstHoursTest` (both sides), Mac `FirstHoursTests` |
 | `treatments-writer.json` | writer scope: wearer entry, writer's own entry and edit, writer hijack rejected, wearer tombstone, older `(u,o)` ignored |
 | `settings-mirror.json` | mirrored settings: newest `u` wins, only from a roster device; the payload holds every mirrored setting (graph + alerts) |
 | `rotation.json` | phone change / revoke: epoch 2 with a new device, old device and old epoch rejected, late epoch-1 roster ignored. Also the identity-restore case (same wire sequence: new device key, new epoch delivered to every follower, roster with only the new device); Mac `ProtocolCompatTests` replays it through the runtime |
@@ -57,6 +58,10 @@ ids and rekey throttles forgotten), `expected`:
 (`[{event, expect}]`, `expect` = `fine` | `conflict:<RosterFromOtherDevice|RosterUnknownEpoch|BackupFromElsewhere>`),
 `retries` (`[{found, unknownEpoch, rotateTo}]`: the events the relays return to the retry's fetch, whether a roster under
 an unknown epoch was seen, and the epoch the retry rotates to, `null` = republish roster + backup only).
+
+`first-hours.json`: `keys`, `sid`, `follower`, `identity`, `now`, `events` as above; `sent` (`[[hours ago, created_at −
+now], …]` in sending order, for a phone that sent them in this second already), `runs` (`[{name, order, rings}]`: the
+events in the order they come, one by one, and the alert kinds that ring with this device's own rules at their defaults).
 
 `replace-identity.json` `replace`: `followers` (`[{f, removed?}]`, key names: the wearer's followers before the
 replace, a removed one gets nothing), `timeoutS` (how long the wearer waits for the relays), `runs`
