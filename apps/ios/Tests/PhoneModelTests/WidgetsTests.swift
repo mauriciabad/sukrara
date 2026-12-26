@@ -58,7 +58,8 @@ struct WidgetsTests {
         let shot = snapshot(age: 0)
         let read = Date(timeIntervalSince1970: shot.data.latest!.t)
         func line(_ seconds: TimeInterval) -> GlanceLine { shot.line(at: read.addingTimeInterval(seconds)) }
-        for age in stride(from: 0.0, to: 330, by: 15) {
+        // at its limit it is still one of now, a second later no more (contracts/graph/freshness)
+        for age in stride(from: 0.0, through: 330, by: 15) {
             guard case .now(_, let arrow, let at) = line(age) else {
                 Issue.record("\(age) s")
                 continue
@@ -66,14 +67,14 @@ struct WidgetsTests {
             #expect(at == read)
             #expect(arrow != nil)
         }
-        for age in stride(from: 330.0, to: 1200, by: 30) {
+        for age in stride(from: 331.0, through: 1200, by: 11) {
             guard case .was(_, let at) = line(age) else {
                 Issue.record("\(age) s")
                 continue
             }
             #expect(at == read)
         }
-        for age in [1200, 3600, 10 * 3600] as [TimeInterval] { #expect(line(age) == .noReading(since: read)) }
+        for age in [1201, 3600, 10 * 3600] as [TimeInterval] { #expect(line(age) == .noReading(since: read)) }
     }
 
     @Test func aLineWithoutAValueSaysWhy() {
