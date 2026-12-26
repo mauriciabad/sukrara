@@ -2675,6 +2675,11 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] An iPhone put back from its backup of before somebody was removed and somebody else allowed (#410): only the second gets the glucose.
 - [ ] With VoiceOver, a very low, the iPhone opened by the icon: touch nothing for 6 min → the follower's phone says *no response*. The same, moving
       through home with some swipes → it doesn't (#411).
+- [ ] LibreView (test versions; only with the owner's word, their own account): Settings › Share with Apps › LibreView on, the account, *Take
+      Over*, *Send Earlier Glucose* right there; an hour locked: *Last sent* moves on, no reading and no alert is late. Airplane Mode for 20
+      minutes: it says so and goes on by itself. *Sign Out*: off. The day after, LibreView's *Download glucose data*: each 5 minutes once.
+      Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
+      ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 
 ## Q29 Website

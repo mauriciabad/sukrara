@@ -2,14 +2,29 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Android's own files: :core:model, :core:protocol, share's owner side and an insulin pen's reading. Nothing is copied. What stays
-// out is what only Android has: OkHttp's sockets, its Bluetooth server and notifications, the readers of other apps' screens, its sleep.
+// Android's own files: :core:model, :core:protocol, share's owner side, an insulin pen's reading and the uploads. Nothing is copied.
+// What stays out is what only Android has: OkHttp's sockets, its Bluetooth server and notifications, the readers of other apps' screens, its sleep.
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 val android = "../../../android"
+
+/** Of these modules only these files: the uploads and what they stand on (the rest is Android's screens, database and System UI). */
+val picked =
+    mapOf(
+        "core/data" to listOf("libreview/LibreViewLogin", "secure/SecretName").map { "app/mauri/sukrara/core/data/$it" },
+        "core/designsystem" to listOf("app/mauri/sukrara/designsystem/errors/UserErrors"),
+        "core/graph" to listOf("app/mauri/sukrara/graph/TrendAngle"),
+        "integrations" to
+            listOf(
+                "net/Http", "upload/Uploads", "CurrentSensor", "librelinkup/LluUploader", "libreview/LibreViewClient", "libreview/LibreViewIdentity",
+                "libreview/LibreViewPayload", "libreview/LibreViewQueue", "libreview/LibreViewUploader", "libreview/LibreViewWatchdog",
+                "nightscout/NsClient", "nightscout/NsConfig", "nightscout/NsDocs", "nightscout/NightscoutQueue", "nightscout/NightscoutUploader",
+                "nightscout/site/NightscoutSite", "tidepool/TidepoolClient", "tidepool/TidepoolData", "tidepool/TidepoolQueue", "tidepool/TidepoolUploader",
+            ).map { "app/mauri/sukrara/integrations/$it" },
+    ).map { (module, files) -> file("$android/$module/src/main/kotlin") to files.map { "$it.kt" } }.toMap()
 
 kotlin {
     iosArm64()
@@ -23,6 +38,12 @@ kotlin {
                 "$android/share/src/main/kotlin",
                 "$android/pen/src/main/kotlin",
             )
+            kotlin.srcDirs(picked.keys)
+            // a value of its own: what Gradle keeps between builds may not hold the script
+            val only = picked
+            kotlin.exclude { f ->
+                !f.isDirectory && only.any { (dir, files) -> f.file.startsWith(dir) && files.none { it == f.relativePath.pathString } }
+            }
             kotlin.exclude(
                 // the iPhone reads a sentence with the Mac's Swift
                 "**/core/model/assistants/**",

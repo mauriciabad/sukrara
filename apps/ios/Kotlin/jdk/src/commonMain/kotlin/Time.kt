@@ -41,7 +41,7 @@ class Instant private constructor(val epochSecond: Long, val nano: Int) : Compar
 
     fun isAfter(other: Instant): Boolean = this > other
 
-    fun atZone(zone: ZoneId): ZonedDateTime = ZonedDateTime(LocalDateTime.ofInstant(this, zone), zone, epochSecond)
+    fun atZone(zone: ZoneId): ZonedDateTime = ZonedDateTime(LocalDateTime.ofInstant(this, zone), zone, epochSecond, nano)
 
     override fun compareTo(other: Instant): Int = compareValuesBy(this, other, { it.epochSecond }, { it.nano })
 
@@ -113,6 +113,14 @@ class ZoneId private constructor(private val zone: NSTimeZone) {
 
     /** Seconds east of Greenwich at that moment. */
     internal fun offset(at: Long): Long = zone.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(at.toDouble()))
+
+    val rules: Rules get() = Rules()
+
+    inner class Rules {
+        fun getOffset(at: Instant) = Offset(offset(at.epochSecond).toInt())
+    }
+
+    class Offset internal constructor(val totalSeconds: Int)
 
     override fun equals(other: Any?): Boolean = other is ZoneId && other.id == id
 
@@ -238,6 +246,8 @@ class LocalDateTime internal constructor(private val date: LocalDate, private va
 
     override fun toString(): String = "${date}T$time"
 
+    fun format(form: java.time.format.DateTimeFormatter): String = form.format(this)
+
     companion object {
         fun ofInstant(at: Instant, zone: ZoneId): LocalDateTime {
             val local = at.epochSecond + zone.offset(at.epochSecond)
@@ -246,7 +256,7 @@ class LocalDateTime internal constructor(private val date: LocalDate, private va
     }
 }
 
-class ZonedDateTime internal constructor(private val local: LocalDateTime, val zone: ZoneId, private val at: Long) {
+class ZonedDateTime internal constructor(private val local: LocalDateTime, val zone: ZoneId, private val at: Long, val nano: Int = 0) {
     val hour: Int get() = local.hour
     val minute: Int get() = local.minute
 
@@ -258,5 +268,26 @@ class ZonedDateTime internal constructor(private val local: LocalDateTime, val z
 
     fun toEpochSecond(): Long = at
 
+    /** Seconds east of Greenwich. */
+    val offsetSeconds: Int get() = zone.offset(at).toInt()
+
     companion object
+}
+
+/** A moment written with its offset, in ISO 8601: `2026-01-02T03:04:05.678+01:00`. */
+class OffsetDateTime private constructor(private val at: Instant) {
+    fun toInstant(): Instant = at
+
+    companion object {
+        private val FORM = Regex("""(\d{4}-\d\d-\d\d)[Tt](\d\d):(\d\d)(?::(\d\d)(?:[.](\d{0,9}))?)?(?:[Zz]|([+-])(\d\d):?(\d\d)?)""")
+
+        fun parse(iso: CharSequence): OffsetDateTime {
+            val m = requireNotNull(FORM.matchEntire(iso)) { "not a time: $iso" }
+            val (day, hour, minute, second, part, sign, hours, minutes) = m.destructured
+            require(hour.toInt() < 24 && minute.toInt() < 60 && second.ifEmpty { "0" }.toInt() < 60) { "not a time: $iso" }
+            val offset = (hours.ifEmpty { "0" }.toInt() * 3600 + minutes.ifEmpty { "0" }.toInt() * 60) * if (sign == "-") -1 else 1
+            val local = LocalDate.parse(day).toEpochDay() * DAY + hour.toInt() * 3600 + minute.toInt() * 60 + second.ifEmpty { "0" }.toInt()
+            return OffsetDateTime(Instant.ofEpochMilli((local - offset) * 1000 + part.padEnd(3, '0').take(3).toInt()))
+        }
+    }
 }

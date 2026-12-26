@@ -27,6 +27,8 @@ nonisolated enum Fact: Sendable {
     case look(LookFacts)
     case sensorEnd(SensorEndSettings)
     case sharing(SharingFacts)
+    /// Never told by a build that can't send.
+    case libreView(LibreViewFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
 }
@@ -112,6 +114,8 @@ protocol Logic: AnyObject {
     func set(me: Me) async -> Answer
     /// Asking somebody beside this iPhone.
     var nearby: any NearbyFollowing { get }
+    /// Your sensor's glucose, for your doctor.
+    var libreView: any LibreViewUpload { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
     /// What the packages add, one each.
@@ -119,6 +123,7 @@ protocol Logic: AnyObject {
 }
 
 extension Logic {
+    var libreView: any LibreViewUpload { NoLibreView() }
     var fileDesk: FileDesk? { nil }
     func set(me: Me) async -> Answer { await sharing.set(me: me) }
     var nearby: any NearbyFollowing { NobodyNearby.shared }

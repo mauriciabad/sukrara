@@ -660,7 +660,8 @@ nonisolated enum Words {
                 ? String(localized: "This Request Is Gone") : String(localized: "Not Allowed Yet")
         case .dontAllow: String(localized: "Not Answered Yet")
         case .stopSharing: String(localized: "Still Shared")
-        case .sharing: String(localized: "Not Changed")
+        case .sharing, .uploading: String(localized: "Not Changed")
+        case .takeOver: String(localized: "Not Taken Over")
         case .other(let title): String(localized: title)
         }
     }
@@ -706,8 +707,11 @@ nonisolated enum Words {
         case (.signIn, .terms):
             String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")
         case (.signIn, .tooManyTries): String(localized: "Too many tries. Wait some minutes and try again.")
-        case (.signIn, .maintenance): String(localized: "LibreView is down for maintenance. Try again later.")
-        case (.signIn, .noAnswer): String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.signIn, .maintenance), (.takeOver, .maintenance):
+            String(localized: "LibreView is down for maintenance. Try again later.")
+        case (.signIn, .noAnswer), (.takeOver, .noAnswer):
+            String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.takeOver, .refused): String(localized: "LibreView no longer takes the password. Sign in again.")
         case (.signIn, .refused): String(localized: "The email or the password isn't right.")
         case (.follow, .following):
             String(localized: "You already follow someone, or asked to. Stop that first.")

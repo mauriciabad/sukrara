@@ -31,13 +31,16 @@ struct SettingsSchemaTests {
         try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    /// `sending` is written by Android's uploader: `LibreViewWholeWayTests` has its keys.
     @Test func everyStoreIsKnown() throws {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
         #expect(
             stores.isSuperset(of: [
-                "alerts", "look", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens",
+                "alerts", "look", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens", "sending",
+                "sendingNightscout",
+                "sendingTidepool",
             ]))
     }
 

@@ -81,6 +81,9 @@ final class LiveLogic: Logic {
     private var share: LiveShare?
     /// The rules as the followers hear them, while the glucose that is open is one's own.
     private var followersAlerts: FollowersAlerts?
+    /// Who sends the sensor's glucose to LibreView; nil = this version can't.
+    private var upload: LiveLibreView?
+    private(set) var worn: WornSensor?
     /// Answered here before `followersAlerts` was there.
     private var isAnswered = false
     private let makesWake: () -> any WakeScheduling
@@ -110,6 +113,7 @@ final class LiveLogic: Logic {
         secrets: (any SecretStoring)? = nil, isMadeUp: Bool = false,
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)? = nil,
         cloud: any IdentityKeeping = NoCloud(),
+        uploads: LiveLibreView.Engine? = nil,
         hold: @escaping (String) -> @Sendable () -> Void = { _ in {} },
         followersWake: @escaping () -> any WakeScheduling = { TaskWake() }
     ) {
@@ -148,6 +152,11 @@ final class LiveLogic: Logic {
                 },
                 telling: { [weak self] in self?.tell(.sharing($0)) })
         }
+        if let uploads {
+            upload = LiveLibreView(
+                engine: uploads, hold: hold, resend: { [weak self] in self?.desk.resend(from: $0) },
+                telling: { [weak self] in self?.tell(.libreView($0)) })
+        }
         alerts.beside = { [weak self] in self?.tellFollowersRules($0) }
     }
 
@@ -168,6 +177,7 @@ final class LiveLogic: Logic {
         line.start { [weak self] in self?.tellOutsideIfDue() }
         line.add { [weak self] in await self?.resume() }
         if let share { tell(.sharing(share.facts)) }
+        if let upload { tell(.libreView(upload.facts)) }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
         alerts.setWhy { [weak self] in self?.alertWhy }
         // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
@@ -203,6 +213,7 @@ final class LiveLogic: Logic {
             // the rules began with one's own, and somebody's may be waited for
             applySettings()
         }
+        tellUpload()
         tellHistory()
         lookAtImports()
         tell(.pump(pump))
@@ -231,6 +242,16 @@ final class LiveLogic: Logic {
             planNow()
         case .stored(let done):
             if history != nil, !isBehind { done() }
+            return
+        case .worn(let now):
+            worn = now
+            return tellUpload()
+        case .said(let words, let done):
+            // last of all: the readings made of it were judged and kept before it came here
+            guard let upload else { return done() }
+            return upload.said(words, done: done)
+        case .resent(let from):
+            upload?.resent(from: from)
             return
         case .answered(let at):
             answered = at
@@ -307,6 +328,9 @@ final class LiveLogic: Logic {
         // somebody else's from now on: nothing more goes out, before anything else is done. That it is one's own again only its
         // history says (`read`)
         if !Self.isOwn(now) { endSharing() }
+        // it may be forgotten while something else is read; it says itself anew once it is read again
+        if now.kind != .sensor { worn = nil }
+        tellUpload()
         try? await kept.save(state)
         // another source: its history comes next, and until then the rules are about the one before
         if before.kind == now.kind || history == nil {
@@ -328,6 +352,7 @@ final class LiveLogic: Logic {
     /// Whose glucose comes from here on. Another person's: everything of the one before is put aside, the alerts and
     /// mutes about them end, and nothing of theirs is in what follows.
     private func read(_ id: String?) async {
+        defer { tellUpload() }
         let own = id != nil && Self.isOwn(state.source)
         guard id != history?.id else {
             guard let history else { return }
@@ -863,6 +888,20 @@ final class LiveLogic: Logic {
 
     private func shareSettings() { share?.settings(own, ownLook.config) }
 
+    var libreView: any LibreViewUpload { upload ?? noLibreView }
+    private let noLibreView = NoLibreView()
+
+    /// The sensor's words go to LibreView only while this iPhone reads it and its history is this iPhone's own person's. Another
+    /// person's from now on: nothing that waited goes any more, not even to an account that may be theirs (#402).
+    private func tellUpload() {
+        guard let upload else { return }
+        if let worn, history != nil, state.isOwn == true, Self.isOwn(state.source), state.source.kind == .sensor {
+            upload.reads(worn)
+        } else {
+            upload.readsNone(another: state.source.person == .theirs)
+        }
+    }
+
     private func keep(sharing change: @escaping (inout KeptSharing) -> Void) async -> Bool {
         await line.answer(false) { [weak self] in await self?.save(sharing: change) ?? false }
     }
@@ -1014,6 +1053,7 @@ final class LiveLogic: Logic {
         desk.look()
         share?.look()
         timeMoved()
+        upload?.look()
         parts.cameToFront()
     }
 
@@ -1058,6 +1098,7 @@ final class LiveLogic: Logic {
         await desk.refresh(within: seconds(state.source))
         await settled()
         timeMoved()
+        upload?.look()
         await share?.settled()
         await parts.woken()
         return readings.newest?.t != before

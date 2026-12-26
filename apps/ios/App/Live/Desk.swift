@@ -32,6 +32,8 @@ protocol Desk: AnyObject {
     func scanSensor() async -> Result<ScanOutcome, Refusal>
     func signInToLibreView(email: String, password: String) async -> Answer
     func forgetSensor() async -> Answer
+    /// `SensorSource.resend`, if a sensor of this iPhone's own is in use.
+    func resend(from minute: Int)
 
     /// Entries for a log the source keeps (the followed person's, a site's). nil = the log is this iPhone's: the hub's.
     func log(_ entries: [Treatment]) async -> Answer?

@@ -334,7 +334,8 @@ comes after LibreView's downtime.
 
 ### One sensor, two phones
 
-*December 2026.* One sensor can go from phone to phone and back, and to Abbott's app. LibreView keeps one row per device and record number ([docs/04](04-libreview.md)), and every Android install is a device of its own.
+*December 2026.* The iPhone reads a Libre 3 too, so one sensor can go from an Android phone to an iPhone and back, and to Abbott's
+app. LibreView keeps one row per device and record number ([docs/04](04-libreview.md)), and every Android install is a device of its own.
 
 **What Android did.** At each connection it asks the sensor for the last 24 hours and sent all it hadn't sent itself: up to a
 day twice after the sensor had been on another phone or in Abbott's app (seen in a test against a made-up LibreView, never in
@@ -380,6 +381,27 @@ a real account). After a scan, and without one too: two apps of one account both
 | All that a phone read live, always | the phone that uploads fetches the same hours from the sensor's memory when it is back: twice, without a word |
 | Taking back what is already there twice | Sukrara can't see it by itself: the upload API only takes, and LibreLinkUp doesn't say which device a value came from. Only the website's CSV names the device of each row, and it wants the person's sign-in ([docs/04](04-libreview.md)). A delete by record number works for insulin and carbs and was never tried with glucose; sent blindly it would leave a hole wherever the other device hadn't sent the value. Not built |
 | One device id for all phones of a person, made of the account | the owner's to decide: it would make this rule unnecessary between Sukrara phones, but each phone in use would have to take over once |
+
+### In Sukrara: the iPhone uploads too
+
+*December 2026, for test versions first.* The iPhone sends its own Libre 3's glucose by Android's uploader, whose Kotlin files are compiled for
+Apple ([FEATURES › LibreView upload (iPhone)](FEATURES.md#libreview-upload-iphone)). Tried only against `fake.py`, never a real account.
+
+| Added | Where |
+|---|---|
+| Android's queue, record numbers and rule for two phones, with iOS's network, files and Keychain under them | `LibreViewSending.kt`, `integrations/net/Http.kt` (the port), `KotlinLibreView`, `UploadWeb` |
+| **One device id for each account**, not for each install: a deleted app, a new iPhone or an answer that got lost can't put a value there twice | `LvDevice.of(email)` |
+| The sensor's own words apart from Sukrara's readings, and the sensor asked again for what LibreView lacks and nobody here has | `SensorEvents.said`, `Libre3Driver` |
+| LibreView last: after the alerts and the disk, waited for by nobody | `LiveLogic`, `LiveLibreView`; `LibreViewTests` |
+| The page, and *Send Earlier Glucose* right under *Take Over*'s place | `LibreViewUploadView`, `LibreViewPages` |
+
+| Discarded | Why |
+|---|---|
+| The rules written again in Swift | a second queue is where two phones would begin to differ (docs/63) |
+| A background `URLSession` | it uploads files only and starts when iOS likes; each step of sign in → register → send would wait anew |
+| *Take over* by itself after the scan, as Android's hand-over from the Libre app | an iPhone can't see that the Libre app gave the sensor up: the person says it |
+| Insulin, carbs and notes, and sending beside the Libre app | later; the glucose is what a clinic misses first |
+| A question about the earlier glucose that opens by itself after *Take Over* | the answer needs a thought (did the other phone send?), and the row stays until it is given |
 
 ### In Sukrara: LibreView's maintenance (both apps)
 

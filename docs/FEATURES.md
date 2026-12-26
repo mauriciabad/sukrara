@@ -6486,6 +6486,41 @@ while the followers of now are told; it failed → the reason, and again. *A rec
 → its switch; iOS refused it → off and on again. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
 version* → which side has to update.
 
+## LibreView upload (iPhone)
+
+Settings › Share with Apps › LibreView (`apps/ios/App/Settings/LibreViewUploadView`), for whoever reads their own Libre 3 with this
+iPhone. It is Android's own uploader ([LibreView upload](#libreview-upload)), its Kotlin files compiled for the iPhone (`LibreViewSending`,
+`KotlinLibreView`), handed the sensor's words by the hub (`LiveLibreView`). **For test versions first**, and not yet tried on a real
+iPhone or with a real account.
+
+- **What goes up**: the sensor's own 5-minute values and its live one, by their own numbers (over 400 too, none for a *Low*), and the
+  sensor's start. Never Sukrara's minutes, nothing of the warm-up, and no insulin, carbs or notes yet. **Only of a sensor that this iPhone
+  reads for its own person** (#402): with an account, a site, another Sukrara or somebody else's sensor nothing goes, and when the
+  glucose turns into somebody else's what still waited is deleted.
+- **Nothing waits for it.** A reading is judged, rung and stored before LibreView hears of it; no answer from LibreView holds an
+  alert, a reading, the sensor's connection or iPhone's time. Each value of the sensor wakes Sukrara, with the iPhone locked too, and an
+  upload that is due goes then; what doesn't fit goes with a later one. Nothing rings because of LibreView.
+- **From when, and what is offered**: from the moment it is turned on; what another phone may have sent waits for a word, by the rule of
+  [docs/45](45-libreview-two-uploaders.md) "One sensor, two phones", the same on both phones. What LibreView lacks and this iPhone
+  hasn't got either, the sensor is asked for once more. The iPhone is one device for LibreView, whose name comes from the account: a new
+  iPhone or a new install sends no value twice.
+- **The account**: asked once, when it is turned on; in the Keychain only, gone with *Sign Out* and with a deleted app. It is not the sign-in
+  that a sensor's takeover asks for, which isn't kept.
+- **What a build may reach** (`LibreViewPlace`, asked at every request): a release build on an iPhone LibreView itself, https only and no
+  redirect; a debug build, a simulator and made-up glucose only a made-up LibreView on the same computer (`LIBREVIEW_URL`), else none:
+  the row is greyed then.
+- **Said**: the row in Settings and the one in Share with Apps say how it does (*last sent at 10:05*). Home says nothing.
+- **Not here**: treatments, sending beside the Libre app, the hand-over from it without a question, one sign-in for sensor and upload (#177).
+
+**States and exits**: *Off* → the switch: without an account it asks for one first, and ✕ leaves it off; with a wrong password it stays on
+that page. *On* → the switch, *Upload Every* 5, 15 or 60 min, *Sign Out* (asked first, and off then; LibreView keeps what it has).
+*Another device uploads to this account* → *Take Over* (asked first, says who stops) or the switch. *Earlier glucose waits*, on top where
+*Take Over* was → *Send Earlier Glucose* (asked first, says that LibreView would count twice what it has already), or
+leave it: the row stays. *LibreView no longer takes the password*, *Your LibreView account is missing* → *Sign In Again*, *Sign In*, or the
+switch. *The last upload failed*, *no glucose sent since …* (no internet, maintenance, LibreView slow or refusing) → by itself, or the switch. *No
+sensor of your own here* → greyed with the reason and, without any sensor, *Scan Your Sensor*; one that was on can still be turned off, and
+*Sign Out* works.
+
 ## Reading a Libre 3 (iPhone)
 
 FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). A real one was taken over from an
@@ -6611,8 +6646,9 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   metrics in which order have no page: as standard, or as the followed person has them.
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
-- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Advanced, Guides. A Nightscout site's or a followed person's pump shows
+- **Share with Apps**: [LibreView](#libreview-upload-iphone), and greyed what a later version brings: Nightscout, Tidepool.
+- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Backup, Advanced,
+  Guides; Sharing and Share with Apps in a build that can't send. A Nightscout site's or a followed person's pump shows
   on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
@@ -7848,7 +7884,8 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   with it goes up without it. No internet, or LibreView down, is no refusal: then all waits, in order. With Juggluco as the source, its first history after the app starts
   is the current sensor's whole life (`JugglucoSource.historyPath`), so the phone holds it all even when Sukrara came
   mid-sensor.
-- **One sensor, two phones** (`LvOwn`, `LibreViewTwoPhonesTest`; docs/45 "One sensor, two phones"). LibreView keeps one row per
+- **One sensor, two phones** (`LvOwn`, `LibreViewTwoPhonesTest`; docs/45 "One sensor, two phones"; the iPhone's upload has the
+  same rule). LibreView keeps one row per
   device and record number, so a value that two devices send is there twice. By itself a phone sends what the sensor told after
   the last moment somebody else can have sent it, the later of two: this phone's **first** scan of the sensor (noted when it is
   first heard; a later scan of the same phone changes nothing; not known for a sensor scanned before the update, then only the

@@ -152,7 +152,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
                 MacSettings.libreLinkUpSecretAccount, MacSettings.dexcomShareSecretAccount,
                 MacSettings.nightscoutSecretAccount, MacSettings.careLinkSecretAccount,
                 MacSettings.easyViewSecretAccount,
-            ] + LiveShare.accounts {
+            ] + LiveShare.accounts + LiveLibreView.accounts + LiveUploads.accounts {
                 try? places.secrets.delete(account: account)
             }
             await sensor?.forget()
@@ -513,7 +513,13 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         } else if running === next {
             // another person: nothing said before is about them
             if case .history = news { running.waiting = [] }
-            running.waiting.append(news)
+            if case .said(let words, let done) = news {
+                // it may wait for hours: iOS gets its time back now
+                done()
+                running.waiting.append(.said(words, done: {}))
+            } else {
+                running.waiting.append(news)
+            }
         } else {
             return
         }
@@ -602,6 +608,8 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         listKept()
         return .success(())
     }
+
+    func resend(from minute: Int) { if current?.read.kind == .sensor { sensor?.resend(from: minute) } }
 
     /// Once `paired` it stays so: a later scan only answers.
     private func paired(_ pairing: SourceFacts.Pairing) {

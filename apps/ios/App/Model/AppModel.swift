@@ -10,7 +10,7 @@ import SukraraGraph
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
-        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
+        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing, uploading, takeOver
     /// A package's, by the title of what didn't work: "Not Sent".
     case other(LocalizedStringResource)
 }
@@ -73,6 +73,8 @@ final class AppModel {
     private(set) var sensorEnd = SensorEndSettings()
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
+    /// nil = this build can't send to LibreView.
+    private(set) var libreView: LibreViewFacts?
     /// The links of the invites that wait, to show one again.
     var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
@@ -176,6 +178,7 @@ final class AppModel {
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .libreView(let it): libreView = it
         case .sharing(let it):
             sharing = it
             tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))
@@ -440,6 +443,27 @@ final class AppModel {
         problem(.signIn, await logic.signInToLibreView(email: email, password: password))
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
+
+    // MARK: Your sensor's glucose, for your clinic
+
+    /// Signed in, it is on: that is what the person signs in for.
+    func signInToUpload(email: String, password: String) async -> Problem? {
+        if let problem = problem(.signIn, await logic.libreView.signIn(email: email, password: password)) {
+            return problem
+        }
+        return await set(uploading: true)
+    }
+    func set(uploading isOn: Bool) async -> Problem? { problem(.uploading, await logic.libreView.set(on: isOn)) }
+    func takeOverUpload() async -> Problem? { problem(.takeOver, await logic.libreView.takeOver()) }
+    func sendEarlier() async -> Problem? { problem(.uploading, await logic.libreView.sendEarlier()) }
+    func set(uploadMinutes minutes: Double) async -> Problem? {
+        problem(.uploading, await logic.libreView.set(minutes: minutes))
+    }
+    /// Off first: without an account it would stay on and ask for one.
+    func signOutOfUpload() async -> Problem? {
+        if let problem = await set(uploading: false) { return problem }
+        return problem(.signOut, await logic.libreView.signOut())
+    }
 
     // MARK: Your own glucose, for others
 

@@ -14,6 +14,19 @@ on:
       - apps/android/share/src/main/**
       - apps/android/pen/src/**
       - contracts/pens/**
+      # the uploads to LibreView, Nightscout and Tidepool and what they stand on (apps/ios/Kotlin/core/build.gradle.kts, `picked`)
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/libreview/**
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/net/**
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/nightscout/N*.kt
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/nightscout/site/NightscoutSite.kt
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/tidepool/**
+      - apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/TrendAngle.kt
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/upload/**
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/CurrentSensor.kt
+      - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/librelinkup/LluUploader.kt
+      - apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/libreview/**
+      - apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/secure/SecretName.kt
+      - apps/android/core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/errors/**
       - apps/android/gradle/**
 permissions:
   contents: read

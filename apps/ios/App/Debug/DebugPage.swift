@@ -12,6 +12,7 @@
         case night, lowAtNight, veryLowAtNight, afterInsulin, afterCarbs, sound, soundPack
         case sharing, follower, invite, inviteCode, request
         case sharingNearby, besideYou, requestNearby, findNearby, nearbyCode
+        case apps, libreView, libreViewSignIn
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
         case files, imported, importing, importingSettings, importingOther, export, report
@@ -42,6 +43,7 @@
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharingNearby, .besideYou, .requestNearby, .nearbyCode,
                 .sharing, .follower, .invite, .inviteCode, .request,
+                .apps, .libreView, .libreViewSignIn,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
             }
@@ -108,6 +110,9 @@
                 case .requestNearby: beginning { _ in .request(.beside) }
                 case .nearbyCode: HomeView().modifier(ComparesNearbyCode())
                 case .follower: NavigationStack { FollowerView(id: "f1") }
+                case .apps: NavigationStack { AppsView() }
+                case .libreView: NavigationStack { LibreViewUploadView() }
+                case .libreViewSignIn: NavigationStack { LibreViewSignInPage(email: "") {} }
                 case .invite: beginning { _ in .invite }
                 case .inviteCode: beginning { $0.invites.first.map(InviteSheet.Start.again) }
                 case .request: beginning { $0.requests.last.map(InviteSheet.Start.request) }

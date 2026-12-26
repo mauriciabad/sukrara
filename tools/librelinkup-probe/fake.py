@@ -36,7 +36,8 @@ It also serves LibreView's app API under /lv/ (the debug build's LibreView uploa
 device and one session per app identity (the Libre 3 app, LibreLink), the official app holding the one `dtid` names. A
 sign-in that gets a token on the official app's identity stops its upload as the real one did: LibreLinkUp gets no
 new readings (`stopped=1`) until `stopped=0` (the person signed the Libre app out and in). `/_fake` lists the sign-ins
-and the uploads per identity.
+and the uploads per identity, and the 5-minute values it has (`glucose`: by device and record number, how often each was
+sent).
 
 LibreView's website, imitated for Import history's LibreView page (docs/52 "LibreView in Sukrara"): `/web/` is a plain
 synthetic page (not LibreView's) with the person's steps: sign in (any email, any password), a code step, Glucose
@@ -128,7 +129,8 @@ TOKENS: dict[str, int] = {}  # token -> expires (epoch s)
 GATEWAYS = {"FSLibreLink3.Android": "libre3", "FSLibreLink.Android": "librelink"}
 OFFICIAL = {40068: "libre3", 40066: "librelink", 40067: "librelink"}
 LV = {"active": {"libre3": "official-app-device", "librelink": None}, "token": {"libre3": None, "librelink": None},
-      "uploads": {"libre3": 0, "librelink": 0}, "entries": {"libre3": 0, "librelink": 0}, "signins": []}
+      "uploads": {"libre3": 0, "librelink": 0}, "entries": {"libre3": 0, "librelink": 0}, "signins": [],
+      "glucose": {}}
 
 
 def curve(t: int) -> tuple[int, float]:
@@ -287,6 +289,12 @@ class Handler(BaseHTTPRequestHandler):
                 g = sum(len(log.get(k) or []) for k in ("scheduledContinuousGlucoseEntries", "currentGlucoseEntries"))
                 LV["uploads"][ident] += 1
                 LV["entries"][ident] += n
+                for e in log.get("scheduledContinuousGlucoseEntries") or []:
+                    # as LibreView: one row for a device and a record number, the first one stays
+                    row = LV["glucose"].setdefault(f"{LV['active'][ident][:8]} {e['recordNumber']}",
+                                                   {"mgdl": e["valueInMgPerDl"], "at": e["extendedProperties"]["factoryTimestamp"],
+                                                    "sent": 0})
+                    row["sent"] += 1
                 print(f"{time.strftime('%H:%M:%S')} LibreView upload as {ident}: {n} entries, {g} glucose", flush=True)
             return self.send(200, {"status": 0, "result": {}})
         return self.send(404, {})

@@ -12,6 +12,11 @@ struct SensorEvents {
     var live: (Reading) -> Void
     /// Older values, of a gap.
     var filled: ([Reading]) -> Void
+    /// The same in the sensor's own words, once it was told above: the live value with its number, and 5-minute values, all that
+    /// come, also what was told before.
+    var said: (_ live: MinuteValue?, _ fives: [MinuteValue]) -> Void
+    /// All that it keeps from that minute on was sent again (`resend`), and is in `said`.
+    var resent: (Int) -> Void
     var progress: (SensorProgress) -> Void
     var started: (TimeInterval) -> Void
     /// The key that ours said yes to.
@@ -122,6 +127,17 @@ final class Libre3Driver: SensorDriver {
     private var fill: GapFill
     private var asksMinutes = false
 
+    // its own words, for whoever wants them
+    private var fives: [MinuteValue] = []
+    /// Wanted once more, from that minute on, as soon as nothing else is asked.
+    private var wanted: Int?
+    /// Asked for now, and the newest minute that came of it.
+    private var resending: (from: Int, newest: Int)?
+    /// It didn't send them: not asked again on this connection.
+    private var isRefusing = false
+    /// The questions about the gap aren't over.
+    private var isAsking = false
+
     init(
         pairing: SensorPairing, credential: AppIdentity, trusted: [Data] = Libre3PatchSigningKey.known,
         progress: SensorProgress, events: SensorEvents, clock: SensorClock = .phone,
@@ -221,7 +237,9 @@ final class Libre3Driver: SensorDriver {
         hasAsked = false
         asksMinutes = false
         last = nil
+        (wanted, resending, isRefusing, isAsking) = (nil, nil, false, false)
         link?.cancel(.gap)
+        tellWords()
     }
 
     private func fail(_ why: String) {
@@ -535,7 +553,8 @@ final class Libre3Driver: SensorDriver {
         // on its way for a moment: now, as on Android; one that iOS held back keeps its own time
         let at = isFresh && abs(now - measured) <= 90 ? now : min(measured, now)
         let slope = Int(Int16(truncatingIfNeeded: d.word(4)))
-        let rate: Double? = if case .number = value, slope != Int(Int16.min) { Double(slope) / 100 } else { nil }
+        let itsRate = slope != Int(Int16.min) ? Double(slope) / 100 : nil
+        let rate = if case .number = value { itsRate } else { Double?.none }
         fill.tell(minute)
         log("minute \(minute): \(value.name)" + (now - at > 90 ? ", \(Int(now - at)) s late" : ""))
         events.state(.live)
@@ -543,7 +562,52 @@ final class Libre3Driver: SensorDriver {
         events.progress(fill.progress)
         // the 5-minute value that comes along, about 17 minutes old
         let old = d.word(10)
-        if (1...minute).contains(old), Libre3Value.valid.contains(d.word(12)) { keep(five: old, d.word(12)) }
+        let five = (1...minute).contains(old) && Libre3Value.valid.contains(d.word(12)) ? d.word(12) : nil
+        if let five { say(five: old, five) }
+        let time = Date(timeIntervalSince1970: at)
+        tellWords(live: value.said.map { MinuteValue(minute: minute, mgdl: $0, at: time, rate: itsRate) })
+        if let five { keep(five: old, five) }
+    }
+
+    // MARK: its own words
+
+    private func say(five minute: Int, _ mgdl: Int) {
+        guard (pairing.warmup...max(pairing.warmup, lifeCount)).contains(minute), let at = time(of: minute) else {
+            return
+        }
+        fives.append(MinuteValue(minute: minute, mgdl: mgdl, at: Date(timeIntervalSince1970: at)))
+    }
+
+    private func tellWords(live: MinuteValue? = nil) {
+        guard live != nil || !fives.isEmpty else { return }
+        let all = fives
+        fives = []
+        events.said(live, all)
+    }
+
+    /// Somebody lacks its 5-minute values from `minute` on: it sends them again once nothing else is asked of it.
+    func resend(from minute: Int) {
+        wanted = minute
+        askAgain()
+    }
+
+    private func askAgain() {
+        guard let minute = wanted, step == .done, !isUnsure, hasAsked, !isAsking, !isRefusing, resending == nil
+        else { return }
+        wanted = nil
+        guard minute <= lifeCount - 16 else { return }
+        resending = (minute, 0)
+        ask(.historicalBackfillGreaterEqual(lifeCount: UInt16(clamping: max(Self.historyStep, minute))))
+        afterGap()
+    }
+
+    /// Nothing more came for a while. Only an answer that reaches the newest values is a whole one: what is missing in it the
+    /// sensor hasn't got.
+    private func resendIsOver() {
+        guard let (from, newest) = resending else { return }
+        resending = nil
+        // its newest one is 16 to 20 minutes old, and the answer took a moment
+        if newest >= lifeCount - 22 { events.resent(from) } else { isRefusing = true }
     }
 
     private func status(_ packet: Data) {
@@ -604,9 +668,11 @@ final class Libre3Driver: SensorDriver {
 
     /// The minutes are asked for once the history has come: the sensor refuses a request while it answers one.
     private func afterGap() {
+        isAsking = true
         link?.wait(3, .gap) { [weak self] in
             guard let self else { return }
             tellGap()
+            tellWords()
             guard step == .done, lifeCount > 0 else { return }
             if !hasAnswered, silences < 6 {
                 // the request may still be on its way
@@ -615,8 +681,14 @@ final class Libre3Driver: SensorDriver {
             }
             guard asksMinutes else {
                 // unanswered, the gap stays open: the next connection asks again. The last minute may still come
-                if hasAnswered { fill.close(upTo: lifeCount - 2) }
-                return events.progress(fill.progress)
+                if resending != nil {
+                    resendIsOver()
+                } else if hasAnswered {
+                    fill.close(upTo: lifeCount - 2)
+                }
+                events.progress(fill.progress)
+                isAsking = false
+                return askAgain()
             }
             asksMinutes = false
             let from = max(pairing.warmup, lifeCount - Self.minutesBack, fill.progress.whole.map { $0 + 1 } ?? 0)
@@ -631,9 +703,14 @@ final class Libre3Driver: SensorDriver {
         hasAnswered = true
         let first = d.word(0)
         for (index, at) in stride(from: 2, to: d.count - 1, by: 2).enumerated() {
-            let value = d.word(at)
-            if Libre3Value.valid.contains(value) { keep(five: first + index * Self.historyStep, value) }
+            let (minute, value) = (first + index * Self.historyStep, d.word(at))
+            if let now = resending { resending = (now.from, max(now.newest, minute)) }
+            guard Libre3Value.valid.contains(value) else { continue }
+            say(five: minute, value)
+            // older than what is asked for a gap: sent again, and not for what Sukrara shows
+            if minute >= lifeCount - Self.historyBack - 25 { keep(five: minute, value) }
         }
+        if !fives.isEmpty { afterGap() }
     }
 
     private func minute(_ packet: Data) {
