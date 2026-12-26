@@ -138,6 +138,34 @@ class TreatmentSentenceTest {
         assertTrue("$right, not $reads", reads.all { (l, n) -> right.getValue(l) >= n })
     }
 
+    /** Every case's whole answer, as the Mac's engine gives it: cases/answers.txt, written by either test with ASSISTANTS_WRITE=1. */
+    @Test
+    fun `every answer is the Mac's`() {
+        val lines =
+            listOf("sets", "traps", "exam").flatMap { name ->
+                val doc = file("cases/$name.json")
+                cases(doc).map { c ->
+                    val said = read(doc, c)
+                    val odd = said.treatments.map { t -> t.odd?.let { " !${it.id}" }.orEmpty() }
+                    val treatments = got(said, doc, c).zip(odd) { a, b -> a + b }.joinToString(", ")
+                    val removes =
+                        kinds
+                            .filterValues { it in said.removes }
+                            .keys
+                            .sorted()
+                            .joinToString("") { " -$it" }
+                    val why = said.unclear?.let { " ? ${it.why.id}: ${it.words}" }.orEmpty()
+                    "${c.text("l")} ${c.text("t")} → $treatments$removes${if (said.corrects) " corrects" else ""}$why"
+                }
+            }
+        val file = Contracts.file("assistants/sentences/cases/answers.txt")
+        val text = lines.joinToString("\n", postfix = "\n")
+        if (System.getenv("ASSISTANTS_WRITE") != null) file.writeText(text)
+        val want = file.readText().lines()
+        assertEquals(want.zip(text.lines()).firstOrNull { (a, b) -> a != b }, null)
+        assertEquals(want.size, text.lines().size)
+    }
+
     @Test
     fun `every reason has its text, and every text a reason`() {
         val doc = file("texts.json")
