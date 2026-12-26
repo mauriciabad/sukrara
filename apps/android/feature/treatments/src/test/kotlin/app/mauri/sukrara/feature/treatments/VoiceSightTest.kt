@@ -26,12 +26,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
 
 /** The smallest phone at the largest text: what was said doesn't fit, and is never saved before it was in sight (#200). */
 @RunWith(RobolectricTestRunner::class)
+// real text sizes: with the pretend ones everything fits
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "es-rES-w360dp-h640dp-xhdpi", application = TestTreatmentsApp::class)
 class VoiceSightTest {
     @get:Rule val compose = createComposeRule()
@@ -66,6 +69,7 @@ class VoiceSightTest {
                             now = { now },
                             onSave = { list, _ -> saved += list },
                             onCancel = {},
+                            onOpenApp = {},
                             voice = voice,
                         )
                     }
