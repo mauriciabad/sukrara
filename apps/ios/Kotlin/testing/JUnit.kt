@@ -30,9 +30,9 @@ object Assert {
     fun assertEquals(message: String, expected: Double, actual: Double, delta: Double) =
         holds(abs(expected - actual) <= delta, "$message: $expected, not $actual")
 
-    fun assertArrayEquals(expected: ByteArray, actual: ByteArray) = assertContentEquals(expected, actual)
+    fun assertArrayEquals(expected: ByteArray?, actual: ByteArray?) = assertContentEquals(expected, actual)
 
-    fun assertArrayEquals(message: String, expected: ByteArray, actual: ByteArray) = assertContentEquals(expected, actual, message)
+    fun assertArrayEquals(message: String, expected: ByteArray?, actual: ByteArray?) = assertContentEquals(expected, actual, message)
 
     fun assertTrue(actual: Boolean) = holds(actual)
 

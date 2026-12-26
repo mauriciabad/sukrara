@@ -65,8 +65,11 @@ kotlin {
                 "**/pen/FakePensPort.kt",
                 "**/pen/PenAlsoTookTest.kt",
                 "**/pen/PenCardTextTest.kt",
+                // names a test with a comma, which Kotlin outside the JVM refuses
+                "**/pen/PenCatalogTest.kt",
                 "**/pen/PenMomentTest.kt",
                 "**/pen/PenPageReadTest.kt",
+                "**/pen/PenQuestionsTest.kt",
                 "**/pen/PenSaveButtonTest.kt",
                 "**/pen/PenSecondTryTest.kt",
                 "**/pen/PenShotsTest.kt",
