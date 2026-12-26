@@ -369,6 +369,20 @@ private final class KeptState: AlertStateStoring {
         #expect(p.shown == ["Very low"])
     }
 
+    /// A side button silences the alarm, and nobody tells Sukrara: with the next reading the repeat is an alarm again.
+    @Test func afterAnAlarmSilencedUnheardTheRepeatIsOneToo() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(10)
+        #expect(p.ios.ringing.count == 1 && p.ios.alarmsToCome.isEmpty)
+        p.ios.ringing = [:]
+        p.sleep(50)
+        await p.read(50)
+        #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        p.sleep(4 * 60 + 5)
+        #expect(p.ios.sounded == ["alarm Very low", "alarm Very low"])
+    }
+
     /// A reading a minute for half an hour at 50, every alarm stopped by hand: a ring each five minutes, from 0 to 30.
     @Test func aLongLowRingsAtItsRepeatsAndNoMore() async {
         let p = await Pocket()

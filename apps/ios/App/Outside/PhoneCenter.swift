@@ -661,7 +661,7 @@ final class PhoneCenter: NotificationPosting {
             }
         }
         guard mine == newestPlan else { return save() }
-        let wereAllowed = isAllowed
+        let (wereAllowed, wasThere) = (isAllowed, book.alarm.map { isThere($0.id) })
         isAllowed = system.alarmsAllowed
         if !isAllowed {
             there = []
@@ -670,11 +670,13 @@ final class PhoneCenter: NotificationPosting {
         }
         let known = Set(book.planned.keys.map(Self.alarmID) + [book.alarm?.id].compactMap { $0 }).union(asked)
         for id in there where !known.contains(id) { end(id) }
-        // the person allowed them or not since the last plan, or iOS dropped one: once more by what holds now
+        // the person allowed them or not since the last plan, silenced the one that rang without Sukrara hearing of it, or iOS dropped
+        // one to come: once more by what holds now
         let isLost = book.planned.contains { id, p in
             p.alarm && p.at > clock.now.addingTimeInterval(Self.lead) && !isThere(Self.alarmID(id))
         }
-        if !isAgain, isAllowed != wereAllowed || isLost { handOver(isAgain: true) }
+        let isSilenced = wasThere == true && book.alarm.map { isThere($0.id) } == false
+        if !isAgain, isAllowed != wereAllowed || isLost || isSilenced { handOver(isAgain: true) }
         save()
     }
 
