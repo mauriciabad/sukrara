@@ -75,7 +75,11 @@ import Testing
         await p.presses(Self.less, at: .low)
         rings(p, [])
         // the one of 30 minutes later
-        p.sleep(30 * 60)
+        for _ in 0..<30 where p.ios.ringing.isEmpty {
+            p.sleep(60)
+            await p.read(50)
+        }
+        p.sleep(3)
         rings(p, ["Very low"])
         let last = try #require(p.ios.ringing.keys.first)
         if isStopped { await p.stopAlarm() }
@@ -116,7 +120,6 @@ import Testing
             p.sleep(60)
             await p.read(50)
         }
-        await p.wake { $0.ringsMoved() }
         p.sleep(59)
         p.clock.advance(by: 1)
         await p.wake { $0.tick() }
@@ -174,19 +177,21 @@ import Testing
     }
 
     /// iOS rang it by its plan, and starts Sukrara for the answer, or only wakes it.
-    @Test(arguments: [open, treatment, less, mute], [true, false])
-    func whatIOSRangEndsWithTheAnswer(_ action: String, isEnded: Bool) async {
+    @Test(arguments: [open, treatment, less, mute], [(6, true), (6, false), (12, true), (12, false)])
+    func whatIOSRangEndsWithTheAnswer(_ action: String, _ how: (Int, Bool)) async {
+        let (away, isEnded) = how
         let p = await low()
         await p.stopAlarm()
-        p.sleep(20 * 60)
-        #expect(!p.ios.ringing.isEmpty)
+        // its repeats ring until No Readings takes the low's place
+        p.sleep(away * 60)
+        rings(p, ["Very low"])
         if isEnded { await p.launch() }
         await p.presses(action, at: .low)
         rings(p, [])
     }
 
     /// More than one alarm of the plan rings by now.
-    @Test(arguments: [open, less, mute]) func allThatIOSRangEndWithTheAnswer(_ action: String) async {
+    @Test(arguments: [open, treatment, less, mute]) func allThatIOSRangEndWithTheAnswer(_ action: String) async {
         var settings = AlertSettings()
         settings[.noData].alarm = true
         let p = await Pocket(settings)
@@ -195,6 +200,9 @@ import Testing
         #expect(p.ios.ringing.count > 1)
         await p.presses(action, at: .noData)
         rings(p, [])
+        // the next one of the plan rings as ever, but for the mute
+        p.sleep(2 * 60 * 60)
+        #expect(!p.ios.ringing.isEmpty)
     }
 
     /// The low's notification is under a finger, or its field is typed in, when a very low comes: its alarm is with iOS and hasn't sounded.

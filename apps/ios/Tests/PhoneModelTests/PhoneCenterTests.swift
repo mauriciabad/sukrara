@@ -402,9 +402,10 @@ private final class KeptState: AlertStateStoring {
         await center.settled()
     }
 
-    /// What is up there for `side`, or its muted note.
-    func note(_ side: AlertSide) -> UNNotificationContent? {
-        ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)]
+    /// The newest notification of `side`: its alert's, one that iOS rang by the plan, or the muted note.
+    func note(_ side: AlertSide) -> UNNotificationContent? { noteID(side).flatMap { ios.delivered[$0] } }
+    private func noteID(_ side: AlertSide) -> String? {
+        ios.shown.last { ios.delivered[$0]?.userInfo[Notifier.sideKey] as? String == side.rawValue }
     }
 
     /// A button on the notification of `side`, the way `PhoneAlerts` hands it on; iOS takes the notification away with it. `note`: the one
@@ -414,7 +415,7 @@ private final class KeptState: AlertStateStoring {
     {
         let note = note ?? self.note(side)
         #expect(note != nil, "nothing to press on")
-        ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)] = nil
+        if let id = noteID(side) { ios.delivered[id] = nil }
         let firing = note?.userInfo[Notifier.firingKey] as? String
         center.answered(AlertAnswer(action: action, side: side, firing: firing, typed: typed), by: alerts)
         await center.settled()
