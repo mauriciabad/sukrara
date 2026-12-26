@@ -179,6 +179,10 @@ _Avoid_: event, entry · evento, entrada, anotación
 Saying a treatment: the microphone of the treatment form fills it in, and *Save* is a press. Its button to begin is *Speak* · *Hablar*.
 _Avoid_: dictate, listen · dictar, escuchar
 
+**Speech recognition** · Reconocimiento de voz:
+What turns what somebody says into words: the phone's own, or the service it uses for every app, by its name (*Google*).
+_Avoid_: who hears you · quién te oye
+
 **Rapid insulin** · Insulina rápida:
 Insulin for meals and corrections. Short: **rapid** · **rápida**.
 _Avoid_: bolus insulin, fast-acting insulin · insulina de acción rápida

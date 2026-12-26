@@ -48,6 +48,9 @@ class VoiceGallery {
 
     private val spain = Locale.forLanguageTag("es-ES")
 
+    /** The app's own language: how amounts are written. */
+    private val app get() = Locale.getDefault()
+
     private class Shot(
         val name: String,
         val offer: VoiceOffer = VoiceOffer(OnPhone.Ready, TestEars.GOOGLE),
@@ -110,6 +113,19 @@ class VoiceGallery {
             Shot("4-two-times", go = said("5 de rápida ahora y 18 de lenta hace una hora")),
             Shot("8-large-two-times", scale = 2f, go = said("5 de rápida ahora y 18 de lenta hace una hora")),
             Shot("4-yesterday", now = Instant.parse("2026-06-15T08:30:00Z"), go = said("he cenado 60 gramos a las 9")),
+            Shot("3-one-moment") { tap() },
+            Shot("4-fails-over-a-form") { ears ->
+                said("6 de rápida y 18 de lenta")(ears)
+                said("no, eran 9")(ears)
+            },
+            Shot("4-corrected") { ears ->
+                said("18 de rápida")(ears)
+                said("no, 18 de lenta")(ears)
+            },
+            Shot("4-twice") { ears ->
+                said("6 de rápida")(ears)
+                said("y 4 de rápida")(ears)
+            },
             Shot("4-save-it", go = said("6 de rápida y 18 de lenta, guárdalo")),
             Shot("4-only-the-amount", go = said("45 gramos y 6 unidades")),
             Shot("4-heard-as-a-time", go = said("4:30 de rápida")),
@@ -143,7 +159,7 @@ class VoiceGallery {
                 ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
                 alertAhead(true)
             },
-            Shot("4-google-cannot", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google")) { ears ->
+            Shot("4-google-cannot", VoiceOffer(OnPhone.No, TestEars.GOOGLE), choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google")) { ears ->
                 tap()
                 ears.hear(Heard.Failed(VoiceFail.NotAllowed))
             },
@@ -230,7 +246,7 @@ class VoiceGallery {
         val ears = TestEars({ shot.offer }, shot.any)
         val scope = CoroutineScope(Dispatchers.Unconfined).also(scopes::add)
         val voice =
-            VoiceInput(ears, scope, { form }, TestVoiceHost(shot.allow), { shot.now }, ZoneOffset.UTC, listOf(spain), spain) { shot.usual }
+            VoiceInput(ears, scope, { form }, TestVoiceHost(shot.allow), { shot.now }, ZoneOffset.UTC, listOf(spain), app) { shot.usual }
         voice.chosen(shot.choice)
         shot.go(voice, ears)
         return voice

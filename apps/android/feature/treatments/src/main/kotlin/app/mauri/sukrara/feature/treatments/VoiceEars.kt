@@ -48,7 +48,7 @@ enum class OnPhone { Ready, Coming, Download, No }
 data class VoiceService(
     val name: String,
     val keeps: Boolean,
-    private val app: String = name,
+    val app: String = name,
 ) {
     /** What the person says yes to: another app, or the same one once it may use the internet, is asked about anew. */
     val id: String get() = if (keeps) "offline:$app" else app

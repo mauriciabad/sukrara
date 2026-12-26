@@ -128,7 +128,7 @@
     <string name="voice_stop">Stop listening</string>
     <string name="voice_starting">One moment…</string>
     <string name="voice_listening">Listening… Say, for example, “%1$s”</string>
-    <string name="voice_change">Change the language or who hears you</string>
+    <string name="voice_change">Change the language or the speech recognition</string>
     <string name="voice_heard">“%1$s”</string>
     <string name="voice_filled">Filled in: %1$s</string>
     <string name="voice_emptied">Emptied: %1$s</string>
@@ -138,9 +138,12 @@
     <string name="voice_unsaved_amount">Not saved yet: %1$s. Press Save.</string>
     <string name="voice_about">Say, for example, “%1$s”. The form fills in and you press Save.</string>
     <string name="voice_here">On this phone</string>
-    <string name="voice_here_about">Works without the internet.</string>
-    <string name="voice_here_download">Works without the internet. The language is downloaded once.</string>
-    <string name="voice_here_coming">The language is being downloaded. Android waits for Wi-Fi.</string>
+    <string name="voice_recognition">Speech recognition</string>
+    <string name="voice_this_phone">This phone</string>
+    <string name="voice_kept">The form is as it was.</string>
+    <string name="voice_here_about">Your voice stays on the phone. Works without the internet.</string>
+    <string name="voice_here_download">Your voice stays on the phone. The language is downloaded once.</string>
+    <string name="voice_here_coming">Downloading the language, only on Wi-Fi.</string>
     <string name="voice_here_not">This phone can\'t understand this language by itself</string>
     <string name="voice_service_about">The sound of your voice is sent to %1$s, which turns it into words.</string>
     <string name="voice_service_keeps">%1$s turns your voice into words. It has no access to the internet.</string>
@@ -148,20 +151,20 @@
     <string name="voice_download">Download</string>
     <string name="voice_back">Back</string>
     <string name="voice_settings">Android settings</string>
-    <string name="voice_looking">Asking this phone what it understands</string>
-    <string name="voice_refused">Sukrara isn\'t allowed to use the microphone.</string>
+    <string name="voice_looking">Checking this phone\'s languages</string>
+    <string name="voice_refused">Sukrara isn\'t allowed to use the microphone. It\'s under Permissions › Microphone.</string>
     <string name="voice_none">This phone has no speech recognition</string>
     <string name="voice_save_waits">Stop the microphone first</string>
-    <string name="voice_cannot_language">%1$s didn\'t understand this language</string>
-    <string name="voice_cannot_microphone">%1$s can\'t use the microphone. Allow it in Android\'s settings</string>
-    <string name="voice_silence">Nothing was heard. Tap the microphone and say it again.</string>
-    <string name="voice_no_connection">No connection to %1$s, which hears you.</string>
-    <string name="voice_no_microphone">The microphone can\'t be used now. Another app may have it.</string>
-    <string name="voice_again">Couldn\'t listen. Tap the microphone again.</string>
-    <string name="voice_alert">An alert came, so the microphone stopped and nothing was filled in. Tap it and say it again.</string>
+    <string name="voice_cannot_language">%1$s doesn\'t know this language</string>
+    <string name="voice_cannot_microphone">%1$s isn\'t allowed to use the microphone. It\'s under Permissions › Microphone</string>
+    <string name="voice_silence">Nothing was heard. Tap the microphone and say it again, or type it.</string>
+    <string name="voice_no_connection">No connection to %1$s. Try again or type it.</string>
+    <string name="voice_no_microphone">The microphone can\'t be used now. Another app may be using it.</string>
+    <string name="voice_again">Couldn\'t listen. Tap the microphone and say it again, or type it.</string>
+    <string name="voice_alert">An alert stopped the microphone. What you were saying wasn\'t added: say it again in a few seconds.</string>
     <!-- the notification, when the dialog went before it was said again: never the words -->
     <string name="voice_unsaid">An alert came while you were speaking. Nothing was saved. Tap to add it.</string>
-    <string name="voice_alert_ahead">An alert is about to sound. The microphone is back in a moment</string>
+    <string name="voice_alert_ahead">The alert goes first. The microphone is back in a few seconds</string>
     <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s = an example in the
          language listened to. odd: %1$s = the amount, %2$s and %3$s = its kind and the other insulin -->
     <string name="voice_why_nothing">No treatment heard. Say, for example: “%2$s”</string>

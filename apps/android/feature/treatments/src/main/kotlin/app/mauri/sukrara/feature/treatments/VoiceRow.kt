@@ -7,21 +7,27 @@ import android.content.res.Resources
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
@@ -46,6 +52,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -57,9 +64,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.assistants.OddAmount
@@ -81,17 +90,24 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The microphone at the end of the note's line, outside every field and in a colour of its own: Material's microphone *inside* a
- * field says that field takes speech, and this one fills in the form. What it hears is not here but over the amounts ([VoiceBox]).
+ * field says that field takes speech, and this one fills in the form. While [boxed] it stands in the box over the amounts ([VoiceBox]),
+ * always in sight with what is heard, and the note has the whole line.
  */
 @Composable
 internal fun VoiceRow(
     voice: VoiceInput?,
+    boxed: Boolean,
     onTap: () -> Unit,
     note: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val room by animateDpAsState(if (voice == null || boxed) 0.dp else 64.dp, Motion.fastSpatial(LocalReducedMotion.current), "room")
+    Row(Modifier.fillMaxWidth()) {
         Box(Modifier.weight(1f)) { note() }
-        voice?.let { VoiceButton(it, onTap) }
+        Box(Modifier.width(room.coerceAtLeast(0.dp)).height(56.dp)) {
+            if (voice != null && !boxed) {
+                Box(Modifier.align(Alignment.CenterEnd).wrapContentWidth(Alignment.End, unbounded = true)) { VoiceButton(voice, onTap) }
+            }
+        }
     }
 }
 
@@ -100,13 +116,14 @@ internal fun VoiceRow(
 private fun VoiceButton(
     voice: VoiceInput,
     onTap: () -> Unit,
+    size: Dp = 56.dp,
 ) {
     val reduced = LocalReducedMotion.current
     val colors = MaterialTheme.colorScheme
     val on = voice.listening
     val box by animateColorAsState(if (on) colors.primary else colors.secondaryContainer, Motion.defaultEffects(reduced), "box")
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSecondaryContainer, Motion.defaultEffects(reduced), "ink")
-    val corner by animateFloatAsState(if (on) 16f else 28f, Motion.fastSpatial(reduced), label = "corner")
+    val corner by animateFloatAsState(if (on) 16f else size.value / 2, Motion.fastSpatial(reduced), label = "corner")
     val loud by animateFloatAsState(if (on && !reduced) voice.level else 0f, Motion.fastSpatial(reduced), label = "loud")
     // the last words are on their way: nothing to stop any more
     val waiting = on && voice.ended
@@ -127,7 +144,7 @@ private fun VoiceButton(
             enabled = usable,
             modifier =
                 Modifier
-                    .size(56.dp)
+                    .size(size)
                     .semantics {
                         role = Role.Button
                         contentDescription = says
@@ -138,7 +155,7 @@ private fun VoiceButton(
             border = if (highContrast()) BorderStroke(1.dp, colors.outline) else null,
         ) {
             // inside the button, where no scrolling cuts it
-            val inside = Modifier.fillMaxSize().drawBehind { if (loud > 0f) drawCircle(ink, size.minDimension / 2 * loud, alpha = 0.24f) }
+            val inside = Modifier.fillMaxSize().drawBehind { if (loud > 0f) drawCircle(ink, this.size.minDimension / 2 * loud, alpha = 0.24f) }
             Box(inside, contentAlignment = Alignment.Center) {
                 if (waiting) {
                     CircularProgressIndicator(Modifier.size(24.dp), color = ink, strokeWidth = 2.dp)
@@ -159,6 +176,7 @@ private fun VoiceButton(
 internal fun VoiceBox(
     voice: VoiceInput?,
     show: Boolean,
+    onTap: () -> Unit,
     onOptions: () -> Unit,
     filled: @Composable (List<SaidTreatment>) -> String,
 ) {
@@ -173,7 +191,7 @@ internal fun VoiceBox(
             highContrast() -> BorderStroke(1.dp, colors.outline)
             else -> null
         }
-    Reveal(voice != null && show && (on || voice.result != null)) {
+    Reveal(show) {
         if (voice == null) return@Reveal
         Surface(
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth().testTag(if (on) "treatment-listening" else "treatment-heard"),
@@ -181,28 +199,34 @@ internal fun VoiceBox(
             color = colors.surfaceContainerLowest,
             border = line,
         ) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                WhoHears(voice, onOptions)
+            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { WhoHears(voice, onOptions) }
+                    // gone at once as the box slides away: the one beside the note is there again
+                    if (show) VoiceButton(voice, onTap, 48.dp) else Spacer(Modifier.size(48.dp))
+                }
                 if (on) Hearing(voice) else last?.let { HeardLines(it, filled) }
             }
         }
     }
 }
 
-/** *Español · En este móvil*: a tap changes them. */
+/** *Español · En este móvil*, quiet beside what is heard: a tap opens the options. */
 @Composable
 private fun WhoHears(
     voice: VoiceInput,
     onOptions: () -> Unit,
 ) {
-    val tint = MaterialTheme.colorScheme.primary
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .clickable(onClickLabel = stringResource(R.string.voice_change), role = Role.Button, onClick = onOptions)
             .heightIn(min = 48.dp)
             .testTag("treatment-voice-who"),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Icon(painterResource(DsR.drawable.ds_ic_tune), contentDescription = null, Modifier.size(18.dp), tint = tint)
         val who = voice.name?.takeIf { voice.hears == VoiceHears.Service } ?: stringResource(R.string.voice_here)
         Text(
             "${voice.language.label} · $who",
@@ -210,7 +234,6 @@ private fun WhoHears(
             style = MaterialTheme.typography.labelLarge,
             color = tint,
         )
-        Icon(painterResource(DsR.drawable.ds_ic_arrow_drop_down), contentDescription = null, Modifier.size(20.dp), tint = tint)
     }
 }
 
@@ -218,7 +241,7 @@ private fun WhoHears(
 @Composable
 private fun Hearing(voice: VoiceInput) {
     val stop = stringResource(R.string.voice_stop)
-    val text = Modifier.fillMaxWidth().clickable(onClickLabel = stop) { voice.tap() }
+    val text = Modifier.padding(end = 8.dp).fillMaxWidth().clickable(onClickLabel = stop) { voice.tap() }
     if (voice.words.isEmpty()) {
         Text(
             if (voice.ready) {
@@ -229,11 +252,15 @@ private fun Hearing(voice: VoiceInput) {
             text,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            minLines = LINES,
         )
     } else {
-        Text(voice.words, text, style = MaterialTheme.typography.bodyLarge)
+        Text(voice.words, text, style = MaterialTheme.typography.bodyLarge, minLines = LINES)
     }
 }
+
+/** As many as the example takes: the box doesn't shrink at the first word. */
+private const val LINES = 2
 
 @Composable
 private fun HeardLines(
@@ -241,7 +268,9 @@ private fun HeardLines(
     filled: @Composable (List<SaidTreatment>) -> String,
 ) {
     val res = LocalResources.current
-    val problems = problems(res, r)
+    val why = whyNot(res, r)
+    val odd = r.odd.mapNotNull { t -> t.odd?.let { oddText(res, t, it) } }
+    val kept = if (r.kept && !r.unsaved) stringResource(R.string.voice_kept) else null
     // not twice: the reason says the words that nobody understood
     val heard =
         r.words
@@ -262,17 +291,27 @@ private fun HeardLines(
             .ifEmpty { null }
             ?.let { all -> stringResource(R.string.voice_emptied, all.joinToString(", ") { kindName(res, it) }) }
     val unsaved = if (r.unsaved) stringResource(R.string.voice_unsaved) else null
-    val spoken = (listOfNotNull(went, gone, heard) + problems + listOfNotNull(unsaved)).joinToString(". ") { it.removeSuffix(".") }
+    // the warning right behind the amounts it is about
+    val spoken = (listOfNotNull(went, gone) + odd + listOfNotNull(heard, why, kept, unsaved)).joinToString(". ") { it.removeSuffix(".") }
     Column(
-        Modifier.semantics(mergeDescendants = true) {
+        Modifier.padding(end = 8.dp).semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
             contentDescription = spoken
         },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         heard?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        problems.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-        unsaved?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        val line = MaterialTheme.typography.bodyMedium
+        gone?.let { Text(it, style = line) }
+        why?.let { Text(it, style = line) }
+        odd.forEach {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(painterResource(DsR.drawable.ds_ic_warning), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                Text(it, style = line, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        kept?.let { Text(it, style = line, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        unsaved?.let { Text(it, style = line) }
     }
 }
 
@@ -292,8 +331,40 @@ internal fun Modifier.justFilled(
         .onGloballyPositioned {
             // what the scrolling, the buttons and the keyboard leave of it. The amount is at the bottom, so nearly all counts
             voice?.sees(kind, it.boundsInRoot().height >= it.size.height * SEEN)
-        }.tinted(tint(result, result?.put?.contains(kind) == true, form.own[kind]), OutlinedTextFieldDefaults.roundedShape)
+        }.marked(voice.doubts(kind))
+        .tinted(tint(result, result?.put?.contains(kind) == true, form.own[kind]), OutlinedTextFieldDefaults.roundedShape)
 }
+
+/** The last sentence left a warning about this kind's amount. */
+internal fun VoiceInput?.doubts(kind: TreatmentKind): Boolean = this?.result?.odd.orEmpty().any { it.kind == kind }
+
+/** An amount to look at has it at its field too, not only in the box, which may be scrolled away. */
+@Composable
+private fun Modifier.marked(on: Boolean): Modifier {
+    if (!on) return this
+    val color = MaterialTheme.colorScheme.error
+    val shape = OutlinedTextFieldDefaults.roundedShape
+    return drawWithContent {
+        drawContent()
+        drawOutline(shape.createOutline(size, layoutDirection, this), color, style = Stroke(2.dp.toPx()))
+    }
+}
+
+/** While it listens a tap on the form's fields is *stop*: a finger that tapped the microphone there loses no sentence to a cursor. */
+internal fun Modifier.stops(voice: VoiceInput?): Modifier =
+    if (voice?.listening != true) {
+        this
+    } else {
+        pointerInput(voice) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).consume()
+                waitForUpOrCancellation(PointerEventPass.Initial)?.let {
+                    it.consume()
+                    voice.tap()
+                }
+            }
+        }
+    }
 
 /** The same over the time button when the sentence moved it: a lost *ahora* must not pass for now. */
 @Composable
@@ -328,13 +399,13 @@ private fun tint(
     changed: Boolean,
     own: Moment?,
 ): Animatable<Float, AnimationVector1D> {
-    val reduced = LocalReducedMotion.current
     val tint = remember { Animatable(0f) }
     var had by remember { mutableStateOf(own) }
     LaunchedEffect(result, own) {
         val went = had != null && own == null
         had = own
-        if (reduced || !(went || changed)) return@LaunchedEffect
+        // a colour that fades moves nothing: also with reduced motion
+        if (!went && !changed) return@LaunchedEffect
         tint.snapTo(TINT)
         tint.animateTo(0f, tween(TINT_MS))
     }
@@ -358,20 +429,21 @@ private const val SEEN = 0.9f
 private const val TINT = 0.32f
 private const val TINT_MS = 900
 
-/** What to look at after a sentence, in the texts every app has (contracts/assistants/sentences/texts.json). */
-internal fun problems(
+/** Why nothing was filled in, in the texts every app has (contracts/assistants/sentences/texts.json); null = it was. */
+private fun whyNot(
     res: Resources,
     r: VoiceResult,
-): List<String> =
-    buildList {
-        failText(r)?.let { add(res.getString(it, r.service)) }
-        r.said
-            ?.unclear
-            // *guárdalo* alone has an answer of its own
-            ?.takeIf { it.why != Why.Odd && !r.unsaved }
-            ?.let { add(whyText(res, it, r.language)) }
-        r.odd.forEach { t -> t.odd?.let { add(oddText(res, t, it)) } }
+): String? {
+    val unclear = r.said?.unclear
+    return when {
+        r.fail != null -> failText(r)?.let { res.getString(it, r.service) }
+
+        // *guárdalo* alone has an answer of its own
+        unclear == null || unclear.why == Why.Odd || r.unsaved -> null
+
+        else -> whyText(res, unclear, r.language)
     }
+}
 
 private fun failText(r: VoiceResult): Int? =
     when (r.fail) {
@@ -456,6 +528,12 @@ internal fun VoiceOptions(voice: VoiceInput) {
         LaunchedEffect(voice.hears, offer) { chosen.bringIntoView() }
         val inSight = { who: VoiceHears -> if (voice.hears == who) Modifier.bringIntoViewRequester(chosen) else Modifier }
         Column(Modifier.selectableGroup()) {
+            Text(
+                stringResource(R.string.voice_recognition),
+                Modifier.padding(bottom = 4.dp).semantics { heading() },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             DialogRadio(
                 text = stringResource(R.string.voice_here),
                 sub =
@@ -469,7 +547,7 @@ internal fun VoiceOptions(voice: VoiceInput) {
                 modifier = inSight(VoiceHears.Phone),
                 greyed =
                     greyedUnless(offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not))
-                        ?: cannot(voice, VoiceHears.Phone, stringResource(R.string.voice_here)),
+                        ?: cannot(voice, VoiceHears.Phone, stringResource(R.string.voice_this_phone)),
             ) { voice.pick(VoiceHears.Phone) }
             offer?.service?.let { service ->
                 DialogRadio(
@@ -510,9 +588,11 @@ private fun cannot(
 internal fun voiceGo(voice: VoiceInput): Pair<String, Greyed?> {
     val offer = voice.offer
     val here = voice.hears == VoiceHears.Phone
+    // the service has no permission: it is given on its page in Android's settings
+    val askElsewhere = !here && voice.cannot(voice.hears) == VoiceFail.NotAllowed
     val words =
         when {
-            voice.refused -> R.string.voice_settings
+            voice.refused || askElsewhere -> R.string.voice_settings
             here && offer?.phone == OnPhone.Download -> R.string.voice_download
             else -> R.string.voice_listen
         }
@@ -520,7 +600,7 @@ internal fun voiceGo(voice: VoiceInput): Pair<String, Greyed?> {
         greyedUnless(offer != null, stringResource(R.string.voice_looking))
             ?: greyedUnless(!here || offer?.phone != OnPhone.Coming, stringResource(R.string.voice_here_coming))
             ?: greyedUnless(!here || offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not))
-            ?: cannot(voice, voice.hears, offer?.service?.name?.takeIf { !here } ?: stringResource(R.string.voice_here))
+            ?: cannot(voice, voice.hears, offer?.service?.name?.takeIf { !here } ?: stringResource(R.string.voice_this_phone)).takeIf { !askElsewhere }
             ?: greyedUnless(!voice.waits || words != R.string.voice_listen, stringResource(R.string.voice_alert_ahead))
     return stringResource(words) to greyed
 }

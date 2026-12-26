@@ -585,6 +585,8 @@ fun TreatmentDialogContent(
         }
     }
     val hearing = options || speaks?.listening == true
+    // the box over the amounts is there, with the microphone in it
+    val boxed = !options && !open && speaks != null && (speaks.listening || speaks.result != null)
     LaunchedEffect(hearing) { if (hearing) leaveFields() }
     LaunchedEffect(form.rapid, form.long, form.carbs) {
         speaks?.typed()
@@ -673,7 +675,9 @@ fun TreatmentDialogContent(
                         val (words, why) = voiceGo(speaks)
                         DialogActions(why, lock, null, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words, ring = false)
                     } else {
-                        DialogActions(greyed, lock, onOpenApp, onCancel, save, saves = Modifier.pressed(voice))
+                        // the countdown stands still while it listens: a ring that doesn't move looks broken
+                        val runs = speaks?.listening != true
+                        DialogActions(greyed, lock, onOpenApp, onCancel, save, ring = runs, saves = Modifier.pressed(voice))
                     }
                 }
             },
@@ -697,7 +701,7 @@ fun TreatmentDialogContent(
             Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, time) else "")
             Announcement(onlyShown)
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
-            VoiceBox(speaks, show = !options && !open, quietFields { speaks?.open() }) { said ->
+            VoiceBox(speaks, boxed, quietFields { speaks?.tap() }, quietFields { speaks?.open() }) { said ->
                 // each with its time, once where all have the same: *6u de rápida · 18u de lenta, hace 20 min*
                 val times = said.map { ownTime(form, it.kind, zone, clock, form.moment.takeIf { m -> m != Moment.Now || it.time != null }) }
                 val same = times.distinct().size == 1
@@ -754,10 +758,12 @@ fun TreatmentDialogContent(
                         SetFields(form, setRow, zone, clock, choosing, choose, cursor, save)
                     } else {
                         DraftRow(draft, zone)
-                        AmountFields(form, speaks, zone, clock, bring, cursor)
-                        Spacer(Modifier.height(GAP))
-                        VoiceRow(speaks, quietFields { speaks?.tap() }) {
-                            NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
+                        Column(Modifier.stops(speaks)) {
+                            AmountFields(form, speaks, zone, clock, bring, cursor)
+                            Spacer(Modifier.height(GAP))
+                            VoiceRow(speaks, boxed, quietFields { speaks?.tap() }) {
+                                NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
+                            }
                         }
                         penLine?.let { line -> Box(Modifier.padding(top = GAP)) { line() } }
                         QuietLine(form, quiet, zone, clock)
@@ -869,6 +875,7 @@ private fun AmountFields(
                     .justFilled(form, voice, TreatmentKind.RapidInsulin, bring.getValue(TreatmentKind.RapidInsulin))
                     .testTag("treatment-rapid"),
                 name = rapid,
+                doubt = voice.doubts(TreatmentKind.RapidInsulin),
             )
         }
         if (editing == null || editing == TreatmentKind.LongInsulin) {
@@ -880,6 +887,7 @@ private fun AmountFields(
                     .justFilled(form, voice, TreatmentKind.LongInsulin, bring.getValue(TreatmentKind.LongInsulin))
                     .testTag("treatment-long"),
                 name = long,
+                doubt = voice.doubts(TreatmentKind.LongInsulin),
             )
         }
         if (editing == null || editing == TreatmentKind.Carbs) {
@@ -891,6 +899,7 @@ private fun AmountFields(
                     .justFilled(form, voice, TreatmentKind.Carbs, bring.getValue(TreatmentKind.Carbs))
                     .testTag("treatment-carbs"),
                 name = carbs,
+                doubt = voice.doubts(TreatmentKind.Carbs),
             )
         }
     }
@@ -898,7 +907,8 @@ private fun AmountFields(
     val style = MaterialTheme.typography.bodySmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val longest = with(density) { names.maxOf { measurer.measure(it, style, maxLines = 1).size.width } + LABEL_ROOM.roundToPx() }
+    val marks = if (voice?.result?.odd.isNullOrEmpty()) 0.dp else 20.dp
+    val longest = with(density) { names.maxOf { measurer.measure(it, style, maxLines = 1).size.width } + (LABEL_ROOM + marks).roundToPx() }
     // one layout for both, so the fields exist as soon as the dialog does: the cursor waits in one of them
     Layout({ fields(Modifier) }, Modifier.padding(top = GAP).fillMaxWidth()) { all, c ->
         val gap = 8.dp.roundToPx()
@@ -1033,6 +1043,8 @@ fun TreatmentAmountField(
     onKeyboardAction: KeyboardActionHandler? = null,
     /** Its label where it says more than the kind (its own time). */
     name: String? = null,
+    /** Its amount deserves a second look, which the voice box explains. */
+    doubt: Boolean = false,
 ) {
     val label =
         name ?: stringResource(
@@ -1049,7 +1061,19 @@ fun TreatmentAmountField(
         modifier = modifier,
         inputTransformation = AmountInput,
         textStyle = MaterialTheme.typography.titleLarge,
-        label = { TreatmentKindLabel(kind, label) },
+        label = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TreatmentKindLabel(kind, label)
+                if (doubt) {
+                    Icon(
+                        painterResource(DsR.drawable.ds_ic_warning),
+                        stringResource(R.string.voice_why_odd),
+                        Modifier.padding(start = 4.dp).size(16.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
         suffix = { Text(stringResource(if (grams) R.string.treatment_unit_g else R.string.treatment_unit_u)) },
         isError = invalid,
         // whole grams: the plain number pad; insulin has a decimal mark

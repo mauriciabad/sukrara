@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -148,6 +149,41 @@ class VoiceDialogTest {
             save()
             compose.waitForIdle()
             assertEquals(2, log().size)
+        }
+
+    /** *Stop* is in the box, and a finger that taps where the microphone was hits a field: that takes the words too, and loses none. */
+    @Test fun aTapOnAFieldWhileItListensTakesTheWords() =
+        open { scenario ->
+            listen()
+            ears.hear(Heard.Ready, Heard.Words("9 unidades"))
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-carbs").performTouchInput { click() }
+            compose.waitForIdle()
+            assertEquals(1, ears.stops)
+            scenario.onActivity { assertTrue(it.voice!!.listening) }
+            ears.hear(Heard.Said(listOf("9 unidades")))
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-heard").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("9").assertIsDisplayed()
+        }
+
+    /** *No, eran 9* over two amounts asks which: the 6 is still there and could be saved, so that is said. */
+    @Test fun aSentenceThatFailsOverAFilledFormSaysThatTheFormStands() =
+        open {
+            say("6 de rápida y 18 de lenta")
+            compose.onNodeWithText("El formulario sigue como estaba.").assertDoesNotExist()
+            say("no, eran 9")
+            compose.onNodeWithText("El formulario sigue como estaba.").assertIsDisplayed()
+            compose.onNodeWithText("18").assertIsDisplayed()
+        }
+
+    /** What deserves a look has it at its field, for the eyes and for a screen reader that goes over the fields. */
+    @Test fun anAmountToLookAtIsMarkedAtItsField() =
+        open { scenario ->
+            say("9 unidades")
+            compose.onNodeWithContentDescription("Comprueba la cantidad", useUnmergedTree = true).assertIsDisplayed()
+            scenario.onActivity { it.form.rapid = "8" }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Comprueba la cantidad", useUnmergedTree = true).assertDoesNotExist()
         }
 
     /** *Guárdalo* is answered: whoever says it and looks away would think it logged. */

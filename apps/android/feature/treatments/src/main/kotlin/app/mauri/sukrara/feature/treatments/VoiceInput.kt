@@ -73,6 +73,8 @@ data class VoiceResult(
     val odd: List<SaidTreatment> = emptyList(),
     /** It moved the form's time. */
     val moved: Boolean = false,
+    /** Nothing came of it, and there is something in the form: that stands as it was. */
+    val kept: Boolean = false,
     /** It ended with *guárdalo* and the form has something to save: only the press does it, and that is said. */
     val unsaved: Boolean = false,
 ) {
@@ -94,8 +96,8 @@ interface VoiceHost {
     /** Asks for it, after the unlock over the lock screen; [VoiceInput.answered] says what came of it. */
     fun askForMicrophone()
 
-    /** Android's page about Sukrara, where a microphone that was refused is allowed again. */
-    fun openSettings()
+    /** Android's page about [app] (null = Sukrara), where a microphone that was refused is allowed again. */
+    fun openSettings(app: String? = null)
 
     /** Runs [then] once the phone is unlocked (at once when it is). */
     fun unlocked(then: () -> Unit)
@@ -348,6 +350,11 @@ class VoiceInput(
                 host.openSettings()
             }
 
+            // the service itself may not use the microphone
+            hears == VoiceHears.Service && cannot(hears) == VoiceFail.NotAllowed -> {
+                host.openSettings(now.service?.app)
+            }
+
             hears == VoiceHears.Phone && now.phone == OnPhone.Download -> {
                 host.unlocked { ears.download(tag()) }
             }
@@ -405,7 +412,9 @@ class VoiceInput(
     private fun failed(
         why: VoiceFail,
         heard: String = "",
-    ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd()).also { filledIn = form().amounts() }
+    ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd(), kept = holds()).also { filledIn = form().amounts() }
+
+    private fun holds() = form().entries?.isNotEmpty() == true
 
     /** The warnings of earlier sentences, while the amount they are about stands. */
     private fun stillOdd(): List<SaidTreatment> = before?.odd.orEmpty().filter { it.stands() }
@@ -547,7 +556,8 @@ class VoiceInput(
                     read.copy(
                         odd = stillOdd().filter { old -> fresh.none { it.kind == old.kind } } + fresh.filter { it.odd != null },
                         moved = form().moment != time,
-                        unsaved = form().entries?.isNotEmpty() == true && SaveOrder.isIn(read),
+                        kept = !read.changed && holds(),
+                        unsaved = holds() && SaveOrder.isIn(read),
                     )
                 if (read.changed) filled()
                 told.tryEmit(if (read.changed) VoiceMoment.Filled else VoiceMoment.Nothing)

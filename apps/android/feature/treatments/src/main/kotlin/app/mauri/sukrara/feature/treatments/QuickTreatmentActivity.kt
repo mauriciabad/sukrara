@@ -191,14 +191,14 @@ class QuickTreatmentActivity : ComponentActivity() {
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 0)
                 }
 
-            override fun openSettings() =
+            override fun openSettings(app: String?) =
                 unlocked {
                     // that page ends this dialog (`noHistory`): what is in it waits as a kept draft
                     val at = module.clock.now()
                     TreatmentDraft.of(form, at, module.clock.zone)?.takeIf { form.canSave(at, module.clock.zone) }?.let {
                         module.keepDraft(it, EntryWords.of(resources, form.entries.orEmpty(), mine()))
                     }
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app ?: packageName, null)))
                 }
 
             override fun unlocked(then: () -> Unit) = if (countdown == null) then() else unlock(then)

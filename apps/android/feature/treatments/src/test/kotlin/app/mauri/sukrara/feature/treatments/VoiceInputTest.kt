@@ -109,6 +109,7 @@ internal class TestVoiceHost(
     var kept: VoiceChoice? = null
     var asked = 0
     var settings = 0
+    var settingsOf: String? = null
     val listening = mutableListOf<Pair<Boolean, Boolean>>()
 
     override fun allowed() = allow
@@ -117,8 +118,9 @@ internal class TestVoiceHost(
         asked++
     }
 
-    override fun openSettings() {
+    override fun openSettings(app: String?) {
         settings++
+        settingsOf = app
     }
 
     override fun unlocked(then: () -> Unit) = then()
@@ -263,6 +265,7 @@ class VoiceInputTest {
                 say(v, sentence)
                 assertEquals(sentence, why, v.why)
                 assertFalse(sentence, v.result!!.changed)
+                assertTrue(sentence, v.result!!.kept)
                 assertEquals(sentence, listOf("5", "18", ""), amounts)
                 assertEquals(sentence, Moment.Now to mapOf(TreatmentKind.LongInsulin to Moment.Ago(60)), form.moment to form.own.toMap())
                 assertEquals(sentence, "Pasta", form.note)
@@ -890,6 +893,20 @@ class VoiceInputTest {
             assertEquals(1, ears.listened.size)
             v.pick(VoiceLanguage.Spanish)
             assertNull(v.cannot(VoiceHears.Service))
+        }
+
+    /** The service has no permission for the microphone: *Speak*'s place leads to where it is given, on that service's own page. */
+    @Test fun aServiceWithoutTheMicrophoneIsSentToItsPage() =
+        runTest {
+            ears.offers = { VoiceOffer(OnPhone.No, VoiceService("Google", keeps = false, app = "com.google.tts")) }
+            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "com.google.tts"))
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Failed(VoiceFail.NotAllowed))
+            runCurrent()
+            assertTrue(v.options)
+            v.go()
+            assertEquals("com.google.tts", host.settingsOf)
         }
 
     @Test fun changedByHandWhatWasSaidOfTheSentenceIsOver() =

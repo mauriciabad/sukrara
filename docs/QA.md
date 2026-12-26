@@ -1311,21 +1311,21 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
       *doce*, *seis* and *dieciséis*, *cuatro y media*.
 - [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Speak*: Android asks. Refuse: *Sukrara isn't allowed to use the
       microphone*. *Android settings* ends the form; allow it, open the form again: what was typed is there as a kept draft, and a tap listens. Take the permission away in Android's settings: the next tap opens the options.
-- [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *Android waits for Wi-Fi*. On Wi-Fi *Download* turns into *Speak*
+- [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *only on Wi-Fi*. On Wi-Fi *Download* turns into *Speak*
       with the options open.
 - [ ] The label while it listens says who really hears: choose the other one in the options and leave with *Back*, then listen. The same with the language.
-- [ ] **Over the lock screen** (notification, widget, tile): permission already given: it listens; the ring on *Cancel* stands still, starts anew once the form is filled in, and
+- [ ] **Over the lock screen** (notification, widget, tile): permission already given: it listens; the ring on *Cancel* is away, starts anew once the form is filled in, and
       goes on where it was after a silence. Permission not given: *Speak* asks to unlock first. Leave a filled form until the time is over: nothing in the log, and the notification
       offers the draft.
 - [ ] **TalkBack**, without headphones: silent while it listens, the haptic says when to speak, then one sentence with what was filled in, what was heard and what needs a look. With headphones:
       does its voice get into the sentence? Back, *Stop listening*, the options and the greyed reasons all by touch exploration.
-- [ ] **Aeroplane mode**: with Google, *No connection to Google, which hears you*, and the form as it was. On this phone: it hears as always. The network lost in the middle of a sentence: nothing filled in.
+- [ ] **Aeroplane mode**: with Google, *No connection to Google*, and the form as it was. On this phone: it hears as always. The network lost in the middle of a sentence: nothing filled in.
 - [ ] **Android's own microphone switch off** (Quick Settings › *Mic access*): what the person sees, Android's question or *Nothing was heard*. Write it down.
 - [ ] **Earphones**, wired and Bluetooth: which microphone hears; a sentence comes in whole from the first word, after the haptic.
 - [ ] A call, a voice recorder or music at the same time: the call isn't disturbed, the words come or the form says why not.
 - [ ] **A low while it listens** (docs/15, *Has it rung?*; measured on emulators with Android 14 and 16, nobody has heard it on a phone yet). Set *Low* above
       your glucose, open the form, tap the microphone, talk until the next reading. The alert sounds as loud and as soon as without the microphone, the form
-      says *An alert came…*, the microphone is back after about 5 s. The diagnostic log says `low: rang`; *rang with Sukrara's own player: Android played nothing* means
+      says *An alert stopped the microphone…*, the microphone is back after about 5 s. The diagnostic log says `low: rang`; *rang with Sukrara's own player: Android played nothing* means
       that the microphone didn't give way in time. What only a phone can show:
   - [ ] A phone whose speech service isn't Google's (a Samsung): `adb shell dumpsys audio` while it listens: who has the audio focus, and whether it is
         `GAIN_TRANSIENT_EXCLUSIVE`.
