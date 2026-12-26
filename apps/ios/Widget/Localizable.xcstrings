@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "12 h" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 h"
+          }
+        }
+      }
+    },
+    "24 h" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 h"
+          }
+        }
+      }
+    },
+    "3 h" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 h"
+          }
+        }
+      }
+    },
+    "6 h" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 h"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apariencia"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automática"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oscura"
+          }
+        }
+      }
+    },
     "Glucose and graph" : {
       "localizations" : {
         "es" : {
@@ -11,132 +81,212 @@
         }
       }
     },
-    "Open Sukrara" : {
+    "Glucose only" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Sukrara"
+            "value" : "Solo glucosa"
           }
         }
       }
     },
-    "Open Sukrara to show your glucose here again" : {
+    "Graph only" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Sukrara para volver a ver aquí tu glucosa"
+            "value" : "Solo gráfica"
           }
         }
       }
     },
-    "iPhone ends this after 8 hours. Your alerts go on." : {
+    "In range" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El iPhone quita esto a las 8 horas. Tus alertas siguen."
+            "value" : "En rango"
           }
         }
       }
     },
-    "iPhone ends this after 8 hours." : {
+    "Light" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El iPhone quita esto a las 8 horas."
+            "value" : "Clara"
           }
         }
       }
     },
-    "Last reading %@" : {
+    "Metrics" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Última lectura %@"
+            "value" : "Métricas"
           }
         }
       }
     },
-    "Value, time-in-range rings and the graph." : {
+    "None" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Valor, anillos de tiempo en rango y la gráfica."
+            "value" : "Ninguna"
           }
         }
       }
     },
-    "Sensor warming up" : {
+    "Number in the Rings" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calentando el sensor"
+            "value" : "Número de los anillos"
           }
         }
       }
     },
-    "Ready at %@. No glucose or alerts until then." : {
+    "Off" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listo a las %@. Hasta entonces no hay glucosa ni alertas."
+            "value" : "No"
           }
         }
       }
     },
-    "The warm-up ended at %@." : {
+    "On" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El calentamiento terminó a las %@."
+            "value" : "Sí"
           }
         }
       }
     },
-    "Waiting for the first reading" : {
+    "Only 1" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esperando la primera lectura"
+            "value" : "Solo 1"
           }
         }
       }
     },
-    "Looking for the sensor" : {
+    "Same as the App" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscando el sensor"
+            "value" : "Igual que la app"
           }
         }
       }
     },
-    "Open Sukrara and keep it open until the sensor is found. No glucose or alerts until then." : {
+    "Sensor Time Left" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Sukrara y déjala abierta hasta que encuentre el sensor. Hasta entonces no hay glucosa ni alertas."
+            "value" : "Tiempo restante del sensor"
           }
         }
       }
     },
-    "No glucose or alerts until then." : {
+    "Shown" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta entonces no hay glucosa ni alertas."
+            "value" : "Visible"
+          }
+        }
+      }
+    },
+    "The last hours, without your glucose value." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las últimas horas, sin tu valor de glucosa."
+          }
+        }
+      }
+    },
+    "Time Shown" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo mostrado"
+          }
+        }
+      }
+    },
+    "Time in Range Beside the Graph" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo en rango junto a la gráfica"
+          }
+        }
+      }
+    },
+    "Up to 2" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta 2"
+          }
+        }
+      }
+    },
+    "Up to 3" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta 3"
+          }
+        }
+      }
+    },
+    "Very good" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy bien"
+          }
+        }
+      }
+    },
+    "Your glucose, its trend and time in range." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, su tendencia y el tiempo en rango."
+          }
+        }
+      }
+    },
+    "Your glucose, its trend, time in range and the last hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, su tendencia, el tiempo en rango y las últimas horas."
           }
         }
       }

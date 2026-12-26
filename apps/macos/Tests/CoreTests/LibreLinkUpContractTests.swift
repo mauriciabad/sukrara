@@ -81,6 +81,18 @@ import Testing
         }
     }
 
+    /// Which app uploads the glucose, where a graph answer says it: the iPhone sends treatments to LibreView only beside one it knows.
+    @Test func theAppThatUploadsIsReadAsTheContractSays() throws {
+        let data = try Data(contentsOf: Contracts.url("treatments/libreview-librelink-fixture.json"))
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let cases = try #require(root["deviceType"] as? [[String: Any]])
+        #expect(cases.count > 3)
+        for c in cases {
+            let graph = LibreLinkUp.graph(c["body"] as? [String: Any] ?? [:])
+            #expect(graph != nil && graph?.deviceType == c["dtid"] as? Int, "\(c["name"] ?? "")")
+        }
+    }
+
     @Test func everyGraphAnswerBringsTheContractsReadingsAndSensor() throws {
         for c in try cases("graph.json") {
             let name = c["name"] as? String ?? ""

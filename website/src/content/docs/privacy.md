@@ -180,9 +180,29 @@ runs that address sees your IP address. With any other source it isn't made.
 If you invite somebody to follow you (Settings › Sharing), your glucose leaves the iPhone as it leaves Sukrara for Android: end-to-end
 encrypted, through the same public relays (the table above, *Sharing with people over the internet*). What goes: readings,
 alerts, treatments and notes, your sensor's start and end, how your source is doing, the levels and graph settings followers
-can mirror, and the name you type. Before you allow the first person, and once nobody follows you any more, none of it is
+can mirror, and the name and drawn picture you choose. Before you allow the first person, and once nobody follows you any more, none of it is
 sent; the relays then see only your invites, the list of followers and a backup of it, all encrypted, and your IP address.
-The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only.
+The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only. Only if you say yes, your
+sharing key with your name also goes to your iCloud Keychain, so that a new iPhone of yours can bring your followers along: your first
+invite asks, with the switch on, and you change it whenever you like in Settings › Backup; off takes it out of there again. Apple encrypts it so that only your own devices can read it.
+A recovery code, protected by your password, is made only when you ask for it, and goes where you paste it.
+
+If you turn on *Write to Apple Health* (Settings › Apple Health, off until you do), Sukrara writes your glucose, insulin and carbs into
+Apple Health on your iPhone, and only those you allow on Apple's own sheet. It reads nothing there. The apps you allow in Health can read
+them, and Apple may keep them in your iCloud if you use Health there. They stay in Health when you turn this off; delete them there. If you
+follow somebody, nothing of theirs is written.
+
+Test versions can also send your glucose, insulin, carbs and notes to LibreView (Settings › Share with Apps › LibreView). It is off until
+you turn it on and sign in. What goes, to Abbott: your LibreView e-mail and password when it signs in; then the glucose of a sensor this
+iPhone reads, with its times (and so your time zone) and trend, the sensor's start and number, the insulin, carbs and notes you log, a
+device ID made from your e-mail, and the name and date of birth your LibreView account already has. While the Libre app reads your sensor
+only the insulin, carbs and notes go, with a random device ID. You choose which of them are sent. Your e-mail and password are in the iPhone's keychain, for this iPhone only,
+until you tap *Sign Out*; what LibreView has stays in your account there.
+
+Test versions can also upload to your own Nightscout site and to your Tidepool account (Settings › Share with Apps). Both are off until you
+turn them on. What goes, and to whom, is what the table above says of *Nightscout upload* and *Tidepool upload*, with the iPhone's battery for the
+phone's. Your token or API secret, Tidepool's sign-in and the account's e-mail are in the iPhone's keychain, for this iPhone only, until you
+tap *Remove Nightscout Site* or *Sign Out* (the e-mail stays, so that you can sign in again); your Tidepool password isn't kept. What they got stays there.
 
 ## Sukrara for Garmin
 

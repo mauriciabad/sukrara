@@ -9,14 +9,32 @@
     },
     "NSBluetoothAlwaysUsageDescription" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sensor sends its readings over Bluetooth, also while Sukrara is closed." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu sensor envía sus lecturas por Bluetooth, también con Sukrara cerrada." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Readings come from your sensor, and go between phones near each other, over Bluetooth, also while Sukrara is closed." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las lecturas llegan de tu sensor, y pasan entre móviles cercanos, por Bluetooth, también con Sukrara cerrada." } }
+      }
+    },
+    "NSCalendarsWriteOnlyAccessUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara adds the day your sensor ends to your calendar. It can't see what is in it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara añade a tu calendario el día en que termina tu sensor. No puede ver lo que hay en él." } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara reads the glucose from Juggluco on another phone on this Wi-Fi." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara lee la glucosa de Juggluco en otro móvil de esta red wifi." } }
       }
     },
     "NSCameraUsageDescription" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara uses the camera to scan the QR code of an invite." } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara usa la cámara para escanear el código QR de una invitación." } }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara writes your glucose, insulin and carbs into Health, for the apps you let read them there." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escribe tu glucosa, tu insulina y tus hidratos en Salud, para las apps a las que dejes leerlos allí." } }
       }
     },
     "NFCReaderUsageDescription" : {

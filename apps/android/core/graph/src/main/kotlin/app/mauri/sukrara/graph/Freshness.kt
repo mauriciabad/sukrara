@@ -282,25 +282,6 @@ enum class Freshness(
 }
 
 /**
- * The trend beside a value: the arrow, or [NONE] = no trend to show (no rate, or the value is struck through) — a
- * hollow ring of the arrow's size, which has no direction so it can't be read as steady. Text places write [RING].
- */
-enum class TrendMark {
-    ARROW,
-    NONE,
-    ;
-
-    companion object {
-        const val RING = "○"
-
-        /** The ring in an arrow's square box of [size]: radius and stroke. */
-        fun ringRadius(size: Float) = size * 0.24f
-
-        fun ringStroke(size: Float) = size * 0.11f
-    }
-}
-
-/**
  * [Freshness.look]'s answer: the [state]; for a value its [text] (number or LO / HI), whether it's [strike]n through
  * and grey, its [trend] (null without a value) and whether the sensor is past its end and still sending
  * ([pastEnd]: the "Replace sensor" pill) or has just [ended] (the "Ended · Replace sensor" pill); [fresh] for the time and the chart.

@@ -164,8 +164,8 @@ public struct CareLinkTreatment: Codable, Equatable, Hashable, Sendable {
         self.programmed = programmed
     }
 
-    /// As the treatment log, the card and the alert rules take it (a logged rapid dose mutes highs as any does). It
-    /// never travels: the Mac uploads nothing.
+    /// As the treatment log, the card and the alert rules take it (a logged rapid dose mutes highs as any does), in its first
+    /// version. What others follow is `CareLinkState.pumpLog`.
     public var treatment: Treatment {
         Treatment(id: id, k: kind, a: amount, t: Int64(t), u: Int64(t) * 1000, o: .phone)
     }

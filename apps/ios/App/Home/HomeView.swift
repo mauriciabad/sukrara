@@ -9,6 +9,8 @@ import SwiftUI
 enum HomeRoute: Hashable {
     case log, settings, following, source, sharing
     case sensor(SensorStep)
+    case pump(PumpPage)
+    case upload(UploadPlace)
 }
 
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
@@ -48,6 +50,8 @@ struct HomeView: View {
                 case .following: FollowingView()
                 case .source: SourceView()
                 case .sharing: SharingView()
+                case .pump(let page): PumpPageView(page: page)
+                case .upload(let place): UploadPage(place: place)
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -61,12 +65,28 @@ struct HomeView: View {
             .navigationDestination(for: PlacePage.self) { PlacePageView(page: $0) }
         }
         .modifier(ShakeToUndo())
+        .readsPen(Bindable(model.doors.pens).asksToRead)
         .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
+        .onChange(of: model.doors.pump.opens, initial: true) {
+            guard let page = model.doors.pump.opens else { return }
+            model.doors.pump.opens = nil
+            path.append(HomeRoute.pump(page))
+        }
+        .onChange(of: model.doors.sending.opens, initial: true) {
+            guard let place = model.doors.sending.opens else { return }
+            model.doors.sending.opens = nil
+            path.append(HomeRoute.upload(place))
+        }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
             model.answersAlert = nil
             job = .add(focus: kind == .carbs ? .carbs : .rapid)
+        }
+        .onChange(of: model.doors.siri.opensEntry, initial: true) {
+            guard let entry = model.doors.siri.opensEntry else { return }
+            model.doors.siri.opensEntry = nil
+            job = .edit(entry)
         }
         // chosen on a notification; a form that is open is finished first
         .asksToForgetSensor(
@@ -83,7 +103,7 @@ struct HomeView: View {
         }
         .sheet(isPresented: $isInvited) { ChangeSourceFlow(start: .invite) }
         .sheet(item: $job) { job in
-            TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
+            TreatmentSheet(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }
     }
 }
@@ -275,7 +295,7 @@ private struct FollowedTitle: ViewModifier {
                         Button {
                             path.append(HomeRoute.following)
                         } label: {
-                            PersonPicture(name: model.glucose.name, side: 40)
+                            PersonPicture(name: model.glucose.name, picture: model.link.picture, side: 40)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Following")

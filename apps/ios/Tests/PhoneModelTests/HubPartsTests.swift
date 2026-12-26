@@ -43,6 +43,7 @@ struct HubPartsTests {
         let world = LiveWorld()
         let probe = Probe()
         world.logic.parts.all = [Stuck(), probe]
+        world.logic.partsPatience = 2
         await world.start()
         await world.reading(50)
         #expect(probe.told.first == "begin" && probe.told.last == "added 1", "\(probe.told)")

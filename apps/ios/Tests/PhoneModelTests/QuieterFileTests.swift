@@ -67,11 +67,8 @@ struct QuieterFileTests {
         private func json(_ rules: AlertSettings) -> [String: Any] { Self.json(rules) }
     }
 
-    /// No file changes them, for an iPhone has no page where they could be seen (`SettingsFile.keeping`).
-    private static let stay: [String] = [
-        "source", "rings", "ringsPump", "pump", "sensorEnded", "highCheck", "persistence.", "escalation.",
-        "notificationActions.",
-    ]
+    /// No file changes them: by whose settings a follower alerts, and where the alarms ring (`SettingsFile.keeping`).
+    private static let stay = ["source", "rings", "ringsPump"]
     /// Changed alone they make nothing quieter: a very low is never off at night.
     private static let harmless: Set<String> = ["v", "sounds.shuffle", "night.alerts.very_low.on"]
 
@@ -200,7 +197,7 @@ struct QuieterFileTests {
                 }
             }
         }
-        if Self.stay.contains(where: { part.name == $0 || $0.hasSuffix(".") && part.name.hasPrefix($0) }) {
+        if Self.stay.contains(where: { part.name == $0 }) {
             #expect(changes == 0, "a file changes it, and no page shows it")
         } else if Self.harmless.contains(part.name) {
             #expect(said == 0)
@@ -246,7 +243,8 @@ struct QuieterFileTests {
         new.sensorEnd.set([])
         #expect(quieter().ways.map(\.what) == [.fewerReminders])
         new.alerts[.low].threshold = 60
-        #expect(quieter().later.map(\.when) == [.turnedOn])
+        // that low is as it was before until the alerts are turned on again: with the night or another alert it has nothing to do
+        #expect(quieter().later.map(\.when) == [.alertsOn])
         #expect(quieter().later.first?.ways.map(Words.name) == ["Low"])
     }
 }

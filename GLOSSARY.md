@@ -398,8 +398,19 @@ To save history or settings as a file.
 To send your data to a service such as LibreView or Nightscout, by itself.
 _Avoid_: sync, publish · sincronizar, publicar
 
+**Take over the upload** · Tomar el relevo:
+To upload to LibreView instead of the device that does it now, which then stops. For a sensor it is *take over the sensor*.
+_Avoid_: replace, switch · reemplazar, sustituir
+
+**Earlier glucose** · Glucosa anterior:
+Glucose this device has and doesn't upload by itself, because another phone or app may have sent it already.
+_Avoid_: backlog, missing data · atrasada, pendiente
+
 **Share with apps** · Compartir con apps:
 To give your glucose to other apps, watches and services.
+
+**Apple Health** · Salud de Apple:
+Where an iPhone keeps a person's health data, for the apps they allow. Its app is *Health* · *Salud*.
 
 **Broadcasts to apps** · Difusión a apps:
 Sending each reading to the apps on this phone that ask for it.
@@ -616,6 +627,12 @@ now with its graph. iOS ends it after 8 hours. It isn't a widget: those the pers
 same in Spanish.
 _Avoid_: live widget, live notification · widget en vivo, actividad en vivo
 
+**StandBy** · En reposo:
+iOS's own name for what an iPhone shows while it charges on its side: two small widgets, or the Live Activity over the whole screen; all red in the dark.
+
+**CarPlay's Dashboard** · Panel de CarPlay:
+Apple's name for the car screen's page with the map, the music and the Live Activity.
+
 **Focus** · Concentración, **Silent mode** · Modo silencio:
 Apple's names for what keeps an iPhone or a Mac quiet: a Focus is chosen by name (*Sleep*), silent mode is the iPhone's switch or button.
 What rings *like an alarm* goes through both.
@@ -679,6 +696,14 @@ The coloured shape behind the glucose in the menu bar.
 **Read aloud** · Leer en voz alta:
 Sukrara saying the glucose and its trend.
 _Avoid_: speak · anunciar, hablar
+
+**Assistant** · Asistente:
+What answers a question asked in one's own words, or does what it is told: Siri, Gemini, ChatGPT, Claude.
+_Avoid_: bot, agent · bot, agente
+
+**AI app** · App de IA:
+An app whose assistant is a language model: ChatGPT, Claude. What it reads goes to the company behind it.
+_Avoid_: chatbot, LLM · chatbot, LLM
 
 **Watch face** · Esfera:
 The watch's main screen. Sukrara's is *Sukrara Aura*.

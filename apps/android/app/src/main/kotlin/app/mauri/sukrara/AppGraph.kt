@@ -2088,10 +2088,13 @@ class AppGraph(
                     combine(
                         spec,
                         monitor.pumpHub.state.map { it.source != null },
-                        // one Sukrara can't read rings too, and never links
-                        pump.system.map { it?.unread == true },
+                        pump.system,
                         alerts.store.settings.map { it.rings.isEmpty() },
-                    ) { s, linked, unread, open -> s?.owner == true && (linked || unread) && open }.distinctUntilChanged()
+                    ) { s, linked, system, open ->
+                        // one Sukrara can't read rings too, and never links; none rings for a glucose it doesn't get
+                        val rings = PumpRings.hears(system, s?.kind)
+                        s?.owner == true && rings != null && (linked || rings.unread) && open
+                    }.distinctUntilChanged()
                 }
             },
             choosePump = {

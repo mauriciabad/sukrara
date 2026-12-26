@@ -83,7 +83,7 @@ Checks
               lines, or a fifth `Reading(` argument; Swift `Reading(… trend:`; the
               Mac's setter is internal to SukraraCore) outside
               TrendRate; `TrendRate.annotate(` outside 'trend_annotate_ok'; a Nightscout direction name or a trend arrow
-              glyph in a string literal outside the TrendAngle files (Android graph/CardModel.kt, Mac SukraraGraph
+              glyph in a string literal outside the TrendAngle files (Android graph/TrendAngle.kt, Mac SukraraGraph
               Freshness.swift) and allow.json 'trend_names_ok' (the xDrip+ broadcast's own rule). Whole tree.
   clock       every clock time goes through THE clock formatter with the one 24-hour setting (Android :core:graph
               ClockText.kt, Mac SukraraCore Clock.swift, Windows Sukrara.Core Clock.cs; no own hour24 flag or time
@@ -1020,7 +1020,7 @@ def check_card(ch, rep):
                 rep.add("FAIL", "card-surface", "surface '%s' (%s) never names %s in its files %s: move the entry to the files that\n"
                         "draw it, or remove the surface from %s and the enum." % (s["id"], plat, const(c), ", ".join(s["files"]), SURFACES))
             # the surface among the call's own arguments (no nested call before it)
-            spoken = c is not None and re.search(r"\bA11y\.\w+\([^()]*" + re.escape(const(c)) + r"\b", joined)
+            spoken = c is not None and re.search(r"\b(?:A11y\.\w+|GlucoseCard\.accessibilityLabel)\([^()]*" + re.escape(const(c)) + r"\b", joined)
             if s["kind"] == "glyph" and not re.search(r"GlucoseCard\.[fF]ace\(", joined) and not spoken:
                 rep.add("FAIL", "card-surface", "glyph surface '%s' (%s) must take the value / trend / freshness from GlucoseCard.face." % (s["id"], plat))
         # every surface is rendered by a cross-surface test
@@ -1092,7 +1092,7 @@ TREND_KT = KT_MODEL + "TrendRate.kt"
 TREND_SWIFT = MAC_SOURCES + "SukraraCore/Model/TrendRate.swift"
 TREND_CS = WIN_SOURCES + "Sukrara.Core/Model/TrendRate.cs"
 # the TrendAngle files: the one place a band becomes a text arrow or a Nightscout direction name
-TREND_ANGLE = (ANDROID + "core/graph/src/main/kotlin/app/mauri/sukrara/graph/CardModel.kt",
+TREND_ANGLE = (ANDROID + "core/graph/src/main/kotlin/app/mauri/sukrara/graph/TrendAngle.kt",
                MAC_SOURCES + "SukraraGraph/Freshness.swift",
                WIN_SOURCES + "Sukrara.Graph/Freshness.cs")
 SENSOR_RATE = re.compile(r"\b[sS]ensorRate\b")
@@ -1532,6 +1532,8 @@ def check_settings(ch, rep):
         # the iPhone has what a person can set there: whether it must have it is its feature's word (parity-features)
         places = on + (["iphone"] if s.get("iphone") else [])
         on = on or places
+        if "iphoneNo" in s and (s.get("iphone") or len(str(s["iphoneNo"]).strip()) < 10):
+            rep.add("FAIL", "settings", "setting %s: 'iphoneNo' says why the iPhone has none of it, and then it has no 'iphone' place." % sid)
         only = s.get("only") or {}
         if not on:
             rep.add("FAIL", "settings", "setting %s is on no platform." % sid)

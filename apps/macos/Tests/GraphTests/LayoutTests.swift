@@ -381,6 +381,8 @@ enum DefaultAlertRules {
                                         (.value, CGSize(width: 103, height: 44)),
                                         (.slots, CGSize(width: 103, height: 44)), (.graph, size),
                                     ]
+                                // the value of a small one, beside the graph
+                                case .activitySmall: [(.value, CGSize(width: 69, height: 54)), (.graph, size)]
                                 default: [(.all, size)]
                                 }
                             let lays = parts.map { part, box in

@@ -243,7 +243,7 @@ object SettingsSpec {
         SettingInfo("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", null, null, null, listOf()),
         SettingInfo("source.pump", "string", null, false, null, "graph:sourcePump", "defaults:sourcePump", null, null, null, listOf()),
         SettingInfo("source.pumpWhose", "string", null, false, null, "state:pumpWhose", "defaults:pumpWhose", null, null, null, listOf()),
-        SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac reads Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
+        SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac and the iPhone read Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
         SettingInfo("source.jugglucoSecret", "secret", null, false, null, "secure:juggluco", "keychain:jugglucoSecret", null, null, null, listOf()),
         SettingInfo("source.nightscoutUrl", "string", null, false, null, "state:nightscoutUrl", "defaults:nightscoutURL", null, null, null, listOf()),
         SettingInfo("source.nightscoutTreatments", "bool", null, false, null, "state:nightscoutTreatments", "defaults:nightscoutTreatments", null, null, null, listOf()),
@@ -287,14 +287,14 @@ object SettingsSpec {
         SettingInfo("lock.appearance", "enum", null, false, null, "lock:lockAppearance", "", null, "android", "Android lock screen (LSPosed)", listOf()),
         SettingInfo("root.use", "enum", null, false, null, "statusbar:useRoot", "", null, "android", "Root and LSPosed are Android's", listOf()),
         SettingInfo("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", null, "android", "The treatment dialog over the Android lock screen; the Mac has no lock screen entry", listOf()),
-        SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", null, "android", "The Mac's treatment form has no microphone yet (#200); it gets this same setting", listOf()),
-        SettingInfo("voice.hears", "string", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
         SettingInfo("car.on", "bool", null, false, null, "car:carOn", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.look", "enum", null, false, null, "car:carLook", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.size", "enum", null, false, null, "car:carSize", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", null, "android", "The Mac's treatment form has no microphone yet (#200); it gets this same setting", listOf()),
+        SettingInfo("voice.hears", "string", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", null, "android", "Watch apps read the phone the watch is paired to", listOf()),
         SettingInfo("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", null, "android", "Phone-side local API for apps on the phone and the home network", listOf()),
@@ -319,7 +319,7 @@ object SettingsSpec {
         SettingInfo("pens.offer", "number", "penOffer", false, null, "pens:penOffer", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.notify", "bool", null, false, null, "pens:penNotify", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.pen", "group", null, false, null, "pens:pens", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
-        SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
+        SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone (an iPhone too) knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("sensorCalendar.calendarId", "enum", null, false, null, "integrations:sensorCalendarId", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("pump.shape", "enum", null, false, null, "graph:pumpShape", "defaults:pumpShape", null, null, null, listOf()),
         SettingInfo("pump.rateCorrections", "bool", null, true, "graph.pumpCorrections", "graph:pumpCorrections", "defaults:pumpCorrections", null, null, null, listOf()),
@@ -460,14 +460,14 @@ object SettingsSpec {
         const val LOCK_APPEARANCE = "lockAppearance"
         const val USE_ROOT = "useRoot"
         const val LOCK_TREATMENT_TIME = "lockTreatmentTime"
-        const val VOICE_LANGUAGE = "voiceLanguage"
-        const val VOICE_HEARS = "voiceHears"
         const val CAR_ON = "carOn"
         const val CAR_LOOK = "carLook"
         const val CAR_SIZE = "carSize"
         const val CAR_AXIS_LABELS = "carAxisLabels"
         const val CAR_METRICS = "carMetrics"
         const val CAR_OWN_CARD = "carOwnCard"
+        const val VOICE_LANGUAGE = "voiceLanguage"
+        const val VOICE_HEARS = "voiceHears"
         const val GARMIN = "garmin"
         const val XDRIP_SERVER = "xdripServer"
         const val NIGHTSCOUT_SERVER = "nightscoutServer"

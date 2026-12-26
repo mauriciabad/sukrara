@@ -76,7 +76,7 @@ struct InviteSheet: View {
     @ViewBuilder private func page(_ step: InviteStep, _ now: Date) -> some View {
         switch step {
         case .form:
-            InviteForm(made: { invite = $0 }).toolbar { close }
+            InviteForm(made: { invite = $0 }, asks: { seen = $0 }).toolbar { close }
         case .waits(let sent):
             InviteCodePage(invite: sent, now: now, another: another)
                 .toolbar {
@@ -136,10 +136,12 @@ extension InviteStep {
 /// For whom, and what they may do. Nothing here has to be filled in but your own name, the first time.
 private struct InviteForm: View {
     let made: (SentInvite) -> Void
+    let asks: (FollowRequest) -> Void
     @Environment(AppModel.self) private var model
     @State private var label = ""
     @State private var name = ""
     @State private var canAdd = false
+    @State private var inCloud: Bool?
     @State private var work = PageWork()
     @State private var problem: Problem?
 
@@ -159,6 +161,7 @@ private struct InviteForm: View {
                     Text("Your followers see it, to know whose glucose it is.")
                 }
             }
+            BesideYouSection(asks: asks)
             Section {
                 LabeledContent("For") {
                     TextField("Optional", text: $label)
@@ -173,6 +176,9 @@ private struct InviteForm: View {
                 Toggle("Can Add Treatments", isOn: $canAdd)
             } footer: {
                 Text("The carbs, insulin and notes they add appear in your log. You can change it later.")
+            }
+            if facts.state == .never {
+                ComesAlongSection(isOn: $inCloud)
             }
             Section {
             } footer: {
@@ -205,13 +211,34 @@ private struct InviteForm: View {
 
     private func make() {
         let mine = model.sharing?.name == nil ? SharedName.clean(name) : nil
+        let answer = model.sharing.flatMap { $0.state == .never ? inCloud ?? $0.backup.startsInCloud : nil }
         work.run {
-            await model.inviteSomeone(label: SharedName.clean(label), canAdd: canAdd, name: mine)
+            // before there is a key. An answer that can't be kept is none: then nothing goes to iCloud, and Sharing asks
+            if let answer { _ = await model.set(inCloud: answer) }
+            return await model.inviteSomeone(label: SharedName.clean(label), canAdd: canAdd, name: mine)
         } then: { answer in
             switch answer {
             case .success(let invite): made(invite)
             case .failure(let error): problem = error.problem
             }
+        }
+    }
+}
+
+/// Asked with the first invite, which makes what is kept there: whether a new iPhone brings the followers along. nil = not touched.
+struct ComesAlongSection: View {
+    @Binding var isOn: Bool?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { isOn ?? model.sharing?.backup.startsInCloud ?? false }, set: { isOn = $0 })) {
+                Text(.sharing("Followers Come to a New iPhone"))
+            }
+        } footer: {
+            Text(
+                .sharing(
+                    "What they need is then in your iCloud Keychain, which nobody but you can read, not even Apple."))
         }
     }
 }
@@ -331,7 +358,7 @@ private struct RequestPage: View {
         return List {
             Section {
                 VStack(spacing: 8) {
-                    PersonPicture(name: Words.given(request.name), side: 84)
+                    PersonPicture(name: Words.given(request.name), picture: request.picture, side: 84)
                     Text(verbatim: Words.asks(request)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(verbatim: Words.used(request, now: now)).foregroundStyle(.secondary)
                 }
@@ -377,7 +404,9 @@ private struct RequestPage: View {
     }
 
     @ViewBuilder private var code: some View {
-        if request.needsCode {
+        if request.isNearby {
+            NearbyCodeSection(request: request)
+        } else if request.needsCode {
             Section {
                 LabeledContent("Their Code") {
                     TextField("4 digits", text: $typed)

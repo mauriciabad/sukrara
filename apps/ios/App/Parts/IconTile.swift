@@ -10,6 +10,9 @@ struct IconTile: View {
         case symbol(String)
         /// Sukrara's own icon of a thing on the card (sensor, pump, pen, an alert level).
         case own(String)
+        /// A service of someone else's: its first letter. Its logo is its maker's, and an app in the App Store shows none
+        /// (docs/20-publishing.md "iPhone: the App Store").
+        case letter(String)
     }
 
     let mark: Mark
@@ -21,6 +24,8 @@ struct IconTile: View {
             switch mark {
             case .symbol(let name): Image(systemName: name).font(.system(size: side * 0.52, weight: .medium))
             case .own(let name): Image(name).resizable().scaledToFit().frame(width: side * 0.7, height: side * 0.7)
+            case .letter(let letter):
+                Text(verbatim: letter).font(.system(size: side * 0.56, weight: .bold, design: .rounded))
             }
         }
         .foregroundStyle(.white)

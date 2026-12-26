@@ -23,10 +23,11 @@ struct LogRow: View {
         layout {
             KindMark(kind: entry.k).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: Words.treatment(entry))
+                Text(verbatim: words)
                 if entry.k != .note, !entry.n.isEmpty {
                     Text(verbatim: entry.n).font(.subheadline).foregroundStyle(.secondary)
                 }
+                if entry.fromPen { Text(PenWords.from(entry)).font(.subheadline).foregroundStyle(.secondary) }
                 Text(verbatim: showsAge ? Words.timeAndAge(entry.t, now: now) : Words.time(entry.t))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -53,6 +54,12 @@ struct LogRow: View {
             }
         }
         .problemAlert($problem)
+    }
+
+    /// A set change names its set; a bolus of the pump is said as the pump says it.
+    private var words: String {
+        if entry.k == .site { return PumpText.change(entry, mine: model.pumpCare?.sets ?? []) }
+        return PumpText.bolus(entry, in: model.pump) ?? Words.treatment(entry)
     }
 
     /// No question first: *Undo* follows.

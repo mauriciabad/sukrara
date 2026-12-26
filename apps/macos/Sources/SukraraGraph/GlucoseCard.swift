@@ -453,11 +453,13 @@ public enum GlucoseCard {
         let padX = size * 0.5, padY = size * 0.25
         let w = min(icon + gap + Ink.width(text, font) + 2 * padX, room), h = size * 1.2 + 2 * padY
         let box = CGRect(x: plot.midX - w / 2, y: plot.minY + 2 * d, width: w, height: h)
-        if !pal.knockout {
-            ctx.setFillColor(pal.bg.copy(alpha: 0.9) ?? pal.bg)
-            ctx.addPath(CGPath(roundedRect: box, cornerWidth: h / 2, cornerHeight: h / 2, transform: nil))
-            ctx.fillPath()
-        }
+        ctx.saveGState()
+        // one ink has no ground to write on: the line that runs under the time is erased instead
+        if pal.knockout { ctx.setBlendMode(.destinationOut) }
+        ctx.setFillColor(pal.bg.copy(alpha: pal.knockout ? 1 : 0.9) ?? pal.bg)
+        ctx.addPath(CGPath(roundedRect: box, cornerWidth: h / 2, cornerHeight: h / 2, transform: nil))
+        ctx.fillPath()
+        ctx.restoreGState()
         ctx.saveGState()
         ctx.clip(to: box)
         let iconBox = CGRect(x: box.minX + padX, y: box.midY - icon / 2, width: icon, height: icon)

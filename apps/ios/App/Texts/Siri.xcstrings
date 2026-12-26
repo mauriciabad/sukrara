@@ -1,7 +1,1186 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a las %2$@"
+          }
+        }
+      }
+    },
+    "%@ grams" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gramos"
+          }
+        }
+      }
+    },
+    "%@ grams of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gramos de hidratos"
+          }
+        }
+      }
+    },
+    "%@ of %@? Only the amount was said" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%1$@ de %2$@? Solo se ha dicho la cantidad"
+          }
+        }
+      }
+    },
+    "%@ of %@? That's what you usually take of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%1$@ de %2$@? Es lo que sueles ponerte de %3$@"
+          }
+        }
+      }
+    },
+    "%@ of %@? You haven't logged an amount like that lately" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%1$@ de %2$@? No has registrado una cantidad así últimamente"
+          }
+        }
+      }
+    },
+    "%@ units" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades"
+          }
+        }
+      }
+    },
+    "%@ units of long-acting insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades de insulina lenta"
+          }
+        }
+      }
+    },
+    "%@ units of rapid insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades de insulina rápida"
+          }
+        }
+      }
+    },
+    "%@'s log" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de %@"
+          }
+        }
+      }
+    },
+    "1 gram" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 gramo"
+          }
+        }
+      }
+    },
+    "1 gram of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 gramo de hidratos"
+          }
+        }
+      }
+    },
+    "1 unit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad"
+          }
+        }
+      }
+    },
+    "1 unit of long-acting insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad de insulina lenta"
+          }
+        }
+      }
+    },
+    "1 unit of rapid insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad de insulina rápida"
+          }
+        }
+      }
+    },
+    "Action button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón de acción"
+          }
+        }
+      }
+    },
+    "Add Treatment and Read Insulin Pen, which open Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir tratamiento y Leer pluma de insulina, que abren Sukrara"
+          }
+        }
+      }
+    },
+    "Add Treatment, which opens Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir tratamiento, que abre Sukrara"
+          }
+        }
+      }
+    },
+    "Ask Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta a Siri"
+          }
+        }
+      }
+    },
+    "Ask for past glucose or treatments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar glucosa o tratamientos pasados"
+          }
+        }
+      }
+    },
+    "Ask for your glucose now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar tu glucosa de ahora"
+          }
+        }
+      }
+    },
+    "Asks for Face ID or the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide Face ID o el código"
+          }
+        }
+      }
+    },
+    "At %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A las %@"
+          }
+        }
+      }
+    },
+    "Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidratos"
+          }
+        }
+      }
+    },
+    "Check the amount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la cantidad"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Control Center" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centro de control"
+          }
+        }
+      }
+    },
+    "Controls" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controles"
+          }
+        }
+      }
+    },
+    "Don't Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No guardar"
+          }
+        }
+      }
+    },
+    "Grams, for example 15" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gramos, por ejemplo 15"
+          }
+        }
+      }
+    },
+    "How many grams of carbs?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuántos gramos de hidratos?"
+          }
+        }
+      }
+    },
+    "How many units of long-acting insulin?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuántas unidades de insulina lenta?"
+          }
+        }
+      }
+    },
+    "How many units of rapid insulin?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuántas unidades de insulina rápida?"
+          }
+        }
+      }
+    },
+    "How much? Say each kind with its amount: “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuánto? Di cada tipo con su cantidad: «%@»"
+          }
+        }
+      }
+    },
+    "In iPhone's Settings, under Action Button, choose Controls or Shortcut." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes del iPhone, en «Botón de acción», elige Controles o Atajo."
+          }
+        }
+      }
+    },
+    "Is it %@? It was heard as a time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Son %@? Se ha oído como una hora"
+          }
+        }
+      }
+    },
+    "It isn't in the log any more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está en el registro."
+          }
+        }
+      }
+    },
+    "It was changed since, and is %@ now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha cambiado desde entonces, y ahora es %@."
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Lock Screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla de bloqueo"
+          }
+        }
+      }
+    },
+    "Log ${rapid} of rapid, ${long} of long-acting insulin, ${carbs} of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar ${rapid} de insulina rápida, ${long} de lenta y ${carbs} de hidratos"
+          }
+        }
+      }
+    },
+    "Log Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar hidratos"
+          }
+        }
+      }
+    },
+    "Log Rapid Insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar insulina rápida"
+          }
+        }
+      }
+    },
+    "Log a treatment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apuntar un tratamiento"
+          }
+        }
+      }
+    },
+    "Log carbs or insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar hidratos o insulina"
+          }
+        }
+      }
+    },
+    "Log with Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar con Siri"
+          }
+        }
+      }
+    },
+    "Log, by Siri or on an alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar, con Siri o en una alerta"
+          }
+        }
+      }
+    },
+    "Long-acting insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina lenta"
+          }
+        }
+      }
+    },
+    "Look for Sukrara there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca Sukrara allí."
+          }
+        }
+      }
+    },
+    "Minutes ago" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutos atrás"
+          }
+        }
+      }
+    },
+    "No treatment heard. Say, for example: “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: «%@»"
+          }
+        }
+      }
+    },
+    "No, don't save it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, no lo guardes"
+          }
+        }
+      }
+    },
+    "Not Saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha guardado"
+          }
+        }
+      }
+    },
+    "Not Undone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha deshecho"
+          }
+        }
+      }
+    },
+    "Not clear what to correct. Change it by hand" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro qué corregir. Cámbialo a mano"
+          }
+        }
+      }
+    },
+    "Not clear when it was. Say only what it was, “%@”, and set the time by hand" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro cuándo fue. Di solo qué ha sido, «%@», y pon la hora a mano"
+          }
+        }
+      }
+    },
+    "Not saved yet: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin guardar: %@"
+          }
+        }
+      }
+    },
+    "Not understood: “%@”. Say, for example: “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha entendido: «%1$@». Di, por ejemplo: «%2$@»"
+          }
+        }
+      }
+    },
+    "Of what? Say each amount with its kind: “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿De qué? Di cada cantidad con su tipo: «%@»"
+          }
+        }
+      }
+    },
+    "On an Alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En una alerta"
+          }
+        }
+      }
+    },
+    "Only %@? If you meant portions of 10 g, change it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Solo %@? Si eran raciones de 10 g, cámbialo"
+          }
+        }
+      }
+    },
+    "Open it, touch and hold an empty place, then tap Add a Control." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ábrelo, mantén pulsado un hueco vacío y toca «Añadir un control»."
+          }
+        }
+      }
+    },
+    "Opens Sukrara and scans your NovoPen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara y escanea tu NovoPen."
+          }
+        }
+      }
+    },
+    "Or rapid insulin, or long-acting insulin. Siri asks how much, and saves it once you say yes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O insulina rápida, o insulina lenta. Siri te pregunta cuánto y lo guarda cuando dices que sí."
+          }
+        }
+      }
+    },
+    "Rapid insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina rápida"
+          }
+        }
+      }
+    },
+    "Read Glucose Aloud" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la glucosa en voz alta"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "Save %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Guardar %@?"
+          }
+        }
+      }
+    },
+    "Save Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar hidratos"
+          }
+        }
+      }
+    },
+    "Saved: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado: %@"
+          }
+        }
+      }
+    },
+    "Saves insulin or carbs you took, once you have said yes. With nothing filled in it asks which and how much." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda la insulina o los hidratos que has tomado cuando dices que sí. Sin nada rellenado, te pregunta qué y cuánto."
+          }
+        }
+      }
+    },
+    "Sent: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado: %@"
+          }
+        }
+      }
+    },
+    "Siri and Controls" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri y controles"
+          }
+        }
+      }
+    },
+    "Siri, Control Center, Action button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri, centro de control, botón de acción"
+          }
+        }
+      }
+    },
+    "Still %@? Only the kind was said" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Siguen siendo %@? Solo se ha dicho el tipo"
+          }
+        }
+      }
+    },
+    "Sukrara is still starting. This is kept here and saved by itself. Don't repeat it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara aún se está abriendo. Queda aquí y se guardará solo. No lo repitas."
+          }
+        }
+      }
+    },
+    "Sukrara is still starting. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara aún se está abriendo. Vuelve a intentarlo dentro de un momento."
+          }
+        }
+      }
+    },
+    "Sukrara shows another log now than when you typed this. Log it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra ahora otro registro que cuando escribiste esto. Regístralo otra vez."
+          }
+        }
+      }
+    },
+    "Takes back what was last logged with Siri, a shortcut or an alert's text field." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshace lo último registrado con Siri, un atajo o el campo de texto de una alerta."
+          }
+        }
+      }
+    },
+    "Takes back what was last logged without opening Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshace lo último registrado sin abrir Sukrara."
+          }
+        }
+      }
+    },
+    "Tap to open it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para abrirlo."
+          }
+        }
+      }
+    },
+    "That amount isn't possible. Nothing was saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa cantidad no es posible. No se ha guardado nada."
+          }
+        }
+      }
+    },
+    "That's more than can be saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es más de lo que se puede guardar"
+          }
+        }
+      }
+    },
+    "The average, the time in range and the lows. Also today, yesterday, or the last 7, 14, 30 or 90 days." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La media, el tiempo en rango y las bajas. También hoy, ayer o los últimos 7, 14, 30 o 90 días."
+          }
+        }
+      }
+    },
+    "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formulario tiene esa misma cantidad de otra cosa. Para cambiar de qué es, empieza por «no». Si son las dos, escríbela"
+          }
+        }
+      }
+    },
+    "The insulin and carbs of the last 24 hours, with their totals." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina y los hidratos de las últimas 24 horas, con sus totales."
+          }
+        }
+      }
+    },
+    "The log of the person you follow" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El registro de la persona a la que sigues"
+          }
+        }
+      }
+    },
+    "The pen logged %@ at %@ already" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pluma ya registró %1$@ a las %2$@"
+          }
+        }
+      }
+    },
+    "The value, its trend and how old it is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor, su tendencia y de hace cuánto es."
+          }
+        }
+      }
+    },
+    "The wearer's phone doesn't have it yet. Don't repeat it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El móvil de quien lleva el sensor aún no lo tiene. No lo repitas."
+          }
+        }
+      }
+    },
+    "This assistant hasn't logged anything it can change." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este asistente no ha apuntado nada que pueda cambiar."
+          }
+        }
+      }
+    },
+    "This was changed or deleted since. See the log in Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto se ha cambiado o borrado desde entonces. Mira el registro en Sukrara."
+          }
+        }
+      }
+    },
+    "Touch and hold it, tap Customize, then one of the two buttons at the bottom." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenla pulsada, toca Personalizar y luego uno de los dos botones de abajo."
+          }
+        }
+      }
+    },
+    "Touch and hold the alert, tap Log Carbs or Log Rapid Insulin, and type the amount." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la alerta, toca Registrar hidratos o Registrar insulina rápida y escribe la cantidad."
+          }
+        }
+      }
+    },
+    "Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos cantidades del mismo tipo. Di el total. Para cambiar la del formulario, empieza por «no»"
+          }
+        }
+      }
+    },
+    "Type only the grams, for example 15" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe solo los gramos, por ejemplo 15"
+          }
+        }
+      }
+    },
+    "Type only the units, for example 4" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe solo las unidades, por ejemplo 4"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Undo the last treatment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer el último tratamiento"
+          }
+        }
+      }
+    },
+    "Undone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshecho"
+          }
+        }
+      }
+    },
+    "Undone: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshecho: %@"
+          }
+        }
+      }
+    },
+    "Units, for example 4" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidades, por ejemplo 4"
+          }
+        }
+      }
+    },
+    "Unlock the iPhone first: its Lock Screen shows no glucose." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea antes el iPhone: su pantalla de bloqueo no muestra la glucosa."
+          }
+        }
+      }
+    },
+    "What did you take?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué has tomado?"
+          }
+        }
+      }
+    },
+    "Whether Siri answers a locked iPhone is chosen in iPhone's Settings, under Siri." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Siri responde con el iPhone bloqueado se elige en Ajustes del iPhone, en Siri."
+          }
+        }
+      }
+    },
+    "With the iPhone Locked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el iPhone bloqueado"
+          }
+        }
+      }
+    },
+    "Works without unlocking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona sin desbloquear"
+          }
+        }
+      }
+    },
+    "Yes, save it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí, guárdalo"
+          }
+        }
+      }
+    },
+    "carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hidratos"
+          }
+        }
+      }
+    },
+    "iPhone doesn't let Sukrara speak now, for example in a call." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone no deja hablar a Sukrara ahora, por ejemplo en una llamada."
+          }
+        }
+      }
+    },
+    "long-acting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lenta"
+          }
+        }
+      }
+    },
+    "rapid" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rápida"
+          }
+        }
+      }
+    },
+    "“Glucose last night in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Glucosa anoche en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Last treatments in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Últimos tratamientos en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Log carbs in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Apunta hidratos en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Read my pen in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Lee mi pluma en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Undo in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Deshaz lo último en Sukrara»"
+          }
+        }
+      }
+    },
+    "“What's my glucose in Sukrara?”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«¿Cuál es mi glucosa en Sukrara?»"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

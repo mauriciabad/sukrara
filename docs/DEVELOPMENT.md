@@ -289,19 +289,26 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   After an install over a Sukrara with a Live Activity iOS starts it by itself, without them, to tell it that the activity ended;
   `simctl launch` then only brings that one to the front: the real app without a source, so no Live Activity, and widgets that say
   *Open Sukrara*. Use `simctl launch --terminate-running-process`.
-- **Android's Kotlin on the iPhone** (sharing your own glucose): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
+- **LibreView in a debug build or on a simulator** is only ever a made-up one on this Mac (`LibreViewPlace`): `python3 tools/librelinkup-probe/fake.py`,
+  then `SIMCTL_CHILD_LIBREVIEW_URL=http://127.0.0.1:8766 xcrun simctl launch …`; any password but `wrong` signs in, and `/_fake` shows what
+  went up and how often. Without that address the page is greyed. Its states without a server: `-page libreView -libreview <state>`
+  (`LibreViewScene`).
+- **Android's Kotlin on the iPhone** (sharing your own glucose, sending it to LibreView): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
   JDK 21 (`brew install openjdk@21`; Android Studio's own is found too). **Without one a Debug build goes on without sharing** (a warning,
   the row in Settings greyed) **and a Release build stops**, saying what to install. The first build takes 4 minutes (it fetches Kotlin/Native, 1.8 GB
   in `~/.konan`), one after a change of the Kotlin 40 s, one without any change 7 s.
   `apps/ios/Kotlin` compiles the very files of `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives
-  Swift one small entry (`WearerSharing`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
+  Swift two small entries (`WearerSharing`, `LibreViewSending`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
   `apps/ios/Tests/sharing.sh` links it for this Mac and tries it in the app's hub over `tools/relay`, against the Mac's follower; the job
   `iphone` does the same. By hand: `python3 tools/relay/relay.py --port 7447`, and the app on a simulator with `-example live -relay 7447`.
   **When it doesn't compile after a change in Android** (workflow *Kotlin for Apple*, on Linux): a name of the JDK that is new there gets its place in
   `Kotlin/jdk`, with the JDK's answer in `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere;
   what only Android has stays out in `Kotlin/core/build.gradle.kts`.
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
-  `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
+  `Config/App.entitlements` (NFC, the app group, …). **HealthKit** isn't among them yet: `SUKRARA_HEALTHKIT` in `Config/App.xcconfig` is `NO`
+  on an iPhone (*Apple Health* is greyed there, *Not in this version yet*) and `YES` on a simulator; the day the app's id has it in the Apple
+  account, set it to `YES`. A new capability makes the Mac's profiles of the same id invalid: renew them too. `tools/install.sh` doesn't know the iPhone yet.
+  **Insulin pens** are in a Release build only with `SUKRARA_PENS=YES` (the owner's own iPhone, never TestFlight or the store: `Config/Shared.xcconfig`).
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
   `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
   because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25
@@ -509,8 +516,8 @@ Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8
 `tools/dexcom-share-fake/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
 loopback (`tools/nightscout-fake/fake.py`: glucose, log and a pump); such a run keeps its accounts in memory, never the login Keychain.
-An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, a relay 7447 with
-`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`): files and secrets of
+An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, Juggluco 8780 (`fake.py --port 8780`) as 192.168.1.23, a relay 7447 with
+`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`; the uploads go to made-up places with `NIGHTSCOUT_URL=http://127.0.0.1:8773` and `TIDEPOOL_URL=http://127.0.0.1:8774`, `tools/tidepool-fake/fake.py`, both in the environment): files and secrets of
 its own, *Example data* over every page, and no alert, widget or Live Activity.
 
 **The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine

@@ -456,10 +456,12 @@ class PenEngine(
                                 tenths(it.value.a) == tenths(d.a) && abs(it.value.t - d.t) <= rules.resetMatch
                         }.minByOrNull { abs(it.value.t - d.t) }
                 if (m != null) {
-                    used += m.key
-                    renamed[m.key] = k
-                    doses[k] = m.value
-                    doses[m.key] = m.value.copy(role = REPLACED, e = null, q = null)
+                    // read before the map changes: an entry of a changed map may not be read outside the JVM
+                    val (was, seen) = m.key to m.value
+                    used += was
+                    renamed[was] = k
+                    doses[k] = seen
+                    doses[was] = seen.copy(role = REPLACED, e = null, q = null)
                     w.clockMatched++
                     continue
                 }
