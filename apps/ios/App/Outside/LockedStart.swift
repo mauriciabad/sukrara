@@ -58,7 +58,7 @@ final class LockedStart {
     /// Nothing can be read: the app ends once this comes back.
     func startedLocked() {
         var new = kept
-        new.starts = new.starts.suffix(199) + [clock.now]
+        new.starts = Array(new.starts.suffix(199)) + [clock.now]
         let says = kept.isCountedOn && !kept.isSaid
         new.isSaid = kept.isSaid || says
         keep(new)

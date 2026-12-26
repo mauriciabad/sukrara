@@ -44,14 +44,14 @@ import Testing
         let world = World()
         world.run.stands(world.facts())
         // iOS starts it for every call of the sensor
-        for _ in 0..<3 {
+        for start in 0..<3 {
             world.run.startedLocked()
+            #expect(world.ios.toCome.isEmpty == (start > 0))
             world.pass(60)
         }
         let note = world.ios.delivered[LockedStart.id]
         #expect(note?.title == "Unlock your iPhone to get readings again")
         #expect(note?.sound == nil && note?.interruptionLevel == .passive && world.ios.sounded.isEmpty)
-        #expect(world.ios.asked.count { $0.contains(LockedStart.id) } == 1)
 
         let line = world.run.unlocked()
         #expect(line?.contains("3 ×") == true)
