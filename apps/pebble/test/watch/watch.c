@@ -99,3 +99,6 @@ bool watch_gets(const WatchPart *parts, int n) {
 }
 
 void watch_empty(void) { memset(s_kept, 0, sizeof s_kept); }
+
+const char *watch_language = "en_US";
+const char *i18n_get_system_locale(void) { return watch_language; }

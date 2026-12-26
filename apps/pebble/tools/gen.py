@@ -12,7 +12,7 @@ decoder together.
 
   apps/pebble/gen/sk_payload.{h,c}   the payload as C structs and the decoder
   apps/pebble/gen/sk_contract.h      the freshness steps, the message keys, the watch's requests and the phone's answers
-  apps/pebble/gen/sk_words.h         apps/pebble/words.json, English and Spanish
+  apps/pebble/gen/sk_words.h, .c     apps/pebble/words.json, English and Spanish
   apps/pebble/gen/sk_cases.{h,c}     the contracts' cases as C data (test/check.c runs them)
   apps/pebble/plugin/gen/contract.js what the plugin's rules need
   …/integrations/pebble/PebblePlan.kt   what the phone's packer walks
@@ -38,7 +38,7 @@ GEN = "apps/pebble/gen/"
 KOTLIN = "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/pebble/PebblePlan.kt"
 OUT_CASES = PAYLOAD + "packed-cases.json"
 PLUGIN = "apps/pebble/plugin/gen/contract.js"
-WORDS = "apps/pebble/words.json"  # {English: Spanish}: every word of the app and the face
+WORDS = "apps/pebble/words.json"  # {English: Spanish}: every word of the app and the faces
 PROFILES = ["face", "app", "field"]
 HEADER = ("Sukrara — https://github.com/mauriciabad/sukrara", "Copyright (C) 2026 Maurici Abad",
           "SPDX-License-Identifier: GPL-3.0-or-later")
@@ -1277,18 +1277,22 @@ def kotlin(m):
 
 
 def c_words(read):
+    """the words' names and, apart, their texts. "Extremely high (short)": the same word where there is less room, or another form
+    of it in Spanish; what stands in brackets is in the name only"""
     w = load(read, WORDS)
     names = ["SK_W_" + re.sub(r"[^A-Z0-9]+", "_", k.upper()).strip("_") for k in w]
-    return c_header([
+    h = c_header([
         "// words.json, in the watch's language: Spanish when it is set to it, else English",
         "#include <pebble.h>",
         "enum { " + ", ".join(names) + " };",
-        "static inline const char *sk_word(int w) {",
-        "  static const char *const en[] = {%s};" % ", ".join(cstr(k) for k in w),
-        "  static const char *const es[] = {%s};" % ", ".join(cstr(v) for v in w.values()),
-        "  return (strncmp(i18n_get_system_locale(), \"es\", 2) ? en : es)[w];",
-        "}",
+        "extern const char *const sk_words_en[], *const sk_words_es[];",
+        "static inline bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), \"es\", 2); }",
+        "static inline const char *sk_word(int w) { return (sk_spanish() ? sk_words_es : sk_words_en)[w]; }",
     ])
+    c = "".join("// %s\n" % l for l in HEADER) + "// " + NOTE + "\n" + "".join(
+        "extern const char *const %s[];\nconst char *const %s[] = {%s};\n" % (n, n, ", ".join(cstr(x) for x in v))
+        for n, v in (("sk_words_en", [re.sub(r" \([^()]*\)$", "", k) for k in w]), ("sk_words_es", w.values())))
+    return h, c
 
 
 def plugin(read, m):
@@ -1316,7 +1320,8 @@ def outputs(read):
         GEN + "sk_payload.h": h,
         GEN + "sk_payload.c": c,
         GEN + "sk_contract.h": c_contract(m),
-        GEN + "sk_words.h": c_words(read),
+        GEN + "sk_words.h": c_words(read)[0],
+        GEN + "sk_words.c": c_words(read)[1],
         GEN + "sk_cases.h": ch,
         GEN + "sk_cases.c": cc,
         KOTLIN: kotlin(m),

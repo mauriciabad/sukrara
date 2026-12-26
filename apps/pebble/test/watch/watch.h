@@ -7,6 +7,7 @@
 
 extern int watch_asked, watch_buzzes; // requests that went out; how often it vibrated
 extern bool watch_quiet, watch_full;  // Quiet Time; a storage with no room left
+extern const char *watch_language;   // "en_US", "es_ES"
 extern uint8_t watch_out[256];        // the newest request
 extern uint16_t watch_out_n;
 

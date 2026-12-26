@@ -31,9 +31,11 @@ else
   mkdir -p "$at/src/c/shared" "$at/src/c/gen"
   [ ! -d "$here/$app/src/c" ] || cp "$here/$app"/src/c/*.[ch] "$at/src/c/"
   [ ! -d "$here/$app/resources" ] || cp -R "$here/$app/resources" "$at/"
+  mkdir -p "$at/resources/fonts"
+  cp "$here"/fonts/*.ttf "$at/resources/fonts/"
   [ -z "$face" ] || cp "$face"/*.[ch] "$at/src/c/"
   cp "$here"/shared/*.[ch] "$at/src/c/shared/"
-  cp "$here"/gen/sk_payload.[ch] "$here/gen/sk_contract.h" "$here/gen/sk_words.h" "$at/src/c/gen/"
+  cp "$here"/gen/sk_payload.[ch] "$here"/gen/sk_words.[ch] "$here/gen/sk_contract.h" "$at/src/c/gen/"
 fi
 [ "$test" != --test ] || python3 "$here/tools/verify_pbw.py" --use-test-id "$app" "$at/package.json" $number
 (cd "$at" && pebble build)

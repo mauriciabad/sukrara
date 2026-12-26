@@ -5,9 +5,7 @@
 #pragma once
 // words.json, in the watch's language: Spanish when it is set to it, else English
 #include <pebble.h>
-enum { SK_W_WAITING_FOR_THE_PHONE, SK_W_NO_READINGS, SK_W_UPDATE_SUKRARA, SK_W_UPDATE_THIS_APP, SK_W_MIN };
-static inline const char *sk_word(int w) {
-  static const char *const en[] = {"Waiting for the phone", "No readings", "Update Sukrara", "Update this app", "min"};
-  static const char *const es[] = {"Esperando al móvil", "Sin lecturas", "Actualiza Sukrara", "Actualiza esta app", "min"};
-  return (strncmp(i18n_get_system_locale(), "es", 2) ? en : es)[w];
-}
+enum { SK_W_WAITING_FOR_THE_PHONE, SK_W_NO_READINGS, SK_W_UPDATE_SUKRARA, SK_W_UPDATE_THIS_APP, SK_W_MIN, SK_W_VERY_LOW, SK_W_LOW, SK_W_HIGH, SK_W_VERY_HIGH, SK_W_EXTREMELY_HIGH, SK_W_EXTREMELY_HIGH_SHORT, SK_W_FALLING_FAST, SK_W_RISING_FAST, SK_W_ALL, SK_W_LOWS, SK_W_HIGHS, SK_W_DM, SK_W_DH, SK_W_DH_DM, SK_W_S_AGO, SK_W_SENSOR_ENDED, SK_W_WARMING_UP, SK_W_SINCE_S, SK_W_SINCE_S_ONE, SK_W_SINCE_S_DAY, SK_W_AT_S, SK_W_AT_S_ONE, SK_W_AT_S_DAY, SK_W_READY_AT_S, SK_W_READY_AT_S_ONE, SK_W_ALMOST_READY, SK_W_WAITING, SK_W_FOR_YOUR_PHONE, SK_W_SET_UP_SUKRARA, SK_W_ON_YOUR_PHONE, SK_W_UPDATE_THIS_FACE, SK_W_SUN, SK_W_MON, SK_W_TUE, SK_W_WED, SK_W_THU, SK_W_FRI, SK_W_SAT };
+extern const char *const sk_words_en[], *const sk_words_es[];
+static inline bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), "es", 2); }
+static inline const char *sk_word(int w) { return (sk_spanish() ? sk_words_es : sk_words_en)[w]; }
