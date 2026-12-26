@@ -4,7 +4,7 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
-## 0.29.0 — 2026-12-26
+## 0.29.1 — 2026-12-26
 
 - **Your glucose on your Pebble**: two watch faces, Hills and Tilt, a watch app with a graph, logging and alerts, and a plugin for other
   makers' watch faces. Turn it on in Settings › Share with apps › Pebble; how to get them: sukrara.mauri.app/pebble (#423).
