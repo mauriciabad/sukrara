@@ -24,18 +24,37 @@ import Testing
             Issue.record("\(sc.description), step \(n):\nunheard \(unheard[n])\nheard \(heard[n])")
         }
         // and there was something to hear
-        let rang = heard.contains { step in step.saw.contains { if case .rang = $0 { true } else { false } } }
+        let rang = heard.contains { $0.contains("ScenarioSaw.rang(") }
         #expect(!rang || lines > 0, "\(sc.description)")
     }
 
-    private struct Step: Equatable {
-        var saw: [ScenarioSaw]
-        var left: AlertPathDevice.Left
-        var plan: String
+    /// All that one moment showed, kept, asked for and planned, in words. An alert's id is drawn anew in each run, so ids are counted
+    /// in the order they come.
+    private struct Words {
+        private var ids: [String: Int] = [:]
+
+        mutating func of(_ saw: [ScenarioSaw], _ left: AlertPathDevice.Left, _ plan: String) throws -> String {
+            let json = JSONEncoder()
+            json.outputFormatting = .sortedKeys
+            let kept = String(decoding: try json.encode(left.kept), as: UTF8.self)
+            let first = counted(
+                "saw \(saw)\nkept \(kept)\nwake \(String(describing: left.wake))\nplan \(plan)\nscreen ")
+            // in an order that no id decides
+            return first + left.screen.map { counted("\($0.key): \($0.value)") }.sorted().joined(separator: "\n")
+        }
+
+        private mutating func counted(_ text: String) -> String {
+            text.replacing(#/\b[0-9a-f]{16}\b/#) { found in
+                let id = String(found.output)
+                if ids[id] == nil { ids[id] = ids.count + 1 }
+                return "alert \(ids[id]!)"
+            }
+        }
     }
 
     private final class Watched: ScenarioDevice {
-        private(set) var steps: [Step] = []
+        private(set) var steps: [String] = []
+        private var words = Words()
         private let device: AlertPathDevice
         private var plan = ""
 
@@ -44,20 +63,20 @@ import Testing
             device.onPlan { [unowned self] in plan = "\($0)" }
         }
 
-        private func note(_ saw: [ScenarioSaw]) -> [ScenarioSaw] {
-            steps.append(Step(saw: saw, left: device.left, plan: plan))
+        private func note(_ saw: [ScenarioSaw]) throws -> [ScenarioSaw] {
+            steps.append(try words.of(saw, device.left, plan))
             return saw
         }
         func hear(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
-            note(try device.hear(input, now: now, monotonic: monotonic))
+            try note(device.hear(input, now: now, monotonic: monotonic))
         }
         func settle(now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
-            note(try device.settle(now: now, monotonic: monotonic))
+            try note(device.settle(now: now, monotonic: monotonic))
         }
         func nextCheck(after now: Date) -> Date? { device.nextCheck(after: now) }
     }
 
-    private func play(_ sc: Scenario, _ isPhone: Bool, onNote: ((AlertNote) -> Void)?) async throws -> [Step] {
+    private func play(_ sc: Scenario, _ isPhone: Bool, onNote: ((AlertNote) -> Void)?) async throws -> [String] {
         var devices: [Watched] = []
         _ = try await runScenario(sc) { role, settings, now in
             let device = Watched(

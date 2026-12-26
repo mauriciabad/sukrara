@@ -22,6 +22,8 @@ final class HubDevice: ScenarioDevice {
     /// Their pump may ring for them (*Alert sources*), so it gets this glucose too: from a Dexcom that both read. No pump gets
     /// that of a sensor this iPhone reads itself.
     private let hasPumpToo: Bool
+    /// The glucose is a pump's own, with its arrow (`source=pump`): only such a source makes the *Trend arrow* the pump's.
+    private var isPumps: Bool { trends.values.contains { $0.pumpArrows } }
     /// The *Trend arrow* from each moment on (seconds since the beginning): the hub works out the trend itself.
     private let trends: [Int: GraphConfig]
     private let begin: Date
@@ -112,6 +114,7 @@ final class HubDevice: ScenarioDevice {
 
     private var source: SourceFacts {
         switch role {
+        case .wearer where isPumps: SourceFacts(person: .yours, kind: .careLink)
         case .wearer where hasPumpToo: SourceFacts(person: .yours, kind: .dexcomShare)
         case .wearer: SourceFacts(person: .yours, kind: .sensor, pairing: history == nil ? .none : .paired)
         default: SourceFacts(person: .theirs, kind: .sukrara)
@@ -124,7 +127,9 @@ final class HubDevice: ScenarioDevice {
         var news: [SourceNews] = [.history("person \(history)")]
         if let sensor { news.append(.sensor(sensor)) }
         if let pump { news.append(.pump(pump)) }
-        guard role != .wearer else { return news + (hasPumpToo ? answered.map { [.answered($0)] } ?? [] : []) }
+        guard role != .wearer else {
+            return news + (hasPumpToo || isPumps ? answered.map { [.answered($0)] } ?? [] : [])
+        }
         news.append(.link(LinkFacts(state: .following)))
         news.append(.treatments(LogFacts(entries: entries)))
         if let reading { news.append(.readings([reading])) }
