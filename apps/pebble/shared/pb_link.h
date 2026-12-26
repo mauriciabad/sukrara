@@ -20,5 +20,11 @@ typedef struct {
 void pb_link_open(uint8_t profile, void (*changed)(void));
 void pb_link_close(void);
 const PbData *pb_data(void);
+// the phone announced an alert: [kinds] a bit each (sk_announce); called before the payload beside it is taken, after the buzz
+void pb_link_on_ring(void (*rang)(uint8_t kinds));
+// asks the phone for the payload now
+void pb_link_ask(void);
+// the app has something to send (pb_send): it goes as soon as the radio is free
+void pb_link_write(void);
 // asks the phone for the payload when the kept one is late, at most once a minute (every minute's tick)
 void pb_link_tick(int32_t now);

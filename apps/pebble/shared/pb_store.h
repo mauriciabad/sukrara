@@ -7,7 +7,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sk_outbox.h"
+
 // how many bytes the kept payload has; 0 = none
 uint16_t pb_store_size(void);
 bool pb_store_payload(const uint8_t *b, uint16_t n, int32_t skew);
 bool pb_load_payload(uint8_t *b, uint16_t n, int32_t *skew);
+
+#if SK_PROFILES & 2
+// What waits for the phone. A payload can come again, a dose can't: when the storage is full the kept payload makes room.
+bool pb_store_outbox(const SkOutbox *o);
+void pb_load_outbox(SkOutbox *o);
+#endif

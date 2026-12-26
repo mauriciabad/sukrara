@@ -7,8 +7,11 @@
 
 extern int watch_asked, watch_buzzes; // requests that went out; how often it vibrated
 extern bool watch_quiet, watch_full;  // Quiet Time; a storage with no room left
+extern bool watch_far;                // the phone is out of reach
 extern uint8_t watch_out[256];        // the newest request
 extern uint16_t watch_out_n;
+
+extern int watch_room;                // how many more new values the storage takes; -1 = any
 
 typedef struct {
   uint32_t key;
@@ -18,5 +21,9 @@ typedef struct {
 // A message of the phone: the app's callback runs, and true = the watch then says that it was taken, as the firmware does. False: it is
 // longer than the message box the app opened, or no app listens: the callback never sees it.
 bool watch_gets(const WatchPart *parts, int n);
+// Lets [ms] go by: the timers that fall due run, in their order.
+void watch_runs(uint32_t ms);
+// The phone comes into reach, or leaves it.
+void watch_goes(bool far);
 // an empty storage
 void watch_empty(void);

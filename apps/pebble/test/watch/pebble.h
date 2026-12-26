@@ -30,9 +30,13 @@ int dict_write_data(DictionaryIterator *it, uint32_t key, const uint8_t *data, u
 #define dict_calc_buffer_size(n, ...) dict_size(n, (const uint32_t[]){__VA_ARGS__})
 uint32_t dict_size(int n, const uint32_t *lengths);
 
-typedef enum { APP_MSG_OK = 0, APP_MSG_BUSY = 64 } AppMessageResult;
+typedef enum { APP_MSG_OK = 0, APP_MSG_NOT_CONNECTED = 8, APP_MSG_BUSY = 64 } AppMessageResult;
 typedef void (*AppMessageInboxReceived)(DictionaryIterator *it, void *context);
 AppMessageInboxReceived app_message_register_inbox_received(AppMessageInboxReceived f);
+typedef void (*AppMessageOutboxSent)(DictionaryIterator *it, void *context);
+typedef void (*AppMessageOutboxFailed)(DictionaryIterator *it, AppMessageResult why, void *context);
+AppMessageOutboxSent app_message_register_outbox_sent(AppMessageOutboxSent f);
+AppMessageOutboxFailed app_message_register_outbox_failed(AppMessageOutboxFailed f);
 AppMessageResult app_message_open(uint32_t inbox, uint32_t outbox);
 AppMessageResult app_message_outbox_begin(DictionaryIterator **it);
 AppMessageResult app_message_outbox_send(void);
@@ -52,3 +56,23 @@ typedef struct {
 } VibePattern;
 void vibes_enqueue_custom_pattern(VibePattern p);
 bool quiet_time_is_active(void);
+void vibes_cancel(void);
+
+typedef struct AppTimer AppTimer;
+typedef void (*AppTimerCallback)(void *data);
+AppTimer *app_timer_register(uint32_t ms, AppTimerCallback f, void *data);
+void app_timer_cancel(AppTimer *t);
+uint16_t time_ms(time_t *s, uint16_t *ms);
+
+typedef void (*ConnectionHandler)(bool connected);
+typedef struct {
+  ConnectionHandler pebble_app_connection_handler, pebblekit_connection_handler;
+} ConnectionHandlers;
+void connection_service_subscribe(ConnectionHandlers h);
+void connection_service_unsubscribe(void);
+bool connection_service_peek_pebble_app_connection(void);
+
+const char *i18n_get_system_locale(void);
+bool clock_is_24h_style(void);
+struct tm *watch_localtime(const time_t *t);
+#define localtime(t) watch_localtime(t)
