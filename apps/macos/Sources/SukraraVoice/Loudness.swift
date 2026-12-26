@@ -34,7 +34,7 @@ nonisolated final class Loudness: Sendable {
                 s.zeros += lasting
                 guard s.isGated else { return }
             } else {
-                if s.zeros >= Self.dead { (s.isGated, s.low) = (true, Self.floor) }
+                if s.zeros >= Self.dead { s.isGated = true }
                 s.zeros = 0
             }
             s.soundAt = time
@@ -45,7 +45,9 @@ nonisolated final class Loudness: Sendable {
             (s.power, s.lasted) = (0, 0)
             s.low = min(s.low, loud)
             s.high = max(s.high, loud)
-            if s.high - s.low >= Self.apart, loud >= s.low + (s.high - s.low) / 3 { s.voiceAt = time }
+            guard s.high - s.low >= Self.apart else { return }
+            // told apart by the first silence after it: the voice was there until now
+            if loud >= s.low + (s.high - s.low) / 3 || s.voiceAt == nil { s.voiceAt = time }
         }
     }
 

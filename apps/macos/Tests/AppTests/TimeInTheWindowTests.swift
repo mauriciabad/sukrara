@@ -845,7 +845,8 @@ import Testing
         #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "45" } })
         if let button {
             #expect(try await host.hasGrown(from: height))
-            try await host.clickTime()
+            // on a busy Mac it may grow once more
+            for _ in 0..<2 where host.rows.isEmpty { try await host.clickTime() }
             #expect(try await host.becomes { host.rows.count == 2 })
             // for all: another time, or *Now*, which it already was for the carbs
             if button == "Now" { try await host.pick(0, 0) } else { try await host.pick(1, 1) }

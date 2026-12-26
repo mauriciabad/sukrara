@@ -6,7 +6,7 @@ import Foundation
 /// Whether the wearer's stored treatments have been read to their end over the connections of now (PROTOCOL-v2 "Treatments"). Until
 /// then an empty log is one that hasn't come yet, never *none*, and its totals may lack the newest dose. The cases are `stored` of
 /// contracts/assistants/answers.json.
-struct TreatmentsRead: Equatable, Sendable {
+struct TreatmentsRead: Sendable {
     private struct Relay: Equatable, Sendable {
         /// It gave one of the wearer's hours: it keeps what their phone sends.
         var hasHours = false
@@ -28,13 +28,13 @@ struct TreatmentsRead: Equatable, Sendable {
     private var nearby = Nearby.none
     /// Treatments that came and can't be read: their key is on its way. By event id.
     private var unread: Set<String> = [], unreadNearby: Set<String> = []
-    /// Those of another version, by their place in the log, with when they were sent. The wearer's phone can't read them either and leaves
+    /// Those of another version, by their place in the log, with who sent them and when. The wearer's phone can't read them either and leaves
     /// them out, so they count beside it too, until the same entry comes readable; also through sleep, for the phone may be all there is then.
-    private var otherVersion: [String: Int] = [:]
+    private var otherVersion: [String: (by: String, at: Int)] = [:]
 
     /// `listed`: how many relays the wearer's Sukrara sends to.
     func isWhole(of listed: Int, now: Int = 0) -> Bool {
-        guard !otherVersion.values.contains(where: { $0 > now - Self.reach }) else { return false }
+        guard !otherVersion.values.contains(where: { $0.at > now - Self.reach }) else { return false }
         if nearby == .whole, unreadNearby.isEmpty { return true }
         guard unread.isEmpty else { return false }
         // where one gave treatments, one without any has lost them
@@ -91,13 +91,14 @@ struct TreatmentsRead: Equatable, Sendable {
 
     // MARK: a treatment that can't be read
 
-    mutating func isOfAnotherVersion(_ entry: String, sentAt: Int) {
-        otherVersion[entry] = max(sentAt, otherVersion[entry] ?? 0)
+    mutating func isOfAnotherVersion(_ entry: String, by author: String, sentAt: Int) {
+        if sentAt >= otherVersion[entry]?.at ?? 0 { otherVersion[entry] = (author, sentAt) }
     }
 
-    /// `entry` came readable: as it is now only if it was sent after the one that can't be read, which may have corrected it.
-    mutating func isKnown(_ entry: String, sentAt: Int) {
-        if let other = otherVersion[entry], sentAt > other { otherVersion[entry] = nil }
+    /// `entry` came readable: as it is now only from whoever sent the one that can't be read, and after it. That one may have corrected it,
+    /// and the wearer's phone, which can't read it either, sends its whole log anew as it was.
+    mutating func isKnown(_ entry: String, by author: String, sentAt: Int) {
+        if let other = otherVersion[entry], author == other.by, sentAt > other.at { otherVersion[entry] = nil }
     }
 
     mutating func anotherPerson() { otherVersion = [:] }

@@ -31,9 +31,10 @@ import Testing
                 case (let relay, "treatment"): read.treatment("t", from: relay)
                 case (let relay, "end"): read.ended(relay)
                 case (let relay, "lost"): read.lost(relay)
-                case (_, "other"): read.isOfAnotherVersion("y", sentAt: 100)
-                case (_, "readable"): read.isKnown("y", sentAt: 200)
-                case (_, "older"): read.isKnown("y", sentAt: 50)
+                case (_, "other"): read.isOfAnotherVersion("y", by: "w", sentAt: 100)
+                case (_, "readable"): read.isKnown("y", by: "w", sentAt: 200)
+                case (_, "older"): read.isKnown("y", by: "w", sentAt: 50)
+                case (_, "resent"): read.isKnown("y", by: "phone", sentAt: 200)
                 case (_, "unreadable"): read.cantRead("x", sentAt: 100, now: 100, nearby: false)
                 default: Issue.record("\(step)?")
                 }
@@ -45,7 +46,7 @@ import Testing
     /// Somebody else is followed now: what couldn't be read of the one before isn't missing from their log.
     @Test func theNextPersonsLogIsTheirs() {
         var read = TreatmentsRead()
-        read.isOfAnotherVersion("y", sentAt: 100)
+        read.isOfAnotherVersion("y", by: "w", sentAt: 100)
         read.anotherPerson()
         read.treatment("t", from: "a")
         read.ended("a")

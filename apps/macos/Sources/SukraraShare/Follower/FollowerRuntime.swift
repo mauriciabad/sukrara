@@ -964,9 +964,9 @@ public actor FollowerRuntime: FollowerService {
             var isNearby = false
             if case .nearby = way { isNearby = true }
             let entry = event.tag("d") ?? event.id
-            if isKnown { logRead.isKnown(entry, sentAt: event.createdAt) }
+            if isKnown { logRead.isKnown(entry, by: event.pubkey, sentAt: event.createdAt) }
             if verdict == .rejected("version") {
-                logRead.isOfAnotherVersion(entry, sentAt: event.createdAt)
+                logRead.isOfAnotherVersion(entry, by: event.pubkey, sentAt: event.createdAt)
             } else if verdict == .ignored("unknown-epoch") {
                 logRead.cantRead(event.id, sentAt: event.createdAt, now: now, nearby: isNearby)
             } else if isKnown, case .relay(let relay, let subscription) = way, subscription == treatmentsAskedAs {

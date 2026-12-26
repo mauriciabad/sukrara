@@ -153,7 +153,7 @@ speaking, close the window or an alert sounds. The Mac turns your voice into wor
 are sent to us, to Apple or to anyone, or kept. The first time you use a language, its model may be downloaded from Apple, if you say so.
 
 **AI apps** on that Mac, such as ChatGPT and Claude, can ask Sukrara only after you turn it on (Settings › Assistants) and connect each one. What
-one asks for then goes to the company behind it: the glucose now, summaries of up to 90 days with your range and the hours of your night, the insulin and carbs logged in the last 3 days, the name of
+one asks for then goes to the company behind it: the glucose now, or why there is none, summaries of up to 90 days with your range and the hours of your night, the insulin and carbs logged in the last 3 days, the name of
 the person you follow or of the source, such as Dexcom Share, and that a pump gives insulin by itself, if one does. Never a note or the address of a site. The company keeps it under its own privacy policy: in the chat, and maybe in its memory, which other chats can use. Your settings there say whether it
 may be used to train their AI. *Disconnect*, or the switch, ends it at once; what they already have you delete there, the chat and its memories. When the Mac begins to show another person's glucose, it turns itself off. The same questions in Spotlight and Shortcuts are answered on the
 Mac, and go nowhere unless you ask through Siri, which Apple may then process, or a shortcut of yours sends them on. Any app on that Mac, AI apps too, can run a shortcut you made and read its answer, even with the switch off.

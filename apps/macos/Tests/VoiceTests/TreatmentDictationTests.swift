@@ -293,11 +293,20 @@ import Testing
         }
         hear(-90, from: 0, to: 8)
         hear(-26, from: 8, to: 18)
-        #expect(ears.hearsVoice(at: t + .milliseconds(1800)) == true)
-        hear(-90, from: 18, to: 48)
+        #expect(ears.hearsVoice(at: t + .milliseconds(1800)) != false)
+        hear(-90, from: 18, to: 20)
+        #expect(ears.hearsVoice(at: t + .milliseconds(2000)) == true)
+        hear(-90, from: 20, to: 48)
         #expect(ears.hearsVoice(at: t + .milliseconds(4800)) == false)
         // and then nothing at all
         #expect(ears.hearsVoice(at: t + .milliseconds(5500)) == nil)
+    }
+
+    /// A microphone that begins late gives zeros until then, and the room after them is still no voice.
+    @Test func aMicrophoneThatBeginsLate() {
+        let ears = Ears(), t = ContinuousClock.now
+        for i in 0..<60 { ears.heard(i < 8 ? -90 : i < 12 || i > 22 ? -45 : -25, at: t + .milliseconds(100 * i)) }
+        #expect(ears.hearsVoice(at: t + .seconds(6)) == false)
     }
 
     /// A voice is what stands out of the same room, loud or quiet.
