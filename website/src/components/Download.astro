@@ -12,7 +12,8 @@
  * what a person has to compare. Until its first release it says that it is coming and offers nothing.
  *   <Download app="android" />
  * The Garmin face (`app="garmin"`) has no file to download: its button leads to the Garmin page's Get it, and the other
- * column has Garmin's Connect IQ store badge (its listing, STORES.connectIq) above the steps.
+ * column has Garmin's Connect IQ store badge (its listing, STORES.connectIq) above the steps. A Pebble's the same, without
+ * a badge.
  */
 import { Picture } from 'astro:assets';
 import { Code, Icon } from '@astrojs/starlight/components';
@@ -23,10 +24,11 @@ import appStoreEs from '../assets/badges/mac-app-store-black-es.svg?url';
 import { latestRelease, megabytes } from '../lib/release';
 import { APPLICATION_ID, GITHUB, HOMEBREW, HOMEBREW_HOME, OBTAINIUM, REPO, SIGNING, STORES } from '../site';
 import ConnectIqBadge from './ConnectIqBadge.astro';
+import DsIcon from './DsIcon.astro';
 import Logo from './Logo.astro';
 
 interface Props {
-	app: 'android' | 'mac' | 'windows' | 'garmin';
+	app: 'android' | 'mac' | 'windows' | 'garmin' | 'pebble';
 	/** The platform's name and what it needs above the button, and the other ways in beside it on wide screens (the
 	 *  home page). */
 	heading?: boolean;
@@ -35,8 +37,10 @@ interface Props {
 const { app, heading = false } = Astro.props;
 const t = Astro.locals.t;
 const lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
-/** Each app has its own releases (Android's are GitHub's Latest); the Garmin column links no release file. */
-const release = await latestRelease(app === 'garmin' ? 'android' : app);
+/** A watch's apps come from its maker's store: no release file is linked. */
+const watch = app === 'garmin' || app === 'pebble' ? app : undefined;
+/** Each app has its own releases (Android's are GitHub's Latest). */
+const release = await latestRelease(app === 'garmin' || app === 'pebble' ? 'android' : app);
 /** Not released yet: nothing to offer. */
 const coming = app === 'windows' && !release.version;
 const file = release.file;
@@ -51,10 +55,14 @@ const explains = app === 'windows' && heading;
 /** Windows' installer for ARM processors. */
 const arm = app === 'windows' && !heading ? release.files?.[1] : undefined;
 /** The platform's mark. */
-const logo = ({ android: 'android', mac: 'apple', windows: 'windows', garmin: 'garmin' } as const)[app];
+const logo = ({ android: 'android', mac: 'apple', windows: 'windows', garmin: 'garmin', pebble: undefined } as const)[app];
 const prefix = lang === 'es' ? '/es' : '';
-/** The Garmin page's Get it (its anchor in each language). */
-const garminGet = `${prefix}/garmin/#${lang === 'es' ? 'descarga' : 'get-it'}`;
+/** The watch page's Get it, and where to see it at work (their anchors in each language). */
+const watchGet = `${prefix}/${watch}/#${lang === 'es' ? 'descarga' : 'get-it'}`;
+const watchTry =
+	watch === 'pebble'
+		? `${prefix}/pebble/#${lang === 'es' ? 'esferas' : 'watch-faces'}`
+		: `${prefix}/garmin/aura/#${lang === 'es' ? 'pruébala' : 'try-it'}`;
 /** Homebrew's command panel, opened by its badge (one per Mac download on a page). */
 const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 ---
@@ -64,7 +72,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 		{
 			heading && (
 				<p class="sk-download__heading">
-					<Logo name={logo} size="2rem" />
+					{logo ? <Logo name={logo} size="2rem" /> : <DsIcon name="watch" size="2rem" />}
 					<span>
 						<strong>{t(`site.nav.${app}`)}</strong>
 						<small>{t(`site.req.${app}`)}</small>
@@ -73,18 +81,18 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 			)
 		}
 		{
-			app === 'garmin' ? (
+			watch ? (
 				<>
-					<a class="sk-download__button" href={garminGet}>
-						<Logo name={logo} size="1.75rem" />
+					<a class="sk-download__button" href={watchGet}>
+						{logo ? <Logo name={logo} size="1.75rem" /> : <DsIcon name="watch" size="1.75rem" />}
 						<span>
-							<strong>{t('site.garmin.button')}</strong>
-							<small>{t('site.garmin.store')}</small>
+							<strong>{t(`site.${watch}.button`)}</strong>
+							<small>{t(`site.${watch}.store`)}</small>
 						</span>
 						<Icon name="right-arrow" size="1.25rem" />
 					</a>
 					<p class="sk-download__links">
-						<a href={`${prefix}/garmin/aura/#${lang === 'es' ? 'pruébala' : 'try-it'}`}>{t('site.garmin.try')}</a>
+						<a href={watchTry}>{t(`site.${watch}.try`)}</a>
 					</p>
 				</>
 			) : coming ? (
@@ -119,17 +127,19 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 	</div>
 
 	{
-		app === 'garmin' ? (
+		watch ? (
 			<div class="sk-download__more">
-				<ul class="sk-badges" role="list">
-					<li>
-						<ConnectIqBadge />
-					</li>
-				</ul>
+				{watch === 'garmin' && (
+					<ul class="sk-badges" role="list">
+						<li>
+							<ConnectIqBadge />
+						</li>
+					</ul>
+				)}
 				<ol class="sk-download__steps">
-					<li>{t('site.garmin.step1')}</li>
-					<li>{t('site.garmin.step2')}</li>
-					<li>{t('site.garmin.step3')}</li>
+					<li>{t(`site.${watch}.step1`)}</li>
+					<li>{t(`site.${watch}.step2`)}</li>
+					<li>{t(`site.${watch}.step3`)}</li>
 				</ol>
 			</div>
 		) : coming ? null : (

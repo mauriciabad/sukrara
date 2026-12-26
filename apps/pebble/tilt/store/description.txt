@@ -1,17 +1,21 @@
-The time and your glucose, straight from the Sukrara app on your Android phone. No internet, no account, no server.
+The time, and your glucose in the largest digits that fit. The line between them leans the way your glucose is going. Straight from the Sukrara app on your Android phone, without internet, an account or a server.
 
 WHAT YOU NEED
-• Sukrara for Android, free: sukrara.mauri.app
+• Sukrara for Android, free, with Pebble turned on in it: sukrara.mauri.app/pebble
 • The Pebble app, or Gravel, on the same phone
 • It doesn't work with an iPhone
-• Without Sukrara it shows the time and "Waiting for the phone"
+• Without Sukrara it shows the time and "Waiting for your phone"
 
 WHAT IT SHOWS
-• Your glucose with its trend arrow, on a line that leans the way it goes
-• An old value never looks current: first it shows its time, then it's struck through. The watch counts that itself, also with the phone out of reach
-• Sukrara's alerts, while this face is open. Your phone decides when
+• Your glucose, made to be read without glasses, from further away or half asleep
+• Its trend twice: the line leans with it, and there is an arrow
+• Low or high, and how much, by a word, a shape and a colour together: waves for a low, peaks for a high. It reads on a black and white watch, and if you mix up red and green
+• How long ago your last insulin or carbs were. With a pump, its active insulin
+• An old value never looks current: first it shows its age, then it's struck through. The watch counts that itself, also with the phone out of reach
+• Dark while Quiet Time is on
+• Sukrara's alerts, while this face is open: it vibrates and says why. Your phone decides when
 
-For logging insulin and carbs, your numbers and muting alerts, get Sukrara's watch app too: the same name, under Apps.
+Sukrara Hills is the other face, with your last three hours as a landscape. For logging insulin and carbs, the graph and muting alerts, get Sukrara's watch app too, under Apps.
 
 PERMISSIONS AND PRIVACY
 It asks for none: no internet, no location, no health data. It talks only to Sukrara on your phone, and I get nothing: https://sukrara.mauri.app/privacy/. What the Pebble app and this store keep about the apps you use is in Pebble's own policy.

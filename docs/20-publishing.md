@@ -1836,15 +1836,16 @@ notes and screenshots; **name, text, category, icons and banner are changed by h
 |---|---|
 | Names | *Sukrara* for the app, *Sukrara Hills* and *Sukrara Tilt* for the faces, *Sukrara glucose* for the plugin. No "Pebble" in a title: the [agreement](https://developer.repebble.com/legal/distribution/) (4.2) wants permission for that |
 | Category | *Health & Fitness* for the app; a face has none; a plugin's comes from its file |
-| Screenshots | PNG, exactly the screen (144×168, 180×180, 200×228, 260×260), no watch around it, at most 5 a watch: `assets/brand/sukrara/pebble/<app>/<watch>_<name>.png`. From the emulator, with made-up values |
+| Screenshots | PNG, exactly the screen (144×168, 180×180, 200×228, 260×260), no watch around it, at most 5 a watch: `assets/brand/sukrara/pebble/<app>/<watch>_<name>.png`. From the emulator, with made-up values, by [`pictures.py`](../apps/pebble/tools/pictures.py) (`uv run apps/pebble/tools/pictures.py <folder of shots>`): the listing's `screenshots` name them, on the first Pebble its one page takes their place. **Before the first publication, run it on the real app's pictures**: today's are the approved drawing's |
 | Icons | 80×80 and 144×144 for the app and the plugin. **Always ours**: the store draws one from the name when none is sent |
-| Banner | 720×320, optional; most of the best liked faces have one |
+| Banner | 720×320, optional; most of the best liked faces have one. By the same script, from the listing's `banner` |
 | Companion app | Sukrara for Android: name, Google Play, a 144×144 icon |
 
 **The other glucose listings** say what the number comes from and how it looks when old, then a line that it is no medical device; the best of them
 ([Dexcom Monitor](https://apps.repebble.com/b5a5c53d284b4a3eadd902b0)) ends with where to look before treating. The liked faces open with one sentence and show the
-rest in pictures. Ours: one sentence, what you need, what it does, the permissions, what it is not. **To read again when the screens are in**: they
-describe the first release, which isn't finished.
+rest in pictures. Ours: one sentence, what you need, what it does, the permissions, what it is not. **Before they go
+out**: they say *the Pebble app, or Gravel*, true only once `pebble.json` has the Pebble app's certificate. Until then, *Gravel* alone for the app and the
+faces, since nearly everybody who reads them has Pebble's own app.
 
 ### The first publication: the owner's steps
 

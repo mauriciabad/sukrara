@@ -1,6 +1,6 @@
 ---
 title: Funciones
-description: Todo lo que hace Sukrara, de un vistazo. La glucosa de tu sensor donde mires, alertas discretas, compartida en directo sin nube, registro rápido, informes, los sensores y las bombas de insulina que lee y las apps con las que funciona. En tu móvil, tu ordenador y tu reloj Garmin, gratis y de código abierto.
+description: Todo lo que hace Sukrara, de un vistazo. La glucosa de tu sensor donde mires, alertas discretas, compartida en directo sin nube, registro rápido, informes, los sensores y las bombas de insulina que lee y las apps con las que funciona. En tu móvil, tu ordenador y tu reloj Garmin o Pebble, gratis y de código abierto.
 editUrl: false
 lastUpdated: false
 ---
@@ -9,6 +9,7 @@ import FeatureGrid from '../../../components/features/FeatureGrid.astro';
 import FeatureLead from '../../../components/features/FeatureLead.astro';
 import FeatureTile from '../../../components/features/FeatureTile.astro';
 import OnWindows from '../../../components/OnWindows.astro';
+import OnPebble from '../../../components/pebble/OnPebble.astro';
 import WindowsSources from '../../../components/WindowsSources.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
@@ -201,6 +202,27 @@ import guide from '@repo/contracts/guide/guide.json';
 
 [Esferas, la app y el campo de datos](/es/garmin/) · [Sukrara Aura durante un día entero](/es/garmin/aura/) ·
 [Haz una esfera que lea Sukrara](/developers/garmin-faces/) (en inglés)
+
+## En tu Pebble
+
+<FeatureGrid>
+  <FeatureTile icon="watch_face" title="Hills" pebble={['emery', 'hills-in']}>Una esfera: tus últimas tres horas son el terreno, y el sol está en la última lectura.</FeatureTile>
+  <FeatureTile icon="watch_face" title="Tilt" pebble={['emery', 'tilt-low']}>Una esfera con tu glucosa en las cifras más grandes que caben, y una línea que se inclina con tu tendencia.</FeatureTile>
+  <FeatureTile icon="watch" title="Todos los Pebble" pebble={['gabbro', 'hills-high']}>Del primero al Time 2 y el Round 2. En el primer Pebble y el Pebble Steel, la app es una sola página.</FeatureTile>
+  <FeatureTile icon="palette" title="Nunca solo con el color" pebble={['flint', 'tilt-low']}>Una palabra, una forma y un color dicen cada rango: también se entiende en blanco y negro.</FeatureTile>
+  <FeatureTile icon="history" title="Nunca antigua como actual" pebble={['emery', 'hills-old']}>Su antigüedad, luego tachada, luego «Sin lecturas desde».</FeatureTile>
+  <FeatureTile icon="bedtime" title="De noche" pebble={['emery', 'hills-in-night']}>Las esferas y la app se oscurecen con Quiet Time.</FeatureTile>
+  <FeatureTile icon="monitoring" title="Gráfica y números" pebble={['emery', 'graph-12']}>De 3 a 24 horas con tus tratamientos; tiempo en rango, glucosa media, GMI y variabilidad de hasta 30 días.</FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Registra desde la muñeca" pebble={['emery', 'amount-rapid']}>Insulina o hidratos con los botones: mantén para registrar, con Deshacer. Se guarda en el reloj si el móvil está lejos.</FeatureTile>
+  <FeatureTile icon="notifications_active" title="Alertas en la muñeca" pebble={['emery', 'alert-low']}>De Sukrara donde está abierta; si no, como notificación. O tu móvil abre Sukrara en el reloj, si quieres.</FeatureTile>
+  <FeatureTile icon="notifications_off" title="Silencia desde el reloj" pebble={['emery', 'mute-lows']}>Las bajas, las altas o todo, de 15 min a 2 h.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Tu bomba en la muñeca" pebble={['emery', 'hills-pump']}>La insulina activa y qué hace la bomba.</FeatureTile>
+  <FeatureTile icon="widgets" title="En esferas de otros">Un plugin da tu glucosa, su tendencia y su hora a las esferas que muestran lecturas de plugins. Con la app propia de Pebble.</FeatureTile>
+  <FeatureTile icon="privacy" title="No puede conectarse a internet">Las esferas y la app no piden internet, ubicación ni datos de salud: solo hablan con Sukrara en tu móvil.</FeatureTile>
+  <FeatureTile icon="smartphone" title="Con Gravel o la app de Pebble"><OnPebble has="pebbleApp"><Fragment slot="before">Las esferas y la app de Sukrara funcionan con Gravel, de F-Droid; con la app propia de Pebble, por ahora solo el plugin y las alertas como notificaciones.</Fragment>En el mismo móvil Android que Sukrara. No con un iPhone.</OnPebble></FeatureTile>
+</FeatureGrid>
+
+[Míralas en cada reloj, y cómo conseguirlas](/es/pebble/)
 
 ## Privada y fiable
 

@@ -1,0 +1,52 @@
+{
+  "about": "The Pebble screens the website shows, each a picture of the watch's own software (apps/pebble/tools/pictures.py takes them from a folder of shots; website/README.md 'Pebble'). 'watches' = the watches a person can pick, by Pebble's platform name, with their screens in px. 'moments' = what a watch face can look like: <face>-<shot>. 'screens' = the watch app's. 'first' = the first Pebble's own page, in place of all 'screens'. A shot <name>-es is shown on the Spanish pages when the folder has it.",
+  "watches": {
+    "emery": {"name": "Time 2", "size": [200, 228]},
+    "gabbro": {"name": "Round 2", "size": [260, 260], "round": true},
+    "flint": {"name": "2 Duo, Pebble 2", "size": [144, 168]},
+    "basalt": {"name": "Time", "size": [144, 168]},
+    "chalk": {"name": "Time Round", "size": [180, 180], "round": true},
+    "aplite": {"name": "Pebble, Steel", "size": [144, 168]}
+  },
+  "faces": {
+    "hills": {"en": "Hills", "es": "Hills"},
+    "tilt": {"en": "Tilt", "es": "Tilt"}
+  },
+  "moments": {
+    "in": {"title": {"en": "In range", "es": "En rango"}, "note": {"en": "With your last treatment under the value.", "es": "Con tu último tratamiento bajo el valor."}},
+    "low": {"title": {"en": "Low", "es": "Baja"}, "note": {"en": "Its word, its colour and a wavy edge.", "es": "Su palabra, su color y un borde de olas."}},
+    "verylow": {"title": {"en": "Very low", "es": "Muy baja"}, "note": {"en": "Darker, with two rows of waves.", "es": "Más oscura, con dos filas de olas."}},
+    "high": {"title": {"en": "High", "es": "Alta"}, "note": {"en": "Peaks where a low has waves.", "es": "Picos donde una baja tiene olas."}},
+    "veryhigh": {"title": {"en": "Very high", "es": "Muy alta"}, "note": {"en": "Two rows of peaks.", "es": "Dos filas de picos."}},
+    "fall": {"title": {"en": "An alert", "es": "Una alerta"}, "note": {"en": "The bell, why it rings, and the clock's half changes colour. Here, falling fast while still in range.", "es": "La campana, por qué suena, y la mitad del reloj cambia de color. Aquí, bajando rápido aún en rango."}},
+    "treated": {"title": {"en": "Muted", "es": "Silenciada"}, "note": {"en": "High after insulin: how long it stays quiet.", "es": "Alta después de la insulina: cuánto rato se queda en silencio."}},
+    "pump": {"title": {"en": "With a pump", "es": "Con bomba"}, "note": {"en": "Active insulin and what the pump is doing.", "es": "La insulina activa y qué hace la bomba."}},
+    "in-night": {"title": {"en": "At night", "es": "De noche"}, "note": {"en": "Dark while the watch is in Quiet Time.", "es": "Oscura mientras el reloj está en Quiet Time."}},
+    "old": {"title": {"en": "Old reading", "es": "Lectura antigua"}, "note": {"en": "Struck through, with its age. Never shown as current.", "es": "Tachada, con su antigüedad. Nunca como actual."}},
+    "none": {"title": {"en": "No readings", "es": "Sin lecturas"}, "note": {"en": "After 20 minutes the value goes, and it says since when.", "es": "A los 20 minutos el valor desaparece y dice desde cuándo."}},
+    "warm": {"title": {"en": "New sensor", "es": "Sensor nuevo"}, "note": {"en": "When it will be ready.", "es": "Cuándo estará listo."}}
+  },
+  "screens": {
+    "now": {"title": {"en": "Your glucose", "es": "Tu glucosa"}, "note": {"en": "With the last 3 hours, your last treatment and today's time in range.", "es": "Con las últimas 3 horas, tu último tratamiento y el tiempo en rango de hoy."}},
+    "graph-12": {"title": {"en": "The graph", "es": "La gráfica"}, "note": {"en": "3, 6, 12 or 24 hours, with your treatments.", "es": "3, 6, 12 o 24 horas, con tus tratamientos."}},
+    "range": {"title": {"en": "Time in range", "es": "Tiempo en rango"}, "note": {"en": "The last 24 hours, or 7, 14 or 30 days, each part with its goal.", "es": "Las últimas 24 horas, o 7, 14 o 30 días, cada parte con su objetivo."}},
+    "avg": {"title": {"en": "Averages", "es": "Medias"}, "note": {"en": "Average glucose, GMI and variability.", "es": "Glucosa media, GMI y variabilidad."}},
+    "list-0": {"title": {"en": "Log or mute", "es": "Registra o silencia"}, "note": {"en": "Each kind with the last one you logged.", "es": "Cada tipo con lo último que registraste."}},
+    "amount-rapid": {"title": {"en": "The amount", "es": "La cantidad"}, "note": {"en": "Up and Down change it. A press on the middle button sets the time.", "es": "Arriba y Abajo la cambian. Una pulsación en el botón central pone la hora."}},
+    "hold-46": {"title": {"en": "Hold to log", "es": "Mantén para registrar"}, "note": {"en": "Let go and nothing is logged.", "es": "Si sueltas, no se registra nada."}},
+    "logged-rapid": {"title": {"en": "Logged", "es": "Registrado"}, "note": {"en": "Once your phone has it, with Undo.", "es": "Cuando lo tiene tu móvil, con Deshacer."}},
+    "alert-low": {"title": {"en": "An alert", "es": "Una alerta"}, "note": {"en": "Log carbs, mute, or the rest.", "es": "Registra hidratos, silencia, o lo demás."}},
+    "mute-lows": {"title": {"en": "Mute", "es": "Silenciar"}, "note": {"en": "15 minutes to 2 hours. It says what else goes quiet.", "es": "De 15 minutos a 2 horas. Dice qué más se queda en silencio."}},
+    "mute-lows-on": {"title": {"en": "Muted", "es": "Silenciada"}, "note": {"en": "Change it or unmute in the same place.", "es": "Cámbialo o reactívalas en el mismo sitio."}},
+    "less": {"title": {"en": "Repeat less", "es": "Repetir menos"}, "note": {"en": "Until you're back in range.", "es": "Hasta que vuelvas al rango."}},
+    "now-old": {"title": {"en": "Phone out of reach", "es": "Móvil fuera de alcance"}, "note": {"en": "The value ages, then it's struck through.", "es": "El valor envejece y luego se tacha."}},
+    "queued": {"title": {"en": "Not logged yet", "es": "Aún sin registrar"}, "note": {"en": "Kept on the watch, with its time.", "es": "Se guarda en el reloj, con su hora."}},
+    "pen": {"title": {"en": "Your pen logged it", "es": "Lo registró tu pluma"}, "note": {"en": "It asks before the same dose counts twice.", "es": "Pregunta antes de contar dos veces la misma dosis."}},
+    "now-warm": {"title": {"en": "New sensor", "es": "Sensor nuevo"}, "note": {"en": "When it will be ready.", "es": "Cuándo estará listo."}}
+  },
+  "first": {
+    "one": {"title": {"en": "Your glucose", "es": "Tu glucosa"}, "note": {"en": "The first Pebble and the Pebble Steel have room for this page alone.", "es": "El primer Pebble y el Pebble Steel solo tienen sitio para esta página."}},
+    "one-12": {"title": {"en": "The graph", "es": "La gráfica"}, "note": {"en": "Up and Down: 3, 6, 12 or 24 hours.", "es": "Arriba y Abajo: 3, 6, 12 o 24 horas."}},
+    "one-low": {"title": {"en": "Low", "es": "Baja"}, "note": {"en": "Said without colour too.", "es": "Se entiende también sin color."}}
+  }
+}

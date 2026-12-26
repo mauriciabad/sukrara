@@ -1,18 +1,21 @@
-Your glucose on your Pebble, straight from the Sukrara app on your Android phone. No internet, no account, no server.
+Your glucose on your Pebble, with its graph, logging and alerts. Straight from the Sukrara app on your Android phone, without internet, an account or a server.
 
 WHAT YOU NEED
-• Sukrara for Android, free: sukrara.mauri.app
+• Sukrara for Android, free, with Pebble turned on in it: sukrara.mauri.app/pebble
 • The Pebble app, or Gravel, on the same phone
 • It doesn't work with an iPhone
 
 WHAT IT DOES
-• Your glucose with its trend arrow, and a graph of the last hours
-• Your time in range, average and GMI
-• Insulin and carbs, logged with the buttons, with Undo
-• Sukrara's alerts on your wrist. Your phone decides when; mute them from the watch
+• Your glucose with its trend arrow, and a graph of 3, 6, 12 or 24 hours
+• Your time in range, average glucose, GMI and variability, over up to 30 days
+• Insulin and carbs, logged with the buttons: set the amount, hold to log, undo. Out of reach of your phone the watch keeps them, and says they aren't logged yet
+• Sukrara's alerts on your wrist, with carbs, insulin and mute right there. Your phone decides when
+• With a pump, its active insulin and what it is doing
 • An old value never looks current: first it shows its time, then it's struck through
 
 The first Pebble and Pebble Steel have room for the glucose, its trend and the graph only.
+
+Two watch faces go with it: Sukrara Hills and Sukrara Tilt, under Faces.
 
 WHERE THE GLUCOSE COMES FROM
 Sukrara reads a FreeStyle Libre 3 by itself. For a Libre 2, Dexcom, MiniMed 780G, Nightscout and others, see sukrara.mauri.app/android/. You can also follow somebody who shares theirs with you from Sukrara.

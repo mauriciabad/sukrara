@@ -1,0 +1,119 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * A row of Pebble screens, each with its name and one line (screens.json).
+ *   The watch app's, on the watch picked on the page (PebbleStage); the first Pebble's own page takes the place of all rows:
+ *     <PebbleScreens ids={['now', 'graph-12']} />
+ *   One of each, large, on the watches named, with words of their own:
+ *     <PebbleScreens size="lg" show={[{ watch: 'emery', name: 'hills-in', title: 'Hills', note: 'On a Time 2', href: '#watch-faces' }]} />
+ */
+import { named, type Lang } from '../../lib/pebble';
+import PebbleScreen from './PebbleScreen.astro';
+
+interface Shown {
+	watch: string;
+	name: string;
+	title: string;
+	note?: string;
+	href?: string;
+}
+interface Props {
+	ids?: string[];
+	show?: Shown[];
+	size?: 'md' | 'lg';
+	/** Above the fold: load at once. */
+	eager?: boolean;
+	/** The first Pebble's row: seen only while that watch is picked. */
+	first?: boolean;
+}
+const { ids = [], show, size = 'md', eager = false, first = false } = Astro.props;
+const lang: Lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
+const items: (Shown & { follows?: boolean })[] =
+	show ?? ids.map((name) => ({ watch: first ? 'aplite' : 'emery', name, ...named(name, lang), follows: !first }));
+---
+
+<ul class:list={['pbs not-content', `pbs-${size}`]} data-pb-row={show ? undefined : first ? 'first' : 'app'} hidden={first} style={`--n: ${items.length}`} role="list">
+	{
+		items.map((i) => (
+			<li>
+				<PebbleScreen watch={i.watch} name={i.name} follows={i.follows} eager={eager} />
+				<p class="pbs__title">{i.href ? <a href={i.href}>{i.title}</a> : i.title}</p>
+				{i.note && <p class="pbs__note">{i.note}</p>}
+			</li>
+		))
+	}
+</ul>
+
+<style>
+	.pbs {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+		gap: 1.5rem 1.25rem;
+		margin: 1rem 0 2rem;
+		padding: 0;
+		list-style: none;
+	}
+	.pbs[hidden] {
+		display: none;
+	}
+	.pbs li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		margin: 0;
+	}
+	.pbs li > :global(.pb) {
+		width: 100%;
+		max-width: 13.5rem;
+		margin-bottom: 0.35rem;
+	}
+	/* Watches of different shapes in one row, their names in line. */
+	.pbs-lg {
+		grid-template-columns: repeat(var(--n), minmax(0, 13.5rem));
+		gap: 0.3rem clamp(0.75rem, 3vw, 1.75rem);
+	}
+	.pbs-lg li {
+		display: grid;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
+	}
+	.pbs-lg li > :global(.pb) {
+		align-self: end;
+		box-shadow:
+			0 0 0 1px #3a3a3e,
+			var(--sk-glow);
+	}
+	.pbs__title {
+		margin: 0;
+		font-weight: 700;
+		line-height: 1.3;
+		color: var(--sl-color-white);
+	}
+	.pbs-lg .pbs__title {
+		font-size: var(--sl-text-lg);
+	}
+	.pbs__title a {
+		color: inherit;
+	}
+	.pbs__note {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		line-height: 1.4;
+		color: var(--sl-color-gray-3);
+	}
+	@media (max-width: 40rem) {
+		/* Four: two and two. */
+		.pbs-lg:has(li:nth-child(4)) {
+			--n: 2 !important;
+			row-gap: 0.3rem;
+		}
+		.pbs-lg:has(li:nth-child(4)) li {
+			margin-bottom: 1rem;
+		}
+		.pbs-md {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+</style>

@@ -20,7 +20,7 @@ download it yet, its look is a placeholder, and Sukrara for Android doesn't send
 | `*/store/` | each one's listing in Pebble's store: its words, and which pictures ([docs/20](../../docs/20-publishing.md#pebbles-store)) |
 | `gen/` | written by `tools/gen.py`, never by hand |
 | `test/` | the contracts' cases over the rules, on a computer |
-| `tools/` | the generator, the check of a built file, one round in the emulator |
+| `tools/` | the generator, the check of a built file, one round in the emulator, `pictures.py` (the website's and the store's pictures from a folder of shots) |
 
 ## What keeps it equal to Garmin and the phone
 

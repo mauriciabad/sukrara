@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. On your phone, your computer and your Garmin watch, free and open source.
+description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. On your phone, your computer and your Garmin watch or Pebble, free and open source.
 editUrl: false
 lastUpdated: false
 ---
@@ -9,6 +9,7 @@ import FeatureGrid from '../../components/features/FeatureGrid.astro';
 import FeatureLead from '../../components/features/FeatureLead.astro';
 import FeatureTile from '../../components/features/FeatureTile.astro';
 import OnWindows from '../../components/OnWindows.astro';
+import OnPebble from '../../components/pebble/OnPebble.astro';
 import WindowsSources from '../../components/WindowsSources.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
@@ -202,6 +203,27 @@ import guide from '@repo/contracts/guide/guide.json';
 
 [Watch faces, the app and the data field](/garmin/) · [Sukrara Aura through a whole day](/garmin/aura/) ·
 [Make a watch face that reads Sukrara](/developers/garmin-faces/)
+
+## On your Pebble
+
+<FeatureGrid>
+  <FeatureTile icon="watch_face" title="Hills" pebble={['emery', 'hills-in']}>A watch face: your last three hours are the land, the sun stands at the latest reading.</FeatureTile>
+  <FeatureTile icon="watch_face" title="Tilt" pebble={['emery', 'tilt-low']}>A watch face with your glucose in the largest digits, and a line that leans with your trend.</FeatureTile>
+  <FeatureTile icon="watch" title="Every Pebble" pebble={['gabbro', 'hills-high']}>From the first one to the Time 2 and Round 2. On the first Pebble and Pebble Steel, the app is one page.</FeatureTile>
+  <FeatureTile icon="palette" title="Never by colour alone" pebble={['flint', 'tilt-low']}>A word, a shape and a colour say each range: clear in black and white too.</FeatureTile>
+  <FeatureTile icon="history" title="Never old as current" pebble={['emery', 'hills-old']}>Its age, then struck through, then "No readings since".</FeatureTile>
+  <FeatureTile icon="bedtime" title="At night" pebble={['emery', 'hills-in-night']}>The faces and the app turn dark with Quiet Time.</FeatureTile>
+  <FeatureTile icon="monitoring" title="Graph and numbers" pebble={['emery', 'graph-12']}>3 to 24 hours with your treatments; time in range, average glucose, GMI and variability over up to 30 days.</FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Log from your wrist" pebble={['emery', 'amount-rapid']}>Insulin or carbs with the buttons: hold to log, with Undo. Kept on the watch while the phone is away.</FeatureTile>
+  <FeatureTile icon="notifications_active" title="Alerts on your wrist" pebble={['emery', 'alert-low']}>From Sukrara where it's open, else as a notification. Or your phone opens Sukrara on the watch, if you want.</FeatureTile>
+  <FeatureTile icon="notifications_off" title="Mute from the watch" pebble={['emery', 'mute-lows']}>Lows, highs or everything, for 15 min to 2 h.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Your pump on your wrist" pebble={['emery', 'hills-pump']}>Active insulin and what the pump is doing.</FeatureTile>
+  <FeatureTile icon="widgets" title="On other makers' watch faces">A plugin gives your glucose, its trend and its time to faces that show readings from plugins. With Pebble's own app.</FeatureTile>
+  <FeatureTile icon="privacy" title="Can't go online">The watch faces and the app ask for no internet, location or health data: they talk only to Sukrara on your phone.</FeatureTile>
+  <FeatureTile icon="smartphone" title="With Gravel or Pebble's app"><OnPebble has="pebbleApp"><Fragment slot="before">Sukrara's faces and app work with Gravel, from F-Droid; with Pebble's own app, only the plugin and alerts as notifications for now.</Fragment>On the same Android phone as Sukrara. Not with an iPhone.</OnPebble></FeatureTile>
+</FeatureGrid>
+
+[See them on each watch, and how to get them](/pebble/)
 
 ## Private and dependable
 
