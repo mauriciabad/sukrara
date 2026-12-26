@@ -51,9 +51,18 @@ static class LogicSettings
             s.Windows.StartsWith(InFile, StringComparison.Ordinal) && s.Path == null && !kept.Contains(s.Id)),
     ];
 
-    public static ValueMap<string, JsonElement> Of(SettingsStoring store)
+    static readonly Log log = new("logic");
+
+    public static ValueMap<string, JsonElement> Of(SettingsStoring store) => Of(store, Rows);
+
+    /// <summary>One that nothing here reads (the schema gives it to Windows, and the app doesn't know it yet) is left out, and the logic goes by
+    /// its own default: no setting may keep it from monitoring. A test finds it before a release does.</summary>
+    internal static ValueMap<string, JsonElement> Of(SettingsStoring store, IEnumerable<SettingInfo> rows)
     {
-        var all = Rows.ToDictionary(s => s.Id, s => readers[s.Windows[InFile.Length..]](store));
+        var all = new Dictionary<string, JsonElement>();
+        foreach (var row in rows)
+            if (readers.TryGetValue(row.Windows[InFile.Length..], out var read)) all[row.Id] = read(store);
+            else log.Error($"nothing here reads the setting {row.Id}: the logic isn't told");
         // read as everywhere else: damaged, they are the defaults, and alerts are on
         all[Alerts] = LooseJson.Parse(new AlertSettingsStore(store).Settings.Encoded())!.Value;
         return all.ToValueMap();

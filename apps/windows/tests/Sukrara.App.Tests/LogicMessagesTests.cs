@@ -229,6 +229,16 @@ public sealed class LogicMessagesTests
         Assert.Equal(rows.Except(logics).Append("alerts").Order(), told.Keys.Order());
     }
 
+    /// <summary>The schema gave Windows a setting that the app didn't know yet, and the logic never started (2026-12-26). It is left out, and
+    /// the rest crosses; the test above still says that one is missing.</summary>
+    [Fact]
+    public void ASettingThatNothingReadsKeepsNothingFromStarting()
+    {
+        var store = new InMemorySettingsStore();
+        var unknown = LogicSettings.Rows[0] with { Id = "voice.made.up", Windows = "defaults:voiceMadeUp" };
+        Assert.Equal(LogicSettings.Of(store).Keys.Order(), LogicSettings.Of(store, [unknown, .. LogicSettings.Rows]).Keys.Order());
+    }
+
     [Fact]
     public void OnlyWhatChangedCrossesAgain()
     {
