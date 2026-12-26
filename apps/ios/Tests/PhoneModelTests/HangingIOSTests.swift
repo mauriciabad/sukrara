@@ -214,7 +214,9 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
 @MainActor @Suite struct SeatsTests {
     private let file = FileManager.default.temporaryDirectory.appending(path: "seats-\(UUID().uuidString).json")
 
-    private func note(_ id: String, in seconds: TimeInterval = 600) -> UNNotificationRequest {
+    private func note(_ id: String) -> UNNotificationRequest { note(id, in: 600) }
+
+    private func note(_ id: String, in seconds: TimeInterval) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = id
         return UNNotificationRequest(
