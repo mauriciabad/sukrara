@@ -601,10 +601,19 @@ class IntegrationsModule(
     /** The app's settings Sukrara on a watch follows where it has no value of its own (the watch's settings page). */
     val watchAppConfig: Flow<app.mauri.sukrara.graph.GraphConfig> = GraphSettings.config(settings)
 
-    /** What Sukrara on a watch signs with: one instance, or two would each make a key of their own the first time. */
-    private val watchKey = WatchKey(secure, clock)
+    /** The pump every watch shows: none until it is settled whose it is. */
+    private val watchPump =
+        settled.flatMapLatest { open ->
+            val none =
+                app.mauri.sukrara.core.model.pump
+                    .PumpState()
+            if (open) pump.onStart { emit(none) } else flowOf(none)
+        }
 
-    /** Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback (docs/43, docs/47). */
+    /**
+     * Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback
+     * (docs/43, docs/47). The watch app signs what it writes with a [WatchKey], once this phone gives it one.
+     */
     val aura =
         GarminLink(
             settings,
@@ -617,17 +626,13 @@ class IntegrationsModule(
             log,
             sensor = sensor,
             entries = watchEntries,
-            key = watchKey,
+            // no key yet, as in every version so far: a Garmin watch logs and mutes once Connect IQ has the watch app that says what
+            // waited for the key (#429). Opened in a commit of its own then: WatchKey(secure, clock)
+            key = null,
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
-            pump =
-                settled.flatMapLatest { open ->
-                    val none =
-                        app.mauri.sukrara.core.model.pump
-                            .PumpState()
-                    if (open) pump.onStart { emit(none) } else flowOf(none)
-                },
+            pump = watchPump,
             words = {
                 app.mauri.sukrara.graph.CardWords
                     .of(context.resources)

@@ -485,6 +485,8 @@ that takes any name, and `SecretNamesTest` compared the list with one written by
 Added:
 - The name; a test that reads every secret's name from the code (each call on a `SecureStore`), so a list can't lack one
   again; and one over the phone's real store, link and log (`WatchSignsTest`).
+- **Closed first**: both halves go out, and the phone gives no key until Connect IQ has the new watch app, whose review takes days (`GarminKeyTest`). Android
+  versions can go out meanwhile. Without a key a write gets no answer; `sig` would leave a dose on the watch for good, as the key it waits for is the one it has.
 - **When the key was made**, kept with it. The outbox sends all it holds the moment a key comes, so the cure alone would have
   logged a day's doses the person may have logged again on the phone, and turned weeks-old mutes on at the moment of the
   update. An entry from before the key is answered `when` (the watch says *Not logged*) and listed on the phone, to
