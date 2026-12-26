@@ -261,8 +261,11 @@ class Following(
             if (!keep && theirs && i.follow?.mixed != true) {
                 data.deleteReceived()
                 data.pumpStore.delete(SourceKind.Sukrara.id)
+                keepLog()
+            } else {
+                // what is still to come back out of a damaged history comes back the same way
+                data.linkLeft { keepLog() }
             }
-            keepLog()
             people.update { it.copy(follow = null) }
             null
         }

@@ -21,6 +21,12 @@ import app.mauri.sukrara.core.data.StoragePlace
 import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.SukraraDatabase
+import app.mauri.sukrara.core.data.db.TreatmentEntity
+import app.mauri.sukrara.core.data.db.toRecord
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.storage.TreatmentDelivery
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.supersedes
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.reflect.KClass
@@ -145,7 +151,22 @@ class DesktopStorage(
     ): Int {
         // the person's data was deleted meanwhile; opened, it would be there again, and empty
         if (!damaged.exists()) return 0
-        return sqlite.open(damaged.path).use { old -> tables.sumOf { table -> copy(old, into, table, without) } }
+        val whose = Whose()
+        val rows = sqlite.open(damaged.path).use { old -> tables.sumOf { table -> copy(old, into, table, whose, without) } }
+        // on the disk before it counts as done: a PC that goes off now would lose the newest of them
+        into.useWriterConnection { it.usePrepared("PRAGMA wal_checkpoint(PASSIVE)") { s -> s.step() } }
+        return rows
+    }
+
+    /** Where the copy's readings came from, as far as they can be read: some that a followed Sukrara sent, some from anywhere else. */
+    private class Whose {
+        private var received = false
+        private var others = false
+
+        fun saw(readings: List<Map<String, Any?>>) = readings.forEach { if (it["source"] in RELAYED) received = true else others = true }
+
+        /** Whoever had it followed somebody. Also when its readings say nothing: then no entry goes out as this person's that may be another's. */
+        val followed get() = received || !others
     }
 
     /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on a page's rows later. */
@@ -153,6 +174,7 @@ class DesktopStorage(
         old: SQLiteConnection,
         into: RoomDatabase,
         table: String,
+        whose: Whose,
         without: () -> Set<String>?,
     ): Int {
         val last = readable { old.prepare("SELECT max(rowid) FROM `$table`").use { if (it.step()) it.getLong(0) else 0L } } ?: Long.MAX_VALUE
@@ -171,7 +193,8 @@ class DesktopStorage(
                 }
                 rows.isEmpty() -> return added
                 else -> {
-                    added += store(into, table, rows, without() ?: return added)
+                    if (table == "readings") whose.saw(rows)
+                    added += store(into, table, rows, whose, without() ?: return added)
                     at = rows.last().getValue(ROWID) as Long
                     step = STEP
                     size = minOf(size * 2, BATCH)
@@ -188,20 +211,77 @@ class DesktopStorage(
             buildList { while (s.step()) add((0 until s.getColumnCount()).associate { s.getColumnName(it) to s.value(it) }) }
         }
 
-    private suspend fun store(into: RoomDatabase, table: String, rows: List<Map<String, Any?>>, left: Set<String>): Int {
-        val names = rows.first().keys - ROWID
-        val sql = "INSERT OR IGNORE INTO `$table` (${names.joinToString { "`$it`" }}) VALUES (${names.joinToString { "?" }}) RETURNING 1"
-        return into.useWriterConnection { t ->
+    /** [rows] in the new database, all or none; how many of them it has now. */
+    private suspend fun store(into: RoomDatabase, table: String, rows: List<Map<String, Any?>>, whose: Whose, left: Set<String>): Int {
+        val longAgo = DamagedDatabase.LONG_AGO in left
+        val linkLeft = DamagedDatabase.LINK_LEFT in left || longAgo && whose.followed
+        val owed = rows.map { it - ROWID }.filter { it["source"] !in left }
+        val wanted =
+            when {
+                table == TREATMENTS && linkLeft -> owed.map(::afterTheLink)
+                // a pump that was read then may be another one now; the one that is read says so again at each start
+                table == "pump_status" && longAgo -> owed.map { it + ("attached" to 0L) }
+                else -> owed
+            }
+        if (wanted.isEmpty()) return 0
+        val names = wanted.first().keys
+        val values = "INTO `$table` (${names.joinToString { "`$it`" }}) VALUES (${names.joinToString { "?" }})"
+        into.useWriterConnection { t ->
             t.immediateTransaction {
-                rows.filter { it["source"] !in left }.count { row ->
-                    usePrepared(sql) { s ->
+                for (row in wanted) {
+                    val there =
+                        row.takeIf { table == TREATMENTS }?.let {
+                            usePrepared("SELECT * FROM `$table` WHERE id = ?") { s ->
+                                s.bind(1, it["id"])
+                                if (s.step()) (0 until s.getColumnCount()).associate { i -> s.getColumnName(i) to s.value(i) } else null
+                            }
+                        }
+                    // an older copy came back first: the later version of an entry stays, by the contract's merge, as everywhere
+                    val later = there != null && entry(there)?.toRecord()?.let { entry(row)?.toRecord()?.treatment?.supersedes(it.treatment) } == true
+                    usePrepared("INSERT OR ${if (later) "REPLACE" else "IGNORE"} $values") { s ->
                         names.forEachIndexed { i, n -> s.bind(i + 1, row[n]) }
                         s.step()
                     }
                 }
             }
         }
+        return wanted.size
     }
+
+    /**
+     * The entry [r] as it stays once the link is left ([Following.leave], `AppLink.keepHistory`): what was logged here and never reached them is
+     * this person's own; what came through the link is theirs, read-only and never sent anywhere.
+     */
+    private fun afterTheLink(r: Map<String, Any?>): Map<String, Any?> {
+        val via = r["via"]
+        return when {
+            r["delivery"] in UNSENT -> r + mapOf("creator" to null, "author" to null, "via" to null, "delivery" to TreatmentDelivery.Local.name)
+            r["imported_from"] != null || via in READ_ONLY -> r
+            // logged here while nobody was followed
+            r["creator"] == null && (via == null || via == TreatmentRecord.FROM_WATCH) -> r
+            else -> r + ("via" to TreatmentRecord.FROM_LINK)
+        }
+    }
+
+    /** null = damaged in a way SQLite doesn't see. */
+    private fun entry(r: Map<String, Any?>): TreatmentEntity? =
+        TreatmentEntity(
+            id = r["id"] as? String ?: return null,
+            kind = r["kind"] as? String ?: return null,
+            amount = (r["amount"] as? Number ?: return null).toDouble(),
+            at = r["at"] as? Long ?: return null,
+            note = r["note"] as? String ?: return null,
+            modifiedAt = r["modified_at"] as? Long ?: return null,
+            deleted = r["deleted"] != 0L,
+            origin = r["origin"] as? String ?: return null,
+            creator = r["creator"] as? String,
+            author = r["author"] as? String,
+            via = r["via"] as? String,
+            receivedAt = r["received_at"] as? Long,
+            delivery = r["delivery"] as? String ?: return null,
+            penJson = r["pen_json"] as? String,
+            importedFrom = r["imported_from"] as? String,
+        )
 
     private fun SQLiteStatement.value(i: Int): Any? =
         when (getColumnType(i)) {
@@ -243,6 +323,12 @@ class DesktopStorage(
     companion object {
         const val FIRST = "1"
         private const val ROWID = "salvage_rowid"
+        private const val TREATMENTS = "treatments"
+        private val RELAYED = SourceId.Relayed.map { it.id }
+        private val UNSENT = setOf(TreatmentDelivery.Pending.name, TreatmentDelivery.Failed.name)
+
+        /** The senders of an entry that is read-only already. */
+        private val READ_ONLY = setOf(TreatmentRecord.FROM_NIGHTSCOUT, TreatmentRecord.FROM_CARELINK, TreatmentRecord.FROM_LINK)
 
         /** SQLITE_IOERR. */
         private const val UNREAD = 10
