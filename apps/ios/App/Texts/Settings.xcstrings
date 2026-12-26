@@ -1,0 +1,1018 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a las %@"
+          }
+        }
+      }
+    },
+    "%@: off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: desactivado"
+          }
+        }
+      }
+    },
+    "2 Days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 días"
+          }
+        }
+      }
+    },
+    "24 Hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 horas"
+          }
+        }
+      }
+    },
+    "A report says something about your health or that of the person you follow. By sending it, you agree that Sukrara's developer uses it, with the help of AI tools, to fix the problem and answer you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un informe dice algo de tu salud o de la salud de quien sigues. Al enviarlo, aceptas que el desarrollador de Sukrara lo use, con ayuda de herramientas de IA, para arreglar el problema y responderte."
+          }
+        }
+      }
+    },
+    "A report says something about your health, if only that you use a glucose sensor. By sending it, you agree that Sukrara's developer uses it, with the help of AI tools, to fix the problem and answer you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un informe dice algo de tu salud, aunque solo sea que usas un sensor de glucosa. Al enviarlo, aceptas que el desarrollador de Sukrara lo use, con ayuda de herramientas de IA, para arreglar el problema y responderte."
+          }
+        }
+      }
+    },
+    "About This iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre este iPhone"
+          }
+        }
+      }
+    },
+    "Add picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir imagen"
+          }
+        }
+      }
+    },
+    "Alarms": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmas"
+          }
+        }
+      }
+    },
+    "Alert Reliability": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiabilidad de las alertas"
+          }
+        }
+      }
+    },
+    "Alerts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo"
+          }
+        }
+      }
+    },
+    "Another Sukrara": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra Sukrara"
+          }
+        }
+      }
+    },
+    "App": {
+      "shouldTranslate": false
+    },
+    "At most %lld pictures": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld imágenes como máximo"
+          }
+        }
+      }
+    },
+    "Background App Refresh": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en segundo plano"
+          }
+        }
+      }
+    },
+    "Banners": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiras"
+          }
+        }
+      }
+    },
+    "Bluetooth": {
+      "shouldTranslate": false
+    },
+    "Boxes can't be drawn with VoiceOver. Done adds the whole picture, Close leaves it out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con VoiceOver no se pueden dibujar recuadros. OK añade la imagen entera; Cerrar la deja fuera."
+          }
+        }
+      }
+    },
+    "Check That It Was Sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba que se ha enviado"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar"
+          }
+        }
+      }
+    },
+    "Copy Address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar dirección"
+          }
+        }
+      }
+    },
+    "Cover Private Parts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tapar lo privado"
+          }
+        }
+      }
+    },
+    "Cover private parts of picture %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tapar lo privado de la imagen %lld"
+          }
+        }
+      }
+    },
+    "Delete Box": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar recuadro"
+          }
+        }
+      }
+    },
+    "Delete Draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar borrador"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Draft deleted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador eliminado"
+          }
+        }
+      }
+    },
+    "Draft from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador de %@"
+          }
+        }
+      }
+    },
+    "Drag over what you don't want to share. What's under a box is removed from the picture.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra sobre lo que no quieras compartir. Lo que queda debajo se elimina de la imagen."
+          }
+        }
+      }
+    },
+    "Everything Sukrara still has noted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo que Sukrara tiene registrado"
+          }
+        }
+      }
+    },
+    "follower": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "seguidor"
+          }
+        }
+      }
+    },
+    "Help and Feedback": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayuda y comentarios"
+          }
+        }
+      }
+    },
+    "How Far Back": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde cuándo"
+          }
+        }
+      }
+    },
+    "How Reports Are Handled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué se hace con los informes"
+          }
+        }
+      }
+    },
+    "Ideas on GitHub": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ideas en GitHub"
+          }
+        }
+      }
+    },
+    "Insulin Pump": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bomba de insulina"
+          }
+        }
+      }
+    },
+    "Keep Draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservar borrador"
+          }
+        }
+      }
+    },
+    "Last Crash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último fallo"
+          }
+        }
+      }
+    },
+    "Live Activity": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actividad en directo"
+          }
+        }
+      }
+    },
+    "Low Power Mode": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo de bajo consumo"
+          }
+        }
+      }
+    },
+    "Mail couldn't take it. The draft is still here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail no ha podido enviarlo. El borrador sigue aquí."
+          }
+        }
+      }
+    },
+    "Mail has no account on this iPhone. Use another app, or write to the address above.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail no tiene ninguna cuenta en este iPhone. Usa otra app o escribe a la dirección de arriba."
+          }
+        }
+      }
+    },
+    "Mail Is Sending It": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail lo está enviando"
+          }
+        }
+      }
+    },
+    "Needs an account in the Mail app": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesita una cuenta en la app Mail"
+          }
+        }
+      }
+    },
+    "Never included: glucose values, insulin amounts, names, serial numbers or passwords. A picture shows whatever you don't cover.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca se incluyen valores de glucosa, cantidades de insulina, nombres, números de serie ni contraseñas. Una imagen muestra todo lo que no tapes."
+          }
+        }
+      }
+    },
+    "Not chosen yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin elegir"
+          }
+        }
+      }
+    },
+    "Not for emergencies or medical questions: call your doctor or the emergency services.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No es para urgencias ni dudas médicas: llama a tu médico o a emergencias."
+          }
+        }
+      }
+    },
+    "Not in this build": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está en esta versión de desarrollo"
+          }
+        }
+      }
+    },
+    "Not Sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha enviado"
+          }
+        }
+      }
+    },
+    "Nothing noted in this time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada registrado en este tiempo."
+          }
+        }
+      }
+    },
+    "Nothing to undo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada que deshacer"
+          }
+        }
+      }
+    },
+    "Notification": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificación"
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        }
+      }
+    },
+    "OK": {
+      "shouldTranslate": false
+    },
+    "On": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí"
+          }
+        }
+      }
+    },
+    "Other App": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra app"
+          }
+        }
+      }
+    },
+    "Picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen"
+          }
+        }
+      }
+    },
+    "Picture %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen %lld"
+          }
+        }
+      }
+    },
+    "Public, and you need an account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Públicas, y necesitas una cuenta"
+          }
+        }
+      }
+    },
+    "Readings come from %@'s phone. If they're wrong there too, send a report from that phone as well.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las lecturas llegan del móvil de %@. Si allí también están mal, informa también desde ese móvil."
+          }
+        }
+      }
+    },
+    "Readings come from the phone of the person you follow. If they're wrong there too, send a report from that phone as well.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las lecturas llegan del móvil de la persona que sigues. Si allí también están mal, informa también desde ese móvil."
+          }
+        }
+      }
+    },
+    "Recent Activity": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actividad reciente"
+          }
+        }
+      }
+    },
+    "Remove picture %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la imagen %lld"
+          }
+        }
+      }
+    },
+    "Report a Problem": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informar de un problema"
+          }
+        }
+      }
+    },
+    "Send by Email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar por correo"
+          }
+        }
+      }
+    },
+    "Send Recent Activity": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar la actividad reciente"
+          }
+        }
+      }
+    },
+    "Send the Last Crash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar el último fallo"
+          }
+        }
+      }
+    },
+    "Send These Details": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar estos datos"
+          }
+        }
+      }
+    },
+    "Something doesn't work, or you have a question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo no funciona o tienes una duda"
+          }
+        }
+      }
+    },
+    "Sounds": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonidos"
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuente"
+          }
+        }
+      }
+    },
+    "Suggest an Idea": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proponer una idea"
+          }
+        }
+      }
+    },
+    "Sukrara can't see what happens in the other app. For an answer, say in the message how to reach you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara no ve lo que pasa en la otra app. Si quieres respuesta, di en el mensaje cómo contactarte."
+          }
+        }
+      }
+    },
+    "Sukrara report": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informe de Sukrara"
+          }
+        }
+      }
+    },
+    "Sukrara: idea · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara: idea · %@"
+          }
+        }
+      }
+    },
+    "Sukrara: problem · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara: problema · %@"
+          }
+        }
+      }
+    },
+    "Tap a box first": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca antes un recuadro"
+          }
+        }
+      }
+    },
+    "The answer comes to your email, usually within a few days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta llegará a tu correo, normalmente en unos días."
+          }
+        }
+      }
+    },
+    "The picture, with %lld boxes": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The picture, with %lld box"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The picture, with %lld boxes"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "La imagen, con %lld recuadro"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "La imagen, con %lld recuadros"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "This picture can't be read": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede leer esta imagen"
+          }
+        }
+      }
+    },
+    "Time Sensitive Notifications": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones urgentes"
+          }
+        }
+      }
+    },
+    "To %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para %@"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión"
+          }
+        }
+      }
+    },
+    "What alerts need to ring on this iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que necesitan las alertas para sonar en este iPhone"
+          }
+        }
+      }
+    },
+    "What Goes with It": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué se envía"
+          }
+        }
+      }
+    },
+    "What Happened": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué ha pasado"
+          }
+        }
+      }
+    },
+    "What Sukrara did in the last 2 days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que ha hecho Sukrara en los últimos 2 días"
+          }
+        }
+      }
+    },
+    "What Sukrara did in the last 24 hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que ha hecho Sukrara en las últimas 24 horas"
+          }
+        }
+      }
+    },
+    "What Sukrara did, minute by minute, as it will be sent. Its lines are in English.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que ha hecho Sukrara, minuto a minuto, tal como se enviará. Las líneas están en inglés."
+          }
+        }
+      }
+    },
+    "What would make Sukrara better for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué mejoraría Sukrara para ti"
+          }
+        }
+      }
+    },
+    "What you saw, and what you expected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué has visto y qué esperabas"
+          }
+        }
+      }
+    },
+    "What you'd like to do, and when you'd use it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué te gustaría hacer y cuándo lo usarías"
+          }
+        }
+      }
+    },
+    "Where": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dónde"
+          }
+        }
+      }
+    },
+    "Where Sukrara stopped and why, as it will be sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dónde se cerró Sukrara y por qué, tal como se enviará."
+          }
+        }
+      }
+    },
+    "Widget": {
+      "shouldTranslate": false
+    },
+    "Writing from a glucose app says something about your health. By sending it, you agree that Sukrara's developer uses it, with the help of AI tools, to study your idea and answer you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir desde una app de glucosa dice algo de tu salud. Al enviarlo, aceptas que el desarrollador de Sukrara lo use, con ayuda de herramientas de IA, para estudiar tu idea y responderte."
+          }
+        }
+      }
+    },
+    "You can cover private parts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes tapar lo privado"
+          }
+        }
+      }
+    },
+    "Your Idea": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu idea"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
