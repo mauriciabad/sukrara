@@ -227,7 +227,7 @@ static void rd_SkTx(Rd *r, SkTx *o) {
   for (int i1 = 0; i1 < o->a_n; i1++) {
     o->a[i1] = rd_int(r);
   }
-  o->i_n = rd_most(r, 64);
+  o->i_n = rd_most(r, SK_IDS(64));
   for (int i1 = 0; i1 < o->i_n; i1++) {
     rd_raw(r, o->i[i1], 8);
   }

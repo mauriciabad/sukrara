@@ -134,6 +134,8 @@ def faces():
         Scene("fallring-night", rings=["falling_fast"], night=True, **FALLING), Scene("xh-late-muted-ring-es", mmol=True, es=True, age=4, st=ALL_MUTED,
                                                                                       rings=["extremely_high"], **EXTREME),
         Scene("old-nodata", v=112, age=17, rings=["no_data"]), Scene("back", v=74, deg=12, kind="low", rings=["low"], treatments=BEFORE),
+        # as many treatments as the list holds
+        Scene("full", treatments=[(m, (RAPID, CARBS)[m % 2], 12.5) for m in range(4, 175, 3)][:64]),
         Scene("long", treatments=[(60, LONG, 14), (125, RAPID, 12.5)]), Scene("highs-muted-es", es=True, st=dict(TAKEN, until=125 * MIN)),
     ]
     # a new reading moves in: the one before, then so many ms of the way

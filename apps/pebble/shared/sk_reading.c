@@ -43,6 +43,15 @@ static void pill(SkReading *r, const SkSt *s, int32_t t) {
 #if SK_PROFILES & 3
 static bool over(int32_t until, int32_t t) { return until != SK_NEVER && t >= until; }
 
+// [a] of [b] seconds, 0 to 1000. Not in 64 bits: dividing those is 750 bytes of library that a watch has no room for
+static int32_t thousandths(uint32_t a, uint32_t b) {
+  while (b > 2000000) { // a damaged message's
+    a >>= 1;
+    b >>= 1;
+  }
+  return a * 1000 / b;
+}
+
 static void sensor(SkReading *r, const SkPayload *p, int32_t t, int32_t skew) {
   const SkSensor *s = &p->sensor;
   switch (s->s) {
@@ -55,7 +64,7 @@ static void sensor(SkReading *r, const SkPayload *p, int32_t t, int32_t skew) {
     case SK_SENSOR_WARMUP:
       if (t >= s->hold || (p->g.on && p->g.t >= s->start)) break; // a reading since the start ends it early
       r->sensor = t >= s->ready ? SK_LIFE_ALMOST : SK_LIFE_WARMUP;
-      r->warm = t >= s->ready ? 1000 : t <= s->start ? 0 : (int32_t)((int64_t)(t - s->start) * 1000 / (s->ready - s->start));
+      r->warm = t >= s->ready ? 1000 : t <= s->start ? 0 : thousandths(t - s->start, s->ready - s->start);
       r->ready_at = s->ready - skew;
       break;
     case SK_SENSOR_ACTIVE:
@@ -198,7 +207,7 @@ int sk_slot_min(int k) { return k <= 144 ? 5 * k : 5 * (144 + 2 * (k - 144)); }
 
 int sk_across(int32_t ago, int32_t window, int w) {
   if (ago < 0) ago = 0;
-  return ago > window ? -1 : w - (int)(((int64_t)ago * w + window / 2) / window);
+  return ago > window ? -1 : w - (ago * w + window / 2) / window; // a day on the widest screen: 22 million
 }
 
 int sk_up(int32_t v, int h) {

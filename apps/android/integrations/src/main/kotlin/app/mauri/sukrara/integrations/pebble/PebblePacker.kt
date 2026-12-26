@@ -108,7 +108,8 @@ internal object PebblePacker {
         out.head(payload, profile)
         check(out.size == PebblePlan.HEAD) { "the head is ${out.size} bytes" }
         for (f in PebblePlan.fields) if (profile in f.profiles) out.put(f.node, payload[f.key], f.key)
-        check(out.size <= PebblePlan.MESSAGE) { "${out.size} bytes: more than a watch takes" }
+        val most = if (profile == "face") PebblePlan.FACE_MESSAGE else PebblePlan.MESSAGE
+        check(out.size <= most) { "${out.size} bytes: more than a watch takes" }
         return out.bytes()
     }
 

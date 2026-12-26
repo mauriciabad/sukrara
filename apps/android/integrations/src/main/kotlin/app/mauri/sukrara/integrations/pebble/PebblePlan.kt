@@ -13,6 +13,7 @@ internal object PebblePlan {
     const val PAYLOAD = 7
     const val HEAD = 26
     const val MESSAGE = 2048
+    const val FACE_MESSAGE = 1024
 
     /** The messages' keys. */
     const val KEY_PAYLOAD = 1
