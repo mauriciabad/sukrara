@@ -79,13 +79,11 @@ class PebblePageTest {
         apps: Map<PebblePhoneApp, PebbleTrust> = gravel,
         watches: List<PebbleWatch> = listOf(got),
         plugin: PebblePluginState = PebblePluginState(),
-        out: Boolean = true,
         change: PebbleLinkState.() -> PebbleLinkState = { this },
     ) = PebbleUi(
         PebbleLinkState(PebbleSettings(on = on), apps, answering = on, watches = watches, heard = heard).change(),
         plugin,
         readers = all,
-        out = out,
     )
 
     private val works = uiOf()
@@ -100,9 +98,6 @@ class PebblePageTest {
     private val unopened = PebbleWatch(time2.copy(open = null))
     private val states: List<Pair<String, PebbleUi>> =
         listOf(
-            // what a test build shows today, on a phone with each app and with none
-            "today-gravel" to uiOf(out = false),
-            "today-pebble" to uiOf(apps = pebble, watches = emptyList(), out = false) { copy(answering = null, heard = emptyMap()) },
             "works" to works,
             "off" to uiOf(on = false, watches = emptyList()),
             "no-app" to uiOf(on = false, apps = emptyMap(), watches = emptyList()) { copy(heard = emptyMap()) },

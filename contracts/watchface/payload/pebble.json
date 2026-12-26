@@ -10,7 +10,7 @@
   "source": {"port": 17583, "path": "sukrara/plugin", "end": "sukrara/plugin/end", "askS": 15, "keys": ["v", "p", "sent", "unit", "bands", "g", "hist"], "connect": "https://sukrara.mauri.app/pebble/connect/", "connectEs": "https://sukrara.mauri.app/es/pebble/connect/"},
   "phoneAppsAbout": "The phone apps a Pebble is paired to that Sukrara talks to, by package and signing certificate (Android PebblePhoneApp). 'cert' = the certificate's SHA-256, null until a source that is sure has it: an app without one is never trusted. 'from' = where it was read.",
   "phoneApps": [
-    {"app": "pebble", "package": "coredevices.coreapp", "cert": null, "from": "Core Devices publishes it only on Google Play, and says its certificate nowhere (assetlinks.json is an empty list, 2026-12-26). To be read from a phone that has it from Google Play: docs/68 'The Pebble app's certificate'"},
+    {"app": "pebble", "package": "coredevices.coreapp", "cert": "e16246184f6fc8f7a3f27314a43c300854556d11acf5956008a4df4ffe61c39d", "from": "APKMirror's pages of 1.0.4.1 and 1.0.13.4, the same on both (2026-12-26). Core Devices itself names it nowhere: still to be compared with a phone that has the app from Google Play (docs/68 'The Pebble app's certificate')"},
     {"app": "gravel", "package": "com.anopticlabs.gravel", "cert": "ffb5bd16b212b0223051df349b36502f481756d45922a8e0ef00cd3ce108d5d2", "from": "F-Droid's own index (f-droid.org/repo/index-v2.json, 'signer' of 0.5.0 to 0.5.2, 2026-12-26)"}
   ]
 }

@@ -34,7 +34,7 @@ class SignedApps : ShadowApplicationPackageManager() {
 
         private fun sha(s: Signature): ByteArray = MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
 
-        /** Gravel's maker is the one that signs with [REAL]; Pebble's own isn't known. */
+        /** Gravel's maker is the one that signs with [REAL]; [PebblePhoneApp.Pebble] has none here, as one whose certificate isn't known. */
         fun phoneApps(app: Application) =
             PebblePhoneApps(app) { a ->
                 sha(Signature(REAL)).joinToString("") { "%02x".format(it) }.takeIf { a == PebblePhoneApp.Gravel }

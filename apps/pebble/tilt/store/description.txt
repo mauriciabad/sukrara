@@ -21,7 +21,7 @@ PERMISSIONS AND PRIVACY
 It asks for none: no internet, no location, no health data. It talks only to Sukrara on your phone, and I get nothing: https://sukrara.mauri.app/privacy/. What the Pebble app and this store keep about the apps you use is in Pebble's own policy.
 
 IMPORTANT
-Sukrara is not a medical device. It's for information only. Values can be wrong, late or missing. An alert on the watch can come late or not at all: out of reach of the phone, or while the watch lies still and turns its Bluetooth off. Keep the alerts on your phone on, and check your sensor's own app or a blood glucose meter before you treat.
+This is its first version: checked on every Pebble in Pebble's own emulator, not on real watches yet. Sukrara is not a medical device. It's for information only. Values can be wrong, late or missing. An alert on the watch can come late or not at all: out of reach of the phone, or while the watch lies still and turns its Bluetooth off. Keep the alerts on your phone on, and check your sensor's own app or a blood glucose meter before you treat.
 
 Free, without ads, and open source (GPL-3.0): github.com/mauriciabad/sukrara. In English and Spanish.
 I made Sukrara for myself and share it with everybody; use it at your own risk. It's not affiliated with Pebble, Gravel or the maker of any sensor or pump.

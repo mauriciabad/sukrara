@@ -6123,8 +6123,8 @@ wearer's Settings › Sharing. TalkBack reads the notice's title, text and butto
 
 Settings › Share with apps › Watches › **Pebble** (#423, [68](68-pebble.md); `PebblePage`, `PebbleStatus`; `PebblePageTest`, `PebbleStatusTest`), for a wearer and a follower alike.
 **Only in development builds for now** (`PebbleOffer`): nobody can install Sukrara's watch app, watch face or plugin yet, so in a published version every row would be a promise and the switch
-would do nothing. The page comes to everybody with the version in which `pebble.json` has the three listings (`store`) and `PebbleOffer.OUT` is true: `PebbleStatusTest` fails while only one of the two is so. Where it was turned on it stays, whatever the build, so it can be turned off. It says
-*Only for testing* itself until then. What a published version has for a Pebble is Settings › Alerts › *Separate alert notifications*.
+would do nothing. The page comes to everybody with the version in which `pebble.json` has the three listings (`store`) and `PebbleOffer.OUT` is true: `PebbleStatusTest` fails while only one of the two is so. Where it was turned on it stays, whatever the build, so it can be turned off.
+It says itself that this is *The first version*, not tried on a real Pebble yet; the notice goes once it has been. What a published version has for a Pebble is Settings › Alerts › *Separate alert notifications*.
 
 - *The person*: has a Pebble on the wrist and the phone in a bag. They set it up once, on the phone, and come back only when the watch shows nothing. So the page says first what stands in the way, in one line under the
   switch, with the Pebble app one tap away.
@@ -6147,10 +6147,10 @@ would do nothing. The page comes to everybody with the version in which `pebble.
   alert because Sukrara is open on the Pebble (`OtherWatches`; docs/68 row 13).
 - **An alert that starts Sukrara itself** (Android had ended it; *No data* above all, whose next ring is an hour away) rings on the phone at once, before the link runs, and reaches the watch a few seconds later,
   once, if it still stands unseen (`WristRingsLater`; docs/68 row 14).
-- **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
+- **Both phone apps work**: with Pebble's own everything, with Gravel all but the plugin. Sukrara gives glucose only to an app signed by its maker. One whose certificate isn't known (`cert` null in `pebble.json`; none today, docs/68) gets nothing of Sukrara's, and the page says so once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications.
 
-**States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's
-own app* → the notice; a row says whether the alerts reach the watch and opens *Separate alert notifications* in Settings › Alerts; the plugin's row. *Two apps* → a choice, which stays there to change. *The app doesn't answer*, *no watch connected* → the app's button. *Not allowed* → the button opens
+**States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *An app that isn't signed as its maker's* → the same, nothing is sent, and it says how to tell us if it came from Google Play or F-Droid. *An app whose certificate
+isn't known* → the notice; a row says whether the alerts reach the watch and opens *Separate alert notifications* in Settings › Alerts; the plugin's row. *Two apps* → a choice, which stays there to change. *The app doesn't answer*, *no watch connected* → the app's button. *Not allowed* → the button opens
 Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (one that was open before the switch: leave it and come back); until then the alert rows are greyed with that. *Another version* → the update notice, as on the Garmin page: *Update* opens Sukrara's update on the phone, or the page of the watch app or face that is old in the Pebble app. *The Pebble app can't
 read notifications* → *Allow* opens Android's page. *Plugin connected* → when it last read, or that another app has its port; *Disconnect* here (asks once) or in the plugin, and *Connect* there gives it again. *Asked* → *Allow*, *Not now*, or it goes after five minutes; before setup is
 done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed. *Not logged from your watch* (whatever the switch says) →

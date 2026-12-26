@@ -142,13 +142,13 @@
     <string name="in_pebble_sukrara" translatable="false">Sukrara</string>
     <string name="in_pebble_keywords">watch, smartwatch, watch face, watch app, plugin, Gravel, Core Devices, Pebble Time 2, Pebble Round 2, Pebble 2 Duo</string>
     <string name="in_pebble_intro">Sukrara on your Pebble shows what this phone shows, and its alerts vibrate there. Other makers\' watch faces can show your glucose too.</string>
-    <string name="in_pebble_test_title">Only for testing</string>
-    <string name="in_pebble_test">Sukrara for Pebble isn\'t in Pebble\'s store yet, only in files for testing. Published versions of Sukrara don\'t have this page.</string>
+    <string name="in_pebble_first_title">The first version</string>
+    <string name="in_pebble_first">It hasn\'t been tried on a real Pebble yet, only in Pebble\'s own emulator. This phone rings as it does without a watch. If something isn\'t right on yours, write from Help and feedback.</string>
     <string name="in_pebble_switch">Send to your Pebble</string>
     <string name="in_pebble_open">Open %1$s</string>
     <string name="in_pebble_no_app">Needs the Pebble app or Gravel on this phone</string>
-    <string name="in_pebble_foreign">The %1$s on this phone isn\'t its maker\'s: Sukrara sends nothing to it</string>
-    <string name="in_pebble_foreign_status">The %1$s on this phone isn\'t its maker\'s</string>
+    <string name="in_pebble_foreign">Sukrara can\'t confirm that this %1$s is the real one, so it sends nothing to it. If it\'s from Google Play or F-Droid, write from Help and feedback</string>
+    <string name="in_pebble_foreign_status">Can\'t confirm that this %1$s is the real one</string>
     <string name="in_pebble_choose">Choose the app your watch is paired to</string>
     <string name="in_pebble_choose_group">App your watch is paired to</string>
     <string name="in_pebble_not_answering">%1$s isn\'t answering · open it</string>
@@ -167,7 +167,7 @@
     <string name="in_pebble_keyless">Nothing you log or mute on it reaches this phone · open Sukrara on it again, or restart the phone</string>
     <string name="in_pebble_get_group">App for your watch</string>
     <string name="in_pebble_get_gravel">On F-Droid. Sukrara\'s app and watch face work with it</string>
-    <string name="in_pebble_get_pebble">On Google Play. Only other makers\' watch faces can show your glucose with it, for now</string>
+    <string name="in_pebble_get_pebble">On Google Play. Sukrara\'s app and watch face work with it, and other makers\' faces too</string>
     <string name="in_pebble_unchecked_title">Sukrara on the watch needs Gravel for now</string>
     <string name="in_pebble_unchecked">Sukrara\'s app and watch face get your glucose only through a phone app that Sukrara can confirm is the real one. It can\'t confirm Pebble\'s own app yet; with Gravel it can. With Pebble\'s own app, other makers\' watch faces can show your glucose: connect them below.</string>
     <string name="in_pebble_separate">Separate alert notifications</string>

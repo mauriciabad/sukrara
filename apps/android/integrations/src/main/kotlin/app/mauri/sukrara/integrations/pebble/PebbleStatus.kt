@@ -30,8 +30,6 @@ data class PebbleUi(
     val readers: Set<PebblePhoneApp>? = null,
     /** *Separate alert notifications* (Settings › Alerts), which Pebble's own app needs while the link can't use it. */
     val separateAlerts: Boolean = false,
-    /** Sukrara's Pebble apps are in the store ([PebbleOffer.OUT]). */
-    val out: Boolean = PebbleOffer.OUT,
     /** *Not logged from your watch*. */
     val late: NotLoggedUi = NotLoggedUi(),
 ) {

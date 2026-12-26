@@ -130,13 +130,13 @@
     <!-- Compartir con apps › Pebble (docs/68) -->
     <string name="in_pebble_keywords">reloj, reloj inteligente, esfera, app de reloj, plugin, Gravel, Core Devices, Pebble Time 2, Pebble Round 2, Pebble 2 Duo</string>
     <string name="in_pebble_intro">Sukrara en tu Pebble muestra lo mismo que este móvil, y sus alertas vibran ahí. Las esferas de otros autores también pueden mostrar tu glucosa.</string>
-    <string name="in_pebble_test_title">Solo para pruebas</string>
-    <string name="in_pebble_test">Sukrara para Pebble aún no está en la tienda de Pebble, solo en archivos de prueba. Las versiones publicadas de Sukrara no tienen esta página.</string>
+    <string name="in_pebble_first_title">La primera versión</string>
+    <string name="in_pebble_first">Aún no se ha probado en un Pebble de verdad, solo en el emulador de Pebble. Este móvil suena igual que sin reloj. Si algo no va bien en el tuyo, escribe desde Ayuda y comentarios.</string>
     <string name="in_pebble_switch">Enviar a tu Pebble</string>
     <string name="in_pebble_open">Abrir %1$s</string>
     <string name="in_pebble_no_app">Necesita la app Pebble o Gravel en este móvil</string>
-    <string name="in_pebble_foreign">La app %1$s de este móvil no es la de su autor: Sukrara no le envía nada</string>
-    <string name="in_pebble_foreign_status">La app %1$s de este móvil no es la de su autor</string>
+    <string name="in_pebble_foreign">Sukrara no puede comprobar que esta app %1$s sea la auténtica, así que no le envía nada. Si es de Google Play o F-Droid, escribe desde Ayuda y comentarios</string>
+    <string name="in_pebble_foreign_status">No puede comprobar que esta app %1$s sea la auténtica</string>
     <string name="in_pebble_choose">Elige la app con la que está emparejado tu reloj</string>
     <string name="in_pebble_choose_group">App con la que está emparejado tu reloj</string>
     <string name="in_pebble_not_answering">%1$s no responde · ábrela</string>
@@ -155,7 +155,7 @@
     <string name="in_pebble_keyless">Nada de lo que registres o silencies en él llega a este móvil · vuelve a abrir Sukrara en él, o reinicia el móvil</string>
     <string name="in_pebble_get_group">App para tu reloj</string>
     <string name="in_pebble_get_gravel">En F-Droid. La app y la esfera de Sukrara funcionan con ella</string>
-    <string name="in_pebble_get_pebble">En Google Play. Por ahora, con ella solo pueden mostrar tu glucosa las esferas de otros autores</string>
+    <string name="in_pebble_get_pebble">En Google Play. Con ella funcionan la app y la esfera de Sukrara, y también las esferas de otros autores</string>
     <string name="in_pebble_unchecked_title">Sukrara en el reloj necesita Gravel por ahora</string>
     <string name="in_pebble_unchecked">La app y la esfera de Sukrara solo reciben tu glucosa a través de una app del móvil que Sukrara pueda comprobar que es la auténtica. Con la app Pebble aún no puede; con Gravel sí. Con la app Pebble, las esferas de otros autores pueden mostrar tu glucosa: conéctalas más abajo.</string>
     <string name="in_pebble_separate">Notificaciones de alerta separadas</string>

@@ -240,15 +240,14 @@ fun PebbleContent(
     val status = PebbleStatus.of(ui)
     val here = ui.here
     SettingsIntro(stringResource(R.string.in_pebble_intro))
-    if (!ui.out) {
-        NoticeCard(
-            stringResource(R.string.in_pebble_test),
-            Modifier.padding(NoticeDefaults.PageMargins),
-            title = stringResource(R.string.in_pebble_test_title),
-            tone = NoticeTone.Note,
-            icon = DsR.drawable.ds_ic_info,
-        )
-    }
+    // goes once it has been tried on a real watch (docs/68)
+    NoticeCard(
+        stringResource(R.string.in_pebble_first),
+        Modifier.padding(NoticeDefaults.PageMargins),
+        title = stringResource(R.string.in_pebble_first_title),
+        tone = NoticeTone.Note,
+        icon = DsR.drawable.ds_ic_info,
+    )
     val todo = todoText(status)
     MainSwitchRow(
         stringResource(R.string.in_pebble_switch),

@@ -19,7 +19,7 @@ PERMISSIONS AND PRIVACY
 Local network: to read your glucose from Sukrara on this same phone. This plugin sends it nowhere else. The Pebble app asks you before a face that can send data off your phone gets your glucose; a face that can't may show it unasked. I get nothing: https://sukrara.mauri.app/privacy/
 
 IMPORTANT
-Sukrara is not a medical device. It's for information only. Values can be wrong, late or missing, and a plugin can't alert you. Check your sensor's own app or a blood glucose meter before you treat.
+This is its first version: checked on every Pebble in Pebble's own emulator, not on real watches yet. Sukrara is not a medical device. It's for information only. Values can be wrong, late or missing, and a plugin can't alert you. Check your sensor's own app or a blood glucose meter before you treat.
 
 Free, without ads, and open source (GPL-3.0): github.com/mauriciabad/sukrara. In English and Spanish.
 I made Sukrara for myself and share it with everybody; use it at your own risk. It's not affiliated with Pebble or the maker of any sensor or pump.
