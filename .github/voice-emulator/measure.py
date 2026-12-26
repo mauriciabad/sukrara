@@ -648,7 +648,31 @@ def part_words():
     say("later:", [t for t, *_ in nodes()])
 
 
-PARTS = {"repeats": part_repeats, "sensor": part_sensor, "other": part_other, "phone": part_phone, "words": part_words}
+def part_locked():
+    """F: the yardstick for the lock screen: the phone locked and nobody listening, with nothing open and with the form open."""
+    open_form()
+    quiet()
+    lock()
+    say("locked:", locked())
+    at = boundary(15)
+    debug("SYNTHETIC --ez on true --ei cycle 120")
+    until(at - 0.2)
+    measure("the phone locked, nothing open", at - 4, 12, locked, at)
+    until(at + 20)
+    debug("SYNTHETIC --ez on true --ei level 45")
+    for i, name in ((1, "again: locked, the form open, no microphone"), (2, "again: locked, nothing open")):
+        until(at + i * 300 - 40)
+        tap("Close")
+        sh("input keyevent KEYCODE_POWER; sleep 3; input keyevent KEYCODE_WAKEUP")
+        until(at + i * 300 - 6)
+        if i == 1:
+            open_form()
+            picture("locked-form")
+        until(at + i * 300 - 0.2)
+        measure(name, at + i * 300 - 4, 12, locked, at + i * 300)
+
+
+PARTS = {"locked": part_locked, "repeats": part_repeats, "sensor": part_sensor, "other": part_other, "phone": part_phone, "words": part_words}
 
 
 def main():

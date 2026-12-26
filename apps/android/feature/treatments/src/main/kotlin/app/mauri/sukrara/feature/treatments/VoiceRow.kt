@@ -298,7 +298,9 @@ internal fun problems(
         when (r.fail) {
             null -> Unit
             VoiceFail.Silence -> add(res.getString(R.string.voice_silence))
-            VoiceFail.NoConnection -> add(res.getString(if (r.service != null) R.string.voice_no_connection else R.string.voice_again, r.service))
+            VoiceFail.NoConnection -> {
+                add(res.getString(if (r.service != null) R.string.voice_no_connection else R.string.voice_again, r.service))
+            }
             VoiceFail.NoMicrophone -> add(res.getString(R.string.voice_no_microphone))
             VoiceFail.Alert -> add(res.getString(R.string.voice_alert))
             VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> add(res.getString(R.string.voice_again))

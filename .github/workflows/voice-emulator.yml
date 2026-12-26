@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [other]
-        build: [without]
+        part: [locked]
+        build: [with]
         api: ['34', '36.1']
     env:
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64

@@ -104,8 +104,8 @@ class VoiceGallery {
             },
             Shot("4-filled", go = said("6 de rápida y 18 lenta hace 20 minutos")),
             Shot("4-half-understood", go = said("100 gramos de pasta y 6 de rápida")),
-            Shot("4-two-times", go = said("me he puesto 5 ahora y 18 de lenta hace una hora")),
-            Shot("8-large-two-times", scale = 2f, go = said("me he puesto 5 ahora y 18 de lenta hace una hora")),
+            Shot("4-two-times", go = said("he comido 50 gramos hace una hora y me he puesto 5 ahora")),
+            Shot("8-large-two-times", scale = 2f, go = said("he comido 50 gramos hace una hora y me he puesto 5 ahora")),
             Shot("4-not-understood", go = said("hola buenos días")),
             Shot(
                 "4-other-insulin",

@@ -121,14 +121,12 @@ interface DraftNotice {
     fun show(summary: String)
 
     /** [words] were being said when an alert came, and the dialog went with nothing of them in the form. */
-    fun unsaid(words: String)
+    fun unsaid(words: String) = Unit
 
     fun clear()
 
     object None : DraftNotice {
         override fun show(summary: String) = Unit
-
-        override fun unsaid(words: String) = Unit
 
         override fun clear() = Unit
     }

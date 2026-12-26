@@ -315,7 +315,11 @@ class VoiceInput(
                 val first = offered()
                 // what was chosen stays while it can be; else what can
                 val stored = choice.hears.takeIf { choice.language == language }
-                hears = stored?.takeIf { first.can(it) } ?: first.best
+                val able = { it: VoiceHears -> first.can(it) && cannot(it) == null }
+                hears = stored?.takeIf(able)
+                    ?: first.best.takeIf { cannot(it) == null }
+                    ?: VoiceHears.entries.firstOrNull(able)
+                    ?: first.best
                 while (true) {
                     delay(LOOK_MS)
                     offered()
