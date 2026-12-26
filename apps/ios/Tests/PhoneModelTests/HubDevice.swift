@@ -19,6 +19,9 @@ final class HubDevice: ScenarioDevice {
     private let role: ScenarioRole
     /// iOS ends the app and starts it again after every moment, and nobody may notice.
     private let restarts: Bool
+    /// Their pump may ring for them (*Alert sources*), so it gets this glucose too: from a Dexcom that both read. No pump gets
+    /// that of a sensor this iPhone reads itself.
+    private let hasPumpToo: Bool
     /// The *Trend arrow* from each moment on (seconds since the beginning): the hub works out the trend itself.
     private let trends: [Int: GraphConfig]
     private let begin: Date
@@ -51,12 +54,13 @@ final class HubDevice: ScenarioDevice {
 
     init(
         _ role: ScenarioRole, _ settings: AlertSettings, at now: Date, trends: [Int: GraphConfig],
-        restarts: Bool
+        restarts: Bool, hasPumpToo: Bool
     ) {
         self.role = role
         self.settings = settings
         self.trends = trends
         self.restarts = restarts
+        self.hasPumpToo = hasPumpToo
         begin = now
         clock = FakeClock(now, steady: true)
         post.shade = shade
@@ -107,9 +111,11 @@ final class HubDevice: ScenarioDevice {
     }
 
     private var source: SourceFacts {
-        role == .wearer
-            ? SourceFacts(person: .yours, kind: .sensor, pairing: history == nil ? .none : .paired)
-            : SourceFacts(person: .theirs, kind: .sukrara)
+        switch role {
+        case .wearer where hasPumpToo: SourceFacts(person: .yours, kind: .dexcomShare)
+        case .wearer: SourceFacts(person: .yours, kind: .sensor, pairing: history == nil ? .none : .paired)
+        default: SourceFacts(person: .theirs, kind: .sukrara)
+        }
     }
 
     /// Whose glucose, and everything the source knows of them, as at every start.
@@ -118,7 +124,7 @@ final class HubDevice: ScenarioDevice {
         var news: [SourceNews] = [.history("person \(history)")]
         if let sensor { news.append(.sensor(sensor)) }
         if let pump { news.append(.pump(pump)) }
-        guard role != .wearer else { return news }
+        guard role != .wearer else { return news + (hasPumpToo ? answered.map { [.answered($0)] } ?? [] : []) }
         news.append(.link(LinkFacts(state: .following)))
         news.append(.treatments(LogFacts(entries: entries)))
         if let reading { news.append(.readings([reading])) }

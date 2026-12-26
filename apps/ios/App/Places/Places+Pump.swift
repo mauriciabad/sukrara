@@ -25,7 +25,7 @@ enum PumpPlaces: Places {
     }
 
     static var finds: [SettingsPage: [LocalizedStringResource]] {
-        [.alerts: [.pump("Where Alerts Ring"), .pump("High That Won’t Come Down")]]
+        [.alerts: [.pump("Where Alerts Ring"), .pump("High That Won’t Come Down"), .pump("Their Pump")]]
     }
 
     static func home(_ model: AppModel, now: Date) -> [HomeCard] { PumpCards.all(model, now: now) }
@@ -41,6 +41,7 @@ enum PumpPlaces: Places {
         static func pictures(_ model: AppModel) -> [String: AnyView] {
             func home(_ page: PumpPage) -> AnyView { AnyView(HomeView(route: .pump(page))) }
             return [
+                "theirPump": AnyView(NavigationStack { TheirPumpView() }),
                 "rings": home(.rings), "addSet": AnyView(NavigationStack { AddSetPage() }),
                 "setChange": AnyView(
                     HomeView(route: .pump(.set)).sheet(isPresented: .constant(true)) { SetChangeSheet() }),

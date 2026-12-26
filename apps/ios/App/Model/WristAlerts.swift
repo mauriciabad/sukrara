@@ -14,10 +14,17 @@ nonisolated struct WristAlerts: Equatable, Sendable {
     /// Some alert is on, by day or at night.
     let areOn: Bool
 
-    /// `rules`: those in force. `kinds`: in the order they are listed.
-    init(_ rules: AlertSettings, alarmsAllowed: Bool, kinds: [AlertKind] = AlertKind.allCases) {
+    /// `rules`: those in force. `kinds`: in the order they are listed. `preset`: one that only the pump rings for never comes to
+    /// the wrist (SPEC §2).
+    init(
+        _ rules: AlertSettings, alarmsAllowed: Bool, kinds: [AlertKind] = AlertKind.allCases,
+        by preset: RingPreset = .asSet
+    ) {
+        let kinds = kinds.filter { preset != .quiet || RingPreset.safetyNet.contains($0) }
         func only(_ reaches: Set<Reach>, atNight: Bool) -> [AlertKind] {
-            kinds.filter { reaches.contains(rules.reach($0, atNight: atNight, alarmsAllowed: alarmsAllowed)) }
+            kinds.filter {
+                reaches.contains(rules.reach($0, atNight: atNight, alarmsAllowed: alarmsAllowed, by: preset))
+            }
         }
         byDay = only([.notification, .silent], atNight: false)
         atNight = only([.notification, .silent], atNight: true)

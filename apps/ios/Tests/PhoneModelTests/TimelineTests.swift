@@ -52,7 +52,10 @@ import Testing
 
     private func run(_ sc: Scenario, restarts: Bool) async throws {
         let trends = Self.trends(sc)
-        let diffs = try await runScenario(sc) { HubDevice($0, $1, at: $2, trends: trends, restarts: restarts) }
+        let hasPumpToo = (sc.settings + sc.lines.flatMap(\.events)).contains { $0.contains("rings=") }
+        let diffs = try await runScenario(sc) {
+            HubDevice($0, $1, at: $2, trends: trends, restarts: restarts, hasPumpToo: hasPumpToo)
+        }
         let restarted = Self.goneSooner[sc.title] ?? Self.waitsAnew[sc.title]
         let known = (restarts ? restarted : nil) ?? Self.iOSRings[sc.title] ?? []
         #expect(diffs == known, "\(sc.description)\n\(diffs.joined(separator: "\n"))")

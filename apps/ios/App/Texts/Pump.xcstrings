@@ -310,6 +310,17 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
     "%lld reminders at most" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -411,6 +422,28 @@
         }
       }
     },
+    "A very low still rings as you set it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una muy baja sigue sonando como la configuraste."
+          }
+        }
+      }
+    },
+    "A very low, an extremely high and no readings still ring as you set them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una muy baja, una extremadamente alta y sin lecturas siguen sonando como las configuraste."
+          }
+        }
+      }
+    },
     "Active Insulin" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -483,6 +516,28 @@
         }
       }
     },
+    "Also an empty battery, an expired pod or a set that came off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También batería agotada, pod caducado o set suelto"
+          }
+        }
+      }
+    },
+    "An extremely high and no readings still ring as you set them, but a very low makes no sound either while its own alert is off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una extremadamente alta y sin lecturas siguen sonando como las configuraste, pero una muy baja tampoco suena mientras su propia alerta esté desactivada."
+          }
+        }
+      }
+    },
     "Angled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -547,6 +602,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inclinado, blando, sin tubo"
+          }
+        }
+      }
+    },
+    "As a notification now, not an alarm: your pump rings too (Where Alerts Ring)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora como notificación, no como alarma: tu bomba también suena (Dónde suenan las alertas)."
           }
         }
       }
@@ -637,6 +703,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Basal a 0"
+          }
+        }
+      }
+    },
+    "Beside your pump a low comes as a notification: it sounds once, and silent mode or Focus keeps it quiet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto a tu bomba, una baja llega como notificación: suena una vez, y el modo silencio o un modo de concentración la callan."
           }
         }
       }
@@ -1172,6 +1249,17 @@
         }
       }
     },
+    "If your pump’s data stops, every alert rings as you set it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si dejan de llegar datos de tu bomba, cada alerta suena como la configuraste."
+          }
+        }
+      }
+    },
     "In Use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1604,6 +1692,17 @@
         }
       }
     },
+    "No alarm for a low?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Una baja sin alarma?"
+          }
+        }
+      }
+    },
     "No new data" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1775,13 +1874,13 @@
         }
       }
     },
-    "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound. A very low, an extremely high and no readings still ring here. If your pump’s data stops, every alert rings as you set it." : {
+    "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo suenan tu bomba o su app, también con los cambios rápidos: Sukrara los muestra sin sonido. Una muy baja, una extremadamente alta y sin lecturas siguen sonando aquí. Si dejan de llegar datos de tu bomba, cada alerta suena como la configuraste."
+            "value" : "Solo suenan tu bomba o su app, también con los cambios rápidos: Sukrara los muestra sin sonido."
           }
         }
       }
@@ -2236,6 +2335,17 @@
         }
       }
     },
+    "So does a very low while its own alert is off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una muy baja también, mientras su propia alerta esté desactivada."
+          }
+        }
+      }
+    },
     "Something failed, such as a blockage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2422,6 +2532,17 @@
         }
       }
     },
+    "Sukrara can’t read this pump, so it won’t know if it stops ringing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no puede leer esta bomba, así que no sabrá si deja de sonar."
+          }
+        }
+      }
+    },
     "Sukrara doesn’t know how many days this one lasts, so it can’t remind you to change it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2429,6 +2550,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara no sabe cuántos días dura este y no puede recordarte cambiarlo."
+          }
+        }
+      }
+    },
+    "Sukrara rings beside them as a notification, never like an alarm. A very low, an extremely high and no readings still ring as you set them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara suena a su lado como una notificación, nunca como una alarma. Una muy baja, una extremadamente alta y sin lecturas siguen sonando como las configuraste."
           }
         }
       }
@@ -2474,6 +2606,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara muestra su insulina activa junto a tu glucosa y cuenta los días de tu equipo de infusión."
+          }
+        }
+      }
+    },
+    "Sukrara shows lows, highs and fast changes without a sound. A very low, an extremely high and no readings still ring as you set them. Your followers still get every alert. Sukrara can’t read this pump, so it won’t know if it stops ringing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Una muy baja, una extremadamente alta y sin lecturas siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas. Sukrara no puede leer esta bomba, así que no sabrá si deja de sonar."
           }
         }
       }
@@ -2558,6 +2701,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su bomba"
+          }
+        }
+      }
+    },
+    "Their pump already alerts them. These alert you here, once each; the first three mean insulin isn’t going in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su bomba ya les avisa. Estas te avisan aquí, una vez cada una; las tres primeras significan que no entra insulina."
           }
         }
       }
@@ -2890,6 +3044,17 @@
         }
       }
     },
+    "Without a sound now: your pump rings (Where Alerts Ring)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora sin sonido: suena tu bomba (Dónde suenan las alertas)."
+          }
+        }
+      }
+    },
     "Without a tube, part of it is used again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3037,6 +3202,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu bomba no envía estos"
+          }
+        }
+      }
+    },
+    "Your pump doesn’t get this sensor’s glucose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba no recibe la glucosa de este sensor"
           }
         }
       }

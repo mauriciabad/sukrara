@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 
@@ -19,6 +20,15 @@ nonisolated enum PumpText {
     static let table = "Pump"
 
     static func t(_ key: String.LocalizationValue) -> String { String(localized: key, table: table) }
+
+    /// A pump's alarm as its notification calls it.
+    static func alarm(_ kind: PumpAlertKind) -> String { AlertText.preferred().pumpHeadline(kind) }
+
+    /// How many of a followed pump's alarms ring here: "3 of 7", or *Off*.
+    static func alarms(_ rules: AlertSettings) -> String {
+        guard rules.on, !rules.pump.isEmpty else { return String(localized: "Off") }
+        return t("\(rules.pump.count) of \(PumpAlertKind.allCases.count)")
+    }
 
     static func time(_ t: Int64) -> String {
         SukraraCore.Clock.time(Date(timeIntervalSince1970: TimeInterval(t)), locale: L10n.regionLocale)

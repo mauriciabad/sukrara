@@ -277,8 +277,10 @@ final class Rings: AlertNotifying {
     }
     func postMuted(_ side: AlertSide, until: Date, category: String) {}
     func removeMuted(_ side: AlertSide) {}
-    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {}
-    func clearPump(_ kind: PumpAlertKind) {}
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {
+        lines.append(sound ? kind.rawValue : "(\(kind.rawValue))")
+    }
+    func clearPump(_ kind: PumpAlertKind) { lines.append("-\(kind.rawValue)") }
     func postTest(_ kind: AlertKind) {}
     func log(_ line: String) { noted?(line) }
     func monitoringStopped(_ reason: String?) {}

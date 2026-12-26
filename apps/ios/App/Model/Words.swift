@@ -229,7 +229,10 @@ nonisolated enum Words {
             asked.rules.night.on
                 ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
-        case .rings: String(localized: .pump("No sound for lows and highs?"))
+        case .rings:
+            asked.what.lowsByPump == .notification
+                ? String(localized: .pump("No alarm for a low?"))
+                : String(localized: .pump("No sound for lows and highs?"))
         case .source, nil:
             asked.what.losses.isEmpty && asked.what.lowWaits != nil
                 ? String(localized: .settings("Alert later for a low?")) : String(localized: "Make alerts quieter?")
@@ -259,9 +262,59 @@ nonisolated enum Words {
                 said.append(([loss.kind], loss))
             }
         }
-        let pump = asked.what.silencesLows ? String(localized: .pump(rings)) : nil
-        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked), pump].compactMap(\.self))
+        return
+            (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked)].compactMap(\.self)
+            + byPump(asked))
             .joined(separator: " ")
+    }
+
+    /// Who rings for a low then, what still rings here, and what becomes of it when nobody hears the pump any more.
+    private static func byPump(_ asked: AlertsDraft.Asked) -> [String] {
+        guard let lows = asked.what.lowsByPump else { return [] }
+        let rules = asked.rules
+        // without its own alert a very low is a low like any other
+        let ringsVeryLow = rules[.veryLow].on && (!rules.night.applies || rules.night[.veryLow].on)
+        let isRead = PumpSystem(rawValue: rules.ringsPump)?.unread != true
+        if lows == .notification {
+            return [
+                String(
+                    localized: .pump(
+                        "Beside your pump a low comes as a notification: it sounds once, and silent mode or Focus keeps it quiet."
+                    )),
+                ringsVeryLow
+                    ? String(localized: .pump("A very low still rings as you set it."))
+                    : String(localized: .pump("So does a very low while its own alert is off.")),
+            ]
+        }
+        return [
+            String(
+                localized: .pump(
+                    "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound."
+                )),
+            ringsVeryLow
+                ? String(localized: .pump("A very low, an extremely high and no readings still ring as you set them."))
+                : String(
+                    localized: .pump(
+                        "An extremely high and no readings still ring as you set them, but a very low makes no sound either while its own alert is off."
+                    )),
+            isRead
+                ? String(localized: .pump("If your pump’s data stops, every alert rings as you set it."))
+                : String(localized: .pump("Sukrara can’t read this pump, so it won’t know if it stops ringing.")),
+        ]
+    }
+
+    /// How `kind` comes now by the answer in *Where Alerts Ring*; nil = as it is set. The very low, the extremely high and no
+    /// readings always are.
+    static func byPump(_ kind: AlertKind, _ rules: AlertSettings, _ preset: RingPreset) -> String? {
+        guard !RingPreset.safetyNet.contains(kind) else { return nil }
+        switch preset {
+        case .asSet: return nil
+        case .quiet: return String(localized: .pump("Without a sound now: your pump rings (Where Alerts Ring)."))
+        case .beside:
+            guard rules[kind].alarm || rules.night.applies && rules.night[kind].alarm else { return nil }
+            return String(
+                localized: .pump("As a notification now, not an alarm: your pump rings too (Where Alerts Ring)."))
+        }
     }
 
     private static func lowWaits(_ asked: AlertsDraft.Asked) -> String? {
@@ -277,9 +330,6 @@ nonisolated enum Words {
                     "A low will alert only after \(wait) in a row below its level, and so will a very low while its own alert is off."
                 ))
     }
-
-    private static let rings: String.LocalizationValue =
-        "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound. A very low, an extremely high and no readings still ring here. If your pump’s data stops, every alert rings as you set it."
 
     private static func asNotification(_ when: Quieter.When) -> String? {
         switch when {
@@ -356,6 +406,7 @@ nonisolated enum Words {
 
     static func button(_ asked: AlertsDraft.Asked) -> String {
         switch asked.by {
+        case .rings where asked.what.lowsByPump == .notification: String(localized: "Change")
         case .sound, .rings: String(localized: "No Sound")
         case .night where asked.rules.night.on: String(localized: "Turn On")
         case .alerts, .night, .alert, .alarm: String(localized: "Turn Off")

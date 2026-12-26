@@ -80,7 +80,12 @@ struct AlertView: View {
                 // off by day it may still ring at night
                 .greyed(isNight ? off : allOff ?? (draft.rules.night.on && draft.rules.night[kind].on ? nil : off))
             } footer: {
-                if rule.wrappedValue.repeatMin > 0 { Text(end) }
+                VStack(alignment: .leading, spacing: 6) {
+                    if rule.wrappedValue.on, let how = Words.byPump(kind, draft.rules, model.ringPreset) {
+                        Text(verbatim: how)
+                    }
+                    if rule.wrappedValue.repeatMin > 0 { Text(end) }
+                }
             }
         }
         .navigationTitle(Text(verbatim: isNight ? Words.alertAtNight(kind) : Words.alert(kind)))

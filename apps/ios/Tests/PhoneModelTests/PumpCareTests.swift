@@ -52,10 +52,10 @@ struct PumpCareTests {
     private static var set: MySet { MySet(id: "minimed-extended", days: 7) }
     private let day: Int64 = 86_400
 
-    private func world() async -> (LiveWorld, PumpCare, ShownOutside) {
+    private func world(from source: PhoneModel.SourceKind = .sensor) async -> (LiveWorld, PumpCare, ShownOutside) {
         let outside = ShownOutside()
         let world = LiveWorld(at: Self.monday, outside: outside)
-        await world.start()
+        await world.start(SourceFacts(person: .yours, kind: source, pairing: source == .sensor ? .paired : .none))
         await world.reading(110)
         return (world, world.logic.parts.pump.care, outside)
     }
@@ -260,7 +260,7 @@ struct PumpCareTests {
     // MARK: where alarms ring
 
     @Test func theAnswerHoldsOnlyWhileItsPumpIsHeard() async throws {
-        let (world, care, _) = await world()
+        let (world, care, _) = await world(from: .careLink)
         await world.tell(.pump(pump(at: now)))
         var rules = world.logic.alerts.settings
         (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.miniMed.rawValue)
@@ -273,7 +273,7 @@ struct PumpCareTests {
     }
 
     @Test func anotherPumpTakesTheAnswerAway() async throws {
-        let (world, _, _) = await world()
+        let (world, _, _) = await world(from: .careLink)
         await world.tell(.pump(pump(at: now)))
         var rules = world.logic.alerts.settings
         (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.miniMed.rawValue)

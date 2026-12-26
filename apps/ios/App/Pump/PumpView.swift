@@ -17,6 +17,7 @@ struct PumpView: View {
                     PumpNowSection(care: care, now: now)
                     PartsSection(care: care, now: now)
                     PumpWearerRows()
+                    TheirPumpRow()
                     ClockSection(care: care)
                     ModeNamesSection(care: care)
                 }

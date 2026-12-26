@@ -13,9 +13,11 @@ struct RingsView: View {
 
     var body: some View { RingsList(model: model) }
 
-    /// Only for one's own glucose, beside a pump: a person who follows hears every alert as the rules decide.
+    /// Only for one's own glucose, beside a pump that gets it too: a person who follows hears every alert as the rules decide.
     static func greyed(_ model: AppModel, _ care: PumpCare) -> Greyed? {
-        care.noPump ?? .unless(!model.isFollowing && care.alarmPump != nil, .pump("Only with your own glucose"))
+        care.noPump ?? .unless(care.isWearers, .pump("Only with your own glucose"))
+            ?? .unless(!care.isSensorHere, .pump("Your pump doesn’t get this sensor’s glucose"))
+            ?? .unless(care.alarmPump != nil, .pump("Only with your own glucose"))
     }
 
     /// "Your Pump, Sukrara".
@@ -63,13 +65,29 @@ private struct RingsList: View {
             } header: {
                 Text(.pump("Where should your alerts ring?"))
             } footer: {
-                Text(verbatim: AlertSourcesText.effect(draft.rules.rings))
+                Text(verbatim: effect)
             }
         }
         .navigationTitle(Text(.pump("Where Alerts Ring")))
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: rings)
         .changesAlerts(draft)
+    }
+
+    /// A pump that Sukrara can't read has no data that could stop: the shared words promise that it rings again then.
+    private var effect: String {
+        let isRead = model.pumpCare?.alarmPump?.unread != true
+        return switch RingPreset(draft.rules.rings) {
+        case .beside where !isRead:
+            PumpText.t(
+                "Sukrara rings beside them as a notification, never like an alarm. A very low, an extremely high and no readings still ring as you set them."
+            )
+        case .quiet where !isRead:
+            PumpText.t(
+                "Sukrara shows lows, highs and fast changes without a sound. A very low, an extremely high and no readings still ring as you set them. Your followers still get every alert. Sukrara can’t read this pump, so it won’t know if it stops ringing."
+            )
+        default: AlertSourcesText.effect(draft.rules.rings)
+        }
     }
 
     private func row(

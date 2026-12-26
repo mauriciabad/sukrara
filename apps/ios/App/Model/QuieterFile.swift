@@ -66,7 +66,7 @@ extension AlertsDraft.Asked {
         let isAtNight = what.losses.allSatisfy { $0.when == .night }
         if what.allOff {
             by = .alerts
-        } else if what.losses.isEmpty, what.silencesLows {
+        } else if what.losses.isEmpty, what.lowsByPump != nil {
             by = .rings
         } else if Set(what.losses.map(\.to)).count == 1, let first = what.losses.first {
             switch (first.to, Set(what.losses.map(\.kind)).count) {

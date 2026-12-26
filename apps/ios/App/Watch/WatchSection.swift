@@ -11,7 +11,8 @@ struct WatchSection: View {
 
     var body: some View {
         let wrist = WristAlerts(
-            model.inForce(model.alerts.rules), alarmsAllowed: model.phone.alarms == .allowed, kinds: AlertKind.asListed)
+            model.inForce(model.alerts.rules), alarmsAllowed: model.phone.alarms == .allowed, kinds: AlertKind.asListed,
+            by: model.ringPreset)
         // without notifications nothing comes to the watch: the permissions above say what is missing
         if WatchPaired.shared.isPaired == true, wrist.areOn, model.phone.isKnown, model.phone.notifications == .allowed
         {

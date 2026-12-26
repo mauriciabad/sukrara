@@ -14,9 +14,12 @@ struct PumpRingsTests {
     private static let night = Date(timeIntervalSince1970: 1_800_003_600)
 
     /// Somebody whose pump alone rings for a low, asleep: the answer is on the disk.
-    private func world(_ rings: Set<AlertRinger> = [.pump], about pump: PumpSystem = .miniMed) async -> LiveWorld {
+    private func world(
+        _ rings: Set<AlertRinger> = [.pump], about pump: PumpSystem = .miniMed,
+        from source: PhoneModel.SourceKind = .careLink
+    ) async -> LiveWorld {
         let world = LiveWorld(at: Self.night)
-        await world.start()
+        await world.start(SourceFacts(person: .yours, kind: source))
         var rules = world.logic.alerts.settings
         (rules.rings, rules.ringsPump) = (rings, pump.rawValue)
         rules[.low].repeatMin = 5
@@ -66,7 +69,7 @@ struct PumpRingsTests {
         #expect(world.logic.alerts.ringSettings.rings == [.pump])
         world.endAndMakeAgain()
         #expect(world.logic.alerts.ringSettings.rings.isEmpty)
-        await world.start()
+        await world.start(SourceFacts(person: .yours, kind: .careLink))
         #expect(world.logic.own.rings == [.pump] && world.logic.alerts.ringSettings.rings.isEmpty)
         await fall(world, to: 62, pump: false)
         #expect(world.notifier.rang.contains("low"))
@@ -96,7 +99,7 @@ struct PumpRingsTests {
 
     /// Whose pump it is was never said, or it is someone else's: P1's hub shows none, and the chosen one alone is no yes.
     @Test func aPumpThatIsNotShownSilencesNothing() async {
-        let world = await world(about: .medtrum)
+        let world = await world(about: .medtrum, from: .dexcomShare)
         await world.tell([
             .pump(.none), .pumpUse(PumpFacts(pump: .medtrum, isAnswered: true, held: .notSaid, person: .yours)),
         ])
@@ -135,12 +138,42 @@ struct PumpRingsTests {
     }
 
     @Test func aPumpThatIsNeverReadHoldsAsLongAsItIsInUse() async {
-        let world = await world(about: .tandem)
+        let world = await world(about: .tandem, from: .dexcomShare)
         #expect(world.logic.alerts.ringSettings.rings.isEmpty)
         await world.tell(.pumpUse(PumpFacts(pump: .tandem, isAnswered: true, person: .yours)))
         #expect(world.logic.alerts.ringSettings.rings == [.pump])
         await world.tell(.pumpUse(PumpFacts(isAnswered: true, person: .yours)))
         #expect(world.logic.own.rings.isEmpty, "no pump any more: it is asked again with the next one")
+    }
+
+    /// A sensor that this iPhone reads itself is no pump's: it can't ring for this glucose, so a low rings here, the answer goes
+    /// and home doesn't ask.
+    @Test func withItsOwnSensorNoPumpRingsForALow() async {
+        let world = await world(about: .tandem, from: .dexcomShare)
+        let care = world.logic.parts.pump.care
+        await world.tell(.pumpUse(PumpFacts(pump: .tandem, isAnswered: true, person: .yours)))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump])
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        #expect(world.logic.alerts.ringSettings.rings.isEmpty && care.alarmPump == nil)
+        await fall(world, to: 62, pump: false)
+        #expect(world.notifier.rang.contains("low"))
+        await world.logic.settled()
+        #expect(world.logic.own.rings.isEmpty && !care.asksWhereAlertsRing(world.logic.own))
+
+        // the same kept answer, from a file or the version before
+        var rules = world.logic.own
+        (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.tandem.rawValue)
+        _ = await world.logic.set(alerts: rules)
+        #expect(world.logic.alerts.ringSettings.rings.isEmpty)
+    }
+
+    /// One's own glucose from one's own other phone: that one rings by its own answer, this one as it is set.
+    @Test func onASecondPhoneNoPumpRingsInstead() async {
+        let world = await world(from: .careLink)
+        await world.tell(.pump(pump(at: world.clock.now)))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump])
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sukrara)))
+        #expect(world.logic.alerts.ringSettings.rings.isEmpty)
     }
 
     // MARK: asked first
@@ -165,10 +198,10 @@ struct PumpRingsTests {
 
     @Test func lowsWithoutASoundAreAskedFirst() async {
         for old: Set<AlertRinger> in [[], [.sukrara], [.pump, .sukrara]] {
-            #expect(await asks(old, [.pump])?.silencesLows == true)
-            #expect(await asks(old, [.app])?.silencesLows == true)
+            #expect(await asks(old, [.pump])?.lowsByPump == .silent)
+            #expect(await asks(old, [.app])?.lowsByPump == .silent)
         }
-        // beside the pump it still sounds; from the pump alone to its app alone nothing gets quieter
+        // beside the pump one that is a notification still comes as one; from the pump alone to its app alone nothing gets quieter
         #expect(await asks([], [.pump, .sukrara]) == nil)
         #expect(await asks([.pump], [.pump, .app]) == nil)
         #expect(await asks([.pump], []) == nil)
@@ -177,13 +210,81 @@ struct PumpRingsTests {
         #expect(await asks([], [.pump], low: off) == nil)
     }
 
-    @Test func theQuestionSaysWhoRingsThen() async throws {
-        let old = AlertSettings()
+    /// Beside Sukrara the pump takes the alarm from a low: in silent mode and a Focus it isn't heard then.
+    @Test func aLowThatLosesItsAlarmToThePumpIsAskedFirst() async {
+        var alarm = AlertRule.defaults(.low)
+        alarm.alarm = true
+        for rings: Set<AlertRinger> in [[.pump, .sukrara], [.app, .sukrara]] {
+            #expect(await asks([], rings, low: alarm) == Quieter(losses: [], lowsByPump: .notification))
+        }
+        // it was a notification beside the other one already
+        #expect(await asks([.app, .sukrara], [.pump, .app, .sukrara], low: alarm) == nil)
+        #expect(await asks([.pump], [.pump, .sukrara], low: alarm) == nil)
+        alarm.on = false
+        #expect(await asks([], [.pump, .sukrara], low: alarm) == nil)
+    }
+
+    /// Only at night like an alarm: asked as well. Where iOS allows no alarms there is none to lose.
+    @Test func anAlarmOfTheNightIsAskedToo() {
+        var old = AlertSettings()
+        old.night = old.nightOrDay
+        old.night.on = true
+        old[.low].alarm = false
+        old.night[.low].alarm = true
         var new = old
-        new.rings = [.pump]
-        let what = try #require(Quieter.from(old, to: new, alarmsAllowed: true))
-        #expect(what.losses.isEmpty && !what.allOff && what.lowWaits == nil)
-        // a file brings it too
-        #expect(AlertsDraft.Asked(of: what, before: old, rules: new).by == .rings)
+        new.rings = [.pump, .sukrara]
+        #expect(Quieter.from(old, to: new, alarmsAllowed: true)?.lowsByPump == .notification)
+        #expect(Quieter.from(old, to: new, alarmsAllowed: false) == nil)
+    }
+
+    /// Who rings for a low then; and nothing that isn't so for this pump and these alerts.
+    @Test func theQuestionSaysWhoRingsThen() throws {
+        func text(_ pump: PumpSystem, _ rings: Set<AlertRinger> = [.pump], veryLow: Bool = true) throws -> String {
+            var old = AlertSettings()
+            old.night = NightSettings()
+            old[.low].alarm = true
+            old[.veryLow].on = veryLow
+            var new = old
+            (new.rings, new.ringsPump) = (rings, pump.rawValue)
+            let what = try #require(Quieter.from(old, to: new, alarmsAllowed: true))
+            #expect(what.losses.isEmpty && !what.allOff && what.lowWaits == nil)
+            // a file brings it too
+            let asked = AlertsDraft.Asked(of: what, before: old, rules: new)
+            #expect(asked.by == .rings)
+            return Words.text(asked)
+        }
+        let read = try text(.miniMed)
+        #expect(read.contains("without a sound") && read.contains("a very low") == false && read.contains("A very low"))
+        #expect(read.contains("data stops, every alert rings"))
+        for unread in [PumpSystem.tandem, .tandemMobi, .other] {
+            let said = try text(unread)
+            #expect(!said.contains("data stops") && said.contains("can’t read this pump"))
+        }
+        #expect(try text(.miniMed, veryLow: false).contains("a very low makes no sound either"))
+        let beside = try text(.miniMed, [.pump, .sukrara])
+        #expect(beside.contains("as a notification") && beside.contains("A very low still rings"))
+        #expect(try !text(.miniMed, [.pump, .sukrara], veryLow: false).contains("still rings"))
+    }
+
+    /// The page of a low says that only the pump rings for it, and *Try It* makes no sound then; the very low's as before.
+    @Test func theLowsOwnPageSaysThatThePumpRings() {
+        var rules = AlertSettings()
+        rules[.low].alarm = true
+        rules[.veryLow].alarm = true
+        func reach(_ kind: AlertKind, _ preset: RingPreset) -> Reach {
+            rules.reach(kind, atNight: false, alarmsAllowed: true, by: preset)
+        }
+        #expect(
+            reach(.low, .quiet) == .silent && reach(.low, .beside) == .notification && reach(.low, .asSet) == .alarm)
+        for preset in [RingPreset.quiet, .beside] {
+            #expect(reach(.veryLow, preset) == .alarm)
+            #expect(Words.byPump(.veryLow, rules, preset) == nil && Words.byPump(.low, rules, preset) != nil)
+            #expect(rules.asItComes(.veryLow, by: preset) == rules)
+        }
+        #expect(rules.asItComes(.low, by: .quiet).soundPack(for: .low) == "none")
+        #expect(rules.asItComes(.low, by: .beside) == rules && Words.byPump(.low, rules, .asSet) == nil)
+        // and never on the wrist
+        let wrist = WristAlerts(rules, alarmsAllowed: true, by: .quiet)
+        #expect(!(wrist.byDay + wrist.atNight).contains(.low))
     }
 }

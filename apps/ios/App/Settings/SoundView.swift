@@ -28,6 +28,8 @@ struct SoundView: View {
                         if rules.silencesVeryLow, kind == nil {
                             Text("A very low makes no sound now, by day or at night: you only see it.")
                                 .foregroundStyle(.low)
+                        } else if let kind, let how = Words.byPump(kind, rules, model.ringPreset) {
+                            Text(verbatim: how)
                         } else if let kind,
                             let how = Words.howItRings(
                                 day: reach(kind, atNight: false), night: reach(kind, atNight: true))
@@ -43,7 +45,7 @@ struct SoundView: View {
             if let kind, allOff == nil {
                 TryAlertSection(
                     kind: kind, isAlarm: [reach(kind, atNight: false), reach(kind, atNight: true)].contains(.alarm),
-                    rules: rules)
+                    rules: rules.asItComes(kind, by: model.ringPreset))
             }
         }
         .navigationTitle(kind == nil ? "Sound Pack" : "Sound")
@@ -54,7 +56,7 @@ struct SoundView: View {
     }
 
     private func reach(_ kind: AlertKind, atNight: Bool) -> Reach {
-        draft.rules.reach(kind, atNight: atNight, alarmsAllowed: model.phone.alarms == .allowed)
+        draft.rules.reach(kind, atNight: atNight, alarmsAllowed: model.phone.alarms == .allowed, by: model.ringPreset)
     }
 
     /// nil = the same as the pack.

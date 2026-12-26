@@ -204,6 +204,11 @@ final class AppModel {
     /// Someone else's glucose. Your own from your other phone isn't.
     var isFollowing: Bool { glucose.whose == .theirs }
 
+    /// What *Where Alerts Ring* does to the alerts now (SPEC §2): as they are set while its answer doesn't hold.
+    var ringPreset: RingPreset {
+        pumpCare?.holds(alerts.rules, at: .now) == true ? alerts.rules.preset : .asSet
+    }
+
     /// Whom this phone follows, in the words of `Words.person`.
     var followed: Followed { Followed(whose: glucose.whose, name: glucose.name) }
 

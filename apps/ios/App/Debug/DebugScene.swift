@@ -108,6 +108,8 @@
             sensor = SensorInfo(start: t - 5 * 86400, end: t + 9 * 86400, warmupEnd: t - 5 * 86400 + 3600)
             if UserDefaults.standard.string(forKey: "unit") == "mmol" { look.unit = .mmol }
             alerts.rules[.veryLow].alarm = true
+            // with a sensor of its own no pump would ring for this glucose
+            if [.pump, .pumpLate].contains(scene) { source = SourceFacts(person: .yours, kind: .careLink) }
             switch scene {
             case .ordinary, .saved, .notificationsOff, .starting, .notConnected, .pump, .pumpLate:
                 readings = Self.readings(until: now, last: 108)
