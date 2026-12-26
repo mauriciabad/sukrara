@@ -5915,7 +5915,8 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   whole grams, never rounded), a time the dialog could pick, *Already logged by your pen?* (the watch asks, then *Log
   anyway*), then the log, sync, uploads and the alert runtime's quiet rules like any entry. The next push shows it. A phone
   that couldn't store it (full, failing) gives no answer, so the dose stays on the watch and comes again.
-- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429): made once by the phone, kept with
+- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429). **Not given yet**: `IntegrationsModule` opens it once
+  Connect IQ has the watch app that says what waited for it; a Pebble has a key of its own, `pebble-watch-key`. Made once by the phone, kept with
   the time it was made, in every push to the watch app. While it can't be made or read the push still goes (the glucose never
   waits for it), what the watch sends gets no answer and stays on it to come again, the log says why, and the app's row on the Garmin page says *Nothing you log or mute on it reaches this phone ·
   tap Send to try again, or restart the phone*, as a problem; each push asks again by itself. A key damaged for good is made

@@ -69,6 +69,8 @@ those already in use. Writing to the plugins' makers or to Core Devices is the o
 - **What costs battery**: only an open face or app is sent to, a minute's reading at most each minute. A closed one, one out of reach or one not allowed
   waits for that to change, which Android tells us; only a send without an answer is tried again, after 15 s, then up to every 2 min.
 - **Gravel hides the watch's serial number** in one direction and gives it in the other, so the link never depends on the two being equal.
+- **The key its entries and mutes are signed with is a Pebble's own** (`pebble-watch-key`): when a key was made says what a watch had kept waiting for it (payload README *What
+  waited for a key*), so Garmin's is never made or given by the Pebble link, nor the other way round.
 - **Both Pebble apps can't be installed together** **C**: they declare the same provider. The choice exists in Sukrara all the same.
 
 **The door.** `PebbleListener`, where the Pebble app brings what a watch sends, is open to every app on the phone: no permission would do better **C**. PebbleKit's own

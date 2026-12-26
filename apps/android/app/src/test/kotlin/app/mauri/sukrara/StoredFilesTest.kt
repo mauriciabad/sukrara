@@ -82,9 +82,11 @@ class StoredFilesTest {
     fun `the watches' key and the Pebble plugin's are kept`() =
         runBlocking {
             unlocked = true
-            val key = WatchKey(data.secureStore, clock).get()
-            assertNotNull("the key a watch signs with", key)
-            assertArrayEquals("the same after a restart", key, WatchKey(data.secureStore, clock).get())
+            for (name in listOf(SecretName.WATCH_KEY, SecretName.PEBBLE_WATCH)) {
+                val key = WatchKey(data.secureStore, clock, name).get()
+                assertNotNull("the key a watch signs with", key)
+                assertArrayEquals("the same after a restart", key, WatchKey(data.secureStore, clock, name).get())
+            }
             val plugin = PebblePlugin(data.settings, { emptyFlow() }, data.secureStore, clock, Dispatchers.IO, port = 0)
             val its = "0123456789abcdef".repeat(2)
             assertTrue(plugin.ask("https://sukrara.mauri.app/pebble/connect/#$its", PebblePhoneApp.Pebble.pkg))
@@ -250,6 +252,7 @@ class StoredFilesTest {
                 "files/secure/nightscout-api.bin",
                 "files/secure/nightscout-api-lan.bin",
                 "files/secure/nightscoutSource.bin",
+                "files/secure/pebble-watch-key.bin",
                 "files/secure/pebble.plugin.bin",
                 "files/secure/tidepool.bin",
                 "files/secure/tidepool-email.bin",
