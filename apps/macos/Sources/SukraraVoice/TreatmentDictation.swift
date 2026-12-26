@@ -57,6 +57,7 @@ public final class TreatmentDictation {
 
     /// The line with the sentence shows, from the first press until the form is saved or closed.
     public private(set) var isShown = false
+    @ObservationIgnored private var wasSeen = false
     /// Ended by hand or given up, not by its last words.
     @ObservationIgnored private var cuts = 0
     /// When the sentence last changed the form, or what is said about it.
@@ -132,8 +133,10 @@ public final class TreatmentDictation {
     public func maySave(_ shown: SaidForm) async -> Bool {
         let read = changed.map { ContinuousClock.now - $0 >= patience.reading } ?? true
         let seen = form, cuts = cuts, before = problem
+        // what isn't clear is said once the listening is over: it can't have been read yet
+        let asked = isOn && form?.asks == true
         await finish()
-        guard read, cuts == self.cuts, problem == nil || problem == before, form == seen else { return false }
+        guard read, !asked, cuts == self.cuts, problem == nil || problem == before, form == seen else { return false }
         return form.map { $0.fields == shown.fields && $0.when == shown.when } ?? true
     }
 
@@ -154,6 +157,12 @@ public final class TreatmentDictation {
         listener.close {}
         cancel()
         problem = .interrupted
+    }
+
+    /// The window came in sight or went out of it (closed, covered, minimized), where nobody is listened to.
+    public func window(seen: Bool) {
+        if wasSeen, !seen { closeMicrophone() }
+        wasSeen = seen
     }
 
     /// The window can't be seen: nobody is listened to there. A download goes on.
@@ -283,6 +292,7 @@ public final class TreatmentDictation {
         listener.stop()
         self.problem = problem
         state = .off
+        if form?.asks == true { changed = .now }
     }
 
     #if DEBUG
@@ -299,4 +309,9 @@ public final class TreatmentDictation {
             isShown = state != .off || problem != nil || !parts.isEmpty
         }
     #endif
+}
+
+extension SaidForm {
+    /// Something of the sentence isn't clear or was left out, and is said.
+    fileprivate var asks: Bool { unclear != nil || !otherTime.isEmpty }
 }

@@ -176,5 +176,11 @@ class TreatmentSentenceTest {
                 assertEquals(id, setOf("en", "es"), texts.jsonObject.keys)
             }
         }
+        // what a text says to say is understood
+        doc.getValue("examples").jsonObject.values.forEach { example ->
+            example.jsonObject.forEach { (l, t) ->
+                assertEquals(null, TreatmentSentence.read(t.jsonPrimitive.content, l, LocalDateTime.of(2026, 6, 15, 17, 0)).unclear)
+            }
+        }
     }
 }

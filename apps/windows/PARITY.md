@@ -48,6 +48,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraIntents/AssistantIntents.swift`: App Intents: Spotlight, Shortcuts and Siri are Apple's
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
 - `SukraraVoice/AppleListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
+- `SukraraVoice/Microphone.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraVoice/SpeechListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraVoice/SpokenLanguage.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraVoice/SyntheticListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)

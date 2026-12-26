@@ -216,7 +216,7 @@ public struct AddTreatmentView: View {
             .animation(reduceMotion ? nil : .snappy, value: timeOpen)
             .animation(reduceMotion ? nil : .snappy, value: strip)
             .animation(reduceMotion ? nil : .snappy, value: voice?.form)
-            .background(WindowVisibility { seen in if !seen { voice?.closeMicrophone() } })
+            .background(WindowVisibility { voice?.window(seen: $0) })
             .onDisappear {
                 saying = false
                 voice?.cancel()
@@ -329,7 +329,9 @@ public struct AddTreatmentView: View {
                 WhenPicker(when: shownWhen, now: now, done: fold, submit: commit)
                     .transition(WhenPicker.transition(reduceMotion: reduceMotion))
             }
-            if strip, let voice { SaidStrip(voice: voice, form: shown).transition(.opacity) }
+            if strip, let voice {
+                SaidStrip(voice: voice, form: shown, submit: commit, escape: escape ?? leave).transition(.opacity)
+            }
             if let q = setShown, q.choosing {
                 cards(q)
             } else {
@@ -518,7 +520,7 @@ public struct AddTreatmentView: View {
         .background {
             // what the voice filled in, to be looked at before *Save*
             if voice?.form?.filled.contains(k) == true {
-                RoundedRectangle(cornerRadius: 8).fill(.tint.opacity(0.14)).padding(-5).transition(.opacity)
+                RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.14)).padding(-3).transition(.opacity)
             }
         }
     }

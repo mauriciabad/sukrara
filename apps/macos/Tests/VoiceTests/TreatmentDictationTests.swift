@@ -99,17 +99,40 @@ import Testing
         #expect(await d.maySave(four))
     }
 
+    /// Half a sentence is no question while somebody speaks, so nothing is asked yet: the press that ends it can't save past it.
+    @Test func asksBeforeItSaves() async throws {
+        let listener = SyntheticListener([["4 de rápida y 18"]])
+        let d = try await heard(listener)
+        #expect(d.form?.unclear != nil)
+        try await Task.sleep(for: read)
+        #expect(await !d.maySave(four))
+        #expect(await !d.maySave(four))
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(four))
+    }
+
+    /// Out of sight nobody is listened to; before the window was ever seen (a snapshot) nothing is closed.
+    @Test func closesOutOfSight() async throws {
+        let listener = SyntheticListener([["4 de rápida"]])
+        let d = try await heard(listener)
+        d.window(seen: false)
+        #expect(d.isOn)
+        d.window(seen: true)
+        d.window(seen: false)
+        #expect(!d.isOn && !listener.isListening && d.form?.fields == four.fields)
+    }
+
     /// Escape, *Cancel* or the window closed while *Save* waits for the last words: nothing is saved. Nor when they never come.
     @Test func cancelledWhileSaveWaits() async throws {
         let listener = SyntheticListener([["4 de rápida"]])
         listener.hangs = true
         let d = try await heard(listener)
         try await Task.sleep(for: read)
-        async let saves = d.maySave(four)
+        let saves = Task { await d.maySave(four) }
         for _ in 0..<500 where d.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
         #expect(d.state == .finishing)
         d.cancel()
-        #expect(await !saves)
+        #expect(await !saves.value)
         let silent = TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
             patience: .init(first: .seconds(20), last: .milliseconds(100), reading: .zero))
@@ -122,7 +145,7 @@ import Testing
     /// An alert begins, or the system takes the microphone: it closes at once, what was heard stays, and nothing is saved by it.
     @Test func anAlertEndsIt() async throws {
         let listener = SyntheticListener([["4 de rápida"]], lastWords: ["40 de rápida"])
-        var d = try await heard(listener)
+        let d = try await heard(listener)
         d.interrupt()
         #expect(d.state == .off && d.problem == .interrupted && d.form?.fields == four.fields)
         try await Task.sleep(for: read)
@@ -132,16 +155,20 @@ import Testing
         d.typed()
         d.interrupt()
         #expect(d.problem == nil)
-        d = try await heard(SyntheticListener([["4 de rápida"]]))
-        async let saves = d.maySave(four)
-        d.interrupt()
-        #expect(await !saves)
+        let waiting = SyntheticListener([["4 de rápida"]])
+        waiting.hangs = true
+        let saved = try await heard(waiting)
+        try await Task.sleep(for: read)
+        let saves = Task { await saved.maySave(four) }
+        for _ in 0..<500 where saved.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
+        saved.interrupt()
+        #expect(await !saves.value)
         // closed from another thread, by the listener itself
         let closed = SyntheticListener([["4 de rápida"]])
-        d = try await heard(closed)
+        let outside = try await heard(closed)
         await withCheckedContinuation { done in closed.close { done.resume() } }
-        try await settled(d)
-        #expect(d.problem == .interrupted && d.form?.fields == four.fields)
+        try await settled(outside)
+        #expect(outside.problem == .interrupted && outside.form?.fields == four.fields)
     }
 
     /// Another field typed in, or the microphone pressed again, right after the voice changed one: that one still has to be read.
@@ -192,24 +219,17 @@ import Testing
         #expect(d.form?.fields == .init(rapid: "4", carbs: "20"))
     }
 
-    /// The whole way with Apple's own recogniser, from a sound file made without a sound: `SUKRARA_SPEECH=1 swift test --filter
-    /// appleHearsIt`, on a Mac with the Spanish model.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["SUKRARA_SPEECH"] == "1")) func appleHearsIt() async throws {
-        guard #available(macOS 26, *) else { return }
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).wav")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let say = Process()
-        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-        say.arguments = [
-            "-v", "Mónica", "-o", file.path, "--data-format=LEI16@16000", "Registra 18 de insulina lenta y 4 de rápida",
-        ]
-        try say.run()
-        say.waitUntilExit()
+    /// The whole way with Apple's own recogniser, on a Mac that has its Spanish; the sound file is made without a sound:
+    /// `say -v Mónica -o a.wav --data-format=LEI16@16000 "Registra 18 de insulina lenta y 4 de rápida"`, then
+    /// `SUKRARA_SPEECH=$PWD/a.wav swift test --filter appleHearsIt`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SUKRARA_SPEECH"] != nil)) func appleHearsIt() async throws {
+        guard #available(macOS 26, *), let file = ProcessInfo.processInfo.environment["SUKRARA_SPEECH"] else { return }
         let d = TreatmentDictation(
-            listener: AppleListener(.file(file)), language: "es", numbers: Locale(identifier: "es_ES"))
+            listener: AppleListener(.file(URL(fileURLWithPath: file))), language: "es",
+            numbers: Locale(identifier: "es_ES"))
         d.start(SaidForm())
         for _ in 0..<3000 where d.state != .off { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(d.form?.fields == .init(rapid: "4", long: "18"))
+        #expect(d.form?.fields == .init(rapid: "4", long: "18"), "\(d.sentence)")
         #expect(d.problem == nil)
     }
 

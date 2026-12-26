@@ -14,10 +14,21 @@ public nonisolated enum SpokenLanguage {
         system.lazy.compactMap { id in languages.first { id == $0 || id.hasPrefix($0 + "-") } }.first ?? "en"
     }
 
-    /// "Español", "Català", "English": each in its own language.
-    public static func name(_ language: String) -> String {
+    /// "Español", "Català", "English": each in its own language, for a menu; or in a sentence of `locale` ("catalán").
+    public static func name(_ language: String, in locale: Locale? = nil) -> String {
+        if let locale { return locale.localizedString(forLanguageCode: language) ?? language }
         let name = Locale(identifier: language).localizedString(forLanguageCode: language) ?? language
         return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    /// What to say, for example, in that language: both kinds of amount, or the carbs of a food
+    /// (contracts/assistants/sentences/texts.json `examples`).
+    public static func example(_ language: String, carbs: Bool = false) -> String {
+        switch language {
+        case "es": carbs ? "45 gramos de hidratos" : "4 de rápida y 45 gramos de hidratos"
+        case "ca": carbs ? "45 grams d'hidrats" : "4 de ràpida i 45 grams d'hidrats"
+        default: carbs ? "45 grams of carbs" : "4 rapid and 45 grams of carbs"
+        }
     }
 
     /// With the person's region where they have one for the language (en-GB, es-MX), else Spain's and the US's.

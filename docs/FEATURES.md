@@ -530,7 +530,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   With two amounts in the form, *eran 9* changes nothing and asks which. A word the recogniser changes its mind about leaves nothing behind.
 - **What isn't understood is said, never guessed**: the rules (`contracts/assistants`, the same in every app) fill in what they can explain, and a line says the rest in the
   person's own words (*“18 de Tokio”: rapid, long-acting or carbs?*). A question, a plan or a *no* fills in nothing. An amount far from their usual, or their usual one of the
-  other insulin, says so under its field. The form has one time: a treatment said with another one stays out, and the line says to add it afterwards.
+  other insulin, says so under its field. The form has one time: a treatment said with another one stays out, and the line says to add it afterwards; when it isn't
+  clear, the form keeps its own. Nothing is asked while they are still speaking: half a sentence is no question, and the first *Save* after it only shows what is asked.
 - The sentence can be typed or put right in the same line, also without a microphone. Typing in any field ends the listening: a hand always wins over the voice.
 - It says it listens (the moving waveform, the filled microphone) only once the microphone is open. It ends by itself 3 s after the last word, after 8 s without any, after a
   minute at most, and when the window is closed, covered or minimized. macOS shows its own microphone mark meanwhile.

@@ -37,6 +37,9 @@ struct SaidStrip: View {
     let voice: TreatmentDictation
     /// The form on screen, which a sentence typed here goes into.
     let form: SaidForm
+    /// Return and Escape in the sentence do what they do in the rest of the form: a field of several lines keeps them.
+    let submit: () -> Void
+    let escape: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -49,13 +52,26 @@ struct SaidStrip: View {
                 TextField(
                     text: Binding(
                         get: { voice.sentence },
-                        set: { if $0 != voice.sentence { voice.type($0, in: form) } }),
+                        set: {
+                            let text = $0.replacingOccurrences(of: "\n", with: " ")
+                            if text != voice.sentence { voice.type(text, in: form) }
+                        }),
                     prompt: Text(L10n.t("Say or type: 4 rapid and 18 long-acting")), axis: .vertical
                 ) {
                     EmptyView()
                 }
-                .lineLimit(1...3)
+                // all of what was heard, to be compared with the form
+                .lineLimit(1...4)
+                .fixedSize(horizontal: false, vertical: true)
                 .textFieldStyle(.roundedBorder)
+                .onKeyPress(.return) {
+                    submit()
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    escape()
+                    return .handled
+                }
                 .accessibilityLabel(L10n.t("What you said"))
                 language
             }
@@ -97,7 +113,7 @@ struct SaidStrip: View {
     }
 
     @ViewBuilder private var notice: some View {
-        let name = SpokenLanguage.name(voice.language)
+        let name = SpokenLanguage.name(voice.language, in: L10n.locale)
         switch voice.problem {
         case .microphoneDenied:
             Notice(
@@ -106,17 +122,25 @@ struct SaidStrip: View {
                 Button(L10n.t("Open System Settings…"), action: Self.openMicrophoneSettings)
             }
         case .needsDownload:
-            Notice(
-                L10n.t("\(name) has to be downloaded first"),
-                text: L10n.t(
-                    "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself."),
-                tone: .note
-            ) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(Self.words(.needsDownload, language: name), systemImage: "arrow.down.circle")
+                Text(
+                    L10n.t(
+                        "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself.")
+                )
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button(L10n.t("Download")) { voice.download() }
             }
         case .downloaded: Text(Self.words(.downloaded, language: name)).foregroundStyle(.secondary)
         case .some(let problem): Notice(Self.words(problem, language: name))
-        case nil:
+        case nil: EmptyView()
+        }
+        // while somebody still speaks half a sentence is no question yet
+        if !voice.isOn { questions }
+    }
+
+    @ViewBuilder private var questions: some View {
+        Group {
             if let unclear = voice.form?.unclear, unclear.why != .odd { Notice(SaidText.why(unclear)) }
             ForEach(voice.form?.otherTime ?? [], id: \.kind) { Notice(Self.otherTime(SaidText.amount($0))) }
         }
@@ -142,7 +166,9 @@ struct SaidStrip: View {
 
     /// VoiceOver, once the microphone is closed: what the form holds now, or what went wrong.
     static func spoken(_ voice: TreatmentDictation) -> String {
-        if let problem = voice.problem { return words(problem, language: SpokenLanguage.name(voice.language)) }
+        if let problem = voice.problem {
+            return words(problem, language: SpokenLanguage.name(voice.language, in: L10n.locale))
+        }
         guard let form = voice.form else { return "" }
         let amounts = form.fields.amounts.compactMap { kind, amount -> String? in
             guard case .value(let value) = amount, form.filled.contains(kind) else { return nil }
