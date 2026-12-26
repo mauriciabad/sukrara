@@ -126,8 +126,9 @@ for l in en es; do for p in hero:hero grain-high:high glow-low:low lasers-very-h
 done; done
 ```
 
-<a id="pebble"></a>**Pebble** (`src/assets/pebble/<watch>/<name>.webp`, one pixel a pixel): pictures of the watches' own software, in the colours their
-screens show. One script takes these and the store's from a folder with `<watch>/<name>.png`, the names in `src/components/pebble/screens.json`:
+<a id="pebble"></a>**Pebble** (`src/assets/pebble/<watch>/<name>.webp`, one pixel a pixel): pictures of the watches' own software, in the colours it draws
+(a display is softer, but imitated on a page it only looks tired). The names are in `src/components/pebble/screens.json`, the pictures
+come from the folder that the [test of the screens](../apps/pebble/README.md) fills in the emulator:
 
 ```sh
 uv run apps/pebble/tools/pictures.py <folder>
