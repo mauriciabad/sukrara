@@ -17,7 +17,10 @@ final class MadeUpIOS: SystemRings {
         var at: Date
     }
     /// Everything that sounded, in order: `kind` by which way.
-    var sounded: [String] = []
+    var sounded: [String] = [] {
+        didSet { if sounded.count > oldValue.count { soundedAt.append(clock.now) } }
+    }
+    private(set) var soundedAt: [Date] = []
     var delivered: [String: UNNotificationContent] = [:]
     var toCome: [String: Waiting] = [:]
     var alarmsToCome: [UUID: AlarmToSet] = [:]
@@ -34,9 +37,13 @@ final class MadeUpIOS: SystemRings {
     /// Questions of these kinds never get an answer; what was asked isn't done.
     var silent: Set<Question> = []
     nonisolated enum Question: CaseIterable { case add, waiting, alarm }
+    /// What it answers is heard a turn of the main thread later, as the real one's is. It has done by then what it was asked.
+    var answersLater = false
     let clock: FakeClock
 
     init(_ clock: FakeClock) { self.clock = clock }
+
+    private func later() async { if answersLater { await Task.yield() } }
 
     private var hanging: [CheckedContinuation<Void, Never>] = []
     private func hang(_ question: Question) async {
@@ -76,8 +83,18 @@ final class MadeUpIOS: SystemRings {
         pass()
     }
 
-    func add(_ request: UNNotificationRequest) async -> (any Error)? {
+    func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
         await hang(.add)
+        let answers = requests.map { take($0) }
+        // on a thread of iOS's own: before Sukrara hears of it
+        if !old.isEmpty, answers.allSatisfy({ $0 == nil }) {
+            removeWaiting(old)
+            removeDelivered(old)
+        }
+        await later()
+        return answers
+    }
+    private func take(_ request: UNNotificationRequest) -> (any Error)? {
         if refusesNotifications { return Refused() }
         work()
         if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
@@ -95,7 +112,9 @@ final class MadeUpIOS: SystemRings {
     }
     func waiting() async -> [UNNotificationRequest] {
         await hang(.waiting)
-        return toCome.values.map(\.request)
+        let now = toCome.values.map(\.request)
+        await later()
+        return now
     }
     func removeWaiting(_ ids: [String]) {
         asked.append("remove")
@@ -108,6 +127,13 @@ final class MadeUpIOS: SystemRings {
     struct Refused: Error {}
     func setAlarm(_ alarm: AlarmToSet) async throws {
         await hang(.alarm)
+        do { try take(alarm) } catch {
+            await later()
+            throw error
+        }
+        await later()
+    }
+    private func take(_ alarm: AlarmToSet) throws {
         guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
         work()
         // AlarmKit: "Cannot schedule an alarm with a fixed date in the past"; as good as past, it may never ring

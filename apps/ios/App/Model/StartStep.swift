@@ -62,6 +62,8 @@ nonisolated enum StartStep: Hashable, Sendable {
     case permissionsOff
     case sensor(SensorStep)
     case levels
+    /// A package's (`StartPlace`), by its id: offered on the first page, or asked right before home.
+    case place(String, isOffered: Bool)
 
     /// The steps so far with an opened invite on top; nil = it was answered or isn't wanted. *Back* leads to where the
     /// person was.
@@ -85,6 +87,7 @@ nonisolated enum StartStep: Hashable, Sendable {
     fileprivate var isAfterSource: Bool {
         switch self {
         case .silentLow, .permissions, .permissionsOff, .sensor, .levels: true
+        case .place(_, let isOffered): !isOffered
         case .whereFrom, .followSomeone, .scanCode, .follow, .openedInvite, .account: false
         }
     }

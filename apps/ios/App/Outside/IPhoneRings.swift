@@ -21,13 +21,48 @@ final class IPhoneRings: SystemRings {
         timeSensitiveAllowed = setting == .enabled
     }
 
-    func add(_ request: UNNotificationRequest) async -> (any Error)? {
-        Self.note(request)
-        do { try await center.add(request) } catch {
-            AppLog.alerts.error("notification not taken: \(error.localizedDescription, privacy: .public)")
-            return error
+    func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
+        guard !requests.isEmpty else { return [] }
+        let answers = Answers(requests.count)
+        await withCheckedContinuation { all in
+            for (i, request) in requests.enumerated() {
+                Self.note(request)
+                // heard on a thread of iOS's
+                center.add(request) { error in
+                    guard answers.take(error, of: i) else { return }
+                    if !old.isEmpty, answers.all.allSatisfy({ $0 == nil }) {
+                        let center = UNUserNotificationCenter.current()
+                        center.removePendingNotificationRequests(withIdentifiers: old)
+                        center.removeDeliveredNotifications(withIdentifiers: old)
+                    }
+                    all.resume()
+                }
+            }
         }
-        return nil
+        for case let error? in answers.all {
+            AppLog.alerts.error("notification not taken: \(error.localizedDescription, privacy: .public)")
+        }
+        return answers.all
+    }
+
+    /// What iOS said of each request, from any thread.
+    private nonisolated final class Answers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var said: [(any Error)?]
+        private var open: Int
+
+        init(_ count: Int) { (said, open) = (Array(repeating: nil, count: count), count) }
+
+        var all: [(any Error)?] { lock.withLock { said } }
+
+        /// Whether it was the last one.
+        func take(_ error: (any Error)?, of i: Int) -> Bool {
+            lock.withLock {
+                said[i] = error
+                open -= 1
+                return open == 0
+            }
+        }
     }
 
     func addAtTheEnd(_ request: UNNotificationRequest) {
