@@ -356,6 +356,29 @@ import Testing
         await r.source.set(nil)
     }
 
+    /// From when the site's treatments are known: from the first read while the next ones reach back to it, anew after a hole.
+    @Test func howFarBackTheTreatmentsWereRead() async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token))
+        let first = try #require(await wait(r.source) { $0.treatmentsRead != nil }?.treatmentsRead)
+        #expect(abs(first.lowerBound.timeIntervalSince(clock.now) + 86_400) < 2)
+        clock.advance(by: 3600)
+        await r.source.retry()
+        let next = try #require(
+            await wait(r.source) { $0.treatmentsRead.map { $0.upperBound > first.upperBound } ?? false }?.treatmentsRead
+        )
+        #expect(next.lowerBound == first.lowerBound)
+        clock.advance(by: 2 * 86_400)
+        await r.source.retry()
+        let later = try #require(
+            await wait(r.source) { $0.treatmentsRead.map { $0.upperBound > next.upperBound } ?? false }?.treatmentsRead)
+        #expect(abs(later.lowerBound.timeIntervalSince(clock.now) + 86_400) < 2)
+        await r.source.set(nil)
+    }
+
     /// Add Treatment while rounds talk to the site: every entry stays (a round used to save the log it had read before
     /// the write, which dropped it: the flaky read-only wait above, CI 2026-11-23).
     @Test func treatmentsWrittenDuringRoundsAreKept() async throws {
