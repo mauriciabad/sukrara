@@ -372,6 +372,7 @@ public static class SettingsSpec
         new("setup.steps", "setup", null, false, null, "", "defaults:setupSteps", "defaults:setupSteps", null, []),
         new("general.guideTipClosed", "bool", null, false, null, "", "defaults:guideTipClosed", "defaults:guideTipClosed", null, []),
         new("general.openAtLogin", "bool", null, false, null, "", "system:SMAppService.mainApp", "system:SMAppService.mainApp", null, []),
+        new("assistants.ask", "bool", null, false, null, "", "defaults:assistantsAsk", "", null, []),
         new("general.readAloudShortcut", "bool", null, false, null, "", "defaults:readAloudShortcut", "defaults:readAloudShortcut", null, []),
         new("source.person", "enum", null, false, null, "state:person", "", "", null, []),
         new("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", "defaults:sourceKind", null, []),

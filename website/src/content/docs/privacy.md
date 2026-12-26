@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Windows, Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-25; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-26; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -141,6 +141,12 @@ from GitHub; the App Store version does neither (the App Store updates it). It k
 your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent.
+
+**AI apps** on that Mac, such as ChatGPT and Claude, can ask Sukrara only after you turn it on (Settings › Assistants) and connect each one. What
+one asks for then goes to the company behind it: the glucose now, summaries of up to 90 days with your range and the hours of your night, the insulin and carbs logged in the last 3 days, and the name of
+the person you follow. Never a note or the address of a site. The company keeps it under its own privacy policy: in the chat, and maybe in its memory, which other chats can use. Your settings there say whether it
+may be used to train their AI. *Disconnect*, or the switch, ends it at once; what they already have you delete there, the chat and its memories. When the Mac begins to show another person's glucose, it turns itself off. The same questions in Spotlight and Shortcuts are answered on the
+Mac, and go nowhere unless you ask through Siri, which Apple may then process, or a shortcut of yours sends them on. Any app on that Mac, AI apps too, can run a shortcut you made and read its answer, even with the switch off.
 
 ## Sukrara for Windows
 

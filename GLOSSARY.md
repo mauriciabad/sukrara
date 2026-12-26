@@ -817,6 +817,10 @@ _Avoid_: restore · restaurar, reiniciar
 To bring a backup back.
 _Avoid_: recover · recuperar
 
+**Connect** · Conectar:
+To let another app or service talk to Sukrara, after it was set up there. *Disconnect* · *Desconectar* ends it at once.
+_Avoid_: link, pair · vincular, emparejar
+
 **Undo** · Deshacer:
 To take back what was just done.
 

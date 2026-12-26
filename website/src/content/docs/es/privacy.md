@@ -5,7 +5,7 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-25; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-26; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -148,6 +148,12 @@ actualización de GitHub; la versión de la App Store no hace ninguna de las dos
 Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud.
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
+
+Las **apps de IA** de ese Mac, como ChatGPT y Claude, solo pueden preguntar a Sukrara cuando lo activas (Ajustes › Asistentes) y conectas cada
+una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, resúmenes de hasta 90 días con tu rango y las horas de tu noche, la insulina y los hidratos registrados de los últimos 3 días, y el nombre de
+la persona a quien sigues. Nunca una nota ni la dirección de un sitio. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
+usarse para entrenar su IA. *Desconectar*, o el interruptor, lo termina al momento; lo que ya tienen lo eliminas allí, el chat y sus recuerdos. Si este Mac pasa a mostrar la glucosa de otra persona, se desactiva solo. Las mismas preguntas en Spotlight y Atajos se responden en el Mac, y no van
+a ningún sitio salvo que preguntes a través de Siri, que Apple puede entonces procesar, o que un atajo tuyo las envíe. Cualquier app de ese Mac, también las de IA, puede ejecutar un atajo que hayas creado y leer su respuesta, aunque el interruptor esté desactivado.
 
 ## Sukrara para Windows
 
