@@ -116,6 +116,7 @@ static __attribute__((noinline)) void runs(AppTimerCallback f, void *data) {
   if (u > s_deep) s_deep = u;
 }
 
+#if SK_PROFILES & 2 // an app with many screens: it walks
 // ---- the timers: a frame's is the watch's own, a longer one of a scene that walks waits for the scene's clock ----
 
 #define FRAME 250
@@ -127,7 +128,7 @@ static struct Timer {
   AppTimer *own;
   uint32_t due;
   bool on;
-} s_timer[16];
+} s_timer[10];
 
 static uint32_t walked(void) { return (uint32_t)s.now * 1000 + s.ms; }
 static void fires(void *context) {
@@ -188,6 +189,17 @@ static void ready(void *context) {
   layer_mark_dirty(window_get_root_layer(window_stack_get_top_window()));
   APP_LOG(APP_LOG_LEVEL_INFO, "scene %d ready", s.scene);
 }
+#else
+#define FRAME 250
+AppTimer *screens_timer(uint32_t ms, AppTimerCallback f, void *data) { return ms > 10 && ms < FRAME && s_began ? NULL : app_timer_register(ms, f, data); }
+void screens_timer_off(AppTimer *timer) {
+  if (timer) app_timer_cancel(timer);
+}
+void screens_click(ButtonId b, ClickHandler f) { window_single_click_subscribe(b, f); }
+void screens_long(ButtonId b, uint16_t ms, ClickHandler f, ClickHandler up) { window_long_click_subscribe(b, ms, f, up); }
+void screens_raw(ButtonId b, ClickHandler down, ClickHandler up, void *context) { window_raw_click_subscribe(b, down, up, context); }
+static void ready(void *context) { APP_LOG(APP_LOG_LEVEL_INFO, "scene %d ready", s.scene); }
+#endif
 
 // ---- the texts: which one leaves the screen, the circle, or runs under a timeline event ----
 
@@ -288,13 +300,17 @@ static void answered(uint8_t said) {
 #endif
 
 static void received(DictionaryIterator *it, void *context) {
-  const Tuple *t = dict_find(it, SETUP), *keys = dict_find(it, KEYS);
+  const Tuple *t = dict_find(it, SETUP);
+  bool more = false; // than a minute that goes by
   if (t && t->length == sizeof s) {
+#if SK_PROFILES & 2
     uint16_t from = s.ms, to;
     int32_t before = s.now;
+    s_deep = s_frames = 0;
+#endif
     memcpy(&s, t->value->data, sizeof s);
     s_began = false;
-    s_deep = s_frames = 0;
+#if SK_PROFILES & 2
     if (s.flags & CLEAR) {
       for (int i = 0; i < 100; i++) persist_delete(i);
       return;
@@ -308,22 +324,24 @@ static void received(DictionaryIterator *it, void *context) {
       // else another day: who set a timer still has it, and it is due as long after as it was
       for (unsigned i = 0; i < ARRAY_LENGTH(s_timer) && before != s.now; i++) s_timer[i].due += walked() - ((uint32_t)before * 1000 + from);
     }
-  }
-  if (keys) snprintf(s_keys, sizeof s_keys, "%.*s", keys->length, (const char *)keys->value->data);
-  if (dict_find(it, 1) || dict_find(it, 4)) {
-    fill();
-    s_received(it, context);
-    APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
-#if SK_PROFILES & 2
-  } else if (dict_find(it, SAID)) {
-    fill();
-    answered(dict_find(it, SAID)->value->data[0]);
-    APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
 #endif
-  } else if (s_minute && !keys) {
+  }
+  fill();
+  if (dict_find(it, 1) || dict_find(it, 4)) {
+    s_received(it, context);
+    more = true;
+  }
+#if SK_PROFILES & 2
+  const Tuple *keys = dict_find(it, KEYS);
+  if (keys) snprintf(s_keys, sizeof s_keys, "%.*s", keys->length, (const char *)keys->value->data);
+  if (dict_find(it, SAID)) answered(dict_find(it, SAID)->value->data[0]);
+  more |= keys || dict_find(it, SAID);
+#endif
+  if (!more && s_minute) {
     time_t now = screens_time(NULL);
     s_minute(gmtime(&now), MINUTE_UNIT);
   }
+  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
   app_timer_register(1, ready, NULL);
 }
 
