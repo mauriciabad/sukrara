@@ -20,6 +20,9 @@ import Testing
         var states: [ReaderState] = []
         var readings: [Reading] = []
         var facts: SensorFacts?
+        /// The sensor's own words, and from where on it was said that all of them came again.
+        var said: [(live: MinuteValue?, fives: [MinuteValue])] = []
+        var resent: [Int] = []
         /// What was told since the last scan, in short.
         var sinceTheScan: [String] = []
         /// Whoever hears the reader has it on the disk at once.
@@ -53,6 +56,8 @@ import Testing
                     sinceTheScan.append("facts")
                 case .readings(let r): readings += r
                 case .kept(let done): if keeps { done() } else { waiting.append(done) }
+                case .said(let live, let fives): said.append((live, fives))
+                case .resent(let from): resent.append(from)
                 case .heard: break
                 }
             }
@@ -764,7 +769,11 @@ import Testing
         new.wear = days * 1440
         let start = Date(timeIntervalSince1970: p.time.now)
         #expect(p.reader.take(new))
-        #expect(p.facts == SensorFacts(start: start, warmupEnd: start + 3600, end: start + TimeInterval(days * 86_400)))
+        #expect(
+            p.facts
+                == SensorFacts(
+                    start: start, warmupEnd: start + 3600, end: start + TimeInterval(days * 86_400), serial: new.serial)
+        )
         p.sensor.run()
         for minute in 0...59 {
             p.time.pass(60)

@@ -3,8 +3,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-// Its places on the screens, each a function or list of `Places` written here: rows of Settings, what the search finds, cards of home, steps of
-// the first start, pages for `-page`. Example: `static func settings(_ model: AppModel) -> [SettingsRow] { [SettingsRow("careLink", …)] }`.
+/// CareLink, Medtrum, whose and which pump: on the screens. The pump in use stands in Settings › Source (`PumpSection`).
+enum CareLinkPlaces: Places {
+    static var finds: [SettingsPage: [LocalizedStringResource]] {
+        [
+            .source: [
+                .careLink("Insulin Pump"), .careLink("Choose Pump"), .careLink("Whose Pump"), "MiniMed CareLink",
+                "Medtrum Nano", "EasyView",
+            ]
+        ]
+    }
 
-/// CareLink, Medtrum, whose and which pump: on the screens.
-enum CareLinkPlaces: Places {}
+    #if DEBUG
+        /// With `-pump <name>` (`ScriptedPumps.Scene`).
+        static func pictures(_ model: AppModel) -> [String: AnyView] {
+            func page(_ view: some View) -> AnyView { AnyView(NavigationStack { view }) }
+            return [
+                "pumpSource": page(SourceView()), "choosePump": page(ChoosePumpView()), "medtrum": page(MedtrumView()),
+                "medtrumSignIn": AnyView(EasyViewSignIn()),
+                "careLink": page(AccountPage(kind: .careLink, whose: .yours) {}),
+                "careLinkTheirs": page(AccountPage(kind: .careLink, whose: .theirs) {}),
+            ]
+        }
+    #endif
+}

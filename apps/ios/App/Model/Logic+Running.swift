@@ -12,15 +12,26 @@ import Observation
 final class RunningDoor {
     /// nil = nobody is there to ask: a made-up scene.
     @ObservationIgnored weak var hub: (any RunningAsks)?
+    /// When Sukrara was awake, for a source that can't wake it.
+    var looks = Looks()
+    /// *Say When It Hasn't Looked*.
+    var sayUnlooked = SayUnlooked.off
 
     #if DEBUG
         /// The states of a made-up scene (`-scene low`).
-        func show(_ scene: DebugScene) {}
+        func show(_ scene: DebugScene) {
+            for minutes in [1300.0, 1210, 1090, 940, 700, 655, 520, 410, 330, 240, 170, 95, 30] {
+                looks.looked(at: .now.addingTimeInterval(-minutes * 60))
+            }
+        }
     #endif
 }
 
 /// What a person can ask of it.
-protocol RunningAsks: AnyObject {}
+protocol RunningAsks: AnyObject {
+    /// false = it couldn't be kept, and nothing changed.
+    func say(_ say: SayUnlooked) async -> Bool
+}
 
 nonisolated extension LocalizedStringResource {
     static func running(_ text: String.LocalizationValue) -> LocalizedStringResource {

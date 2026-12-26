@@ -4,27 +4,6 @@
 import SukraraCore
 import SwiftUI
 
-/// A day of the log.
-struct LogDay: Identifiable, Equatable {
-    /// Its start.
-    let id: Date
-    var entries: [Treatment]
-
-    /// `treatments` (newest first) by day, newest first.
-    static func days(_ treatments: [Treatment], calendar: Calendar = .current) -> [LogDay] {
-        var days: [LogDay] = []
-        for entry in treatments {
-            let day = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(entry.t)))
-            if days.last?.id == day {
-                days[days.count - 1].entries.append(entry)
-            } else {
-                days.append(LogDay(id: day, entries: [entry]))
-            }
-        }
-        return days
-    }
-}
-
 /// *Log*: every treatment, by day.
 struct LogView: View {
     @Environment(AppModel.self) private var model
@@ -32,13 +11,17 @@ struct LogView: View {
     @Namespace private var plus
 
     var body: some View {
-        let days = LogDay.days(model.treatments)
+        let days = PumpLogRow.days(PumpLogRow.rows(model.treatments, model.pump))
         EveryMinute { now in
             List {
-                ForEach(days) { day in
+                ForEach(days, id: \.id) { day in
                     Section {
-                        ForEach(day.entries) { entry in
-                            LogRow(entry: entry, now: now, showsAge: false, edit: { job = .edit(entry) })
+                        ForEach(day.rows) { row in
+                            if case .entry(let entry) = row {
+                                LogRow(entry: entry, now: now, showsAge: false, edit: { job = .edit(entry) })
+                            } else {
+                                PumpAddedRow(row: row)
+                            }
                         }
                     } header: {
                         Text(verbatim: Words.day(day.id, now: now))
@@ -64,6 +47,6 @@ struct LogView: View {
                 AddTreatmentButton(why: Greyed(model.logLock)) { job = .add(focus: nil) }
             }
         }
-        .sheet(item: $job) { TreatmentEditor(job: $0) }
+        .sheet(item: $job) { TreatmentSheet(job: $0) }
     }
 }

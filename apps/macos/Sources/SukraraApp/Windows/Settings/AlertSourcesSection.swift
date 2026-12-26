@@ -23,7 +23,7 @@ struct AlertSourcesChoice: View {
                 .app, L10n.t("Your pump's app"),
                 note: L10n.t("It rings on your phone until you turn its notifications down there."))
             row(.sukrara, L10n.t("Sukrara"), note: nil)
-            Text(Self.effect(rings))
+            Text(AlertSourcesText.effect(rings))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -54,21 +54,4 @@ struct AlertSourcesChoice: View {
             }
         }
     }
-
-    /// What Sukrara does for `rings` (SPEC §2 "Alert sources").
-    static func effect(_ rings: Set<AlertRinger>) -> String {
-        if rings.isEmpty { return L10n.t("Until you choose, Sukrara rings every alert as you set it.") }
-        switch RingPreset(rings) {
-        case .asSet: return L10n.t("Sukrara rings every alert as you set it.")
-        case .beside:
-            return L10n.t(
-                "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them. If your pump's data stops, Sukrara rings every alert as you set it."
-            )
-        case .quiet:
-            return L10n.t(
-                "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump's data stops, Sukrara rings every alert as you set it."
-            )
-        }
-    }
-
 }

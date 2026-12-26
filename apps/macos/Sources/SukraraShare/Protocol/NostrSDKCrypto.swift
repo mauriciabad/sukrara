@@ -109,6 +109,33 @@
             return try wrapErrors { try k.secretKey().toBech32() }
         }
 
+        // MARK: - the recovery code: only the wearer's phone makes and reads one
+
+        public func npubEncode(_ publicKey: String) throws(CryptoError) -> String {
+            try wrapErrors { try PublicKey.parse(publicKey: publicKey).toBech32() }
+        }
+
+        /// NIP-49. `security`: 0 = known to have been handled insecurely, 1 = not, 2 = not known.
+        public func ncryptsecEncode(_ secret: SecretKeyHex, password: String, logN: UInt8, security: Int)
+            throws(CryptoError) -> String
+        {
+            let k = try keys(secret)
+            let handled: KeySecurity = security == 0 ? .weak : security == 1 ? .medium : .unknown
+            return try wrapErrors {
+                try EncryptedSecretKey(
+                    secretKey: k.secretKey(), password: password, logN: logN, keySecurity: handled
+                ).toBech32()
+            }
+        }
+
+        /// A wrong password throws, as text that isn't one.
+        public func ncryptsecDecode(_ text: String, password: String) throws(CryptoError) -> SecretKeyHex {
+            SecretKeyHex(
+                unchecked: try wrapErrors {
+                    try EncryptedSecretKey.fromBech32(bech32: text).decrypt(password: password).toHex()
+                })
+        }
+
         // MARK: - helpers
 
         private func keys(_ secret: SecretKeyHex) throws(CryptoError) -> Keys { try keys(secret.hex) }

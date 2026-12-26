@@ -33,10 +33,11 @@ import Testing
 
     // MARK: A first start
 
-    /// The Keychain outlives a deleted app: whoever has it next shares with none of the followers of before.
+    /// The Keychain outlives a deleted app: whoever has it next shares with none of the followers of before, and sends nothing to the
+    /// LibreView account of before.
     @Test func aDeletedAppsFollowersAreForgotten() async throws {
         let servers = MadeUpServers()
-        let all = LiveShare.accounts + [MacSettings.dexcomShareSecretAccount]
+        let all = LiveShare.accounts + LiveLibreView.accounts + [MacSettings.dexcomShareSecretAccount]
         for account in all { try servers.secrets.write(Data("kept".utf8), account: account) }
         let (desk, told) = (servers.desk(sensor: HandSensor()), Told())
         desk.begin(told)
@@ -384,6 +385,23 @@ import Testing
         #expect(try await sent() == [45])
         #expect(await told.until { $0.log.entries.filter(\.del).map(\.id) == [entry.id] })
 
+        // not both ways: it stays here, and goes up once they are again
+        #expect(told.accounts[.nightscout]?.bothWays == true)
+        #expect(await said(desk.set(nightscoutTreatments: false)) == .yes)
+        #expect(await told.until { $0.accounts[.nightscout]?.bothWays == false })
+        entry = treatment(30)
+        #expect(await said(desk.log([entry])) == .yes)
+        #expect(await told.until { $0.log.entries.contains { $0.id == entry.id } })
+        try await Task.sleep(for: .seconds(1))
+        let there = try #require(try await servers.set(.nightscout, "")["log"] as? [[String: Any]])
+        #expect(!there.contains { $0["carbs"] as? Double == 30 })
+        #expect(await said(desk.set(nightscoutTreatments: true)) == .yes)
+        #expect(try await sent() == [30, 45])
+        entry.del = true
+        entry.u += 1000
+        #expect(await said(desk.log([entry])) == .yes)
+        #expect(try await sent() == [45])
+
         // opened again
         let mine = told.history
         await desk.end()
@@ -411,7 +429,7 @@ import Testing
         #expect(await told.until { $0.accounts.kept.map(\.id) == [mine] })
 
         #expect(await said(desk.signOut(.nightscout)) == .yes)
-        #expect(told.source == SourceFacts() && told.history == nil && told.pump == nil)
+        #expect(told.source == SourceFacts() && told.history == nil && told.pump?.source == nil)
         #expect(try servers.secrets.read(account: MacSettings.nightscoutSecretAccount) == nil)
         await desk.end()
     }
@@ -479,6 +497,11 @@ import Testing
         // it has 14 days
         #expect(await told.until { _ in reaches(13) })
         #expect(told.histories.compactMap(\.self).count == 1)
+        // and once all of them are there, home may look at what the site keeps itself
+        #expect(await told.until { $0.olderStored > 0 })
+        let kept = await desk.stored(of: try #require(told.history))
+        #expect(try await kept?.oldest().map { Date.now.timeIntervalSince($0) > 13 * 86_400 } == true)
+        #expect(await desk.stored(of: "somebody") == nil)
         let newest = told.newest
         await desk.end()
 
@@ -516,12 +539,12 @@ import Testing
         #expect(told.link.opened == nil)
         #expect(await said(desk.open(invite: "https://sukrara.mauri.app/join#x")) == .no(.notAnInvite))
 
-        // left while it is looked up
-        async let left = desk.open(invite: invite)
+        // left while it is looked up: a task of this actor has begun after one yield, an `async let` maybe not
+        let left = Task { await desk.open(invite: invite) }
         await Task.yield()
         await desk.forgetInvite()
         // the relay beside it may have answered already
-        #expect([.no(.cancelled), .yes].contains(await said(left)))
+        #expect([.no(.cancelled), .yes].contains(said(await left.value)))
         #expect(told.link.opened == nil)
 
         #expect(await said(desk.open(invite: invite)) == .yes)

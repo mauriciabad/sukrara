@@ -66,6 +66,20 @@ struct StartTests {
         #expect(StartStep.resumed(paired, setUp) == nil)
     }
 
+    /// This iPhone's own levels ring, wherever the glucose comes from; only another Sukrara brings its own.
+    @Test func whoeverHasLevelsOfTheirOwnIsAskedForThem() {
+        let account = SourceFacts(person: .theirs, kind: .libreLinkUp)
+        #expect(StartStep.afterPermissions(account, answered) == .levels)
+        #expect(StartStep.afterPermissions(theirs, answered) == nil)
+        #expect(StartStep.afterPermissions(sensor, answered) == .sensor(.scan(atOnce: false)))
+        #expect(StartStep.resumed(account, answered) == [.levels])
+        var refused = answered
+        refused.alarms = .denied
+        #expect(StartStep.resumed(account, refused) == [.permissionsOff])
+        #expect(StartStep.resumed(account, setUp) == nil)
+        #expect(StartStep.afterSource(account, setUp) == nil)
+    }
+
     /// The person was in Settings, turning off the Libre app's Bluetooth, when iOS ended Sukrara.
     @Test func theLibreAppsPagesAreFoundAgain() {
         var source = sensor

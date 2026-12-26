@@ -58,10 +58,11 @@ private final class LockedPhone {
         let notifier = Notifier(
             center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true },
             zone: { utc }
-        ) { made?.alerts.ringSettings ?? kept }
+        ) { made?.alerts.ringSettings(at: $0) ?? kept }
         logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: nil, clock: clock, wake: wake, zone: { utc })
         made = logic
+        logic.partsPatience = 60
         logic.alerts.plansAhead = true
         logic.start { _ in }
     }
@@ -103,8 +104,9 @@ private final class LockedPhone {
 
     /// *Stop* on the alarm: iOS silences it and tells Sukrara.
     func stopAlarm() {
+        let rang = ios.ringing.values.sorted { $0.at < $1.at }.map(\.id)
         ios.ringing = [:]
-        center.alarmAnswered()
+        for id in rang { center.alarmAnswered(id, by: logic.alerts) }
         logic.alerts.tick()
     }
 

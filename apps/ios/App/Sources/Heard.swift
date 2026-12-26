@@ -18,6 +18,8 @@ nonisolated struct Heard: Equatable, Sendable {
     var why = WhyFacts()
     var sensor: SensorInfo?
     var log = LogFacts()
+    /// LibreLinkUp: the Libre app that uploads the glucose, once it answered.
+    var libreApp: LibreApp?
 
     /// What to tell when `old` was told before. Another person: that it is one comes first, then everything.
     static func news(from old: Heard?, to new: Heard) -> [SourceNews] {
@@ -27,6 +29,7 @@ nonisolated struct Heard: Equatable, Sendable {
         if old == nil || old?.name != new.name { news.append(.name(new.name)) }
         if old == nil || old?.sensor != new.sensor { news.append(.sensor(new.sensor)) }
         if old == nil || old?.log != new.log { news.append(.treatments(new.log)) }
+        if old?.libreApp != new.libreApp { news.append(.libreApp(new.libreApp)) }
         let known = Set(old?.readings ?? [])
         let readings = new.readings.filter { !known.contains($0) }
         if !readings.isEmpty { news.append(.readings(readings)) }
@@ -125,7 +128,8 @@ nonisolated extension LibreLinkUpSnapshot {
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             // the one it says now, never one kept from the last time this account was read
             sensor: heard ? sensor.map { SensorInfo($0.sensor, renew: .libreApp) } : nil,
-            log: LogFacts(entries: treatments + deleted))
+            log: LogFacts(entries: treatments + deleted),
+            libreApp: monitoring ? LibreApp(type: deviceType, newest: readings.last?.t, answered: lastAnswer) : nil)
     }
 }
 
@@ -220,7 +224,7 @@ nonisolated extension FollowerSnapshot {
             status: wearerStatus, heardAt: lastHeard(at: now).map { Int($0.timeIntervalSince1970) },
             now: Int(now.timeIntervalSince1970))
         guard case .source(var status, _) = quiet else {
-            return WhyFacts(state: online ? .wearerQuiet : .offline, since: newest)
+            return WhyFacts(state: online || LinkPath.of(self) == .nearby ? .wearerQuiet : .offline, since: newest)
         }
         if status.st == "warmingUp", let sensor, TimeInterval(sensor.warmupEnd) > now.timeIntervalSince1970 {
             return WhyFacts(
@@ -239,9 +243,10 @@ nonisolated extension FollowerSnapshot {
     }
 
     /// Where following stands, for the screens.
-    func linkFacts(at now: Date, me: String?, opened: InviteFacts?) -> LinkFacts {
+    func linkFacts(at now: Date, me: Profile?, opened: InviteFacts?) -> LinkFacts {
         var facts = LinkFacts(
-            of: identity, name: Profile.shownName(wearer?.name), me: me, heard: lastHeard(at: now), opened: opened)
+            of: identity, name: Profile.shownName(wearer?.name), picture: wearer?.avatar, me: me?.name,
+            myPicture: me?.avatar, heard: lastHeard(at: now), status: wearerStatus, opened: opened)
         switch link {
         case .notFollowing, .joining: facts.state = .none
         case .requested(let code, let name, let pairing):
@@ -259,6 +264,7 @@ nonisolated extension FollowerSnapshot {
         case .broken(.keyUnreadable): facts.state = .following
         case .broken: facts.state = .broken
         }
+        facts.nearby = nearbyFacts
         facts.path =
             switch LinkPath.of(self) {
             case .nearby: .nearby

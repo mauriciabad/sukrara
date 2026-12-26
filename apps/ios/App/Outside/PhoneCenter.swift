@@ -193,6 +193,7 @@ final class PhoneCenter: NotificationPosting {
     struct NoAnswer: Error {}
 
     private func hand(_ requests: [UNNotificationRequest], inPlaceOf old: [String] = []) async -> [(any Error)?] {
+        let requests = requests.map(QuickLog.withField)
         let answers = await atMost(patience) { [system] in await system.add(requests, inPlaceOf: old) }
         guard let answers else {
             AppLog.alerts.error("notification: no answer from iOS")
@@ -484,14 +485,40 @@ final class PhoneCenter: NotificationPosting {
     /// It rings, is to ring, or is on its way to iOS.
     private func isThere(_ id: UUID) -> Bool { asked.contains(id) || there.contains(id) }
 
-    /// The person pressed *Stop* or *Open*, or answered the notification.
-    /// `place`: only that alert's; nil = whichever rings.
-    func alarmAnswered(_ place: String? = nil) {
-        guard let alarm = book.alarm, place == nil || alarm.place == place else { return }
+    /// *Stop* or *Open* on the system's alarm `id`, which is silent then. Sukrara hears of it a moment later: another alert's alarm may be
+    /// in its place by now, set and not heard yet, and that one is to ring.
+    func alarmAnswered(_ id: UUID?, by rules: AlertController) {
+        // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
+        rules.tick()
+        guard let alarm = book.alarm, alarm.id == id else { return }
+        alarmAnswered(alarm.place)
+    }
+
+    /// The person answered the alert in `place`: its alarm ends.
+    private func alarmAnswered(_ place: String) {
+        guard book.alarm?.place == place else { return }
         endAlarm()
         // the next ring may be an alarm again, now that none rings
         handOver()
         save()
+    }
+
+    /// The person answered the alert of `side`: its alarm ends. One of the other side has the same place in iOS (a low where a high was)
+    /// and may have come while they read or typed: nobody has heard that one, and it rings on.
+    func alarmAnswered(of side: AlertSide) {
+        let place = AlertNotificationIDs.notificationID(side.mainKind.group)
+        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side else {
+            return
+        }
+        alarmAnswered(place)
+    }
+
+    /// iOS takes a notification away once it is answered, by its place: an alert of the other side that is up there by now is back, without
+    /// a sound. One that was swiped away stays away.
+    func showAgain(besides side: AlertSide, by rules: AlertController) {
+        let group = side.mainKind.group
+        guard !rules.dismissed.contains(group), let up = rules.onScreen(group), up.kind.side != side else { return }
+        rules.perform(.reshow(up.kind.side))
     }
 
     /// The person answered the alert of `group` with something that isn't the rules' (*Forget This Sensor*): heard all the same.

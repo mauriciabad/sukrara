@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraShare
 import SukraraTesting
 import Testing
 @preconcurrency import UserNotifications
@@ -22,6 +23,8 @@ final class MadeUpIOS: SystemRings {
     }
     private(set) var soundedAt: [Date] = []
     var delivered: [String: UNNotificationContent] = [:]
+    /// The ids of all that were shown, in order.
+    private(set) var shown: [String] = []
     var toCome: [String: Waiting] = [:]
     var alarmsToCome: [UUID: AlarmToSet] = [:]
     var ringing: [UUID: AlarmToSet] = [:]
@@ -104,6 +107,7 @@ final class MadeUpIOS: SystemRings {
 
     private func show(_ r: UNNotificationRequest) {
         delivered[r.identifier] = r.content
+        shown.append(r.identifier)
         // in the same second as its alarm: one ring
         let isOne = PhoneCenter.isBesideAlarm(r.content) && ringing.values.contains { $0.title == r.content.title }
         if r.content.sound != nil, !isOne { sounded.append("notification \(r.content.title)") }
@@ -237,7 +241,7 @@ private final class KeptState: AlertStateStoring {
         let kept = settings
         let notifier = Notifier(
             center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true }
-        ) { made?.ringSettings ?? kept }
+        ) { made?.ringSettings(at: $0) ?? kept }
         alerts = AlertController(settings: settings, clock: clock, store: state, notifier: notifier, wake: NoWake())
         made = alerts
         alerts.plansAhead = true
@@ -269,10 +273,26 @@ private final class KeptState: AlertStateStoring {
         await center.settled()
     }
 
+    /// As `PhoneAlerts` does it with every answer to a notification, which iOS has taken away then.
+    func answered(_ side: AlertSide) async {
+        ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)] = nil
+        center.showAgain(besides: side, by: alerts)
+        center.alarmAnswered(of: side)
+        await center.settled()
+    }
+
+    /// *Stop* on the alarm: iOS silences it and tells Sukrara.
     func stopAlarm() async {
+        let rang = ios.ringing.values.sorted { $0.at < $1.at }.map(\.id)
         ios.ringing = [:]
-        center.alarmAnswered()
+        for id in rang { await stopped(id) }
         await wake { $0.tick() }
+    }
+
+    /// Sukrara hears of a *Stop* on the alarm `id`.
+    func stopped(_ id: UUID) async {
+        center.alarmAnswered(id, by: alerts)
+        await center.settled()
     }
 
     var shown: [String] { ios.delivered.values.map(\.title).sorted() }
@@ -283,6 +303,87 @@ private final class KeptState: AlertStateStoring {
         var s = AlertSettings()
         s[.noData].alarm = true
         return s
+    }
+
+    /// A low and a high have one place in iOS. The high's notification, still open under a finger when the low comes, is no answer to the low:
+    /// that one rings on, and is there to be answered itself.
+    @Test func anAnswerToTheHighBeforeItEndsNoLowsAlarm() async {
+        var settings = AlertSettings()
+        settings[.low].alarm = true
+        let p = await Pocket(settings)
+        await p.read(200)
+        p.sleep(5 * 60)
+        await p.read(65)
+        p.sleep(60)
+        #expect(p.ios.ringing.values.map(\.title) == ["Low"])
+        for side in AlertSide.allCases where side != .low {
+            await p.answered(side)
+            #expect(p.ios.ringing.values.map(\.title) == ["Low"], "\(side)")
+            #expect(p.shown.contains("Low"), "\(side)")
+        }
+        await p.answered(.low)
+        #expect(p.ios.ringing.isEmpty)
+    }
+
+    /// The same with somebody who is followed: what is up is an alert of theirs, and it is back too.
+    @Test func anAnswerToTheHighTakesNoFollowedLowAway() async throws {
+        let p = await Pocket()
+        await p.wake { $0.setMirroring(true) }
+        await p.read(60)
+        let now = Int(p.clock.now.timeIntervalSince1970)
+        let low = try AlertPayload.decode(
+            #"{"v":\#(Wire.version),"type":"alert","id":"low-1","k":"low","state":"fire","at":\#(now),"t":\#(now),"sgv":60,"th":65}"#
+        )
+        await p.wake { $0.wearerAlert(low) }
+        let up = p.shown
+        #expect(up.count == 1)
+        await p.answered(.high)
+        #expect(p.shown == up)
+    }
+
+    /// A low that was swiped away stays away, also when the high's muted note beside it is answered.
+    @Test func aLowThatWasSwipedAwayIsNotBack() async {
+        let p = await Pocket()
+        await p.read(65)
+        p.sleep(60)
+        #expect(p.shown == ["Low"])
+        p.ios.delivered = [:]
+        await p.wake { $0.dismissed(.low) }
+        await p.answered(.high)
+        #expect(p.shown.isEmpty, "\(p.shown)")
+    }
+
+    /// iOS tells of a *Stop* a moment late, when a very low has come: its alarm is set and hasn't been heard. The *Stop* was for the other one.
+    @Test func aStopThatComesLateEndsNoOtherAlarm() async throws {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        #expect(p.ios.ringing.values.map(\.title) == ["No data"])
+        let pressed = try #require(p.ios.ringing.keys.first)
+        p.ios.ringing = [:]
+        await p.read(45)
+        #expect(p.ios.ringing.isEmpty && p.ios.alarmsToCome.values.contains { $0.title == "Very low" })
+        await p.stopped(pressed)
+        p.sleep(3)
+        #expect(p.ios.ringing.values.map(\.title) == ["Very low"])
+        #expect(p.ios.sounded.last == "alarm Very low")
+        // its own *Stop* ends it
+        await p.stopped(try #require(p.ios.ringing.keys.first))
+        #expect(p.ios.ringing.isEmpty)
+    }
+
+    /// iOS rang it by its plan with Sukrara asleep: Sukrara hears of that alarm only by the *Stop* on it, and it is over then.
+    @Test func aStopEndsAnAlarmOfThePlan() async throws {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        await p.stopped(try #require(p.ios.ringing.keys.first))
+        #expect(p.ios.ringing.isEmpty && p.shown == ["No data"])
+        let before = p.ios.sounded.count
+        p.sleep(60)
+        await p.wake { $0.tick() }
+        p.sleep(60)
+        #expect(p.ios.ringing.isEmpty && p.ios.sounded.count == before)
     }
 
     /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on

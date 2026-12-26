@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
+import app.mauri.sukrara.integrations.net.OkHttpCalls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -570,7 +571,7 @@ class LibreViewTwoPhonesTest {
                 sensor,
                 login,
                 role,
-                LibreViewClient(doctor.http),
+                LibreViewClient(OkHttpCalls(doctor.http)),
                 clock,
                 Dispatchers.Unconfined,
                 officialApp = officialApp,

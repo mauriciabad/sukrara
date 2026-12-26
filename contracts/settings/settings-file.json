@@ -2,14 +2,13 @@
  "_about": [
   "The settings file (Android's Settings › Import and export, the iPhone's too): one JSON file, 'kind' sukrara-settings, 'v' 1, 'settings' by",
   "Android's store and key of each setting (settings.json), whichever app writes it: so each takes the other's. An app applies what it has",
-  "through the checks of reading it, keeps what the file doesn't have, and says how many it had no place for. Numbers are mg/dL.",
+  "through the checks of reading it, keeps what the file doesn't have, and says how many it had no place for (an iPhone: which). Numbers are mg/dL.",
   "'kept': the settings an iPhone keeps too that are never in the file, as Android's SettingsTransfer.KEPT says with the reasons.",
   "Of the alerts 'rings' and 'ringsPump' (where the alarms of a pump ring) are each phone's own: no file changes them. By whose",
   "settings a follower alerts ('source') stays as it is on an iPhone; Android takes the file's.",
-  "An iPhone also leaves those it has no page for as they are: persistence, escalation, pump, sensorEnded, highCheck, notificationActions.",
   "'android', 'iphone': a file as each writes it. Both apps' tests read both, and write the one of their own as it is here."
  ],
- "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount"],
+ "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount", "source.sensorLook", "source.nightscoutTreatments", "source.libreLinkUpWear", "source.miniMedWear", "source.dexcomWear", "source.nightscoutWear", "source.jugglucoWear", "source.pump", "source.pumpWhose", "source.careLinkCountry", "source.careLinkPatient", "sharing.nostr", "sharing.bleFollowers", "apps.libreview", "apps.tidepool", "apps.nightscoutUpload", "sensorCalendar.on", "healthConnect.on", "widget.overrides"],
  "android": {
   "kind": "sukrara-settings",
   "v": 1,
@@ -39,10 +38,16 @@
    },
    "graph": {
     "bandVeryLow": 55, "bandLow": 75, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300,
-    "graphHours": 6, "gridHours": 2, "ringMarks": true, "side": false, "lastTreatment": true, "sensorTime": true,
-    "metricsCount": "2", "trend": "smooth"
-   },
-   "sensor": {"sensorReminders": {"reminders": [{"days": 2, "minute": 600}, {"days": 0, "minute": 0, "hours": 6}], "countdown": true, "evening": false, "endedRepeatHours": 4}},
+    "marks": "rapid:point+line+amount,long:point+amount,carbs:point+line+amount,note:point", "lines": "100,180",
+    "pumpSets": [{"id": "minimed-mio-advance", "days": 3}],
+    "pumpSetReminders": {"on": true, "reminders": [{"days": 1, "minute": 1200}, {"days": 0, "minute": 480}], "daily": false},
+    "pumpClockPrompt": false, "pumpClockApart": 60,
+    "graphHours": 6, "placeHoursNotification": 3, "placeMetricsNotification": "1", "placeSensorTimeNotification": "off", "gridHours": 2, "ringMarks": true, "side": false, "lastTreatment": true, "sensorTime": true,
+    "metricsCount": "2", "columnCrown": false, "trend": "smooth", "trendSame": "off", "arrowStyle": "stacked", "slots": "TIR:604800:0,TIR:2592000:1,TIR:86400:1", "metricsFit": "smaller", "metricsSide": "left", "temporaryPlace": "before", "pumpStatus": "paused,manual", "ringRange": "TIGHT", "ringOrder": "VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", "lastRapidHours": 3.5, "lastCarbsHours": 2},
+   "sharing": {"relayInterval": 15},
+   "pens": {"penPrimeBelow": 1.5, "penPrimeBefore": 45, "penCluster": 5, "penPending": 60, "penOffer": 12, "penMatch": 30, "penMatchUnits": 0.5, "penMatchShare": 10},
+   "integrations": {"libreviewInterval": 15},
+   "sensor": {"countdownHours": 12, "sensorReminders": {"reminders": [{"days": 2, "minute": 600}, {"days": 0, "minute": 0, "hours": 6}], "countdown": true, "evening": false, "endedRepeatHours": 4}},
    "settings": {"unit": "mmol", "updateChecks": true}
   }
  },
@@ -64,7 +69,7 @@
      "notificationActions": {"muteMin": 30, "relaxMin": 30, "backMgdl": 10, "backMin": 10},
      "night": {"on": true, "from": 1380, "to": 420, "alerts": {"very_low": {"on": true, "mgdl": 55, "repeatMin": 5, "alarm": true}, "low": {"on": true, "mgdl": 75, "repeatMin": 15, "alarm": true}, "high": {"on": false, "mgdl": 220, "repeatMin": 15, "alarm": false}, "very_high": {"on": true, "mgdl": 250, "repeatMin": 10, "alarm": false}, "extremely_high": {"on": true, "mgdl": 300, "repeatMin": 5, "alarm": true}, "falling_fast": {"on": false, "rate": 2, "repeatMin": 30, "alarm": false}, "rising_fast": {"on": false, "rate": 2, "repeatMin": 30, "alarm": false}, "no_data": {"on": true, "min": 30, "repeatMin": 60, "alarm": false}}},
      "persistence": {"lowMin": 0, "highMin": 0, "marginMgdl": 0},
-     "escalation": {"on": true, "min": 5, "follow": true},
+     "escalation": {"on": true, "min": 10, "follow": true},
      "pump": "pump_stopped,pump_blocked,pump_empty",
      "sensorEnded": true,
      "source": "wearer",
@@ -73,8 +78,11 @@
      "highCheck": true
     }
    },
-   "graph": {"bandVeryLow": 54, "bandLow": 70, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300, "graphHours": 12, "gridHours": 3, "ringMarks": false, "side": true, "lastTreatment": false, "sensorTime": true, "metricsCount": "3"},
-   "sensor": {"sensorReminders": {"reminders": [{"days": 1, "minute": 540}, {"days": 0, "minute": 0, "hours": 2}], "evening": true, "endedRepeatHours": 3}},
+   "graph": {"bandVeryLow": 54, "bandLow": 70, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300, "marks": "rapid:point+amount+time,long:point+amount+time,carbs:point+amount+time,note:point", "lines": "110", "pumpSets": [{"id": "minimed-quick-set", "days": 2}], "pumpSetReminders": {"on": false, "reminders": [{"days": 0, "minute": 1080}], "daily": true}, "pumpClockPrompt": true, "pumpClockApart": 15, "graphHours": 12, "placeHoursNotification": 0, "placeMetricsNotification": "same", "placeSensorTimeNotification": "on", "gridHours": 3, "ringMarks": false, "side": true, "lastTreatment": false, "sensorTime": true, "metricsCount": "3", "columnCrown": false, "trend": "quick", "trendSame": "off", "arrowStyle": "stacked", "slots": "TIR:604800:0,TIR:2592000:1,TIR:86400:1", "metricsFit": "smaller", "metricsSide": "left", "temporaryPlace": "before", "pumpStatus": "paused,manual", "ringRange": "TIGHT", "ringOrder": "VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", "lastRapidHours": 3.5, "lastCarbsHours": 2},
+   "sharing": {"relayInterval": 15},
+   "pens": {"penPrimeBelow": 3, "penPrimeBefore": 15, "penCluster": 15, "penPending": 15, "penOffer": 48, "penMatch": 90, "penMatchUnits": 2, "penMatchShare": 50},
+   "integrations": {"libreviewInterval": 60},
+   "sensor": {"countdownHours": 4, "sensorReminders": {"reminders": [{"days": 1, "minute": 540}, {"days": 0, "minute": 0, "hours": 2}], "evening": true, "endedRepeatHours": 3}},
    "settings": {"unit": "mgdl"}
   }
  }

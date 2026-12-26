@@ -1,0 +1,56 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add Treatment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir tratamiento"
+          }
+        }
+      }
+    },
+    "Opens Sukrara where insulin and carbs are typed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara donde se escriben la insulina y los hidratos."
+          }
+        }
+      }
+    },
+    "Page" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página"
+          }
+        }
+      }
+    },
+    "Read Glucose Aloud" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la glucosa en voz alta"
+          }
+        }
+      }
+    },
+    "Says your glucose, its trend and how old it is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dice tu glucosa, su tendencia y de hace cuánto es."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

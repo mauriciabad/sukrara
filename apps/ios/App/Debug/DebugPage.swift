@@ -10,10 +10,15 @@
         case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil, source, sensor, sensorEnd,
             forget, whose, readings, graph, metrics, liveActivity, widgets
         case night, lowAtNight, veryLowAtNight, afterInsulin, afterCarbs, sound, soundPack
-        case sharing, follower, invite, inviteCode, request, sharedName
+        case sharing, follower, invite, inviteCode, request
+        case sharingNearby, besideYou, requestNearby, findNearby, nearbyCode
+        case apps, libreView, libreViewSignIn
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
+        case widgetsSmall, widgetsLock, widgetsLarge, widgetsPage, activityForms
         case files, imported, importing, importingSettings, importingOther, export, report
+        case guide, trendArrow, metric, pumpStatus, lastTreatment, metricsShown, metricsOrder, ring,
+            chooseSensor
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -23,6 +28,7 @@
         var steps: [StartStep]? {
             switch self {
             case .followSomeone: [.followSomeone(.theirs)]
+            case .findNearby: [.followSomeone(.theirs), .findNearby(.theirs)]
             case .otherPhone: [.followSomeone(.yours)]
             case .follow:
                 [.follow(InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana", of: "ana"), .theirs)]
@@ -38,8 +44,14 @@
             case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
-                .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
-                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
+                .sharingNearby, .besideYou, .requestNearby, .nearbyCode,
+                .sharing, .follower, .invite, .inviteCode, .request,
+                .apps, .libreView, .libreViewSignIn,
+                .widgetsSmall, .widgetsLock, .widgetsLarge, .widgetsPage, .activityForms,
+                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report,
+                .guide, .trendArrow, .metric, .pumpStatus, .lastTreatment, .metricsShown, .metricsOrder,
+                .ring,
+                .chooseSensor:
                 nil
             }
         }
@@ -87,6 +99,11 @@
                 case .metrics: NavigationStack { MetricsView() }
                 case .liveActivity: NavigationStack { LiveActivityView() }
                 case .widgets: NavigationStack { WidgetsView() }
+                case .widgetsSmall: WidgetGallery(shelf: .small)
+                case .widgetsLock: WidgetGallery(shelf: .lock)
+                case .widgetsLarge: WidgetGallery(shelf: .large)
+                case .widgetsPage: WidgetGallery(shelf: .page)
+                case .activityForms: WidgetGallery(shelf: .activity)
                 // as if *Forget This Sensor* had been chosen on a notification
                 case .forget: HomeView().task { model.asksToForgetSensor = true }
                 case .sensorEnd: NavigationStack { SensorEndView() }
@@ -100,14 +117,29 @@
                 case .sound: alerts(.byDay(.low), .sound(.low))
                 case .soundPack: alerts(.sound(nil))
                 case .sharing: HomeView(route: .sharing)
+                case .sharingNearby: NavigationStack { SharingNearbyPage() }
+                case .besideYou: NavigationStack { BesideYouPage { _ in } }
+                case .requestNearby: beginning { _ in .request(.beside) }
+                case .nearbyCode: HomeView().modifier(ComparesNearbyCode())
                 case .follower: NavigationStack { FollowerView(id: "f1") }
-                case .sharedName: NavigationStack { SharedNamePage() }
+                case .apps: NavigationStack { AppsView() }
+                case .libreView: NavigationStack { LibreViewUploadView() }
+                case .libreViewSignIn: NavigationStack { LibreViewSignInPage(email: "") {} }
                 case .invite: beginning { _ in .invite }
                 case .inviteCode: beginning { $0.invites.first.map(InviteSheet.Start.again) }
                 case .request: beginning { $0.requests.last.map(InviteSheet.Start.request) }
                 case .files, .imported, .importing, .importingSettings, .importingOther: ExampleFiles(page: page)
                 case .export: NavigationStack { if let desk = model.fileDesk { ExportView(desk: desk) } }
                 case .report: NavigationStack { ReportPage() }
+                case .guide: NavigationStack { GuidePage() }
+                case .trendArrow: NavigationStack { TrendArrowPage() }
+                case .metric: NavigationStack { MetricPage(slot: .second) }
+                case .pumpStatus: NavigationStack { PumpStatusPage() }
+                case .lastTreatment: NavigationStack { LastTreatmentPage() }
+                case .metricsShown: NavigationStack { MetricsShownPage() }
+                case .metricsOrder: NavigationStack { MetricsOrderPage() }
+                case .ring: NavigationStack { RingPage() }
+                case .chooseSensor: NavigationStack { ChooseSensorPage() }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }

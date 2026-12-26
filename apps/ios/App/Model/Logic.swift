@@ -17,6 +17,8 @@ nonisolated enum Fact: Sendable {
     case sensor(SensorInfo?)
     /// The pump as the shared code keeps it; `.none` = no pump.
     case pump(PumpState)
+    /// Which pump is used, whose it is, and why it doesn't show.
+    case pumpUse(PumpFacts)
     case treatments(LogFacts)
     case alerts(AlertFacts)
     case link(LinkFacts)
@@ -25,6 +27,8 @@ nonisolated enum Fact: Sendable {
     case look(LookFacts)
     case sensorEnd(SensorEndSettings)
     case sharing(SharingFacts)
+    /// Never told by a build that can't send.
+    case libreView(LibreViewFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
 }
@@ -102,8 +106,16 @@ protocol Logic: AnyObject {
 
     /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
     var accounts: any Accounts { get }
+    /// Which pump is used, whose it is, and Medtrum's account.
+    var pumps: any Pumps { get }
     /// Your own glucose, for those who follow you.
     var sharing: any Sharing { get }
+    /// How the others see you: your followers, and whoever you follow.
+    func set(me: Me) async -> Answer
+    /// Asking somebody beside this iPhone.
+    var nearby: any NearbyFollowing { get }
+    /// Your sensor's glucose, for your doctor.
+    var libreView: any LibreViewUpload { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
     /// What the packages add, one each.
@@ -111,7 +123,10 @@ protocol Logic: AnyObject {
 }
 
 extension Logic {
+    var libreView: any LibreViewUpload { NoLibreView() }
     var fileDesk: FileDesk? { nil }
+    func set(me: Me) async -> Answer { await sharing.set(me: me) }
+    var nearby: any NearbyFollowing { NobodyNearby.shared }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }
@@ -124,6 +139,8 @@ protocol Phone: AnyObject {
     var isSetUp: Bool { get }
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
+    /// Bluetooth alone; once it was answered iOS asks no more.
+    func askForBluetooth() async
     func finishSetUp()
     /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have for it,
     /// and like an alarm or as a notification.
@@ -133,6 +150,7 @@ protocol Phone: AnyObject {
 }
 
 extension Phone {
+    func askForBluetooth() async {}
     func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {}
     func stopTryingAlert() {}
 }

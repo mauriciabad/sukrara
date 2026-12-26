@@ -1,7 +1,586 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@'s last glucose is from %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última glucosa de %1$@ es de las %2$@."
+          }
+        }
+      }
+    },
+    "%lld times" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld time"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld times"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vez"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld veces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API Secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secreto de la API"
+          }
+        }
+      }
+    },
+    "After %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras %@"
+          }
+        }
+      }
+    },
+    "Another Juggluco answers on this network" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en esta red"
+          }
+        }
+      }
+    },
+    "Answer…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responder…"
+          }
+        }
+      }
+    },
+    "Away from the Wi-Fi of that phone no readings come, and nothing here warns of a low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuera de la wifi de ese móvil no llegan lecturas, y nada avisa aquí de una baja."
+          }
+        }
+      }
+    },
+    "Check Juggluco and its sensor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mira Juggluco y su sensor."
+          }
+        }
+      }
+    },
+    "Connect Juggluco" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta Juggluco"
+          }
+        }
+      }
+    },
+    "Found by itself" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se encuentra sola"
+          }
+        }
+      }
+    },
+    "From an Android phone on this Wi-Fi" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De un móvil Android en esta wifi"
+          }
+        }
+      }
+    },
+    "If it isn't the right one, type the address of the phone you want." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si no lo es, escribe la dirección del móvil que quieres."
+          }
+        }
+      }
+    },
+    "In Juggluco, open Settings › Web server. Turn it on, and turn Local only off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Juggluco, abre Ajustes › Servidor web. Actívalo y desactiva «Local only»."
+          }
+        }
+      }
+    },
+    "In Settings, turn on Local Network for Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes, activa Red local para Sukrara."
+          }
+        }
+      }
+    },
+    "Is it the same person?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es la misma persona?"
+          }
+        }
+      }
+    },
+    "Is this their Juggluco?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es su Juggluco?"
+          }
+        }
+      }
+    },
+    "Is this your Juggluco?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es tu Juggluco?"
+          }
+        }
+      }
+    },
+    "It answers at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde en %@."
+          }
+        }
+      }
+    },
+    "It looks like 192.168.1.23." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es como 192.168.1.23."
+          }
+        }
+      }
+    },
+    "It restarted. Until you unlock it Sukrara can't read your sensor or warn you of a low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha reiniciado. Hasta que lo desbloquees, Sukrara no puede leer tu sensor ni avisarte de una baja."
+          }
+        }
+      }
+    },
+    "Its Address and API Secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su dirección y su secreto de la API"
+          }
+        }
+      }
+    },
+    "Its last reading: %@, %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su última lectura: %1$@, %2$@."
+          }
+        }
+      }
+    },
+    "Its sensor is %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su sensor es %@."
+          }
+        }
+      }
+    },
+    "Juggluco has no reading yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco aún no tiene ninguna lectura"
+          }
+        }
+      }
+    },
+    "Juggluco isn't on this network" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco no está en esta red"
+          }
+        }
+      }
+    },
+    "Juggluco reads two sensors. Sukrara uses %@ until it stops, then %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco lee dos sensores. Sukrara usa %1$@ hasta que pare, y luego %2$@."
+          }
+        }
+      }
+    },
+    "Juggluco refuses the API secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco rechaza el secreto de la API"
+          }
+        }
+      }
+    },
+    "Longest Without" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El rato más largo sin mirar"
+          }
+        }
+      }
+    },
+    "Looked by Itself" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha mirado por su cuenta"
+          }
+        }
+      }
+    },
+    "Not an address on your network" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es una dirección de tu red"
+          }
+        }
+      }
+    },
+    "Nothing of it is read until you say in Settings › Source whether it is the same person's." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se lee nada de él hasta que digas en Ajustes › Fuente si es de la misma persona."
+          }
+        }
+      }
+    },
+    "On That Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En ese móvil"
+          }
+        }
+      }
+    },
+    "Only if it has one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo si tiene uno"
+          }
+        }
+      }
+    },
+    "Readings come here as soon as its sensor gives one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas llegarán aquí en cuanto su sensor dé una."
+          }
+        }
+      }
+    },
+    "Readings travel unencrypted over this Wi-Fi." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas viajan sin cifrar por esta wifi."
+          }
+        }
+      }
+    },
+    "Same Person" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma persona"
+          }
+        }
+      }
+    },
+    "Say When It Hasn't Looked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decir cuándo no ha mirado"
+          }
+        }
+      }
+    },
+    "Someone Else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra persona"
+          }
+        }
+      }
+    },
+    "Sukrara hasn't looked for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lleva %@ sin mirar"
+          }
+        }
+      }
+    },
+    "Sukrara may not use the local network" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no puede usar la red local"
+          }
+        }
+      }
+    },
+    "Sukrara reads it only on the same Wi-Fi as its phone. There, check that Juggluco's web server is on and that its Local only is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara solo lo lee en la misma wifi que su móvil. Allí, comprueba que el servidor web de Juggluco está activado y que «Local only» está desactivado."
+          }
+        }
+      }
+    },
+    "Sukrara reads it over Wi-Fi from the phone it runs on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lo lee por wifi del móvil en el que funciona."
+          }
+        }
+      }
+    },
+    "The Juggluco at %@ has none of the sensors this iPhone has read. If it is the same person's, on a new phone for example, their history goes on with it. If it is someone else's, it is kept apart." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Juggluco en %@ no tiene ninguno de los sensores que ha leído este iPhone. Si es de la misma persona, por ejemplo en un móvil nuevo, su historial sigue con él. Si es de otra, se guarda aparte."
+          }
+        }
+      }
+    },
+    "The Juggluco at %@ has none of the sensors this iPhone has read. If it is yours, on a new phone for example, your history goes on with it. If it is someone else's, Sukrara shows their glucose and keeps it apart, and stops sending yours to followers and apps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Juggluco en %@ no tiene ninguno de los sensores que ha leído este iPhone. Si es tuyo, por ejemplo en un móvil nuevo, tu historial sigue con él. Si es de otra persona, Sukrara muestra su glucosa y la guarda aparte, y deja de enviar la tuya a seguidores y apps."
+          }
+        }
+      }
+    },
+    "The last glucose is from %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última glucosa es de las %@."
+          }
+        }
+      }
+    },
+    "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling Fast and Rising Fast." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos sensores nunca leen igual del todo. Durante unos minutos tras el cambio la flecha puede ser errónea, y también Bajada rápida y Subida rápida."
+          }
+        }
+      }
+    },
+    "Type the one set in Juggluco › Settings › Web server." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el que está puesto en Juggluco › Ajustes › Servidor web."
+          }
+        }
+      }
+    },
+    "Unlock your iPhone to get readings again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea el iPhone para volver a tener lecturas"
+          }
+        }
+      }
+    },
+    "Until you open it no alert rings here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que la abras no suena aquí ninguna alerta."
+          }
+        }
+      }
+    },
+    "Use %@ now?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar %@ ya?"
+          }
+        }
+      }
+    },
+    "Use It Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarlo ya"
+          }
+        }
+      }
+    },
+    "Use This One" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar este"
+          }
+        }
+      }
+    },
+    "Use the Other Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el otro ya"
+          }
+        }
+      }
+    },
+    "While Sukrara Is Closed, Last 24 Hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Sukrara cerrada, últimas 24 horas"
+          }
+        }
+      }
+    },
+    "iPhone alone decides when Sukrara may look. The message has no sound, and doesn't know how the glucose is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el iPhone decide cuándo puede mirar Sukrara. El mensaje no suena, y no sabe cómo está la glucosa."
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

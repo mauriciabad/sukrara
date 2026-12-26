@@ -130,6 +130,7 @@ private struct AlertMark: View {
             switch kind.mark {
             case .own(let name): Image(name).resizable().scaledToFit().frame(width: side, height: side)
             case .symbol(let name): Image(systemName: name)
+            case .letter(let letter): Text(verbatim: letter)
             }
         }
         .foregroundStyle(kind.tint)

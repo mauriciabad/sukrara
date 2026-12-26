@@ -3,24 +3,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
-import SukraraShare
 import SukraraTesting
 import Synchronization
 import Testing
+
+@testable import SukraraShare
 
 /// The follower's Bluetooth path without a radio: the test plays the phones in range.
 final class FakeNearby: NearbyTransport {
     let events: AsyncStream<NearbyEvent>
     private let continuation: AsyncStream<NearbyEvent>.Continuation
     private let leaves = Mutex<[String]>([])
+    private let taken = Mutex<[SignedEvent]?>(nil)
+    private let stops = Mutex(0)
+
+    /// What it wrote to the phone, once it takes anything.
+    var written: [SignedEvent] { taken.withLock { $0 ?? [] } }
+    var stopped: Int { stops.withLock { $0 } }
+    func takes() { taken.withLock { $0 = [] } }
 
     init() { (events, continuation) = AsyncStream.makeStream() }
 
     var left: [String] { leaves.withLock { $0 } }
     func start() async {}
-    func stop() async { continuation.finish() }
+    func stop() async {
+        stops.withLock { $0 += 1 }
+        continuation.finish()
+    }
     func update(identity: NearbyLink.Identity) async {}
-    func send(_ event: SignedEvent) async -> Bool { false }
+    func send(_ event: SignedEvent) async -> Bool {
+        taken.withLock { now in
+            now?.append(event)
+            return now != nil
+        }
+    }
     func leave(phone: UUID, for seconds: Double) async { leaves.withLock { $0.append("\(phone) \(Int(seconds))") } }
     func info(_ info: BleInfo, _ owner: BleInfo.Owner, phone: UUID) {
         continuation.yield(.info(info, owner, phone: phone))
@@ -31,10 +47,11 @@ final class FakeNearby: NearbyTransport {
 @Suite(.endsInTime) struct NearbyRuntimeTests {
     let v = OgsVectors.shared
 
-    private func runtime(_ h: RuntimeHarness, _ nearby: FakeNearby) -> FollowerRuntime {
+    private func runtime(_ h: RuntimeHarness, _ nearby: FakeNearby, stays: Bool = false) -> FollowerRuntime {
         FollowerRuntime(
             secrets: h.secrets, stores: h.stores, crypto: NostrSDKCrypto(), clock: h.clock,
             me: Profile(name: "Mac", avatar: nil), makeRelays: { _, _ in h.hub.connect() }, makeNearby: { _ in nearby },
+            nearbyStays: stays,
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
     }
 
@@ -107,6 +124,28 @@ final class FakeNearby: NearbyTransport {
         return try offerer.wrap(
             ["v": 5, "type": "key", "sid": v.sid, "epoch": 1, "g": g, "devices": [v.pub("D")], "relays": []],
             to: follower, crypto: crypto, now: v.now)
+    }
+
+    /// Without internet no relay takes the request: their phone gets it once it proved itself, and once only.
+    @Test func thePhoneNearbyGetsTheRequestItself() async throws {
+        let h = RuntimeHarness(now: v.now, hub: FakeRelayHub(stored: []))
+        let nearby = FakeNearby()
+        let runtime = runtime(h, nearby, stays: true)
+        let offerer = try Offerer(NostrSDKCrypto())
+        _ = try await joinNearby(h, nearby, runtime, offerer)
+        nearby.takes()
+        let phone = UUID()
+        nearby.info(offerer.info(now: v.now), .ours, phone: phone)
+        #expect(await eventually { nearby.written.contains { $0.tag("p") == offerer.identity } })
+        nearby.info(offerer.info(now: v.now), .ours, phone: phone)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(nearby.written.count == 1)
+        // an iPhone goes to sleep: the relays rest, and what may wake it stays
+        await runtime.rest()
+        await runtime.reconnect()
+        #expect(nearby.stopped == 0)
+        await runtime.stop()
+        #expect(nearby.stopped == 1)
     }
 
     /// docs/48: an offer of another version is shown with who updates, can't be joined, and an older wearer's phone
@@ -265,6 +304,67 @@ final class FakeNearby: NearbyTransport {
                 return false
             })
         await runtime.stop()
+    }
+
+    /// An iPhone whose follow has ended looks for nobody: near any phone with Sukrara both would be woken for nothing, for ever.
+    /// Only while the person looks for one.
+    @Test(arguments: ["declined", "revoked", "inviteExpired"]) func anEndedFollowStopsLookingOnAnIPhone(
+        _ how: String
+    ) async throws {
+        let h = RuntimeHarness(now: v.now, hub: FakeRelayHub(stored: [v.event("invite")]))
+        let made = Mutex<[FakeNearby]>([])
+        let runtime = FollowerRuntime(
+            secrets: h.secrets, stores: h.stores, crypto: NostrSDKCrypto(), clock: h.clock,
+            me: Profile(name: "iPhone", avatar: nil), makeRelays: { _, _ in h.hub.connect() },
+            makeNearby: { _ in
+                let one = FakeNearby()
+                made.withLock { $0.append(one) }
+                return one
+            }, nearbyStays: true, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        let running: @Sendable () -> Int = { made.withLock { $0.count { $0.stopped == 0 } } }
+        let crypto = NostrSDKCrypto()
+        await runtime.start()
+        #expect(running() == 0)
+        try await runtime.lookUpAndFollow(link: (v.derivations["invite"] as! [String: Any])["link"] as! String)
+        #expect(await eventually { running() == 1 })
+        let ended: LinkState
+        switch how {
+        case "inviteExpired":
+            ended = .inviteExpired
+            h.clock.advance(by: 40 * 86_400)
+            await runtime.reconnect()
+        default:
+            ended = how == "declined" ? .declined : .revoked
+            let state = try FollowerState.decode(
+                try #require(try h.secrets.read(account: KeychainStore.followerAccount)))
+            let follower = try crypto.publicKey(of: state.follower)
+            await h.hub.inject(
+                try crypto.giftWrap(
+                    kind: Wire.kindToFollower,
+                    content: #"{"v":5,"type":"\#(how)"}"#,
+                    from: v.secret("I"), to: follower, expiration: v.now + 3600))
+        }
+        #expect(await eventually { await runtime.currentLink == ended })
+        #expect(await eventually { running() == 0 })
+        // iOS lets the app run now and then, and puts it to sleep: nobody is looked for
+        await runtime.reconnect()
+        await runtime.rest()
+        #expect(running() == 0)
+        await runtime.searchNearby(true)
+        #expect(running() == 1)
+        await runtime.searchNearby(false)
+        #expect(running() == 0)
+        await runtime.stop()
+    }
+
+    /// A phone that ends each link before its first word is left alone for longer each time, until it speaks.
+    @Test func aPhoneThatEndsEachLinkAtOnceIsLeftAloneForLonger() {
+        var ended = EndedAtOnce()
+        let (phone, other) = (UUID(), UUID())
+        #expect((0..<7).map { _ in ended.ended(phone) } == [3, 6, 12, 24, 48, 60, 60])
+        #expect(ended.ended(other) == 3)
+        ended.spoke(phone)
+        #expect(ended.ended(phone) == 3)
     }
 
     @Test func aPhoneWithNothingToPairWithIsLeftFor5Seconds() async {
