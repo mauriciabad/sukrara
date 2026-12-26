@@ -171,7 +171,8 @@ final class WatchPost {
     /// otherwise, so one that was found to does it with the right time or not at all.
     private func leave(isOtherTime: Bool, onlyNothing: Bool = false) {
         let acts = isOtherTime ? [] : box.waiting.filter(\.isTried).map(\.act)
-        guard acts != left, acts.isEmpty || !onlyNothing else { return }
+        // also one from before the app was started again
+        guard isOtherTime || acts != left, acts.isEmpty || !onlyNothing else { return }
         let parcel = acts.isEmpty ? nil : try? WatchParcel(sent: box.theirs(now()), acts: acts).packed()
         line?.leave(parcel)
         left = parcel == nil ? [] : acts
