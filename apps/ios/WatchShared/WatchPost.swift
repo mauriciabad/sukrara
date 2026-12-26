@@ -30,6 +30,8 @@ final class WatchPost {
     @ObservationIgnored var changed: () -> Void = {}
     @ObservationIgnored private var isReadable: Bool
     @ObservationIgnored private var isSending = false
+    /// The iPhone is near and hasn't answered yet.
+    private(set) var isAsking = false
     @ObservationIgnored private var isAgain = false
     /// What lies with iOS.
     @ObservationIgnored private var left: [WatchAct] = []
@@ -74,6 +76,35 @@ final class WatchPost {
         var new: String?
         return change { new = $0.replace(id, with: entry, now: now()) } ? new : nil
     }
+
+    /// What *Undo* does after a change.
+    enum Back: Hashable, Sendable {
+        case act(String)
+        /// A dose that hadn't left the watch: it is set back, or logged again as another act.
+        case set(String, from: WatchAct.Entry, to: WatchAct.Entry)
+        case again(WatchAct.Entry)
+    }
+
+    /// Changes an entry of the log as the person saw it (`was`), or a dose that still waits here; nil = it couldn't be kept.
+    func edit(_ id: String, was: WatchAct.Entry, to: WatchAct.Entry, whose: String?) -> (act: String, back: Back)? {
+        if box.isWaitingDose(id) { return replace(id, with: to).map { ($0, .set($0, from: to, to: was)) } }
+        return press(.edit(id, was: was, to: to), whose: whose).map { ($0, .act($0)) }
+    }
+
+    /// `act` nil = the iPhone never had it, or hears only of the undo.
+    func delete(_ id: String, was: WatchAct.Entry, whose: String?) -> (act: String?, back: Back)? {
+        if box.isWaitingDose(id) { return undo(id, whose: whose) ? (nil, .again(was)) : nil }
+        return press(.delete(id, was: was), whose: whose).map { ($0, .act($0)) }
+    }
+
+    func takeBack(_ back: Back, whose: String?) -> Bool {
+        switch back {
+        case .act(let id): undo(id, whose: whose)
+        case .set(let id, let from, let to): edit(id, was: from, to: to, whose: whose) != nil
+        case .again(let entry): press(.log(entry), whose: whose) != nil
+        }
+    }
+
     func logAnyway(_ id: String) { _ = change { $0.logAnyway(id) } }
     func again(_ id: String) { _ = change { $0.again(id) } }
     func seen(_ id: String) { _ = change(sends: false) { $0.seen(id) } }
@@ -121,7 +152,10 @@ final class WatchPost {
                 left = parcel.acts
             }
             // not heard: what was pressed meanwhile is still left with iOS
-            guard let answer = await line.ask(bytes) else { continue }
+            isAsking = true
+            let answer = await line.ask(bytes)
+            isAsking = false
+            guard let answer else { continue }
             if hear(answer, atOnce: true), tries == 0 {
                 tries += 1
                 isAgain = true

@@ -65,6 +65,11 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         items.append(Item(act: WatchAct(at: theirs(now), whose: old?.act.whose ?? whose, what: .undo(id))))
     }
 
+    /// A dose that goes to the iPhone by itself.
+    func isWaitingDose(_ id: String) -> Bool {
+        if let item = self[id], item.trouble == nil, case .log = item.act.what { true } else { false }
+    }
+
     /// A dose that the iPhone doesn't have yet is corrected: the old one is taken back, and the new one is another act.
     mutating func replace(_ id: String, with entry: WatchAct.Entry, now: Date) -> String? {
         guard let old = self[id], case .log = old.act.what else { return nil }

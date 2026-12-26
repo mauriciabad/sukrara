@@ -61,7 +61,7 @@ private struct Face: View {
     var body: some View {
         FaceView(look: look, family: family, read: entry.read, now: entry.date, isTinted: mode != .fullColor)
             .containerBackground(.black, for: .widget)
-            .widgetURL(URL(string: look == .dose ? WatchPage.treatmentsLink : SukraraIDs.Link.panel))
+            .widgetURL(URL(string: look == .dose ? SukraraIDs.Link.newTreatment : SukraraIDs.Link.panel))
     }
 }
 
@@ -101,8 +101,8 @@ struct ValueFace: Widget {
 struct DoseFace: Widget {
     var body: some WidgetConfiguration {
         configuration(.dose)
-            .configurationDisplayName("Last Dose")
-            .description("Your last rapid insulin, and how long ago.")
+            .configurationDisplayName("Log")
+            .description("Your last rapid insulin and how long ago. A tap logs carbs or insulin.")
             .supportedFamilies([.accessoryCircular])
     }
 }

@@ -46,9 +46,13 @@ struct RootView: View {
                 }
             }
         }
+        .sheet(item: $model.sheet) { LogSheet(sheet: $0) }
         .onOpenURL { url in
             model.looksBack = false
-            model.page = url.absoluteString == WatchPage.treatmentsLink ? .treatments : .overview
+            model.page = .overview
+            // without a word from the iPhone the page says what it waits for
+            model.sheet =
+                url.absoluteString == SukraraIDs.Link.newTreatment && model.message != nil ? .log(nil) : nil
         }
     }
 }

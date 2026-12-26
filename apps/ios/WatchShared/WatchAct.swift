@@ -167,6 +167,8 @@ nonisolated struct WatchLogging: Codable, Equatable, Sendable {
     var kinds: [Kind] = []
     /// Carbs in one tap at a low: only one's own.
     var inOneTap = false
+    /// How long *Undo* stands in their place (min).
+    var oneTapMin = 15
     /// The entries of the day that can't be changed here.
     var fixed: [String] = []
 }

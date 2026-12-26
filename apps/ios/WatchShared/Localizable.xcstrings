@@ -38,6 +38,23 @@
         }
       }
     },
+    "%@ doesn't let you add or change treatments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ doesn't let you add or change treatments"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no te deja añadir ni cambiar tratamientos"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "%@ long-acting": {
       "extractionState": "manual",
       "localizations": {
@@ -55,6 +72,23 @@
         }
       }
     },
+    "%@ long-acting insulin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ long-acting insulin"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de insulina lenta"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "%@ rapid": {
       "extractionState": "manual",
       "localizations": {
@@ -71,6 +105,23 @@
           }
         }
       }
+    },
+    "%@ rapid insulin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ rapid insulin"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de insulina rápida"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "%lld days": {
       "extractionState": "manual",
@@ -157,6 +208,57 @@
         }
       }
     },
+    "Already logged by your pen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already logged by your pen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Ya lo registró tu pluma?"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Already logged: %@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already logged: %1$@, %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya registrado: %1$@, %2$@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Amount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cantidad"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Below range": {
       "extractionState": "manual",
       "localizations": {
@@ -174,6 +276,57 @@
         }
       }
     },
+    "Cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Carbs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carbs"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidratos"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Changed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiado"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Choose where your glucose comes from in Sukrara on your iPhone": {
       "extractionState": "manual",
       "localizations": {
@@ -190,6 +343,108 @@
           }
         }
       }
+    },
+    "Delete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Deleted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminado"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Deleted here. Your iPhone hears of it when it is near": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted here. Your iPhone hears of it when it is near"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminado aquí. El iPhone lo sabrá cuando esté cerca"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Don't Log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't Log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No registrar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Done": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listo"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Edit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "GMI": {
       "extractionState": "manual",
@@ -293,6 +548,23 @@
         }
       }
     },
+    "Highs muted until %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highs muted until %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altas silenciadas hasta las %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "In range": {
       "extractionState": "manual",
       "localizations": {
@@ -309,6 +581,74 @@
           }
         }
       }
+    },
+    "It can't be changed here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It can't be changed here"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede cambiar aquí"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "It isn't in the log any more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It isn't in the log any more"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no está en el registro"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "It reached your iPhone too late": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It reached your iPhone too late"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha llegado tarde al iPhone"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "It was changed or deleted since, and stays as it is now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It was changed or deleted since, and stays as it is now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ha cambiado o eliminado después, y se queda como está ahora"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "It was restarted, and Sukrara can't run before": {
       "extractionState": "manual",
@@ -344,23 +684,6 @@
         }
       }
     },
-    "Last Dose": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Dose"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Última dosis"
-          }
-        }
-      }
-    },
     "Last rapid insulin %@, %@ ago": {
       "extractionState": "manual",
       "localizations": {
@@ -377,6 +700,125 @@
           }
         }
       }
+    },
+    "Log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Log %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Log Another %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Another %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar otros %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Log Anyway": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Anyway"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar igualmente"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Logged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrado"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Long-Acting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long-Acting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lenta"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Lows muted until %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lows muted until %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajas silenciadas hasta las %@"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "No glucose yet": {
       "extractionState": "manual",
@@ -429,6 +871,125 @@
         }
       }
     },
+    "Not changed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not changed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin cambiar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not deleted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not deleted"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin eliminar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not on your iPhone yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not on your iPhone yet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no está en el iPhone"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin guardar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not saved: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin guardar: %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not saved: %@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved: %1$@, %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin guardar: %1$@, %2$@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not undone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not undone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin deshacer"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Note": {
       "extractionState": "manual",
       "localizations": {
@@ -463,6 +1024,23 @@
         }
       }
     },
+    "Nothing waits for an answer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing waits for an answer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada pendiente de respuesta"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Now": {
       "extractionState": "manual",
       "localizations": {
@@ -480,6 +1058,23 @@
         }
       }
     },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Raise your wrist": {
       "extractionState": "manual",
       "localizations": {
@@ -496,6 +1091,23 @@
           }
         }
       }
+    },
+    "Rapid": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapid"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rápida"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "Readings for %@ %% of the time": {
       "extractionState": "manual",
@@ -531,6 +1143,125 @@
         }
       }
     },
+    "Save %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Saved on your watch. It goes to your iPhone when that is near": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on your watch. It goes to your iPhone when that is near"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en el reloj. Se enviará al iPhone cuando esté cerca"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Saved on your watch. Update Sukrara on your iPhone and watch: it goes there then": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on your watch. Update Sukrara on your iPhone and watch: it goes there then"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en el reloj. Actualiza Sukrara en el iPhone y el reloj: entonces se enviará"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Says why you can't log here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Says why you can't log here"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dice por qué no puedes registrar aquí"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Sending to your iPhone…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending to your iPhone…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando al iPhone…"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Sent to the phone that keeps this log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to the phone that keeps this log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado al móvil que guarda este registro"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Set the amount first": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set the amount first"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pon antes la cantidad"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Shows more or fewer hours": {
       "extractionState": "manual",
       "localizations": {
@@ -547,6 +1278,23 @@
           }
         }
       }
+    },
+    "Someone else logged it, or it comes from your pump or Nightscout. Change it there": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone else logged it, or it comes from your pump or Nightscout. Change it there"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo registró otra persona, o viene de tu bomba o de Nightscout. Cámbialo allí"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "Sukrara on your iPhone sends your glucose here": {
       "extractionState": "manual",
@@ -615,6 +1363,142 @@
           }
         }
       }
+    },
+    "This amount or time can't be logged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This amount or time can't be logged"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cantidad o esta hora no se puede registrar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "To remove it, delete it": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To remove it, delete it"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para quitarlo, elimínalo"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Try Again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Turn the crown to set the amount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn the crown to set the amount"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gira la corona para poner la cantidad"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Undo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Undo %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Undone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshecho"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Undone. Your iPhone hears of it when it is near": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undone. Your iPhone hears of it when it is near"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshecho. El iPhone lo sabrá cuando esté cerca"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "Unlock your iPhone once": {
       "extractionState": "manual",
@@ -701,6 +1585,57 @@
         }
       }
     },
+    "When": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "You can't add or change treatments in this log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't add or change treatments in this log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes añadir ni cambiar tratamientos en este registro"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "You can't log here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't log here"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí no puedes registrar"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "Your glucose with its time, and the last 3 hours.": {
       "extractionState": "manual",
       "localizations": {
@@ -717,6 +1652,23 @@
           }
         }
       }
+    },
+    "Your iPhone couldn't save it": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone couldn't save it"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El iPhone no ha podido guardarlo"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "Your iPhone counts them. They come in a moment": {
       "extractionState": "manual",
@@ -752,22 +1704,56 @@
         }
       }
     },
-    "Your last rapid insulin, and how long ago.": {
-      "extractionState": "manual",
+    "Your iPhone shows another person's log now": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your last rapid insulin, and how long ago."
+            "value": "Your iPhone shows another person's log now"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu última insulina rápida y hace cuánto."
+            "value": "El iPhone muestra ahora el registro de otra persona"
           }
         }
-      }
+      },
+      "extractionState": "manual"
+    },
+    "Your last rapid insulin and how long ago. A tap logs carbs or insulin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your last rapid insulin and how long ago. A tap logs carbs or insulin."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu última insulina rápida y hace cuánto. Toca para registrar hidratos o insulina."
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Your watch couldn't keep it. Try again, or do it on your iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your watch couldn't keep it. Try again, or do it on your iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El reloj no ha podido guardarlo. Prueba otra vez o hazlo en el iPhone"
+          }
+        }
+      },
+      "extractionState": "manual"
     },
     "average": {
       "extractionState": "manual",

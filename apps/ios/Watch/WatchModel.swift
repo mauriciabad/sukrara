@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import Observation
+import SukraraCore
 import SukraraGraph
+import WatchKit
 import WidgetKit
 
 /// What the watch shows: the last message, and how it stands with the iPhone.
@@ -22,6 +24,18 @@ final class WatchModel {
     var page = WatchPage.overview
     /// The graph's own page is open.
     var looksBack = false
+    /// Logging, or an answer that is asked for, over the pages.
+    var sheet: WatchSheet?
+    /// The carbs of the last tap at a low.
+    private var tapped: WatchOneTap? = UserDefaults.standard.data(forKey: WatchModel.tappedKey).flatMap {
+        try? JSONDecoder().decode(WatchOneTap.self, from: $0)
+    }
+    {
+        didSet {
+            UserDefaults.standard.set(tapped.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.tappedKey)
+        }
+    }
+    private static let tappedKey = "oneTap"
 
     @ObservationIgnored private let box: WatchBox
     @ObservationIgnored private let line: PhoneLine?
@@ -57,9 +71,10 @@ final class WatchModel {
         init(example: WatchScene) {
             box = WatchBox(folder: nil)
             line = nil
-            post = WatchPost(example: WatchOutbox())
+            post = WatchPost(example: example.box)
+            tapped = example.tapped
             read = example.read
-            phone = example == .away ? .away : .fine
+            phone = example == .away || example == .kept ? .away : .fine
         }
     #endif
 
@@ -70,7 +85,57 @@ final class WatchModel {
     /// The card with what was pressed here already on it.
     var card: WidgetSnapshot? { message?.shown(post.box) }
 
+    var marks: [GraphMark] { card?.data.marks ?? [] }
+
     private var reading: TimeInterval? { message?.card?.data.latest?.t }
+
+    // MARK: logging
+
+    /// By the iPhone's clock, epoch s.
+    var now: Int64 { Int64(post.box.theirs(.now)) }
+    var whose: String? { message?.log?.whose }
+    var canLog: Bool { message?.log.map { $0.no == nil } ?? false }
+
+    /// Why the entry `id` can't be changed; nil = it can.
+    func lock(_ id: String) -> String? {
+        if post.box.isWaitingDose(id) { return nil }
+        if !canLog { return WatchWords.why(message?.log?.no ?? .noSource) }
+        return message?.log?.fixed.contains(id) ?? false
+            ? String(localized: "Someone else logged it, or it comes from your pump or Nightscout. Change it there")
+            : nil
+    }
+
+    /// `isNow`: the moment of the press counts, not the one the page was drawn at. nil = it couldn't be kept.
+    func log(_ entry: WatchAct.Entry, isNow: Bool) -> WatchStep? {
+        let id = isNow ? post.log(entry.k, entry.a, whose: whose) : post.press(.log(entry), whose: whose)
+        return id.map { WatchStep(did: .logged, act: $0, entry: entry, back: .act($0)) }
+    }
+
+    func delete(_ id: String, _ was: WatchAct.Entry) -> WatchStep? {
+        post.delete(id, was: was, whose: whose).map { WatchStep(did: .deleted, act: $0.act, entry: was, back: $0.back) }
+    }
+
+    func oneTapOffer(_ card: WidgetSnapshot, at date: Date) -> WatchOneTap.Offer {
+        WatchOneTap.offer(
+            tapped, log: message?.log, isLow: card.data(at: date).alerts.status == .needed(.low), marks: marks,
+            now: post.box.theirs(date))
+    }
+
+    func oneTap(_ grams: Double) {
+        guard WatchForm.near(.carbs, at: TimeInterval(now), marks: marks) == nil else { return sheet = .sure(grams) }
+        guard let step = log(.init(k: .carbs, a: grams, t: now), isNow: true) else { return sheet = .notKept }
+        tapped(step)
+        WKInterfaceDevice.current().play(.success)
+    }
+    func tapped(_ step: WatchStep) {
+        tapped = step.act.map { WatchOneTap(id: $0, a: step.entry.a, at: TimeInterval(step.entry.t)) }
+    }
+
+    func undoOneTap(_ last: WatchOneTap) {
+        guard post.undo(last.id, whose: whose) else { return sheet = .notKept }
+        tapped = nil
+        WKInterfaceDevice.current().play(.click)
+    }
 
     /// The person opened it: the iPhone is asked at once, whatever is here.
     func opened() {

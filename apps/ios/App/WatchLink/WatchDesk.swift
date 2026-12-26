@@ -118,7 +118,11 @@ final class WatchDesk {
     }
 
     private func outcome(_ act: WatchAct) async -> WatchSaid.Outcome {
-        if let over = done[act.id] { return over.outcome }
+        if let over = done[act.id] {
+            // saved, and deleted on the iPhone before the watch heard of it
+            if case .saved = over.outcome, app.log().contains(where: { $0.id == act.id && $0.del }) { return .gone }
+            return over.outcome
+        }
         guard UUID(uuidString: act.id)?.uuidString.lowercased() == act.id else { return .refused(.notPossible) }
         if let lasts = act.lasts, clock.now.timeIntervalSince1970 - act.at > lasts { return .refused(.tooLate) }
         return await perform(act)

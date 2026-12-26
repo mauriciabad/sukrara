@@ -58,12 +58,15 @@ nonisolated enum WatchOffer {
 
     /// What it is now.
     @MainActor static func of(_ model: AppModel) -> WatchLogging {
-        of(
+        var offer = of(
             model.treatments, history: model.glucose.history, lock: model.logLock, inOneTap: model.logsInOneTap,
             locked: Set(model.locks.keys),
             facts: facts(
                 reading: model.readings.last.map { ($0.t, $0.sgv) }, alerts: model.alerts,
                 hasPump: model.pump.source != nil, now: model.now),
             now: Int64(model.now.timeIntervalSince1970))
+        // as on the iPhone's first page: with lows quiet for less, the alert is back for more by then
+        offer.oneTapMin = min(15, model.alerts.rules.muteAfterCarbs.min)
+        return offer
     }
 }

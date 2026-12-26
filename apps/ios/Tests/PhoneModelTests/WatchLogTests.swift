@@ -449,3 +449,179 @@ private final class Air: WatchCarrying {
         #expect(offer.whose == WatchOffer.whose("me") && offer.whose?.contains("me") == false)
     }
 }
+
+/// What the watch's pages decide.
+@MainActor @Suite struct WatchFormTests {
+    @Test func beginsAtTheLastOneOrAtNothing() {
+        #expect(WatchForm(.rapid, last: 3.5).amount == 3.5)
+        // a pen's exact dose, as the form keeps it
+        #expect(WatchForm(.rapid, last: 1.725, usual: [1.725, 1.7, 4]).usual == [1.7, 4])
+        let none = WatchForm(.rapid, last: nil)
+        #expect(none.amount == 0 && !none.canLog)
+    }
+
+    @Test func theCrownStopsAtWhatCanBeLogged() {
+        func turned(_ kind: Treatment.Kind, _ from: Double, _ steps: Int, _ isQuick: Bool = false) -> Double {
+            var form = WatchForm(kind, last: from)
+            form.turn(steps, isQuick: isQuick)
+            #expect(form.amount == 0 || form.canLog)
+            return form.amount
+        }
+        #expect(turned(.rapid, 3.5, 1) == 4 && turned(.rapid, 3.5, -1) == 3 && turned(.rapid, 3.5, 3, true) == 5)
+        #expect(turned(.rapid, 1.7, 1) == 2 && turned(.rapid, 1.7, -1) == 1.5)
+        #expect(turned(.carbs, 40, 1) == 41 && turned(.carbs, 40, 1, true) == 45 && turned(.carbs, 42, -1, true) == 40)
+        #expect(turned(.rapid, 1, -9) == 0 && turned(.rapid, 99.5, 9) == 100 && turned(.carbs, 498, 9, true) == 500)
+    }
+
+    @Test func theLastOneIsTheNewestThatIsStillThere() {
+        let now: TimeInterval = 1_800_000_000
+        func kind(_ hours: Double) -> WatchLogging.Kind {
+            .init(k: .rapid, last: .init(k: .rapid, a: 4, t: Int64(now - hours * 3600)))
+        }
+        let waits = GraphMark(t: now - 60, k: "rapid", a: 2, id: "waits")
+        #expect(WatchForm.last(kind(3), marks: [waits], now: now)?.a == 2)
+        #expect(WatchForm.last(kind(30), marks: [], now: now)?.a == 4)
+        // deleted since
+        #expect(WatchForm.last(kind(3), marks: [], now: now) == nil)
+    }
+
+    @Test func theSameKindWithinAQuarterOfAnHourIsAskedAbout() {
+        let now: TimeInterval = 1_800_000_000
+        let marks = [
+            GraphMark(t: now - 899, k: "rapid", a: 3, id: "1"), GraphMark(t: now - 60, k: "carbs", a: 3, id: "2"),
+        ]
+        #expect(WatchForm.near(.rapid, at: now, marks: marks)?.id == "1")
+        #expect(WatchForm.near(.rapid, at: now + 2, marks: marks) == nil)
+        // by when it was, not by when it is pressed
+        #expect(WatchForm.near(.rapid, at: now - 1700, marks: marks)?.id == "1")
+        #expect(WatchForm.near(.long, at: now, marks: marks) == nil)
+    }
+
+    @Test func theTimeGoesBackAndNeverAhead() {
+        let now: Int64 = 1_800_000_000
+        var when = WatchWhen()
+        #expect(when.isNow && when.time(now) == now)
+        when.turn(-1, isQuick: false, now: now)
+        #expect(when.time(now) == now - 300 && !when.isNow)
+        // what stands there is what is saved, also a while later
+        #expect(when.time(now + 90) == now - 300)
+        when.turn(-1, isQuick: true, now: now)
+        #expect(when.time(now) == now - 900)
+        when.turn(5, isQuick: true, now: now)
+        #expect(when.isNow)
+        when.turn(-500, isQuick: true, now: now)
+        #expect(when.time(now) == now - Int64(WatchWhen.most) * 60)
+        var entry = WatchWhen(entry: now - 420)
+        #expect(entry.time(now) == now - 420 && entry.at == nil)
+        entry.turn(1, isQuick: false, now: now)
+        #expect(entry.time(now) == now - 300)
+        entry.turn(9, isQuick: false, now: now)
+        #expect(entry.time(now) == now)
+    }
+
+    @Test func undoStandsWhereTheOneTapWasUntilItWorks() {
+        let now: TimeInterval = 1_800_000_000
+        var log = WatchLogging(whose: "me", inOneTap: true)
+        let tap = WatchOneTap(id: "a", a: 15, at: now - 60)
+        let there = [GraphMark(t: now - 60, k: "carbs", a: 15, id: "a")]
+        func offer(_ marks: [GraphMark], at: TimeInterval, isLow: Bool = true) -> WatchOneTap.Offer {
+            WatchOneTap.offer(tap, log: log, isLow: isLow, marks: marks, now: at)
+        }
+        #expect(offer(there, at: now) == .undo(tap) && offer(there, at: now, isLow: false) == .undo(tap))
+        #expect(offer([], at: now) == .amounts)
+        #expect(offer(there, at: now + 840) == .amounts && offer(there, at: now + 840, isLow: false) == .none)
+        log.oneTapMin = 5
+        #expect(offer(there, at: now + 300) == .amounts)
+        log.inOneTap = false
+        #expect(offer(there, at: now) == .none)
+        log = WatchLogging(whose: "me", no: .noSource, inOneTap: true)
+        #expect(offer(there, at: now) == .none)
+    }
+
+    @Test func afterThePressItSaysOnlyWhatIsSure() async {
+        let w = WristWorld()
+        await w.start()
+        func after(_ id: String, _ since: TimeInterval = 9) -> WatchAfter {
+            .of(id, box: w.post.box, said: w.post.said[id], isAsking: w.post.isAsking, since: since)
+        }
+        w.air.isNear = false
+        let away = await w.press(.rapid, 4)
+        #expect(after(away, 0) == .sending && after(away, 2) == .kept)
+        w.air.isNear = true
+        var meanwhile: WatchAfter?
+        w.air.during = { meanwhile = after(away, 2) }
+        await w.post.send()
+        #expect(meanwhile == .sending)
+        guard case .saved(isSent: false, let quiet) = after(away) else {
+            Issue.record("not saved")
+            return
+        }
+        #expect(quiet?.highs != nil)
+        let wrong = await w.press(.rapid, 100.5)
+        #expect(after(wrong) == .refused(.notPossible) && !after(wrong).isOver)
+        w.air.losesAnswer = true
+        let lost = await w.press(.carbs, 20)
+        #expect(await w.model.delete(w.model.treatments.first { $0.id == lost }!) == nil)
+        w.air.losesAnswer = false
+        await w.post.send()
+        #expect(after(lost) == .gone)
+    }
+
+    /// A dose that waits here is corrected and deleted without the iPhone ever seeing the first one, and *Undo* brings it back.
+    @Test(arguments: [false, true]) func aDoseThatWaitsIsChangedHere(isTried: Bool) async {
+        let w = WristWorld()
+        await w.start()
+        w.air.isNear = false
+        let id = isTried ? await w.press(.rapid, 4) : w.post.log(.rapid, 4, whose: w.whose)!
+        let old = w.air.lies
+        func shown() -> [GraphMark] { w.post.box.shown(on: [], whose: w.whose) }
+        let was = WatchAct.Entry(k: .rapid, a: 4, t: Int64(shown()[0].t))
+        var to = was
+        to.a = 5
+        let edit = w.post.edit(id, was: was, to: to, whose: w.whose)!
+        #expect(shown().map(\.a) == [5])
+        #expect(w.post.takeBack(edit.back, whose: w.whose))
+        #expect(shown().map(\.a) == [4])
+        let gone = w.post.delete(shown()[0].id, was: was, whose: w.whose)!
+        #expect(shown().isEmpty)
+        #expect(w.post.takeBack(gone.back, whose: w.whose))
+        #expect(shown().map(\.a) == [4])
+        w.air.isNear = true
+        await w.post.send()
+        await w.deliver(old)
+        #expect(w.log == ["4u rapid insulin"])
+        #expect(w.post.box.items.isEmpty)
+    }
+
+    /// It was saved between the correction and its *Undo*.
+    @Test func undoOfACorrectionThatWentOutMeanwhile() async {
+        let w = WristWorld()
+        await w.start()
+        let id = w.post.log(.rapid, 4, whose: w.whose)!
+        let was = WatchAct.Entry(k: .rapid, a: 4, t: Int64(w.world.clock.now.timeIntervalSince1970))
+        var to = was
+        to.a = 5
+        let edit = w.post.edit(id, was: was, to: to, whose: w.whose)!
+        await w.post.send()
+        #expect(w.log == ["5u rapid insulin"])
+        #expect(w.post.takeBack(edit.back, whose: w.whose))
+        await w.post.send()
+        #expect(w.log == ["4u rapid insulin"])
+    }
+
+    /// *Undo* while the iPhone's answer is on its way.
+    @Test func undoneWhileItIsAnswered() async {
+        let w = WristWorld()
+        await w.start()
+        let id = w.post.log(.rapid, 4, whose: w.whose)!
+        w.air.during = {
+            w.air.during = {}
+            #expect(w.post.undo(id, whose: w.whose))
+        }
+        await w.post.send()
+        await w.post.send()
+        #expect(w.log.isEmpty)
+        #expect(w.post.box.items.isEmpty)
+        #expect(w.post.box.shown(on: [], whose: w.whose).isEmpty)
+    }
+}
