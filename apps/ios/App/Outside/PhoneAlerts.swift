@@ -235,28 +235,13 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
-        if a.isSensorEnded { return tell { $0.sensorEndedSeen() } }
+        if a.isSensorEnded { return tell { [self] in center?.sensorEndedAnswered(a.action, by: $0) } }
         if let pump = a.pump {
             if a.isSeen { tell { $0.pumpSeen(pump) } }
             return
         }
         guard let side = a.side.flatMap(AlertSide.init(rawValue:)) else { return }
-        // whoever answers an alert has heard it (last: the rules first take what iOS rang meanwhile as rung)
-        defer {
-            tell { [self] in center?.showAgain(besides: side, by: $0) }
-            center?.alarmAnswered(of: side)
-        }
-        if a.isSeen {
-            if let firing = a.firing { tell { $0.dismissed(side, firing: firing) } }
-            return
-        }
-        if a.action == AlertNotificationIDs.treatmentAction { return tell { $0.perform(.treatment(side)) } }
-        tell { alerts in
-            if let action = Notifier.action(
-                actionID: a.action, side: side.rawValue, typed: a.typed, settings: alerts.settings)
-            {
-                alerts.perform(action)
-            }
-        }
+        let answer = AlertAnswer(action: a.action, side: side, firing: a.firing, typed: a.typed)
+        tell { [self] in center?.answered(answer, by: $0) }
     }
 }
