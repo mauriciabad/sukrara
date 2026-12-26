@@ -711,22 +711,12 @@
         }
       }
     },
-    "Its colours, names and scale: not in the iPhone app yet." : {
+    "Its line, colours and scale: not in the iPhone app yet." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sus colores, nombres y escala: aún no están en la app de iPhone."
-          }
-        }
-      }
-    },
-    "Its lines and marks, and the pump's numbers beside it: not in the iPhone app yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sus líneas y marcas, y los números de la bomba al lado: aún no están en la app de iPhone."
+            "value" : "Su línea, colores y escala: aún no están en la app de iPhone."
           }
         }
       }
@@ -1327,6 +1317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los últimos 90 días, de su archivo"
+          }
+        }
+      }
+    },
+    "The pump's, the set's and the insulin's numbers beside it: not in the iPhone app yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los números de la bomba, del set y de la insulina al lado: aún no están en la app de iPhone."
           }
         }
       }

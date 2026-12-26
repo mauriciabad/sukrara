@@ -102,8 +102,8 @@ extension FiledSettings.Area {
             .history(
                 "Where glucose comes from, accounts, who follows, where alerts ring, the calendar and the widgets are chosen on each phone."
             )
-        case .graph: .history("Its lines and marks, and the pump's numbers beside it: not in the iPhone app yet.")
-        case .pump: .history("Its colours, names and scale: not in the iPhone app yet.")
+        case .graph: .history("The pump's, the set's and the insulin's numbers beside it: not in the iPhone app yet.")
+        case .pump: .history("Its line, colours and scale: not in the iPhone app yet.")
         case .pens: .history("An iPhone reads a pen when you ask it to.")
         case .statusBar: .history("iPhone lets no app write in its status bar.")
         case .lockScreen: .history("An iPhone has widgets and the Live Activity there.")

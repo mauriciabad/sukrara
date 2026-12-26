@@ -44,6 +44,27 @@ struct FiledSettings: Equatable {
     var same: [Line] { lines.filter { !$0.isChanged } }
 }
 
+/// A treatment's kinds and what each shows on the graph, by the schema's ids (`MarkShow`): their page's words, and the settings file's.
+enum GraphWords {
+    static func name(kind: String) -> LocalizedStringResource {
+        switch kind {
+        case "rapid": .settings("Rapid Insulin")
+        case "long": .settings("Long-Acting Insulin")
+        case "carbs": .settings("Carbs")
+        default: .settings("Notes")
+        }
+    }
+
+    static func name(part: String) -> LocalizedStringResource {
+        switch part {
+        case "point": .settings("Mark")
+        case "line": .settings("Mute Line")
+        case "amount": .settings("Amount")
+        default: .settings("How Long Ago")
+        }
+    }
+}
+
 extension FiledSettings {
     init(_ found: SettingsFile.Found, over now: OwnSettings) {
         let unit = found.settings.look.unit
@@ -141,6 +162,25 @@ extension FiledSettings {
                 settings.look.config.slots.map { $0.map(MetricWords.summary).joined(separator: ", ") }
                     ?? String(localized: .history("Standard"))
             }
+        case "graph.marks":
+            return MarkShow.kindIds.map { kind in
+                Entry(
+                    id: "\(id).\(kind)",
+                    name:
+                        "\(String(localized: .settings("Treatments"))) · \(String(localized: GraphWords.name(kind: kind)))"
+                ) { settings, _ in
+                    let parts = MarkShow.partsOf(kind).filter { settings.look.config.marks.shows(kind, $0) }
+                    return parts.isEmpty
+                        ? off : parts.map { String(localized: GraphWords.name(part: $0)) }.joined(separator: ", ")
+                }
+            }
+        case "graph.lines":
+            return one(String(localized: .settings("Lines Across the Graph"))) { settings, unit in
+                let lines = settings.look.config.lines
+                guard !lines.isEmpty else { return String(localized: .history("None")) }
+                // card-ok: a setting's numbers
+                return lines.map { unit.cardText($0) }.joined(separator: ", ") + " " + unit.symbol
+            }
         case "graph.metricsFit":
             return one(L10n.t("When they don't fit")) { settings, _ in
                 settings.look.config.metricsSmaller ? L10n.t("Make them smaller") : L10n.t("Show fewer")
@@ -214,7 +254,7 @@ extension FiledSettings {
             return one(String(localized: .pump("My Infusion Sets"))) { settings, _ in
                 settings.pump.sets.isEmpty
                     ? String(localized: .history("None"))
-                    : settings.pump.sets.map { $0.name ?? $0.id }.joined(separator: ", ")
+                    : settings.pump.sets.map { $0.name ?? PumpSets.set($0.id)?.name ?? $0.id }.joined(separator: ", ")
             }
         case "pump.setReminders": return setReminders
         case "pump.clockPrompt":

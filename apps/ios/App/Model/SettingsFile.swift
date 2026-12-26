@@ -138,7 +138,9 @@ nonisolated enum SettingsFile {
         put(placeSensor, settings.look.place.sensor.map { $0 ? "on" : "off" } ?? "same")
         if let every = settings.libreViewEvery { put(libreView, every) }
         for one in pens { put(one.id, settings.pens[keyPath: one.at]) }
-        put(sets, try JSONSerialization.jsonObject(with: Data(SetConfig(settings.pump.sets).json.utf8)))
+        // "" = none, as Android keeps it
+        let theirs = SetConfig(settings.pump.sets).json
+        put(sets, theirs.isEmpty ? "" : try JSONSerialization.jsonObject(with: Data(theirs.utf8)))
         put(setReminders, try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.pump.reminders)))
         put(clockPrompt, settings.pump.clockPrompt)
         put(clockApart, settings.pump.clockApartMin)
@@ -233,6 +235,10 @@ nonisolated enum SettingsFile {
         }
         take(sets) { said in
             // a set that can't be is left out, as in what is kept (`KeptPumpCare.checked`)
+            if said as? String == "" {
+                found.settings.pump.sets = []
+                return true
+            }
             guard said is [Any], let theirs = try? JSONSerialization.data(withJSONObject: said) else { return false }
             found.settings.pump.sets = SetConfig(json: String(decoding: theirs, as: UTF8.self)).sets
             return true
