@@ -76,7 +76,7 @@ They were typed, and written by a language model: real voices will be worse. As 
 **So, whichever way the words arrive:**
 
 1. **Rules on the device**: free, offline, the same on every platform. They log only a sentence they explain whole. *"9 unidades"* is rapid, unless 9 is this person's usual long dose.
-2. **A language model, if the person turned it on**, for what the rules can't read and for a real conversation: *"ay perdón, eran 9"*, *"¿y ayer?"*.
+2. **A language model, if the person turned it on**, for what the rules can't read (*"5 y luego 3 más"*) and for a real conversation (*"¿y ayer?"*). The rules do take *"ay perdón, eran 9"*.
 3. **The form, filled in with what was understood**, when neither is sure. Never a guess.
 
 **Which model.** An open-source app that runs on the person's own device may use their own ChatGPT plan, with our actions, no key and no server
