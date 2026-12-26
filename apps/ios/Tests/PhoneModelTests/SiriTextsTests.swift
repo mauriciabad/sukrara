@@ -95,7 +95,7 @@ import Testing
         let source = try String(
             contentsOf: Self.root.appending(path: "apps/ios/App/Siri/SiriPhrases.swift"), encoding: .utf8)
         let said = Set(
-            source.matches(of: /"([^"]*)\\\(\.applicationName\)"/).map { String($0.1) + "${applicationName}" })
+            source.matches(of: #/"([^"]*)\\\(\.applicationName\)"/#).map { String($0.1) + "${applicationName}" })
         #expect(!said.isEmpty)
         #expect(said.subtracting(english).isEmpty)
     }
@@ -109,7 +109,7 @@ import Testing
         await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
         await world.tell(.history("me"))
         #expect(!model.spokenGlucose.isEmpty)
-        #expect(!model.spokenGlucose.contains(/\d/))
+        #expect(!model.spokenGlucose.contains(where: \.isNumber))
         await world.reading(112)
         #expect(model.spokenGlucose.hasPrefix("112 milligrams per decilitre"))
         world.clock.advance(by: 130)
