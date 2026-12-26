@@ -2979,3 +2979,31 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
 - [ ] *Disconnect* in Sukrara: the page says "Disconnected in Sukrara". *Disconnect* in the page: Sukrara says it isn't connected.
 - [ ] From another app on the phone, `http://127.0.0.1:17583/sukrara/plugin` answers 401 while connected, and nothing at all while not.
 - [ ] TalkBack through the plugin's page: the state is read when it changes, once, not every three seconds.
+
+## Q43 Sukrara on a Pebble's wrist (the watch app)
+
+One sitting of 20 minutes, in this order, with a Time 2 (it has colour, touch and a speaker). Needs Sukrara on the phone with *Send to your Pebble* and *Alerts on the watch* on, a source with a reading each minute, and the sensor's own app or a
+meter at hand: this moves a real limit and mutes real alerts. **To make an alert ring**: write down the *High* limit (Settings › Alerts), put it just under the glucose of now, lock the phone. To ring it again: the old limit, then the low one.
+
+**Alerts (11 min)**
+- [ ] The app open on the watch, it rings: one vibration, not two, and the alert with its reason, value and graph. No notification beside it.
+- [ ] Press a button the moment it comes: nothing happens. A second later, Up: the amount of rapid insulin; Back: the alert again.
+- [ ] Down, then Back: nothing is muted. Down, then Select: *Sending*, then *Highs muted* until the hour the phone says too. Select: unmuted, on both.
+- [ ] Ring it again. The middle button, *Repeat less*: the phone says so; Select within 10 s takes it back. Then answer the alert on the phone: it leaves the watch by itself.
+- [ ] *Keep vibrating* and *Sound* on, an amount half chosen from the list, ring it again: the alert covers it, and vibrates every 5 s with a tone until any button. Back returns to the amount.
+- [ ] The watch's Quiet Time on, ring it again: the alert shows, dark, without vibrating or sounding.
+- [ ] The app closed, ring it again: the alert comes as a notification. With *Open Sukrara for an alert* on, once more: the app opens at the alert, and Back leaves it.
+
+**Logging (5 min)**: 1 g of carbs, taken back each time. Out of reach = the watch's own Airplane Mode; the phone's Bluetooth off would stop a Libre 3 too.
+- [ ] A short press on the middle button goes to the time and back. Held halfway and let go: nothing logged. Held: the screen fills, *Sending*, *Logged*; the phone has it with the right time. Select: undone, gone on the phone.
+- [ ] Out of reach, hold again: *Not logged yet* at once. After Back it stands at the bottom of *Now*, first in the list, and, with the app closed, in the watch's list of apps.
+- [ ] A second one, opened from the list and taken back: gone. *Mute all alerts* for 15 min: *Not muted yet*, *All alerts still ring*; take it back.
+- [ ] In reach again, the app opened: the first is logged by itself, once, at its own time. Undo it on the phone.
+
+**Reading it (3 min)**
+- [ ] The four screens against the phone: the value, the arrow, time in range, the average. In daylight and in the dark, at arm's length.
+- [ ] A finger at the right edge does what the button beside it does, and nowhere else.
+- [ ] Out of reach for 5 minutes: the value says its age, then it is struck through; *Phone out of reach* below.
+
+**Before you stop (1 min)**
+- [ ] The *High* limit back, no alert muted (the phone and the watch's list), the three options and Quiet Time as before, nothing of these tests in the log.

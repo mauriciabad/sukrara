@@ -6133,6 +6133,39 @@ Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (
 read notifications* → *Allow* opens Android's page. *Plugin connected* → when it last read, or that another app has its port; *Disconnect* here (asks once) or in the plugin, and *Connect* there gives it again. *Asked* → *Allow*, *Not now*, or it goes after five minutes; before setup is
 done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed.
 
+## Sukrara on a Pebble: the watch app
+
+`apps/pebble/app` ([its README](../apps/pebble/README.md); how it looks and why: [SPEC](../contracts/watchface/pebble/SPEC.md)). For every Pebble with 64 KB or more; the first Pebble and
+Pebble Steel have [one page](#sukrara-on-the-first-pebble). The buttons and what they lead to are `app/src/c/state.c`, walked by `test/screens.c`; no real watch has run it yet (QA Q43).
+
+- **Four screens**, Up and Down between them, Back leaves the app from each. *Now*: the clock, the value with its arrow and the line that explains it, 3 h of graph, and at the bottom the first that applies: what waits for the
+  phone, *Phone out of reach*, the pump, the last treatment with the time in range. *Graph*: 3, 6, 12 or 24 h (Select), with amounts up to 6 h. *Time in range* and *Averages*: 24 h, 7, 14 or 30 days (Select), each with its
+  goal met or not. The hours start at the phone's, the period at its report's, and neither is saved.
+- **The list** (Select on *Now*): the phone's question, what wasn't logged and what waits, first; the three kinds in the phone's order, each with its last entry; *Lows muted* or *Highs muted*, *Repeat as usual*, and *Mute all alerts* or *All
+  alerts muted*.
+- **Logging**: the amount starts at the smallest usual one, else the last logged. Up and Down change it, held they go to the next usual one. A press of Select goes to the time and back, up to 23 h 55 min ago; **held for 0.8 s it logs**. Letting go earlier, or
+  something that comes over the app, logs nothing. It says what the entry mutes, and the same kind within 15 min, also one that waits.
+- **Only the phone's answer says *Logged*, *Undone* or *Muted*.** Until then *Sending to your phone*; after 10 s, or at once out of reach, *Not logged yet*.
+- **What waits** (`shared/pb_send`) is in the watch's storage before it is sent, 16 at most: one more is refused, said at once, and none that waits is dropped for it. It goes only while the app is open near the phone. The phone refuses an entry after a day; what
+  silences leaves after 10 minutes.
+- **An alert** (`shared/pb_ring`) comes over whatever is open, with its own vibration, the reason, the value and 2 h of graph. No button counts in its first second, then any of them ends the vibration. Up: carbs for a low, rapid insulin for a high. Down: *Mute*, for that
+  side, which Select confirms. Select: *Repeat less* or *Repeat as usual*, the other insulin, *Mute all alerts*. In the watch's Quiet Time it shows without vibrating. The louder options are the phone's ([above](#sukrara-on-a-pebble-the-phones-side)): *Keep vibrating* is every 5 s, every 15 s after two minutes.
+- **Its line in the watch's list of apps**, written as the app closes: what waits, else the glucose with its trend and time until it turns old, else none.
+- Touch (Time 2, Round 2): a finger at the right edge is the button beside it. In Quiet Time every screen is dark.
+
+**States and exits**: *choosing an amount or a time* → hold (logs) or Back (nothing logged). *Sending* → the answer; Back leaves it going. *Logged* → Select undoes it for 10 s; after that, or after Back, only the phone does. *Not logged yet* → by itself once the app is open near
+the phone; it stands at the bottom of *Now*, first in the list and in the watch's app list; its row opens it (and tries at once), Select takes it back. *Not undone yet*, *Not unmuted yet* → by itself, as above, and not taken back; a new mute of that side takes an *Unmute*'s place. *Not muted yet* →
+the same, Select takes it back, and it gives up after 10 minutes. *Your phone asks* (the pen may have logged it) → *Same dose, skip it* or *Another dose, log it*; Back leaves it waiting, and the app asks again when it opens. *Not logged* (refused, or too old) → comes up once when the
+app opens or the answer comes, stays in the list until it has been looked at; any button is "seen". *This phone can't add treatments* → the kinds stay in the list, greyed under those words; muting works. *Muted* (from here or the phone) → its row in the list: Select unmutes, Up and
+Down choose another length, Back keeps it; it ends by itself or on the phone. *All alerts* can also stay muted until unmuted. *Repeat less* → undo for 10 s, *Repeat as usual* in the list, or back in range. *An alert* → log, mute or *Repeat less*; Back leaves it without
+an answer (the bell stays on *Now*; opening the app again shows it); it goes when it is over or answered on the phone. Opened by the phone for it, the app closes then, 10 s after an answer, or with Back. *Waiting for your phone* → by itself at the first message; Select shows
+the QR code of sukrara.mauri.app/pebble. *No sensor yet* → by itself; Select asks the phone again, and there is no list. *Update this app* / *Update Sukrara on your phone* → the glucose alone, ageing, until both read the same version; the list opens, and what is logged waits for the update. *Phone
+out of reach*, *No readings*, *Warming up*, *Sensor ended* → by themselves; logging and muting go on. Back leaves every other screen.
+
+### Sukrara on the first Pebble
+
+One page (24 KB): the glucose, its trend and the graph. Up and Down: 1, 2 or 3 hours. Select asks the phone again. An alert vibrates and its bell stands beside the range. No logging, no mute.
+
 ## Sukrara on Garmin watches: the app and the data field (the watch)
 
 The watch side of the two apps above (`apps/garmin/app`, `apps/garmin/field`; design `contracts/watchface/app/SPEC.md`,
