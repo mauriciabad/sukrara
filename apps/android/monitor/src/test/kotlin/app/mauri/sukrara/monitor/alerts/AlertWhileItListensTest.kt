@@ -12,6 +12,7 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.RingAhead
@@ -70,7 +71,8 @@ class AlertWhileItListensTest {
 
     private inner class Card : GlucoseAlertSink {
         override fun alert(alert: GlucoseAlert?, how: GlucoseAlertSink.Post) {
-            did += "${if (how == GlucoseAlertSink.Post.RING) "ring" else "show"} ${NotificationIds.GLUCOSE} on ${alert?.channel}: ${alert?.title}"
+            did +=
+                "${if (how == GlucoseAlertSink.Post.RING) "ring" else "show"} ${NotificationIds.GLUCOSE} on ${alert?.channel}: ${alert?.title}"
         }
 
         override fun showing() = true
