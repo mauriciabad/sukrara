@@ -6,12 +6,14 @@ package app.mauri.sukrara
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
+import app.mauri.sukrara.integrations.garmin.WatchKey
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.libreview.LibreViewUploader
 import app.mauri.sukrara.integrations.localserver.NightscoutApiServer
 import app.mauri.sukrara.integrations.medtrum.EasyViewPump
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.sensor.pairing.PairingStore
 import app.mauri.sukrara.share.follower.FollowerStore
@@ -44,6 +46,8 @@ class SecretNamesTest {
                 SecretName.JUGGLUCO, // JugglucoSecret writes it by this name
                 SecretName.CARELINK_SOURCE, // the MiniMed source's CareLink account (docs/51 M3 writes it)
                 EasyViewPump.NAME,
+                WatchKey.NAME,
+                PebblePlugin.SECRET,
             )
         assertEquals(SecretName.ALL, used)
     }

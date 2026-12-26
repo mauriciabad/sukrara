@@ -18,13 +18,21 @@ import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.integrations.garmin.WatchKey
+import app.mauri.sukrara.integrations.pebble.PebblePhoneApp
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
 import app.mauri.sukrara.settings.SettingInfo
 import app.mauri.sukrara.settings.SettingsSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -68,6 +76,22 @@ class StoredFilesTest {
             stores.filterKeys { it !in early }.values.forEach { it() }
             assertEquals("readable from the first unlock on", AFTER_THE_UNLOCK.stores(), credential)
             assertEquals("no store in both areas", BEFORE_THE_UNLOCK.stores(), device)
+        }
+
+    /** The real store refuses a name it doesn't know, which the tests' own takes: then no watch can log, and the plugin never connects. */
+    @Test
+    fun `the watches' key and the Pebble plugin's are kept`() =
+        runBlocking {
+            unlocked = true
+            val key = WatchKey(data.secureStore).get()
+            assertNotNull("the key a watch signs with", key)
+            assertArrayEquals("the same after a restart", key, WatchKey(data.secureStore).get())
+            val plugin = PebblePlugin(data.settings, { emptyFlow() }, data.secureStore, clock, Dispatchers.IO, port = 0)
+            val its = "0123456789abcdef".repeat(2)
+            assertTrue(plugin.ask("https://sukrara.mauri.app/pebble/connect/#$its", PebblePhoneApp.Pebble.pkg))
+            plugin.answer(its, allow = true)
+            assertTrue("allowed", plugin.state.value.connected)
+            assertEquals(its, data.secureStore.read(PebblePlugin.SECRET)?.decodeToString())
         }
 
     @Test
@@ -246,6 +270,7 @@ class StoredFilesTest {
                 "files/secure/careLinkSource.bin",
                 "files/secure/dexcomShareSource.bin",
                 "files/secure/easyViewPump.bin",
+                "files/secure/garmin-watch-key.bin",
                 "files/secure/identity.follower.bin",
                 "files/secure/identity.owner.bin",
                 "files/secure/juggluco.bin",
@@ -257,6 +282,7 @@ class StoredFilesTest {
                 "files/secure/nightscout-api.bin",
                 "files/secure/nightscout-api-lan.bin",
                 "files/secure/nightscoutSource.bin",
+                "files/secure/pebble.plugin.bin",
                 "files/secure/tidepool.bin",
                 "files/secure/tidepool-email.bin",
                 "files/state/broadcasts.json",
@@ -281,6 +307,7 @@ class StoredFilesTest {
                 "files/state/nightscout-source.json",
                 "files/state/nightscout-upload.json",
                 "files/state/omnipod5.json",
+                "files/state/pebble.json",
                 "files/state/pen-hints.json",
                 "files/state/receiver-ids.json",
                 "files/state/sensor-calendar.json",
