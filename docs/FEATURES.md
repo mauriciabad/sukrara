@@ -3274,7 +3274,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   a chart mark or the last treatment; the treatment lists show it with the set's icon: "Set changed · Extended, 7
   days"; a set the device can't name, such as another phone's custom one: "Set changed · 4 days"). The site badge counts from the newest of the pump's own change and her entries (an entry within 6 h of the
   pump's is the same change: the pump's time, her set), so *Log change* on the phone resets the badge on every card
-  of the phone and of the Mac it syncs to; a reservoir alone never moves the set's clock.
+  of the phone and of the Mac it syncs to; a reservoir alone never moves the set's clock. Every card is given the last 31 days of the
+  log for it, the widgets, the notification and the lock screen as the app (#443: with a day of it they went back to the set before).
   **One due day everywhere**: the page, the card, the reminder and a follower's card count from the same entry and its days.
   What the person changes about the set she is wearing is written into that entry: *Days it lasts* moves its due day, and the set's page says
   which day that is; a set taken off the list while worn keeps its days; a change logged before any set was added takes the first one. A
