@@ -971,7 +971,7 @@ final class AlertController {
         rules.isCutOff = asksSource
         ahead = RingsAhead.steps(rules, sensorEnded, ended: judge, now: clock.now, monotonic: clock.monotonic)
         let rings = ahead.flatMap { step -> [RingAhead] in
-            let s = ringSettings(at: step.at).at(step.at, in: zone())
+            let s = ringSettings.at(step.at, in: zone())
             let alerts = step.effects.compactMap { effect -> RingAhead? in
                 // one her Alert sources quiet makes no sound: it waits for Sukrara
                 guard case .fire(var f) = effect, s.ring(f.kind) != .silent else { return nil }

@@ -150,7 +150,10 @@ final class LiveLogic: Logic {
         alerts.asksSource = state.source.mustBeAsked
         clock.hears(!state.source.mustBeAsked)
         // until the pump's part says that the answer to *Alert sources* holds, every alert rings as set
-        alerts.ringsHold = { [weak self] in self?.parts.pump.care.holds($0, at: $1) ?? false }
+        alerts.ringsHold = { [weak self] in
+            _ = ($0, $1, self)
+            return true
+        }
         if let shares {
             share = LiveShare(
                 engine: shares.engine, log: HubLog(self), secrets: shares.secrets, cloud: cloud,
