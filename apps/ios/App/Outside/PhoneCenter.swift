@@ -495,7 +495,7 @@ final class PhoneCenter: NotificationPosting {
     }
 
     /// The person answered the alert in `place`: its alarm ends.
-    private func alarmAnswered(_ place: String) {
+    func alarmAnswered(_ place: String) {
         guard book.alarm?.place == place else { return }
         endAlarm()
         // the next ring may be an alarm again, now that none rings
@@ -505,11 +505,12 @@ final class PhoneCenter: NotificationPosting {
 
     /// The person answered the alert of `side`: its alarm ends. One of the other side has the same place in iOS (a low where a high was)
     /// and may have come while they read or typed: nobody has heard that one, and it rings on.
-    func alarmAnswered(of side: AlertSide) {
+    /// `onlyIfHeard`: nor does one that hasn't sounded yet.
+    func alarmAnswered(of side: AlertSide, onlyIfHeard: Bool = false) {
         let place = AlertNotificationIDs.notificationID(side.mainKind.group)
-        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side else {
-            return
-        }
+        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side,
+            !onlyIfHeard || alarm.at <= clock.now
+        else { return }
         alarmAnswered(place)
     }
 

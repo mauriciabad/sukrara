@@ -7116,6 +7116,9 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   has the alert's name, *Stop* and *Open*, and it rings with the alert's own sound; the value, *Mute* and the field for a treatment are on the
   silent notification beside it. One alarm
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
+- **An answer ends only what was heard** (`AlertAnswers`): any button on an alert's notification, and opening it or *Sensor ended*, ends the
+  alarm that rings for it. *Unmute* and *Repeat as Usual* can bring a ring at once: that one rings. So does a very low that comes while a
+  low is being answered or typed at.
 - **An alert goes first, and what rings after it goes with it**: iOS has it in the moment the rules decide it, with its value and its
   buttons, and in the same moment its repeats and No Readings. What no longer rings (the low is over, muted, or a very low now) is
   taken back last in that moment, for iOS keeps an app waiting with it: the alarm of a repeat goes with its low also when iOS never
