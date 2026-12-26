@@ -30,6 +30,7 @@
   ["(\\d+):30(?= (?:(?:{unit}|{rapid}|{long}|{insulin})|of (?:{rapid}|{long}|{insulin}))(?!\\S))", "#$1.5"]
  ],
  "words": {
+  "remove": "remove delete cancel erase",
   "unit": "unit units u iu",
   "rapid": "rapid fast quick bolus boluses mealtime",
   "long": "long basal background",
@@ -62,6 +63,7 @@
   "half": "half"
  },
  "phrases": [
+  ["remove all", "(?:{remove}|clear) (?:everything|all|all of it)"],
   ["ago", "(?:about |around |like )?(?:@ )?half (?:@ )?hour ago", 30],
   ["ago", "(?:about |around |like )?(?<minutes>{n}) (?:minutes?|mins?) ago"],
   ["ago", "(?:about |around |like )?(?<hours>{n}) (?:hours?|h|hrs?) and (?:@ )?half ago", 30],

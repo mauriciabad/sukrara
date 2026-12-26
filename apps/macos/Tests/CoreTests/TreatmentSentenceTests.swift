@@ -29,7 +29,7 @@ import Testing
 
     static func read(_ doc: Json, _ c: Json) -> Said {
         let usual = c["usual"] as? [String: [Double]] ?? [:]
-        let before = (c["before"] ?? (c["corrects"] == nil ? nil : doc["before"])) as? [[Any]] ?? []
+        let before = c["before"] as? [[Any]] ?? []
         return TreatmentSentence.read(
             c["t"] as! String, language: c["l"] as! String, now: now(doc, c), zone: zone,
             usual: UsualAmounts(rapid: usual["rapid"] ?? [], long: usual["long"] ?? [], carbs: usual["carbs"] ?? []),
@@ -78,6 +78,7 @@ import Testing
             #expect(said.unclear?.why.rawValue == c["why"] as? String, "\(t): \(said)")
             if let words = c["words"] as? String { #expect(said.unclear?.words == words, "\(t)") }
             #expect(said.corrects == (c["corrects"] as? Bool ?? false), "\(t)")
+            #expect(said.removes.map(\.rawValue).sorted() == c["removes"] as? [String] ?? [], "\(t): \(said)")
             let odd = said.treatments.filter { $0.odd != nil }.map { ($0.kind.rawValue, $0.odd!.rawValue) }
             #expect(Dictionary(uniqueKeysWithValues: odd) == c["odd"] as? [String: String] ?? [:], "\(t)")
         }
