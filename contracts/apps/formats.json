@@ -92,7 +92,7 @@
       "spec": "docs/ARCHITECTURE.md",
       "apps": ["iphone"],
       "reads": "current",
-      "carries": "the card's whole input for the last day (one reading each 5 minutes), the report's numbers for 1, 7, 14 and 90 days, a running number, the time sent, and which of the two reads the sensor. The watch app comes inside the iPhone's, so both have one version but for the minutes of an update",
+      "carries": "the card's whole input for the last day (one reading each 5 minutes), the report's numbers for 1, 7, 14 and 90 days, a running number, the time sent, which of the two reads the sensor, how the alerts stand (`bell`) and what can be logged (`log`). Back from the watch: what was pressed (`acts`), and the iPhone's answer (`said`), JSON after the same first byte; an alert's notification carries `wrist`, the last three hours, compressed as the message. The watch app comes inside the iPhone's, so both have one version but for the minutes of an update",
       "frozen": {
         "key": "watch",
         "content": ["the first byte is the version; the rest, compressed JSON, belongs to that version"]

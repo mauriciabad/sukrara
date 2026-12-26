@@ -7293,8 +7293,8 @@ isn't there.
 ## Sukrara on the Apple Watch (iPhone)
 
 In development, and not in any build a person has: the iPhone's app carries the watch's only when it is built with `SUKRARA_WATCH = YES`
-(`apps/ios/Config/App.xcconfig`). The iPhone reads, counts, decides and rings; the watch shows. **Nothing rings from the watch app**, and
-no alert waits for it. Wearer and follower alike.
+(`apps/ios/Config/App.xcconfig`). The iPhone reads, counts, decides and rings; the watch shows, and sends back what is pressed.
+**Nothing rings from the watch app**, and no alert waits for it. Wearer and follower alike.
 
 - **It opens on the overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
   (`CardSurface.watchApp`), on black, the graph's words at their largest. A followed person's name stands at the top.
@@ -7303,6 +7303,25 @@ no alert waits for it. Wearer and follower alike.
 - **A tap on the graph opens it on its own**, where the crown goes back in time, a tap of the wrist at each reading: the value read then,
   its time, and what had been logged by then (`CardSurface.watchLook`). The value of now isn't beside it. The left button goes through 3,
   6, 12 and 24 hours; it goes back as far as the last day.
+- **An alert on the wrist** (`AlertLook`; iOS brings the iPhone's notification there while the iPhone is locked): its name, the value and
+  arrow with the reading's time, and the last three hours, very low on red. All of it comes in the notification (`WristAlert`), so nothing
+  is asked or waited for; without it, or without a graph to show (no readings), the notification's own words. A followed person's name
+  stands in front. Under it, at your own low, *15g* and *20g*. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*, in this
+  order, for a double tap takes the first: each opens Sukrara on the watch, which says what became of it. *Forget This Sensor* and
+  *Update* are on the iPhone only.
+- **With Sukrara open on the watch an alert comes all the same** (`WatchNotes`): watchOS silences what comes to an open app that
+  doesn't say otherwise.
+- **The bell** at the first page's foot, struck through while anything is muted, opens the alerts (`BellPage`): what is up, how often it
+  repeats, what is muted and until when, each with its way out; *Mute Alerts* for all of them; the night's rules. For whoever follows
+  somebody it is about that person's alerts, with their name on top: an iPhone alerts about one person at a time.
+- ***Mute*, *Unmute*, *Repeat Less*, *Repeat as Usual*** are the iPhone's own functions and rules (`WatchDesk`, `WristAnswer`): a mute
+  from the wrist is the same mute, with the lengths that the iPhone offers. What was pressed is on the watch's disk until the iPhone has
+  answered, and is done once however often it comes. *Lows muted* is said only once the iPhone says so. The iPhone's alarm falls silent
+  with *Mute* and *Repeat Less*, and when an alert is opened on the wrist, as with its own notification. Dismissing an alert there, with
+  the button or a flick, is no answer: it rings again as ever.
+- **Late**: an answer is good for 10 minutes. A mute that arrives in that time ends when it would have; later it changes nothing, and
+  the watch says *Not muted*. One about another person's alerts, or older than what was answered on the iPhone since, changes nothing
+  either.
 - **On the watch face**: *Glucose and graph* (large, round, corner, one line), *Graph* and *Glucose* (large), *Last Dose* (round; a tap
   opens the treatments). Each has its reading's time from the start, and turns old by itself (`WidgetTimeline`): struck through from
   5 minutes (or the source's own limit), no number from 20.
@@ -7317,8 +7336,11 @@ no alert waits for it. Wearer and follower alike.
 
 **States and exits**: nothing came yet: *Waiting for your iPhone*, fills by itself. The iPhone was restarted: *Unlock your iPhone once*.
 Nobody's glucose: *No glucose yet*, with where to choose it. Another version: which of the two to update. Old, or no reading: as the card
-says it, and *Your iPhone isn't near* under it when it doesn't answer. Low, high, muted: the card's pill; **answering, muting, unmuting
-and logging are on the iPhone** until they come to the watch. Back in time: *Now*, the back button, by itself after a minute without a
+says it, and *Your iPhone isn't near* under it when it doesn't answer. Low, high, muted: the card's pill. *An alert up* → *Repeat
+Less* or *Mute* under it or at the bell. *Muted* (one side or all) → *Unmute* or *Change Time* at the bell; *quiet after carbs or insulin* →
+*Alert Me Anyway*; *repeats less* → *Repeat as Usual*. *Pressed, and the iPhone hasn't answered* → *Not muted yet* with *Cancel*, there and at
+the top of the bell's page; the bell has a dot meanwhile. *Not done* → why, with *Try Again*. *All alerts off* → on again on the iPhone.
+**Logging is on the iPhone** until it comes to the watch. Back in time: *Now*, the back button, by itself after a minute without a
 touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence, *Go Back in Time* as its action, the graph's page
 moved with a swipe up or down.
 
