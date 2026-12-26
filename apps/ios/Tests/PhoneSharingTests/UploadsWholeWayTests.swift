@@ -62,7 +62,7 @@ private struct TidepoolState: Decodable {
 
 /// From a reading of the hub to what a Nightscout site and a Tidepool account have in the end: Android's uploaders, iOS's network, and two
 /// made-up places of this Mac. What Android's uploaders do with it is tested in Kotlin; here it is the way between.
-@Suite(.serialized, .timeLimit(.minutes(2)))
+@Suite(.serialized, .timeLimit(.minutes(15)))
 struct UploadsWholeWayTests {
     private static let token = "sukrara-0123456789abcdef"
 

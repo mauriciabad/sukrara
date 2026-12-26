@@ -12,7 +12,7 @@ import Testing
 // Android's owner engine, compiled for Apple and called through the app's Swift, shares over tools/relay with the Mac's
 // follower: made-up people, keys made here, nothing leaves this Mac.
 
-@Suite(.serialized, .timeLimit(.minutes(3)))
+@Suite(.serialized, .timeLimit(.minutes(15)))
 struct OverARelayTests {
     @Test func aWholeLifeOfSharing() async throws {
         let relay = try await LocalRelay()

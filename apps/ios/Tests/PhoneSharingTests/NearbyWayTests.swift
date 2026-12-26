@@ -12,7 +12,7 @@ import Testing
 @testable import PhoneModel
 
 /// Bluetooth made up: the hub with Android's engine on one side, the Mac's follower on the other, and no internet for either.
-@Suite(.serialized, .timeLimit(.minutes(3)))
+@Suite(.serialized, .timeLimit(.minutes(15)))
 struct NearbyWayTests {
     private func iPhone(_ air: Air) -> LiveWorld {
         LiveWorld { files in

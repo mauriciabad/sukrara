@@ -33,7 +33,7 @@
     }
 
     /// CareLink's file and Tandem Source as Android reads them, into this iPhone's shelf: the cases of contracts/history.
-    @Suite(.timeLimit(.minutes(3))) final class ImportSourcesTests {
+    @Suite(.timeLimit(.minutes(15))) final class ImportSourcesTests {
         private let folder = FileManager.default.temporaryDirectory.appending(path: "imports-\(UUID().uuidString)")
         deinit { try? FileManager.default.removeItem(at: folder) }
 

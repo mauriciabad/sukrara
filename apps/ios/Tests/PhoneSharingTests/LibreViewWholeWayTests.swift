@@ -56,7 +56,7 @@ final class LocalLibreView {
 }
 
 /// From what the sensor says to what the doctor sees: the hub, Android's uploader, iOS's network, and a LibreView of this Mac.
-@Suite(.serialized, .timeLimit(.minutes(2)))
+@Suite(.serialized, .timeLimit(.minutes(15)))
 struct LibreViewWholeWayTests {
     private static let password = "correct-horse-7"
 

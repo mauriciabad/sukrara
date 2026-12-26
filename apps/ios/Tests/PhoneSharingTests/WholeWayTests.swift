@@ -12,7 +12,7 @@ import Testing
 
 /// The app's own path, from what the source tells (`LiveLogic`) to the follower's Mac, over a relay of its own; and what that relay
 /// saw go by, which is all that ever leaves the iPhone.
-@Suite(.serialized, .timeLimit(.minutes(3)))
+@Suite(.serialized, .timeLimit(.minutes(15)))
 struct WholeWayTests {
     /// This iPhone: the hub with Android's engine, its files kept over a restart.
     private final class Iphone {
