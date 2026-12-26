@@ -64,10 +64,10 @@ final class LockedStart {
         keep(new)
         guard says else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Unlock your iPhone to get readings again", table: "Running")
+        content.title = String(localized: .running("Unlock your iPhone to get readings again"))
         content.body = String(
-            localized: "It restarted. Until you unlock it Sukrara can't read your sensor or warn you of a low.",
-            table: "Running")
+            localized: .running(
+                "It restarted. Until you unlock it Sukrara can't read your sensor or warn you of a low."))
         content.interruptionLevel = .passive
         system.addAtTheEnd(
             UNNotificationRequest(

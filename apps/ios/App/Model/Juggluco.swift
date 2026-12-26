@@ -47,11 +47,11 @@ nonisolated extension Words {
     /// Why no glucose comes, as a title.
     static func title(_ trouble: JugglucoTrouble) -> String {
         switch trouble {
-        case .notHere: String(localized: "Juggluco isn't on this network", table: "Running")
-        case .secret: String(localized: "Juggluco refuses the API secret", table: "Running")
-        case .networkRefused: String(localized: "Sukrara may not use the local network", table: "Running")
-        case .notHomeAddress: String(localized: "Not an address on your network", table: "Running")
-        case .another: String(localized: "Another Juggluco answers on this network", table: "Running")
+        case .notHere: String(localized: .running("Juggluco isn't on this network"))
+        case .secret: String(localized: .running("Juggluco refuses the API secret"))
+        case .networkRefused: String(localized: .running("Sukrara may not use the local network"))
+        case .notHomeAddress: String(localized: .running("Not an address on your network"))
+        case .another: String(localized: .running("Another Juggluco answers on this network"))
         }
     }
 
@@ -60,17 +60,17 @@ nonisolated extension Words {
         switch trouble {
         case .notHere:
             String(
-                localized:
-                    "Sukrara reads it only on the same Wi-Fi as its phone. There, check that Juggluco's web server is on and that its Local only is off.",
-                table: "Running")
-        case .secret: String(localized: "Type the one set in Juggluco › Settings › Web server.", table: "Running")
+                localized: .running(
+                    "Sukrara reads it only on the same Wi-Fi as its phone. There, check that Juggluco's web server is on and that its Local only is off."
+                ))
+        case .secret: String(localized: .running("Type the one set in Juggluco › Settings › Web server."))
         case .networkRefused:
-            String(localized: "In Settings, turn on Local Network for Sukrara.", table: "Running")
-        case .notHomeAddress: String(localized: "It looks like 192.168.1.23.", table: "Running")
+            String(localized: .running("In Settings, turn on Local Network for Sukrara."))
+        case .notHomeAddress: String(localized: .running("It looks like 192.168.1.23."))
         case .another:
             String(
-                localized: "Nothing of it is read until you say in Settings › Source whether it is the same person's.",
-                table: "Running")
+                localized: .running(
+                    "Nothing of it is read until you say in Settings › Source whether it is the same person's."))
         }
     }
 }

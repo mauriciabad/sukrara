@@ -20,11 +20,12 @@ import Testing
         #expect(looks.day(until: noon) == Looks.Day())
         looks.opened(at: at(0))
         looks.left(at: at(10))
-        looks.looked(from: at(40), to: at(40.3))
-        looks.looked(from: at(170), to: at(170.3))
+        looks.looked(at: at(40))
+        looks.left(at: at(40.5))
+        looks.looked(at: at(170))
         looks.opened(at: at(200))
         // the person's own aren't iOS's; the app that is open isn't asleep
-        #expect(looks.day(until: at(230)) == Looks.Day(times: 2, longest: (170 - 40.3) * 60))
+        #expect(looks.day(until: at(230)) == Looks.Day(times: 2, longest: (170 - 40.5) * 60))
         // a day later only what is of that day
         #expect(looks.day(until: at(1440 + 100)).times == 1)
         #expect(looks.day(until: at(3 * 1440)) == Looks.Day())
@@ -32,82 +33,99 @@ import Testing
 
     @Test func aClockThatWasSetBackLeavesNothingOfTheFuture() {
         var looks = Looks()
-        looks.looked(from: at(600), to: at(600.5))
-        looks.looked(from: at(10), to: at(10.5))
+        looks.looked(at: at(600))
+        looks.looked(at: at(10))
         #expect(looks.day(until: at(11)) == Looks.Day(times: 1, longest: nil))
-        for minute in 0..<900 { looks.looked(from: at(20 + Double(minute)), to: at(20.1 + Double(minute))) }
+        for minute in 0..<900 { looks.looked(at: at(20 + Double(minute))) }
         #expect(looks.list.count == 500)
     }
 
     // MARK: What is said
 
-    private struct World {
-        let clock = FakeClock(steady: true)
-        let ios: MadeUpIOS
-        let paths = SukraraPaths(
-            home: .temporaryDirectory.appending(path: "looks-\(UUID().uuidString)", directoryHint: .isDirectory))
-        let keeper: LooksKeeper
+    private final class Nowhere: Outside { func show(_ facts: OutsideFacts) {} }
 
-        init() {
-            ios = MadeUpIOS(clock)
-            keeper = LooksKeeper(paths: paths, system: ios, clock: clock)
-        }
+    /// Somebody follows Ana through an account; `ios` holds what waits there.
+    private func following(_ source: SourceFacts = SourceFacts(person: .theirs, kind: .libreLinkUp)) async -> (
+        world: LiveWorld, ios: MadeUpIOS, part: RunningPart
+    ) {
+        let world = LiveWorld(outside: Nowhere())
+        let ios = MadeUpIOS(world.clock)
+        world.logic.parts.running.system = ios
+        await world.start(source, "ana")
+        await world.tell(.name("Ana"))
+        return (world, ios, world.logic.parts.running)
+    }
 
-        func facts(own: Bool = false, of history: String? = "ana") -> OutsideFacts {
-            var facts = OutsideFacts()
-            facts.glucose = GlucoseFacts(whose: .theirs, name: "Ana", history: history)
-            facts.newest = Reading(t: clock.now, mgdl: 55)
-            facts.ownSensor = own
-            return facts
-        }
-
-        func pass(minutes: Double) {
-            clock.advance(by: minutes * 60)
-            ios.pass()
-        }
+    private func pass(_ minutes: Double, _ world: LiveWorld, _ ios: MadeUpIOS) {
+        world.clock.advance(by: minutes * 60)
+        ios.pass()
     }
 
     /// Nothing unless it was asked for: a new notice is never somebody's new noise.
     @Test func offItSaysNothing() async {
-        let world = World()
-        await world.keeper.told(world.facts())
-        world.pass(minutes: 24 * 60)
-        #expect(world.ios.delivered.isEmpty && world.ios.toCome.isEmpty)
+        let (world, ios, part) = await following()
+        await world.reading(55)
+        await part.settled()
+        pass(24 * 60, world, ios)
+        #expect(ios.delivered.isEmpty && ios.toCome.isEmpty)
     }
 
-    @Test func aSilentNoticeOnceItHasntLookedForSoLong() async {
-        let world = World()
-        #expect(await world.keeper.set(.h2))
-        await world.keeper.told(world.facts())
-        world.pass(minutes: 100)
+    @Test func aSilentNoticeOnceItHasntLookedForSoLong() async throws {
+        let (world, ios, part) = await following()
+        #expect(await part.say(.h2))
+        await world.reading(155)
+        await part.settled()
+        pass(100, world, ios)
         // it looks: counted anew
-        await world.keeper.told(world.facts())
-        world.pass(minutes: 119)
-        #expect(world.ios.delivered.isEmpty)
-        world.pass(minutes: 2)
-        let note = world.ios.delivered[LookNotice.id]
-        #expect(note?.title == "Sukrara hasn't looked for 2 h")
-        #expect(note?.body.contains("Ana's last glucose is from") == true)
+        await world.reading(155)
+        await part.settled()
+        pass(119, world, ios)
+        #expect(ios.delivered.isEmpty)
+        pass(2, world, ios)
+        let note = try #require(ios.delivered[LookNotice.id])
+        #expect(note.title == "Sukrara hasn't looked for 2 h")
+        #expect(note.body.contains("Ana's last glucose is from"))
         // no alert, and no value: nobody knows how the glucose is
-        #expect(note?.sound == nil && note?.interruptionLevel == .passive && world.ios.sounded.isEmpty)
-        #expect(note.map { $0.title + $0.body }?.contains("55") == false)
+        #expect(note.sound == nil && note.interruptionLevel == .passive && ios.sounded.isEmpty)
+        #expect(!(note.title + note.body).contains("155"))
         // the next look takes it away
-        await world.keeper.told(world.facts())
-        #expect(world.ios.delivered.isEmpty)
+        await world.reading(150)
+        await part.settled()
+        #expect(ios.delivered.isEmpty && ios.toCome.keys.contains(LookNotice.id))
         // and so does turning it off, what waits too
-        #expect(await world.keeper.set(.off))
-        #expect(world.ios.toCome.isEmpty)
-        // kept
-        #expect(LooksKeeper(paths: world.paths, system: world.ios, clock: world.clock).settings.sayUnlooked == .off)
+        #expect(await part.say(.off))
+        await part.settled()
+        #expect(ios.toCome.isEmpty)
     }
 
     /// A sensor wakes Sukrara by itself, and its No Readings rings; without a source there is nothing to look at.
-    @Test(arguments: [true, false]) func itIsNotForASensorNorForNobody(isSensor: Bool) async {
-        let world = World()
-        _ = await world.keeper.set(.h1)
-        await world.keeper.told(world.facts())
-        #expect(!world.ios.toCome.isEmpty)
-        await world.keeper.told(isSensor ? world.facts(own: true) : world.facts(of: nil))
-        #expect(world.ios.toCome.isEmpty)
+    @Test func itIsNotForASensorNorForNobody() async {
+        let (world, ios, part) = await following()
+        _ = await part.say(.h1)
+        await part.settled()
+        #expect(ios.toCome.keys.contains(LookNotice.id))
+        await world.tell([.source(SourceFacts()), .history(nil)])
+        await part.settled()
+        #expect(ios.toCome.isEmpty)
+        let own = await following(SourceFacts(person: .yours, kind: .sensor, pairing: .paired))
+        _ = await own.part.say(.h1)
+        await own.world.reading(155)
+        await own.part.settled()
+        #expect(own.ios.toCome.isEmpty)
+    }
+
+    /// Both outlast the app, and a wake of iOS counts.
+    @Test func itIsKept() async {
+        let (world, _, part) = await following()
+        _ = await part.say(.h4)
+        await world.logic.wentAway()
+        world.clock.advance(by: 3600)
+        await world.logic.wake(atMost: 0)
+        await world.logic.wentAway()
+        world.endAndMakeAgain()
+        await world.start(SourceFacts(person: .theirs, kind: .libreLinkUp), "ana", opens: false)
+        let door = world.logic.doors.running
+        #expect(door.sayUnlooked == .h4)
+        #expect(door.looks.day(until: world.clock.now) == Looks.Day(times: 1, longest: 3600))
     }
 }

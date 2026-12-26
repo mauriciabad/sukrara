@@ -71,7 +71,7 @@ nonisolated extension Words {
         case (.silent(never: true), .dexcomShare):
             String(localized: "In the Dexcom app, check that Share is on and has a follower.")
         case (.silent, .libreLinkUp): String(localized: "Open the Libre app: it may have stopped uploading.")
-        case (.silent, .lanJuggluco): String(localized: "Check Juggluco and its sensor.", table: "Running")
+        case (.silent, .lanJuggluco): String(localized: .running("Check Juggluco and its sensor."))
         case (.silent, .dexcomShare):
             String(localized: "Open the Dexcom app: its phone may be off, offline or away from the sensor.")
         case (.silent, _): String(localized: "Check the app that uploads to it.")

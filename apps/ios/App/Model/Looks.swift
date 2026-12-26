@@ -27,13 +27,14 @@ nonisolated struct Looks: Codable, Equatable, Sendable {
     /// The person opened it.
     mutating func opened(at now: Date) { add(Awake(from: now, to: now, isByItself: false), now) }
 
-    /// It left the screen.
+    /// It left the screen, or iOS puts it to sleep again.
     mutating func left(at now: Date) {
-        guard let last = list.indices.last, !list[last].isByItself, now >= list[last].from else { return }
+        guard let last = list.indices.last, now >= list[last].from else { return }
         list[last].to = now
     }
 
-    mutating func looked(from: Date, to now: Date) { add(Awake(from: from, to: now, isByItself: true), now) }
+    /// iOS let it look, and it did.
+    mutating func looked(at now: Date) { add(Awake(from: now, to: now, isByItself: true), now) }
 
     private mutating func add(_ one: Awake, _ now: Date) {
         // of two days, so that the first stretch of the last one has its beginning; and none of a clock that was set back since

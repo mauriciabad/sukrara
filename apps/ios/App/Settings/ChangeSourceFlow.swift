@@ -94,7 +94,7 @@ struct ChangeSourceFlow: View {
                 }
             }
         // only the first start asks these
-        case .silentLow, .levels: EmptyView()
+        case .silentLow, .levels, .place: EmptyView()
         }
     }
 

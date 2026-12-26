@@ -13,7 +13,6 @@
         case sharing, follower, invite, inviteCode, request, sharedName
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
-        case juggluco, jugglucoRefused, jugglucoOther, jugglucoTwo, looks
         case files, imported, importing, importingSettings, importingOther, export, report
 
         static var atLaunch: DebugPage? {
@@ -36,14 +35,28 @@
             case .stopLibreApp: [.sensor(.stopLibreApp)]
             case .noAnswer: [.sensor(.noAnswer)]
             case .levels: [.levels]
-            case .juggluco: [.whereFrom, .account(.lanJuggluco, .yours)]
             case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
-                .jugglucoRefused, .jugglucoOther, .jugglucoTwo, .looks,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
+            }
+        }
+    }
+
+    /// `-page` with a name of a package's: its row of Settings, or one of its pictures.
+    struct PlacePicture: View {
+        let name: String
+        @Environment(AppModel.self) private var model
+
+        static var atLaunch: String? { DebugPage.atLaunch == nil ? UserDefaults.standard.string(forKey: "page") : nil }
+
+        var body: some View {
+            if let picture = AllPlaces.picture(name, model) {
+                picture
+            } else {
+                NavigationStack { PlacePageView(page: PlacePage(id: name)) }
             }
         }
     }
@@ -68,19 +81,6 @@
                 case .settings: HomeView(route: .settings)
                 case .following: HomeView(route: .following)
                 case .source: HomeView(route: .source)
-                case .jugglucoRefused:
-                    NavigationStack { JugglucoPage(whose: .yours, trouble: .juggluco(.networkRefused)) {} }
-                case .jugglucoOther: juggluco("other")
-                case .jugglucoTwo: juggluco("two")
-                case .looks:
-                    NavigationStack {
-                        List {
-                            LateNote()
-                            LooksSection(keeper: .example)
-                        }
-                        .navigationTitle("Alert Reliability")
-                        .navigationBarTitleDisplayMode(.inline)
-                    }
                 case .sensor: NavigationStack { SensorView() }
                 case .readings: NavigationStack { ReadingsView() }
                 case .graph: NavigationStack { GraphView() }
@@ -121,13 +121,6 @@
             HomeView(route: .sharing)
                 .sheet(item: $invite) { InviteSheet(start: $0) }
                 .onAppear { invite = model.sharing.flatMap(start) }
-        }
-
-        private func juggluco(_ script: String) -> some View {
-            NavigationStack { SourceView() }.task {
-                _ = await model.signIn(.juggluco(address: script, secret: ""))
-                _ = await model.choose(.theirs, .lanJuggluco)
-            }
         }
 
         private func alerts(_ pages: AlertsPage...) -> some View {

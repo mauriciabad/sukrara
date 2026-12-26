@@ -70,7 +70,6 @@ private struct Life: ViewModifier {
                 case .active:
                     logic.cameToFront()
                     OutsideTheApp.shared.cameToFront()
-                    LooksKeeper.shared.opened()
                 case .background: leave()
                 default: break
                 }
@@ -80,7 +79,6 @@ private struct Life: ViewModifier {
     /// iOS gives some seconds more to put everything away.
     private func leave() {
         BackgroundLook.ask()
-        LooksKeeper.shared.left()
         let release = ThisApp.time.take("leave")
         Task {
             await logic.wentAway()
@@ -107,6 +105,8 @@ private struct Life: ViewModifier {
             Group {
                 if let page = DebugPage.atLaunch {
                     DebugPageView(page: page).task { await stage.model.readPhone() }
+                } else if let name = PlacePicture.atLaunch {
+                    PlacePicture(name: name).task { await stage.model.readPhone() }
                 } else {
                     RootView()
                 }

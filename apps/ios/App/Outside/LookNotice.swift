@@ -13,7 +13,7 @@ final class LookNotice {
 
     private let system: any SystemRings
     /// The run before this one may have left it there.
-    private var mayBeThere = true
+    private(set) var mayBeThere = true
 
     init(system: any SystemRings) { self.system = system }
 
@@ -30,8 +30,7 @@ final class LookNotice {
         mayBeThere = true
         system.removeDelivered([Self.id])
         let content = UNMutableNotificationContent()
-        content.title = String(
-            localized: "Sukrara hasn't looked for \(Durations.text(after * 60))", table: "Running")
+        content.title = String(localized: .running("Sukrara hasn't looked for \(Durations.text(after * 60))"))
         content.body = Self.body(newest, name)
         content.interruptionLevel = .passive
         _ = await system.add(
@@ -41,12 +40,12 @@ final class LookNotice {
     }
 
     private static func body(_ newest: Date?, _ name: String?) -> String {
-        let open = String(localized: "Until you open it no alert rings here.", table: "Running")
+        let open = String(localized: .running("Until you open it no alert rings here."))
         guard let newest else { return open }
         let at = Clock.time(newest)
         let last =
-            name.map { String(localized: "\($0)'s last glucose is from \(at).", table: "Running") }
-            ?? String(localized: "The last glucose is from \(at).", table: "Running")
+            name.map { String(localized: .running("\($0)'s last glucose is from \(at).")) }
+            ?? String(localized: .running("The last glucose is from \(at)."))
         return last + " " + open
     }
 }

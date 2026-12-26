@@ -4,68 +4,50 @@
 import SukraraCore
 import SwiftUI
 
-extension LooksKeeper {
-    /// The real app's.
-    static let shared = LooksKeeper(paths: SourcePlaces.atLaunch.paths, system: IPhoneRings())
-}
-
 /// In Alert Reliability, for an account, a site or another phone: how often iOS lets Sukrara look on this iPhone, and the notice when
 /// it didn't.
 struct LooksSection: View {
-    @State private var keeper: LooksKeeper
+    @Environment(AppModel.self) private var model
     @State private var isRefused = false
 
-    /// `keeper`: a page of the debug builds has its own.
-    init(keeper: LooksKeeper = .shared) { self.keeper = keeper }
+    private var door: RunningDoor { model.doors.running }
 
     var body: some View {
-        let day = keeper.looks.day(until: .now)
+        let day = door.looks.day(until: .now)
         Section {
             LabeledContent {
-                Text("\(day.times) times", tableName: "Running")
+                Text(.running("\(day.times) times"))
             } label: {
-                Text("Looked by Itself", tableName: "Running")
+                Text(.running("Looked by Itself"))
             }
             if let longest = day.longest, longest >= 60 {
                 LabeledContent {
                     Text(verbatim: Durations.text(seconds: longest))
                 } label: {
-                    Text("Longest Without", tableName: "Running")
+                    Text(.running("Longest Without"))
                 }
             }
-            Picker(selection: Binding(get: { keeper.settings.sayUnlooked }, set: set)) {
+            Picker(selection: Binding(get: { door.sayUnlooked }, set: { set($0) })) {
                 ForEach(SayUnlooked.allCases, id: \.self) { say in
                     if let hours = say.hours {
-                        Text("After \(Durations.text(hours * 60))", tableName: "Running").tag(say)
+                        Text(.running("After \(Durations.text(hours * 60))")).tag(say)
                     } else {
                         Text("Off").tag(say)
                     }
                 }
             } label: {
-                Text("Say When It Hasn't Looked", tableName: "Running")
+                Text(.running("Say When It Hasn't Looked"))
             }
         } header: {
-            Text("While Sukrara Is Closed, Last 24 Hours", tableName: "Running")
+            Text(.running("While Sukrara Is Closed, Last 24 Hours"))
         } footer: {
             Text(
-                "iPhone alone decides when Sukrara may look. The message has no sound, and doesn't know how the glucose is.",
-                tableName: "Running")
+                .running(
+                    "iPhone alone decides when Sukrara may look. The message has no sound, and doesn't know how the glucose is."
+                ))
         }
         .alert(Text("Not Saved"), isPresented: $isRefused) { Button("OK") {} }
     }
 
-    private func set(_ say: SayUnlooked) { Task { isRefused = await !keeper.set(say) } }
+    private func set(_ say: SayUnlooked) { Task { isRefused = await door.hub?.say(say) == false } }
 }
-
-#if DEBUG
-    extension LooksKeeper {
-        /// A made-up day, for the page's picture.
-        static let example: LooksKeeper = {
-            let keeper = LooksKeeper(
-                paths: SukraraPaths(home: .temporaryDirectory.appending(path: "looks", directoryHint: .isDirectory)),
-                system: IPhoneRings())
-            keeper.pretend()
-            return keeper
-        }()
-    }
-#endif

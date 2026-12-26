@@ -31,34 +31,32 @@ struct JugglucoPage: View {
 
     var body: some View {
         StartPage(
-            title: Text("Connect Juggluco", tableName: "Running"),
-            line: Text("Sukrara reads it over Wi-Fi from the phone it runs on.", tableName: "Running")
+            title: Text(.running("Connect Juggluco")),
+            line: Text(.running("Sukrara reads it over Wi-Fi from the phone it runs on."))
         ) {
             Section {
-                Text(
-                    "In Juggluco, open Settings › Web server. Turn it on, and turn Local only off.",
-                    tableName: "Running")
+                Text(.running("In Juggluco, open Settings › Web server. Turn it on, and turn Local only off."))
             } header: {
-                Text("On That Phone", tableName: "Running")
+                Text(.running("On That Phone"))
             }
             Section {
-                TextField(text: $address, prompt: Text("Found by itself", tableName: "Running")) { Text("Address") }
+                TextField(text: $address, prompt: Text(.running("Found by itself"))) { Text("Address") }
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focus, equals: .address)
                     .submitLabel(.next)
                     .onSubmit { focus = .secret }
-                SecureField(text: $secret, prompt: Text("Only if it has one", tableName: "Running")) {
-                    Text("API Secret", tableName: "Running")
+                SecureField(text: $secret, prompt: Text(.running("Only if it has one"))) {
+                    Text(.running("API Secret"))
                 }
                 .focused($focus, equals: .secret)
                 .submitLabel(.go)
                 .onSubmit(connect)
             } header: {
-                Text("Its Address and API Secret", tableName: "Running")
+                Text(.running("Its Address and API Secret"))
             } footer: {
-                Text("Readings travel unencrypted over this Wi-Fi.", tableName: "Running")
+                Text(.running("Readings travel unencrypted over this Wi-Fi."))
             }
             OnlyHereNote()
             LateNote()
@@ -79,11 +77,11 @@ struct JugglucoPage: View {
         } message: {
             Text(verbatim: Words.text($0, .lanJuggluco, now: .now))
         }
-        .alert(Text("Juggluco has no reading yet", tableName: "Running"), isPresented: $hasNoGlucose) {
+        .alert(Text(.running("Juggluco has no reading yet")), isPresented: $hasNoGlucose) {
             Button("Use It Anyway", action: choose)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Readings come here as soon as its sensor gives one.", tableName: "Running")
+            Text(.running("Readings come here as soon as its sensor gives one."))
         }
         .confirmationDialog(
             "Stop following \(Words.person(model.followed))?", isPresented: $leaves, titleVisibility: .visible
@@ -158,12 +156,9 @@ private struct OnlyHereNote: View {
     var body: some View {
         Section {
         } footer: {
-            Text(
-                "Away from the Wi-Fi of that phone no readings come, and nothing here warns of a low.",
-                tableName: "Running"
-            )
-            // `.primary` would be the footer's own grey
-            .foregroundStyle(Color.primary)
+            Text(.running("Away from the Wi-Fi of that phone no readings come, and nothing here warns of a low."))
+                // `.primary` would be the footer's own grey
+                .foregroundStyle(Color.primary)
         }
     }
 }
@@ -192,7 +187,7 @@ struct JugglucoRows: View {
         if let host = account.juggluco?.host ?? (account.login.isEmpty ? nil : account.login) {
             Text(verbatim: host)
         } else {
-            Text("Found by itself", tableName: "Running")
+            Text(.running("Found by itself"))
         }
     }
 
@@ -206,28 +201,29 @@ struct JugglucoRows: View {
             Button {
                 asks = host
             } label: {
-                Text("Answer…", tableName: "Running")
+                Text(.running("Answer…"))
             }
             .confirmationDialog(
-                Text("Is it the same person?", tableName: "Running"),
+                Text(.running("Is it the same person?")),
                 isPresented: Binding(get: { asks != nil }, set: { if !$0 { asks = nil } }),
                 titleVisibility: .visible, presenting: asks
             ) { host in
                 Button {
                     say(.samePerson, host)
                 } label: {
-                    Text("Same Person", tableName: "Running")
+                    Text(.running("Same Person"))
                 }
                 Button {
                     say(.someoneElse, host)
                 } label: {
-                    Text("Someone Else", tableName: "Running")
+                    Text(.running("Someone Else"))
                 }
                 Button("Cancel", role: .cancel) { say(.notNow, host) }
             } message: { host in
                 Text(
-                    "The Juggluco at \(host) has none of the sensors this iPhone has read. If it is the same person's, on a new phone for example, their history goes on with it. If it is someone else's, it is kept apart.",
-                    tableName: "Running")
+                    .running(
+                        "The Juggluco at \(host) has none of the sensors this iPhone has read. If it is the same person's, on a new phone for example, their history goes on with it. If it is someone else's, it is kept apart."
+                    ))
             }
         }
     }
@@ -237,29 +233,30 @@ struct JugglucoRows: View {
     }
 
     @ViewBuilder private func two(_ counts: String, _ other: String) -> some View {
-        Text("Juggluco reads two sensors. Sukrara uses \(counts) until it stops, then \(other).", tableName: "Running")
+        Text(.running("Juggluco reads two sensors. Sukrara uses \(counts) until it stops, then \(other)."))
             .font(.subheadline)
             .foregroundStyle(.secondary)
         Button {
             changesTo = other
         } label: {
-            Text("Use the Other Now", tableName: "Running")
+            Text(.running("Use the Other Now"))
         }
         .confirmationDialog(
-            Text("Use \(changesTo ?? other) now?", tableName: "Running"),
+            Text(.running("Use \(changesTo ?? other) now?")),
             isPresented: Binding(get: { changesTo != nil }, set: { if !$0 { changesTo = nil } }),
             titleVisibility: .visible, presenting: changesTo
         ) { sensor in
             Button {
                 Task { await model.tellJuggluco(.use(sensor)) }
             } label: {
-                Text("Use It Now", tableName: "Running")
+                Text(.running("Use It Now"))
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(
-                "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling Fast and Rising Fast.",
-                tableName: "Running")
+                .running(
+                    "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling Fast and Rising Fast."
+                ))
         }
     }
 }
