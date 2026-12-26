@@ -8,10 +8,11 @@ import Download from '../../../components/Download.astro';
 import Gallery from '../../../components/Gallery.astro';
 import OnWindows from '../../../components/OnWindows.astro';
 import PictureGrid from '../../../components/PictureGrid.astro';
+import Scene from '../../../components/Scene.astro';
 import VersionBefore from '../../../components/VersionBefore.astro';
 import WindowsSources from '../../../components/WindowsSources.astro';
 
-Tu glucosa en la barra de tareas, junto al reloj, con las mismas alertas que el móvil. Sigue a un móvil con
+Tu glucosa en la barra de tareas, con las mismas alertas que el móvil. Sigue a un móvil con
 [Sukrara para Android](/es/android/): el tuyo, o el de la persona a la que cuidas. Si no hay ninguno, puede leer
 [otra fuente](#de-dónde-viene-tu-glucosa). Es gratis: [descárgala](#descarga).
 
@@ -19,28 +20,62 @@ Tu glucosa en la barra de tareas, junto al reloj, con las mismas alertas que el 
   <p slot="before"><strong>Sukrara para Windows aún no ha salido.</strong> Esta página cuenta qué hará y cómo la conseguirás. Hasta entonces puedes seguir a alguien en un [móvil Android](/es/android/) o en [un Mac](/es/mac/).</p>
 </OnWindows>
 
-<Gallery shots={[['winPanel', 244], ['winHome', 460]]} />
-
-El panel se abre con un clic en tu glucosa. En la ventana está todo, más grande.
+<Scene
+  name="winDesktop"
+  side="left"
+  narrow="1 / 1"
+  eager
+  line="Un clic en tu glucosa abre el panel: tu gráfica, lo que pide tu atención y tus tratamientos."
+/>
 
 ## Dónde ves tu glucosa
 
-Hay tres sitios. Eliges el tuyo en la configuración inicial, y lo cambias cuando quieras en **Ajustes › Barra de tareas**.
+Hay tres sitios: en la barra de tareas, flotante o solo el icono. Eliges el tuyo en la configuración inicial, y lo cambias cuando
+quieras en **Ajustes › Barra de tareas**.
+
+### En la barra de tareas
+
+Empiezas con esta. Deja el ratón encima para ver su rango y la hora de la lectura.
+
+<Scene
+  name="winBarTaskbar"
+  side="right"
+  narrow="5 / 2"
+  title="Junto al reloj"
+  line="Donde está con pocas apps abiertas."
+/>
+
+<Scene
+  name="winBarStart"
+  side="left"
+  narrow="5 / 2"
+  title="A la izquierda, antes de Inicio"
+  line="Adonde va con muchas apps abiertas, si ahí cabe más de ella. Se queda mientras quepa, para no saltar cada vez que abres o cierras una."
+/>
 
 <PictureGrid
-  rows
-  width={432}
+  width={352}
   pictures={[
-    ['winBarTaskbar', 'En la barra de tareas', 'Empiezas con esta. Junto al reloj, o antes de Inicio si tus apps abiertas dejan más sitio ahí. Arrástrala fuera y flota.'],
-    ['winBarFloating', 'Flotante', 'Sobre las demás ventanas, donde la dejes. Arrástrala de vuelta a la barra de tareas cuando quieras.'],
-    ['winBarSizes', 'Flotante, en tres tamaños', 'Clic derecho en ella › <strong>Tamaño</strong>: pequeño, mediano o grande. También puede ir en otra pantalla, aunque nadie lo ha probado aún.'],
-    ['winBarIcon', 'Solo el icono', 'El número en el icono de Sukrara, con unos triángulos pequeños encima si sube y debajo si baja. Windows lo pone al principio detrás de la <strong>^</strong>: arrástralo fuera.'],
+    ['winBarRoom', 'Con poco sitio', 'Desaparece primero la minigráfica, luego la flecha, nunca el número. Si ni siquiera él cabe, flota encima del reloj.'],
+    ['winBarSide', 'Con la barra de tareas en un lado de la pantalla', 'Encima del reloj, con la flecha debajo del número. Nadie lo ha probado aún en un PC de verdad.'],
+    ['winBarOld', 'Cuando una lectura es antigua', 'Tras unos 5 minutos sin otra nueva se ve en gris y tachada: un número antiguo nunca parece nuevo.'],
+    ['winBarNone', 'Cuando no hay lecturas', 'Tras 20 minutos lo dice, en lugar del número.'],
   ]}
 />
 
-- **¿Poco sitio?** Desaparece primero la minigráfica, luego la flecha, nunca el número.
-- **Deja el ratón encima** para ver su rango y la hora de la lectura.
-- **Un número antiguo nunca parece nuevo.** Tras unos 5 minutos sin lecturas se ve en gris y tachado. Tras 20 dice *Sin lecturas*.
+### Flotante, o solo el icono
+
+Arrástrala fuera de la barra de tareas y flota. Arrástrala de vuelta cuando quieras.
+
+<PictureGrid
+  width={352}
+  pictures={[
+    ['winBarFloating', 'Flotante', 'Sobre las demás ventanas, donde la dejes. También puede ir en otra pantalla, aunque nadie lo ha probado aún.'],
+    ['winBarSizes', 'En tres tamaños', 'Clic derecho en ella › <strong>Tamaño</strong>: pequeño, mediano o grande.'],
+    ['winBarIcon', 'Solo el icono', 'El número en el icono de Sukrara. Windows lo pone al principio detrás de la <strong>^</strong>: arrástralo fuera.'],
+    ['winBarIcons', 'El icono, de cerca', 'En rango, subiendo y bajando, con más triángulos cuanto más rápido. Debajo: muy baja, muy alta y sin lecturas.'],
+  ]}
+/>
 
 ### Cómo se ve ahí
 
@@ -132,21 +167,36 @@ Con una MiniMed 780G y Sukrara en tu móvil, sigue al móvil: un usuario de Care
 
 ## Qué hace
 
-- **El panel, a un clic:** tu gráfica, lo que pide tu atención, y botones para añadir un tratamiento, silenciar todas las alertas y ver
-  el informe.
-- **La ventana**, en Inicio › Sukrara: la gráfica tan grande como quieras, tus tratamientos, el informe y tu bomba. Si la cierras,
-  Sukrara sigue junto al reloj. **Salir de Sukrara**, con clic derecho en su icono, la cierra del todo, y con ella sus alertas.
-- Insulina, hidratos y notas, registrados desde el PC, si el móvil al que sigues lo permite.
-- Un informe de glucosa de 1 a 90 días, con exportación CSV.
+<Scene
+  name="winHome"
+  title="La ventana, en Inicio › Sukrara"
+  line="La gráfica tan grande como quieras, tus tratamientos, el informe y tu bomba. Si la cierras, tu glucosa sigue en la barra de tareas."
+/>
+
+<PictureGrid
+  width={352}
+  pictures={[
+    ['winTreatment', 'Añadir tratamiento', 'Insulina, hidratos y notas, registrados desde el PC, si el móvil al que sigues lo permite.'],
+    ['winReport', 'Informe de glucosa', 'De 1 a 90 días, con exportación CSV.'],
+  ]}
+/>
+
+- **Desde el panel, a un clic:** añade un tratamiento, silencia todas las alertas, o abre el informe o la ventana.
 - [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil, o directamente de CareLink, Nightscout o Medtrum EasyView.
 - Tu glucosa leída en voz alta con Ctrl+Alt+Mayús+G, desde cualquier app.
 - En mg/dL o mmol/L, con tema claro u oscuro, en español o inglés.
-
-<Gallery shots={[['winTreatment', 352], ['winReport', 352]]} />
+- **Salir de Sukrara**, con clic derecho en su icono, la cierra del todo, y con ella sus alertas.
 
 ## Cuando te avisa
 
 Una notificación de Windows con tu glucosa en grande, lo que está pasando y los [sonidos](/es/sounds/) del móvil.
+
+<Scene
+  name="winAlert"
+  side="right"
+  narrow="5 / 4"
+  line="Una muy baja. Tu glucosa también está en rojo en la barra de tareas."
+/>
 
 - **La muy baja y la extremadamente alta suenan como una alarma:** se quedan en pantalla y suenan hasta que respondes. Las demás salen,
   suenan una vez y se repiten mientras duran. Tú eliges cuáles suenan así.
@@ -199,7 +249,7 @@ Hasta ahora ha seguido a un móvil en un PC con Windows 11. Nadie ha probado:
 - **Otra fuente con una cuenta real**, como LibreLinkUp o Dexcom Share.
 - **Windows 10**, o un PC con procesador ARM.
 - **El código QR de una invitación con la cámara del PC.** Si no funciona, pega el enlace.
-- **El Narrador**, o una segunda pantalla.
+- **El Narrador**, una segunda pantalla, o la barra de tareas en un lado de la pantalla.
 
 ## Versiones
 
@@ -251,7 +301,7 @@ alarmas de la app Dexcom.
 <details>
 <summary>No veo mi glucosa en la barra de tareas. ¿Dónde está?</summary>
 
-Se oculta con la pantalla completa, y cuando eliges **Ocultar 1 h** u **Ocultar hasta mañana**: clic derecho en el icono de
+Con muchas apps abiertas está a la izquierda, antes de Inicio. Se oculta con la pantalla completa, y cuando eliges **Ocultar 1 h** u **Ocultar hasta mañana**: clic derecho en el icono de
 Sukrara › **Volver a mostrar la glucosa**. Windows pone los iconos nuevos detrás de la **^**, junto al reloj: arrastra el de
 Sukrara desde ahí a la barra de tareas.
 

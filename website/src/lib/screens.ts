@@ -78,14 +78,36 @@ import winTreatmentLight from '../assets/windows/en/treatment-add-light.webp';
 import winTreatmentDarkEs from '../assets/windows/es/treatment-add-dark.webp';
 import winTreatmentLightEs from '../assets/windows/es/treatment-add-light.webp';
 // The glucose on Windows' taskbar, every way it can be shown (website/README.md "Pictures").
+import winDesktopDark from '../assets/windows/bar/en/desktop-dark.webp';
+import winDesktopLight from '../assets/windows/bar/en/desktop-light.webp';
+import winDesktopDarkEs from '../assets/windows/bar/es/desktop-dark.webp';
+import winDesktopLightEs from '../assets/windows/bar/es/desktop-light.webp';
+import winAlertDark from '../assets/windows/bar/en/alert-dark.webp';
+import winAlertLight from '../assets/windows/bar/en/alert-light.webp';
+import winAlertDarkEs from '../assets/windows/bar/es/alert-dark.webp';
+import winAlertLightEs from '../assets/windows/bar/es/alert-light.webp';
 import winBarTaskbarDark from '../assets/windows/bar/taskbar-dark.webp';
 import winBarTaskbarLight from '../assets/windows/bar/taskbar-light.webp';
+import winBarStartDark from '../assets/windows/bar/start-dark.webp';
+import winBarStartLight from '../assets/windows/bar/start-light.webp';
+import winBarRoomDark from '../assets/windows/bar/room-dark.webp';
+import winBarRoomLight from '../assets/windows/bar/room-light.webp';
+import winBarSideDark from '../assets/windows/bar/side-dark.webp';
+import winBarSideLight from '../assets/windows/bar/side-light.webp';
+import winBarOldDark from '../assets/windows/bar/old-dark.webp';
+import winBarOldLight from '../assets/windows/bar/old-light.webp';
+import winBarNoneDark from '../assets/windows/bar/en/none-dark.webp';
+import winBarNoneLight from '../assets/windows/bar/en/none-light.webp';
+import winBarNoneDarkEs from '../assets/windows/bar/es/none-dark.webp';
+import winBarNoneLightEs from '../assets/windows/bar/es/none-light.webp';
 import winBarFloatingDark from '../assets/windows/bar/floating-dark.webp';
 import winBarFloatingLight from '../assets/windows/bar/floating-light.webp';
-import winBarIconDark from '../assets/windows/bar/icon-dark.webp';
-import winBarIconLight from '../assets/windows/bar/icon-light.webp';
 import winBarSizesDark from '../assets/windows/bar/sizes-dark.webp';
 import winBarSizesLight from '../assets/windows/bar/sizes-light.webp';
+import winBarIconDark from '../assets/windows/bar/icon-dark.webp';
+import winBarIconLight from '../assets/windows/bar/icon-light.webp';
+import winBarIconsDark from '../assets/windows/bar/icons-dark.webp';
+import winBarIconsLight from '../assets/windows/bar/icons-light.webp';
 import winBarArrowSparkRightDark from '../assets/windows/bar/arrow-graph-right-dark.webp';
 import winBarArrowSparkRightLight from '../assets/windows/bar/arrow-graph-right-light.webp';
 import winBarArrowSparkLeftDark from '../assets/windows/bar/arrow-graph-left-dark.webp';
@@ -308,11 +330,69 @@ export const SCREENS = {
 			es: 'Añadir tratamiento en Windows: 6 unidades de insulina rápida y 55 g de hidratos, ahora, con sitio para insulina lenta y una nota; dice que las altas se callan 1 h y las bajas 15 min.',
 		},
 	},
+	winDesktop: {
+		pictures: {
+			en: { light: winDesktopLight, dark: winDesktopDark },
+			es: { light: winDesktopLightEs, dark: winDesktopDarkEs },
+		},
+		alt: {
+			en: 'A Windows desktop with another app’s window. On the taskbar, between the widgets button and Start, your glucose: 108, its trend arrow and a mini graph. Above it, Sukrara’s panel, open: 108 and the graph of the day, Add treatment, Mute all, Treatments and Report.',
+			es: 'Un escritorio de Windows con la ventana de otra app. En la barra de tareas, entre el botón de widgets e Inicio, tu glucosa: 108, su flecha de tendencia y una minigráfica. Encima, el panel de Sukrara abierto: 108 y la gráfica del día, Añadir tratamiento, Silenciar todo, Tratamientos e Informe.',
+		},
+	},
+	winAlert: {
+		pictures: {
+			en: { light: winAlertLight, dark: winAlertDark },
+			es: { light: winAlertLightEs, dark: winAlertDarkEs },
+		},
+		alt: {
+			en: 'A very low alert: a Windows notification above the clock with 51 in a red square, “Very low, 51 mg/dL” and an arrow pointing down, a list to choose how long to mute, and the buttons Treatment, Repeat less and Mute. On the taskbar, 51 in a red pill.',
+			es: 'Una alerta de glucosa muy baja: una notificación de Windows encima del reloj con 51 en un cuadrado rojo, «Muy baja, 51 mg/dL» y una flecha hacia abajo, una lista para elegir cuánto silenciar y los botones Tratamiento, Repetir menos y Silenciar. En la barra de tareas, 51 en una píldora roja.',
+		},
+	},
 	winBarTaskbar: {
 		pictures: { en: { light: winBarTaskbarLight, dark: winBarTaskbarDark } },
 		alt: {
-			en: 'The right end of the taskbar: 108, its trend arrow and a mini graph of the last 3 hours stand to the left of the ^, beside the network, sound and battery icons and the clock.',
-			es: 'El extremo derecho de la barra de tareas: 108, su flecha de tendencia y una minigráfica de las últimas 3 horas, a la izquierda de la ^, junto a los iconos de red, sonido y batería y el reloj.',
+			en: 'The right end of the taskbar: after the open apps, 108, its trend arrow and a mini graph of the last 3 hours stand beside the ^, the network, sound and battery icons and the clock.',
+			es: 'El extremo derecho de la barra de tareas: tras las apps abiertas, 108, su flecha de tendencia y una minigráfica de las últimas 3 horas, junto a la ^, los iconos de red, sonido y batería y el reloj.',
+		},
+	},
+	winBarStart: {
+		pictures: { en: { light: winBarStartLight, dark: winBarStartDark } },
+		alt: {
+			en: 'The left end of a taskbar full of apps: the widgets button with the weather, then 108, its trend arrow and the mini graph, then Start and a long row of apps.',
+			es: 'El extremo izquierdo de una barra de tareas llena de apps: el botón de widgets con el tiempo, luego 108, su flecha de tendencia y la minigráfica, y después Inicio y una larga fila de apps.',
+		},
+	},
+	winBarRoom: {
+		pictures: { en: { light: winBarRoomLight, dark: winBarRoomDark } },
+		alt: {
+			en: 'The same taskbar three times, each with one more app open: first 108, its trend arrow and the mini graph; then 108 and the arrow; last, only 108.',
+			es: 'La misma barra de tareas tres veces, cada una con una app abierta más: primero 108, su flecha de tendencia y la minigráfica; luego 108 y la flecha; al final, solo 108.',
+		},
+	},
+	winBarSide: {
+		pictures: { en: { light: winBarSideLight, dark: winBarSideDark } },
+		alt: {
+			en: 'A taskbar at the left side of the screen: above the icons and the clock, 108 with its trend arrow under it.',
+			es: 'Una barra de tareas en el lado izquierdo de la pantalla: encima de los iconos y del reloj, 108 con su flecha de tendencia debajo.',
+		},
+	},
+	winBarOld: {
+		pictures: { en: { light: winBarOldLight, dark: winBarOldDark } },
+		alt: {
+			en: 'An old reading on the taskbar: 108 in grey with a line through it, a ring instead of the arrow, and a faded mini graph.',
+			es: 'Una lectura antigua en la barra de tareas: 108 en gris y tachado, un anillo en lugar de la flecha y la minigráfica apagada.',
+		},
+	},
+	winBarNone: {
+		pictures: {
+			en: { light: winBarNoneLight, dark: winBarNoneDark },
+			es: { light: winBarNoneLightEs, dark: winBarNoneDarkEs },
+		},
+		alt: {
+			en: 'On the taskbar, instead of the number: a crossed-out sensor signal and “No readings”, in grey.',
+			es: 'En la barra de tareas, en lugar del número: la señal del sensor tachada y «Sin lecturas», en gris.',
 		},
 	},
 	winBarFloating: {
@@ -322,6 +402,13 @@ export const SCREENS = {
 			es: 'La glucosa flotante: 108, su flecha de tendencia y una minigráfica en una pequeña tarjeta encima del reloj, sobre la esquina de otra ventana.',
 		},
 	},
+	winBarSizes: {
+		pictures: { en: { light: winBarSizesLight, dark: winBarSizesDark } },
+		alt: {
+			en: 'The floating glucose in its three sizes, small, medium and large: each with 108, its trend arrow and the mini graph.',
+			es: 'La glucosa flotante en sus tres tamaños, pequeño, mediano y grande: cada uno con 108, su flecha de tendencia y la minigráfica.',
+		},
+	},
 	winBarIcon: {
 		pictures: { en: { light: winBarIconLight, dark: winBarIconDark } },
 		alt: {
@@ -329,11 +416,11 @@ export const SCREENS = {
 			es: 'Solo el icono: 108, tan pequeño como los demás iconos de la barra de tareas, entre la ^ y el icono de red.',
 		},
 	},
-	winBarSizes: {
-		pictures: { en: { light: winBarSizesLight, dark: winBarSizesDark } },
+	winBarIcons: {
+		pictures: { en: { light: winBarIconsLight, dark: winBarIconsDark } },
 		alt: {
-			en: 'The floating glucose in its three sizes, small, medium and large: each with 108, its trend arrow and the mini graph.',
-			es: 'La glucosa flotante en sus tres tamaños, pequeño, mediano y grande: cada uno con 108, su flecha de tendencia y la minigráfica.',
+			en: 'The icon close up, six times: 108; 152 with a triangle above it; 96 with two triangles below it; 51 and a triangle down in a red square; 276 and a triangle up in an orange square; and a crossed-out sensor signal.',
+			es: 'El icono de cerca, seis veces: 108; 152 con un triángulo encima; 96 con dos triángulos debajo; 51 y un triángulo hacia abajo en un cuadrado rojo; 276 y un triángulo hacia arriba en un cuadrado naranja; y la señal del sensor tachada.',
 		},
 	},
 	winBarArrowSparkRight: {
