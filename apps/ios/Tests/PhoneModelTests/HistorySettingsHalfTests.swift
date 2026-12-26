@@ -53,7 +53,7 @@ struct HistorySettingsHalfTests {
 
     /// The app is ended after one, two, … of the files are written: the next start has all of them as they were.
     @Test func endedInTheMiddleItIsAsBefore() async throws {
-        await start()
+        try await start()
         var first = world.logic.ownSettings
         // each has its file
         first.pump.clockApartMin = 60
@@ -73,8 +73,8 @@ struct HistorySettingsHalfTests {
         let kept = try Data(contentsOf: half)
         try refuse("sensor-end.json", false)
         world.endAndMakeAgain()
-        await start()
-        #expect(await settings() == old)
+        try await start()
+        #expect(try await settings() == old)
         try await world.logic.set(new).get()
         #expect(world.logic.ownSettings == new && !isHalf)
         let after = try files()
@@ -90,77 +90,78 @@ struct HistorySettingsHalfTests {
             world.endAndMakeAgain()
             // the rules begin before anything is awaited
             #expect(world.logic.ownSettings.alerts == old.alerts, "\(written) written")
-            await start()
-            #expect(await settings() == old, "\(written) written")
+            try await start()
+            #expect(try await settings() == old, "\(written) written")
             #expect(!isHalf)
             world.endAndMakeAgain()
-            await start()
+            try await start()
             #expect(world.logic.ownSettings == old, "\(written) written, one start later")
         }
     }
 
-    /// `ask` ends: what waits for itself fails here, and doesn't hold the tests up.
-    private func ends(_ what: Comment, _ ask: @escaping () async -> Void) async {
-        let isOver: Bool? = await atMost(10) {
+    /// `ask` ends: what waits for itself fails here, and the test with it. Among all the others, which share the main thread, a start has
+    /// taken over 10 s: the limit is far from that.
+    private func ends(_ what: Comment, _ ask: @escaping () async -> Void) async throws {
+        let isOver: Bool? = await atMost(300) {
             await ask()
             return true
         }
-        #expect(isOver == true, what)
+        try #require(isOver == true, what)
     }
 
-    private func start() async { await ends("the start stands still") { [world] in await world.start() } }
+    private func start() async throws { try await ends("the start stands still") { [world] in await world.start() } }
 
     /// `mgdl` comes, and is judged.
-    private func reading(_ mgdl: Int) async {
-        await ends("nobody judges the \(mgdl)") { [world] in await world.reading(mgdl) }
+    private func reading(_ mgdl: Int) async throws {
+        try await ends("nobody judges the \(mgdl)") { [world] in await world.reading(mgdl) }
     }
 
     /// As they are once nobody works on them.
-    private func settings() async -> OwnSettings {
-        await ends("the settings are never known") { [world] in _ = await world.logic.settings() }
+    private func settings() async throws -> OwnSettings {
+        try await ends("the settings are never known") { [world] in _ = await world.logic.settings() }
         return world.logic.ownSettings
     }
 
     /// Half a file and a full disk: that is tried again and again, and what is read is judged all the same, also after a start.
     @Test func aVeryLowRingsWhateverBecomesOfTheFile() async throws {
         await world.start()
-        await reading(110)
+        try await reading(110)
         let old = world.logic.ownSettings
         try refuse("sensor-end.json", true)
         await #expect(throws: Refusal.notStored) { try await world.logic.set(quieter(old)).get() }
         #expect(isHalf)
         world.logic.beatOnce()
         world.clock.advance(by: 60)
-        await reading(45)
+        try await reading(45)
         #expect(world.notifier.rang == ["very_low"])
         for minutes in [1.0, 5, 5, 5] {
             world.clock.advance(by: minutes * 60)
-            await reading(110)
+            try await reading(110)
         }
 
         // the app is ended there, and the disk is still full
         world.endAndMakeAgain()
         world.notifier.clearLines()
-        await start()
+        try await start()
         #expect(isHalf)
         world.clock.advance(by: 60)
-        await reading(45)
+        try await reading(45)
         #expect(world.notifier.rang == ["very_low"])
         world.logic.beatOnce()
-        #expect(await settings().alerts == old.alerts)
+        #expect(try await settings().alerts == old.alerts)
         #expect(isHalf)
 
         // there is room again: they are as before without anybody asking
         try refuse("sensor-end.json", false)
         world.logic.beatOnce()
-        #expect(await settings() == old)
+        #expect(try await settings() == old)
         #expect(!isHalf)
     }
 
     /// The answer to *Where Alerts Ring* goes with its pump, and that waits for the half of the file: the readings don't.
     @Test func aVeryLowRingsWhileTheAnswerAboutAPumpWaits() async throws {
         await world.start(SourceFacts(person: .yours, kind: .careLink))
-        await reading(110)
+        try await reading(110)
         var rules = world.logic.ownSettings.alerts
         (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.miniMed.rawValue)
         try await world.logic.set(alerts: rules).get()
@@ -170,17 +171,17 @@ struct HistorySettingsHalfTests {
         }
         world.logic.parts.pump.take(.init(isUsed: true, system: .tandem))
         world.clock.advance(by: 60)
-        await reading(45)
+        try await reading(45)
         #expect(world.notifier.rang == ["very_low"])
         #expect(world.logic.own.rings == [.pump])
         try refuse("sensor-end.json", false)
         world.logic.parts.pump.take(.init(isUsed: true, system: .tandem))
-        _ = await settings()
+        _ = try await settings()
         #expect(world.logic.own.rings.isEmpty && !isHalf)
     }
 
     /// Who is in a turn of the line and asks for one has it: it would wait for itself, and everything behind it too.
-    @Test func aTurnOfTheLineNeverWaitsForAnother() async {
+    @Test func aTurnOfTheLineNeverWaitsForAnother() async throws {
         let line = Line()
         line.start {}
         var said: [String] = []
@@ -190,7 +191,7 @@ struct HistorySettingsHalfTests {
             said.append(await line.answer("stopped") { "asked in it" })
         }
         line.add { said.append("next") }
-        await ends("the line stands still") { await line.settled() }
+        try await ends("the line stands still") { await line.settled() }
         #expect(said == ["in", "asked in it", "next"])
         // somebody else waits for the turn, also while one goes on
         line.add {
@@ -198,7 +199,7 @@ struct HistorySettingsHalfTests {
             for _ in 0..<5 { await Task.yield() }
             said.append("out")
         }
-        await ends("the line stands still") { await line.settled() }
+        try await ends("the line stands still") { await line.settled() }
         #expect(said.suffix(2) == ["out", "from outside"])
     }
 
