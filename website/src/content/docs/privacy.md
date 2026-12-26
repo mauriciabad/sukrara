@@ -97,8 +97,8 @@ Bluetooth too once someone follows you, because that is how sharing works (Setti
 and *Over Bluetooth nearby* turn them off). Every connection Sukrara makes is encrypted (`https` or `wss`), except the
 opt-in ones on your own phone or home network named above.
 
-Sukrara never asks for your location, contacts or files. Android asks you about the microphone when you turn it on in the treatment form; you
-can take it away in Android's settings for Sukrara › Permissions, and everything else works the same. The camera is used only to scan an invite QR code,
+Sukrara never asks for your location, contacts or files. The microphone is used only after you tap it to say a treatment. Android asks you about it the
+first time; you can take it away in Android's settings for Sukrara › Permissions, and everything else works the same. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
 MiniMed Mobile as the source and for Omnipod 5, for the notifications above, and for Android Auto, to see what plays and pass its buttons
 on: for the music, Sukrara reads no notification.

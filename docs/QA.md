@@ -1343,6 +1343,7 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] A phone whose speech service isn't Google's (a Samsung): its name in the options; Spanish; Catalan: *Couldn't listen* or the options, never a wrong amount.
 - [ ] The icon's *Add by voice*: the first time the options, later it listens; dragged to the home screen; from TalkBack's *Actions* on the icon.
 - [ ] Spanish and English, dark, the largest text, a small phone, *Remove animations*.
+- [ ] *6 de rápida, guárdalo*: *Aún no está guardado. Pulsa Guardar.*, and nothing in the log. *He cenado 60 gramos a las 9* before 9 in the morning: *Ayer 21:00*.
 
 ## Q22 Follower over a local relay
 

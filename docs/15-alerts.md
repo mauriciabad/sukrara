@@ -542,9 +542,9 @@ normal notification and says a Focus can hold it back.
       closed just before the alert, 1.20 instead of 0.92 s (Android 14) and 0.99 instead of 0.92 s (16). Each number is one ring, on an emulator
       without a speaker, up to the player's start.
     - **Told to stop, Google's recogniser beeps** (0.5 to 0.7 s, `USAGE_NOTIFICATION_EVENT`, as an alert at notification volume), from 0.7 s before the
-      post to 0.5 s after it. `RingProof` can take that beep for the alert's sound until System UI has asked Sukrara for one, and always where the person chose
-      the sound in Android's settings (#431). One low at notification volume made no sound at all that way, by the code and the times: Android 14, Sukrara
-      just started again, its own form listening, without `AboutToSound`; the beep was the one of a recogniser that ends by itself.
+      post to 0.5 s after it. `RingProof` doesn't take it for the alert's sound (*Another app's beep is no alert*, above; `AnotherAppsBeepTest` has beeps at these times).
+      It did until #431: one low at notification volume made no sound at all, by the code and the times, on Android 14, with Sukrara just started again and its
+      own form listening, without `AboutToSound`.
     - **Another app that listens** through Google's recogniser can't be told, and there it is as it was (#432; an app made for this, Sukrara's form
       never open): a very low came 3.1 to 3.2 s after its post, and *Sensor ended* made no sound.
   - **Not known:** whether the phone's speaker is heard in a car. The bench had Android Auto on an emulator, with a lab app; no real car.

@@ -552,12 +552,14 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **What it does** (#200; `:feature:treatments`: `VoiceInput` its states, `VoiceRow` what is drawn, `VoiceEars` / `PhoneEars` the phone's
   recognisers): the treatment form has a microphone. The person says what they took in one breath (*6 de rápida y 18 de lenta*), the phone turns it
   into words, Sukrara reads them on the phone (`TreatmentSentence`, the sentences it knows in `contracts/assistants/sentences`, the same on every
-  app), and the form fills in: each amount in its field, which is tinted for a moment, and the time if one was said. What wasn't said stays, the
-  note too. A sentence it doesn't know fills in nothing, and the form says what can be said.
-- **Nothing said is ever saved by itself**, *guárdalo* included: *Save* is a press, on amounts in sight. For 0.5 s after the form fills in it only ticks,
+  app), and the form fills in: each amount in its field, and the time if one was said; the fields and the time button are tinted for a moment. What
+  wasn't said stays, the note too. **A sentence is understood whole or fills in nothing**: the form stays as it was and says why, with an example. While
+  the person speaks only the words come and go: the fields fill in once, when the sentence is over.
+- **Nothing said is ever saved by itself**: *Save* is a press, on amounts in sight. For 0.5 s after the form fills in it only ticks,
   for a finger already on its way, and again when a form with a spoken amount comes back into sight (after a pump user's *Set*). An amount
-  that was said and stands below the fold (a small phone, large text) is scrolled into sight by the first press; the next one saves. While it
-  listens *Save* is greyed (*Stop the microphone first*): what is being said would be lost and look logged.
+  that was never in sight (a small phone, large text), said now, before the phone was turned or in a kept draft, is scrolled into sight by the first press; the
+  next one saves. While it listens *Save* is greyed (*Stop the microphone first*): what is being said would be lost and look logged. A sentence that ends with
+  *guárdalo*, or says nothing else, is answered: *Not saved yet. Press Save.*
 - **Where**: in the form that adds a treatment, in the app and outside it (a pump user's *Treatment* side); not on *Set*, not while editing. It
   stands at the end of the note's line, outside every field and in a colour of its own (a microphone inside a field says that only that field
   takes speech), 56 dp, no height added. Touch and hold Sukrara's icon › **Add by voice** (es *Añadir por voz*) opens the form already
@@ -578,25 +580,28 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
     options look again every 2 s, so a finished download turns *Download* into *Speak*.
 - **While it listens** the keyboard is away and a box stands over the amounts it fills in: the language and who hears, then an example to say
   until the first word, then the words as they come. A haptic says it is ready. A tap on the words is the same as the microphone, now *Stop*:
-  it takes what was said. The microphone has a halo as loud as the voice (none with reduced motion), and a circle that turns while the last
-  words are on their way.
+  it takes what was said. Behind the microphone's icon a circle grows with the voice (none with reduced motion), and one turns while the last
+  words are on their way. The box is scrolled into sight, and again with what came of it.
 - **Who can't hear is said**: a service that may not use the microphone, or doesn't know the language, leads back to the options, greyed there with
   its reason, and isn't asked again and again.
 - **Afterwards** the box stays with the words as they were heard, and under them in the error colour what to do, in the texts every app has
   (`texts.json`), with what can be said in the language that is listened to: *No treatment heard. Say, for example: “4 de rápida y 45 gramos de
-  hidratos”*. An amount changed by hand ends it. Where the likeliest reading has a word misheard (*Zico de rápida*) a later one is taken if
-  it is a whole sentence with every number of the first; a *no*, a question or a plan is never read away.
+  hidratos”*. An amount changed by hand ends it; *Cancel*ling the next sentence brings it back. Where the likeliest reading stops at a word that nobody knows (*Zico
+  de rápida*), a later one is taken only if it has a number there and is the same in all the rest: it never changes a number, a kind or a *no* that was heard.
 - **Corrections**: the next sentence is read with what the form holds, and says which fields it fills in and which it empties (*no, 18 de lenta* over
   18 of rapid leaves only the long-acting).
 - **Two times in one sentence** (*5 de rápida ahora y 18 de lenta hace una hora*): both stay in the form, and the one with another time says it in its
   field's name, *Lenta · hace 1 h*, where TalkBack reads it with the amount; where the name doesn't fit, the fields stand one under the other. One
-  *Save* stores each at its own time, one *Undo* takes both back, and *Highs quiet for…* counts from the rapid insulin's own. What is said without a time happens now: beside something that stood there with another time its field says
-  *Hidratos · ahora*; a time picked by hand is for what is said next. A correction moves
+  *Save* stores each at its own time, one *Undo* takes both back, and *Highs quiet for…* counts from the rapid insulin's own. Where one of them is of now
+  the button says *Now*. ***Ahora* is now, whatever time the form has**: beside a dose an hour ago the field says *Hidratos · ahora*, and *no, ahora* puts the button
+  back to *Now*. What is said without a time takes the form's, on the button, as what is typed does. A time that was yesterday's has its day: *he cenado 60
+  gramos a las 9*, said at 8:30 am, is *Ayer 21:00*, also in a field (*Hidratos · ayer 21:00*). *Bórralo todo* takes the time away too. A correction moves
   only its field, an amount changed by hand keeps its time, and so does a form kept over the lock screen. **The time button is for all**: another
   time there, or the same one again, ends the fields' own; they are seen to lose it (the tint) and TalkBack hears *10 min ago, for all of them*. If the
   phone can't store one of the two, *Treatment not saved* offers that one, at its time (Treatments, *After Save*).
-- **Amounts that aren't usual** are filled in and marked: *¿18u de rápida? Es lo que sueles ponerte de lenta*, or *Not your usual amount*. Usual is
-  what was logged in the last 30 days.
+- **Amounts to look at** are filled in and marked, with the reason: *¿18u de rápida? Es lo que sueles ponerte de lenta*, an amount unlike those of the last 30 days, a kind or an
+  amount that wasn't said (*9 unidades*; *no, de lenta*), one heard as a time (*4:30*), or so few carbs that portions may be meant. The warning stays while its amount does,
+  whatever is said next. For somebody on a pump *6 unidades* is rapid insulin and not marked: they take no long-acting.
 - **It stops by itself**: when the person stops talking; after 8 s without a word (*Nothing was heard*); after 20 s, with what was said so far; after
   26 s if the recogniser never answers (*Couldn't listen*). A connection that fails in the middle fills in nothing: half a sentence may be another
   amount.
@@ -618,14 +623,15 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   (Treatments, *Lock-screen countdown*).
 - **TalkBack**: *Add by voice* / *Stop listening* / *One moment…*; the line with the language and who hears is a button (*Change the language or who
   hears you*). TalkBack falls silent by itself while a microphone is on, unless there are headphones, so the start is a haptic, not words. Afterwards
-  one polite sentence: *Filled in: 6u rapid insulin · 18u long-acting insulin*, the words heard, and what to do. The options are announced as a page.
+  one polite sentence: *Filled in: 6u rapid insulin · 18u long-acting insulin, 20 min ago*, what was emptied, the words heard, and what to do. The options are announced as a page.
 - **A phone without speech recognition** (GrapheneOS, for one) has the microphone greyed; a tap says *This phone has no speech recognition*.
 - **Kept**: the language and who hears (`voice.language`, `voice.hears`, Android only, stored with *Speak*; no page in Settings, they are changed where they
   are used). `voice.hears` isn't in a settings export: each phone has its own recognisers and its own yes. Neither the sound nor the words are stored or logged.
 - **Measured** on an emulator with synthetic voices, not yet with people or on a real phone: [the numbers](evidence/69-assistants/google-android.md#the-microphone-on-android-measured);
   by hand: [QA.md](QA.md) Q42.
-- Tests: `VoiceInputTest` (what goes into the form, who hears, the limits), `VoiceDialogTest` (no sentence saves; *Save*, *Cancel*, back, the lock
-  screen, the shortcut, an alert), `VoiceSightTest` (nothing is saved below the fold), `VoiceTextsTest` (the texts are the shared ones), `VoiceGallery` (every state drawn, light and dark), `PhoneEarsTest` (it
+- Tests: `VoiceInputTest` (what goes into the form, the times, who hears, the limits), `VoiceDialogTest` (no sentence saves; *Save*, a finger that waits on it, *Cancel*, back, the lock
+  screen, the shortcut, an alert), `VoiceSightTest` (nothing is saved below the fold: a first sentence, a second one, a form from before), `VoiceTextsTest` (the texts are the shared ones, and every
+  order to save is answered), `VoiceGallery` (every state drawn, light and dark), `PhoneEarsTest` (it
   takes the phone's sound from the recogniser); in `:monitor` `AboutToSoundTest` and `AlertWhileItListensTest` (told before a ring is asked of Android). None uses a
   microphone.
 
