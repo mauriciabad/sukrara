@@ -1,0 +1,127 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "All your alerts ring like an alarm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas tus alertas suenan como una alarma"
+          }
+        }
+      }
+    },
+    "At night: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: %@"
+          }
+        }
+      }
+    },
+    "By day: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De día: %@"
+          }
+        }
+      }
+    },
+    "Lock your iPhone and wait. With your watch on, it comes only there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea el iPhone y espera. Con el reloj puesto, llega solo a él."
+          }
+        }
+      }
+    },
+    "On iPhone and Watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el iPhone y en el reloj"
+          }
+        }
+      }
+    },
+    "Only on Your Watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en el reloj"
+          }
+        }
+      }
+    },
+    "Open Sukrara on your iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara en el iPhone"
+          }
+        }
+      }
+    },
+    "Open Sukrara on your iPhone to see your glucose here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara en el iPhone para ver aquí tu glucosa"
+          }
+        }
+      }
+    },
+    "Try an alarm below with your watch on: some people report that their iPhone made no sound." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba una alarma aquí abajo con el reloj puesto: hay quien cuenta que su iPhone no sonó."
+          }
+        }
+      }
+    },
+    "While iPhone is locked, its notifications come only to the watch you wear. For an alert to ring on iPhone too, turn on its Ring Like an Alarm." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el iPhone bloqueado, sus notificaciones llegan solo al reloj que llevas puesto. Para que una alerta suene también en el iPhone, activa en ella Sonar como una alarma."
+          }
+        }
+      }
+    },
+    "With Your Apple Watch On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el Apple Watch puesto"
+          }
+        }
+      }
+    },
+    "none" : {
+      "comment" : "No alert, as in “At night: none”.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ninguna"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
