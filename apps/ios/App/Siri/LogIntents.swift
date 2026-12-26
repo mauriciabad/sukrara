@@ -52,6 +52,7 @@ struct LogTreatmentIntent: AppIntent {
         let doses = try await doses(quick)
         let now = Int64(Date.now.timeIntervalSince1970)
         let quiets = quick.quiets(doses)
+        let shown = DosesView(entries: doses.map(\.entry), whose: quick.whose, line: quiets)
         try await requestConfirmation(
             actionName: .custom(
                 acceptLabel: LocalizedStringResource("Save", table: "Siri"),
@@ -59,9 +60,7 @@ struct LogTreatmentIntent: AppIntent {
                 denyLabel: LocalizedStringResource("Don't Save", table: "Siri"),
                 denyAlternatives: [LocalizedStringResource("No, don't save it", table: "Siri")]),
             dialog: "\(QuickWords.askAloud(doses, whose: quick.whose, now: now))"
-        ) {
-            DosesView(entries: doses.map(\.entry), whose: quick.whose, line: quiets)
-        }
+        ) { @Sendable in shown }
         switch await quick.save(doses) {
         case .success(let change):
             return .result(
