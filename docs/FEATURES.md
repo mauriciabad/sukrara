@@ -412,9 +412,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     that is due in front, the other a line (*Also: Falling fast*); two rings on one reading keep the one that must be
     heard in front, on its channel (the other would be muted by Android anyway). **Separate alert notifications** (Settings ›
     Alerts, off by default; its icon Material Symbols `notification_add`, a notification of its own added: docs/36
-    §11; its summary suggests it when the Wear OS, Pixel Watch or Galaxy Wearable app is on the
-    phone; also on Settings › Status bar as *Alerts in the notification*, the other way round): Wear OS
-    never bridges an ongoing notification, so each alert is then also a notification of its own (these rules, one slot
+    §11; its summary suggests it when a watch's app is on the phone: Wear OS, Pixel Watch, Galaxy Wearable, Pebble, Gravel, microPebble or
+    Gadgetbridge (`WatchApps`); also on Settings › Status bar as *Alerts in the notification*, the other way round): none of these
+    sends an ongoing notification to the watch, so each alert is then also a notification of its own (these rules, one slot
     per group) and the glucose notification carries none. The same whenever Android doesn't show the glucose
     notification (its channel, its group or all of Sukrara's notifications turned off: *Nothing* on that page; Android
     drops every post on it): what is up moves there at once, silently. The plain
