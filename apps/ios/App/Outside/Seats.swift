@@ -34,12 +34,12 @@ nonisolated final class Seats: @unchecked Sendable {
         /// The seat of each notification that was given to come. It may be shown by now.
         var taken: [String: String] = [:]
         var free: [String] = []
-        /// The number of the next new one: none is ever named like one before.
-        var next = 0
     }
 
     private let center: any NoteCenter
     private let file: URL?
+    /// The ids of what is given as the app ends (`addAtTheEnd`). They are nobody else's seat, so they are known without the file too.
+    private let ends: Set<String>
     /// Held while iOS is handed something: all threads' in one order. Nothing that waits for iOS happens under it.
     private let lock = NSRecursiveLock()
     private var kept: Kept
@@ -48,8 +48,9 @@ nonisolated final class Seats: @unchecked Sendable {
     private var changed: [String: Int] = [:]
     private var count = 0
 
-    init(center: any NoteCenter, file: URL?) {
+    init(center: any NoteCenter, file: URL?, ends: Set<String> = []) {
         self.center = center
+        self.ends = ends
         self.file = file
         kept =
             file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
@@ -59,11 +60,7 @@ nonisolated final class Seats: @unchecked Sendable {
 
     /// All of them are with iOS before it first waits. One that is to come takes the seat of one of `old`: iOS has the old one until it
     /// has the new one. The rest of `old` goes once iOS has taken all, on a thread of iOS's: also when Sukrara gets no turn any more.
-    ///
-    /// `taken`: told on that thread too, once iOS has answered for all.
-    func add(
-        _ requests: [UNNotificationRequest], inPlaceOf old: [String], taken: (@Sendable () -> Void)? = nil
-    ) async -> [(any Error)?] {
+    func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
         guard !requests.isEmpty else { return [] }
         let answers = Answers(requests.count)
         var before: [Int: (seat: String, whose: String?)] = [:]
@@ -87,7 +84,6 @@ nonisolated final class Seats: @unchecked Sendable {
                     center.add(request) { [self] error in
                         guard answers.take(error, of: i) else { return }
                         if answers.all.allSatisfy({ $0 == nil }) { takeAway(left, givenUntil: now) }
-                        taken?()
                         all.resume()
                     }
                 }
@@ -110,13 +106,19 @@ nonisolated final class Seats: @unchecked Sendable {
         return said
     }
 
+    /// The app ends with it, maybe before the iPhone was unlocked after a restart, when the file can't be read: so it takes no seat, for a
+    /// free one may be another ring's by now. It has its own id in iOS, one of `ends`. `taken`: on any thread.
+    func addAtTheEnd(_ request: UNNotificationRequest, taken: @escaping @Sendable () -> Void) {
+        lock.withLock { center.add(request) { _ in taken() } }
+    }
+
     /// What was given to come goes, whether it still waits or is shown by now. Nothing waits for that.
     func takeAway(_ ids: [String]) {
         guard !ids.isEmpty else { return }
         lock.withLock {
             var shown = ids
             for id in ids {
-                guard let seat = kept.taken.removeValue(forKey: id) else { continue }
+                guard let seat = kept.taken.removeValue(forKey: id) ?? (ends.contains(id) ? id : nil) else { continue }
                 empty(seat)
                 shown.append(seat)
             }
@@ -154,7 +156,7 @@ nonisolated final class Seats: @unchecked Sendable {
                 guard changed[seat, default: 0] <= asked else { continue }
                 if ring.isEmpty {
                     for (id, its) in kept.taken where its == seat { kept.taken[id] = nil }
-                    if !kept.free.contains(seat) { kept.free.append(seat) }
+                    free(seat)
                 } else if let other = kept.taken[ring], other != seat, there.contains(other) {
                     empty(seat)
                 } else {
@@ -167,10 +169,8 @@ nonisolated final class Seats: @unchecked Sendable {
         }
     }
 
-    private func newSeat() -> String {
-        kept.next += 1
-        return Self.name + "\(kept.next)"
-    }
+    /// None is ever named like one before, also when the file couldn't be read or written: iOS may still have a ring under that one.
+    private func newSeat() -> String { Self.name + UUID().uuidString }
 
     private func sit(_ request: UNNotificationRequest, _ seat: String) -> UNNotificationRequest {
         count += 1
@@ -183,7 +183,8 @@ nonisolated final class Seats: @unchecked Sendable {
     private func empty(_ seat: String) {
         count += 1
         changed[seat] = count
-        if !kept.free.contains(seat) { kept.free.append(seat) }
+        let mine = count
+        free(seat)
         let content = UNMutableNotificationContent()
         // iOS refuses one without any words
         content.title = "Sukrara"
@@ -194,7 +195,10 @@ nonisolated final class Seats: @unchecked Sendable {
                 identifier: seat, content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: Self.never, repeats: false))
         ) { [self] error in
-            guard error != nil else { return }
+            guard error != nil else {
+                // what was there may have rung before iOS had this one
+                return lock.withLock { if changed[seat] == mine { center.removeDelivered([seat]) } }
+            }
             // notifications aren't allowed, so no alert goes this way that could wait for it. Nobody gets this seat any more: a removal
             // that comes late takes nothing newer
             let isFree = lock.withLock {
@@ -205,6 +209,10 @@ nonisolated final class Seats: @unchecked Sendable {
             }
             if isFree { Self.removals.tell { [center] in center.removeWaiting([seat]) } }
         }
+    }
+
+    private func free(_ seat: String) {
+        if !kept.free.contains(seat), !ends.contains(seat) { kept.free.append(seat) }
     }
 
     private func save() {
