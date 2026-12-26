@@ -365,16 +365,6 @@
         }
       }
     },
-    "Ask About the Infusion Set at a Long High" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preguntar por el set de infusión si la glucosa sigue alta"
-          }
-        }
-      }
-    },
     "Asking %@…" : {
       "localizations" : {
         "es" : {

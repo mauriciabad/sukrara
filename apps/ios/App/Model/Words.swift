@@ -504,6 +504,7 @@ nonisolated enum Words {
         case .waits: ""
         case .bounces: String(localized: .settings("Ignore Bounces Within"))
         case .sensorEnded: String(localized: .history("Sensor Ended"))
+        case .highCheck: String(localized: .pump("High That Won’t Come Down"))
         case .pumpAlarms(let gone):
             gone.sorted { $0.rawValue < $1.rawValue }.map { AlertText.preferred().pumpHeadline($0) }.formatted(
                 .list(type: .and))
@@ -515,7 +516,7 @@ nonisolated enum Words {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
-        case .alert, .mute, .noAnswer, .waits, .bounces, .sensorEnded, .pumpAlarms:
+        case .alert, .mute, .noAnswer, .waits, .bounces, .sensorEnded, .highCheck, .pumpAlarms:
             (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
         }
     }

@@ -8,15 +8,24 @@
 
     /// *Import and Export* with a made-up file on its way in, for its pictures: `-example live -page importing`. `-import asking`: a made-up
     /// account that is being asked; `part`: one that was stopped; `added`: with the yes. `-page importingSettings`: a settings file that
-    /// changes a little; `-import quiet`: one that makes nearly everything quieter; `off`: with all alerts off; `used`: with the yes.
+    /// changes a little; `-import quiet`: one that makes nearly everything quieter; `off`: with all alerts off; `used`: with the yes; `waits`: one that
+    /// waits while a request to follow does.
     struct ExampleFiles: View {
         let page: DebugPage
         @Environment(AppModel.self) private var model
 
+        private var how: String? { UserDefaults.standard.string(forKey: "import") }
+
         var body: some View {
-            NavigationStack { FilesView() }
-                .takesFiles()
-                .task { try? await show() }
+            NavigationStack {
+                if how == "waits" {
+                    WaitingView(who: Followed(whose: .theirs, name: "Ana"), code: "4821")
+                } else {
+                    FilesView()
+                }
+            }
+            .takesFiles()
+            .task { try? await show() }
         }
 
         private func show() async throws {
@@ -24,7 +33,7 @@
             guard let desk = model.fileDesk else { return }
             switch page {
             case .importing:
-                guard let how = UserDefaults.standard.string(forKey: "import") else {
+                guard let how else {
                     return desk.open(try Self.libreView())
                 }
                 desk.fetch(Self.account(isAsking: how == "asking", isPart: how == "part"))
@@ -37,7 +46,6 @@
                 if desk.imports.isEmpty { _ = await desk.add(try await desk.read(try Self.libreView()) { _ in }) }
                 await desk.look()
             case .importingSettings:
-                let how = UserDefaults.standard.string(forKey: "import")
                 var new = desk.settings
                 (new.look.unit, new.alerts[.low].threshold) = (.mmol, 80)
                 (new.alerts[.high].on, new.alerts[.veryLow].alarm, new.alerts.night.on) = (false, false, true)
@@ -48,7 +56,7 @@
                 }
                 let url = Self.place("sukrara-settings.json")
                 try SettingsFile.write(new, app: "0").write(to: url)
-                desk.open(url)
+                desk.open(url, aside: how == "waits")
                 while how == "used" {
                     if case .asksSettings? = desk.incoming?.stage { return await desk.incoming?.takeSettings() ?? () }
                     try await Task.sleep(for: .milliseconds(50))

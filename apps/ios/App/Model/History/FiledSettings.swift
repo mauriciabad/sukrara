@@ -382,7 +382,7 @@ extension FiledSettings {
             entry("pump", String(localized: .history("Alarms of a Followed Pump"))) { rules, _ in
                 String(localized: .history("\(rules.pump.count) of \(PumpAlertKind.allCases.count) on"))
             },
-            entry("highCheck", String(localized: .history("Ask About the Infusion Set at a Long High"))) { rules, _ in
+            entry("highCheck", String(localized: .pump("High That Won’t Come Down"))) { rules, _ in
                 onOff(rules.highCheck)
             },
         ]

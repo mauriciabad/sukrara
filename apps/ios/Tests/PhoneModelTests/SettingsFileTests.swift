@@ -418,7 +418,7 @@ struct SettingsFileTests {
         // and what of it is quieter is named before
         let quieter = model.quieter(with: found.settings)
         let named = quieter.ways.map(\.what)
-        #expect(named.contains(.sensorEnded))
+        #expect(named.contains(.sensorEnded) && named.contains(.highCheck))
         // by its own line, and not a second time under it
         #expect(quieter.asked.map { Words.file($0).map(\.title) } == ["Low: Later"] && !named.contains(.waits(.low)))
         #expect(named.contains(.pumpAlarms(Self.loud.pump)))

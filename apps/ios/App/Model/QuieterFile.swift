@@ -92,6 +92,8 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         /// More of a move back into range is taken for none.
         case bounces
         case sensorEnded
+        /// *High That Won't Come Down*: whether the infusion set still works is asked no more.
+        case highCheck
         /// Alarms of a followed person's pump.
         case pumpAlarms(Set<PumpAlertKind>)
     }
@@ -171,6 +173,9 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         }
         if old.sensorEnded, !new.sensorEnded {
             ways.append(.init(what: .sensorEnded, now: [.isOn(true)], then: [.isOn(false)]))
+        }
+        if old.highCheck, !new.highCheck {
+            ways.append(.init(what: .highCheck, now: [.isOn(true)], then: [.isOn(false)]))
         }
         let gone = old.pump.subtracting(new.pump)
         if !gone.isEmpty { ways.append(.init(what: .pumpAlarms(gone), now: [.isOn(true)], then: [.isOn(false)])) }
