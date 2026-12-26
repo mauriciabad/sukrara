@@ -262,6 +262,34 @@ class AnotherPersonsWatchTest {
         assertEquals("but theirs", listOf(ID), log.listed)
     }
 
+    /** The key is made when a watch first asks for it, maybe days after the change: *15 min ago* right after that is theirs. */
+    @Test
+    fun aDoseIsTheNewPersonsFromTheChangeOnNotFromTheKey() {
+        val before = clock.now()
+        clock.advance(Duration.ofMinutes(1))
+        change()
+        clock.advance(Duration.ofMinutes(20))
+        val now = theKey()
+        val at = clock.now().minus(Duration.ofMinutes(15))
+        assertEquals("from before the change", "when", dose(before, now))
+        assertEquals("a mute counts from the key", "when", mute(clock.now().minusSeconds(60), now))
+        nothingOfIt()
+        assertEquals("stored", dose(at, now))
+    }
+
+    /** The write says the moment of the phone's clock, which was a day ahead then and is right now. */
+    @Test
+    fun aChangeMadeWithTheClockAheadKeepsNothingWaiting() {
+        val right = clock.now()
+        clock.advance(Duration.ofDays(1))
+        change()
+        val key = theKey()
+        clock.instant = right
+        assertArrayEquals(key, theKey())
+        clock.advance(Duration.ofMinutes(5))
+        assertEquals("stored", dose(clock.now(), key))
+    }
+
     /** The watch app from before 26 December 2026: nothing says whether it had heard of the change, so the person decides. */
     @Test
     fun aWatchAppThatDoesntSayIsAskedAbout() {
