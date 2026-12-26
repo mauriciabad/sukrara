@@ -66,7 +66,7 @@ export const SCREENS = {
 	logged: {
 		cfg: { screen: 'logDone' },
 		title: L('Logged', 'Registrado'),
-		note: L('In the phone’s log too, with Undo.', 'También en el registro del móvil, con Deshacer.'),
+		note: L('With Undo. Not in the phone’s log yet.', 'Con Deshacer. Aún no en el registro del móvil.'),
 	},
 	queued: {
 		cfg: { screen: 'logQueued' },
@@ -86,7 +86,7 @@ export const SCREENS = {
 	alertLow: {
 		cfg: { screen: 'alert', scenario: 'low' },
 		title: L('Alert', 'Alerta'),
-		note: L('Treatment, Remind less or Mute, on the watch.', 'Tratamiento, Recordar menos o Silenciar, en el reloj.'),
+		note: L('What rings, and your glucose.', 'Qué suena, y tu glucosa.'),
 	},
 	alertVeryLow: {
 		cfg: { screen: 'alert', scenario: 'veryLow' },
