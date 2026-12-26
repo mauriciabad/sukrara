@@ -30,6 +30,12 @@ final class OutsideTheApp: Outside {
         notices.hold = { ThisApp.time.take("sensor end") }
         return notices
     }()
+    /// The set's reminders, a new reservoir, the pump's clock.
+    private let pumpNotices: PumpNotices = {
+        let notices = PumpNotices(system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
+        notices.hold = { ThisApp.time.take("pump care") }
+        return notices
+    }()
     private var last: OutsideFacts?
     private var reloaded: (at: Date, state: String) = (.distantPast, "")
     /// The widgets' file: iOS can take seconds to say where it is.
@@ -144,6 +150,7 @@ final class OutsideTheApp: Outside {
             // several at once: only the last one is worth iOS's time, and what may start a Live Activity
             guard mine == newest || inFront else { return }
             notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
+            pumpNotices.look(facts.pumpCare)
             let snapshot = snapshot(facts)
             handToWidgets(facts, snapshot, isInFront: inFront)
             let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }

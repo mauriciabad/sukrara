@@ -84,7 +84,9 @@ final class LiveLogic: Logic {
     /// Answered here before `followersAlerts` was there.
     private var isAnswered = false
     private let makesWake: () -> any WakeScheduling
-    private let zone: () -> TimeZone
+    let zone: () -> TimeZone
+    /// When a set's reminders come (Android's rules); nil = this build has none.
+    let pumpRules: (any PumpCareRules)?
 
     private var toldAlerts: AlertFacts?
     /// The time in the background for what is still to be told outside; nil = nothing is.
@@ -110,10 +112,11 @@ final class LiveLogic: Logic {
         secrets: (any SecretStoring)? = nil, isMadeUp: Bool = false,
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)? = nil,
         hold: @escaping (String) -> @Sendable () -> Void = { _ in {} },
-        followersWake: @escaping () -> any WakeScheduling = { TaskWake() }
+        followersWake: @escaping () -> any WakeScheduling = { TaskWake() },
+        pumpRules: (any PumpCareRules)? = nil
     ) {
         files.prepare()
-        (self.zone, self.hold, makesWake) = (zone, hold, followersWake)
+        (self.zone, self.hold, makesWake, self.pumpRules) = (zone, hold, followersWake, pumpRules)
         let clock = ListeningClock(clock)
         self.desk = desk
         self.files = files
@@ -134,8 +137,8 @@ final class LiveLogic: Logic {
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         alerts.asksSource = state.source.mustBeAsked
         clock.hears(!state.source.mustBeAsked)
-        // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
-        alerts.setPumpSet(nil)
+        // until the pump's part says that the answer to *Alert sources* holds, every alert rings as set
+        alerts.ringsHold = { [weak self] in self?.parts.pump.care.holds($0, at: $1) ?? false }
         if let shares {
             share = LiveShare(
                 engine: shares.engine, log: HubLog(self), secrets: shares.secrets,
@@ -1060,6 +1063,7 @@ final class LiveLogic: Logic {
     /// All that came so far is handled and on the disk.
     func settled() async {
         repeat { await line.answer(()) {} } while line.isBusy
+        await parts.pump.care.settled()
     }
 
     // MARK: telling
@@ -1233,7 +1237,7 @@ final class LiveLogic: Logic {
 
     private func tellOutsideIfDue() { if outsideDue != nil { tellOutside() } }
 
-    private func tellOutside() {
+    func tellOutside() {
         defer {
             outsideDue?()
             outsideDue = nil
@@ -1243,10 +1247,11 @@ final class LiveLogic: Logic {
             card: .of(
                 readings: past == nil ? shownReadings : readings.graph,
                 treatments: past == nil ? shownLog.entries.filter { !$0.del } : live, sensor: sensor,
-                alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
+                alerts: toldAlerts?.card ?? .none, why: why, pump: pump, params: parts.pump.care.params(look.config),
+                now: clock.now),
             newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
             sensor: state.source.readsSensor && why.state != .sensorTaken ? sensor : nil,
-            sensorEnd: sensorEnd, night: (own.night.from, own.night.to),
+            sensorEnd: sensorEnd, night: (own.night.from, own.night.to), pumpCare: parts.pump.care.telling(),
             ownSensor: state.source.readsSensor)
         outside.show(facts)
         parts.shown(facts)

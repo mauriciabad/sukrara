@@ -57,13 +57,14 @@ final class Live {
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?
     ) -> LiveLogic {
         weak var made: LiveLogic?
-        let kept = files.loadAlertSettings()
+        // while nobody can say whether the answer to *Alert sources* holds, every alert rings as set
+        let kept = files.loadAlertSettings().ringingAsSet
         let notifier = PhoneAlerts.shared.start(
             paths: files.paths, clock: PhoneClock(), unit: { made?.look.unit ?? LookFacts().unit },
-            settings: { made?.alerts.ringSettings ?? kept })
+            settings: { made?.alerts.ringSettings(at: $0) ?? kept })
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
-            isMadeUp: isMadeUp, shares: shares, hold: { ThisApp.time.take($0) })
+            isMadeUp: isMadeUp, shares: shares, hold: { ThisApp.time.take($0) }, pumpRules: PumpPart.rules)
         made = logic
         return logic
     }
@@ -122,6 +123,7 @@ final class Live {
         }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         QuickDoor.connect(logic, model)
+        PumpAnswers.connect(logic, model)
         model.tellsOpened = { [weak logic] in logic?.opened() }
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }

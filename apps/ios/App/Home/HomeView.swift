@@ -9,6 +9,7 @@ import SwiftUI
 enum HomeRoute: Hashable {
     case log, settings, following, source, sharing
     case sensor(SensorStep)
+    case pump(PumpPage)
 }
 
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
@@ -48,6 +49,7 @@ struct HomeView: View {
                 case .following: FollowingView()
                 case .source: SourceView()
                 case .sharing: SharingView()
+                case .pump(let page): PumpPageView(page: page)
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -63,6 +65,11 @@ struct HomeView: View {
         .modifier(ShakeToUndo())
         .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
+        .onChange(of: model.doors.pump.opens, initial: true) {
+            guard let page = model.doors.pump.opens else { return }
+            model.doors.pump.opens = nil
+            path.append(HomeRoute.pump(page))
+        }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
             model.answersAlert = nil

@@ -21,6 +21,8 @@ kotlin {
                 "$android/core/model/src/main/kotlin",
                 "$android/core/protocol/src/main/kotlin",
                 "$android/share/src/main/kotlin",
+                // of the monitor only when a set's reminders come and what the pump's clock says
+                "$android/monitor/src/main/kotlin/app/mauri/sukrara/monitor/pumpcare",
             )
             kotlin.exclude(
                 // the iPhone reads a sentence with the Mac's Swift
@@ -39,6 +41,9 @@ kotlin {
                 "**/share/owner/requests/**",
                 "**/share/transport/AndroidNetworkWatch.kt",
                 "**/share/transport/OkHttpWebSockets.kt",
+                "AndroidSetCarePresenter.kt",
+                "SetCareNotifier.kt",
+                "SetCareReceiver.kt",
             )
             dependencies {
                 api(project(":jdk"))

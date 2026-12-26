@@ -84,7 +84,7 @@ final class AlertPathDevice: ScenarioDevice {
         let zone: () -> TimeZone = { [weak self] in self?.zone ?? Self.utc }
         post.real = Notifier(
             center: shade, sounds: nil, text: text, clock: clock, throughFocus: { true }, zone: zone
-        ) { [weak self] in self?.alerts?.ringSettings ?? settings }
+        ) { [weak self] in self?.alerts?.ringSettings(at: $0) ?? settings }
         alerts = AlertController(
             settings: settings, clock: clock, store: store, notifier: post, wake: wake, zone: zone,
             wearersOwn: role == .wearer)

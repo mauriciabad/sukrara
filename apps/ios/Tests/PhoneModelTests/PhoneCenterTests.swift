@@ -234,7 +234,7 @@ private final class KeptState: AlertStateStoring {
         let kept = settings
         let notifier = Notifier(
             center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true }
-        ) { made?.ringSettings ?? kept }
+        ) { made?.ringSettings(at: $0) ?? kept }
         alerts = AlertController(settings: settings, clock: clock, store: state, notifier: notifier, wake: NoWake())
         made = alerts
         alerts.plansAhead = true

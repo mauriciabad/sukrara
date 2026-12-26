@@ -12,9 +12,106 @@ import SukraraCore
 final class PumpPart: HubPart, PumpAsks {
     private unowned let hub: LiveLogic
     private let door: PumpDoor
+    /// The infusion set, its reminders, the pump's clock, and what the rules know of the pump.
+    let care: PumpCare
 
     init(_ hub: LiveLogic, _ door: PumpDoor) {
         (self.hub, self.door) = (hub, door)
+        care = PumpCare(
+            kept: hub.files.pumpCare(hub.clock), memory: hub.files.pumpCareMemory(hub.clock), rules: hub.pumpRules,
+            clock: hub.clock, zone: hub.zone)
         door.hub = self
+        door.care = care
+        care.log = { [weak hub] in await hub?.log($0) ?? .failure(.notStored) }
+        care.changed = { [weak self] in
+            self?.look()
+            self?.hub.tellOutside()
+        }
+    }
+
+    /// When a set's reminders come: Android's rules. nil in a build without Kotlin: their rows stay greyed.
+    static var rules: (any PumpCareRules)? {
+        #if canImport(SukraraKotlin)
+            KotlinPumpCareRules()
+        #else
+            nil
+        #endif
+    }
+
+    func begin() async {
+        await care.load()
+        look()
+    }
+
+    func heard(_ fact: Fact) {
+        switch fact {
+        case .pumpUse(let now): take(PumpCare.PumpUse(now))
+        case .pump, .treatments, .source: look()
+        // the night's hours are among the alerts' settings
+        case .alerts: if night != care.now.night { look() }
+        default: break
+        }
+    }
+
+    /// Which pump is in use, as somebody said or as its source says it.
+    func take(_ use: PumpCare.PumpUse) {
+        care.take(use)
+        look()
+    }
+
+    private var night: Night {
+        let night = hub.alerts.settings.night
+        return Night(from: night.from, to: night.to)
+    }
+
+    /// The pump, the set or whose they are may have changed.
+    private func look() {
+        let source = hub.state.source
+        let before = care.now
+        care.look(
+            .init(
+                history: hub.history?.id, isTheirs: source.person == .theirs, isLinked: source.isLinked,
+                glucose: source.kind, pump: hub.pump, changes: hub.log.entries.filter { $0.k == .site }, night: night,
+                use: care.now.use))
+        if let set = care.checklist { hub.alerts.setPumpSet(set) }
+        if care.isAboutAnother(hub.own) { hub.line.add { [weak self] in await self?.forgetRings() } }
+        // how long the pump's data counts moved: what iOS was given to ring later goes by it
+        if !hub.own.rings.isEmpty, care.now != before || care.now.use != asked { hub.alerts.ringsMoved() }
+        asked = care.now.use
+    }
+    private var asked = PumpCare.PumpUse()
+
+    /// *Where should your alerts ring?* was answered about another pump: every alert rings as set, and it is asked again.
+    private func forgetRings() async {
+        guard care.isAboutAnother(hub.own) else { return }
+        var new = hub.own
+        (new.rings, new.ringsPump) = ([], "")
+        // refused by the disk it doesn't hold all the same (`holds`), and goes with the next look
+        _ = await hub.set(alerts: new)
+    }
+
+    /// iOS may have started the app for just this answer: what was kept is read first.
+    @discardableResult
+    func answer(_ answer: PumpAnswer) async -> Answer {
+        await hub.settled()
+        let done = await care.answer(answer)
+        await hub.settled()
+        return done
+    }
+
+    /// *Turn Off* on the high's checklist: this iPhone's own switch, whosever levels are in force.
+    func turnHighCheckOff() async {
+        await hub.settled()
+        var new = hub.alerts.settings
+        new.highCheck = false
+        _ = await hub.set(alerts: new)
+    }
+}
+
+extension PumpCare.PumpUse {
+    init(_ facts: PumpFacts) {
+        isUsed = facts.usesPump ? true : facts.isAnswered ? false : nil
+        system = facts.pump
+        clock = facts.clock.map { PumpClock(offsetS: $0.offsetS, t: $0.t) }
     }
 }

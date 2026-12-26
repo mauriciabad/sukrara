@@ -229,6 +229,7 @@ nonisolated enum Words {
             asked.rules.night.on
                 ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
+        case .rings: String(localized: .pump("No sound for lows and highs?"))
         case .source, nil: String(localized: "Make alerts quieter?")
         }
     }
@@ -256,8 +257,12 @@ nonisolated enum Words {
                 said.append(([loss.kind], loss))
             }
         }
-        return said.map { text($0.kinds, $0.loss.when, $0.loss.to) }.joined(separator: " ")
+        let pump = asked.what.silencesLows ? [String(localized: .pump(rings))] : []
+        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + pump).joined(separator: " ")
     }
+
+    private static let rings: String.LocalizationValue =
+        "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound. A very low, an extremely high and no readings still ring here. If your pump’s data stops, every alert rings as you set it."
 
     private static func asNotification(_ when: Quieter.When) -> String? {
         switch when {
@@ -334,7 +339,7 @@ nonisolated enum Words {
 
     static func button(_ asked: AlertsDraft.Asked) -> String {
         switch asked.by {
-        case .sound: String(localized: "No Sound")
+        case .sound, .rings: String(localized: "No Sound")
         case .night where asked.rules.night.on: String(localized: "Turn On")
         case .alerts, .night, .alert, .alarm: String(localized: "Turn Off")
         case .source, .nightStart, .nightEnd, nil: String(localized: "Change")

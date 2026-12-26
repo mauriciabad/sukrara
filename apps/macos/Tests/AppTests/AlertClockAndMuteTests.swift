@@ -413,7 +413,9 @@ import UserNotifications
     /// The heads-up before LibreView's maintenance waits for a moment, not for a clock's hour.
     @Test func theMaintenanceHeadsUpComesAtItsMomentAnywhere() throws {
         let center = FakeCenter()
-        let n = Notifier(center: center, sounds: nil, text: AlertText(language: .en), clock: clock) { AlertSettings() }
+        let n = Notifier(center: center, sounds: nil, text: AlertText(language: .en), clock: clock) { _ in
+            AlertSettings()
+        }
         let start = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 60).rounded() * 60 + 3 * 86400)
         n.scheduleMaintenance(
             MaintenanceWindow(start: start, end: start.addingTimeInterval(3600), live: true), now: Date())

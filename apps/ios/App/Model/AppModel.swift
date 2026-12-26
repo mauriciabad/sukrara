@@ -241,7 +241,7 @@ final class AppModel {
     func card(at now: Date) -> CardData {
         CardData.of(
             readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why, pump: pump,
-            now: now)
+            params: pumpCare?.params(look.config) ?? PumpParams(), now: now)
     }
 
     /// The reading nearest to `entry`, at most 15 min away.
@@ -275,7 +275,7 @@ final class AppModel {
         await add(doses.map { Treatment(k: $0.kind, a: $0.amount, t: $0.at, u: stamp, o: origin) })
     }
 
-    private func add(_ new: [Treatment]) async -> Result<LogChange, Problem.Error> {
+    func add(_ new: [Treatment]) async -> Result<LogChange, Problem.Error> {
         if let problem = problem(.log, await logic.log(new)) { return .failure(Problem.Error(problem: problem)) }
         let added = LogChange(.added, new)
         change = added
@@ -500,7 +500,7 @@ final class AppModel {
         await readPhone()
     }
 
-    private func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
+    func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
         if case .failure(let why) = answer { Problem(doing: doing, why: why) } else { nil }
     }
 }

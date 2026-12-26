@@ -21,6 +21,7 @@
             who = sharing
             facts = DebugFacts(scene, now: .now)
             doors.show(scene)
+            doors.pump.care?.log = { [weak self] in await self?.log($0) ?? .failure(.notStored) }
         }
 
         private lazy var scripted: ScriptedSharing? = {
@@ -31,6 +32,26 @@
         var sharing: any Sharing { scripted ?? NoSharing() }
         private lazy var scriptedPumps = ScriptedPumps { [weak self] in self?.tell($0) }
         var pumps: any Pumps { scriptedPumps }
+
+        /// The scene's pump, and its infusion set by the log.
+        private func lookAtPump() {
+            var now = PumpCare.Now()
+            now.history = facts.glucose.history ?? "example"
+            (now.isTheirs, now.isLinked) = (facts.source.person == .theirs, facts.source.isLinked)
+            now.glucose = facts.source.kind
+            now.changes = facts.treatments.filter { $0.k == .site }
+            if [.pump, .pumpLate].contains(scene) {
+                let use = ScriptedPump.use(late: scene == .pumpLate, now: .now)
+                now.pump = ScriptedPump.state(late: scene == .pumpLate, now: .now)
+                now.use = PumpCare.PumpUse(use)
+                tell(.pump(now.pump))
+                tell(.pumpUse(use))
+            } else {
+                now.use = PumpCare.PumpUse(scriptedPumps.facts)
+            }
+            doors.pump.care?.look(now)
+            _ = doors.pump.care?.telling()
+        }
 
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell
@@ -56,6 +77,7 @@
             tell(.look(facts.look))
             tell(.sensorEnd(facts.sensorEnd))
             if let scripted { tell(.sharing(scripted.facts)) }
+            lookAtPump()
         }
 
         /// The days before those the scene tells, made up as they are asked for: `-days 90`.

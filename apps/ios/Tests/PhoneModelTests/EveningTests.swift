@@ -58,7 +58,7 @@ private final class Evening {
         let notifier = Notifier(
             center: center, sounds: SoundLibrary(source: Self.sounds, paths: paths), text: AlertText(language: .en),
             clock: clock, throughFocus: { true }, zone: { [unowned self] in zone }
-        ) { made?.alerts.ringSettings ?? kept }
+        ) { made?.alerts.ringSettings(at: $0) ?? kept }
         desk = HandDesk()
         seen = Seen()
         logic = LiveLogic(

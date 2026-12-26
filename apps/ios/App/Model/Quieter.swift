@@ -5,7 +5,7 @@ import SukraraAlerts
 
 /// What a change of the alerts' settings makes quieter of the two that keep a person safe, a very low and no readings: asked
 /// before it holds (the owner, 2026-12-25). Whatever changed it: what would ring at each minute of a day is compared before
-/// and after. Levels, repeats and the other alerts are no part of it.
+/// and after. Levels, repeats and the other alerts are no part of it, but for one: a low that only the pump rings for.
 nonisolated struct Quieter: Equatable, Sendable {
     /// One alert that comes more quietly then.
     struct Loss: Hashable, Sendable {
@@ -24,6 +24,8 @@ nonisolated struct Quieter: Equatable, Sendable {
     /// The switch of all alerts.
     var allOff = false
     var losses: [Loss]
+    /// *Alert sources* without Sukrara: a low that rang here comes without a sound, and so do highs and fast changes (SPEC §2).
+    var silencesLows = false
 
     static let kinds: [AlertKind] = [.veryLow, .noData]
 
@@ -31,7 +33,11 @@ nonisolated struct Quieter: Equatable, Sendable {
     static func from(_ old: AlertSettings, to new: AlertSettings, alarmsAllowed: Bool) -> Quieter? {
         let losses = kinds.flatMap { losses($0, old, new, alarmsAllowed) }
         let allOff = old.on && !new.on
-        return losses.isEmpty && !allOff ? nil : Quieter(allOff: allOff, losses: losses)
+        let silencesLows =
+            old.preset != .quiet && new.preset == .quiet
+            && [false, true].contains { new.reach(.low, atNight: $0, alarmsAllowed: alarmsAllowed) > .silent }
+        guard !losses.isEmpty || allOff || silencesLows else { return nil }
+        return Quieter(allOff: allOff, losses: losses, silencesLows: silencesLows)
     }
 
     private static func losses(
@@ -83,6 +89,8 @@ nonisolated struct Quieter: Equatable, Sendable {
 /// What a person touches to change what rings: a question comes out of it.
 nonisolated enum AlertControl: Hashable, Sendable {
     case alerts, source, night, nightStart, nightEnd, sound
+    /// *Where should your alerts ring?*
+    case rings
     case alert(AlertKind, atNight: Bool)
     case alarm(AlertKind, atNight: Bool)
 }

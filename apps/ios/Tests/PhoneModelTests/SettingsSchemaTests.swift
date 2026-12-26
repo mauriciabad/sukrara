@@ -35,7 +35,7 @@ struct SettingsSchemaTests {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
-        #expect(stores == ["alerts", "look", "sensorEnd", "source", "pump", "keychain"])
+        #expect(stores == ["alerts", "look", "sensorEnd", "source", "pump", "pumpCare", "keychain"])
     }
 
     @Test func alerts() throws {
@@ -90,6 +90,14 @@ struct SettingsSchemaTests {
     @Test func pump() throws {
         let stored = try object(try JSONEncoder().encode(PumpChoice()))
         #expect(Set(try places("pump").map(\.key)) == Set(stored.keys))
+    }
+
+    @Test func pumpCare() throws {
+        let stored = try object(try JSONEncoder().encode(KeptPumpCare()))
+        #expect(Set(try places("pumpCare").map(\.key)) == Set(stored.keys))
+        for row in try places("pumpCare") where row.preset != nil && row.id != "pump.sets" {
+            #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
+        }
     }
 
     @Test func secrets() throws {
