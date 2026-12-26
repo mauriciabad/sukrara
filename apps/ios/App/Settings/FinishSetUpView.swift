@@ -56,7 +56,9 @@ extension AppModel {
 /// A page that a package brings, if it can be used here now.
 enum SetUpPlace {
     static func row(_ page: SettingsPage, _ model: AppModel) -> SettingsRow? {
-        AllPlaces.settings(model).first { $0.place == .at(page) && $0.why == nil && $0.view != nil }
+        // *Finish Setting Up* is a row too, and this is asked for it
+        AllPlaces.settings(model, without: SettingsPlaces.self)
+            .first { $0.place == .at(page) && $0.why == nil && $0.view != nil }
     }
 }
 

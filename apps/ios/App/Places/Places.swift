@@ -37,14 +37,26 @@ enum AllPlaces {
         SettingsPlaces.self, RunningPlaces.self,
     ]
 
-    static func settings(_ model: AppModel) -> [SettingsRow] { all.flatMap { $0.settings(model) } }
+    private static let turns = Turns()
+
+    /// `without`: a package that looks at the others' rows for its own answer leaves itself out.
+    static func settings(_ model: AppModel, without itself: (any Places.Type)? = nil) -> [SettingsRow] {
+        ask("rows", all.filter { itself == nil || $0 != itself! }) { $0.settings(model) }
+    }
     /// One of each: two packages may name the same row.
     static func finds(_ page: SettingsPage) -> [LocalizedStringResource] {
         var known: Set<String> = []
         return all.flatMap { $0.finds[page] ?? [] }.filter { known.insert($0.key).inserted }
     }
-    static func home(_ model: AppModel, now: Date) -> [HomeCard] { all.flatMap { $0.home(model, now: now) } }
-    static func start(_ model: AppModel) -> [StartPlace] { all.flatMap { $0.start(model) } }
+    static func home(_ model: AppModel, now: Date) -> [HomeCard] { ask("home", all) { $0.home(model, now: now) } }
+    static func start(_ model: AppModel) -> [StartPlace] { ask("start", all) { $0.start(model) } }
+
+    private static func ask<Answer>(
+        _ what: String, _ places: [any Places.Type], _ answer: (any Places.Type) -> [Answer]
+    ) -> [Answer] {
+        places.flatMap { place in turns.take("\(place).\(what)") { answer(place) } }
+    }
+
     #if DEBUG
         static func picture(_ name: String, _ model: AppModel) -> AnyView? {
             all.lazy.compactMap { $0.pictures(model)[name] }.first
