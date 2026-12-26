@@ -230,6 +230,21 @@
             }
         }
 
+        private nonisolated final class Step: Sendable {
+            let at = Mutex(0)
+            func goes(from: Int, to: Int) -> Bool {
+                at.withLock {
+                    guard $0 == from else { return false }
+                    $0 = to
+                    return true
+                }
+            }
+        }
+
+        private nonisolated static func waits(_ until: () -> Bool) {
+            for _ in 0..<300 where !until() { Thread.sleep(forTimeInterval: 0.01) }
+        }
+
         private static func asUsual(_ http: MadeUp) { http.instead.withLock { $0 = { _, _, _ in nil } } }
 
         @Test func the90DaysComeOnceByThemselves() async throws {
@@ -316,33 +331,29 @@
             await rig.end()
         }
 
-        @Test func anExpiredTokenIsRenewedOnceByTheSource() async throws {
+        /// Whoever hears first that the token is over has it renewed, and the other one goes on with the new one.
+        @Test(arguments: [true, false]) func anExpiredTokenIsRenewedOnceByTheSource(reportIsFirst: Bool) async throws {
             let clock = FakeClock(Self.noon)
             let (http, rig, expect) = try begun(clock)
             let source = rig.source
-            let (isFirst, heard) = (Rig.Flag(), Rig.Flag())
-            heard.on.withLock { $0 = false }
-            // from the third report on the token is over, and the glucose of now finds that out in the same moment
+            // 0: as usual · 1: the token is over, the third report was asked · 2: so was the glucose of now, with the same one
+            let step = Step()
+            let isRenewed: @Sendable () -> Void = { [http] in
+                Self.waits { http.state.withLock { $0.renewals } > 0 }
+                // and stored
+                Thread.sleep(forTimeInterval: 0.2)
+            }
             http.instead.withLock {
                 $0 = { [http] path, _, count in
-                    if path.hasSuffix("display/message"), !isFirst.on.withLock({ $0 }), !heard.on.withLock({ $0 }) {
-                        // it was asked with the old one, and hears of that only once the report has the new one
-                        heard.on.withLock { $0 = true }
-                        for _ in 0..<200 where http.state.withLock({ $0.renewals }) == 0 {
-                            Thread.sleep(forTimeInterval: 0.01)
-                        }
-                        Thread.sleep(forTimeInterval: 0.2)
+                    if path.hasSuffix("display/message"), step.goes(from: 1, to: 2) {
+                        if reportIsFirst { isRenewed() }
                         return (401, Data(), [:])
                     }
-                    guard path.hasSuffix("generateReport"), count == 2 else { return nil }
-                    let first = isFirst.on.withLock { now in
-                        defer { now = false }
-                        return now
-                    }
-                    guard first else { return nil }
+                    guard path.hasSuffix("generateReport"), count == 2, step.goes(from: 0, to: 1) else { return nil }
                     http.state.withLock { $0.access = "over" }
                     Task { await source.retry(byPerson: false) }
-                    for _ in 0..<200 where !heard.on.withLock({ $0 }) { Thread.sleep(forTimeInterval: 0.01) }
+                    Self.waits { step.at.withLock { $0 } == 2 }
+                    if !reportIsFirst { isRenewed() }
                     return (401, Data(), [:])
                 }
             }
