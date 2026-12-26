@@ -1,5 +1,5 @@
 ---
-apps: [android, aura, garmin-app, garmin-field]
+apps: [aura, garmin-app, garmin-field]
 kind: fix
 features: [wrist.fresh, wrist.alerts, wrist.complications, wrist.record]
 ---

@@ -4,6 +4,31 @@ Each release of Sukrara for Mac (GitHub tag `mac-v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.24.2 — 2026-12-26
+
+- **Night alerts start as a copy of your alerts by day.** Turn them on for the first time and every alert is at night as you have it by
+  day; then change what should be different. Before, they started from Sukrara's own levels, whatever you had chosen. Turned off and on
+  again, or with the day changed later, they stay as you left them. What you have already set for the night doesn't change (#405).
+- **If you follow somebody with *Their settings* and never set night alerts on your device, the night now goes by your day.** Have *Low*
+  ring like an alarm by day and **from this version it rings like an alarm at night too**, also in *Do Not Disturb*; until now it was an
+  ordinary notification while their night alerts were on. It works both ways: what you make quieter by day from now on is quieter at night
+  too (#405).
+- **Not if *Very low*, *Extremely high* or *No data* was quieter on your device by day when you updated.** So that no night gets quieter by
+  the update, it then stores a night of your own: those three as loud as before, the rest as by day at that moment. That night stays as it
+  is when you change the day: *Low* made to ring like an alarm later is still a notification at night, until you change it there too (#405).
+- **Every alert's page says how it comes at night**, right under *Like an alarm* while night alerts are on: *At night too* while it goes by the day, or *At
+  night: a notification*. From there you change the night (#405).
+- **Turn Off on the high checklist's notification stays off.** The next change you made in Settings › Alerts turned the checklist on
+  again, without a word.
+- **Juggluco**: Sukrara keeps to your own phone more surely when another one is on the network.
+- **A history you chose to keep is no longer deleted when the disk is full.** After *Stop Following*, Sukrara puts it aside the next time it
+  starts with room for it.
+- **Following a phone nearby works without internet**: the Mac's request, and treatments that no one took yet, go to their phone over Bluetooth as soon as it is connected. Before, they waited for the internet.
+- **Pairing nearby without internet shows the glucose at once.** After you confirmed the code, the Mac waited for the next Bluetooth connection before the phone sent it what had come before. Now it gets the last day and everything new right away.
+- **A saved history that can't be read for a moment is no longer lost.** If the disk refused the file with your readings, treatments or
+  pump, the next one was saved over it. Now the file stays as it is, what comes meanwhile is kept beside it, and both become one once it
+  can be read. Alerts go on all the while; if you had muted some, you may have to mute them again. If it lasts some minutes, Sukrara says so.
+
 ## 0.24.1 — 2026-12-25
 
 - **A number that can't be true no longer closes Sukrara.** One far too large, from a source or another Sukrara, could close the app, and no
