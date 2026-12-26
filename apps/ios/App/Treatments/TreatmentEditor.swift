@@ -375,7 +375,9 @@ private struct AmountRow: View {
         } label: {
             Label {
                 Text(name)
-                if let odd { Text(verbatim: SaidWords.odd(odd)).font(.subheadline).foregroundStyle(.secondary) }
+                if let odd {
+                    Text(verbatim: SaidWords.odd(odd, kind, text)).font(.subheadline).foregroundStyle(.secondary)
+                }
             } icon: {
                 KindMark(kind: kind)
             }

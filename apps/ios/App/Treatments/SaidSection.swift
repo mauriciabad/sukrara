@@ -84,7 +84,7 @@ struct SaidRow: View {
                 if line != text { isTyping = false }
                 if line != dictation.sentence { dictation.type(line, in: form) }
             },
-            prompt: Text(.voice("Say or type: 4 rapid and 18 long-acting")), axis: .vertical
+            prompt: Text(.voice("Say or type: \(SpokenLanguage.example(dictation.language))")), axis: .vertical
         ) {
             Text(.voice("What you said"))
         }
@@ -135,7 +135,9 @@ struct SaidRow: View {
             Button(.voice("Download")) { dictation.download() }.buttonStyle(.borderless)
         case .some(let problem): Said(problem, dictation.language)
         case nil:
-            if let unclear = dictation.form?.unclear, unclear.why != .odd { SaidLine(text: QuickWords.why(unclear)) }
+            if let unclear = dictation.form?.unclear, unclear.why != .odd {
+                SaidLine(text: SaidWords.why(unclear, in: dictation.language))
+            }
             ForEach(dictation.form?.otherTime ?? [], id: \.kind) { SaidLine(text: SaidWords.otherTime($0)) }
         }
     }

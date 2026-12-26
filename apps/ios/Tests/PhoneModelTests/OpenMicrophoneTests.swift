@@ -33,10 +33,12 @@ struct OpenMicrophoneTests {
         init(onMain: Bool = true) { self.onMain = onMain }
 
         func take(_ options: UNNotificationPresentationOptions) {
-            if onMain { #expect(Thread.isMainThread, "UIKit ends an app that answers from elsewhere") }
+            let isMain = Thread.isMainThread
             answers.withLock { $0.append((options, ContinuousClock.now - since)) }
+            if onMain, !isMain { elsewhere.withLock { $0 = true } }
         }
 
+        private let elsewhere = Mutex(false)
         private let others = Mutex(0)
         func add() { others.withLock { $0 += 1 } }
         var added: Int { others.withLock { $0 } }
@@ -48,6 +50,7 @@ struct OpenMicrophoneTests {
         func wait() async throws {
             for _ in 0..<500 where all.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
             try await Task.sleep(for: .milliseconds(150))
+            #expect(!elsewhere.withLock { $0 }, "UIKit ends an app that answers from another thread than the main one")
         }
     }
 

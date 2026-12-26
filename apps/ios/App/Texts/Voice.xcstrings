@@ -35,6 +35,23 @@
         }
       }
     },
+    "%@ of %@? That's what you usually take of %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@? That's what you usually take of %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ de %@? Es lo que sueles ponerte de %@"
+          }
+        }
+      }
+    },
     "%@ wasn't downloaded. Try again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -82,6 +99,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Está sonando una alerta"
+          }
+        }
+      }
+    },
+    "Check the amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the amount"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la cantidad"
           }
         }
       }
@@ -205,6 +239,23 @@
         }
       }
     },
+    "long-acting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "long-acting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lenta"
+          }
+        }
+      }
+    },
     "No microphone found" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -218,6 +269,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha encontrado ningún micrófono"
+          }
+        }
+      }
+    },
+    "No treatment heard. Say, for example: “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No treatment heard. Say, for example: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: «%@»"
+          }
+        }
+      }
+    },
+    "Not clear what to correct. Say all of it again, or change it by hand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not clear what to correct. Say all of it again, or change it by hand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+          }
+        }
+      }
+    },
+    "Not clear when it was. Check the time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not clear when it was. Check the time"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro cuándo fue. Comprueba la hora"
+          }
+        }
+      }
+    },
+    "Not understood: “%@”. Check the amounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not understood: “%@”. Check the amounts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
+          }
+        }
+      }
+    },
+    "Not your usual amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not your usual amount"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es tu cantidad habitual"
           }
         }
       }
@@ -256,19 +392,36 @@
         }
       }
     },
-    "Say or type: 4 rapid and 18 long-acting" : {
+    "rapid" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say or type: 4 rapid and 18 long-acting"
+            "value" : "rapid"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di o escribe: 4 de rápida y 18 de lenta"
+            "value" : "rápida"
+          }
+        }
+      }
+    },
+    "Say or type: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say or type: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di o escribe: %@"
           }
         }
       }
@@ -341,6 +494,74 @@
         }
       }
     },
+    "That sounds like a question. Say what you took" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like a question. Say what you took"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
+          }
+        }
+      }
+    },
+    "That sounds like something you haven't taken yet. Save it once you have" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like something you haven't taken yet. Save it once you have"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
+          }
+        }
+      }
+    },
+    "The other insulin has that same amount. If you took only one, remove the other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The other insulin has that same amount. If you took only one, remove the other"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La otra insulina tiene esa misma cantidad. Si solo te has puesto una, quita la otra"
+          }
+        }
+      }
+    },
+    "There was a “no” in it. Say only what you took" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There was a “no” in it. Say only what you took"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
+          }
+        }
+      }
+    },
     "This iPhone can't understand %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -354,6 +575,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este iPhone no entiende: %@"
+          }
+        }
+      }
+    },
+    "Two amounts of the same kind. Say the total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two amounts of the same kind. Say the total"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos cantidades del mismo tipo. Di el total"
           }
         }
       }
@@ -388,6 +626,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "También puedes escribir la frase."
+          }
+        }
+      }
+    },
+    "“%@” is more than can be saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is more than can be saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es más de lo que se puede guardar"
+          }
+        }
+      }
+    },
+    "“%@” is what the food weighs. Say its carbs: “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is what the food weighs. Say its carbs: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es lo que pesa la comida. Di sus hidratos: «%@»"
+          }
+        }
+      }
+    },
+    "“%@” of what? Say the amount and the kind together: “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” of what? Say the amount and the kind together: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿«%@» de qué? Di la cantidad y el tipo juntos: «%@»"
+          }
+        }
+      }
+    },
+    "“%@”: each, or all of it? Say the total: “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: each, or all of it? Say the total: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿cada uno o todo junto? Di el total: «%@»"
+          }
+        }
+      }
+    },
+    "“%@”: the amount is missing. Say both together: “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: the amount is missing. Say both together: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: falta la cantidad. Di las dos cosas juntas: «%@»"
           }
         }
       }
