@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.SukraraDatabase
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.reflect.KClass
 
 /**
@@ -220,8 +221,21 @@ class DesktopStorage(
             else -> bindText(i, v.toString())
         }
 
-    /** null = damaged there. A file that can't be opened just now says nothing of its rows: the whole of it is tried again ([DamagedDatabase]). */
-    private fun <T> readable(block: () -> T): T? = try { block() } catch (e: SQLiteException) { if (e.passing) throw e else null }
+    /**
+     * null = damaged there. A file that can't be opened just now says nothing of its rows: the whole of it is tried again ([DamagedDatabase]).
+     * So is one that can't be read: another program may have a part of it locked, which Windows tells like a disk that is broken there. A disk
+     * is still broken after [MOST_UNREAD] times, about a minute, and is stepped over.
+     */
+    private fun <T> readable(block: () -> T): T? =
+        try {
+            block()
+        } catch (e: SQLiteException) {
+            if (e.passing || e.code == UNREAD && unread.getAndIncrement() < MOST_UNREAD) throw e
+            null
+        }
+
+    /** How often a salvage of this run ended because a part of the file couldn't be read. */
+    private val unread = AtomicInteger()
 
     /** Windows' performance counter goes on through sleep. */
     override fun elapsedMs() = System.nanoTime() / 1_000_000
@@ -229,6 +243,10 @@ class DesktopStorage(
     companion object {
         const val FIRST = "1"
         private const val ROWID = "salvage_rowid"
+
+        /** SQLITE_IOERR. */
+        private const val UNREAD = 10
+        private const val MOST_UNREAD = 5
 
         /** The versions a database of Sukrara's may be of, later ones too. */
         private val VERSIONS = 1..999
