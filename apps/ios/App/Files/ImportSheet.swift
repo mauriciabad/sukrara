@@ -64,6 +64,8 @@ extension View {
 /// A file that waits because an alert rings, or something was tapped outside the app: wherever the app may be then, and
 /// where files are imported.
 struct WaitingFile: View {
+    /// On a white page the group is grey, as home's others; else a list's own.
+    var isOnWhite = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -71,7 +73,7 @@ struct WaitingFile: View {
             Section {
                 WaitingFileBlock(run: run, desk: desk)
                     .listRowInsets(WaitingFileBlock.insets)
-                    .listRowBackground(Color.group)
+                    .listRowBackground(isOnWhite ? Color.group : nil)
             }
         }
     }
