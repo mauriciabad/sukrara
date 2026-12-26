@@ -8,7 +8,7 @@
 #   mac-appstore.sh) "release"; without (tools/install.sh, CI) "development <commits> <commit> <date>", so About and
 #   Settings say "Development build · …": a build that isn't a published release never shows the release wording
 # - bundle id app.mauri.sukrara, version / build = tools/release/version.sh mac (dev builds may add .<yyMMddHHmm>)
-# - the widget extension (app.mauri.sukrara.widget), the restart helper and the assistants' helper (Contents/Helpers/SukraraRestart, SukraraMCP) are inside
+# - the widget extension (app.mauri.sukrara.widget) and the restart helper (Contents/Helpers/SukraraRestart) are inside
 # - the camera's usage description (the QR scanner; macOS ends an app that opens the camera without one)
 # - signed (unless --unsigned): codesign --verify --deep --strict, team QWUV9H4A3G on the app and the appex; the
 #   camera entitlement (the hardened runtime blocks the camera without it); the entitlements only a provisioning
@@ -101,18 +101,10 @@ if [ -d "$appex" ] && [ "$(plist "$appex" CFBundleIdentifier)" = app.mauri.sukra
 else bad "SukraraWidget.appex (app.mauri.sukrara.widget) missing"; fi
 restart="$app/Contents/Helpers/SukraraRestart"
 [ -x "$restart" ] && ok "restart helper inside" || bad "Contents/Helpers/SukraraRestart missing: nothing would start Sukrara after a crash"
-mcp="$app/Contents/Helpers/SukraraMCP"
-# it runs, and gives its three tools (signed for the store's upload it can't run here)
-if codesign -dvv "$mcp" 2>&1 | grep -q -e "Authority=Apple Distribution:" -e "Authority=3rd Party Mac"; then ok "assistants' helper signed for upload, not run"
-elif [ "$(echo '{"id":1,"method":"tools/list"}' | "$mcp" 2>/dev/null | grep -o '"inputSchema"' | wc -l | tr -d ' ')" = 3 ]; then ok "assistants' helper gives three tools"
-else bad "the assistants' helper doesn't run or doesn't give its three tools"; fi
-[ -x "$mcp" ] && ok "assistants' helper inside" || bad "Contents/Helpers/SukraraMCP missing: ChatGPT and Claude couldn't ask"
-if grep -q GlucoseNowIntent "$app/Contents/Resources/Metadata.appintents/extract.actionsdata" 2>/dev/null; then ok "actions for Spotlight and Shortcuts"
-else bad "no Metadata.appintents: macOS wouldn't know the actions"; fi
 
 if [ "$mode" != --unsigned ]; then
   if codesign --verify --deep --strict "$app" 2>/dev/null; then ok "signature verifies"; else bad "codesign --verify --deep --strict fails"; fi
-  for b in "$app" "$appex" "$restart" "$mcp"; do
+  for b in "$app" "$appex" "$restart"; do
     team="$(codesign -dv "$b" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
     [ "$team" = QWUV9H4A3G ] && ok "team $team: $(basename "$b")" || bad "$(basename "$b") team '$team' (want QWUV9H4A3G)"
   done
@@ -144,18 +136,10 @@ fi
 if [ "$mode" != --unsigned ]; then
   sandbox_ents="com.apple.security.network.client com.apple.security.device.bluetooth
     com.apple.security.files.user-selected.read-write com.apple.security.application-groups"
-  # what other programs start may reach the App Group and nothing else, in both versions: exactly these two
-  mplist="$(mktemp)"
-  codesign -d --entitlements - --xml "$mcp" 2>/dev/null > "$mplist" || true
-  if [ "$(plutil -convert json -o - "$mplist" 2>/dev/null | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin), sort_keys=True))' 2>/dev/null)" \
-    = '{"com.apple.security.app-sandbox": true, "com.apple.security.application-groups": ["QWUV9H4A3G.app.mauri.sukrara"]}' ]; then
-    ok "assistants' helper: sandboxed, the App Group alone"
-  else bad "the assistants' helper's entitlements aren't exactly the sandbox and the App Group"; fi
-  rm -f "$mplist"
   if [ "$mode" = --app-store ]; then
     echo "$ents" | grep -q com.apple.security.app-sandbox && ok "app sandboxed (App Store)" || bad "the App Store version isn't sandboxed"
     for e in $sandbox_ents; do echo "$ents" | grep -q "$e" && ok "$e" || bad "the App Store version lacks $e"; done
-    if echo "$ents" | grep -q com.apple.security.network.server; then bad "network.server: the Mac app listens on no network"; fi
+    if echo "$ents" | grep -q com.apple.security.network.server; then bad "network.server: the Mac app listens on nothing"; fi
     wents="$(codesign -d --entitlements - "$appex" 2>/dev/null || true)"
     echo "$wents" | grep -q com.apple.security.app-sandbox && ok "widget sandboxed" || bad "the widget isn't sandboxed"
     hents="$(codesign -d --entitlements - "$restart" 2>/dev/null || true)"
@@ -183,7 +167,7 @@ if [ "$mode" != --unsigned ]; then
 fi
 
 if [ "$mode" = --notarized ]; then
-  for b in "$app" "$appex" "$restart" "$mcp" $sparkle_parts; do
+  for b in "$app" "$appex" "$restart" $sparkle_parts; do
     info="$(codesign -dvv "$b" 2>&1 || true)"
     case "$info" in *"Authority=Developer ID Application:"*) ok "Developer ID: $(basename "$b")" ;;
       *) bad "$(basename "$b") isn't signed by a Developer ID Application identity" ;; esac

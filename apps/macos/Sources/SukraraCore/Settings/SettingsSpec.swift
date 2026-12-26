@@ -240,7 +240,6 @@ public enum SettingsSpec {
         SettingInfo(id: "setup.steps", type: "setup", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:setupSteps", path: nil, only: "mac", reason: "The Mac's first-run walk (welcome, follow, alerts, notifications, open at login); Android's first run is its own role / permission flow with its own state", mirrorExcept: []),
         SettingInfo(id: "general.guideTipClosed", type: "bool", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:guideTipClosed", path: nil, only: "mac", reason: "Android remembers home's closed tips in its banner memory (a state file, brought back by Settings › Show closed tips), not a setting", mirrorExcept: []),
         SettingInfo(id: "general.openAtLogin", type: "bool", number: nil, mirror: false, wire: nil, android: "", mac: "system:SMAppService.mainApp", path: nil, only: "mac", reason: "A menu bar app starts as a login item; Android starts Sukrara's service on boot by itself", mirrorExcept: []),
-        SettingInfo(id: "assistants.ask", type: "bool", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:assistantsAsk", path: nil, only: "mac", reason: "ChatGPT and Claude can start a program of ours only on a computer; on a phone they need an address on the internet (docs/69 Q4)", mirrorExcept: []),
         SettingInfo(id: "general.readAloudShortcut", type: "bool", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:readAloudShortcut", path: nil, only: "mac", reason: "A system-wide keyboard shortcut is the Mac's way to ask from any app, and it may clash with another app's; Android asks through the Read glucose aloud app shortcut (launcher, TalkBack's actions on the app icon), which needs no setting", mirrorExcept: []),
         SettingInfo(id: "source.person", type: "enum", number: nil, mirror: false, wire: nil, android: "state:person", mac: "", path: nil, only: "android", reason: "The Mac doesn't ask whose glucose (owner, 2026-11-18: \"it is pointless to ask that in mac\"): it never uploads, shares or rings sensor reminders, so the answer only changed words. Its card says glucose, names come from the source, and readings and treatment logs stay apart per person by the source's identity (docs/44 'Decisions for the owner')", mirrorExcept: []),
         SettingInfo(id: "source.kind", type: "enum", number: nil, mirror: false, wire: nil, android: "state:kind", mac: "defaults:sourceKind", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -398,7 +397,6 @@ public enum SettingsSpec {
         public static let unit = "unit"
         public static let setupSteps = "setupSteps"
         public static let guideTipClosed = "guideTipClosed"
-        public static let assistantsAsk = "assistantsAsk"
         public static let readAloudShortcut = "readAloudShortcut"
         public static let sourceKind = "sourceKind"
         public static let sourcePump = "sourcePump"

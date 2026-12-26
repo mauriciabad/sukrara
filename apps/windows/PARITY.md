@@ -5,13 +5,12 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **97 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **99 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| Asking from AI apps, Spotlight and Shortcuts | 1493 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
 | Home | 298 lines: Moment |  |
 
 ## Without a twin of their own
@@ -27,13 +26,13 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
 - `SukraraApp/Panel/ShellSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself
-- `SukraraApp/Windows/AssistantsSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/Flow/FlowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/FollowerAdapter.swift`: between the windows and the Mac's follower runtime: here AppModel is what the windows know, and its logic is Android's Kotlin (docs/67)
 - `SukraraApp/Windows/PumpPaneSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/SourceSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/WindowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
+- `SukraraCore/Assistants/AssistantQuestion.swift`: what Siri is asked on the iPhone: neither the Mac app nor Windows answers assistants yet (#200)
 - `SukraraCore/Assistants/SentenceRules.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
 - `SukraraCore/Assistants/TreatmentSentence.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none
@@ -41,6 +40,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraCore/Import/HistoryFile.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Import/ImportRules.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
+- `SukraraGraph/Assistants/AssistantAnswer.swift`: what Siri is asked on the iPhone: neither the Mac app nor Windows answers assistants yet (#200)
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
 - `SukraraGraph/SmallCard.swift`: the iPhone's alone: where the parts stand in the Live Activity's small form, on an Apple Watch and in CarPlay; a PC shows it nowhere
 - `SukraraIntents/AssistantIntents.swift`: App Intents: Spotlight, Shortcuts and Siri are Apple's

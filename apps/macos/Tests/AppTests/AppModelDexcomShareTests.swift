@@ -117,23 +117,6 @@ import Testing
         await r.end()
     }
 
-    /// What an assistant is told (docs/69): nothing "not logged" before the source answered, and an age that counts to now,
-    /// also between two things the card draws.
-    @Test func anAssistantHearsTheAgeNow() async throws {
-        let run = Run(http, clock: clock)
-        let ask = AssistantQuestion.treatments(hours: 24, kind: nil)
-        #expect(AssistantAnswer.of(ask, run.model.assistantFacts).error)
-        await run.signIn()
-        await run.until { run.model.assistantFacts.ready && run.model.readings.last != nil }
-        #expect(!AssistantAnswer.of(ask, run.model.assistantFacts).error)
-        #expect(run.model.assistantFacts.whose == .source("Dexcom Share"))
-        let latest = try #require(run.model.readings.last?.t)
-        clock.advance(by: 100)
-        let card = run.model.assistantFacts.card
-        #expect(card.now == clock.now.timeIntervalSince1970)
-        #expect(card.now - latest.timeIntervalSince1970 >= 100)
-    }
-
     /// Refused: nothing is saved, the second in a row says what comes next; locked: *Sign In* waits, with the time.
     @Test func aRefusedAndALockedSignIn() async {
         let r = Run(http, clock: clock)

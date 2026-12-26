@@ -149,12 +149,6 @@ Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, so
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
 
-Las **apps de IA** de ese Mac, como ChatGPT y Claude, solo pueden preguntar a Sukrara cuando lo activas (Ajustes › Asistentes) y conectas cada
-una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, resúmenes de hasta 90 días, la insulina y los hidratos apuntados, y el nombre de
-la persona a quien sigues. Nunca una nota. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
-usarse para entrenar su IA. *Desconectar*, o el interruptor, lo termina al momento; lo que ya tienen lo borras allí, el chat y sus recuerdos. Las mismas preguntas en Spotlight y Atajos se responden en el Mac, y no van
-a ningún sitio salvo que preguntes a través de Siri, que Apple puede entonces procesar, o que un atajo tuyo las envíe.
-
 ## Sukrara para Windows
 
 La app de Windows sigue a quien lleva el sensor: se conecta a los mismos relés y al móvil de quien lleva el sensor por
