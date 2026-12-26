@@ -229,7 +229,9 @@ nonisolated enum Words {
             asked.rules.night.on
                 ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
-        case .source, nil: String(localized: "Make alerts quieter?")
+        case .source, nil:
+            asked.what.losses.isEmpty && asked.what.lowWaits != nil
+                ? String(localized: .settings("Alert later for a low?")) : String(localized: "Make alerts quieter?")
         }
     }
 
@@ -256,7 +258,22 @@ nonisolated enum Words {
                 said.append(([loss.kind], loss))
             }
         }
-        return said.map { text($0.kinds, $0.loss.when, $0.loss.to) }.joined(separator: " ")
+        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked)].compactMap(\.self))
+            .joined(separator: " ")
+    }
+
+    private static func lowWaits(_ asked: AlertsDraft.Asked) -> String? {
+        guard let minutes = asked.what.lowWaits else { return nil }
+        let wait = Durations.text(minutes)
+        // without its own alert a very low is a low like any other, and waits as one
+        return asked.rules[.veryLow].on
+            ? String(
+                localized: .settings(
+                    "A low will alert only after \(wait) in a row below its level. A very low still alerts at once."))
+            : String(
+                localized: .settings(
+                    "A low will alert only after \(wait) in a row below its level, and so will a very low while its own alert is off."
+                ))
     }
 
     private static func asNotification(_ when: Quieter.When) -> String? {

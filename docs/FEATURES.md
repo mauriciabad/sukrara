@@ -6544,7 +6544,8 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   *Never* to every 2 h; its *Sound*. Then *Night Alerts*, *Automatic Mute* and *Sounds*
   ([below](#night-alerts-automatic-mute-and-sounds-iphone)). ***Fine-Tuning***: how long a low or a high near its level waits and the
   bounce that is no new alert (theirs while *Settings From* is the followed person), how long *Mute* lasts, how often *Repeat Less*
-  repeats, and when both end; *Reset Fine-Tuning* asks first. A settings file changes none of them. The question after a high that won't come down never comes: this
+  repeats, and when both end; *Reset Fine-Tuning* asks first. A longer wait before a low asks first too (*Alert later for a low?*, with whether a very low waits as well), here and when the
+  followed person's settings bring it. A settings file changes none of them. The question after a high that won't come down never comes: this
   iPhone knows no infusion set.
 - **The card's pages** (`CardPages`) have the person's own card on top, as home draws it, and change it at once; a change that
   couldn't be kept goes back with the reason. **Readings**: the unit, and where each of the six ranges begins, from round numbers

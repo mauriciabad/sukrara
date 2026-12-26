@@ -6,8 +6,9 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// A number on a row, with its choices on a page of its own.
+/// A number of the alerts on a row, with its choices on a page of its own: what it makes quieter is asked there.
 struct NumberRow: View {
+    let draft: AlertsDraft
     let title: LocalizedStringResource
     let spec: NumberSpec
     var unit = GlucoseUnit.mgdl
@@ -21,7 +22,8 @@ struct NumberRow: View {
         NavigationLink {
             List {
                 NumberSection(
-                    title: "\(String(localized: title))", spec: spec, unit: unit, unitName: unitName, shown: shown,
+                    title: "\(String(localized: title))", spec: spec, unit: unit, unitName: unitName,
+                    shown: shown,
                     level: $value, greyed: greyed)
                 if let footer {
                     Section {
@@ -32,6 +34,7 @@ struct NumberRow: View {
             }
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
+            .changesAlerts(draft)
         } label: {
             LabeledContent {
                 Text(verbatim: shown(value))
@@ -58,13 +61,16 @@ struct FineTuningView: View {
         List {
             Section {
                 NumberRow(
-                    title: .settings("Low Alerts Wait"), spec: SettingsSpec.persistLow, unitName: minutes, shown: wait,
+                    draft: draft, title: .settings("Low Alerts Wait"), spec: SettingsSpec.persistLow,
+                    unitName: minutes, shown: wait,
                     value: number(\.persistence.lowMin), footer: waits, greyed: theirs)
                 NumberRow(
-                    title: .settings("High Alerts Wait"), spec: SettingsSpec.persistHigh, unitName: minutes,
+                    draft: draft, title: .settings("High Alerts Wait"), spec: SettingsSpec.persistHigh,
+                    unitName: minutes,
                     shown: wait, value: number(\.persistence.highMin), footer: waits, greyed: theirs)
                 NumberRow(
-                    title: .settings("Ignore Bounces Within"), spec: SettingsSpec.persistMargin, unit: unit,
+                    draft: draft, title: .settings("Ignore Bounces Within"), spec: SettingsSpec.persistMargin,
+                    unit: unit,
                     unitName: unit.symbol, shown: glucose, value: number(\.persistence.marginMgdl),
                     footer: waits, greyed: theirs)
             } header: {
@@ -74,10 +80,12 @@ struct FineTuningView: View {
             }
             Section {
                 NumberRow(
-                    title: .settings("Mute For"), spec: SettingsSpec.actionMute, unitName: minutes, shown: time,
+                    draft: draft, title: .settings("Mute For"), spec: SettingsSpec.actionMute,
+                    unitName: minutes, shown: time,
                     value: number(\.notificationActions.muteMin))
                 NumberRow(
-                    title: .settings("Repeat Less: Every"), spec: SettingsSpec.actionRelax, unitName: minutes,
+                    draft: draft, title: .settings("Repeat Less: Every"), spec: SettingsSpec.actionRelax,
+                    unitName: minutes,
                     shown: time, value: number(\.notificationActions.relaxMin))
             } header: {
                 Text(.settings("An Alert's Buttons"))
@@ -86,11 +94,13 @@ struct FineTuningView: View {
             }
             Section {
                 NumberRow(
-                    title: .settings("Back in Range By"), spec: SettingsSpec.backMgdl, unit: unit,
+                    draft: draft, title: .settings("Back in Range By"), spec: SettingsSpec.backMgdl,
+                    unit: unit,
                     unitName: unit.symbol, shown: glucose,
                     value: number(\.notificationActions.backMgdl))
                 NumberRow(
-                    title: .settings("Back in Range For"), spec: SettingsSpec.backMin, unitName: minutes,
+                    draft: draft, title: .settings("Back in Range For"), spec: SettingsSpec.backMin,
+                    unitName: minutes,
                     shown: time, value: number(\.notificationActions.backMin))
             } footer: {
                 Text(
@@ -102,7 +112,8 @@ struct FineTuningView: View {
                 Button(.settings("Reset Fine-Tuning")) { asksToReset = true }
                     .greyed(.unless(!isStandard, .settings("Nothing to reset")))
                     .confirmationDialog(
-                        Text(.settings("Reset fine-tuning?")), isPresented: $asksToReset, titleVisibility: .visible
+                        Text(.settings("Reset fine-tuning?")), isPresented: $asksToReset,
+                        titleVisibility: .visible
                     ) {
                         Button(.settings("Reset"), role: .destructive) { reset() }
                     } message: {

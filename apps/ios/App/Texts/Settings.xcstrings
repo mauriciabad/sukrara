@@ -67,6 +67,26 @@
         }
       }
     },
+    "A low will alert only after %@ in a row below its level, and so will a very low while its own alert is off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una baja alertará solo tras %@ seguidos por debajo de su nivel, y también una muy baja mientras su propia alerta esté desactivada."
+          }
+        }
+      }
+    },
+    "A low will alert only after %@ in a row below its level. A very low still alerts at once.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una baja alertará solo tras %@ seguidos por debajo de su nivel. Una muy baja sigue alertando al momento."
+          }
+        }
+      }
+    },
     "A report says something about your health or that of the person you follow. By sending it, you agree that Sukrara's developer uses it, with the help of AI tools, to fix the problem and answer you.": {
       "localizations": {
         "es": {
@@ -123,6 +143,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alarmas"
+          }
+        }
+      }
+    },
+    "Alert later for a low?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Alertar más tarde de una baja?"
           }
         }
       }
