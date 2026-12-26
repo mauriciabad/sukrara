@@ -6360,6 +6360,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   Glucose*). The last 24 h fill by themselves (LibreLinkUp's last 12). A Nightscout site's older days come after its newest
   reading, the first time everything it has: the last 90 days reach the card's metrics too, and the years before stay in the source's own
   files, where home's graph, the report and an export look (`WithOlder`). No alert rule hears of them.
+- **Treatments Both Ways** (`source.nightscoutTreatments`), a Nightscout site's switch, on as standard: the site's treatments show here and what
+  is logged goes there. Off: what is logged stays on this iPhone and nothing new comes from the site; on again, what stayed goes up.
 
 **States and exits**: *In use* → *Change Source*, *Sign Out* / *Disconnect* (asked first; the readings stay). *Next, waiting* →
 *Don't Change*, or *Cancel Request* for an invite. *In trouble* → its button here, *Go to Source* on home. *Kept of someone no

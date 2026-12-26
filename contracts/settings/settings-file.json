@@ -8,7 +8,7 @@
   "settings a follower alerts ('source') stays as it is on an iPhone; Android takes the file's.",
   "'android', 'iphone': a file as each writes it. Both apps' tests read both, and write the one of their own as it is here."
  ],
- "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount", "source.sensorLook", "source.pump", "source.pumpWhose", "source.careLinkCountry", "source.careLinkPatient", "sharing.nostr", "sharing.bleFollowers", "apps.libreview", "apps.tidepool", "apps.nightscoutUpload", "sensorCalendar.on", "healthConnect.on", "widget.overrides"],
+ "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount", "source.sensorLook", "source.nightscoutTreatments", "source.libreLinkUpWear", "source.miniMedWear", "source.dexcomWear", "source.nightscoutWear", "source.jugglucoWear", "source.pump", "source.pumpWhose", "source.careLinkCountry", "source.careLinkPatient", "sharing.nostr", "sharing.bleFollowers", "apps.libreview", "apps.tidepool", "apps.nightscoutUpload", "sensorCalendar.on", "healthConnect.on", "widget.overrides"],
  "android": {
   "kind": "sukrara-settings",
   "v": 1,
