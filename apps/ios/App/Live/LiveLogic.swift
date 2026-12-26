@@ -784,7 +784,7 @@ final class LiveLogic: Logic {
     /// Without what came from files, which only shows.
     var log: LogFacts { (history?.files.log).map(Self.facts) ?? LogFacts() }
 
-    private static func facts(of kept: KeptLog) -> LogFacts {
+    static func facts(of kept: KeptLog) -> LogFacts {
         let given = Set(kept.given.map(\.id))
         return LogFacts(
             entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) },
