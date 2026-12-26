@@ -27,6 +27,8 @@ public final class TreatmentDictation {
         case languageUnavailable
         case nothingHeard
         case failed
+        /// None: the language is on the device now, and the microphone waits for a press.
+        case downloaded
     }
 
     public struct Patience: Sendable {
@@ -51,7 +53,11 @@ public final class TreatmentDictation {
     /// The language spoken: one of `SpokenLanguage.languages`.
     public private(set) var language: String
 
-    /// When the sentence last changed the form.
+    /// The line with the sentence shows, from the first press until the form is saved or closed.
+    public private(set) var isShown = false
+    /// Ended by hand or given up, not by its last words.
+    @ObservationIgnored private var cuts = 0
+    /// When the sentence last changed the form, or what is said about it.
     @ObservationIgnored private var changed: ContinuousClock.Instant?
     /// The form as it was before the sentence.
     @ObservationIgnored private var before = SaidForm()
@@ -80,8 +86,6 @@ public final class TreatmentDictation {
         self.picked = picked
     }
 
-    /// There is something to show: it is on, or has something to say.
-    public var isShown: Bool { state != .off || problem != nil || !sentence.isEmpty }
     /// The microphone is open, or about to be.
     public var isOn: Bool { state == .starting || state == .listening }
 
@@ -90,9 +94,9 @@ public final class TreatmentDictation {
         guard state == .off else { return }
         before = SaidForm(fields: form.fields, when: form.when)
         self.form = nil
-        changed = nil
         problem = nil
         sentence = ""
+        isShown = true
         state = .starting
         work = Task { await listen() }
     }
@@ -120,35 +124,45 @@ public final class TreatmentDictation {
     }
 
     /// *Save* was pressed on `shown`, the form as it is on screen: true = save it. An amount that came from a sentence is
-    /// never saved unseen: while it listens the press ends that, and it counts only if the last words changed nothing and
-    /// what is there had been there long enough to be read. Else the person sees the form and presses again.
+    /// never saved unseen: while it listens the press ends that, and it counts only if the last words came, changed nothing
+    /// (nor what is said about them), and what is there had been there long enough to be read, also when something else
+    /// was typed since. Else the person sees the form and presses again. *Cancel* and Escape meanwhile: false.
     public func maySave(_ shown: SaidForm) async -> Bool {
         let read = changed.map { ContinuousClock.now - $0 >= patience.reading } ?? true
+        let seen = form, cuts = cuts
         await finish()
-        guard let form else { return true }
-        return read && form.fields == shown.fields && form.when == shown.when
+        guard read, cuts == self.cuts, problem != .failed, form == seen else { return false }
+        return form.map { $0.fields == shown.fields && $0.when == shown.when } ?? true
     }
 
     /// Off at once, whatever it was doing. What is filled in stays.
     public func cancel() {
         guard state != .off else { return }
+        cuts += 1
         listener.stop()
         work?.cancel()
         silence?.cancel()
         state = .off
     }
 
+    /// The window can't be seen: nobody is listened to there. A download goes on.
+    public func closeMicrophone() {
+        if case .downloading = state { return }
+        cancel()
+    }
+
     /// The form was saved: a new one starts empty.
     public func close() {
         typed()
+        changed = nil
         sentence = ""
+        isShown = false
     }
 
     /// The form was typed in by hand: that is what counts from now on. What was heard stays in sight.
     public func typed() {
         cancel()
         form = nil
-        changed = nil
         problem = nil
     }
 
@@ -158,6 +172,7 @@ public final class TreatmentDictation {
         cancel()
         problem = nil
         sentence = text
+        isShown = true
         read([text])
     }
 
@@ -174,7 +189,7 @@ public final class TreatmentDictation {
         form = before
     }
 
-    /// Downloads the language's model, then listens.
+    /// Downloads the language's model. The microphone then waits for a press: it may be minutes later.
     public func download() {
         guard state == .off else { return }
         problem = nil
@@ -184,9 +199,7 @@ public final class TreatmentDictation {
                 try await listener.download(language) { done in
                     if case .downloading = self.state { self.state = .downloading(done) }
                 }
-                guard !Task.isCancelled else { return }
-                state = .starting
-                await listen()
+                end(.downloaded)
             } catch {
                 end(Task.isCancelled ? nil : .downloadFailed)
             }
@@ -203,15 +216,22 @@ public final class TreatmentDictation {
         case .unavailable: return end(.languageUnavailable)
         }
         guard !Task.isCancelled else { return }
-        state = .listening
-        wait(patience.first)
         let most = Task {
             try? await Task.sleep(for: patience.most)
-            if !Task.isCancelled { await finish() }
+            guard !Task.isCancelled else { return }
+            let started = state != .starting
+            await finish()
+            if !started { problem = .failed }
         }
         defer { most.cancel() }
         do {
-            for try await parts in listener.listen(language) {
+            // "listening" only once it is: a first syllable lost makes *dieciocho* an *ocho*
+            let said = listener.listen(language) {
+                guard self.state == .starting else { return }
+                self.state = .listening
+                self.wait(self.patience.first)
+            }
+            for try await parts in said {
                 guard !Task.isCancelled else { return }
                 let text = parts.joined(separator: " ")
                 guard text != sentence else { continue }
@@ -232,7 +252,7 @@ public final class TreatmentDictation {
         let new =
             parts.contains { !$0.isEmpty }
             ? before.saying(parts, language: language, usual: usual(), numbers: numbers) : before
-        if new.fields != old.fields || new.when != old.when { changed = .now }
+        if new != old { changed = .now }
         form = new
     }
 
@@ -263,6 +283,7 @@ public final class TreatmentDictation {
             if !parts.isEmpty { read(parts) }
             self.state = state
             self.problem = problem
+            isShown = state != .off || problem != nil || !parts.isEmpty
         }
     #endif
 }

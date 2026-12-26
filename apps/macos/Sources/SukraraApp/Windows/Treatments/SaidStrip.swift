@@ -109,17 +109,16 @@ struct SaidStrip: View {
             Notice(
                 L10n.t("\(name) has to be downloaded first"),
                 text: L10n.t(
-                    "From Apple, once, and it takes a few minutes. After that this Mac understands it by itself."),
+                    "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself."),
                 tone: .note
             ) {
                 Button(L10n.t("Download")) { voice.download() }
             }
+        case .downloaded: Text(Self.words(.downloaded, language: name)).foregroundStyle(.secondary)
         case .some(let problem): Notice(Self.words(problem, language: name))
         case nil:
             if let unclear = voice.form?.unclear, unclear.why != .odd { Notice(SaidText.why(unclear)) }
-            ForEach(voice.form?.otherTime ?? [], id: \.kind) { other in
-                Notice(L10n.t("\(SaidText.amount(other)): another time. Add it after saving this"))
-            }
+            ForEach(voice.form?.otherTime ?? [], id: \.kind) { Notice(Self.otherTime(SaidText.amount($0))) }
         }
     }
 
@@ -132,7 +131,12 @@ struct SaidStrip: View {
         case .languageUnavailable: L10n.t("This Mac can't understand \(language)")
         case .nothingHeard: L10n.t("Nothing heard. Try again, or type it")
         case .failed: L10n.t("Dictation stopped. Try again, or type it")
+        case .downloaded: L10n.t("\(language) is on this Mac now. Press the microphone to speak")
         }
+    }
+
+    private static func otherTime(_ amount: String) -> String {
+        L10n.t("\(amount): another time. Add it after saving this")
     }
 
     /// VoiceOver, once the microphone is closed: what the form holds now, or what went wrong.
@@ -145,7 +149,8 @@ struct SaidStrip: View {
         }
         let time = form.when.pick == .now ? [] : [WhenButton.label(form.when, now: .now)]
         let odd = form.odd.values.map(SaidText.odd)
-        return (amounts + time + odd + (form.unclear.map { $0.why == .odd ? [] : [SaidText.why($0)] } ?? []))
+        let left = form.otherTime.map { otherTime(SaidText.amount($0, spoken: true)) }
+        return (amounts + time + odd + left + (form.unclear.map { $0.why == .odd ? [] : [SaidText.why($0)] } ?? []))
             .joined(separator: ". ")
     }
 

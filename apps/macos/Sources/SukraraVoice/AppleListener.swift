@@ -52,41 +52,54 @@
                 }
             }
             defer { watch.cancel() }
-            try await request.downloadAndInstall()
+            let going = request.progress
+            try await withTaskCancellationHandler {
+                try await request.downloadAndInstall()
+            } onCancel: {
+                going.cancel()
+            }
         }
 
-        public func listen(_ language: String) -> AsyncThrowingStream<[String], Error> {
+        public func listen(
+            _ language: String, began: @escaping @MainActor () -> Void
+        ) -> AsyncThrowingStream<[String], Error> {
             let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
             let source = source
             let capture = MicrophoneCapture(feed)
             if case .microphone = source { self.capture = capture }
             return AsyncThrowingStream { said in
                 let work = Task {
+                    defer { capture.stop() }
+                    guard let recogniser = await Recogniser.of(language) else {
+                        said.finish(throwing: SpeechError.notReady)
+                        return
+                    }
+                    let analyzer = SpeechAnalyzer(
+                        modules: [recogniser.module],
+                        options: .init(priority: .userInitiated, modelRetention: .lingering))
+                    let hearing = Task { try await recogniser.pass(to: said) }
                     do {
-                        guard let recogniser = await Recogniser.of(language) else { throw SpeechError.noMicrophone }
-                        let analyzer = SpeechAnalyzer(
-                            modules: [recogniser.module],
-                            options: .init(priority: .userInitiated, modelRetention: .lingering))
-                        async let heard: Void = recogniser.pass(to: said)
                         switch source {
                         case .microphone:
-                            let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [
-                                recogniser.module
-                            ])
-                            guard let format else { throw SpeechError.noMicrophone }
+                            let format = await SpeechAnalyzer.bestAvailableAudioFormat(
+                                compatibleWith: [recogniser.module])
+                            guard let format else { throw SpeechError.notReady }
                             try await analyzer.prepareToAnalyze(in: format)
                             try await capture.start(as: format)
+                            began()
                             _ = try await analyzer.analyzeSequence(input)
                         case .file(let url):
+                            began()
                             _ = try await analyzer.analyzeSequence(from: AVAudioFile(forReading: url))
                         }
                         try await analyzer.finalizeAndFinishThroughEndOfInput()
-                        try await heard
+                        try await hearing.value
                         said.finish()
                     } catch {
+                        hearing.cancel()
                         said.finish(throwing: error)
+                        await analyzer.cancelAndFinishNow()
                     }
-                    capture.stop()
                 }
                 said.onTermination = { _ in
                     capture.stop()

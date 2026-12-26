@@ -15,7 +15,7 @@ public enum SpeechReadiness: Sendable {
     case unavailable
 }
 
-public enum SpeechError: Error { case noMicrophone }
+public enum SpeechError: Error { case noMicrophone, notReady }
 
 /// Turns speech into words on the device: Apple's recogniser and the microphone (`AppleListener`), or words made up for
 /// tests, snapshots and dev runs, which never open the microphone.
@@ -26,8 +26,8 @@ public protocol SpeechListener: AnyObject {
     /// Downloads the language's model; `progress` 0 to 1.
     func download(_ language: String, progress: @escaping @MainActor (Double) -> Void) async throws
     /// Everything said since it began, cut at its pauses, each time it changes: the last part may still change. It ends
-    /// after `stop`, once the last words are in.
-    func listen(_ language: String) -> AsyncThrowingStream<[String], Error>
+    /// after `stop`, once the last words are in. `began`: the microphone is open, so nothing said from now on is lost.
+    func listen(_ language: String, began: @escaping @MainActor () -> Void) -> AsyncThrowingStream<[String], Error>
     /// The microphone closes at once.
     func stop()
 }
