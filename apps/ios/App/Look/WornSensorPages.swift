@@ -5,7 +5,7 @@ import SukraraCore
 import SwiftUI
 
 extension SensorLook {
-    /// The Mac's drawing (tools/looks), linked into this app's catalog.
+    /// Its drawing, the same as on Android and the Mac (tools/looks).
     var drawing: Image { Image("SensorLooks/\(rawValue)") }
 }
 
