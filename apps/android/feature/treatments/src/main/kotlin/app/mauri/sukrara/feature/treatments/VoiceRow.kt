@@ -98,6 +98,8 @@ private fun VoiceButton(
     LaunchedEffect(voice.ready) { if (voice.ready) haptics.toggle(true) }
     LaunchedEffect(voice.result) {
         val r = voice.result ?: return@LaunchedEffect
+        // the alert vibrates by itself
+        if (r.fail == VoiceFail.Alert) return@LaunchedEffect
         if (r.changed) haptics.confirm() else haptics.reject()
     }
     val box by animateColorAsState(if (on) colors.primary else colors.surfaceBright, Motion.defaultEffects(reduced), "box")
@@ -106,7 +108,10 @@ private fun VoiceButton(
     val loud by animateFloatAsState(if (on && !reduced) voice.level else 0f, Motion.fastSpatial(reduced), label = "loud")
     val halo = colors.primary.copy(alpha = 0.24f)
     val says = stringResource(if (on) R.string.voice_stop else R.string.voice_start)
-    Greyable(greyedUnless(voice.any, stringResource(R.string.voice_none))) { usable ->
+    val greyed =
+        greyedUnless(voice.any, stringResource(R.string.voice_none))
+            ?: greyedUnless(!voice.waits, stringResource(R.string.voice_alert_ahead))
+    Greyable(greyed) { usable ->
         Surface(
             onClick = onTap,
             enabled = usable,
@@ -229,6 +234,7 @@ internal fun problems(
             VoiceFail.Silence -> add(res.getString(R.string.voice_silence))
             VoiceFail.NoConnection -> add(res.getString(R.string.voice_no_connection, service ?: "Internet"))
             VoiceFail.NoMicrophone -> add(res.getString(R.string.voice_no_microphone))
+            VoiceFail.Alert -> add(res.getString(R.string.voice_alert))
             VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> add(res.getString(R.string.voice_again))
         }
         r.said
@@ -303,7 +309,7 @@ internal fun VoiceOptions(voice: VoiceInput) {
                         else -> null
                     },
                 selected = voice.hears == VoiceHears.Phone,
-                greyed = greyedUnless(offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not, voice.language.label)),
+                greyed = greyedUnless(offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not)),
             ) { voice.pick(VoiceHears.Phone) }
             offer?.service?.let { service ->
                 DialogRadio(
@@ -338,6 +344,7 @@ internal fun voiceGo(voice: VoiceInput): Pair<String, Greyed?> {
     val greyed =
         greyedUnless(offer != null, stringResource(R.string.voice_looking))
             ?: greyedUnless(!here || offer?.phone != OnPhone.Coming, stringResource(R.string.voice_here_coming))
-            ?: greyedUnless(!here || offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not, voice.language.label))
+            ?: greyedUnless(!here || offer?.phone != OnPhone.No, stringResource(R.string.voice_here_not))
+            ?: greyedUnless(!voice.waits || words != R.string.voice_listen, stringResource(R.string.voice_alert_ahead))
     return stringResource(words) to greyed
 }

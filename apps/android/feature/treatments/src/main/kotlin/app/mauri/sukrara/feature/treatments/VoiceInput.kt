@@ -137,10 +137,17 @@ class VoiceInput(
     var result by mutableStateOf<VoiceResult?>(null)
         private set
 
+    /** An alert is about to sound: nothing listens for this moment ([alertAhead]). */
+    var waits by mutableStateOf(false)
+        private set
+
     private var filledAt: Instant? = null
 
     /** What was said is in the form since less than [SEEN_MS]: nobody has seen it yet, so *Save* does nothing. */
     fun unseen(): Boolean = filledAt?.let { Duration.between(it, now()).toMillis() in 0 until SEEN_MS } == true
+
+    /** The sentence is whole, only its reading is left: it goes in whatever comes. */
+    private var whole = false
 
     private var job: Job? = null
     private var asking: Job? = null
@@ -233,6 +240,20 @@ class VoiceInput(
         if (refused && host.allowed()) refused = false
     }
 
+    /**
+     * An alert is about to sound here ([ahead]), or that is decided. A recogniser can keep an alert's sound away ([Ears.giveWay]), so
+     * listening ends at once and can't begin for this moment. The words so far stay to be read and fill in nothing: cut off, an 18 is
+     * a 1. Then the microphone is back, with the alert still up: what was eaten for a low is said just then.
+     */
+    fun alertAhead(ahead: Boolean) {
+        waits = ahead
+        if (!ahead) return
+        runCatching { ears.giveWay() }
+        if (!listening || whole) return
+        result = VoiceResult(words, fail = VoiceFail.Alert)
+        stopped(filled = false)
+    }
+
     fun close() {
         cancel()
         ears.close()
@@ -261,8 +282,13 @@ class VoiceInput(
     private fun listen() {
         asking?.cancel()
         options = false
+        if (waits) {
+            result = VoiceResult(fail = VoiceFail.Alert)
+            return
+        }
         result = null
         words = ""
+        whole = false
         level = 0f
         ready = false
         ended = false
@@ -281,6 +307,7 @@ class VoiceInput(
                         Heard.Ended -> ended = true
                         is Heard.Said, is Heard.Failed -> last = heard
                     }
+                    whole = heard is Heard.Said
                 }
                 limit.cancel()
                 done(last)

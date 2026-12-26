@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.KindFacts
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import java.time.Duration
 import java.time.Instant
 
@@ -21,6 +22,12 @@ interface AlertHints {
 
     /** How long a treatment quiets this phone's alerts, as the settings change ([QuietRules.NONE] until known). */
     val quiet: Flow<QuietRules>
+
+    /**
+     * An alert is about to sound on this phone, for a moment: the microphone gives way ([VoiceInput.alertAhead]), or Android could
+     * leave its sound out.
+     */
+    val ringAhead: Flow<Boolean> get() = flowOf(false)
 
     /**
      * The dialog was opened from the alert [kind]'s *Log carbs* (its wire name): an answer to it on this phone, like

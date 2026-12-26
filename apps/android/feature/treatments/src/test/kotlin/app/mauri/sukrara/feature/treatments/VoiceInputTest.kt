@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.assistants.UsualAmounts
 import app.mauri.sukrara.core.model.assistants.Why
 import app.mauri.sukrara.designsystem.form.Moment
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,10 @@ internal class TestEars(
     val downloads = mutableListOf<String>()
     var stops = 0
 
+    /** How often it let go for an alert ([giveWay]), and what goes wrong in it. */
+    var gaveWay = 0
+    var givingWay: () -> Unit = {}
+
     fun hear(vararg heard: Heard) = heard.forEach { said.trySend(it) }
 
     /** A whole sentence: its words as they come, then its [readings]. */
@@ -58,6 +63,11 @@ internal class TestEars(
 
     override fun stop() {
         stops++
+    }
+
+    override fun giveWay() {
+        gaveWay++
+        givingWay()
     }
 
     override fun download(tag: String) {
@@ -115,6 +125,7 @@ class VoiceInputTest {
     private fun TestScope.voice(
         choice: VoiceChoice = on,
         locales: List<Locale> = listOf(Locale.forLanguageTag("es-ES")),
+        reads: suspend () -> UsualAmounts = { usual },
     ) = VoiceInput(
         ears,
         backgroundScope,
@@ -124,7 +135,8 @@ class VoiceInputTest {
         ZoneOffset.UTC,
         locales,
         locales.first(),
-    ) { usual }.also { it.chosen(choice) }
+        reads,
+    ).also { it.chosen(choice) }
 
     private fun TestScope.say(
         v: VoiceInput,
@@ -265,7 +277,7 @@ class VoiceInputTest {
             assertEquals(listOf("es-ES" to VoiceHears.Phone), ears.listened)
         }
 
-    /** Catalan has no recogniser on the phone: Google is proposed, and hears nothing until *Listen* is pressed. */
+    /** Catalan has no recogniser on the phone: Google is proposed, and hears nothing until *Speak* is pressed. */
     @Test fun aLanguageThePhoneDoesNotKnowIsHeardByTheServiceOnceSaidYesTo() =
         runTest {
             ears.offers = { VoiceOffer(if (it == "ca-ES") OnPhone.No else OnPhone.Ready, TestEars.GOOGLE) }
@@ -378,6 +390,76 @@ class VoiceInputTest {
             runCurrent()
             assertFalse(v.listening || form.hasInput)
             assertNull(v.result)
+        }
+
+    /** The recogniser could keep the alert's sound away. Half a sentence fills in nothing: *diecio…* is no 10. */
+    @Test fun anAlertEndsTheListeningAndTheWordsSoFarFillInNothing() =
+        runTest {
+            form.carbs = "30"
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready, Heard.Words("me he puesto 1"))
+            runCurrent()
+            v.alertAhead(true)
+            assertEquals(1, ears.gaveWay)
+            assertFalse(v.listening)
+            assertEquals(VoiceResult("me he puesto 1", fail = VoiceFail.Alert), v.result)
+            assertEquals(listOf(true to false, false to false), host.listening)
+            // what the recogniser still says of it comes too late
+            ears.hear(Heard.Said(listOf("me he puesto 18")))
+            runCurrent()
+            assertEquals(listOf("", "", "30"), listOf(form.rapid, form.long, form.carbs))
+        }
+
+    /** Carbs for the low that rings are said while its alert is up. */
+    @Test fun onceTheAlertSoundsItListensAgain() =
+        runTest {
+            val v = voice()
+            v.alertAhead(true)
+            v.tap()
+            runCurrent()
+            assertTrue(v.waits && ears.listened.isEmpty())
+            assertFalse(v.listening)
+            assertEquals(VoiceFail.Alert, v.result?.fail)
+            v.alertAhead(false)
+            say(v, "20 gramos de hidratos")
+            assertEquals("20", form.carbs)
+            assertNull(v.result?.fail)
+            // and its repeat ends it again
+            v.tap()
+            runCurrent()
+            v.alertAhead(true)
+            assertFalse(v.listening)
+            assertEquals(2, ears.gaveWay)
+        }
+
+    @Test fun aRecogniserThatFailsAsItLetsGoIsLeftAllTheSame() =
+        runTest {
+            ears.givingWay = { error("no service") }
+            val v = voice()
+            v.tap()
+            runCurrent()
+            v.alertAhead(true)
+            assertFalse(v.listening)
+            assertEquals(VoiceFail.Alert, v.result?.fail)
+        }
+
+    /** The recogniser is done and the rules read: that sentence is whole. */
+    @Test fun aWholeSentenceGoesInThoughAnAlertComesAsItIsRead() =
+        runTest {
+            val known = CompletableDeferred<UsualAmounts>()
+            val v = voice(reads = { known.await() })
+            v.tap()
+            runCurrent()
+            ears.say("18 de lenta")
+            runCurrent()
+            assertTrue(v.listening)
+            v.alertAhead(true)
+            known.complete(UsualAmounts())
+            runCurrent()
+            assertEquals("18", form.long)
+            assertNull(v.result?.fail)
         }
 
     @Test fun thePhonesOwnVarietyIsAskedFor() =

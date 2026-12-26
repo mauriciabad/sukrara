@@ -61,7 +61,17 @@ data class VoiceOffer(
     val best: VoiceHears get() = if (phone != OnPhone.No || service == null) VoiceHears.Phone else VoiceHears.Service
 }
 
-enum class VoiceFail { Silence, NoConnection, NoMicrophone, NotAllowed, NoLanguage, Again }
+enum class VoiceFail {
+    Silence,
+    NoConnection,
+    NoMicrophone,
+    NotAllowed,
+    NoLanguage,
+
+    /** It gave way to an alert's sound ([VoiceInput.alertAhead]). */
+    Alert,
+    Again,
+}
 
 /** What comes of listening, in this order; [Said] or [Failed] is the last. */
 sealed interface Heard {
@@ -107,6 +117,12 @@ interface Ears {
     /** Listens no more, and gives what was said so far. */
     fun stop()
 
+    /**
+     * An alert is about to sound: lets go of the microphone and of the phone's sound here and now, also where the recogniser hangs. What
+     * was said so far is lost.
+     */
+    fun giveWay()
+
     /** Asks Android to download [tag] for its own recogniser: Android's dialog says how big it is and asks. */
     fun download(tag: String)
 
@@ -124,6 +140,8 @@ interface Ears {
         ): Flow<Heard> = emptyFlow()
 
         override fun stop() = Unit
+
+        override fun giveWay() = Unit
 
         override fun download(tag: String) = Unit
 

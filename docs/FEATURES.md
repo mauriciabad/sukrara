@@ -529,20 +529,20 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   stands at the end of the note's line, outside every field (a microphone inside a field says that only that field takes speech), 56 dp, no
   height added. Touch and hold Sukrara's icon › **Say treatment** (es *Decir tratamiento*) opens the form already listening; like any shortcut it
   can stand on the home screen by itself.
-- **The first tap opens its options**, in the fields' place: an example to say, the language, and who hears. *Back* and *Listen* stand where
-  *Cancel* and *Save* were. Only *Listen* makes Android ask for the microphone, never setup or a page before. From then on a tap listens at
+- **The first tap opens its options**, in the fields' place: an example to say, the language, and who hears. *Back* and *Speak* stand where
+  *Cancel* and *Save* were. Only *Speak* makes Android ask for the microphone, never setup or a page before. From then on a tap listens at
   once, and the options open from the box it listens in.
 - **Language**: *Español*, *Català*, *English*, each in its own name; it starts with the app's. The phone's own variety is asked for when the
   person has it among the phone's languages (`es-MX`), else `es-ES`, `ca-ES`, `en-US`.
 - **Who hears** is one of two, and the options say what becomes of the voice:
   - ***On this phone***: Android's recogniser on the device. *It understands you by itself, without the internet.* It says itself what it knows of a language: ready;
     to be downloaded once (the button is *Download*, and Android's own dialog asks); on its way (*Android waits for Wi-Fi*); or not at all, then
-    greyed with *This phone can't understand Català by itself*. Proposed first wherever it can.
+    greyed with *This phone can't understand this language by itself*. Proposed first wherever it can.
   - **The recogniser the phone uses for every app**, by its name: *Google* for Google's, else the app's own. *The sound of your voice is sent to
     Google, which turns it into words*; one that may not use the internet says that instead. Catalan needs it: the recogniser on the phone
     doesn't have it.
   - Sukrara never changes who hears by itself: if the phone no longer has the language, a tap opens the options instead of listening. The
-    options look again every 2 s, so a finished download turns *Download* into *Listen*.
+    options look again every 2 s, so a finished download turns *Download* into *Speak*.
 - **While it listens** the keyboard is away and the note's box holds what is heard: *One moment…*, then *Listening…* (a haptic says it's ready),
   then the words as they come. Its label says the language and who hears. The microphone becomes *Stop*, with a halo as loud as the voice (none
   with reduced motion), and a circle that turns while the last words are on their way.
@@ -560,29 +560,37 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **It stops by itself**: when the person stops talking; after 8 s without a word (*Nothing was heard*); after 20 s, with what was said so far; after
   26 s if the recogniser never answers (*Couldn't listen*). A connection that fails in the middle fills in nothing: half a sentence may be another
   amount.
-- **Over the lock screen** it works the same once Android has given the microphone. What Android has to ask needs the unlock first: the first *Listen*,
+- **An alert comes first**: a recogniser can keep an alert's sound away for as long as it listens (docs/15, *Has it rung?*). So as an alert is about to
+  sound, whoever's glucose it is and a test alert too, listening ends at once, before the alert is posted; the alert never waits for it. The words so
+  far stay to be read, and nothing of them is filled in (cut off, an 18 is a 1): *An alert came, so the microphone stopped and nothing was filled in.
+  Tap it and say it again.* A sentence that was already whole goes in. For 3 s from there the microphone, and *Speak* in the options, are greyed: *An alert
+  is about to sound. The microphone is back in a moment.* **Then it can be used again, with the alert still up**: what you eat for a low is said just then.
+  Each repeat ends it again. The alert's sound may get into the sentence then. It has no words, what is heard is shown, and *Save* is a press.
+- **Over the lock screen** it works the same once Android has given the microphone. What Android has to ask needs the unlock first: the first *Speak*,
   *Download*, *Android settings*. The countdown stands still while it listens. With something filled in it starts anew, to look at it; else it goes on where it was, so noise
   in a pocket adds no time. When it runs out nothing is saved: what was filled in is kept as any typed draft (Treatments, *Lock-screen countdown*).
 - **TalkBack**: *Say treatment* / *Stop listening*; the box reads the language and who hears, *Change the language or who hears you*. TalkBack falls silent by
   itself while a microphone is on, unless there are headphones, so the start is a haptic, not words. Afterwards one polite sentence: *Filled in: 6u rapid insulin · 18u
   long-acting insulin*, the words heard, and what needs a look.
 - **A phone without speech recognition** (GrapheneOS, for one) has the microphone greyed; a tap says *This phone has no speech recognition*.
-- **Kept**: the language and who hears (`voice.language`, `voice.hears`, Android only, stored with *Listen*; no page in Settings, they are changed where they
+- **Kept**: the language and who hears (`voice.language`, `voice.hears`, Android only, stored with *Speak*; no page in Settings, they are changed where they
   are used). `voice.hears` isn't in a settings export: each phone has its own recognisers and its own yes. Neither the sound nor the words are stored or logged.
 - **Measured** on an emulator with synthetic voices, not yet with people or on a real phone: [the numbers](evidence/69-assistants/google-android.md#the-microphone-on-android-measured);
   by hand: [QA.md](QA.md) Q42.
 - Tests: `VoiceInputTest` (what goes into the form, who hears, the limits), `VoiceDialogTest` (no sentence saves; *Save*, *Cancel*, back, the lock
-  screen, the shortcut), `VoiceTextsTest` (the texts are the shared ones), `VoiceGallery` (every state drawn, light and dark). None uses a
+  screen, the shortcut, an alert), `VoiceTextsTest` (the texts are the shared ones), `VoiceGallery` (every state drawn, light and dark), `PhoneEarsTest` (it
+  takes the phone's sound from the recogniser); in `:monitor` `RingAheadTest` and `RingWiringTest` (told before a ring is asked of Android). None uses a
   microphone.
 
-**States and exits**: *Microphone* → a tap: the options the first time, later it listens. *Options* → *Back* or back (the form as it was), *Listen*, another
-language or who hears (kept once *Listen* is pressed); *Asking this phone what it understands* → by itself, in 3 s at most. *To be downloaded* → *Download*, then Android's
+**States and exits**: *Microphone* → a tap: the options the first time, later it listens. *Options* → *Back* or back (the form as it was), *Speak*, another
+language or who hears (kept once *Speak* is pressed); *Asking this phone what it understands* → by itself, in 3 s at most. *To be downloaded* → *Download*, then Android's
 dialog; *being downloaded* → it ends by itself, or choose the other one that hears, or *Back*. *Microphone refused* → *Sukrara isn't allowed to use the microphone* with
-*Android settings* (allow it there, *Back*, tap the microphone), or *Back*; taken away later in Android's settings → the next tap opens the options and *Listen* asks again.
+*Android settings* (allow it there and come back: the button is *Speak* again), or *Back*; taken away later in Android's settings → the next tap opens the options and *Speak* asks again.
 *Listening* → the microphone (stops, and takes what was said), back (stops, nothing filled in), a tap on a field, the time or the other side (the same), the box (the
 options), *Save* (saves the form as it is), *Cancel*, the time limits, or leaving the window: nothing listens behind another screen or with the screen off. *Filled in* → *Save*, *Cancel*,
 another sentence, or any field by hand; the lines below stay until the next sentence. *Not understood*, *nothing heard*, *No connection to
-Google*, *The microphone can't be used now* → the microphone again, or by hand: the form keeps all it had. *Greyed microphone* → the reason on a tap; the form works
+Google*, *The microphone can't be used now* → the microphone again, or by hand: the form keeps all it had. *An alert came* → it ends by itself in 3 s, then the
+microphone again, or by hand; the words stay until the next sentence. *Greyed microphone* → the reason on a tap; the form works
 by hand. **Off for good**: Android's settings › Sukrara › Permissions › Microphone; nothing listens without a tap either way.
 
 ## Mac App Store version (Mac)

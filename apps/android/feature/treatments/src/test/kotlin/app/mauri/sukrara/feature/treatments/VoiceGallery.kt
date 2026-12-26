@@ -118,6 +118,11 @@ class VoiceGallery {
                 tap()
                 ears.hear(Heard.Failed(VoiceFail.NoConnection))
             },
+            Shot("4-alert") { ears ->
+                tap()
+                ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
+                alertAhead(true)
+            },
             Shot("5-no-recogniser", VoiceOffer(), any = false),
             Shot("6-lock-idle", lock = true),
             Shot("6-lock-listening", lock = true, go = hearing),

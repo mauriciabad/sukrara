@@ -1262,7 +1262,7 @@ at Google it's the person's account), no account creation. LibreView, Tidepool a
   [[G11]](https://support.google.com/googleplay/android-developer/answer/16558241). If the console asks after the upload: "The person taps the microphone in the treatment form and says the insulin or carbs they took; the form fills in and they press Save. It listens only after that tap, with the form in front, and stops by itself."
 - *Foreground service*: no `microphone` type. It never listens in the background.
 - *Prominent disclosure*: due when people wouldn't expect the use; then in the app, right before Android's question, saying what is used and who gets it, and with a tap as the yes
-  ([User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)). The options do that: *The sound of your voice is sent to Google, which turns it into words*, then *Listen*. Keep them before the permission.
+  ([User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)). The options do that: *The sound of your voice is sent to Google, which turns it into words*, then *Speak*. Keep them before the permission.
 - *Health apps*, content rating, target audience: as they are. The manifest says that a microphone isn't required, so no device drops out.
 - *Store text*: nothing in it becomes untrue. A line under *Log effortlessly* is optional, once Play serves that version: "- Or say it: the form fills in and you press Save." / "- O dilo: el formulario se rellena y tú
   pulsas Guardar." es-ES has room; en-US must first lose characters.

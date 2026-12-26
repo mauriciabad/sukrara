@@ -240,6 +240,8 @@ class QuickTreatmentActivity : ComponentActivity() {
                 module::usual,
             )
         voice = v
+        // an alert's process is this one: whatever fails here must never take it down
+        lifecycleScope.launch { module.hints.ringAhead.collect { ahead -> runCatching { v.alertAhead(ahead) } } }
         val listen = QuickTreatmentIntents.listens(intent)
         lifecycleScope.launch {
             v.chosen(module.voice.first())

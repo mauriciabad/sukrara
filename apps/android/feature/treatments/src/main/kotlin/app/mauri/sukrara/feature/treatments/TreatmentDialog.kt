@@ -602,6 +602,8 @@ fun TreatmentDialogContent(
                         if (open) return@LaunchedEffect
                         // in the sheet: once it starts rising, so the keyboard comes up with it
                         entrance()
+                        // opened to be spoken to (the icon's shortcut): a cursor would end the listening
+                        if (voice?.listening == true || voice?.options == true) return@LaunchedEffect
                         fields.focus(
                             when (kind) {
                                 TreatmentKind.Note, TreatmentKind.SiteChange -> DialogField.Note

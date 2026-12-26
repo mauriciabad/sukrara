@@ -8,7 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 
 /**
@@ -39,6 +45,9 @@ internal class PhoneEars(
 ) : Ears {
     private val made = mutableMapOf<VoiceHears, SpeechRecognizer>()
     private var listening: SpeechRecognizer? = null
+
+    /** One of them has listened, so it may still have the phone's sound to itself ([giveWay]). */
+    private var used = false
 
     private val device: Boolean by lazy { runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false) }
     private val service: VoiceService? by lazy { runCatching { service() }.getOrNull() }
@@ -133,6 +142,7 @@ internal class PhoneEars(
         val scope: CoroutineScope = this
         val r = recogniser(who)
         listening = r
+        used = true
         r.setRecognitionListener(
             object : RecognitionListener {
                 private var ready = false
@@ -199,6 +209,38 @@ internal class PhoneEars(
         listening?.stopListening()
     }
 
+    /**
+     * From 0.1 s after it starts until it ends a recogniser may have the phone's sound to itself (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`:
+     * Google's does), and Android plays no notification's sound then, not an alarm's either (docs/15 "Has it rung?"). Told to stop, it
+     * gives that back in its own time, and one that hangs never does. So the sound is asked of Android too: whoever asked last has it,
+     * and this way of asking lets others play. Never `MAY_DUCK`, which would turn an alert down that sounds already. On a thread of its
+     * own, since Android may take long to answer.
+     */
+    override fun giveWay() {
+        runCatching { listening?.cancel() }
+        listening = null
+        if (!used) return
+        thread(isDaemon = true, name = "the microphone gives way") {
+            val audio = context.getSystemService(AudioManager::class.java)
+            val asked =
+                AudioFocusRequest
+                    .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
+                    .setOnAudioFocusChangeListener(Asks(), Handler(Looper.getMainLooper()))
+                    .build()
+            runCatching {
+                audio.requestAudioFocus(asked)
+                Thread.sleep(GIVES_WAY_MS)
+            }
+            runCatching { audio.abandonAudioFocusRequest(asked) }
+        }
+    }
+
+    /** Android knows who asks by this object: a new one each time, or the end of one would end the next too. */
+    private class Asks : AudioManager.OnAudioFocusChangeListener {
+        override fun onAudioFocusChange(focusChange: Int) = Unit
+    }
+
     override fun download(tag: String) {
         runCatching { recogniser(VoiceHears.Phone).triggerModelDownload(ask(tag)) }
     }
@@ -214,6 +256,9 @@ internal class PhoneEars(
         private const val CHOSEN = "voice_recognition_service"
         private const val ASK_MS = 3_000L
         private const val AGAIN_MS = 300L
+
+        /** Until Android has decided about the alert's sound. */
+        private const val GIVES_WAY_MS = 3_000L
 
         /** [RecognitionListener.onRmsChanged] says from about -2 (silence) to 10 dB. */
         private const val QUIET_DB = 2f

@@ -133,10 +133,10 @@
     <string name="voice_here_about">Te entiende él solo, sin internet.</string>
     <string name="voice_here_download">Te entiende él solo, sin internet. El idioma se descarga una vez.</string>
     <string name="voice_here_coming">El idioma se está descargando. Android espera a tener wifi.</string>
-    <string name="voice_here_not">Este móvil no entiende %1$s por sí solo</string>
+    <string name="voice_here_not">Este móvil no entiende este idioma por sí solo</string>
     <string name="voice_service_about">El sonido de tu voz se envía a %1$s, que lo convierte en palabras.</string>
     <string name="voice_service_keeps">%1$s convierte tu voz en palabras. No tiene acceso a internet.</string>
-    <string name="voice_listen">Escuchar</string>
+    <string name="voice_listen">Hablar</string>
     <string name="voice_download">Descargar</string>
     <string name="voice_back">Volver</string>
     <string name="voice_settings">Ajustes de Android</string>
@@ -147,6 +147,8 @@
     <string name="voice_no_connection">Sin conexión con %1$s, que es quien te oye.</string>
     <string name="voice_no_microphone">Ahora no se puede usar el micrófono. Quizá lo tiene otra app.</string>
     <string name="voice_again">No se ha podido escuchar. Toca el micrófono otra vez.</string>
+    <string name="voice_alert">Ha llegado una alerta: el micrófono ha parado y no se ha rellenado nada. Tócalo y vuelve a decirlo.</string>
+    <string name="voice_alert_ahead">Está a punto de sonar una alerta. El micrófono vuelve enseguida</string>
     <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest) -->
     <string name="voice_why_nothing">No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos</string>
     <string name="voice_why_question">Eso parece una pregunta. Di qué te has puesto o qué has comido</string>

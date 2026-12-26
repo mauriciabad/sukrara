@@ -7,6 +7,8 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -165,6 +167,35 @@ class VoiceDialogTest {
             assertEquals(listOf(TreatmentKind.Carbs to 30.0), log())
         }
 
+    /** An alert's sound comes first; then the carbs for it can be said, with the alert still up. */
+    @Test fun anAlertEndsTheListeningAndGreysTheMicrophoneForAMoment() =
+        open {
+            listen()
+            ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
+            compose.waitForIdle()
+            app.ringAhead.value = true
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-listening").assertDoesNotExist()
+            compose.onNodeWithTag("treatment-heard").assertExists()
+            compose.onNodeWithText("«me he tomado 1»").assertExists()
+            compose.onNodeWithTag("treatment-voice").assertIsNotEnabled()
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            assertEquals("half a sentence", emptyList<Any>(), log())
+            app.ringAhead.value = false
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-voice").assertIsEnabled()
+            ears.listened.clear()
+            listen()
+            ears.say("15 gramos de hidratos")
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-listening").fetchSemanticsNodes().isEmpty() }
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            assertEquals(listOf(TreatmentKind.Carbs to 15.0), log())
+        }
+
     @Test fun aCorrectedKindSavesOneTreatment() =
         open {
             say("18 de rápida")
@@ -239,6 +270,12 @@ class VoiceDialogTest {
         ActivityScenario.launch<QuickTreatmentActivity>(intent).use {
             compose.waitUntil(5_000) { ears.listened.isNotEmpty() }
             assertEquals(listOf("es-ES" to VoiceHears.Phone), ears.listened)
+            // and goes on: the form's first cursor, which comes a moment later, doesn't end it
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-listening").assertIsDisplayed()
+            ears.say("6 de rápida")
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-heard").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("6").assertIsDisplayed()
         }
     }
 }

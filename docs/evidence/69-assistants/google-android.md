@@ -202,6 +202,8 @@ What the sources say (**C**):
 - Sound given to the recogniser on the device may not leave the phone, except when the person asks for it each time, or by privacy-preserving means such as differential privacy
   or a protected machine that its owner can't look into ([Android 16 CDD, 9.8.6](https://source.android.com/docs/compatibility/16/android-16-cdd#986_os-level_and_ambient_data), C-1-3). That it has no `INTERNET` permission is only
   recommended (C-SR-1); on the emulator it has none.
+- A recogniser that listens can keep the sound of an alert away, so ours gives way to one: [docs/15](../../15-alerts.md#notification-behaviour-learned-on-the-way), *While a speech
+  recogniser listens*.
 - TalkBack stops talking when a microphone starts, unless headphones are on (`onMicrophoneActivated` in
   [VoiceActionMonitor.java](https://github.com/google/talkback/blob/229212fdf5842191d0a93fc95d9ca1423b346866/talkback/src/main/java/com/google/android/accessibility/talkback/VoiceActionMonitor.java)). So the start is a haptic.
 - Material has the microphone as an icon *inside* a text field, for speech into that field ([text fields](https://m3.material.io/components/text-fields/guidelines)). Ours fills in the whole form, so it stands outside

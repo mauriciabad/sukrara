@@ -1281,21 +1281,31 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] **Real voices** (docs/69, proof 1): three people, 60 sentences each in Spanish and in Catalan, half in a quiet room, half in a kitchen with the extractor on; Spanish on the
       phone and through Google, Catalan through Google. Count the wrong **amounts** and the wrong **kinds** apart, and how many of those the form marked. *Rápida* and *lenta*, *dos* and
       *doce*, *seis* and *dieciséis*, *cuatro y media*.
-- [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Listen*: Android asks. Refuse: *Sukrara isn't allowed to use the
+- [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Speak*: Android asks. Refuse: *Sukrara isn't allowed to use the
       microphone*. *Android settings*, allow it, come back: the form is as it was, and after *Back* a tap listens. Take the permission away in Android's settings: the next tap opens the options.
-- [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *Android waits for Wi-Fi*. On Wi-Fi *Download* turns into *Listen*
+- [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *Android waits for Wi-Fi*. On Wi-Fi *Download* turns into *Speak*
       with the options open.
 - [ ] The label while it listens says who really hears: choose the other one in the options and leave with *Back*, then listen. The same with the language.
 - [ ] **Over the lock screen** (notification, widget, tile): permission already given: it listens; the ring on *Cancel* stands still, starts anew once the form is filled in, and
-      goes on where it was after a silence. Permission not given: *Listen* asks to unlock first. Leave a filled form until the time is over: nothing in the log, and the notification
+      goes on where it was after a silence. Permission not given: *Speak* asks to unlock first. Leave a filled form until the time is over: nothing in the log, and the notification
       offers the draft.
 - [ ] **TalkBack**, without headphones: silent while it listens, the haptic says when to speak, then one sentence with what was filled in, what was heard and what needs a look. With headphones:
       does its voice get into the sentence? Back, *Stop listening*, the options and the greyed reasons all by touch exploration.
 - [ ] **Aeroplane mode**: with Google, *No connection to Google, which hears you*, and the form as it was. On this phone: it hears as always. The network lost in the middle of a sentence: nothing filled in.
 - [ ] **Android's own microphone switch off** (Quick Settings › *Mic access*): what the person sees, Android's question or *Nothing was heard*. Write it down.
 - [ ] **Earphones**, wired and Bluetooth: which microphone hears; a sentence comes in whole from the first word, after the haptic.
-- [ ] A call, a voice recorder or music at the same time: the call isn't disturbed, the words come or the form says why not. A test alert while it listens: it sounds as
-      always, and the form can still be used.
+- [ ] A call, a voice recorder or music at the same time: the call isn't disturbed, the words come or the form says why not.
+- [ ] **A low while it listens** (docs/15, *Has it rung?*; nobody has heard it on a phone yet). Set *Low* above your glucose, open the form, tap the microphone and talk until the next
+      reading. The alert sounds as loud and as soon as without the microphone, it vibrates, the form says *An alert came…*, and the microphone is back after 3 s. The diagnostic log
+      says `low: rang`; *rang with Sukrara's own player: Android played nothing* means that the microphone didn't give way in time. Once each:
+  - [ ] *On this phone*, Google, and a phone whose speech service isn't Google's.
+  - [ ] An alert like an alarm, and one at notification volume.
+  - [ ] It has just started (*One moment…*), and it has just ended.
+  - [ ] Over the lock screen, where the alarm's page comes over the form.
+  - [ ] Bluetooth headphones on: whether they change to call mode as it listens, and that the alert comes out of the phone too.
+  - [ ] On a phone that follows someone.
+- [ ] While it listens, `adb shell dumpsys audio`: who holds the audio focus, and whether it is `GAIN_TRANSIENT_EXCLUSIVE`; and whether a volume or the phone's mode changed. For each recogniser.
+- [ ] After those 3 s, with the alert still up: say what you ate. Whether the rest of the alert's sound goes down as it starts to listen, and what of it gets into the words.
 - [ ] Home button, screen off, another app over it, turning the phone: the green dot goes at once, nothing is filled in afterwards.
 - [ ] **A phone without Google** (GrapheneOS): the microphone is greyed and says why. With another recogniser installed and chosen in Android's settings: its own name, and whether
       it may use the internet.
