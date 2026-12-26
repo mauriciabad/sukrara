@@ -7214,16 +7214,19 @@ stays, *Save* tries again. *Not saved yet* → it is saved by itself and says so
   pump graph), and with a whole day its own share in range would differ from home's. Without room it goes back less far, never without the value.
 - **Three widgets**, Android's and the Mac's (`GlucoseWidgets`, `WidgetPicture`): *Glucose and graph*, *Glucose only*, *Graph only*, small and medium
   on the Home Screen, those with a graph large too and, from iOS 27, over nearly a whole page. On the Lock Screen: a round one with the value
-  between its arrow and its time, wide ones of all three, and a line over the clock (*112 ↗ · 14:05*). A tap opens Sukrara.
+  between its arrow and its time, wide ones of all three, and a line over the clock (*112 ↗ · 14:05*). A tap opens Sukrara. Beside the
+  value the wide one has room for the graph's line alone (`WidgetSnapshot.besideValue`): no treatments, share in range or sensor time.
 - **What each shows** is chosen on it (*Edit Widget*, App Intents; iOS keeps it with the widget: schema `widget.overrides`): *Time Shown* (3 to 24 h),
   *Metrics* (none to 3), *Number in the Rings*, *Time in Range Beside the Graph*, *Sensor Time Left*, *Appearance* (light or dark, where the
   widget has a ground of its own). All *Same as the App* until changed; a size without room for one doesn't offer it: the wide one with the graph
   has *Time Shown* alone, the round one and the line nothing.
 - **Never an old value as one of now**: every widget has its reading's time at every age. Redrawn at once for another range, an alert or a mute, else
   every 20 min in the background and every 10 with CarPlay connected; between, they age by themselves, the time since a dose too, and strike
-  a value through from 5 min on. The line can't be struck through, so it says *Was 112 · 14:05* (`GlanceLine`). They get
+  a value through from 5 min on. The line can't be struck through, so it says *Was 112 · 14:05* (`GlanceLine`). Without a value the small one gives the words that say
+  why the rings' room too (`ringless`). They get
   the last day's readings, with the longer metrics counted before, and few pictures at a time (8 large ones, 20 small): iOS gives a widget 30 MB.
-- **In one ink** (tinted and clear Home Screens, the Lock Screen, StandBy in the dark): the renderer's mask, as on the Mac; the range is said in words.
+- **In one ink** (tinted and clear Home Screens, the Lock Screen, StandBy in the dark): the renderer's mask, as on the Mac; the range is said in words. The graph
+  leaves out what would run under the time on it, for one ink has no ground to put there (the Mac's too).
 - **StandBy and CarPlay** take the small widgets without their ground, and iOS doesn't say which of the two it is: both get what a driver may see
   (`WidgetSnapshot.atAGlance`, Android Auto's list): the value, its arrow, its time, the line of the graph, the range's word, two metrics at most.
   No treatments, lines, pills, pump graph or sensor time. A tap does nothing in the car.

@@ -146,13 +146,13 @@ struct WaitingText: View {
                 } else if shown.warmUp != nil, let ready = shown.ready {
                     Text("Sensor warming up", tableName: "Outside").font(.headline)
                     Text(
-                        "Ready at \(Text(ready, style: .time)). No glucose or alerts until then.", tableName: "Outside"
+                        "Ready at \(Text(ready, style: .time)): no glucose or alerts until then.", tableName: "Outside"
                     )
                     .font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text("Waiting for the first reading", tableName: "Outside").font(.headline)
                     if let ready = shown.ready {
-                        Text("The warm-up ended at \(Text(ready, style: .time)).", tableName: "Outside")
+                        Text("The warm-up ended at \(Text(ready, style: .time))", tableName: "Outside")
                             .font(.subheadline).foregroundStyle(.secondary)
                     } else {
                         Text("No glucose or alerts until then.", tableName: "Outside")

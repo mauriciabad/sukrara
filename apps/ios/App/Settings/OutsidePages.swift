@@ -46,7 +46,7 @@ struct LiveActivityView: View {
                 }
                 if let draft { ActivityChoices(look: Bindable(draft).look) }
                 Section {
-                    LabeledContent("Live Activity") { Text(isOn ? "On" : "Off") }
+                    LabeledContent("Live Activity") { Text(isOn ? .widgets("On") : .widgets("Off")) }
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
@@ -137,6 +137,8 @@ private struct ActivityChoices: View {
                 }
             } label: {
                 Text(.widgets("Time Shown"))
+            } currentValueLabel: {
+                Text(verbatim: Durations.text(ActivityCard.hours(look.config, look.place) * 60))
             }
             Picker(selection: place.slots) {
                 same(count(look.config.metricsShown)).tag(Int?.none)
@@ -145,6 +147,8 @@ private struct ActivityChoices: View {
                 }
             } label: {
                 Text(.widgets("Metrics Shown"))
+            } currentValueLabel: {
+                Text(verbatim: count(look.place.slots ?? look.config.metricsShown))
             }
             Picker(selection: place.sensor) {
                 same(word(look.config.sensorTime)).tag(Bool?.none)
@@ -152,6 +156,8 @@ private struct ActivityChoices: View {
                 Text(verbatim: word(false)).tag(Bool?.some(false))
             } label: {
                 Text(.widgets("Sensor Time Left"))
+            } currentValueLabel: {
+                Text(verbatim: word(look.place.sensor ?? look.config.sensorTime))
             }
         } header: {
             Text(.widgets("What It Shows"))
@@ -186,6 +192,8 @@ struct WidgetsView: View {
                         HomeWidgets(snapshot: snapshot, now: now)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
+                    } header: {
+                        Text("Home Screen")
                     }
                 }
                 Section {
@@ -193,7 +201,7 @@ struct WidgetsView: View {
                     NumberedRow(number: 2, text: "Tap Edit, then Add Widget")
                     NumberedRow(number: 3, text: "Look for Sukrara and choose a size")
                 } header: {
-                    Text("Home Screen")
+                    if snapshot == nil { Text("Home Screen") }
                 } footer: {
                     Text(.widgets("To choose what a widget shows, touch and hold it, then tap Edit Widget."))
                 }
@@ -202,6 +210,8 @@ struct WidgetsView: View {
                         LockWidgets(snapshot: snapshot, now: now)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
+                    } header: {
+                        Text("Lock Screen")
                     }
                 }
                 Section {
@@ -209,7 +219,7 @@ struct WidgetsView: View {
                     NumberedRow(number: 2, text: "Tap the place under the time")
                     NumberedRow(number: 3, text: "Choose Sukrara")
                 } header: {
-                    Text("Lock Screen")
+                    if snapshot == nil { Text("Lock Screen") }
                 } footer: {
                     Text("iPhone lets a widget change only now and then. An old value is crossed out, with its time.")
                 }
@@ -269,8 +279,10 @@ private struct HomeWidgets: View {
                         .frame(width: 126, height: 126)
                         .padding(16)
                         .background(
-                            Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark)),
-                            in: .rect(cornerRadius: 26))
+                            Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark))
+                        )
+                        // the picture has a ground of its own, past its edges
+                        .clipShape(.rect(cornerRadius: 26))
                         Text(widget.name).font(.caption).foregroundStyle(.secondary)
                     }
                 }

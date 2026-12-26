@@ -147,8 +147,8 @@
             -> some View
         {
             picture(widget, size, snapshot, WidgetPlace(family: family, isDark: scheme == .dark))
-                .background(
-                    Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark)), in: .rect(cornerRadius: 24))
+                .background(Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark)))
+                .clipShape(.rect(cornerRadius: 24))
         }
 
         private func picture(

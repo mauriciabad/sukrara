@@ -101,12 +101,12 @@
         }
       }
     },
-    "Ready at %@. No glucose or alerts until then." : {
+    "Ready at %@: no glucose or alerts until then." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listo a las %@. Hasta entonces no hay glucosa ni alertas."
+            "value" : "Listo a las %@: hasta entonces no hay glucosa ni alertas."
           }
         }
       }
@@ -131,12 +131,12 @@
         }
       }
     },
-    "The warm-up ended at %@." : {
+    "The warm-up ended at %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El calentamiento terminó a las %@."
+            "value" : "El calentamiento terminó a las %@"
           }
         }
       }

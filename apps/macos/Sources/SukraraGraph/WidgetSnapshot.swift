@@ -105,6 +105,24 @@ extension WidgetSnapshot {
         return s
     }
 
+    /// The same card for a graph with only a thumb's width beside the value (the Lock Screen's wide widget): the line alone, for
+    /// treatments lay over each other there and the % column took a fifth of it.
+    public func besideValue() -> WidgetSnapshot {
+        var s = self
+        s.data.marks = []
+        (s.config.side, s.config.sensorTime) = (false, false)
+        return s
+    }
+
+    /// The same card without its rings while there is no value: on a small one the words that say so, beside a ring, were too
+    /// small to read. `data` = the card's at that moment.
+    public func ringless(if isSmall: Bool, at data: CardData) -> WidgetSnapshot {
+        guard isSmall, !GlucoseCard.face(data, unit: unit, surface: .widgetValue).shown else { return self }
+        var s = self
+        s.config.metricsShown = 0
+        return s
+    }
+
     /// What one line of plain text says at `date` (`GlanceLine`).
     public func line(at date: Date) -> GlanceLine { GlanceLine(data(at: date), unit: unit) }
 }

@@ -113,6 +113,28 @@ struct WidgetsTests {
         #expect(whole.with(PlaceOverrides(slots: 0)).atAGlance().config.metricsShown == 0)
     }
 
+    // MARK: little room
+
+    @Test func besideTheValueOnTheLockScreenIsTheLineAlone() {
+        let whole = snapshot(pump: true)
+        let lock = whole.besideValue()
+        #expect(lock.data.readings == whole.data.readings)
+        #expect(lock.data.marks.isEmpty)
+        #expect(!lock.config.side && !lock.config.sensorTime)
+        #expect(lock.data.alerts == whole.data.alerts)  // what to do stays
+    }
+
+    @Test func aSmallCardWithoutAValueHasRoomToSayWhy() {
+        let shot = snapshot()
+        func rings(_ seconds: TimeInterval, small: Bool) -> Int {
+            shot.ringless(if: small, at: shot.data(at: Date(timeIntervalSince1970: now + seconds))).config.metricsShown
+        }
+        #expect(rings(0, small: true) == shot.config.metricsShown)
+        #expect(rings(600, small: true) == shot.config.metricsShown)  // struck through, but there
+        #expect(rings(3600, small: true) == 0)
+        #expect(rings(3600, small: false) == shot.config.metricsShown)
+    }
+
     // MARK: what was chosen for one place
 
     @Test func aPlaceChangesOnlyWhatWasChosenThere() {

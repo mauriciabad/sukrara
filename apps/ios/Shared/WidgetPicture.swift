@@ -44,8 +44,8 @@ struct WidgetPicture: View {
             // iOS takes a text and nothing around it
             LineText(line: snapshot.line(at: date))
         } else {
-            let shown = place.isBare ? snapshot.atAGlance() : snapshot
-            let data = shown.timed(at: date)
+            let data = roomy.timed(at: date)
+            let shown = roomy.ringless(if: widget == .both && place.family == .systemSmall, at: data)
             Group {
                 if place.family == .accessoryCircular {
                     RoundGlucose(snapshot: shown, data: data)
@@ -56,6 +56,12 @@ struct WidgetPicture: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(shown.spoken(data, widget.surface))
         }
+    }
+
+    /// As the place has room for it.
+    private var roomy: WidgetSnapshot {
+        if place.isBare { return snapshot.atAGlance() }
+        return widget == .both && place.family == .accessoryRectangular ? snapshot.besideValue() : snapshot
     }
 
     /// A picture bigger than this takes too much of the 30 MB that iOS gives a widget: only the large ones are.
