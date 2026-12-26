@@ -37,10 +37,13 @@ enum class Place(
     val shows: List<Show>,
     val first: Show,
 ) {
-    CENTRE("centre", Show.entries, Show.TRACE),
+    // the owner's picks and defaults, 26 December 2026 (#419, #420)
+    CENTRE("centre", listOf(Show.CARD, Show.TRACE), Show.CARD),
+    WHEEL("wheel", listOf(Show.TRACE, Show.NUMBER, Show.LETTERS), Show.TRACE),
+    ;
 
-    // no widget there: a car's second display gives no window, and one placement of the widget has one view
-    WHEEL("wheel", Show.entries - Show.WIDGET, Show.LETTERS),
+    /** What the one button in the car goes through: the letters are a test, chosen on the phone. */
+    val inCar: List<Show> get() = shows - Show.LETTERS
 }
 
 /** The choices, kept on the phone. Main thread only. */
@@ -73,8 +76,8 @@ object Choices {
         changed()
     }
 
-    /** The one button in the car: the next one. */
-    fun next(place: Place) = choose(place, place.shows[(place.shows.indexOf(show(place)) + 1) % place.shows.size])
+    /** The one button in the car: the next one; from the letters to the first. */
+    fun next(place: Place) = choose(place, place.inCar.let { it[(it.indexOf(show(place)) + 1) % it.size] })
 
     /** Made-up readings, marked as such, until the person asks for real ones. */
     var real: Boolean

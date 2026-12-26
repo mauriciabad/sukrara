@@ -71,13 +71,22 @@ class CarAppTest {
         assertTrue("widgets.CombinedWidgetReceiver" in File("../../../apps/android/widgets/src/main/AndroidManifest.xml").readText())
     }
 
-    @Test fun `behind the wheel come letters first, and never a widget`() {
+    @Test fun `each place has its two layouts and its default, and the letters stay out of the car's button`() {
         Choices.init(app)
+        assertEquals("the whole card beside the map", Show.CARD, Choices.show(Place.CENTRE))
+        assertEquals("the large number behind the wheel", Show.TRACE, Choices.show(Place.WHEEL))
+        Choices.choose(Place.WHEEL, Show.CARD)
+        assertEquals("not offered there", Show.TRACE, Choices.show(Place.WHEEL))
+        Choices.next(Place.CENTRE)
+        assertEquals("each place has its own", listOf(Show.TRACE, Show.TRACE), Place.entries.map(Choices::show))
+        Choices.next(Place.WHEEL)
+        assertEquals(Show.NUMBER, Choices.show(Place.WHEEL))
+        Choices.next(Place.WHEEL)
+        assertEquals("round and round, never the letters", Show.TRACE, Choices.show(Place.WHEEL))
+        Choices.choose(Place.WHEEL, Show.LETTERS)
         assertEquals(Show.LETTERS, Choices.show(Place.WHEEL))
-        Choices.choose(Place.WHEEL, Show.WIDGET)
-        assertEquals(Show.LETTERS, Choices.show(Place.WHEEL))
-        val seen = List(Place.WHEEL.shows.size) { Choices.show(Place.WHEEL).also { Choices.next(Place.WHEEL) } }
-        assertEquals(Place.WHEEL.shows.toSet(), seen.toSet())
+        Choices.next(Place.WHEEL)
+        assertEquals("out of the test", Show.TRACE, Choices.show(Place.WHEEL))
     }
 
     @Test fun `Sukrara's answer is read as it is written, also without a trend`() {
