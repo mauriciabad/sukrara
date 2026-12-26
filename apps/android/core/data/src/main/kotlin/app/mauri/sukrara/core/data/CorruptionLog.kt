@@ -130,8 +130,14 @@ class CorruptionLog {
         /** Ends the name of a damaged database's copy whose rows go back into the new one ([DamagedDatabase]). */
         const val OWED = "-owed"
 
-        /** Beside a damaged database's copy: its readable rows are back (its content: how many). */
+        /** Beside a damaged database's copy: its readable rows are back (its content: how many, or [NOTHING]). */
         const val DONE = "-done"
+
+        /**
+         * In [DONE]: the copy was gone through and nothing in it could be read. Up to Android 0.28.1 a copy that only couldn't be
+         * opened at that moment was *done* too, with "0": those rows are still owed.
+         */
+        const val NOTHING = "none"
 
         /** Beside it: the pump sources whose rows must not come back, one a line. */
         const val WITHOUT = "-without"

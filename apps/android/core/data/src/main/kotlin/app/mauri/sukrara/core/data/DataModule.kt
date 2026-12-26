@@ -445,6 +445,13 @@ class DataModule(
     /** Whether the history holds readings or treatments that a followed Sukrara sent. */
     suspend fun holdsReceived(): Boolean = stored.spanOf(SourceId.Relayed).count > 0 || database.treatments().anyReceived()
 
+    /**
+     * Leaves the followed Sukrara with [leave], the history kept as it is now: what came through that link never comes out of a
+     * damaged one any more.
+     */
+    suspend fun <R> leavingLink(leave: suspend () -> R): R =
+        damagedHistory.without(DamagedDatabase.THROUGH_A_LINK) { damagedPump.without(DamagedDatabase.THROUGH_A_LINK, leave) }
+
     /** Deletes those, and nothing that was read or logged here. */
     suspend fun deleteReceived() {
         database.readings().deleteOf(SourceId.Relayed.map { it.id })

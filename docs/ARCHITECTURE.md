@@ -667,8 +667,18 @@ by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` th
   only closes itself after that. The new database has the name by then.
 - *Only the same person's rows come back.* A copy whose rows are owed is named `….corrupt-<ms>-owed`. Every delete of a
   person's data (`deleteAll` of the readings, treatments and pump stores) deletes the copies too and stops rows coming back
-  at that moment; one pump source's delete (`delete(id)`) leaves out that source. Copies without `-owed` are 0.24.0's: the
+  at that moment; one pump source's delete (`delete(id)`) leaves out that source, and leaving a followed Sukrara
+  (`DataModule.leavingLink`) what came through it. Copies without `-owed` are 0.24.0's: the
   person may have changed since, so they are only kept and reported.
+- *Owed until Sukrara really went through the copy* (`-done` beside it says how many rows, or `none`). A salvage that throws is tried
+  again after 2 s, then slower up to every 5 minutes, and at each start. Only what SQLite calls damaged (`SQLITE_CORRUPT`,
+  `SQLITE_NOTADB`) is passed over at once. A place the storage doesn't give (`SQLITE_IOERR`) keeps nothing around it back and counts
+  as damaged after 6 tries, about a minute, unless nothing at all could be read. Every other failure (can't open, busy, no memory, a
+  full disk) says nothing about the copy, so it has no end but success or the copy's deletion; a try costs one opening.
+- *What the new database has stays.* Its rows win by key; a reading or an entry that came in since from somewhere else (an import, a
+  source that sent it again) is not doubled by the copy's (`ReadingRank.same`, `HistoryImport.pairs`).
+- *`-done` with `0` or nothing in it* is what 0.25.0 to 0.28.1 left when the copy couldn't be opened: owed again at the first
+  start, without what came through a link, as nothing says whether that link was left since.
 
 **Nothing stored ends the process (#315).** The service, the alarms, the widgets and every reader of a store share one
 process. 0.24.0 crashed at every start on a full phone (no database opens, no file can be written), and with one pump row
@@ -704,7 +714,7 @@ dated in the year 2000. So:
 | An alert event to the followers | tried again for 5 minutes (vital) | as above |
 | Signing in again at start, the pump stores, the hub, the follow, the widgets (`must`) | tried again until it works | the source's own state |
 | The boot and update broadcasts | the 15-minute health check is armed first, so a start that takes too long is tried again | |
-| A damaged history's rows | brought back until done, also after a restart | *Some saved data was damaged* |
+| A damaged history's rows | tried again until Sukrara went through the whole copy, also after a restart | *Some saved data was damaged* |
 | An open screen: its drawing, or what it reads | closed, or started over once | *That page failed, so Sukrara closed it. Readings and alerts go on.* |
 | The service itself, stopped | Android restarts it in seconds, opening Sukrara at once; else the 15-minute health check or the alert check | *Monitoring stopped* when Android refused it; *No data* |
 | A widget that can't be drawn | emptied (a tap opens the app), drawn again in a minute | never an old value as if it were now |
@@ -719,7 +729,7 @@ dated in the year 2000. So:
   drawn without it. Glance's widget list is never needed and a damaged one is deleted.
 Tests: `StorageFailureTest`, `RefusingStorageTest` (the whole graph on storage that takes nothing: the glucose arrives, a
 very low rings), `WorkGoesOnTest`, `SharingGoesOnTest` (one piece made to fail each), `SurviveTest`, `CrashRecordTest`,
-`PumpFuzzTest`, `DamagedDatabaseTest`, `OpenScreensTest`, `OpenedAgainTest`; docs/QA.md Q8 "A phone in trouble".
+`PumpFuzzTest`, `DamagedDatabaseTest`, `SalvageTest`, `OpenScreensTest`, `OpenedAgainTest`; docs/QA.md Q8 "A phone in trouble".
 
 **What device-protected storage costs (#160).** Android encrypts device-protected storage with a key it holds from the
 boot on, without the screen-lock secret. So the sensor pairing (its Keystore key has no user authentication either),

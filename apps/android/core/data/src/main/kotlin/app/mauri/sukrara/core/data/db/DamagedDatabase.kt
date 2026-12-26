@@ -9,8 +9,10 @@ import app.mauri.sukrara.core.data.CorruptionLog
 import app.mauri.sukrara.core.data.StoreKind
 import app.mauri.sukrara.core.data.files.FileStore
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -26,6 +28,10 @@ import java.io.IOException
  * source: the others' rows may still come back). A copy says by its name that its rows are owed ([CorruptionLog.OWED]).
  * One without it was left by 0.24.0 or earlier, which set files aside but never touched them at a change of person: nobody
  * knows whose it is, so it stays a file.
+ *
+ * **Owed until Sukrara really went through the copy.** A salvage that fails is tried again after 2 s, then ever slower up to
+ * every 5 minutes, and at each start ([keep]); only one that returns is *done* ([CorruptionLog.DONE]). It ends too when the
+ * copy goes with the person's data.
  */
 class DamagedDatabase<T : RoomDatabase>(
     private val live: LiveDatabase<T>,
@@ -43,14 +49,14 @@ class DamagedDatabase<T : RoomDatabase>(
     /** Guards everything below and the copies' files; never held while a database is used. */
     private val lock = Any()
 
-    /** Copies being brought back now. */
+    /** Copies being brought back now, by their first name ([named]). */
     private val running = mutableSetOf<File>()
 
     /** Deletes under way: of everything, and of these sources. */
     private var emptying = 0
     private val leaving = mutableListOf<String>()
 
-    /** Per copy whose rows are owed, the pump sources whose rows aren't; a copy that isn't here any more gets nothing back. */
+    /** Per copy ([named]) whose rows are owed, the sources whose rows aren't; a copy that isn't here any more gets nothing back. */
     @Volatile
     private var owed = emptyMap<File, Set<String>>()
 
@@ -142,36 +148,69 @@ class DamagedDatabase<T : RoomDatabase>(
     fun goOn() =
         synchronized(lock) {
             for (kept in copies()) {
-                val done = File(kept.path + CorruptionLog.DONE)
-                if (done.exists()) {
-                    done.readText().toIntOrNull()?.let { corruption.broughtBack(kept, it) }
-                } else if (kept.name.endsWith(CorruptionLog.OWED)) {
-                    bringBack(kept)
+                try {
+                    goOn(kept)
+                } catch (e: IOException) {
+                    // what is noted beside it can't be read now: at the next start, and the others go on
+                    Survived.report("copy of a damaged ${file().name}", e)
                 }
             }
         }
+
+    private fun goOn(kept: File) {
+        val done = File(kept.path + CorruptionLog.DONE)
+        val said = if (done.exists()) done.readText() else null
+        when {
+            // blank: the disk was too full to note it
+            !said.isNullOrBlank() && said != GAVE_UP -> {
+                corruption.broughtBack(kept, said.toIntOrNull() ?: 0)
+            }
+
+            kept.name.endsWith(CorruptionLog.OWED) -> {
+                // it may be months old: nothing says whether a link was left since, so what came through one stays in the file
+                if (said != null) note(kept, THROUGH_A_LINK - withoutOf(kept))
+                bringBack(kept)
+            }
+        }
+    }
 
     /** Another history has the database's name from here on: nothing more of this one's copies comes back until it is open again ([goOn]). */
     fun leave() = synchronized(lock) { owed = emptyMap() }
 
     /** With [lock]: brings back what [kept] still holds until it is done (a full phone can't take the rows now). */
     private fun bringBack(kept: File) {
-        if (!running.add(kept)) return
-        owed = owed + (kept to withoutOf(kept))
+        val copy = named(kept)
+        owed = owed + (copy to withoutOf(kept))
+        if (!running.add(copy)) return
         scope.keep("salvage of ${file().name}") {
             // once the reader that found the damage let go of the old file
             delay(AFTER_MS)
-            val rows = salvage(kept, live.now, tables) { owed[kept] }
+            val now =
+                synchronized(lock) {
+                    val here = present(copy)
+                    if (here == null) owed = owed - copy
+                    if (copy !in owed) running -= copy
+                    here?.takeIf { copy in owed }
+                } ?: return@keep
+            val rows = salvage(now, live.now, tables) { owed[copy] }
             synchronized(lock) {
-                running -= kept
-                if (kept !in owed) return@keep
-                owed = owed - kept
-                corruption.broughtBack(kept, rows)
-                runCatching { File(kept.path + CorruptionLog.DONE).writeText("$rows") }
+                running -= copy
+                if (copy !in owed) return@keep
+                owed = owed - copy
+                corruption.broughtBack(copy, rows)
+                val done = File((present(copy) ?: copy).path + CorruptionLog.DONE)
+                runCatching { done.writeText(if (rows == 0) CorruptionLog.NOTHING else "$rows") }
             }
             broughtBack(rows)
         }
     }
+
+    /** [kept] by the name it was set aside under: the person's *Got it* renames it at any moment ([CorruptionLog.acknowledge]). */
+    private fun named(kept: File) = File(kept.parentFile, kept.name.replace(CorruptionLog.SEEN_MARK, FileStore.QUARANTINE_MARK))
+
+    /** The file [copy] ([named]) is now; null = it is gone. */
+    private fun present(copy: File): File? =
+        listOf(copy, File(copy.parentFile, copy.name.replace(FileStore.QUARANTINE_MARK, CorruptionLog.SEEN_MARK))).firstOrNull(File::exists)
 
     /**
      * Runs [delete], which empties the database for another person: nothing set aside before or while it runs comes back,
@@ -193,15 +232,21 @@ class DamagedDatabase<T : RoomDatabase>(
     suspend fun <R> without(
         source: String,
         delete: suspend () -> R,
+    ): R = without(setOf(source), delete)
+
+    /** [emptied] for the rows of [sources] alone. */
+    suspend fun <R> without(
+        sources: Set<String>,
+        delete: suspend () -> R,
     ): R {
         synchronized(lock) {
-            leaving += source
-            for (kept in copies().filter { it.name.endsWith(CorruptionLog.OWED) }) leave(kept, source)
+            leaving += sources
+            for (kept in copies().filter { it.name.endsWith(CorruptionLog.OWED) }) for (s in sources) leave(kept, s)
         }
         try {
             return whole(delete)
         } finally {
-            synchronized(lock) { leaving -= source }
+            synchronized(lock) { for (s in sources) leaving -= s }
         }
     }
 
@@ -219,18 +264,36 @@ class DamagedDatabase<T : RoomDatabase>(
         }
     }
 
-    /** With [lock]: [source]'s rows in [kept] aren't owed; when that can't be written down, none are. */
+    /** Beside [kept]: the rows of [sources] aren't owed. */
+    private fun note(
+        kept: File,
+        sources: Set<String>,
+    ) {
+        if (sources.isNotEmpty()) File(kept.path + CorruptionLog.WITHOUT).appendText(sources.joinToString("") { "$it\n" })
+    }
+
+    /** With [lock]: [source]'s rows in [kept] aren't owed; when that can't be written down, none are, and it stays a file. */
     private fun leave(
         kept: File,
         source: String,
     ) {
         try {
-            File(kept.path + CorruptionLog.WITHOUT).appendText("$source\n")
-            owed[kept]?.let { owed = owed + (kept to it + source) }
+            note(kept, setOf(source))
+            val copy = named(kept)
+            owed[copy]?.let { owed = owed + (copy to it + source) }
         } catch (e: IOException) {
             Survived.report("copy of a damaged ${file().name}", e)
-            delete(kept)
+            if (!notOwed(kept)) delete(kept)
         }
+    }
+
+    /** With [lock]: takes from [kept]'s name that its rows are owed, which needs no room on the disk. False = it can't be renamed. */
+    private fun notOwed(kept: File): Boolean {
+        owed = owed - named(kept)
+        val file = File(kept.path.removeSuffix(CorruptionLog.OWED))
+        val renamed = kept.renameTo(file)
+        if (renamed) for (side in CorruptionLog.SIDE) File(kept.path + side).let { if (it.exists()) it.renameTo(File(file.path + side)) }
+        return renamed
     }
 
     private fun withoutOf(kept: File): Set<String> =
@@ -254,7 +317,7 @@ class DamagedDatabase<T : RoomDatabase>(
     }
 
     private fun delete(kept: File) {
-        owed = owed - kept
+        owed = owed - named(kept)
         // first what says it is owed
         for (f in listOf(kept) + CorruptionLog.SIDE.map { File(kept.path + it) }) f.delete()
         corruption.gone(kept)
@@ -264,6 +327,12 @@ class DamagedDatabase<T : RoomDatabase>(
         /** [exchange]'s reasons: nothing of this version was there; what this version had left is back. */
         const val BEGINS_ANEW = "another version's, a new one begins"
         const val ITS_OWN_BACK = "another version's, this one's own is back"
+
+        /** The sources of what a followed Sukrara sent: its readings and its pump ([without]). */
+        val THROUGH_A_LINK: Set<String> = SourceId.Relayed.mapTo(mutableSetOf()) { it.id } + PumpPerson.FOLLOWED
+
+        /** What up to 0.28.1 noted beside a copy it couldn't open just then ([CorruptionLog.NOTHING]). */
+        private const val GAVE_UP = "0"
         private const val AFTER_MS = 500L
         private val SIDES = listOf("-wal", "-shm", "-journal")
     }

@@ -3973,7 +3973,11 @@ the person: settings → *Your settings were reset to the defaults. Check your a
 settings* (opens Settings › Alerts); readings / treatments may be
 missing, or, once the damaged history gave back what could still be read (#315, it does so by itself in seconds),
 *Sukrara brought back the 25,400 entries it could still read. A few may be missing.* (only to the same person: after a
-change of whose glucose nothing of the one before comes back, and the damaged file goes with their data); a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
+change of whose glucose nothing of the one before comes back, and the damaged file goes with their data). What may only fail for now
+(the damaged file can't be opened or is held, the phone is full, Sukrara ended) is tried again after seconds, then every few minutes, and at each
+start, until Sukrara really went through the file; *Got it* stops none of it. A history that Android 0.25.0 to 0.28.1 gave up on comes back at the
+first start of a later version. What was stored or deleted meanwhile stays as it is: nothing twice after an import, a deleted entry stays
+deleted, and what a Sukrara you no longer follow had sent doesn't come back; a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
 kept copies found at the next start keep it). *Copy report* (store kind and name, the error's class name and the kept
 file's name; never an error message, which can quote the damaged readings or keys), *Got it* (acknowledges it; the banner leaves when none is left), Back. No exception or
 file names on screen.
