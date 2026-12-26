@@ -6429,7 +6429,8 @@ Person*, *Someone Else*, or *Cancel* (nothing of it is read). *Reads two sensors
 ## Following (iPhone)
 
 Someone else's Sukrara, or your own on another phone (`FollowLive`), over the internet, and over Bluetooth when near
-(*Sharing over Bluetooth*). Tested with a made-up phone and relay; scanning a code or its picture hasn't been seen.
+(*Sharing over Bluetooth*). Tested with a made-up phone and relay; scanning a code or its picture hasn't been seen, and what goes over
+Bluetooth here is written, not compiled or tested yet.
 
 - **To the invite**: a tap on its link (`sukrara.mauri.app/join`, `sukrara:join`) opens Sukrara and leads to *Follow Ana?* from
   wherever it is: the first start, home, a treatment form, which stays under it with what was typed; or *Scan Their QR Code* (iOS
@@ -7699,7 +7700,7 @@ past the other app's event; blocks again if it's still running) or *Help*.
   is and *Ask to Follow*; then the six digits come over whatever page is there. The link stays when the app sleeps and the relays rest, and
   wakes it. The *Following* page says whether it is connected. iOS asks for Bluetooth only on *Allow Bluetooth*.
 - **Without internet** (Mac, iPhone): the request, and entries nobody took yet, are written to the wearer's phone once it proved itself.
-- **Not tried with two real devices** (iPhone): made-up radio only.
+- **Not compiled, tested or tried with two real devices yet** (iPhone, 26 December): its tests, with a made-up radio, are written.
 
 **States and exits** (iPhone): *Share over Bluetooth* → the switch; greyed with *Needs sharing on*. *Not asked* → *Allow Bluetooth*. *Refused* → *Open
 Settings*. *Bluetooth off* → Control Center, goes on by itself. *Someone Beside You* → back; needs your name → *Continue*; off → *Turn
