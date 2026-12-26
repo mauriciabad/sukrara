@@ -7152,18 +7152,22 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
 - **Nothing is guessed, and nothing is saved before a yes** that names kind and amount in full. **No sentence is read anywhere** (*18 long-acting and
   4 rapid*): the rules for it got some wrong and called them clear, so they are off in every build (`QuickLog.readsSentences`) until they were
   reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
-  too, and a question that waited while Sukrara went over to another log saves nothing.
+  too, and their carbs are asked for like insulin; a yes that comes once Sukrara shows another log saves nothing. A pen's dose near a typed one is named
+  (*The pen logged 4u rapid insulin at 14:00 already*); one that comes while the question is up has it asked again.
 - **Asking**: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last treatments in
   Sukrara"*: the Mac's actions and answers ([Asking from AI apps](#asking-from-ai-apps-spotlight-and-shortcuts-mac)), from the card, the Glucose
   Report's readings and the log, with the age and, for somebody you follow, their name. No value → why, and no glucose.
-- **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min*, with *Undo*. The newest replaces the one before. In
+- ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
+  voice, a yes) opens it.
+- **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
   account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. For somebody
   you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
-- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment*, a past period and the last treatments ask for Face ID or the code. The rule is the Lock Screen's: what it
+- **With the iPhone locked**: the glucose now and logging work. *Undo*, *Add Treatment*, a past period and the last treatments ask for Face ID or the code. With
+  neither a Live Activity nor a Lock Screen widget, the glucose isn't said either until it is unlocked. The rule is the Lock Screen's: what it
   shows anyway, anybody there can ask for. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
 - **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background: the app
@@ -7171,7 +7175,7 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
 - Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`.
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
-there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *It couldn't be stored* → the question
+there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *Not Undone* → a tap opens the entry. *It couldn't be stored* → the question
 stays, *Save* tries again. *Siri asks which, or how much* → say it, or cancel Siri: nothing is saved. *Speaking* → it ends by itself, or press the control again.
 
 ## Live Activity and widgets (iPhone)

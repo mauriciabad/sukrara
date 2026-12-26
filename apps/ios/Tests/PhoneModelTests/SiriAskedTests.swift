@@ -26,6 +26,7 @@ import Testing
             await world.tell(.source(source))
             await world.tell(.history("me"))
         }
+        func hidden() -> AskedGlucose { AskedGlucose(logic: world.logic, model: model, isHidden: { true }) }
         func ask(_ question: AssistantQuestion) async -> AssistantReply { await asked.answer(question) }
     }
 
@@ -50,6 +51,17 @@ import Testing
         let reply = await it.ask(.now)
         #expect(reply.error)
         #expect(!reply.text.contains("112"), "\(reply.text)")
+    }
+
+    /// Locked, and its Lock Screen shows no glucose: it isn't told there either.
+    @Test func aLockedIPhoneTellsOnlyWhatItsLockScreenShows() async {
+        let it = Asked()
+        await it.start()
+        await it.world.reading(112)
+        let reply = await it.hidden().answer(.now)
+        #expect(reply.error)
+        #expect(reply.text == "Unlock the iPhone first: its Lock Screen shows no glucose.")
+        #expect(await it.hidden().aloud() == reply.text)
     }
 
     @Test func nobodyChosenYetSaysWhatIsMissing() async {

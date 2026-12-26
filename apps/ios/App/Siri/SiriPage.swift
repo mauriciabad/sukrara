@@ -57,7 +57,8 @@ struct SiriPage: View {
             Section {
                 Locked(.siri("Ask for your glucose now"), asks: false)
                 Locked(.siri("Read Glucose Aloud"), asks: false)
-                Locked(.siri("Log and undo, by Siri or on an alert"), asks: false)
+                Locked(.siri("Log, by Siri or on an alert"), asks: false)
+                Locked(.siri("Undo"), asks: true)
                 Locked(.siri("Ask for past glucose or treatments"), asks: true)
                 Locked(.siri("Add Treatment and Read Insulin Pen, which open Sukrara"), asks: true)
             } header: {

@@ -34,10 +34,15 @@ enum SiriPlaces: Places {
             return [
                 "siriAnswers": AnyView(
                     List {
-                        Section { DosesView(entries: doses, whose: QuickWords.log(of: "Ana"), line: quiets) }
+                        Section {
+                            DosesView(
+                                entries: doses, whose: QuickWords.log(of: "Ana"),
+                                line: QuickWords.pen(doses[0]) + "\n" + (quiets ?? ""))
+                        }
                         Section { DosesView(entries: [doses[2]], line: nil) }
-                        Section { LoggedView(entries: [doses[0]], line: quiets) }
-                        Section { LoggedView(entries: [], line: nil) }
+                        Section { LoggedView(shown: .there([doses[0]]), saved: "", line: quiets) }
+                        Section { LoggedView(shown: .undone, saved: "", line: nil) }
+                        Section { LoggedView(shown: .changed, saved: "", line: nil) }
                     })
             ]
         }

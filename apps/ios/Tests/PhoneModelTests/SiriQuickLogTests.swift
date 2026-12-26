@@ -71,7 +71,17 @@ import Testing
     }
 
     func take(_ answer: QuickLog.Answer) async { await quick.take(answer) }
-    func save(_ dose: Dose...) async -> Result<LogChange, Problem.Error> { await quick.save(dose) }
+    func save(_ dose: Dose...) async -> Result<LogChange, QuickLog.NotSaved> {
+        await quick.save(quick.question(dose))
+    }
+    /// A dose read from a pen.
+    func pen(_ amount: Double, minutesAgo: Double) async -> Treatment {
+        var entry = world.entry(.rapid, amount, minutesAgo: minutesAgo)
+        entry.pen = "ABC123"
+        entry.pd = [Treatment.PenDose(t: entry.t, a: amount)]
+        _ = await world.logic.log([entry])
+        return entry
+    }
     func dose(_ kind: Treatment.Kind, _ amount: Double) -> Dose {
         Dose(kind: kind, amount: amount, at: Int64(world.clock.now.timeIntervalSince1970))
     }
@@ -200,8 +210,8 @@ import Testing
         await w.world.reading(62)
         let doses = [w.dose(.rapid, 4), w.dose(.carbs, 30)]
         let notes: [QuickLog.Note?] = [
-            nil, .asks(doses, of: "me"), .asks([], of: "me"), .again(.carbs), .again(.rapidInsulin), .saved([]),
-            .saved(["x"]), .said,
+            nil, .asks(QuickLog.Question(doses: doses, owner: "me")), .again(.carbs), .again(.rapidInsulin),
+            .saved([]), .saved([w.world.entry(.rapid, 4)]), .changed("x"), .said,
         ]
         let actions = [
             QuickLog.typedAction, QuickLog.saveAction, QuickLog.undoAction, QuickLog.id + ".no",
@@ -215,7 +225,7 @@ import Testing
                     for typed in [nil, "15", "yes", "4 rapid"] {
                         let answer = QuickLog.Answer(action: action, typed: typed, side: side, note: note)
                         let isYes =
-                            if case .asks(doses, _)? = note { action == QuickLog.saveAction } else { false }
+                            if case .asks? = note { action == QuickLog.saveAction } else { false }
                         let isCarbs =
                             action == QuickLog.typedAction && answer.kind == .carbs && typed == "15"
                         let before = w.log.count
@@ -243,7 +253,9 @@ import Testing
         let source = try String(contentsOf: app.appending(path: "Siri/LogIntents.swift"), encoding: .utf8)
         let parts = source.components(separatedBy: "quick.save(")
         #expect(parts.count == 2)
-        let before = try #require(parts[0].components(separatedBy: "func perform()").last)
+        // only the question that was asked can be saved
+        #expect(parts[1].hasPrefix("question)"))
+        let before = try #require(parts[0].components(separatedBy: "let question = quick.question(doses)").last)
         #expect(before.contains("try await requestConfirmation("))
         #expect(!before.contains("try? await requestConfirmation("))
         #expect(!source.contains("var sentence"))
@@ -274,6 +286,87 @@ import Testing
         await w.answer(QuickLog.saveAction)
         #expect(w.log == ["4u rapid insulin"])
         #expect(w.note?.body.hasPrefix("Ana's log") == true)
+    }
+
+    /// Siri asks and saves without a notification between: the same check, for the glucose may have gone over to Ana's meanwhile.
+    @Test func aYesToSiriForAnotherPersonsLogSavesNothing() async {
+        let w = QuickWorld()
+        await w.start()
+        let question = w.quick.question([w.dose(.rapid, 4)])
+        await w.world.tell(.source(SourceFacts(person: .theirs, kind: .libreLinkUp)))
+        await w.world.tell(.history("ana"))
+        guard case .failure(.anotherLog) = await w.quick.save(question) else {
+            Issue.record("saved into another log")
+            return
+        }
+        #expect(w.log.isEmpty)
+    }
+
+    /// One's own low is answered with a number; at another person's the name is read first.
+    @Test func carbsForAnotherPersonAreAskedFor() async {
+        let w = QuickWorld()
+        await w.start(SourceFacts(person: .theirs, kind: .libreLinkUp))
+        await w.world.tell(.name("Ana"))
+        await w.type("15", at: .low)
+        #expect(w.log.isEmpty)
+        #expect(w.note?.title == "Save 15g carbs?")
+        #expect(w.note?.body.hasPrefix("Ana's log\n") == true)
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log == ["15g carbs"])
+    }
+
+    @Test func whatGoesToAnotherPhoneIsSentAndNotSavedYet() async {
+        let w = QuickWorld()
+        await w.start(SourceFacts(person: .theirs, kind: .sukrara))
+        await w.world.tell(.link(LinkFacts(state: .following, name: "Ana", canWrite: true)))
+        await w.type("4", at: .high)
+        await w.answer(QuickLog.saveAction)
+        #expect(w.note?.title == "Sent: 4u rapid insulin")
+        #expect(w.note?.body.contains("The wearer's phone doesn't have it yet. Don't repeat it.") == true)
+    }
+
+    /// Sukrara was ended while the question was up.
+    @Test func aYesAfterSukraraWasEndedSavesIt() async {
+        let w = QuickWorld()
+        await w.start()
+        await w.type("4", at: .high)
+        w.endAndMakeAgain()
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log == ["4u rapid insulin"])
+    }
+
+    // MARK: a pen's dose near it (#389)
+
+    @Test func aPensDoseIsNamedBeforeTheSameIsSavedAgain() async {
+        let w = QuickWorld()
+        await w.start()
+        _ = await w.pen(4, minutesAgo: 20)
+        await w.type("4", at: .high)
+        #expect(w.log.count == 1)
+        #expect(w.note?.body.contains("The pen logged 4u rapid insulin at") == true)
+        let aloud = QuickWords.askAloud(
+            [w.dose(.rapid, 4)], whose: nil, pens: w.quick.pens([w.dose(.rapid, 4)], aloud: true), now: 0)
+        #expect(aloud.contains("The pen logged 4 units of rapid insulin at"))
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log.count == 2)
+        // hours later it is another injection
+        w.world.clock.advance(by: 3 * 3600)
+        await w.type("4", at: .high)
+        #expect(w.note?.body.contains("The pen logged") == false)
+    }
+
+    @Test func aPensDoseThatCameWhileItWasAskedIsAskedAboutAgain() async {
+        let w = QuickWorld()
+        await w.start()
+        await w.type("4", at: .high)
+        #expect(w.note?.body.contains("The pen logged") == false)
+        _ = await w.pen(4, minutesAgo: 5)
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log.count == 1)
+        #expect(w.note?.title == "Save 4u rapid insulin?")
+        #expect(w.note?.body.contains("The pen logged 4u rapid insulin at") == true)
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log.count == 2)
     }
 
     // MARK: where it can't be saved
@@ -336,6 +429,86 @@ import Testing
         #expect(w.log == ["18u long-acting insulin"])
         #expect(await w.quick.undoLast() == .nothing)
         #expect(w.log == ["18u long-acting insulin"])
+    }
+
+    /// Corrected in Sukrara since: neither *Undo* takes the right dose away. It says so, and a tap opens it.
+    @Test func undoLeavesWhatWasCorrectedSince() async throws {
+        let w = QuickWorld()
+        await w.start()
+        _ = try await w.save(w.dose(.rapid, 4), w.dose(.carbs, 30)).get()
+        let saved = try #require(w.model.treatments.first { $0.k == .rapid })
+        var right = saved
+        right.a = 6
+        w.world.clock.advance(by: 60)
+        #expect(await w.model.edit(saved, to: right) == nil)
+        await w.answer(QuickLog.undoAction)
+        #expect(Set(w.log) == ["6u rapid insulin", "30g carbs"])
+        #expect(w.note?.title == "Not Undone")
+        #expect(w.note?.body == "It was changed since, and is 6u rapid insulin now. Tap to open it.")
+        guard case .changed(let now) = await w.quick.undoLast() else {
+            Issue.record("taken back by voice")
+            return
+        }
+        #expect(now.map(\.a) == [6])
+        #expect(Set(w.log) == ["6u rapid insulin", "30g carbs"])
+        await w.answer(UNNotificationDefaultActionIdentifier)
+        #expect(w.model.doors.siri.opensEntry?.id == saved.id)
+        #expect(w.model.doors.siri.opensEntry?.a == 6)
+    }
+
+    /// A pen's read took the typed entry over: it is a measured injection now, with the same amount.
+    @Test func undoLeavesWhatIsAPensByNow() async throws {
+        let w = QuickWorld()
+        await w.start()
+        let change = try await w.save(w.dose(.rapid, 4)).get()
+        w.world.clock.advance(by: 60)
+        var pens = change.entries[0]
+        pens.pen = "ABC123"
+        pens.pd = [Treatment.PenDose(t: pens.t, a: 4)]
+        pens.u += 60_000
+        _ = await w.world.logic.log([pens])
+        await w.answer(QuickLog.undoAction)
+        #expect(w.log == ["4u rapid insulin"])
+        guard case .changed = await w.quick.undoLast() else {
+            Issue.record("taken back by voice")
+            return
+        }
+        #expect(w.log == ["4u rapid insulin"])
+    }
+
+    /// Under Siri's answer too: it shows what is so now, and only its own is undone there.
+    @Test func siriAnswerShowsWhatIsSoNow() async throws {
+        let w = QuickWorld()
+        await w.start()
+        let first = try await w.save(w.dose(.rapid, 4)).get().entries
+        w.world.clock.advance(by: 60)
+        let second = try await w.save(w.dose(.carbs, 30)).get().entries
+        guard case .there(let there) = await w.quick.shown(first) else {
+            Issue.record("not there")
+            return
+        }
+        #expect(there.map(\.id) == first.map(\.id))
+        #expect(await w.quick.undo(second) == .done(second))
+        #expect(await w.quick.shown(second) == .undone)
+        #expect(w.log == ["4u rapid insulin"])
+        // another person's log: it isn't said to be undone
+        await w.world.tell(.source(SourceFacts(person: .theirs, kind: .libreLinkUp)))
+        await w.world.tell(.history("ana"))
+        #expect(await w.quick.shown(first) == .changed)
+    }
+
+    /// Whoever holds the locked iPhone may not take insulin out of the log.
+    @Test func undoAsksForTheUnlock() throws {
+        let all = QuickLog.categories(with: [])
+        let undo = all.flatMap(\.actions).filter { $0.identifier == QuickLog.undoAction }
+        #expect(!undo.isEmpty && undo.allSatisfy { $0.options.contains(.authenticationRequired) })
+        let file = URL(filePath: #filePath).appending(path: "../../../App/Siri/LogIntents.swift").standardized
+        let source = try String(contentsOf: file, encoding: .utf8)
+        for name in ["UndoLastIntent", "UndoShownIntent"] {
+            let body = try #require(source.components(separatedBy: "struct \(name): AppIntent {").last)
+            let policy = try #require(body.components(separatedBy: "authenticationPolicy = ").dropFirst().first)
+            #expect(policy.hasPrefix("IntentAuthenticationPolicy.requiresAuthentication"), "\(name)")
+        }
     }
 
     @Test func halfADayLaterTheLastOneIsNoLongerMeant() async throws {

@@ -78,6 +78,11 @@ struct HomeView: View {
             model.answersAlert = nil
             job = .add(focus: kind == .carbs ? .carbs : .rapid)
         }
+        .onChange(of: model.doors.siri.opensEntry, initial: true) {
+            guard let entry = model.doors.siri.opensEntry else { return }
+            model.doors.siri.opensEntry = nil
+            job = .edit(entry)
+        }
         // chosen on a notification; a form that is open is finished first
         .asksToForgetSensor(
             Binding {

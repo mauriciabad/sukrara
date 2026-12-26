@@ -1,10 +1,13 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import ActivityKit
 import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraIntents
+import UIKit
+import WidgetKit
 
 /// Where Siri, Shortcuts, the controls and an alert's text field reach the real app: set once at its start, on the screen or not.
 enum QuickDoor {
@@ -25,16 +28,24 @@ enum QuickDoor {
         }
         ControlDoor.readAloud = { [weak logic, weak model] in
             guard let logic, let model else { return }
-            try await voice.toggle {
-                await AskedGlucose(logic: logic, model: model).freshen()
-                return model.spokenGlucose
-            }
+            try await voice.toggle { await AskedGlucose(logic: logic, model: model, isHidden: isHidden).aloud() }
         }
         AssistantDoor.answer = { [weak logic, weak model] question in
             guard let logic, let model else { return .closed() }
             let release = ThisApp.time.take("question")
             defer { release() }
-            return await AskedGlucose(logic: logic, model: model).answer(question)
+            return await AskedGlucose(logic: logic, model: model, isHidden: isHidden).answer(question)
+        }
+    }
+
+    /// Whoever holds the locked iPhone hears what its Lock Screen shows them anyway, and nothing more.
+    private static func isHidden() async -> Bool {
+        guard !UIApplication.shared.isProtectedDataAvailable else { return false }
+        let isLive = Activity<GlucoseActivity>.activities.contains { [.active, .stale].contains($0.activityState) }
+        guard !isLive else { return false }
+        let widgets = (try? await WidgetCenter.shared.currentConfigurations()) ?? []
+        return !widgets.contains {
+            [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains($0.family)
         }
     }
 }

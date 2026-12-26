@@ -271,6 +271,16 @@
         }
       }
     },
+    "It was changed since, and is %@ now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha cambiado desde entonces, y ahora es %@."
+          }
+        }
+      }
+    },
     "Lock Screen" : {
       "localizations" : {
         "es" : {
@@ -321,16 +331,6 @@
         }
       }
     },
-    "Log and undo, by Siri or on an alert" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Registrar y deshacer, con Siri o en una alerta"
-          }
-        }
-      }
-    },
     "Log carbs or insulin" : {
       "localizations" : {
         "es" : {
@@ -347,6 +347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrar con Siri"
+          }
+        }
+      }
+    },
+    "Log, by Siri or on an alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar, con Siri o en una alerta"
           }
         }
       }
@@ -407,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha guardado"
+          }
+        }
+      }
+    },
+    "Not Undone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha deshecho"
           }
         }
       }
@@ -561,6 +581,16 @@
         }
       }
     },
+    "Sent: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado: %@"
+          }
+        }
+      }
+    },
     "Siri and Controls" : {
       "localizations" : {
         "es" : {
@@ -607,6 +637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshace lo último registrado sin abrir Sukrara."
+          }
+        }
+      }
+    },
+    "Tap to open it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para abrirlo."
           }
         }
       }
@@ -681,12 +721,32 @@
         }
       }
     },
+    "The pen logged %@ at %@ already" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pluma ya registró %1$@ a las %2$@"
+          }
+        }
+      }
+    },
     "The value, its trend and how old it is." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El valor, su tendencia y de hace cuánto es."
+          }
+        }
+      }
+    },
+    "The wearer's phone doesn't have it yet. Don't repeat it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El móvil de quien lleva el sensor aún no lo tiene. No lo repitas."
           }
         }
       }
@@ -707,6 +767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este asistente no ha apuntado nada que pueda cambiar."
+          }
+        }
+      }
+    },
+    "This was changed or deleted since. See the log in Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto se ha cambiado o borrado desde entonces. Mira el registro en Sukrara."
           }
         }
       }
@@ -807,6 +877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unidades, por ejemplo 4"
+          }
+        }
+      }
+    },
+    "Unlock the iPhone first: its Lock Screen shows no glucose." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea antes el iPhone: su pantalla de bloqueo no muestra la glucosa."
           }
         }
       }
