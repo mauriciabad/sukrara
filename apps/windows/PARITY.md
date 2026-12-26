@@ -31,6 +31,8 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Windows/SourceSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/WindowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
+- `SukraraCore/Assistants/SentenceRules.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
+- `SukraraCore/Assistants/TreatmentSentence.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none
 - `SukraraCore/Import/FileDates.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Import/HistoryFile.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing

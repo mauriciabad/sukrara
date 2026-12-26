@@ -1,0 +1,91 @@
+{
+ "marks": [
+  ["’", "'"],
+  ["·", ""],
+  ["½", " 1/2"],
+  ["(\\d)[.,](\\d{3})(?!\\d)", "$1$2"],
+  ["(\\d)[,'](\\d)", "$1.$2"],
+  ["(\\d+) *1/2(?!\\d)", "$1.5"],
+  ["mg/dl", "mgdl"],
+  ["mmol/l", "mmol"],
+  ["[?¿]", " ? "],
+  ["[.,;:!¡\\\"()…]+(?!\\d)|(?<!\\d)[.,;:!¡\\\"()…]+", " , "],
+  ["(\\d)([a-z])", "$1 $2"],
+  ["(?<!\\S)d'(?=[a-z])", "de "],
+  ["(?<!\\S)l'(?=[a-z])", "la "],
+  ["-(?=me(?!\\S)|ho(?!\\S)|li(?!\\S))", " "],
+  ["-", " "]
+ ],
+ "after": [
+  ["'", ""]
+ ],
+ "number": "\\d+(?:\\.(?!(?:00|[1-5]0|15|45)$)\\d{1,2})?",
+ "words": {
+  "rapid": "novorapid novorrapid novolog humalog umalog humalok fiasp fias apidra lyumjev liumjev lumjev admelog trurapi actrapid aspart lispro glulisina",
+  "long": "lantus lantu lantos tresiba tresiva treciba toujeo tujeo tuyeo levemir abasaglar basaglar semglee glargina glargine degludec detemir",
+  "filler": "sukrara siri google alexa gemini claude chatgpt",
+  "question": "?"
+ },
+ "phrases": [
+  ["rapid", "novo rapid"],
+  ["skip", "{n} (?:mgdl|mmol|mmoll|mg)"]
+ ],
+ "letters": {"half": "H", "unit": "U", "rapid": "R", "long": "L", "insulin": "I", "carbs": "C", "grams": "G", "ration": "Q", "took": "T", "take": "P", "ate": "E", "had": "D", "log": "V", "of": "o", "for": "f", "with": "w", "to": "t", "and": "&", "is": "=", "was": "b", "sorry": "s", "fix": "!", "no": "z", "about": "~", "food": "F", "sugar": "S", "meal": "M", "aux": "x", "ago": "A", "clock": "K", "when": "W", "planEat": "e", "plan": "p", "question": "q", "other day": "Y", "other": "X"},
+ "article": "1(?=[^&,TEDPV])",
+ "edits": [
+  "(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!][zs!,=b]*(?<from>N))(?=[GQ]|o?C)",
+  "(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N))(?![GQ]|o?C)",
+  "(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
+  "(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)$"
+ ],
+ "correction": "(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*[=b]?~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*",
+ "tiles": [
+  ["rapid", "NU?[of]?(?:Io?)?R"],
+  ["rapid", "NU?[of]?Ro?I(?![o,]?N)"],
+  ["rapid", "(?:Io?)?R(?:o?I)?(?:=,|[oT,AKW]{0,3})NU?(?!U|[GQC]|o[RLIC])"],
+  ["long", "NU?[of]?(?:Io?)?L"],
+  ["long", "NU?[of]?Lo?I(?![o,]?N)"],
+  ["long", "(?:Io?)?L(?:o?I)?(?:=,|[oT,AKW]{0,3})NU?(?!U|[GQC]|o[RLIC])"],
+  ["insulin", "NU?[of]?I(?!o?[RL])"],
+  ["insulin", "NU(?!o?[RLICGQ])"],
+  ["insulin", "I[o,]?NU?(?!U|[GQC]|o[RLIC])"],
+  ["bare", "(?:(?<=[TP])|(?<=[TP][,AKW]))N(?=$|[&,AKWfTEDVe])"],
+  ["carbs", "~?NG(?:o?C|oS)"],
+  ["carbs", "(?<![FSQ?]o)~?NG(?!o|F)"],
+  ["carbs", "~?NQ(?:o(?:C|[FSM?]{1,3}))?(?!o)"],
+  ["carbs", "~?No?C"],
+  ["carbs", "C[=o,b]?~?N[GQ]?(?!U|o)"],
+  ["carbs", "Q[=o,]?~?N(?![UG]|o)"],
+  ["", "[&,V]"],
+  ["", "[AKWEDe]"],
+  ["", "[TP](?=[,AKWow]{0,2}(?:~?N(?![HFSM?])|[RLI]))"],
+  ["", "(?<=[URLINA])x?T(?=$|[&,AKWs])"],
+  ["", "[x=](?=[TEDP])"],
+  ["", "(?<=T)o(?=[RL])"],
+  ["", "[fw]?M(?:[=bo](?=~?N(?:[GQ]|o?C)))?"],
+  ["", "[fw]?~?[NH]?[FS](?:[ow&][FSM]|[FSM]){0,4}(?:o(?=~?No?C|~?N[GQ]o?C))?"],
+  ["", "(?:(?<=[EDw])|(?<=[ED],))~?[NH]?\\?{1,2}(?:[ow&]?[FSM]|[ow]\\?){0,3}(?=$|[&,AKWowe=]|~?N(?:[GQ]|o?C))"],
+  ["", "[fw]?~?[NH]?[FSM]\\??(?:[ow&][FSM?]|[FSM]){0,3}(?=$|[&,AKWowe=]|~?N(?:[GQ]|o?C))"],
+  ["", "(?<![RLI])=(?=~?N(?:[GQ]|o?C))"],
+  ["", "f(?=~?N(?:[GQ]|o?C))"],
+  ["", "w(?=~?N(?:[UGQ]|o?[RLIC])|[RLCI])"]
+ ],
+ "vetoes": [
+  ["question", "q|^[^TEDV]*f~?N(?:[GQ]|o?C)", "all"],
+  ["correction", "[s!]|(?<!M)b", "all"],
+  ["denied", "z", "all"],
+  ["plan", "p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)", ""],
+  ["food_weight", "NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)", ""],
+  ["each", "Qo~?NG|N[FS?][^,&N]*[ofw]~?N(?:[GQ]|o?C)", "carbs"],
+  ["kind", "EN(?:U|o?[RLI])", "all"],
+  ["time", "Y|^[^TED]*K[^TED]*$", ""]
+ ],
+ "limits": {"insulin": 100, "carbs": 500, "minutesAgo": 720, "clockHours": 6, "clockHoursNamed": 12},
+ "odd": {
+  "rapid": 40,
+  "carbs": 300,
+  "bareInsulin": 25,
+  "bareGrams": 150,
+  "usual": {"needs": 3, "same": 0.1, "times": 1.5, "rapidMore": 2, "carbsMore": 20, "longShare": 0.25, "longMore": 2}
+ }
+}
