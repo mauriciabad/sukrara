@@ -79,7 +79,7 @@ class PebbleLinkTest {
     private var locked = true
     private var otherWatch = false
 
-    /** The person keeps the alerts silent on this phone: Do Not Disturb, silent mode or their channel. */
+    /** The person keeps the alerts silent on this phone: Do Not Disturb or their channel. */
     private var quiet = false
 
     /** When whose glucose this phone shows last changed (epoch ms). */

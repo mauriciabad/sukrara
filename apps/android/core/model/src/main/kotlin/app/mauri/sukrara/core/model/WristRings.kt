@@ -13,7 +13,7 @@ fun interface WristRings {
     /**
      * [kind] is about to ring on this phone, [locked] or in the person's hand. True: its notification is for this phone only.
      * Then the watch's own app says it, or, where that fails, [the notification goes to the watch after all][WristPost].
-     * [quiet]: the person keeps it silent on this phone (Do Not Disturb, silent mode, its channel), so the watch's app only shows it.
+     * [quiet]: this phone's Do Not Disturb or the alert's own channel keeps it silent, so the watch's app only shows it. Silent mode doesn't.
      * Answers at once from what is known.
      */
     fun takes(

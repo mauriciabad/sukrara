@@ -236,7 +236,7 @@ class AlertsOverThePebbleLinkTest {
             assertEquals(1, mirror.buzzes.size)
         }
 
-    /** Do Not Disturb, silent mode or its channel: nothing sounds or vibrates here. */
+    /** Do Not Disturb or its channel: nothing sounds or vibrates here. */
     private fun silenced(on: Boolean) {
         phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds = !on, vibrates = !on) }
     }
@@ -306,6 +306,20 @@ class AlertsOverThePebbleLinkTest {
             low(60)
             wait(30)
             assertEquals("the next ring does", 1, face.buzzes)
+        }
+
+    @Test fun `one that only silent mode keeps off this phone vibrates on the wrist, whatever is open there`() =
+        runTest {
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds = false, vibrates = false, silenced = false) }
+            start()
+            low(62)
+            wait(60)
+            assertEquals("Sukrara's face", 1 to 0, face.buzzes to mirror.buzzes.size)
+            face.answer = PebbleSent.Closed
+            wait(240)
+            low(60)
+            wait(30)
+            assertEquals("another's: the notification", 1 to 1, face.buzzes to mirror.buzzes.size)
         }
 
     @Test fun `one it gives back is mirrored once`() =

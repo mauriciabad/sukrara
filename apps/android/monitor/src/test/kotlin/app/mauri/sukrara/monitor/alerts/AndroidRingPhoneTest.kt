@@ -116,6 +116,24 @@ class AndroidRingPhoneTest {
         assertFalse(vibrates(alarm = false))
     }
 
+    @Test fun `Do Not Disturb and the channel keep a watch still, silent mode and a volume at nothing don't`() {
+        fun silenced() = facts(alarm = false).silenced
+        assertFalse(silenced())
+        audio.ringerMode = AudioManager.RINGER_MODE_SILENT
+        assertFalse("nothing here", sounds(alarm = false) || vibrates(alarm = false))
+        assertFalse("silent mode", silenced())
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        changed(alarm = false) { enableVibration(false) }
+        audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
+        assertFalse("nothing here", sounds(alarm = false) || vibrates(alarm = false))
+        assertFalse("the volume", silenced())
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertTrue("Do Not Disturb", silenced())
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        changed(alarm = false) { setSound(null, null) }
+        assertTrue("its channel without either", silenced())
+    }
+
     @Test fun `No sound chosen in Sukrara only vibrates`() {
         val quiet = AndroidRingPhone(ctx, noSound = { it == AlertKind.LOW })
         val low = quiet.facts(AlertChannels.id(ctx, AlertKind.LOW, alarm = true), AlertKind.LOW, alarm = true)

@@ -169,7 +169,7 @@
     <string name="in_pebble_access_allow">Permitir</string>
     <string name="in_pebble_alerts_group">Alertas</string>
     <string name="in_pebble_alerts">Alertas en el reloj</string>
-    <string name="in_pebble_alerts_summary">Las que suenan con este móvil bloqueado. En el Quiet Time del reloj se muestran sin vibrar</string>
+    <string name="in_pebble_alerts_summary">Las que suenan con este móvil bloqueado, también en silencio. Se muestran sin vibrar si su No molestar las silencia, y en el Quiet Time del reloj</string>
     <string name="in_pebble_opens">Abrir Sukrara con cada alerta</string>
     <string name="in_pebble_opens_summary">La muestra con sus botones. Cierra lo que haya abierto en el reloj</string>
     <string name="in_pebble_ring_group">Con Sukrara abierta en el reloj</string>

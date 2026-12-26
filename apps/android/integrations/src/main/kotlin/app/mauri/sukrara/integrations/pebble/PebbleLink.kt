@@ -575,7 +575,7 @@ class PebbleLink(
     private fun PebbleLinkState.speaks(w: PebbleWatch): String? = w.device.open?.takeIf { w.open != null && reads(it) }
 
     /**
-     * A ring that the person keeps silent on this phone is on every watch by the glucose's own message, which has what is up: nothing vibrates
+     * A ring that Do Not Disturb or its channel keeps silent on this phone is on every watch by the glucose's own message, which has what is up: nothing vibrates
      * for it, nothing is opened, and no watch is owed it. False: a notification, which the Pebble app treats as any other of a silent phone.
      */
     private fun shown(s: PebbleLinkState) =
