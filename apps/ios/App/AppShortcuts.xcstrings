@@ -1,0 +1,84 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "What's my glucose in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "What's my glucose in ${applicationName}",
+              "What's the glucose in ${applicationName}",
+              "Glucose in ${applicationName}",
+              "Read my glucose in ${applicationName}",
+              "What's my sugar in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Cuál es mi glucosa en ${applicationName}",
+              "Cuál es la glucosa en ${applicationName}",
+              "Glucosa en ${applicationName}",
+              "Lee mi glucosa en ${applicationName}",
+              "Cuánta glucosa tengo en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Log a treatment in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Log a treatment in ${applicationName}",
+              "Log in ${applicationName}",
+              "Log insulin in ${applicationName}",
+              "Log carbs in ${applicationName}",
+              "Add a treatment in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Apunta un tratamiento en ${applicationName}",
+              "Apunta en ${applicationName}",
+              "Apunta insulina en ${applicationName}",
+              "Apunta hidratos en ${applicationName}",
+              "Registra un tratamiento en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Undo the last treatment in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Undo the last treatment in ${applicationName}",
+              "Undo in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Deshaz el último tratamiento en ${applicationName}",
+              "Deshaz lo último en ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

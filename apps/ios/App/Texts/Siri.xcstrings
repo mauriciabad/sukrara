@@ -1,0 +1,566 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a las %2$@"
+          }
+        }
+      }
+    },
+    "%@ grams of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gramos de hidratos"
+          }
+        }
+      }
+    },
+    "%@ units of long-acting insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades de insulina lenta"
+          }
+        }
+      }
+    },
+    "%@ units of rapid insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades de insulina rápida"
+          }
+        }
+      }
+    },
+    "1 gram of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 gramo de hidratos"
+          }
+        }
+      }
+    },
+    "1 unit of long-acting insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad de insulina lenta"
+          }
+        }
+      }
+    },
+    "1 unit of rapid insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad de insulina rápida"
+          }
+        }
+      }
+    },
+    "At %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A las %@"
+          }
+        }
+      }
+    },
+    "Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidratos"
+          }
+        }
+      }
+    },
+    "Check the amount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la cantidad"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Don't Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No guardar"
+          }
+        }
+      }
+    },
+    "Grams, for example 15" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gramos, por ejemplo 15"
+          }
+        }
+      }
+    },
+    "It isn't in the log any more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está en el registro."
+          }
+        }
+      }
+    },
+    "Log ${rapid} of rapid, ${long} of long-acting insulin, ${carbs} of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar ${rapid} de insulina rápida, ${long} de lenta y ${carbs} de hidratos"
+          }
+        }
+      }
+    },
+    "Log Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar hidratos"
+          }
+        }
+      }
+    },
+    "Log Rapid Insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar insulina rápida"
+          }
+        }
+      }
+    },
+    "Log a treatment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apuntar un tratamiento"
+          }
+        }
+      }
+    },
+    "Long-acting insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina lenta"
+          }
+        }
+      }
+    },
+    "Minutes ago" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutos atrás"
+          }
+        }
+      }
+    },
+    "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"
+          }
+        }
+      }
+    },
+    "No, don't save it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, no lo guardes"
+          }
+        }
+      }
+    },
+    "Not Saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha guardado"
+          }
+        }
+      }
+    },
+    "Not clear what to correct. Say all of it again, or change it by hand" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+          }
+        }
+      }
+    },
+    "Not clear when it was. Check the time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro cuándo fue. Comprueba la hora"
+          }
+        }
+      }
+    },
+    "Not understood: “%@”. Check the amounts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
+          }
+        }
+      }
+    },
+    "Not your usual amount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es tu cantidad habitual"
+          }
+        }
+      }
+    },
+    "Rapid insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina rápida"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "Save %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Guardar %@?"
+          }
+        }
+      }
+    },
+    "Save Carbs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar hidratos"
+          }
+        }
+      }
+    },
+    "Saved: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado: %@"
+          }
+        }
+      }
+    },
+    "Saves insulin or carbs you took, once you have said yes. With nothing filled in it asks what you took." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda la insulina o los hidratos que has tomado cuando dices que sí. Sin nada rellenado, te pregunta qué apunta."
+          }
+        }
+      }
+    },
+    "Takes back what was last logged with Siri, a shortcut or an alert's text field." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshace lo último registrado con Siri, un atajo o el campo de texto de una alerta."
+          }
+        }
+      }
+    },
+    "That amount isn't possible. Nothing was saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa cantidad no es posible. No se ha guardado nada."
+          }
+        }
+      }
+    },
+    "That sounds like a question. Say what you took" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
+          }
+        }
+      }
+    },
+    "That sounds like something you haven't taken yet. Save it once you have" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
+          }
+        }
+      }
+    },
+    "The other insulin has that same amount. Is it one of them, or both?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
+          }
+        }
+      }
+    },
+    "There was a “no” in it. Say only what you took" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
+          }
+        }
+      }
+    },
+    "This assistant hasn't logged anything it can change." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este asistente no ha apuntado nada que pueda cambiar."
+          }
+        }
+      }
+    },
+    "Two amounts of the same kind. Say one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos cantidades del mismo tipo. Di una"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Undo the last treatment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer el último tratamiento"
+          }
+        }
+      }
+    },
+    "Undone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshecho"
+          }
+        }
+      }
+    },
+    "Undone: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshecho: %@"
+          }
+        }
+      }
+    },
+    "Units, for example 4" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidades, por ejemplo 4"
+          }
+        }
+      }
+    },
+    "What did you take?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué apunto?"
+          }
+        }
+      }
+    },
+    "What you took" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que has tomado"
+          }
+        }
+      }
+    },
+    "Yes, save it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí, guárdalo"
+          }
+        }
+      }
+    },
+    "You usually take this amount of the other insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cantidad es la habitual de tu otra insulina"
+          }
+        }
+      }
+    },
+    "iPhone doesn't let Sukrara speak now, for example in a call." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone no deja hablar a Sukrara ahora, por ejemplo en una llamada."
+          }
+        }
+      }
+    },
+    "“%@” is more than can be saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es más de lo que se puede guardar"
+          }
+        }
+      }
+    },
+    "“%@” is what the food weighs. How many grams of carbs?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"
+          }
+        }
+      }
+    },
+    "“%@”: how much?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿cuánto?"
+          }
+        }
+      }
+    },
+    "“%@”: is that each, or all of it?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿es cada uno o todo junto?"
+          }
+        }
+      }
+    },
+    "“%@”: rapid, long-acting or carbs?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿rápida, lenta o hidratos?"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

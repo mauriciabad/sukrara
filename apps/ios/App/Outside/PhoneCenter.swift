@@ -141,6 +141,7 @@ final class PhoneCenter: NotificationPosting {
     struct NoAnswer: Error {}
 
     private func hand(_ request: UNNotificationRequest) async -> (any Error)? {
+        let request = QuickLog.withField(request)
         let answer = await atMost(patience) { [system] in await system.add(request) }
         guard let answer else {
             AppLog.alerts.error("notification: no answer from iOS")
