@@ -619,6 +619,12 @@ now with its graph. iOS ends it after 8 hours. It isn't a widget: those the pers
 same in Spanish.
 _Avoid_: live widget, live notification · widget en vivo, actividad en vivo
 
+**StandBy** · En reposo:
+iOS's own name for what an iPhone shows while it charges on its side: two small widgets, or the Live Activity over the whole screen; all red in the dark.
+
+**CarPlay's Dashboard** · Panel de CarPlay:
+Apple's name for the car screen's page with the map, the music and the Live Activity.
+
 **Focus** · Concentración, **Silent mode** · Modo silencio:
 Apple's names for what keeps an iPhone or a Mac quiet: a Focus is chosen by name (*Sleep*), silent mode is the iPhone's switch or button.
 What rings *like an alarm* goes through both.

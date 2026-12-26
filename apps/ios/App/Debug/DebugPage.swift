@@ -15,7 +15,10 @@
         case apps, libreView, libreViewSignIn
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
+        case widgetsSmall, widgetsLock, widgetsLarge, widgetsPage, activityForms
         case files, imported, importing, importingSettings, importingOther, export, report
+        case guide, trendArrow, metric, pumpStatus, lastTreatment, metricsShown, metricsOrder, ring,
+            chooseSensor
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -44,7 +47,11 @@
                 .sharingNearby, .besideYou, .requestNearby, .nearbyCode,
                 .sharing, .follower, .invite, .inviteCode, .request,
                 .apps, .libreView, .libreViewSignIn,
-                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
+                .widgetsSmall, .widgetsLock, .widgetsLarge, .widgetsPage, .activityForms,
+                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report,
+                .guide, .trendArrow, .metric, .pumpStatus, .lastTreatment, .metricsShown, .metricsOrder,
+                .ring,
+                .chooseSensor:
                 nil
             }
         }
@@ -92,6 +99,11 @@
                 case .metrics: NavigationStack { MetricsView() }
                 case .liveActivity: NavigationStack { LiveActivityView() }
                 case .widgets: NavigationStack { WidgetsView() }
+                case .widgetsSmall: WidgetGallery(shelf: .small)
+                case .widgetsLock: WidgetGallery(shelf: .lock)
+                case .widgetsLarge: WidgetGallery(shelf: .large)
+                case .widgetsPage: WidgetGallery(shelf: .page)
+                case .activityForms: WidgetGallery(shelf: .activity)
                 // as if *Forget This Sensor* had been chosen on a notification
                 case .forget: HomeView().task { model.asksToForgetSensor = true }
                 case .sensorEnd: NavigationStack { SensorEndView() }
@@ -119,6 +131,15 @@
                 case .files, .imported, .importing, .importingSettings, .importingOther: ExampleFiles(page: page)
                 case .export: NavigationStack { if let desk = model.fileDesk { ExportView(desk: desk) } }
                 case .report: NavigationStack { ReportPage() }
+                case .guide: NavigationStack { GuidePage() }
+                case .trendArrow: NavigationStack { TrendArrowPage() }
+                case .metric: NavigationStack { MetricPage(slot: .second) }
+                case .pumpStatus: NavigationStack { PumpStatusPage() }
+                case .lastTreatment: NavigationStack { LastTreatmentPage() }
+                case .metricsShown: NavigationStack { MetricsShownPage() }
+                case .metricsOrder: NavigationStack { MetricsOrderPage() }
+                case .ring: NavigationStack { RingPage() }
+                case .chooseSensor: NavigationStack { ChooseSensorPage() }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }

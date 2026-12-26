@@ -2620,6 +2620,13 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
       Lock Screen's round and rectangular widget, by day, over a light and a dark wallpaper, and with Always On.
+- [ ] The three widgets in every size, over nearly a whole page too, with the Home Screen light, dark, tinted and clear; *Edit Widget*: each choice
+      changes that one alone, and *Same as the App* brings it back. None stays empty overnight (iOS gives them 30 MB).
+- [ ] The Lock Screen's line over the clock and the three wide ones; after 5 minutes without a reading the line says *Was*, the others strike it.
+- [ ] StandBy: the small widgets by day and red in the dark, the Live Activity over the whole screen. In a car or Apple's CarPlay Simulator: the
+      Live Activity on the Dashboard, the small widgets, by day and by night; an old value struck there too; *Live Activities* turned off in the car's
+      Settings hides it.
+- [ ] Settings › Live Activity: each choice shows on the page's card at once, and on the Lock Screen.
 - [ ] Home's graph with one hand: a swipe to yesterday and back, a finger that rests and slides, a tap, two taps, two fingers, the day's
       name and its calendar, *Now*. The phone is felt at a reading, at a limit and, stronger, at a treatment. The page still scrolls from
       the graph and Notification Center still comes down over it. The same while following somebody.
@@ -2683,6 +2690,12 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
       ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+- [ ] With an Apple Watch on, no app of ours on it: the Smart Stack has the glucose, with its time; how many minutes it is behind the iPhone,
+      over a day; the iPhone out of reach for 10 minutes: the value is struck through; after its 8 hours it says to open Sukrara. In a car
+      (or Xcode's CarPlay simulator) the Dashboard has the same, wide and tall.
+- [ ] Alert Reliability with a watch paired lists the alerts that only the watch gets, and without one says nothing of it. Then, iPhone
+      locked, the watch on: *Try It in 10 Seconds* comes only to the wrist; *Try an Alarm in 10 Seconds* sounds on the iPhone and taps the
+      wrist, and *Stop* on either ends both.
 
 ## Q29 Website
 

@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -136,6 +137,93 @@ class NightscoutSendingTest {
             assertTrue(site.treatments.isEmpty())
         }
 
+    /** Another source of the same person has another history here; on Android it is one, and what waits in it isn't forgotten. */
+    @Test
+    fun whatWaitedOfTheSourceBeforeGoesUpToo() =
+        run {
+            on()
+            site.isThere = false
+            phone.reads(OWN, 60)
+            phone.logs(OWN, id(1), TreatmentKind.Carbs, 30.0)
+            look()
+            val before = listOf(phone.before(OWN))
+            phone.knew("llu", 80)
+            sending.history("llu", true, "libreLinkUp", "librelinkup", null, before)
+            phone.reads("llu", 10)
+            site.isThere = true
+            // a try that failed waits a while for the next
+            phone.time += 3600
+            look()
+            val new = phone.readings.getValue("llu").filterValues { it != 200 }.keys
+            assertEquals((phone.readings.getValue(OWN).keys + new).map { it / 60 }.toSet(), site.minutes().toSet(), "of one time only what was read first")
+            assertEquals(setOf(id(1)), site.treatments.keys)
+            assertEquals(site.sent.size, site.sent.toSet().size)
+        }
+
+    /** Back to the source of before: it fills what the one between hadn't, and what that one read stays, as in Android's one store. */
+    @Test
+    fun aSourceThatIsReadAgainFillsOnlyTheGaps() =
+        run {
+            on()
+            val own = phone.readings.getValue(OWN)
+            val before = own.keys.toList()
+            val first = phone.before(OWN)
+            phone.time += 1200
+            phone.knew("llu", 20)
+            // LibreLinkUp had nothing for a while; the sensor kept every minute of both
+            phone.time += 1200
+            val again = (before.last() + 60..phone.time step 60).toList()
+            again.forEach { own[it] = 150 }
+            sending.history(OWN, true, "sensor", "libre3", null, listOf(first, phone.before("llu", "libreLinkUp", "librelinkup")))
+            phone.time += 1800
+            look()
+            val between = phone.readings.getValue("llu").keys.without(before)
+            assertEquals(3, between.size)
+            assertEquals((before + between + again.without(between)).map { it / 60 }.sorted(), site.minutes().sorted())
+        }
+
+    /** What a site gave doesn't go back to it either once the sensor is read again; what was logged meanwhile does. */
+    @Test
+    fun whatASiteGaveNeverGoesBackToIt() =
+        run {
+            on()
+            phone.reads("ns", 10)
+            phone.logs("ns", id(1), TreatmentKind.Carbs, 10.0, via = "nightscout")
+            phone.logs("ns", id(2), TreatmentKind.Carbs, 20.0)
+            val theirs = phone.readings.getValue("ns").keys.map { it / 60 }
+            sending.history(OWN, true, "sensor", "libre3", null, listOf(phone.before("ns", "nightscout", "nightscout", "$BASE/")))
+            phone.reads(OWN, 5)
+            phone.time += 1800
+            look()
+            assertTrue(site.minutes().none { it in theirs })
+            assertEquals(setOf(id(2)), site.treatments.keys)
+            // of a site that isn't known nothing goes to any
+            sending.history(OWN, true, "sensor", "libre3", null, listOf(phone.before("ns", "nightscout", "nightscout")))
+            phone.time += 1800
+            look()
+            assertTrue(site.minutes().none { it in theirs })
+            // another site gets it all
+            sending.history(OWN, true, "sensor", "libre3", null, listOf(phone.before("ns", "nightscout", "nightscout", "https://other.example.org")))
+            phone.time += 1800
+            look()
+            assertTrue(site.minutes().containsAll(theirs))
+            assertEquals(setOf(id(1), id(2)), site.treatments.keys)
+        }
+
+    @Test
+    fun aPensEntryWaitsUntilItsReadIsOver() =
+        run {
+            on()
+            phone.held += id(1)
+            phone.logs(OWN, id(1), TreatmentKind.RapidInsulin, 4.5)
+            phone.logs(OWN, id(2), TreatmentKind.Carbs, 30.0)
+            look()
+            assertEquals(setOf(id(2)), site.treatments.keys)
+            phone.held.clear()
+            look()
+            assertEquals(setOf(id(1), id(2)), site.treatments.keys)
+        }
+
     @Test
     fun aTokenThatIsTakenAwayIsAskedForAgain() =
         run {
@@ -208,6 +296,9 @@ class NightscoutSendingTest {
             }
             assertEquals(0, site.asked)
         }
+
+    /** Those that aren't the same measurement as one of [others]. */
+    private fun Collection<Long>.without(others: Collection<Long>) = filter { t -> others.none { abs(it - t) <= 120 } }
 
     private fun own() = sending.history(OWN, true, "sensor", "libre3", null)
 

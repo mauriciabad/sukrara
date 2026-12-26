@@ -6310,6 +6310,9 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
 ([LibreLinkUp](#librelinkup-as-a-source-both-apps), [Dexcom Share](#dexcom-share-as-a-source-both-apps),
 [Nightscout](#nightscout-as-a-source-both-apps)). Seen on the simulator against made-up servers; no real account tried.
 
+- **The map** of [how the glucose arrives](#the-map-of-how-the-glucose-arrives-both-apps) on top (`ArrivesMap`; `Arrives` says
+  what this iPhone knows, the Mac's `FlowLine` draws it): the way that works, where it stopped, and nothing as broken before the
+  first reading unless something says why. The clinic isn't on it.
 - **Signing in** (`AccountPage`, the same in the first start): LibreLinkUp's email and password; Dexcom's country, username and
   password; Nightscout's address, https only, and a token or API secret if it needs one. Kept in this iPhone's Keychain. An
   account it already knows is offered first; several people sharing with one → *Whose glucose?*; no glucose there → *Try Again*,
@@ -6382,7 +6385,9 @@ Someone else's Sukrara, or your own on another phone (`FollowLive`), over the in
   *Follow Ana Instead* (asked once more), so there is no glucose and no alert until Ana allows it; a request to somebody else is
   cancelled. For who is followed or was asked already it says so, and *Done* closes it.
 - **While following** home's title is their name with *Last heard*. Their picture (a letter) opens **Following**: last heard, how
-  you appear, whether you can add treatments.
+  you appear, whether you can add treatments; **Their Source**: the [map](#the-map-of-how-the-glucose-arrives-both-apps), what their phone
+  reads and how that does (*Working*, or why nothing comes; *Not known* once their phone isn't heard: `TheirSource`); **Their
+  Sensor**, drawn, when their phone reads it itself, with its days.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
   of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac; for the
   very low there is a switch in Settings › Alerts.
@@ -6471,7 +6476,11 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
   follower's page says how to check it together (the time of the last reading).
-- **Not here**: upload interval.
+- **Upload Interval** (under the switch; `UploadIntervalView`, `KeptSharing.every`, Android's `RelayPolicy`): *Every reading*, 5, 15, 30 min, 1 h, or 1 to 240 min
+  typed. With an interval the relays get this hour's readings together; alerts go at once, and over Bluetooth every reading. The page says that what a
+  follower's phone alerts of by itself comes later then, and from 20 min on that it may warn that no readings come. The iPhone is awake for no longer
+  than it takes to know that nothing goes out yet. A settings file carries it (Android's too), and whether a very low without an answer is told, here and to
+  followers; that these get quieter is said before *Use*. The switches of sharing are in no file.
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
@@ -6610,6 +6619,10 @@ of another account is scanned.
 Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the sensor started and ends, the scan for the next, the
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
+- **The sensor, drawn**, on top (`WornSensorSection`, `WornSensor`), by [whose word it is](#which-sensor-android): read here, a Libre
+  3; followed, what their phone says; an account or a site doesn't say, so *Choose Sensor* has the 30, by brand and with a search
+  that also finds the ones no longer made. *Another sensor* takes it back. Kept by whose glucose it is (schema `source.sensorLook`),
+  so another person never has it. It sets no length: this iPhone has no *Lasts*.
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
   account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
   readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
@@ -6640,17 +6653,24 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   repeats, and when both end; *Reset Fine-Tuning* asks first. A longer wait before a low asks first too (*Alert later for a low?*, with whether a very low waits as well), here and when the
   followed person's settings bring it. A settings file changes none of them. *Where Alerts Ring* and *High That Won't Come Down*
   ([below](#insulin-pump-iphone)) are for who wears a pump.
-- **The card's pages** (`CardPages`) have the person's own card on top, as home draws it, and change it at once; a change that
-  couldn't be kept goes back with the reason. **Readings**: the unit, and where each of the six ranges begins, from round numbers
-  that keep them in order. **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph*, *Sensor Time Left*.
-  **Metrics**: how many (*None* to 3), *Last Treatment*, *Rewards*. The arrow's look, treatments and lines on the graph, and which
-  metrics in which order have no page: as standard, or as the followed person has them.
+- **The card's pages** (`CardPages`, `App/Look`) have the card on top, drawn by the renderer: an *Example* with the person's
+  settings, or *Your Data*, one tap apart from page to page. They change it at once; a change that couldn't be kept goes back with the
+  reason. **Readings**: the unit, **Trend Arrow** and where each of the six ranges begins, from round numbers that keep them in order.
+  **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph* with its *Crown at 100%*, *Sensor Time Left*. Treatments
+  and lines on the graph have no page: as standard, or as the followed person has them.
+- **Trend Arrow** (`TrendArrowPage`): *Same as your sensor's app* or *your pump*, over the three looks, each with the arrow of the
+  preview, and the four ways the trend is calculated. The same rules and words as the Mac (`TrendPreview.swift`).
+- **Metrics** (`MetricsPages`; [Metrics beside the glucose](#metrics-beside-the-glucose)): the Mac's groups, rules and words
+  (`MetricChoices.swift`): *Your metrics* (each with its picture; what it shows, *Period*, *Dimmed*), *Temporary metrics* (*Pump
+  Status*, greyed without a pump; *Last Treatment* and how long it shows), *Metrics Shown* with *When they don't fit*, *Metrics Order*,
+  *Time in Range Ring* (its number, *Rewards* with one of each, the colours' order by dragging), *Reset Metrics…* (asked first).
+  *When they don't fit* stays this iPhone's own while a followed person's settings apply.
+- **Graph and Metrics** (`GuidePage`; [the guide](#graph-and-metrics-both-apps)): from Settings, Graph and Metrics. The pump's part
+  only with a pump. No tip on home leads to it.
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Share with Apps**: [LibreView](#libreview-upload-iphone), and greyed what a later version brings: Nightscout, Tidepool.
-- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Backup, Guides;
-  Sharing and Share with Apps in a build that can't send. A Nightscout site's or a followed person's pump shows
-  on the card without it.
+- **Not in This Version Yet**, the last group, greyed: How You Appear and Backup; Sharing and Share with Apps in a build that can't send.
 - **Search** (iOS's own, at the bottom) finds the pages by title, line and other words for them (*hypo*, *A1c*, *mmol/L*), and the rows
   inside them by their titles, each leading to its page. Before anything is typed it shows *Recent Searches*: the last five that led
   somewhere, with *Clear*. Greyed things say why at a tap, with the way to the fix where there is one.
@@ -6660,8 +6680,9 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **About**: the version, *Report a Problem*, the website, the privacy policy, the source code, the licences, and that Sukrara isn't a
   medical device.
 
-**States and exits**: *A page open* → iOS's back button or swipe. *A range, the graph or the metrics changed* → the same row;
-there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
+**States and exits**: *A page open* → iOS's back button or swipe. *A range or the graph changed* → the same row;
+there is no way back to the standard values in one step. *The metrics changed* → the same row, *Reset Metrics…*, and *Reset Order* for
+the ring's colours. *A metric home doesn't show* → its page says so, *Metrics Shown* brings it. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
 *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
 grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. *No
 Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings. *Asked to follow, no
@@ -6975,12 +6996,32 @@ stays, *Save* tries again. *Siri asks what you took* → say it, or cancel Siri.
   glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading* and when the warm-up ended. One
   can start from the scan to the first reading, not in a later wait. A sensor that isn't found yet has *Open Sukrara and keep it open
   until the sensor is found* there.
-- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
-  between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
-  between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get
-  the last day's readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low (58 to 60 pt)
-  that the value stands beside the graph, without metrics; *No reading since 8:35 AM*, *Sensor ended* or *Warming up* have the whole
-  widget.
+- **The Live Activity's own choices** (Settings › Live Activity, `LookFacts.activity`, schema `graph.hours.place`, `graph.metricsCount.place`,
+  `graph.sensorTime.place`): *Time Shown* (3, 6 or 12 h), *Metrics Shown* and *Sensor Time Left*, each *Same as the App* until changed, with the
+  card on top as it stands on the Lock Screen. They are this iPhone's, also with a followed person's settings, and travel in the settings
+  file as Android's glucose notification's. **12 hours at most**: iOS gives it 4 KB (`ActivityCard`: a reading every 5 or 10 min, no notes, no
+  pump graph), and with a whole day its own share in range would differ from home's. Without room it goes back less far, never without the value.
+- **Three widgets**, Android's and the Mac's (`GlucoseWidgets`, `WidgetPicture`): *Glucose and graph*, *Glucose only*, *Graph only*, small and medium
+  on the Home Screen, those with a graph large too and, from iOS 27, over nearly a whole page. On the Lock Screen: a round one with the value
+  between its arrow and its time, wide ones of all three, and a line over the clock (*112 ↗ · 14:05*). A tap opens Sukrara.
+- **What each shows** is chosen on it (*Edit Widget*, App Intents; iOS keeps it with the widget: schema `widget.overrides`): *Time Shown* (3 to 24 h),
+  *Metrics* (none to 3), *Number in the Rings*, *Time in Range Beside the Graph*, *Sensor Time Left*, *Appearance* (light or dark, where the
+  widget has a ground of its own). All *Same as the App* until changed; a size without room for one doesn't offer it: the wide one with the graph
+  has *Time Shown* alone, the round one and the line nothing.
+- **Never an old value as one of now**: every widget has its reading's time at every age. Redrawn at once for another range, an alert or a mute, else
+  every 20 min in the background and every 10 with CarPlay connected; between, they age by themselves, the time since a dose too, and strike
+  a value through from 5 min on. The line can't be struck through, so it says *Was 112 · 14:05* (`GlanceLine`). They get
+  the last day's readings, with the longer metrics counted before, and few pictures at a time (8 large ones, 20 small): iOS gives a widget 30 MB.
+- **In one ink** (tinted and clear Home Screens, the Lock Screen, StandBy in the dark): the renderer's mask, as on the Mac; the range is said in words.
+- **StandBy and CarPlay** take the small widgets without their ground, and iOS doesn't say which of the two it is: both get what a driver may see
+  (`WidgetSnapshot.atAGlance`, Android Auto's list): the value, its arrow, its time, the line of the graph, the range's word, two metrics at most.
+  No treatments, lines, pills, pump graph or sensor time. A tap does nothing in the car.
+- **The Live Activity in CarPlay** is on its Dashboard by itself, with every reading (`SmallActivityView`, surface `activity-small`, the Apple Watch's
+  too): the same list, the value over half of it. It is no alert, and nothing in the car answers one. Unlike Android Auto's it is on from the
+  start, for iOS shows every Live Activity there: *Live Activities* in Settings on the car's screen hides them, as others report. In StandBy the Lock Screen's
+  card fills the screen, on black.
+- **Settings › Widgets** shows the person's own three and the Lock Screen's as they look now, and how to add one in each of the four places.
+  No app can add its own.
 - **Seen on the simulator**: the Live Activity and both widgets of the Lock Screen over a dark and a light wallpaper (iPhone 17e and
   18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in mmol/L; the Island opened; the
   small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended Live Activity,
@@ -6991,6 +7032,36 @@ Activity opens it). *Swiped away* → Settings › Live Activity says until when
 opening Sukrara starts it again. *Ended after its hours* → open Sukrara. *Turned off in iOS* → Settings › Live Activity says
 *Off* and opens iOS's Settings; home doesn't say it. *A widget placed* → iOS's *Remove Widget*. *No readings to show* → the Live
 Activity ends, a widget says *Open Sukrara*.
+
+## With an Apple Watch (iPhone)
+
+What somebody who wears one gets from the iPhone app alone: Sukrara has no app on the watch yet. Nothing rings more, longer or
+otherwise because of a watch.
+
+- **The Live Activity is in the watch's Smart Stack by itself**, in a small form of its own (`SmallActivityView`; where its parts stand:
+  `SmallCard`): the value with its arrow and, out of range, the range's word; under it the reading's time, always; beside it the line of
+  the last three hours; over both, for a followed person, their name. The renderer draws its parts up to 1.25 times as large as on other
+  cards. Black, and not to be seen through.
+- **CarPlay's Dashboard has the same form**: iOS asks for one for both and doesn't say which it is. So nothing on it asks for something
+  that can't be done at the wheel: no pill, no treatments, no buttons.
+- **An old value** is struck through with its time; without a value *No reading since 1:44 PM* or *Sensor ended* has the whole width; a
+  new sensor says *Sensor warming up* and when it is ready; ended after its hours, it says *Open Sukrara on your iPhone to see your
+  glucose here*.
+- **Alert Reliability › With Your Apple Watch On** (`WatchSection`, `WristAlerts`), only where iOS says that a watch is paired
+  (`WatchPaired`; asked when the page opens, never at the start): which alerts come *Only on Your Watch*, by day and at night where these
+  differ, and the way to Settings › Alerts. While the iPhone is locked iOS gives a notification
+  [to the watch or to the iPhone, never to both](https://support.apple.com/108369): to the watch, if it is worn and unlocked. What rings
+  like an alarm comes [to both](https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit). Apple doesn't say
+  that both sound, and some people report an iPhone without a sound beside a watch: so the page says to try one with the watch on. *Try It
+  in 10 Seconds* says too that it comes only there.
+- **Settings › Live Activity** says that it is on the watch too, where one is paired.
+- **Not seen on a watch or in a car yet**: how late a reading comes there, whether iOS strikes an old value through with the iPhone out of
+  reach, and how an alarm looks there.
+
+**States and exits**: *In the Smart Stack* → swipe it away there, or as on the iPhone ([above](#live-activity-and-widgets-iphone)); a tap
+offers to open Sukrara on the iPhone. *Ended* → open Sukrara on the iPhone. *An alert only on the watch* → its answers there, or for the
+next time *Ring Like an Alarm* on the alert's page, and off again there. *No watch, notifications refused or all alerts off* → the section
+isn't there.
 
 ## Sensor reminders and countdowns
 

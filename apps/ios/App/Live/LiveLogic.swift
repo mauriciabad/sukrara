@@ -55,7 +55,7 @@ final class LiveLogic: Logic {
     private(set) var pump = PumpState.none
     private(set) var link = LinkFacts()
     /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
-    var look: LookFacts { LookFacts(unit: ownLook.unit, config: theirLook ?? ownLook.config) }
+    var look: LookFacts { ownLook.shown(as: theirLook) }
     private var ownLook = LookFacts()
     private var sensorEnd = SensorEndSettings()
     private var theirLook: GraphConfig?
@@ -700,7 +700,7 @@ final class LiveLogic: Logic {
     /// Without what came from files, which only shows.
     var log: LogFacts { (history?.files.log).map(Self.facts) ?? LogFacts() }
 
-    private static func facts(of kept: KeptLog) -> LogFacts {
+    static func facts(of kept: KeptLog) -> LogFacts {
         let given = Set(kept.given.map(\.id))
         return LogFacts(
             entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
@@ -811,8 +811,8 @@ final class LiveLogic: Logic {
     }
 
     func set(look new: LookFacts) async -> Answer {
-        // the card's look is the followed person's while it shows: only the unit is chosen here
-        let mine = LookFacts(unit: new.unit, config: theirLook == nil ? new.config : ownLook.config)
+        // the card's look is the followed person's while it shows; the Live Activity is always chosen here
+        let mine = ownLook.with(new, while: theirLook)
         do { try await lookFile.save(mine) } catch { return .failure(.notStored) }
         ownLook = mine
         lookChanged()
@@ -1251,11 +1251,18 @@ final class LiveLogic: Logic {
     }
 
     /// This iPhone's own settings, also while a followed person's show.
-    var ownSettings: OwnSettings { OwnSettings(look: ownLook, alerts: own, sensorEnd: sensorEnd) }
+    var ownSettings: OwnSettings {
+        OwnSettings(look: ownLook, alerts: own, sensorEnd: sensorEnd, uploadsEvery: share?.every)
+    }
 
     /// All of them from here on, or none.
     func set(_ new: OwnSettings) async -> Answer {
         let before = ownSettings
+        func uploads(_ settings: OwnSettings) async -> Bool {
+            guard let share, let every = settings.uploadsEvery, every != share.every else { return true }
+            return if case .success = await share.set(every: every) { true } else { false }
+        }
+        guard await uploads(new) else { return .failure(.notStored) }
         do {
             try files.save(new.alerts)
             try await lookFile.save(new.look)
@@ -1263,6 +1270,7 @@ final class LiveLogic: Logic {
         } catch {
             try? files.save(before.alerts)
             try? await lookFile.save(before.look)
+            _ = await uploads(before)
             return .failure(.notStored)
         }
         (own, ownLook, sensorEnd) = (new.alerts, new.look, new.sensorEnd)

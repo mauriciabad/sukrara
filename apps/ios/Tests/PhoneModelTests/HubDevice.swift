@@ -278,7 +278,7 @@ final class HubDevice: ScenarioDevice {
             case .alert(let f, _):
                 rang.insert(f.id)
                 post.rangByItself(
-                    f, logic?.alerts.ringSettings.at(ring.at, in: zone).ring(f.kind) ?? .notification)
+                    f, logic?.alerts.ringSettings(at: ring.at).at(ring.at, in: zone).ring(f.kind) ?? .notification)
             case .sensorEnded: post.saw.append(.says("Sensor ended"))
             }
         }

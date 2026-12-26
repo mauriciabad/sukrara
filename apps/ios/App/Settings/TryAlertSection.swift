@@ -36,6 +36,8 @@ struct TryAlertSection: View {
                 Text("A very low makes no sound now, by day or at night: you only see it.").foregroundStyle(.low)
             } else if isSilent {
                 Text("Lock your iPhone and wait: you only see it.")
+            } else if !isAlarm, WatchPaired.shared.isPaired == true {
+                Text(.watch("Lock your iPhone and wait. With your watch on, it comes only there."))
             } else if !isAlarm {
                 Text("Lock your iPhone and wait: it sounds as loud as the real one.")
             } else if model.phone.alarms == .allowed {

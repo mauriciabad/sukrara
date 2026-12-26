@@ -177,11 +177,6 @@ private struct BesideGraphSection: View {
     }
 }
 
-/// "90%" / "90 %": a percentage as the language writes it (a literal % in a catalog key would be read as a format).
-enum Percent {
-    static func text(_ n: Int) -> String { L10n.locale.identifier.hasPrefix("es") ? "\(n)\u{00A0}%" : "\(n)%" }
-}
-
 private struct GraphLinesSection: View {
     let model: SettingsModel
 

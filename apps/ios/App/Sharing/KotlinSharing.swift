@@ -69,6 +69,7 @@
         }
 
         func wasPutBack() { engine.wasPutBack() }
+        func goesOn(every minutes: Int) { engine.interval(minutes: Int32(minutes)) }
         func goesOn(nearby: Bool) { engine.nearby(on: nearby) }
 
         func history(_ id: String?, from kind: String) { engine.history(id: id, kind: kind) }
@@ -188,6 +189,11 @@
         func cancelReplace() { engine.cancelReplace() }
 
         func goOnWithOlderList() async -> Answer { await answer { engine.goOnWithOlder(answer: $0) } }
+
+        func set(every minutes: Int) async -> Answer {
+            engine.interval(minutes: Int32(minutes))
+            return .success(())
+        }
 
         func set(nearby: Bool) async -> Answer {
             engine.nearby(on: nearby)

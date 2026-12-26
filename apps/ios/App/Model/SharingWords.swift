@@ -141,7 +141,9 @@ extension Words {
         let isConnected = facts.reach == .connected
         guard let taken = facts.taken else {
             return isConnected
-                ? String(localized: "Connected · each reading goes out as it comes")
+                ? facts.every > 0
+                    ? String(localized: .sharing("Connected · readings go out every \(Durations.text(facts.every))"))
+                    : String(localized: "Connected · each reading goes out as it comes")
                 : String(localized: "Waiting for a connection")
         }
         let at = moment(taken, now: now, calendar: calendar)
@@ -211,7 +213,22 @@ extension Words {
     /// "After 5 min", or "Off".
     static func noAnswer(_ rules: AlertSettings) -> String {
         guard rules.on, rules.escalation.on else { return String(localized: "Off") }
-        return String(localized: .sharing("After \(Durations.text(rules.escalation.min))"))
+        return noAnswer(after: rules.escalation.min)
+    }
+    static func noAnswer(after minutes: Int) -> String {
+        String(localized: .sharing("After \(Durations.text(minutes))"))
+    }
+
+    /// A follower's *No Readings*, unless they changed it, comes before the next upload.
+    static func outlastsNoReadings(_ minutes: Int) -> Bool {
+        Double(minutes) >= AlertSettings()[.noData].threshold
+    }
+
+    /// *Upload Interval*: "Every reading", "Every 15 min".
+    static func uploads(every minutes: Int) -> String {
+        minutes == 0
+            ? String(localized: .sharing("Every reading"))
+            : String(localized: .sharing("Every \(Durations.text(minutes))"))
     }
 
     /// Said where the followers are counted on, and none would get it now; nil = somebody does.

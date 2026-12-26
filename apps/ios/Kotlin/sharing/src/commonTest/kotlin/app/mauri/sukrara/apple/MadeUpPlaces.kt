@@ -31,6 +31,9 @@ internal class MadeUpIPhone(var time: Long = 1_798_200_000) : Histories, Clock {
     val readings = mutableMapOf<String, MutableMap<Long, Int>>()
     val entries = mutableMapOf<String, MutableMap<String, Pair<Treatment, String?>>>()
 
+    /** Entries of a pen whose read isn't over. */
+    val held = mutableSetOf<String>()
+
     /** Said when a file is asked for. */
     var asked: () -> Unit = {}
 
@@ -64,7 +67,7 @@ internal class MadeUpIPhone(var time: Long = 1_798_200_000) : Histories, Clock {
         }
 
     override fun readings(history: String, from: Long, to: Long, answer: (List<KeptReading>) -> Unit) {
-        val all = readings[history].orEmpty().filterKeys { it * 1000 in from until to }.map { (at, mgdl) -> KeptReading(at * 1000, mgdl, 0.5, 1.2, 1) }
+        val all = readings[history].orEmpty().filterKeys { it * 1000 in from until to }.toList().sortedBy { it.first }.map { (at, mgdl) -> KeptReading(at * 1000, mgdl, 0.5, 1.2, 1) }
         asked()
         answer(all)
     }
@@ -72,7 +75,7 @@ internal class MadeUpIPhone(var time: Long = 1_798_200_000) : Histories, Clock {
     override fun entries(history: String, since: Long, answer: (List<KeptEntry>) -> Unit) =
         answer(
             entries[history].orEmpty().values.filter { it.first.modifiedAt.toEpochMilli() >= since }.map { (t, via) ->
-                KeptEntry(SwiftLog.entry(TreatmentRecord(t)), via)
+                KeptEntry(SwiftLog.entry(TreatmentRecord(t)), via, t.id in held)
             },
         )
 
@@ -82,6 +85,13 @@ internal class MadeUpIPhone(var time: Long = 1_798_200_000) : Histories, Clock {
             time += 60
             readings.getOrPut(history) { linkedMapOf() }[time] = mgdl + it % 50
         }
+
+    /** What a service knew already when it was asked first: a reading every 5 minutes, half a minute beside the sensor's. */
+    fun knew(history: String, minutes: Int, mgdl: Int = 200) =
+        (5..minutes step 5).forEach { readings.getOrPut(history) { linkedMapOf() }[time - it * 60 + 30] = mgdl }
+
+    /** [history] was read until now, and another one is opened. */
+    fun before(history: String, kind: String = "sensor", reader: String = "libre3", site: String = "") = Earlier(history, kind, reader, time + 1, site)
 
     fun logs(history: String, id: String, kind: TreatmentKind, amount: Double, note: String = "", via: String? = null, deleted: Boolean = false, at: Long = time) {
         val t = Treatment(id, kind, amount, Instant.ofEpochSecond(at), note, Instant.ofEpochMilli(time * 1000 + 1), deleted, TreatmentOrigin.Phone)

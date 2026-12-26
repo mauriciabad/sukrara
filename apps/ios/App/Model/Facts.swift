@@ -200,6 +200,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     var canWrite = false
     var path = Path.internet
     var heard: Date?
+    /// What their phone last said of its source and its sensor; nil = nothing yet.
+    var status: WearerStatus?
     /// The invite whose link was opened and that nobody answered yet, already looked up. It goes with the app: the link
     /// is still where it was.
     var opened: InviteFacts?
@@ -281,6 +283,16 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
 nonisolated struct LookFacts: Codable, Equatable, Sendable {
     var unit = GlucoseUnit.mgdl
     var config = GraphConfig()
+    /// Which sensor (`SensorCatalog`) a person wears whose source doesn't say it, by whose glucose it is
+    /// (`GlucoseFacts.history`): another person never has it.
+    var wears: [String: String]?
+    /// What the Live Activity shows otherwise than the app (Settings › Live Activity), this iPhone's own also while
+    /// following; nil = nothing.
+    var activity: PlaceOverrides?
+    var place: PlaceOverrides {
+        get { activity ?? PlaceOverrides() }
+        set { activity = newValue == PlaceOverrides() ? nil : newValue }
+    }
 }
 
 /// What iOS lets Sukrara do, and whether the first start is over. The app's own, never the logic's.

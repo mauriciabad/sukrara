@@ -50,7 +50,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -100,6 +99,9 @@ class WearerSharing(
     /** The first [history] was said. */
     private val told = MutableStateFlow(false)
     private val isOn = MutableStateFlow(true)
+
+    /** *Upload Interval*, in minutes; 0 = every reading. */
+    private val interval = MutableStateFlow(0)
 
     /** Not before the app said so ([nearby]). */
     private val overBluetooth = MutableStateFlow(false)
@@ -152,7 +154,7 @@ class WearerSharing(
             Dispatchers.Default,
             settings = MirroredSettingsSource { settings.filterNotNull() },
             nearby = nearby ?: OwnerNearby.None,
-            relayPolicy = isOn.map { RelayPolicy(on = it) },
+            relayPolicy = isOn.combine(interval) { on, min -> RelayPolicy(on, min) },
             sensor = sensor,
             network = NetworkWatch { back -> network.watch(back).let { end -> AutoCloseable { end() } } },
             mine = { history.value != null },
@@ -249,10 +251,18 @@ class WearerSharing(
 
     /**
      * Whether all that was handed over is with a relay now, told once it is or [atMost] ms later: until then the app asks iOS for
-     * its time. What isn't there by then goes when the app runs again.
+     * its time. What isn't there by then goes when the app runs again. With an interval most readings go nowhere yet: then it waits a
+     * moment to see whether this one brings the others, and for no more.
      */
     fun sent(atMost: Long, answer: (Boolean) -> Unit) =
-        next({ answer(false) }) { scope.launch { answer(withTimeoutOrNull(atMost) { pool.settled(mark) } != null) } }
+        next({ answer(false) }) {
+            scope.launch {
+                val has = mark
+                val isSpaced = interval.value > 0
+                if (isSpaced) withTimeoutOrNull(minOf(atMost, SOON)) { pool.goes(has) }
+                answer(withTimeoutOrNull(atMost) { pool.settled(if (isSpaced) -1L else has) } != null)
+            }
+        }
 
     /** New or corrected readings of [of]; [whole]: they replace all said before (the last 25 hours, after a start). */
     fun readings(of: String, new: List<Reading>, whole: Boolean) =
@@ -303,6 +313,9 @@ class WearerSharing(
 
     /** The switch: off, nothing leaves the iPhone. */
     fun turn(on: Boolean) = next { isOn.value = on }
+
+    /** How often readings go to the relays ([RelayPolicy]); alerts always at once, and over Bluetooth every reading. */
+    fun interval(minutes: Int) = next { interval.value = minutes }
 
     /** The switch of Bluetooth alone; with [turn] off nothing goes out there either. */
     fun nearby(on: Boolean) = next { overBluetooth.value = on }
@@ -565,6 +578,9 @@ class WearerSharing(
     private companion object {
         /** What the engine sends again after a start, and an hour. */
         const val KEPT = 26 * 3600L
+
+        /** How long the engine may take to make of a reading what goes out (ms). */
+        const val SOON = 500L
 
         /** Whether [newest] is a live event of its own (PublishReadings.onReadings): newer than the one [before], or that one corrected. */
         fun goesOutAtOnce(newest: app.mauri.sukrara.core.model.Reading?, before: app.mauri.sukrara.core.model.Reading?): Boolean =

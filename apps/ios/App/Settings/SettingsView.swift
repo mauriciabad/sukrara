@@ -142,8 +142,9 @@ private struct SettingsDestination: View {
         case .about: AboutView()
         case .files: FilesView()
         case .report: ReportPage()
+        case .guides: GuidePage()
         // greyed in the list
-        case .profile, .pens, .pump, .set, .backup, .advanced, .guides, .help: EmptyView()
+        case .profile, .pens, .pump, .set, .backup, .advanced, .help: EmptyView()
         }
     }
 }
