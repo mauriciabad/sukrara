@@ -757,15 +757,8 @@ public final class AppModel {
         onPumpAnswers = { store.pumpAnswers = $0 }
     }
 
-    /// What the pump hub is told: `pumpGlucose`, where nothing said of an account's pump counts while another pump is chosen,
-    /// or none. So what the stores replay of it stays hidden too.
-    private var hubGlucose: PumpGlucose {
-        var g = pumpGlucose
-        if !pumpChosen.isEmpty, pumpChosen != PumpSystem.medtrum.rawValue {
-            g.answers = g.answers.filter { PumpPerson.of($0.key) != .account }
-        }
-        return g
-    }
+    /// What the pump hub is told: whose glucose shows, with the pump chosen.
+    private var hubGlucose: PumpGlucose { pumpGlucose.heeding(pumpChosen) }
 
     /// What was said of a pump that can't say whose it is (schema `source.pumpWhose`), by its id; `onPumpAnswers` keeps it.
     var pumpAnswers: [String: WhosePump] = [:] {

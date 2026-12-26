@@ -5,15 +5,14 @@ import SukraraCore
 import SwiftUI
 import UIKit
 
-/// The accounts and sites glucose can come from, as rows. CareLink stays greyed: this version doesn't read it.
+/// The accounts and sites glucose can come from, as rows.
 struct AccountRows<Value: Hashable>: View {
     let value: (SourceKind) -> Value
 
     var body: some View {
         row(.libreLinkUp, "The Libre app shares it, about 30\u{00A0}s late")
         row(.dexcomShare, "The Dexcom app sends it there")
-        ChoiceLabel(title: "MiniMed CareLink", line: "From an insulin pump") { ServiceLogo(kind: .careLink) }
-            .greyedRow(.notYet, says: Greyed.notYet.reason)
+        row(.careLink, "\(pumpText("A MiniMed pump's glucose, boluses and meals, about 2\u{00A0}min late"))")
         row(.nightscout, "A personal site, about 2\u{00A0}min late")
     }
 
@@ -100,7 +99,8 @@ struct AccountPage: View {
     var body: some View {
         Group {
             switch stage {
-            case .form: if let known { offer(known) } else { form }
+            case .form:
+                if let known { offer(known) } else if kind == .careLink { careLink } else { form }
             case .people(let people): choice(people)
             case .noGlucose: empty
             }
@@ -156,6 +156,17 @@ struct AccountPage: View {
             }
             .mainButton()
             Button("Another Account") { isAnother = true }.quietButton()
+        }
+    }
+
+    private var careLink: some View {
+        CareLinkForm(whose: whose, isWorking: work.isRunning) { login in
+            isAnother = true
+            work.run {
+                await model.signIn(login)
+            } then: {
+                take($0)
+            }
         }
     }
 
@@ -270,8 +281,10 @@ struct AccountPage: View {
         }
     }
 
-    /// LibreLinkUp's is asked who shares with it now; the others are read as they are.
-    private func use(_ account: Account) { kind == .libreLinkUp ? again() : choose() }
+    /// One with people is asked who shares with it now; the others are read as they are.
+    private func use(_ account: Account) {
+        kind == .libreLinkUp || account.careLink?.isCarePartner == true ? again() : choose()
+    }
 
     private func take(_ answer: Result<SignedIn, SignInTrouble>) {
         switch answer {

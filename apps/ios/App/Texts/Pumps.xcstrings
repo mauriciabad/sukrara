@@ -1,0 +1,1304 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hace %@"
+          }
+        }
+      }
+    },
+    "%@ brings its own glucose, and yours comes from elsewhere. Sukrara reads both or none." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trae su propia glucosa, y la que ves viene de otro sitio. Sukrara lee las dos cosas o ninguna."
+          }
+        }
+      }
+    },
+    "%@'s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@"
+          }
+        }
+      }
+    },
+    "A MiniMed pump's glucose, boluses and meals, about 2 min late" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa, los bolos y las comidas de una bomba MiniMed, unos 2 min tarde"
+          }
+        }
+      }
+    },
+    "Account From" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de"
+          }
+        }
+      }
+    },
+    "An EasyView account follows someone. Until you say if that's the person whose glucose you see, this pump doesn't show: another person's active insulin would be dangerous." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta de EasyView sigue a alguien. Hasta que digas si es la persona cuya glucosa ves, esta bomba no se muestra: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "Any other pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier otra bomba"
+          }
+        }
+      }
+    },
+    "Boluses aren't shown: EasyView doesn't say which were automatic." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los bolos no se muestran: EasyView no dice cuáles fueron automáticos."
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Care partner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuidador"
+          }
+        }
+      }
+    },
+    "CareLink didn't accept the sign-in. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no ha aceptado el inicio de sesión. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "CareLink is Medtronic's and isn't made for Sukrara: it may change or stop any day. Sukrara tells you when it does." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink es de Medtronic y no está hecho para Sukrara: puede cambiar o dejar de funcionar cualquier día. Si pasa, Sukrara te lo dice."
+          }
+        }
+      }
+    },
+    "CareLink isn't in this country. Choose the one your account was made in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no está en este país. Elige el país en el que se creó tu cuenta."
+          }
+        }
+      }
+    },
+    "CareLink keeps one sign-in per login: another device or app may have signed in with it since." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink solo mantiene una sesión por usuario: puede que otro dispositivo u otra app haya entrado con él después."
+          }
+        }
+      }
+    },
+    "Change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar"
+          }
+        }
+      }
+    },
+    "Change Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de bomba"
+          }
+        }
+      }
+    },
+    "Choose Its Source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir de dónde viene"
+          }
+        }
+      }
+    },
+    "Choose Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir bomba"
+          }
+        }
+      }
+    },
+    "Choose where it comes from now. Nothing changes until that one gives glucose." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de dónde viene ahora. Nada cambia hasta que esa fuente dé glucosa."
+          }
+        }
+      }
+    },
+    "Choose whose pump Sukrara reads." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de quién es la bomba que lee Sukrara."
+          }
+        }
+      }
+    },
+    "Choose whose pump it is on its page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de quién es la bomba en su página."
+          }
+        }
+      }
+    },
+    "Comes from the phone you follow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene del móvil que sigues"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Dana, Omnipod DASH, Medtrum and others" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana, Omnipod DASH, Medtrum y otras"
+          }
+        }
+      }
+    },
+    "EasyView asks to wait" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView pide esperar"
+          }
+        }
+      }
+    },
+    "EasyView asks to wait after too many tries. Try again in a few minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView pide esperar tras demasiados intentos. Inténtalo de nuevo en unos minutos."
+          }
+        }
+      }
+    },
+    "EasyView doesn't take the saved password any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView ya no acepta la contraseña guardada."
+          }
+        }
+      }
+    },
+    "Europe and Others" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Europa y otros"
+          }
+        }
+      }
+    },
+    "France" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Francia"
+          }
+        }
+      }
+    },
+    "From its EasyView account, needs internet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde su cuenta de EasyView, necesita internet"
+          }
+        }
+      }
+    },
+    "From its app's notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De las notificaciones de su app"
+          }
+        }
+      }
+    },
+    "Go to CareLink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir a CareLink"
+          }
+        }
+      }
+    },
+    "In their MiniMed Mobile app: Sync to CareLink › Manage Care Partners, add this account. Then accept it within 24 hours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En su app MiniMed Mobile: Sincronizar con CareLink › Gestionar cuidadores, que añada esta cuenta. Después acéptala antes de 24 horas."
+          }
+        }
+      }
+    },
+    "Insulin Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bomba de insulina"
+          }
+        }
+      }
+    },
+    "Is this %@'s pump?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es la bomba de %@?"
+          }
+        }
+      }
+    },
+    "Is this their pump?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es su bomba?"
+          }
+        }
+      }
+    },
+    "Is this your pump?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es tu bomba?"
+          }
+        }
+      }
+    },
+    "It Brings the Glucose Too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trae también la glucosa"
+          }
+        }
+      }
+    },
+    "It Follows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue a"
+          }
+        }
+      }
+    },
+    "It can't say whose pump it is, so Sukrara asks before it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede decir de quién es la bomba, así que Sukrara lo pregunta antes de mostrarla."
+          }
+        }
+      }
+    },
+    "It comes once their Medtrum app uploads it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegan cuando su app de Medtrum los sube."
+          }
+        }
+      }
+    },
+    "It shows beside %@'s glucose only if it's the same person's: another person's active insulin would be dangerous." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ve junto a la glucosa de %@ solo si es de la misma persona: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "It shows beside their glucose only if it's the same person's: another person's active insulin would be dangerous." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ve junto a su glucosa solo si es de la misma persona: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "It shows beside your glucose only if it's yours: another person's active insulin would be dangerous." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ve junto a tu glucosa solo si es tuya: la insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "It's %@'s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es de %@"
+          }
+        }
+      }
+    },
+    "It's Mine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es mía"
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Last data %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos datos %@"
+          }
+        }
+      }
+    },
+    "Last data %@ ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos datos hace %@"
+          }
+        }
+      }
+    },
+    "Last data just now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos datos ahora mismo"
+          }
+        }
+      }
+    },
+    "Leave It as It Is" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejarlo como está"
+          }
+        }
+      }
+    },
+    "MiniMed Mobile hasn't uploaded. It catches up once that phone is online and near the pump." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMed Mobile no ha subido nada. Se pone al día cuando ese móvil tenga internet y esté cerca de la bomba."
+          }
+        }
+      }
+    },
+    "MiniMed Mobile sends it once the pump's sensor runs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMed Mobile la envía cuando el sensor de la bomba esté en marcha."
+          }
+        }
+      }
+    },
+    "No answer from EasyView" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView no responde"
+          }
+        }
+      }
+    },
+    "No answer from EasyView. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView no responde. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "No data yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin datos"
+          }
+        }
+      }
+    },
+    "No internet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin internet"
+          }
+        }
+      }
+    },
+    "No internet. Connect and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin internet. Conéctate e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "No pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin bomba"
+          }
+        }
+      }
+    },
+    "No pump data in their account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su cuenta no tiene datos de una bomba"
+          }
+        }
+      }
+    },
+    "Nobody with a pump shares with it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie con bomba comparte con ella"
+          }
+        }
+      }
+    },
+    "Not Signed In" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha iniciado sesión"
+          }
+        }
+      }
+    },
+    "Not chosen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin elegir"
+          }
+        }
+      }
+    },
+    "Not said yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no lo has dicho"
+          }
+        }
+      }
+    },
+    "Not shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra"
+          }
+        }
+      }
+    },
+    "On Medtronic's own page: Sukrara never sees the password. MiniMed Mobile sends the pump's glucose there, and Sukrara reads it about 2 minutes late, with the boluses and meals given on the pump." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la propia página de Medtronic: Sukrara nunca ve la contraseña. MiniMed Mobile envía allí la glucosa de la bomba y Sukrara la lee unos 2 minutos tarde, con los bolos y las comidas puestos en la bomba."
+          }
+        }
+      }
+    },
+    "Only its infusion set's days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo los días de su set de infusión"
+          }
+        }
+      }
+    },
+    "Only on an Android phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en un móvil Android"
+          }
+        }
+      }
+    },
+    "Only the Glucose Arrives" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo llega la glucosa"
+          }
+        }
+      }
+    },
+    "Or any pump the Nightscout site shows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cualquier bomba que muestre el sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Outside the US" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuera de EE. UU."
+          }
+        }
+      }
+    },
+    "Pump not listed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi bomba no está"
+          }
+        }
+      }
+    },
+    "Same Person" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma persona"
+          }
+        }
+      }
+    },
+    "Sent only to Medtrum, and kept on this phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se envían a Medtrum, y se guardan en este móvil."
+          }
+        }
+      }
+    },
+    "Server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor"
+          }
+        }
+      }
+    },
+    "Several people share with it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varias personas comparten con ella"
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign In to EasyView" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión en EasyView"
+          }
+        }
+      }
+    },
+    "Sign in again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign in to EasyView" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en EasyView"
+          }
+        }
+      }
+    },
+    "Sign in to MiniMed CareLink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en MiniMed CareLink"
+          }
+        }
+      }
+    },
+    "Sign in to its EasyView account: Sukrara reads the pump there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en su cuenta de EasyView: Sukrara lee la bomba allí."
+          }
+        }
+      }
+    },
+    "Sign out of EasyView?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar la sesión de EasyView?"
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada"
+          }
+        }
+      }
+    },
+    "Someone Else's" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De otra persona"
+          }
+        }
+      }
+    },
+    "Someone else's" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De otra persona"
+          }
+        }
+      }
+    },
+    "State" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado"
+          }
+        }
+      }
+    },
+    "Sukrara already runs on your other phone with this pump? Follow that phone instead: it needs no second sign-in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya tienes Sukrara en tu otro móvil con esta bomba? Mejor sigue ese móvil: no hace falta otra sesión."
+          }
+        }
+      }
+    },
+    "Sukrara shows its active insulin and status. It never controls it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra su insulina activa y su estado. Nunca la controla."
+          }
+        }
+      }
+    },
+    "Sukrara still counts your infusion set's days." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara cuenta igualmente los días de tu set de infusión."
+          }
+        }
+      }
+    },
+    "Sukrara tries again by itself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lo vuelve a intentar por su cuenta."
+          }
+        }
+      }
+    },
+    "The Glucose Comes Separately" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa viene aparte"
+          }
+        }
+      }
+    },
+    "The email, the password or the server isn't right." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El correo, la contraseña o el servidor no son correctos."
+          }
+        }
+      }
+    },
+    "The pump isn't shown until you sign in again. What it showed stays in the history." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba no se muestra hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
+          }
+        }
+      }
+    },
+    "The same person's" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la misma persona"
+          }
+        }
+      }
+    },
+    "Their pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su bomba"
+          }
+        }
+      }
+    },
+    "There is no glucose here yet. Once there is, Sukrara asks if this is the same person's pump." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aún no hay glucosa. Cuando la haya, Sukrara pregunta si la bomba es de la misma persona."
+          }
+        }
+      }
+    },
+    "They share their pump with this account's email in their Medtrum app. Then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa persona comparte su bomba con el correo de esta cuenta en su app de Medtrum. Después inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This EasyView account follows %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de EasyView sigue a %@."
+          }
+        }
+      }
+    },
+    "This EasyView account follows someone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de EasyView sigue a alguien."
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Type the email and the password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el correo y la contraseña"
+          }
+        }
+      }
+    },
+    "United States" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estados Unidos"
+          }
+        }
+      }
+    },
+    "Use This Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar esta bomba"
+          }
+        }
+      }
+    },
+    "Use a care partner account just for Sukrara. They add it in MiniMed Mobile: Sync to CareLink › Manage Care Partners." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa una cuenta de cuidador solo para Sukrara. Esa persona la añade en MiniMed Mobile: Sincronizar con CareLink › Gestionar cuidadores."
+          }
+        }
+      }
+    },
+    "Use a login that no other device or app uses: CareLink keeps one sign-in per login, and a new one ends the one before." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un usuario que no use ningún otro dispositivo ni app: CareLink solo mantiene una sesión por usuario, y una nueva cierra la anterior."
+          }
+        }
+      }
+    },
+    "Whose Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quién es la bomba"
+          }
+        }
+      }
+    },
+    "With its own sensor: Instinct, Simplera Sync or Guardian 4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con su propio sensor: Instinct, Simplera Sync o Guardian 4"
+          }
+        }
+      }
+    },
+    "With the account of someone who follows the pump in Medtrum's EasyFollow." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la cuenta de alguien que sigue la bomba en EasyFollow, de Medtrum."
+          }
+        }
+      }
+    },
+    "With the account of someone who follows the pump in Medtrum's EasyFollow. Sukrara shows its state, active insulin, insulin left and the patch's time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la cuenta de alguien que sigue la bomba en EasyFollow, de Medtrum. Sukrara muestra su estado, la insulina activa, la insulina que queda y el tiempo del parche."
+          }
+        }
+      }
+    },
+    "With the glucose · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la glucosa · %@"
+          }
+        }
+      }
+    },
+    "Works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona"
+          }
+        }
+      }
+    },
+    "You said it's someone else's: another person's active insulin beside this glucose would be dangerous." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has dicho que es de otra persona: su insulina activa junto a esta glucosa sería peligrosa."
+          }
+        }
+      }
+    },
+    "You use pens, or no insulin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usas plumas, o no usas insulina"
+          }
+        }
+      }
+    },
+    "Your glucose came with your %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa venía con tu %@"
+          }
+        }
+      }
+    },
+    "Your pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba"
+          }
+        }
+      }
+    },
+    "Yours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuya"
+          }
+        }
+      }
+    },
+    "just now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ahora mismo"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
