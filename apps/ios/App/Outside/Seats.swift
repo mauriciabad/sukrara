@@ -26,7 +26,9 @@ nonisolated protocol NoteCenter: AnyObject, Sendable {
 /// again before there is a new one, and there are never more than were wanted at once.
 nonisolated final class Seats: @unchecked Sendable {
     static let ringKey = "ring"
-    private static let name = "app.mauri.sukrara.seat."
+    /// As what the plan gives, so that a version from before the seats, put back over this one, finds them all and takes them away
+    /// (`PhoneCenter.check`). The sensor's and the pump's reminders in them go with that too.
+    private static let name = "\(Notifier.plannedID).seat."
     private static let removals = IOSLine("removals")
     private static let never: TimeInterval = 10 * 365 * 86_400
 
@@ -145,17 +147,21 @@ nonisolated final class Seats: @unchecked Sendable {
         let all = await center.pending()
         return lock.withLock {
             let there = Set(all.map(\.identifier))
+            // the file may be behind (the storage was full, the iPhone lost power): a seat has one ring, the one iOS names
+            for request in all where changed[request.identifier, default: 0] <= asked {
+                let ring = Self.ring(of: request)
+                for (id, its) in kept.taken where its == request.identifier && id != ring { kept.taken[id] = nil }
+            }
             var rings: [UNNotificationRequest] = []
             for request in all {
                 let seat = request.identifier
-                let ring = request.content.userInfo[Self.ringKey] as? String ?? seat
+                let ring = Self.ring(of: request)
                 if !ring.isEmpty {
                     rings.append(
                         UNNotificationRequest(identifier: ring, content: request.content, trigger: request.trigger))
                 }
                 guard changed[seat, default: 0] <= asked else { continue }
                 if ring.isEmpty {
-                    for (id, its) in kept.taken where its == seat { kept.taken[id] = nil }
                     free(seat)
                 } else if let other = kept.taken[ring], other != seat, there.contains(other) {
                     empty(seat)
@@ -167,6 +173,11 @@ nonisolated final class Seats: @unchecked Sendable {
             save()
             return rings
         }
+    }
+
+    /// Whose notification it is; empty = an empty seat.
+    private static func ring(of request: UNNotificationRequest) -> String {
+        request.content.userInfo[ringKey] as? String ?? request.identifier
     }
 
     /// None is ever named like one before, also when the file couldn't be read or written: iOS may still have a ring under that one.

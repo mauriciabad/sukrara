@@ -116,6 +116,13 @@ final class MadeUpIOS: SystemRings {
             desk, file, Seats(center: desk, file: file, ends: [ClosedNotice.id, LockedStart.id])
         )
     }
+    /// The version before is put back over this one: it knows nothing of seats, and iOS keeps what waits.
+    func goesBackToBeforeSeats() {
+        desk?.ios = nil
+        (desk, seats) = (nil, nil)
+    }
+    /// What waits, by the ids iOS has.
+    var idsInIOS: Set<String> { Set(row.keys) }
     isolated deinit { if let seatsFile { try? FileManager.default.removeItem(at: seatsFile) } }
 
     /// Everything but a removal comes on the main thread here; `SeatsTests` has the other threads.
@@ -645,6 +652,24 @@ private final class KeptState: AlertStateStoring {
         #expect(Array(p.ios.sounded.dropFirst(before)) == ["alarm Very low"])
         #expect(p.shown == ["Very low"])
         #expect(p.ios.delivered.values.first?.interruptionLevel == .timeSensitive)
+    }
+
+    /// iPhone Yoli's version before `Seats` is put back over one with them, in a low: from its first look on only its own plan waits. Nothing
+    /// that the newer one planned rings when the low is over and readings come.
+    @Test func theVersionBeforeSeatsClearsThem() async {
+        let p = await Pocket(seated: true)
+        await p.read(60)
+        #expect(p.ios.idsInIOS.count > 3)
+        p.ios.goesBackToBeforeSeats()
+        await p.launch()
+        await p.read(60)
+        #expect(p.ios.idsInIOS == Set(p.book.book?.planned.keys.map { $0 } ?? []))
+        p.ios.sounded = []
+        for _ in 0..<24 {
+            p.sleep(300)
+            await p.read(120)
+        }
+        #expect(p.ios.sounded.isEmpty, "\(p.ios.sounded)")
     }
 
     @Test func theAlarmGoesWithTheLow() async {

@@ -262,6 +262,44 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
         #expect(ios.rings == ["a", "b"])
     }
 
+    /// The file is behind (the storage was full, the iPhone lost power just after a reading): the seat is of the ring that iOS has there. The
+    /// one the file says takes its place then, and doesn't go with it.
+    @Test func whatIOSHasInASeatCounts() async throws {
+        let ios = MadeUpNotes()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let before = Seats(center: ios, file: file)
+        _ = await before.add([note("a"), note("b")], inPlaceOf: [])
+        let behind = try Data(contentsOf: file)
+        _ = await before.add([note("c"), note("d")], inPlaceOf: ["a", "b"])
+        #expect(ios.rings == ["c", "d"])
+        try behind.write(to: file)
+        let after = Seats(center: ios, file: file)
+        #expect(Set(await after.waiting().map(\.identifier)) == ["c", "d"])
+        // as the plan's check does it: those of the file are missing, those of iOS nobody knows
+        _ = await after.add([note("a"), note("b")], inPlaceOf: ["c", "d"])
+        #expect(ios.rings == ["a", "b"])
+        #expect(Set(await after.waiting().map(\.identifier)) == ["a", "b"])
+    }
+
+    /// The same, and iOS has both rings of the file, each in the other's seat: both stay.
+    @Test func ringsInEachOthersSeatsStay() async throws {
+        let ios = MadeUpNotes()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let before = Seats(center: ios, file: file)
+        _ = await before.add([note("a"), note("b")], inPlaceOf: [])
+        let behind = try Data(contentsOf: file)
+        let seats = ios.toCome.map(\.identifier)
+        before.takeAway(["a", "b"])
+        _ = await before.add([note("a"), note("b")], inPlaceOf: [])
+        #expect(ios.toCome.map(\.identifier) == seats.reversed() && ios.toCome.map(\.content.title) == ["a", "b"])
+        try behind.write(to: file)
+        let after = Seats(center: ios, file: file)
+        #expect(Set(await after.waiting().map(\.identifier)) == ["a", "b"])
+        #expect(ios.rings == ["a", "b"])
+        after.takeAway(["a"])
+        #expect(ios.rings == ["b"])
+    }
+
     /// *Unlock your iPhone* comes then, as the app ends: it stands in no ring's place, none stands in its later, and after the unlock it
     /// goes, shown or not yet.
     @Test(arguments: [true, false]) func whatIsGivenAtTheEndTakesNoSeat(isShown: Bool) async {
