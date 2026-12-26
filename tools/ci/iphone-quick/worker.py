@@ -35,23 +35,52 @@ SIGNED = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/
           "AUTHORIZATION: basic " + base64.b64encode(b"x-access-token:" + SECRET["GH_TOKEN"].encode()).decode()}
 
 
+def run(args, timeout, say=None, env=None, cwd=None):
+    """A program that can't keep us: when its time is over everything it started ends too (git's own helpers would hold the pipe for ever)."""
+    p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+                         env={**os.environ, **(env or {})}, cwd=cwd)
+    try:
+        out, err = p.communicate(say, timeout=timeout)
+        return subprocess.CompletedProcess(args, p.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        return subprocess.CompletedProcess(args, 124, "", f"no answer in {timeout} s")
+
+
 def git(*args, at=APP, check=True, say=None):
     for n in range(4):
-        try:
-            r = subprocess.run(["git", "-C", at, *args], capture_output=True, text=True, input=say, timeout=120, env={**os.environ, **SIGNED})
-        except subprocess.TimeoutExpired:
-            continue
+        r = run(["git", "-C", at, *args], 90, say=say, env=SIGNED)
         if r.returncode == 0 or not check:
             return r
         time.sleep(3 * (n + 1))
-    if check:
-        raise RuntimeError(f"git {args[0]}: {r.stderr[:300]}")
-    return subprocess.CompletedProcess(args, 124, "", "")
+    raise RuntimeError(f"git {args[0]}: {r.stderr[:300]}")
 
 
 def refs(which):
     r = git("ls-remote", "origin", which, check=False)
     return None if r.returncode else [x.split("\t")[::-1] for x in r.stdout.splitlines()]
+
+
+doing = {}  # question → since when
+
+
+def tell():
+    """Every 45 s what this Mac is at, with the end of the log, to refs/quick/log/<run>: GitHub shows a run's log only when it has ended."""
+    while True:
+        lines = [time.strftime("%H:%M:%S UTC, ") + os.environ.get("TAKES", "") + (": idle" if not doing else "")]
+        for q, since in list(doing.items()):
+            lines.append(f"{q.what} of {q.facts['branch']} {q.facts['commit'][:9]}, {time.time() - since:.0f} s")
+            for name in ("log.txt", "tests.txt", "shots.txt"):
+                try:
+                    with open(os.path.join(q.out, name), errors="replace") as f:
+                        lines += [f"  {name}: {x.strip()[:160]}" for x in f.readlines()[-3:] if x.strip()]
+                except OSError:
+                    pass
+        said = git("commit-tree", NOTHING, say="🤖 " + "\n".join(lines), check=False).stdout.strip()
+        if said:
+            with pushing:
+                git("push", "-q", "-f", "origin", f"{said}:refs/quick/log/{RUN}", check=False)
+        time.sleep(45)
 
 
 class Question:
@@ -72,6 +101,7 @@ class Question:
             return False
         words = git("log", "-1", "--format=%B", self.sha).stdout
         self.facts = json.loads(words[words.index("{"):])
+        doing[self] = time.time()
         threading.Thread(target=self.watch, daemon=True).start()
         return True
 
@@ -99,6 +129,7 @@ class Question:
 
     def answer(self):
         self.done = True
+        doing.pop(self, None)
         if not self.withdrawn:
             try:
                 with open(self.out + "/result.txt", errors="replace") as f:
@@ -107,7 +138,7 @@ class Question:
                 words = "FAIL without a word; look at the log of run " + RUN
             files = [os.path.join(d, n) for d, _, ns in os.walk(self.out) for n in ns]
             if files:
-                u = subprocess.run(["node", TEMP + "/up/up.mjs", f"{self.id}-{self.what}", self.out, *files], capture_output=True, text=True, env={**os.environ, **SECRET})
+                u = run(["node", TEMP + "/up/up.mjs", f"{self.id}-{self.what}", self.out, *files], 240, env=SECRET)
                 if u.returncode:
                     words += "\n(its files weren't kept: %s)" % u.stderr[-300:]
             answer = git("commit-tree", NOTHING, say="🤖 " + json.dumps({"run": RUN, "words": words[:20000], "commit": self.facts["commit"]})).stdout.strip()
@@ -169,6 +200,7 @@ def main():
     git("config", "user.email", "ios-quick@localhost")
     last, looked, shooting, seen = time.time(), time.time(), None, {}
     mine = os.environ.get("TAKES", "tests")
+    threading.Thread(target=tell, daemon=True).start()
     while True:
         if time.time() - looked > 60 and not (shooting and shooting.is_alive()):
             newer(started)
@@ -199,4 +231,7 @@ def main():
             return print("old enough: a fresh one takes the next question")
 
 
-main()
+try:
+    main()
+finally:
+    git("push", "-q", "origin", f":refs/quick/log/{RUN}", check=False)
