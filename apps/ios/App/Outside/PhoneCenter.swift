@@ -514,10 +514,10 @@ final class PhoneCenter: NotificationPosting {
     }
 
     /// iOS takes a notification away once it is answered, by its place: an alert of the other side that is up there by now is back, without
-    /// a sound.
+    /// a sound. One that was swiped away stays away.
     func showAgain(besides side: AlertSide, by rules: AlertController) {
-        guard let up = rules.ui.active[side.mainKind.group], up.quiet == nil, up.firedAt != nil, up.kind.side != side
-        else { return }
+        let group = side.mainKind.group
+        guard !rules.dismissed.contains(group), let up = rules.onScreen(group), up.kind.side != side else { return }
         rules.perform(.reshow(up.kind.side))
     }
 

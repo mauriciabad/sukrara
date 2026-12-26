@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraShare
 import SukraraTesting
 import Testing
 @preconcurrency import UserNotifications
@@ -322,6 +323,34 @@ private final class KeptState: AlertStateStoring {
         }
         await p.answered(.low)
         #expect(p.ios.ringing.isEmpty)
+    }
+
+    /// The same with somebody who is followed: what is up is an alert of theirs, and it is back too.
+    @Test func anAnswerToTheHighTakesNoFollowedLowAway() async throws {
+        let p = await Pocket()
+        await p.wake { $0.setMirroring(true) }
+        await p.read(60)
+        let now = Int(p.clock.now.timeIntervalSince1970)
+        let low = try AlertPayload.decode(
+            #"{"v":\#(Wire.version),"type":"alert","id":"low-1","k":"low","state":"fire","at":\#(now),"t":\#(now),"sgv":60,"th":65}"#
+        )
+        await p.wake { $0.wearerAlert(low) }
+        let up = p.shown
+        #expect(up.count == 1)
+        await p.answered(.high)
+        #expect(p.shown == up)
+    }
+
+    /// A low that was swiped away stays away, also when the high's muted note beside it is answered.
+    @Test func aLowThatWasSwipedAwayIsNotBack() async {
+        let p = await Pocket()
+        await p.read(65)
+        p.sleep(60)
+        #expect(p.shown == ["Low"])
+        p.ios.delivered = [:]
+        await p.wake { $0.dismissed(.low) }
+        await p.answered(.high)
+        #expect(p.shown.isEmpty, "\(p.shown)")
     }
 
     /// iOS tells of a *Stop* a moment late, when a very low has come: its alarm is set and hasn't been heard. The *Stop* was for the other one.

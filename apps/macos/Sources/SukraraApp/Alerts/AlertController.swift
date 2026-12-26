@@ -1191,7 +1191,7 @@ final class AlertController {
     }
 
     /// The alert of `g` on screen now (this Mac's own, or the wearer's mirrored one), or nil.
-    private func onScreen(_ g: AlertGroup) -> AlertFiring? {
+    func onScreen(_ g: AlertGroup) -> AlertFiring? {
         if let f = engine.showing(g) { return f }
         return mirror.isShowing(g) ? mirrored[g] : nil
     }
