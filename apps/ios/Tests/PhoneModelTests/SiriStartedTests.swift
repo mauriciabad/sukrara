@@ -254,6 +254,52 @@ import Testing
         #expect(app.log == ["4u rapid insulin"])
     }
 
+    /// iOS ends Sukrara while the *Save* still waits for it to begin, and nothing was said yet: the next start saves it all the same.
+    @Test func aYesIsKeptFromThePressOn() async throws {
+        let app = App()
+        await app.start()
+        await app.typed("4", at: .high)
+        app.endAndMakeAgain()
+        app.isHeld = true
+        // it is ended long before
+        app.quick.patience = 600
+        Task { try await app.answer(QuickLog.saveAction) }
+        #expect(await app.until { FileManager.default.fileExists(atPath: app.waiting.path) })
+        #expect(app.titles.isEmpty && app.log.isEmpty)
+        app.endAndMakeAgain()
+        app.isHeld = false
+        await app.quick.finish()
+        #expect(app.log == ["4u rapid insulin"])
+        #expect(app.titles == ["Saved: 4u rapid insulin"])
+        #expect(!FileManager.default.fileExists(atPath: app.waiting.path))
+    }
+
+    /// What waited can't be saved after all, or a pen's dose came that it could be: only the question is there, and nothing that says it is
+    /// saved by itself.
+    @Test(arguments: [true, false]) func aQuestionThatIsBackIsThereAlone(_ isPen: Bool) async throws {
+        let app = App()
+        let world = app.world
+        await app.start()
+        await app.typed("4", at: .high)
+        app.endAndMakeAgain()
+        await world.logic.settled()
+        app.isHeld = true
+        try await app.answer(QuickLog.saveAction)
+        #expect(app.titles == ["Not saved yet: 4u rapid insulin"])
+        if isPen {
+            var entry = world.entry(.rapid, 4, minutesAgo: 5)
+            entry.pen = "ABC123"
+            entry.pd = [Treatment.PenDose(t: entry.t, a: 4)]
+            _ = await world.logic.log([entry])
+        } else {
+            try world.refuseWrites(in: world.readingsFolder, true)
+        }
+        defer { if !isPen { try? world.refuseWrites(in: world.readingsFolder, false) } }
+        app.isHeld = false
+        let question = isPen ? "Save 4u rapid insulin?" : "Not Saved: 4u rapid insulin"
+        #expect(await app.until { app.titles == [question] }, "\(app.titles)")
+    }
+
     /// What is typed meanwhile isn't lost without a word, and nothing is said that nobody knows yet.
     @Test func whatIsTypedMeanwhileIsAskedForAgain() async throws {
         let app = App()

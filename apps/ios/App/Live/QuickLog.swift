@@ -64,8 +64,9 @@ nonisolated struct LogOwner: Equatable, Sendable {
 ///   field are that yes: the field is for grams of carbs, and *Save Carbs* is pressed beside the number. Insulin is asked for once more.
 /// - One silent notification says what became of it, with *Undo*: a newer one takes its place. A question has its own: it stays there until
 ///   it is answered.
-/// - iOS may start Sukrara for just the yes. It is saved once it is known where the log is, which another phone or a site may keep; where that
-///   takes longer than iOS waits, it is kept here, that is said, and it is saved later, once (`finish`).
+/// - iOS may start Sukrara for just the yes, and end it at any moment: the yes is on the disk before anything else, until what became of it
+///   is said. It is saved once it is known where the log is, which another phone or a site may keep; where that takes longer than iOS
+///   waits, that is said, and it is saved later, once (`finish`).
 final class QuickLog {
     /// What Sukrara does for it.
     struct App {
@@ -142,6 +143,8 @@ final class QuickLog {
     private struct Yes: Codable, Equatable {
         var question: Question
         var entries: [Treatment]
+
+        var ids: [String] { entries.map(\.id) }
     }
 
     enum Reading: Equatable {
@@ -163,8 +166,10 @@ final class QuickLog {
     private let system: any SystemRings
     private let clock: any TimeSource
     private let url: URL
-    /// The yeses that wait.
+    /// The yeses of which nothing is said yet.
     private let yeses: URL
+    /// Those that somebody here is at, by their ids: no other one saves them too.
+    private var taken: Set<[String]> = []
     private var isFinishing = false
     private let languages: () -> [String]
     private let hold: () -> () -> Void
@@ -308,28 +313,38 @@ final class QuickLog {
         app.pens(doses).map { QuickWords.pen($0, aloud: aloud) }
     }
 
-    /// The person said yes to `question`.
-    func save(_ question: Question) async -> Result<LogChange, NotSaved> {
+    /// The person said yes to `question`. `telling` says what became of it.
+    @discardableResult
+    func save(
+        _ question: Question, telling: (Result<LogChange, NotSaved>) async -> Void = { _ in }
+    ) async -> Result<LogChange, NotSaved> {
         let at = Int64(clock.now.timeIntervalSince1970 * 1000)
-        return await save(
-            Yes(
-                question: question,
-                entries: question.doses.map {
-                    var entry = $0.entry
-                    entry.u = at
-                    return entry
-                }))
-    }
-
-    private func save(_ yes: Yes) async -> Result<LogChange, NotSaved> {
+        let yes = Yes(
+            question: question,
+            entries: question.doses.map {
+                var entry = $0.entry
+                entry.u = at
+                return entry
+            })
         let release = hold()
         defer { release() }
-        if await isReady() { return await store(yes) }
-        guard (try? keep(waiting + [yes])) != nil else {
-            return .failure(.problem(Problem(doing: .log, why: .notStored)))
+        // before anything is waited for: should iOS end Sukrara from here on, the next start saves it
+        let isKept = (try? keep(waiting + [yes])) != nil
+        taken.insert(yes.ids)
+        let outcome: Result<LogChange, NotSaved>
+        if await isReady() {
+            outcome = await store(yes)
+        } else if isKept {
+            await telling(.failure(.waits))
+            taken.remove(yes.ids)
+            Task { await finish() }
+            return .failure(.waits)
+        } else {
+            outcome = .failure(.problem(Problem(doing: .log, why: .notStored)))
         }
-        Task { await finish() }
-        return .failure(.waits)
+        await telling(outcome)
+        forget(yes)
+        return outcome
     }
 
     /// Once Sukrara has begun.
@@ -357,6 +372,8 @@ final class QuickLog {
         guard !waiting.isEmpty else { return try FileManager.default.removeItem(at: yeses) }
         try StoreFiles.write(JSONEncoder().encode(waiting), to: yeses)
     }
+    private func forget(_ yes: Yes) { try? keep(waiting.filter { $0.ids != yes.ids }) }
+
     /// Saves the yeses that had to wait, as soon as that can be, and says what became of each. Also at every start: iOS may have ended
     /// Sukrara before.
     func finish() async {
@@ -366,9 +383,17 @@ final class QuickLog {
         let release = hold()
         defer { release() }
         await app.ready()
-        for yes in waiting {
-            await said(await store(yes), of: yes.question)
-            try? keep(waiting.filter { $0 != yes })
+        // one may come while another is saved
+        while let yes = waiting.first(where: { !taken.contains($0.ids) }) {
+            taken.insert(yes.ids)
+            let outcome = await store(yes)
+            switch outcome {
+            // it is asked again: what says that it is saved by itself isn't true any more
+            case .failure(.newPen), .failure(.problem): system.removeDelivered([Self.id])
+            default: break
+            }
+            await said(outcome, of: yes.question)
+            forget(yes)
         }
     }
 
@@ -516,7 +541,9 @@ final class QuickLog {
             body: QuickWords.details(doses, whose: whose, pens: pens(doses), quiets: quiets(doses)))
     }
 
-    private func saveAsked(_ question: Question) async { await said(await save(question), of: question) }
+    private func saveAsked(_ question: Question) async {
+        await save(question) { await said($0, of: question) }
+    }
 
     /// Why a yes saved nothing. What was saved is said already.
     private func said(_ outcome: Result<LogChange, NotSaved>, of question: Question) async {
