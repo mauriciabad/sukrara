@@ -6453,9 +6453,10 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **A new iPhone**: its backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
   and nobody would know why. Home and Sharing name who followed (`KeptSharing.follow`, `lost`), until each of them follows again under that
   name, *Bring Followers from Your Last Phone*, or *Don't Remind Me*. The same after *Start Again*.
-- **Backup** (Settings › Backup, and in Sharing; `BackupView`, `LiveShare`): where the sharing identity is besides this iPhone. **iCloud Keychain**,
-  on unless it is turned off, there or with the first invite, which asks (`IdentityInCloud`: one item for each identity, synchronised, with
-  the name; off takes it out of there). Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
+- **Backup** (Settings › Backup, and in Sharing; `BackupView`, `LiveShare`): where the sharing identity is besides this iPhone. **iCloud Keychain**:
+  no key goes there without a yes. The first invite asks, with the switch on, also when it is for someone beside you; whoever shared before that was asked is offered it
+  once on Sharing (*Turn On*, *Not Now*), and until then nothing of theirs changes (`KeptSharing.inCloud` nil). `IdentityInCloud`: one item for each
+  identity, synchronised, with the name; off takes it out of there. Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
   **Recovery code**: a password of 12 characters or more, seen while it is typed, then the code (NIP-49, some seconds) to copy; ten minutes in
   the clipboard, never kept. It works on Android too, and Android's here. **List of Followers**: when the relays last got it, encrypted.
   *New Sharing Identity* ends this one for everybody who follows it.
@@ -6665,10 +6666,15 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Share with Apps**: [LibreView](#libreview-upload-iphone), and greyed what a later version brings: Nightscout, Tidepool.
-- **Not in This Version Yet**, the last group, greyed: How You Appear, Backup, Advanced; Sharing and Share with Apps in a
-  build that can't send.
-- **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
-  with the way to the fix where there is one.
+- **Not in This Version Yet**, the last group, greyed: How You Appear and Backup; Sharing and Share with Apps in a build that can't send.
+- **Search** (iOS's own, at the bottom) finds the pages by title, line and other words for them (*hypo*, *A1c*, *mmol/L*), and the rows
+  inside them by their titles, each leading to its page. Before anything is typed it shows *Recent Searches*: the last five that led
+  somewhere, with *Clear*. Greyed things say why at a tap, with the way to the fix where there is one.
+- **Advanced**: *Relays* (whether what you share gets out, and when it last did; whether the followed person's comes in; which relays;
+  *Reconnect Now*), *Recent Activity* (the lines a report would send, by the same rules, to read or share) and *Statistics* (readings on
+  this iPhone, since when).
+- **About**: the version, *Report a Problem*, the website, the privacy policy, the source code, the licences, and that Sukrara isn't a
+  medical device.
 
 **States and exits**: *A page open* → iOS's back button or swipe. *A range or the graph changed* → the same row;
 there is no way back to the standard values in one step. *The metrics changed* → the same row, *Reset Metrics…*, and *Reset Order* for
@@ -6678,7 +6684,8 @@ grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPho
 Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings. *Asked to follow, no
 answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
 Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
-one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
+one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back. *Nothing goes over
+the internet* → *Reconnect Now* is grey and says what it needs. *Recent searches* → *Clear*, or not using them.
 
 ## Help and feedback (iPhone)
 

@@ -36,4 +36,12 @@ final class SettingsPart: HubPart, SettingsAsks {
     }
 
     func wentAway() async { await writing?.value }
+
+    func reconnect() { hub.lookAtRelays() }
+
+    func stored() async -> StoredHere {
+        guard let files = hub.history?.files else { return StoredHere() }
+        let all = (try? await files.readings.load(since: .distantPast)) ?? []
+        return StoredHere(readings: all.count, since: all.first?.t)
+    }
 }

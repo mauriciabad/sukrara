@@ -117,6 +117,16 @@
         }
       }
     },
+    "account, sign in, sign out, Libre, Dexcom, LibreLinkUp, Nightscout, CareLink": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuenta, iniciar sesión, cerrar sesión, Libre, Dexcom, LibreLinkUp, Nightscout, CareLink"
+          }
+        }
+      }
+    },
     "Add a Widget": {
       "localizations": {
         "es": {
@@ -230,6 +240,16 @@
     "App": {
       "shouldTranslate": false
     },
+    "Asked a moment ago": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedido hace un momento"
+          }
+        }
+      }
+    },
     "At most %lld pictures": {
       "localizations": {
         "es": {
@@ -313,6 +333,26 @@
         }
       }
     },
+    "cannula, catheter, site, pod, patch, tubing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cánula, catéter, set, pod, parche, tubo"
+          }
+        }
+      }
+    },
+    "chart, hours, treatments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gráfico, horas, tratamientos"
+          }
+        }
+      }
+    },
     "Check": {
       "localizations": {
         "es": {
@@ -353,6 +393,26 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar"
+          }
+        }
+      }
+    },
+    "Clear Recent Searches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar las búsquedas recientes"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "es": {
@@ -383,6 +443,26 @@
         }
       }
     },
+    "Connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        }
+      }
+    },
+    "Connecting…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectando…"
+          }
+        }
+      }
+    },
     "Copy Address": {
       "localizations": {
         "es": {
@@ -409,6 +489,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tapar lo privado de la imagen %lld"
+          }
+        }
+      }
+    },
+    "CSV, back up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CSV, copia"
           }
         }
       }
@@ -493,6 +583,16 @@
         }
       }
     },
+    "family, follow, invite, link, QR": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "familia, seguir, invitar, enlace, QR"
+          }
+        }
+      }
+    },
     "Fine-Tuning": {
       "localizations": {
         "es": {
@@ -519,6 +619,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "seguidor"
+          }
+        }
+      }
+    },
+    "From %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %@"
+          }
+        }
+      }
+    },
+    "From the person you follow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De la persona que sigues"
           }
         }
       }
@@ -579,6 +699,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Qué se hace con los informes"
+          }
+        }
+      }
+    },
+    "hypo, hypoglycemia, hyper, hyperglycemia, threshold, limit, snooze, alarm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hipo, hipoglucemia, hiper, hiperglucemia, umbral, límite, posponer, alarma"
           }
         }
       }
@@ -663,6 +793,36 @@
         }
       }
     },
+    "Last heard %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimas noticias: %@"
+          }
+        }
+      }
+    },
+    "Last sent %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último envío: %@"
+          }
+        }
+      }
+    },
+    "LibreView, Tidepool, Health, clinic, upload": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LibreView, Tidepool, Salud, clínica, subir"
+          }
+        }
+      }
+    },
     "Live Activity": {
       "localizations": {
         "es": {
@@ -723,6 +883,16 @@
         }
       }
     },
+    "MiniMed, Omnipod, Medtrum, basal, active insulin, IOB": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MiniMed, Omnipod, Medtrum, basal, insulina activa, IOB"
+          }
+        }
+      }
+    },
     "Mute and Repeat Less end by themselves once your glucose is this far back in range, for this long.": {
       "localizations": {
         "es": {
@@ -763,12 +933,42 @@
         }
       }
     },
+    "Needs sharing with a follower, or following someone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requiere compartir con un seguidor o seguir a alguien"
+          }
+        }
+      }
+    },
     "Never included: glucose values, insulin amounts, names, serial numbers or passwords. A picture shows whatever you don't cover.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Nunca se incluyen valores de glucosa, cantidades de insulina, nombres, números de serie ni contraseñas. Una imagen muestra todo lo que no tapes."
+          }
+        }
+      }
+    },
+    "Newest first. No glucose, no names and no keys are in it; its lines are in English.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo más nuevo primero. No contiene glucosa, nombres ni claves; sus líneas están en inglés."
+          }
+        }
+      }
+    },
+    "night": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "noche"
           }
         }
       }
@@ -793,6 +993,16 @@
         }
       }
     },
+    "Not connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión"
+          }
+        }
+      }
+    },
     "Not for emergencies or medical questions: call your doctor or the emergency services.": {
       "localizations": {
         "es": {
@@ -809,6 +1019,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No está en esta versión de desarrollo"
+          }
+        }
+      }
+    },
+    "Not needed: over Bluetooth now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hace falta: ahora por Bluetooth"
           }
         }
       }
@@ -843,6 +1063,16 @@
         }
       }
     },
+    "Nothing noted yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada anotado todavía"
+          }
+        }
+      }
+    },
     "Nothing to reset": {
       "localizations": {
         "es": {
@@ -873,12 +1103,32 @@
         }
       }
     },
+    "notification, Dynamic Island, StandBy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "notificación, Dynamic Island, En reposo"
+          }
+        }
+      }
+    },
     "Notifications": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Notificaciones"
+          }
+        }
+      }
+    },
+    "NovoPen 6, NovoPen Echo Plus, NFC, dose": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NovoPen 6, NovoPen Echo Plus, NFC, dosis"
           }
         }
       }
@@ -936,6 +1186,26 @@
         }
       }
     },
+    "PDF, doctor, AGP, percentiles": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, médico, AGP, percentiles"
+          }
+        }
+      }
+    },
+    "permissions, Focus, Do Not Disturb, silent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "permisos, concentración, no molestar, silencio"
+          }
+        }
+      }
+    },
     "Picture": {
       "localizations": {
         "es": {
@@ -952,6 +1222,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Imagen %lld"
+          }
+        }
+      }
+    },
+    "Privacy Policy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidad"
           }
         }
       }
@@ -996,12 +1276,72 @@
         }
       }
     },
+    "Readings on This iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecturas en este iPhone"
+          }
+        }
+      }
+    },
     "Recent Activity": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Actividad reciente"
+          }
+        }
+      }
+    },
+    "Recent Searches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Búsquedas recientes"
+          }
+        }
+      }
+    },
+    "Reconnect Now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconectar ahora"
+          }
+        }
+      }
+    },
+    "Reconnecting…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconectando…"
+          }
+        }
+      }
+    },
+    "Relays": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relés"
+          }
+        }
+      }
+    },
+    "Relays pass on what you share or follow, encrypted: they can't read it. Sukrara uses %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los relés transmiten lo que compartes o sigues, cifrado: no pueden leerlo. Sukrara usa %@."
           }
         }
       }
@@ -1136,6 +1476,16 @@
         }
       }
     },
+    "Since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde el %@"
+          }
+        }
+      }
+    },
     "Something doesn't work, or you have a question": {
       "localizations": {
         "es": {
@@ -1162,6 +1512,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fuente"
+          }
+        }
+      }
+    },
+    "Statistics": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estadísticas"
+          }
+        }
+      }
+    },
+    "statistics, GMI, A1c, average, variability, time in range, active insulin, IOB": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "estadísticas, GMI, A1c, media, variabilidad, tiempo en rango, insulina activa, IOB"
           }
         }
       }
@@ -1226,12 +1596,42 @@
         }
       }
     },
+    "support, contact, email, bug, crash, error": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "soporte, contacto, correo, error, fallo, cierre"
+          }
+        }
+      }
+    },
+    "symbols, legend, icons, learn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "símbolos, leyenda, iconos, aprender"
+          }
+        }
+      }
+    },
     "Tap a box first": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Toca antes un recuadro"
+          }
+        }
+      }
+    },
+    "target range, colours, colors, mmol/L, mg/dL": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rango objetivo, colores, mmol/L, mg/dL"
           }
         }
       }
@@ -1346,6 +1746,16 @@
         }
       }
     },
+    "To Your Followers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tus seguidores"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "es": {
@@ -1396,6 +1806,16 @@
         }
       }
     },
+    "What stays on this iPhone, and what is sent where": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué se queda en este iPhone y qué se envía, y adónde"
+          }
+        }
+      }
+    },
     "What Sukrara did in the last 2 days": {
       "localizations": {
         "es": {
@@ -1412,6 +1832,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lo que ha hecho Sukrara en las últimas 24 horas"
+          }
+        }
+      }
+    },
+    "What Sukrara did lately, without your data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que ha hecho Sukrara últimamente, sin tus datos"
           }
         }
       }

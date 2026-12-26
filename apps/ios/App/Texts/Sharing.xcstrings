@@ -36,7 +36,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Así un iPhone nuevo tuyo puede traer a tus seguidores con un toque. Solo tú puedes leerlo, ni siquiera Apple. Necesita Contraseñas y Llavero activado en los ajustes de iCloud."
+            "value" : "Así un iPhone nuevo tuyo puede traer a tus seguidores con un toque. Nadie más que tú puede leerlo, ni siquiera Apple. Necesita Contraseñas y Llavero activado en los ajustes de iCloud."
           }
         }
       }
@@ -98,6 +98,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Traerlos aquí"
+          }
+        }
+      }
+    },
+    "Bring Your Followers to a New iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleva a tus seguidores a un iPhone nuevo"
           }
         }
       }
@@ -464,6 +474,16 @@
         }
       }
     },
+    "Not Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        }
+      }
+    },
     "Not sent yet" : {
       "comment" : "The list of followers",
       "localizations" : {
@@ -826,6 +846,16 @@
         }
       }
     },
+    "Turned on, what a new iPhone needs for it is in your iCloud Keychain, which nobody but you can read, not even Apple." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo activas, lo que un iPhone nuevo necesita está en tu llavero de iCloud, que nadie más que tú puede leer, ni siquiera Apple."
+          }
+        }
+      }
+    },
     "Updated %@" : {
       "comment" : "The list of followers, and when: Updated 3 Dec, 10:05",
       "localizations" : {
@@ -862,7 +892,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que necesitan está entonces en tu llavero de iCloud, que solo tú puedes leer, ni siquiera Apple."
+            "value" : "Lo que necesitan está entonces en tu llavero de iCloud, que nadie más que tú puede leer, ni siquiera Apple."
           }
         }
       }

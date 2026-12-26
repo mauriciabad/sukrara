@@ -176,10 +176,10 @@ encrypted, through the same public relays (the table above, *Sharing with people
 alerts, treatments and notes, your sensor's start and end, how your source is doing, the levels and graph settings followers
 can mirror, and the name and drawn picture you choose. Before you allow the first person, and once nobody follows you any more, none of it is
 sent; the relays then see only your invites, the list of followers and a backup of it, all encrypted, and your IP address.
-The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only. One thing more goes to
-your iCloud Keychain, unless you turn it off (with your first invite, or in Settings › Backup): your sharing key with your name, so that a
-new iPhone of yours can bring your followers along. Apple encrypts it so that only your own devices can read it. A recovery code, protected
-by your password, is made only when you ask for it, and goes where you paste it.
+The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only. Only if you say yes, your
+sharing key with your name also goes to your iCloud Keychain, so that a new iPhone of yours can bring your followers along: your first
+invite asks, with the switch on, and you change it whenever you like in Settings › Backup; off takes it out of there again. Apple encrypts it so that only your own devices can read it.
+A recovery code, protected by your password, is made only when you ask for it, and goes where you paste it.
 
 If you turn on *Write to Apple Health* (Settings › Apple Health, off until you do), Sukrara writes your glucose, insulin and carbs into
 Apple Health on your iPhone, and only those you allow on Apple's own sheet. It reads nothing there. The apps you allow in Health can read

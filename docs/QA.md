@@ -2679,6 +2679,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] A second iPhone with the same Apple Account, its own glucose there: Sharing offers the followers from iCloud Keychain; *Bring Them Here*, and
       they get its readings without doing anything; the first iPhone says *Another phone shares as you*. The same with a recovery code from an Android
       phone, and an iPhone's there. With *iCloud Keychain* off in Backup nothing is offered.
+- [ ] An iPhone that shared with the version before: after the update *Backup* says *None*, its iCloud Keychain has nothing of Sukrara, and
+      Sharing offers it once; *Not Now*, and it doesn't come back.
 - [ ] An iPhone put back from its backup of before somebody was removed and somebody else allowed (#410): only the second gets the glucose.
 - [ ] With VoiceOver, a very low, the iPhone opened by the icon: touch nothing for 6 min → the follower's phone says *no response*. The same, moving
       through home with some swipes → it doesn't (#411).

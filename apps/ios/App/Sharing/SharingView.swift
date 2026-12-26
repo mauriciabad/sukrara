@@ -177,6 +177,7 @@ struct SharingView: View {
                 } footer: {
                     Text("How your followers see you.")
                 }
+                if facts.state == .sharing, facts.backup.asksForCloud { offer }
                 Section {
                     NavigationLink(value: Page.backup) {
                         LabeledContent("Backup") { Text(verbatim: Words.backup(facts)) }
@@ -192,6 +193,26 @@ struct SharingView: View {
                     }
                 }
                 if !facts.hasNobody { stopAll(facts) }
+            }
+        }
+    }
+
+    /// To whoever shared before the first invite asked it. Either answer ends it, and *Backup* changes that answer.
+    private var offer: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(.sharing("Bring Your Followers to a New iPhone")).font(.headline)
+                Text(
+                    .sharing(
+                        "Turned on, what a new iPhone needs for it is in your iCloud Keychain, which nobody but you can read, not even Apple."
+                    ))
+            }
+            .accessibilityElement(children: .combine)
+            Button("Turn On") { ask { await model.set(inCloud: true) } }
+            Button {
+                ask { await model.set(inCloud: false) }
+            } label: {
+                Text(.sharing("Not Now"))
             }
         }
     }

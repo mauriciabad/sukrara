@@ -55,13 +55,27 @@ final class SettingsDoor {
 
     #if DEBUG
         /// The states of a made-up scene (`-scene low`).
-        func show(_ scene: DebugScene) { tell(KeptSettings()) }
+        func show(_ scene: DebugScene) {
+            var kept = KeptSettings()
+            for text in [String(localized: .settings("night")), "mmol"] { kept.searched(text) }
+            tell(kept)
+        }
     #endif
 }
 
 /// What a person can ask of it.
 protocol SettingsAsks: AnyObject {
     func keep(_ kept: KeptSettings)
+    /// Looks at the relays again now, for your followers.
+    func reconnect()
+    func stored() async -> StoredHere
+}
+
+/// What this iPhone keeps of the glucose it shows.
+nonisolated struct StoredHere: Equatable, Sendable {
+    var readings = 0
+    /// The oldest one's day.
+    var since: Date?
 }
 
 nonisolated extension LocalizedStringResource {

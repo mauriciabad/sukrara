@@ -935,6 +935,8 @@ final class LiveLogic: Logic {
 
     var sharing: any Sharing { share ?? noSharing }
     private let noSharing = NoSharing()
+    /// The person asks for it: the relays that don't answer are tried again at once.
+    func lookAtRelays() { share?.look() }
 
     /// Read by this iPhone, of its own person. What comes from another Sukrara goes out from there.
     private static func isOwn(_ source: SourceFacts) -> Bool {

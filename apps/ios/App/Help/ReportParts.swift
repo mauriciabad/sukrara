@@ -52,11 +52,7 @@ struct ActivityPart: View {
                     if lines.isEmpty {
                         Text(.settings("Nothing noted in this time.")).foregroundStyle(.secondary)
                     } else {
-                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                            Text(verbatim: line).font(.caption.monospaced()).textSelection(.enabled)
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
-                        }
+                        ForEach(Array(lines.enumerated()), id: \.offset) { ActivityLine(text: $0.element) }
                     }
                 }
                 .environment(\.defaultMinListRowHeight, 1)
@@ -66,6 +62,17 @@ struct ActivityPart: View {
         }
         .navigationTitle(Text(.settings("Recent Activity")))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One line of the log, close to the next.
+struct ActivityLine: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text).font(.caption.monospaced()).textSelection(.enabled)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
     }
 }
 

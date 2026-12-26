@@ -5,6 +5,8 @@ import SwiftUI
 
 /// Settings, first start, help: on the screens.
 enum SettingsPlaces: Places {
+    static let finds = SettingsFinds.rows
+
     static func settings(_ model: AppModel) -> [SettingsRow] {
         let left = model.setUpFacts().open
         return
@@ -17,14 +19,21 @@ enum SettingsPlaces: Places {
                 ) { FinishSetUpView() }
             ]) + [
                 SettingsRow(
+                    "advanced", .at(.advanced), title: "Advanced", line: "Relays, recent activity, statistics",
+                    mark: .symbol("ellipsis"), colour: .tileGrey,
+                    inside: [
+                        .settings("Relays"), .settings("Reconnect Now"), .settings("Recent Activity"),
+                        .settings("Statistics"),
+                    ]
+                ) { AdvancedView() },
+                SettingsRow(
                     "help", .at(.help), title: .settings("Help and Feedback"),
                     line: .settings("Report a problem, ideas"),
                     mark: .symbol("questionmark.circle.fill"), colour: .tileBlue,
                     inside: [
-                        .settings("Report a Problem"), .settings("Suggest an Idea"), .settings("Recent Activity"),
-                        .settings("Last Crash"),
+                        .settings("Report a Problem"), .settings("Suggest an Idea"), .settings("Last Crash"),
                     ]
-                ) { HelpView() }
+                ) { HelpView() },
             ]
     }
 
@@ -57,6 +66,10 @@ enum SettingsPlaces: Places {
                 "activityPart": AnyView(ReportPartPicture(part: .activity)),
                 "cover": AnyView(ReportPartPicture(part: .cover)),
                 "finishSetUp": AnyView(NavigationStack { FinishSetUpView() }),
+                "recentActivity": AnyView(NavigationStack { RecentActivityPage() }),
+                "about": AnyView(NavigationStack { AboutView() }),
+                "search": AnyView(NavigationStack { SettingsView(search: String(localized: .settings("night"))) }),
+                "recentSearches": AnyView(NavigationStack { SettingsView(isSearching: true) }),
             ]
         }
     #endif
