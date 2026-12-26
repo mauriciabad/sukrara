@@ -8,7 +8,7 @@
  * GitHub), all in the page's language where they have one, and how to check the file is Sukrara's: the signing
  * certificate (Android) or the Developer ID and notarization (Mac), the file's SHA-256 as GitHub recorded it, GitHub's
  * own check of an immutable release, and the same file on GitHub.
- * Windows has an installer for each kind of processor and no certificate, so its checksums are open on the page: they are
+ * Windows has an installer for each kind of processor and no certificate, so each one's checksum is in that same section: it is
  * what a person has to compare. Until its first release it says that it is coming and offers nothing.
  *   <Download app="android" />
  * The Garmin face (`app="garmin"`) has no file to download: its button leads to the Garmin page's Get it, and the other
@@ -239,7 +239,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 					)
 				}
 
-				<details class="sk-verify" open={app === 'windows' && !heading}>
+				<details class="sk-verify">
 					<summary><Icon name="approve-check-circle" size="1.1rem" />{t('site.verify.title')}</summary>
 					{
 						app === 'android' ? (
