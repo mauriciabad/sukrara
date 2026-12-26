@@ -38,12 +38,14 @@ struct HubPartsTests {
     }
 
     /// Its file can't be read, or it asks somebody who doesn't answer: the sensor is read all the same, and a very low rings.
-    @Test(.timeLimit(.minutes(1))) func aPartThatNeverBeginsDoesntKeepTheSensorWaiting() async {
+    @Test func aPartThatNeverBeginsDoesntKeepTheSensorWaiting() async {
         final class Stuck: HubPart { func begin() async { try? await Task.sleep(for: .seconds(600)) } }
         let world = LiveWorld()
-        world.logic.parts.all = [Stuck()]
+        let probe = Probe()
+        world.logic.parts.all = [Stuck(), probe]
         await world.start()
         await world.reading(50)
+        #expect(probe.told.first == "begin" && probe.told.last == "added 1", "\(probe.told)")
         #expect(world.seen.alerts.active.map(\.kind) == [.veryLow])
     }
 

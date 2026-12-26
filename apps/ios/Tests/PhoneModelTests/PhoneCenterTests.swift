@@ -354,6 +354,8 @@ private final class KeptState: AlertStateStoring {
         p.ios.alarmsAllowed = true
         p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
         #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        // iOS may refuse the alarm, and Sukrara never hear of it: the notification keeps its sound
+        #expect(p.ios.delivered.values.first { $0.title == "Very low" }?.sound != nil)
         await p.wake { _ in }
         p.sleep(3)
         #expect(p.ios.sounded.last == "alarm Very low" && p.shown == ["Very low"])
@@ -363,6 +365,24 @@ private final class KeptState: AlertStateStoring {
         // over: nothing rings on
         await p.read(110)
         #expect(p.ios.ringing.isEmpty && p.ios.alarmsToCome.values.allSatisfy { $0.title != "Very low" })
+    }
+
+    /// The same, and iOS takes no alarm: it has sounded by its notification, once, and nothing is left behind.
+    @Test func anAlarmAllowedAndRefusedHasSounded() async {
+        let p = await Pocket()
+        p.ios.alarmsAllowed = false
+        p.ios.answersLater = true
+        await p.read(110)
+        p.sleep(60)
+        (p.ios.alarmsAllowed, p.ios.refusesAlarms, p.ios.sounded) = (true, true, [])
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        #expect(p.ios.sounded == ["notification Very low"])
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(p.ios.sounded == ["notification Very low"] && p.ios.alarmsToCome.isEmpty)
+        // its repeats sound by their notifications
+        #expect(
+            p.ios.toCome.values.contains { $0.request.content.title == "Very low" && $0.request.content.sound != nil })
     }
 
     /// Nobody stopped a very low's alarm, and 20 minutes later iOS rang the next one beside it: both go in the turn that says it is over.

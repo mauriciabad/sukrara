@@ -268,7 +268,7 @@ final class PhoneCenter: NotificationPosting {
             let wanted = Set(byAlarm.map(Self.alarmID))
             // a plan has dozens of rings, few of them alarms: one question tells which there are, and each end is a wait of its own
             let has = now.alarms.count > 1 ? system.alarms().map { Set($0.keys) } : nil
-            if let has { there = has }
+            if let has { there.subtract(now.alarms.filter { !has.contains($0) }) }
             for id in now.alarms where !wanted.contains(id) && has?.contains(id) != false { end(id) }
         }
         // last: one may have come in this very moment
@@ -334,6 +334,7 @@ final class PhoneCenter: NotificationPosting {
             byAlarm.remove(id)
             let rung = Task.immediate { [self] in await ring(request) }
             goes(waiting: [id], alarms: mayBeAlarm ? [Self.alarmID(id)] : [], shown: [id])
+            makeSureItRings()
             takeBack()
             return await rung.value
         }
@@ -420,7 +421,13 @@ final class PhoneCenter: NotificationPosting {
             isAllowed = true
             if let now = system.alarms() { there = Set(now.keys) }
             guard case .new(let alarm) = alarmToRing(request, in: Self.lead) else { return }
-            begin { [self] in _ = await self.ring(request, by: alarm) }
+            // the notification stays as it is, with its sound: iOS may refuse the alarm, and Sukrara get no turn to hear of it
+            begin { [self] in
+                let answer = await set(alarm, isWanted: isRinging(alarm))
+                guard answer == .refused || answer == .noAnswer, book.alarm?.id == alarm.id else { return save() }
+                book.alarm = nil
+                handOver()
+            }
         }
     }
 
@@ -447,6 +454,13 @@ final class PhoneCenter: NotificationPosting {
             return .none
         }
         guard isAllowed else {
+            // of two in one turn the worse one, as it is with alarms
+            if let (other, nil, ring) = unsure, other.identifier != place, rings[other.identifier] == ring,
+                !gone.contains(other.identifier), let worse = other.content.userInfo[Notifier.alarmKey] as? String,
+                Self.rank(worse) < Self.rank(kind)
+            {
+                return .none
+            }
             unsure = (request, nil, rings[place])
             return .none
         }
