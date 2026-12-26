@@ -17,7 +17,7 @@ enum class PebblePhoneApp(
     /** The SHA-256 of the certificate it is signed with; null = not known from a source that is sure: never trusted. */
     val cert: String?,
 ) {
-    Pebble("pebble", "coredevices.coreapp", cert = null),
+    Pebble("pebble", "coredevices.coreapp", cert = "e16246184f6fc8f7a3f27314a43c300854556d11acf5956008a4df4ffe61c39d"),
     Gravel("gravel", "com.anopticlabs.gravel", cert = "ffb5bd16b212b0223051df349b36502f481756d45922a8e0ef00cd3ce108d5d2"),
 }
 
