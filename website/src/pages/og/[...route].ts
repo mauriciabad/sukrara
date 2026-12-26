@@ -41,7 +41,7 @@ const BANNERS: Record<string, string> = { 'pebble.png': 'en', 'es/pebble.png': '
  * strap and the day around it (`watch`: where they begin) as they end.
  */
 async function banner(lang: string): Promise<Buffer> {
-	const [room, watch] = [{ top: 38, bottom: 50 }, { left: 750, width: 450 }];
+	const [room, watch] = [{ top: 41, bottom: 47 }, { left: 750, width: 450 }];
 	const wide = await sharp(join(process.cwd(), `src/assets/pebble-banners/${lang}/preview.webp`))
 		.resize({ width: 1220, height: 542 })
 		.extract({ left: 12, top: 0, width: 1200, height: 542 })
