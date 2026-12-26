@@ -17,7 +17,7 @@ struct AppleWatchView: View {
         let why = Greyed.unless(
             state?.isPaired != false, .watch("Needs an Apple Watch paired with this iPhone"))
         List {
-            EveryMinute { now in StateSection(state: state, why: why, now: now) }
+            StateSection(state: state, why: why)
             if let draft { ChoiceSection(look: Bindable(draft).look, why: why) }
         }
         .navigationTitle(Text(.watch("Apple Watch")))
@@ -35,7 +35,6 @@ struct AppleWatchView: View {
 private struct StateSection: View {
     let state: WatchState?
     let why: Greyed?
-    let now: Date
 
     var body: some View {
         Section {
@@ -47,8 +46,11 @@ private struct StateSection: View {
             .greyedWhole(why)
             LabeledContent {
                 if let got = state?.got {
-                    Text(
-                        verbatim: Freshness.timeText(got.timeIntervalSince1970, now: now.timeIntervalSince1970))
+                    // only the time: rows inside a timeline are one row to a List
+                    EveryMinute { now in
+                        Text(
+                            verbatim: Freshness.timeText(got.timeIntervalSince1970, now: now.timeIntervalSince1970))
+                    }
                 } else if state != nil {
                     Text(.watch("Nothing Yet"))
                 }
@@ -110,11 +112,15 @@ private struct ChoiceSection: View {
             }
             ExampleOrYours(nothing: nothing).frame(maxWidth: .infinity)
         } header: {
-            HStack {
+            let isLarge = typeSize.isAccessibilitySize
+            let layout =
+                isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
+            layout {
                 Text(.watch("Opens On"))
-                Spacer()
+                if !isLarge { Spacer() }
                 if !isYours {
                     Text(.watch("Example data")).font(.caption.weight(.semibold)).foregroundStyle(.black)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 8).padding(.vertical, 2).background(.yellow, in: .capsule)
                 }
             }
