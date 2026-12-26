@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.service
 
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.core.model.AlertNoteType
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
@@ -178,6 +179,9 @@ class NoDataAfterChangeTest {
                 rig.presenter.posts
                     .filter { it.kind == AlertKind.NO_DATA && !it.silent }
                     .map { Instant.ofEpochSecond(it.now) }
+
+        /** What the alerts' recent history says, newest first. */
+        val lately: List<AlertNoteType> get() = rig.published.lately.map { it.type }
 
         /** `AppGraph.resetMonitoring`. */
         suspend fun reset(fence: Boolean = false) {
@@ -471,16 +475,21 @@ class NoDataAfterChangeTest {
     @Test
     fun `scanned with another source in use, or after it was forgotten, the rhythm of before is over too`() =
         runTest {
-            val online = reading(yours(SourceKind.LibreLinkUp))
-            online.minutes(30)
-            assertEquals(1, online.rang.size)
-            online.quietly("the scan") {
-                scans()
-                spec.value = yours(SourceKind.Sensor) // SensorUiModule.onPaired
-                runCurrent()
-                start()
+            // from another Sukrara the rules begin anew with the sensor: they look at the old reading before they hear of the scan
+            for (kind in listOf(SourceKind.LibreLinkUp, SourceKind.Sukrara)) {
+                val other = reading(yours(kind))
+                other.minutes(30)
+                assertEquals("$kind", 1, other.rang.size)
+                other.quietly("the scan after $kind") {
+                    scans()
+                    spec.value = yours(SourceKind.Sensor) // SensorUiModule.onPaired
+                    runCurrent()
+                    start()
+                }
+                // Settings › Alerts › Lately, newest first: it goes, and no other one came
+                assertEquals("$kind", listOf(AlertNoteType.Cleared, AlertNoteType.Fired), other.lately)
+                other.ringsFromNow("the sensor in the place of $kind")
             }
-            online.ringsFromNow("the sensor in its place")
 
             val phone = reading(yours(SourceKind.Sensor))
             phone.minutes(30)

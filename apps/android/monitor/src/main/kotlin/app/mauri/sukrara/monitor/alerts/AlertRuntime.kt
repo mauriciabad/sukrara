@@ -1195,7 +1195,19 @@ class AlertRuntime(
         // a machine that starts without a saved state of its role (a new role) learns when monitoring started
         val fresh = saved?.role != alertRole && sourceStart.startedAt != null
         val source = if (fresh) m.handle(sourceStart, now, elapsed()) else emptyList()
-        return applyAndSave(m, effects + reading + source, now)
+        val did = effects + reading + source
+        return applyAndSave(m, if (fresh && sourceStart.anew) did.withoutTakenBack() else did, now)
+    }
+
+    /**
+     * New rules look at the old reading before they hear that the sensor was scanned: the *No data* that rang for it and that the scan
+     * ends in the same breath is neither rung nor noted (SPEC §1 "The same source started anew by hand"). Only of a scan: without one
+     * the rules count that ring, and the next would come an hour later.
+     */
+    private fun List<AlertEffect>.withoutTakenBack(): List<AlertEffect> {
+        val ended = filterIsInstance<AlertEffect.Clear>().map { it.id }.toSet()
+        val both = filterIsInstance<AlertEffect.Fire>().map { it.firing.id }.filter { it in ended }.toSet()
+        return filterNot { (it is AlertEffect.Fire && it.firing.id in both) || (it is AlertEffect.Clear && it.id in both) }
     }
 
     /**
