@@ -340,6 +340,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       over a bright and a dark wallpaper, *Show menu bar background*, Increase Contrast, Reduce Transparency, a second
       display; VoiceOver reads the same sentence in every style. Synthetic: `sukrara-snap shell <dir>` →
       `menubar-style-*.png`.
+- [ ] Assistants (docs/69), on an installed build: Settings › Assistants names whose glucose it is; off, *Connect…* is greyed and says why. On:
+      Claude › *Connect…* → *Install* in Claude → "how is my glucose?" gives the menu bar's value, its age and whose it is; ChatGPT › *Connect…* → *Allow* → quit and open
+      it → the same in a Work or Codex task on this Mac (note whether a plain chat has it too), and "how was my night?" matches the Glucose Report's kind of numbers. The row says *Last asked*. *Disconnect* → the next question fails, without a glucose. Quit Sukrara and ask: it
+      says Sukrara isn't open. ⌘ Space, "Glucose now", also in Spanish ("Glucosa ahora"); the Shortcuts app lists the three. The App Store version the same (TestFlight).
 - [ ] Read Glucose Aloud (#159): ⌃⇧⌘G in another app says the menu bar value's sentence in the Mac's language (also
       in Spanish); again while it speaks stops it; with VoiceOver on, VoiceOver says it in its own voice; the status
       item's right-click menu has *Read Glucose Aloud ⌃⇧⌘G* first; VoiceOver on the value → VO-Command-Space → *Read
@@ -2634,8 +2638,10 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] A low with the iPhone locked: touch and hold it, *Log Carbs*, 15, *Save Carbs*, without unlocking: *Saved: 15g carbs*, the low goes, and
       *Undo* there brings it back. At a high *Log Rapid Insulin*, 4: *Save 4u rapid insulin?* first; swiped away, nothing is in the log. The same
       with Sukrara ended by iOS, and from an Apple Watch that shows the iPhone's notification.
-- [ ] *"Log in Sukrara"*, *"Apunta en Sukrara"*, locked and not: Siri asks what, says it back, and saves only after *Yes*. *18 de lenta y 4 de rápida* in one
-      breath. *No*, silence and *"100 g de pasta"* save nothing. *"Undo in Sukrara"* says what it took back.
+- [ ] *"Log carbs in Sukrara"*, *"Apunta hidratos en Sukrara"*, locked and not: Siri asks how many grams, says kind and amount back, and saves only after
+      *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* says what it took back.
+- [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
+      Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
 - [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
       Sukrara ended by iOS: it speaks, with the age; a second press stops it. *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap

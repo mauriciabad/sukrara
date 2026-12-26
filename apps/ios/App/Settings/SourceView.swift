@@ -68,8 +68,12 @@ struct SourceView: View {
                 NavigationLink(value: SourcePage.following) { Text("Following") }
             }
             if let account {
-                LabeledContent(kind == .nightscout ? "Address" : "Account") {
-                    Text(verbatim: account.login).textSelection(.enabled)
+                if kind == .lanJuggluco {
+                    JugglucoRows(account: account)
+                } else {
+                    LabeledContent(kind == .nightscout ? "Address" : "Account") {
+                        Text(verbatim: account.login).textSelection(.enabled)
+                    }
                 }
                 if account.careLink?.isCarePartner == true {
                     LabeledContent {
@@ -112,8 +116,8 @@ struct SourceView: View {
         case .terms, .notShared:
             Button("Try Again") { again(kind) }
         case .silent, .unreachable, .stopped, .locked, .clockBehind: Button("Try Again") { model.retry(kind) }
-        // asking sooner only makes it longer
-        case .busy: EmptyView()
+        // asking sooner only makes it longer; Juggluco's rows have their own
+        case .busy, .juggluco: EmptyView()
         }
     }
 
@@ -217,13 +221,14 @@ struct SourceView: View {
         switch kind {
         // *Stop Following* is on its page; a sensor is let go of on its own
         case .sukrara, .sensor: EmptyView()
-        case .libreLinkUp, .dexcomShare, .careLink, .nightscout:
+        case .libreLinkUp, .dexcomShare, .careLink, .nightscout, .lanJuggluco:
+            let isSite = kind == .nightscout || kind == .lanJuggluco
             Section {
-                Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) { isStopping = true }
+                Button(isSite ? "Disconnect" : "Sign Out", role: .destructive) { isStopping = true }
                     .confirmationDialog(
                         "Stop reading \(Words.name(kind))?", isPresented: $isStopping, titleVisibility: .visible
                     ) {
-                        Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) {
+                        Button(isSite ? "Disconnect" : "Sign Out", role: .destructive) {
                             Task { problem = await model.signOut(kind) }
                         }
                         Button("Cancel", role: .cancel) {}
@@ -265,6 +270,7 @@ struct SourceView: View {
 
     @ViewBuilder private func destination(_ page: SourcePage) -> some View {
         switch page {
+        case .account(.lanJuggluco, _): JugglucoAgainPage()
         case .account(let kind, let login): SignInAgainPage(kind: kind, login: login)
         case .whose(let kind): WhosePeopleView(kind: kind)
         case .following: FollowingView()

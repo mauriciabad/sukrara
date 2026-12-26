@@ -16,5 +16,44 @@ final class HistoryPart: HubPart, HistoryAsks {
     init(_ hub: LiveLogic, _ door: HistoryDoor) {
         (self.hub, self.door) = (hub, door)
         door.hub = self
+        door.pastAlerts = PastAlerts(hub.files.pastAlerts, clock: hub.clock, hold: hub.hold)
+        door.sensorCalendar = SensorCalendar(
+            hub.files.sensorCalendar, calendar: Self.calendar(hub.isMadeUp), clock: hub.clock)
     }
+
+    /// Made-up sensors never come into a person's calendar, nor does anything of a test on a Mac.
+    private static func calendar(_ isMadeUp: Bool) -> any CalendarAdding {
+        #if os(iOS)
+            if !isMadeUp { return PhoneCalendar() }
+        #endif
+        return NoCalendar()
+    }
+
+    func begin() async { hub.alerts.onNote = { [weak self] in self?.note($0) } }
+
+    /// A line of the last day's alerts, about whoever's glucose is open.
+    func note(_ line: AlertNote) {
+        door.pastAlerts?.isAbout(hub.history?.id)
+        door.pastAlerts?.add(line)
+    }
+
+    private var whose = Whose.yours
+
+    func heard(_ fact: Fact) {
+        switch fact {
+        case .glucose(let now):
+            whose = now.whose
+            door.pastAlerts?.isAbout(now.history)
+            if whose == .theirs { door.sensorCalendar?.sensor(nil) }
+        // only a sensor of one's own
+        case .sensor(let now): door.sensorCalendar?.sensor(whose == .yours ? now : nil)
+        default: break
+        }
+    }
+
+    func cameToFront() { door.sensorCalendar?.look() }
+
+    // iOS may stop Sukrara right after
+    func woken() async { await door.pastAlerts?.settled() }
+    func wentAway() async { await door.pastAlerts?.settled() }
 }

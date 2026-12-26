@@ -27,6 +27,7 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | Cross-surface card tests | `tools/check/run.sh --layout` |
 | Settings code after a schema change | `python3 tools/settings/gen.py` (commit both SettingsSpec files) |
 | Sensor and infusion set drawings and their lists | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json` or `contracts/pump/sets.json`; `gen.py draw` after one in `tools/looks/sensor.py` or `set.py` |
+| The rules that read a spoken sentence | `python3 tools/assistants/gen.py` after a change in `contracts/assistants/sentences/*.json` (the cases need none) |
 | Play Store icon + apple-touch-icon | `python3 -I tools/brand/store_icons.py` (from the frozen `poc/spikes/brand/brand.py` shapes) |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
 | iPhone: tests, no simulator | `cd apps/ios && swift test` (`TIMELINE=<words>` plays only those timelines): [iPhone](#iphone) |
@@ -514,7 +515,7 @@ Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8
 `tools/dexcom-share-fake/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
 loopback (`tools/nightscout-fake/fake.py`: glucose, log and a pump); such a run keeps its accounts in memory, never the login Keychain.
-An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, a relay 7447 with
+An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, Juggluco 8780 (`fake.py --port 8780`) as 192.168.1.23, a relay 7447 with
 `tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`): files and secrets of
 its own, *Example data* over every page, and no alert, widget or Live Activity.
 

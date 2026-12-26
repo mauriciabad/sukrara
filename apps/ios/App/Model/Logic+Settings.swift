@@ -30,6 +30,18 @@ final class SettingsDoor {
         return crash
     }
 
+    /// What is known of a sensor whose source doesn't say all of it.
+    fileprivate(set) var sensor = SensorChoices()
+
+    func tell(_ sensor: SensorChoices) { self.sensor = sensor }
+
+    /// Of a made-up scene it only shows.
+    func set(sensor change: (inout SensorChoices) -> Void) async -> Answer {
+        if let hub { return await hub.set(sensor: change) }
+        change(&sensor)
+        return .success(())
+    }
+
     func tell(_ kept: KeptSettings) {
         self.kept = kept
         isKnown = true
@@ -68,6 +80,8 @@ protocol SettingsAsks: AnyObject {
     func keep(_ kept: KeptSettings)
     /// Looks at the relays again now, for your followers.
     func reconnect()
+    /// How long the sensor lasts, or when it started: kept first, then everything goes by it.
+    func set(sensor change: (inout SensorChoices) -> Void) async -> Answer
     func stored() async -> StoredHere
 }
 

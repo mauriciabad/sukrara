@@ -243,6 +243,7 @@ final class LiveLogic: Logic {
             readingsToCome -= 1
             await add(new)
             planNow()
+        case .olderStored: return tell(.olderReadings)
         case .stored(let done):
             if history != nil, !isBehind { done() }
             return
@@ -267,13 +268,10 @@ final class LiveLogic: Logic {
             share?.why(why)
             tell(.why(why))
             if alertWhy != said { alerts.whyChanged() }
-        case .sensor(let now):
-            sensor = now
-            share?.sensor(now)
-            keepLogAfterwards { $0.sensor = now }
-            tell(.sensor(sensor))
-            sensorAfterwards()
-            if now != nil { alerts.sourceAnswered() }
+        case .sensor(let said):
+            parts.settings.heard(sensor: said)
+            applySensorChoices()
+            if said != nil { alerts.sourceAnswered() }
         case .name(let now):
             keepLogAfterwards { $0.name = now }
             tellGlucose()
@@ -603,6 +601,16 @@ final class LiveLogic: Logic {
         state.source.kind == .sensor ? .holds : .asked(answered)
     }
 
+    /// The sensor by what its source said and what the person says of it (`SensorChoices`): either has changed.
+    func applySensorChoices() {
+        let now = parts.settings.sensor.sensor(state.source, at: clock.now)
+        sensor = now
+        share?.sensor(now)
+        keepLogAfterwards { $0.sensor = now }
+        tell(.sensor(now))
+        sensorAfterwards()
+    }
+
     /// The rules look at everything due whenever they hear something. So the reading that came with this word of the sensor is
     /// heard first: a repeat due in the same second must not ring for a low that this reading ends.
     private func sensorAfterwards() {
@@ -868,6 +876,9 @@ final class LiveLogic: Logic {
             of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts, clock: clock,
             wake: makesWake(), zone: zone
         ) { [weak share] in share?.alert($0) }
+        theirs.onNote = { [weak self] in
+            if self?.share?.facts.followers.isEmpty == false { self?.parts.history.note($0) }
+        }
         followersAlerts = theirs
         isAnswered = false
     }
@@ -1173,10 +1184,17 @@ final class LiveLogic: Logic {
         return await files.open(id, clock)
     }
 
+    /// What is kept of `id`, with the years its source keeps beside.
+    private func store(_ id: String, _ files: OpenHistory<KeptLog>) async -> any ReadingsStoring {
+        guard let older = await desk.stored(of: id) else { return files.readings }
+        return WithOlder(own: files.readings, older: older)
+    }
+
     func readings(of id: String, from: Date, to: Date) async -> [GraphReading] {
         guard let files = await files(of: id) else { return [] }
         // a trend is worked out from the readings before it
-        let stored = (try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
+        let stored =
+            (try? await store(id, files).load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
         let own = await Readings.worked(stored, from: from, files.log.earlier, look.config.usedTrend)
         guard isOwn else { return own }
         let imported = await shelf.readings(from: from.addingTimeInterval(-Readings.context), to: to)
@@ -1186,7 +1204,7 @@ final class LiveLogic: Logic {
 
     func oldestReading(of id: String) async -> Date? {
         guard let files = await files(of: id) else { return nil }
-        return [try? await files.readings.oldest(), isOwn ? await shelf.oldest() : nil].compactMap { $0 }.min()
+        return [try? await store(id, files).oldest(), isOwn ? await shelf.oldest() : nil].compactMap { $0 }.min()
     }
 
     // MARK: files
@@ -1201,7 +1219,7 @@ final class LiveLogic: Logic {
         await importsShown()
         guard let shown, let files = await files(of: shown) else { return nil }
         return OwnHistory(
-            readings: files.readings, log: shownLog, sensor: files.log.sensor, earlier: files.log.earlier,
+            readings: await store(shown, files), log: shownLog, sensor: files.log.sensor, earlier: files.log.earlier,
             isWhole: isOwn)
     }
 
@@ -1390,6 +1408,7 @@ extension SourceKind {
             case .dexcomShare: .dexcomShare
             case .careLink: .miniMed
             case .nightscout: .nightscout
+            case .lanJuggluco: .lanJuggluco
             case .sukrara: .sukrara
             }
         return TimeInterval(theirs?.delaySeconds ?? 60)

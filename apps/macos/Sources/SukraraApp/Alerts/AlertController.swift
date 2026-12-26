@@ -59,6 +59,21 @@ final class AlertController {
         /// Another source or person: nothing said before is about them.
         case reset
     }
+    /// The lines of the alerts' recent history (`AlertNotes`), each once what it is about was shown: an iPhone lists them. Nothing here
+    /// asks the listener or its lines anything, so with or without one every alert is the same (`AlertNotesTests`). Those from before
+    /// this was set come at once.
+    @ObservationIgnored var onNote: ((AlertNote) -> Void)? {
+        didSet {
+            guard let onNote else { return }
+            let waited = unheardNotes
+            unheardNotes = []
+            waited.forEach(onNote)
+        }
+    }
+    /// A Mac lists none: the newest few are all that wait.
+    @ObservationIgnored private var unheardNotes: [AlertNote] = []
+    private static let mostUnheard = 50
+    @ObservationIgnored private var lines = AlertNotes()
     /// Whether this Mac can add treatments now (following with *Can add treatments*): the notifications then offer *Treatment*
     /// (elsewhere Add Treatment couldn't open; the click already opens the panel).
     @ObservationIgnored var canLog: () -> Bool = { false }
@@ -217,6 +232,8 @@ final class AlertController {
         for g in Self.onScreen(left, now: clock.now) where self.engine.showing(g) == nil && !effects.clears(g) {
             remove(g)
         }
+        if let left { noteDown(Self.notedMeanwhile(left, now: clock.now, &lines)) }
+        noteDown(lines.of(effects, at: clock.now))
         resumeMirrored()
         engineWake = [engineWake, self.engine.nextCheck(after: clock.now)].compactMap { $0 }.min()
         scheduleWake()
@@ -311,6 +328,7 @@ final class AlertController {
         guard mirroring else { return }
         for side in mirror.reading(r, settings, at: clock.now) {
             notifier.log(AlertLog.back(side))
+            noteDown([AlertNote(.back, side.mainKind, at: clock.now)])
             takeNote(side)
         }
     }
@@ -600,15 +618,18 @@ final class AlertController {
                 present(
                     firing, sound: true, category: category(kind),
                     escalated: escalated || mirror.isEscalated(kind.group))
+                noteDown([lines.fired(firing, at: now, isTheirs: true, escalated: escalated)])
             }
         } else if p.answered {
             // answered on the wearer's phone: shown again plain, without sound
             if let id = mirror.answered(kind), let f = mirrored[kind.group], f.id == id {
                 notifier.log(AlertLog.answered(kind))
                 present(f, sound: false, category: category(kind))
+                noteDown([AlertNote(.answered, kind, at: now, isTheirs: true)])
             }
         } else if mirror.clear(kind, id: p.id) {
             remove(kind.group)
+            noteDown([lines.theirsEnded(kind, at: now)])
         }
         // it turns late and old by itself (`AlertLiveValue`)
         scheduleWake()
@@ -635,6 +656,7 @@ final class AlertController {
         let now = clock.now
         noteClock()
         if let line = Self.logLine(action, settings: settings, now: now) { notifier.log(line) }
+        noteDown([Self.line(action, now: now)])
         switch action {
         case .mute(let side, let minutes):
             let until = now.addingTimeInterval(TimeInterval(minutes * 60))
@@ -709,6 +731,54 @@ final class AlertController {
         case .unmuteAll: AlertLog.allUnmuted
         case .reshow, .treatment: nil
         }
+    }
+
+    /// The same for the recent history.
+    private static func line(_ action: AlertAction, now: Date) -> AlertNote? {
+        switch action {
+        case .mute(let side, let minutes): AlertNote(.muted, side.mainKind, at: now, minutes: minutes)
+        case .unmute(let side): AlertNote(.unmuted, side.mainKind, at: now)
+        case .remindLess(let side): AlertNote(.remindLess, side.mainKind, at: now)
+        case .remindAsUsual(let side): AlertNote(.remindAsUsual, side.mainKind, at: now)
+        case .muteAll(let until):
+            AlertNote(
+                .allMuted, at: now,
+                minutes: until >= muteAllForever ? nil : Int((until.timeIntervalSince(now) / 60).rounded(.up)))
+        case .unmuteAll: AlertNote(.allUnmuted, at: now)
+        case .reshow, .treatment: nil
+        }
+    }
+
+    /// For the recent history, after what it is about was shown: no alert waits for a list.
+    private func noteDown(_ new: [AlertNote?]) {
+        let new = new.compactMap(\.self)
+        if let onNote {
+            new.forEach(onNote)
+        } else {
+            unheardNotes = (unheardNotes + new).suffix(Self.mostUnheard)
+        }
+    }
+
+    /// What iOS rang by its plan while Sukrara was closed (`rungMeanwhile`), each at its own time. Of the steps only the rules'
+    /// state is kept: a firing that wasn't up before rang then.
+    private static func notedMeanwhile(_ left: AlertState, now: Date, _ lines: inout AlertNotes) -> [AlertNote] {
+        func up(_ engine: AlertEngine.Snapshot) -> [AlertFiring] { engine.episodes.compactMap(\.shown) }
+        var known = Set(up(left.engine).map(\.id))
+        for f in up(left.engine) { lines.isUp(f.kind) }
+        for f in left.mirrored.values where left.mirror.isShowing(f.kind.group) { lines.isUp(f.kind) }
+        var notes: [AlertNote] = []
+        // told once: the state is kept with the end still in it
+        if let end = left.engine.muteAllUntil, end < muteAllForever, end <= now,
+            end > left.engine.lastNow ?? .distantPast
+        {
+            notes.append(AlertNote(.allBack, at: end))
+        }
+        for step in left.ahead ?? [] where step.at <= now {
+            for f in up(step.engine) where known.insert(f.id).inserted {
+                if let note = lines.fired(f, at: step.at) { notes.append(note) }
+            }
+        }
+        return notes
     }
 
     /// Shows `side`'s notification again without sound, as it is now (SPEC §2: macOS removes a notification once one
@@ -826,6 +896,7 @@ final class AlertController {
         mirror = AlertMirror()
         mirrored = [:]
         muteAllSeen = nil
+        lines = AlertNotes()
         // what is still on its way from the old source can't arm no data again (#128); the next source's start clears it
         fence = clock.now
         run(effects)
@@ -857,6 +928,7 @@ final class AlertController {
         let effects = engine.handle(input, at: clock.now, monotonic: clock.monotonic)
         if case .reading(let r) = input { highCheck.reading(r) }
         run(effects)
+        noteDown(lines.of(effects, byPerson: input.isPersons, at: clock.now))
         lookAtMirror()
         evaluateHigh()
         evaluateSensorEnded()
@@ -933,6 +1005,7 @@ final class AlertController {
                 return !effects[(i + 1)...].contains { $0.group == g }
             }.map(\.element))
         presentSensorEnded(due.last { $0.endedEffect != nil }?.endedEffect)
+        for step in due { noteDown(lines.of(step.effects, at: step.at)) }
     }
 
     /// The same after a relaunch: what is kept with the state of the rules at each planned ring.
@@ -1006,6 +1079,9 @@ final class AlertController {
         let did = mirror.look(latest, rulesNow, doses: engine.doses, at: clock.now)
         for g in did.gone { remove(g) }
         for ring in did.rings { ringAgain(ring) }
+        noteDown(did.gone.map { g in mirrored[g].map { lines.theirsEnded($0.kind, at: clock.now) } })
+        noteDown(
+            did.rings.map { r in mirrored[r.kind.group].flatMap { lines.fired($0, at: clock.now, isTheirs: true) } })
         // what a start took away is confirmed: there again without sound
         for g in did.shows {
             guard let f = mirrored[g] else { continue }
@@ -1020,7 +1096,8 @@ final class AlertController {
     private func run(_ effects: [AlertEffect]) {
         // a timed Mute all that ran out by itself, logged before what it lets ring (Unmute all ends it early: no line)
         let allEnd = engine.muteAllEnd(at: clock.now)
-        if let seen = muteAllSeen, seen <= clock.now, allEnd == nil { notifier.log(AlertLog.allBack) }
+        let ended = muteAllSeen.flatMap { $0 <= clock.now && allEnd == nil ? $0 : nil }
+        if ended != nil { notifier.log(AlertLog.allBack) }
         muteAllSeen = allEnd
         for effect in effects {
             switch effect {
@@ -1040,6 +1117,7 @@ final class AlertController {
         refreshNotes()
         refreshUI()
         save()
+        if let ended { noteDown([AlertNote(.allBack, at: ended)]) }
     }
 
     /// Wakes at the engine's next check, or earlier at a shown value's next freshness step (its time, then the ring).
@@ -1235,6 +1313,16 @@ extension AlertController {
             var engine = step.engine.snapshot
             engine.doses = nil
             return AlertState.Ahead(at: step.at, engine: engine, sensorEnded: step.ended.state)
+        }
+    }
+}
+
+extension AlertInput {
+    /// The person's own answer to an alert.
+    fileprivate var isPersons: Bool {
+        switch self {
+        case .mute, .remindLess, .unmute, .remindAsUsual, .muteAll, .unmuteAll: true
+        default: false
         }
     }
 }

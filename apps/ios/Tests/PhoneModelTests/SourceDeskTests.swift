@@ -480,6 +480,11 @@ import Testing
         // it has 14 days
         #expect(await told.until { _ in reaches(13) })
         #expect(told.histories.compactMap(\.self).count == 1)
+        // and once all of them are there, home may look at what the site keeps itself
+        #expect(await told.until { $0.olderStored > 0 })
+        let kept = await desk.stored(of: try #require(told.history))
+        #expect(try await kept?.oldest().map { Date.now.timeIntervalSince($0) > 13 * 86_400 } == true)
+        #expect(await desk.stored(of: "somebody") == nil)
         let newest = told.newest
         await desk.end()
 

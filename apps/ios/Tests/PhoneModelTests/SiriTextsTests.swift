@@ -95,9 +95,13 @@ import Testing
         let source = try String(
             contentsOf: Self.root.appending(path: "apps/ios/App/Siri/SiriPhrases.swift"), encoding: .utf8)
         let said = Set(
-            source.matches(of: #/"([^"]*)\\\(\.applicationName\)"/#).map { String($0.1) + "${applicationName}" })
+            source.matches(of: #/"([^"]*)\\\(\.applicationName\)"/#).map {
+                String($0.1.replacing(#/\\\(\\\.\$(\w+)\)/#) { "${\($0.1)}" }) + "${applicationName}"
+            })
         #expect(!said.isEmpty)
         #expect(said.subtracting(english).isEmpty)
+        // a sentence with amounts in it isn't offered (`QuickLog.readsSentences`)
+        #expect(!said.contains { $0.contains(where: \.isNumber) })
     }
 
     // MARK: read aloud
@@ -136,11 +140,11 @@ import Testing
     @Test func aVoiceSaysTheUnitsInWords() {
         let doses = [Dose(kind: .long, amount: 18, at: 1000), Dose(kind: .rapid, amount: 1, at: 1000)]
         #expect(
-            QuickWords.askAloud(doses, now: 1000)
+            QuickWords.askAloud(doses, whose: nil, now: 1000)
                 == "Save 18 units of long-acting insulin and 1 unit of rapid insulin?")
         // when it wasn't now it is said, and what is odd comes before the question
         let far = Dose(kind: .carbs, amount: 200, at: 1000, odd: OddAmount.far.rawValue)
-        let said = QuickWords.askAloud([far], now: 1000 + 1200)
+        let said = QuickWords.askAloud([far], whose: nil, now: 1000 + 1200)
         #expect(said.hasPrefix("Not your usual amount. Save 200 grams of carbs at "))
         #expect(said.hasSuffix("?"))
     }

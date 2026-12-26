@@ -40,10 +40,10 @@ struct SettingsSchemaTests {
         // iOS keeps a widget's own choices with it (`WidgetChoices`)
         #expect(
             stores.isSuperset(of: [
-                "alerts", "look", "activity", "sensorEnd", "settings", "source", "pump", "pumpCare", "keychain",
-                "health", "pens",
-                "sending", "sharing",
-                "sendingNightscout", "sendingTidepool", "widget",
+                "alerts", "look", "activity", "sensorEnd", "sensorCalendar", "settings", "source", "running", "pump",
+                "pumpCare",
+                "keychain", "sharing",
+                "health", "pens", "sending", "sendingNightscout", "sendingTidepool", "widget",
             ]))
     }
 
@@ -142,6 +142,19 @@ struct SettingsSchemaTests {
         for row in try places("settings") { #expect(stored[row.key] != nil, "\(row.id)") }
     }
 
+    @Test func sensorCalendar() throws {
+        let stored = try object(try JSONEncoder().encode(SensorCalendar.Kept()))
+        for row in try places("sensorCalendar") { #expect(stored[row.key] as? Bool == false, "\(row.id)") }
+    }
+
+    @Test func running() throws {
+        let stored = try object(try JSONEncoder().encode(RunningSettings()))
+        let rows = try places("running")
+        #expect(Set(rows.map(\.key)) == Set(stored.keys))
+        for row in rows { #expect(stored[row.key] as? String == row.preset as? String, "\(row.id)") }
+        #expect(SayUnlooked.allCases.map(\.rawValue) == ["off", "h1", "h2", "h4", "h8"])
+    }
+
     @Test func sharing() throws {
         let kept = KeptSharing(isOn: true, every: 5, nearby: true)
         let stored = try object(try JSONEncoder().encode(kept))
@@ -155,6 +168,7 @@ struct SettingsSchemaTests {
         choice.current = .init(person: .yours, kind: .nightscout)
         choice.site = "https://example.com"
         choice.careLinkCountry = "ES"
+        choice.jugglucoAddress = ""
         choice.picks = [
             PhoneModel.SourceKind.libreLinkUp.rawValue: "a", PhoneModel.SourceKind.dexcomShare.rawValue: "b",
         ]
@@ -182,7 +196,7 @@ struct SettingsSchemaTests {
             names == [
                 MacSettings.nightscoutSecretAccount, MacSettings.libreLinkUpSecretAccount,
                 MacSettings.dexcomShareSecretAccount, MacSettings.careLinkSecretAccount,
-                MacSettings.easyViewSecretAccount,
+                MacSettings.easyViewSecretAccount, MacSettings.jugglucoSecretAccount,
             ])
     }
 }

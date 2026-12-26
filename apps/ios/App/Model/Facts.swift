@@ -243,7 +243,7 @@ nonisolated enum InviteQuestion: Equatable, Sendable {
 
 /// Where the glucose can come from (`contracts/sources`): the choices of the first start.
 nonisolated enum SourceKind: String, Codable, Hashable, CaseIterable, Sendable {
-    case sensor, libreLinkUp, dexcomShare, careLink, nightscout, sukrara
+    case sensor, libreLinkUp, dexcomShare, careLink, nightscout, lanJuggluco, sukrara
 }
 
 /// `sources`: what was chosen; nil = not answered.

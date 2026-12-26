@@ -457,6 +457,7 @@
             }
             out += pumpPaneScenes()
             out += sourceScenes(follow: following)
+            out += assistantScenes(follow: following)
             // following nobody: Follow… and Scan QR Code…
             let nobody = SettingsModel(store: scratch(), follow: follow(.notFollowing), version: "0.12.0")
             nobody.pane = .source

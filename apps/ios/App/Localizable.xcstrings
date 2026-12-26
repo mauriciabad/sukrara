@@ -1374,6 +1374,16 @@
         }
       }
     },
+    "Connect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "es" : {

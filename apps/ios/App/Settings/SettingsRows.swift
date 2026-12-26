@@ -257,6 +257,7 @@ struct SettingsFacts: Equatable {
         case .dexcomShare: "Dexcom Share"
         case .careLink: "MiniMed CareLink"
         case .nightscout: "Nightscout"
+        case .lanJuggluco: "Juggluco"
         case .sukrara: source.person == .yours ? "Your other phone" : "Another Sukrara"
         case nil: "Not chosen yet"
         }

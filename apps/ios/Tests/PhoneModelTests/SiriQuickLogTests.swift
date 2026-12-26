@@ -70,6 +70,7 @@ import Testing
         await quick.take(answer)
     }
 
+    func take(_ answer: QuickLog.Answer) async { await quick.take(answer) }
     func save(_ dose: Dose...) async -> Result<LogChange, Problem.Error> { await quick.save(dose) }
     func dose(_ kind: Treatment.Kind, _ amount: Double) -> Dose {
         Dose(kind: kind, amount: amount, at: Int64(world.clock.now.timeIntervalSince1970))
@@ -110,7 +111,7 @@ import Testing
         #expect(w.note?.title == "Saved: 4.5u rapid insulin")
     }
 
-    @Test func aSentenceIsAskedForAlsoAtALow() async {
+    @Test(.enabled(if: QuickLog.readsSentences)) func aSentenceIsAskedForAlsoAtALow() async {
         let w = QuickWorld()
         await w.start()
         await w.type("20 carbs and 3 rapid", at: .low)
@@ -121,7 +122,7 @@ import Testing
         #expect(Set(w.log) == ["20g carbs", "3u rapid insulin"])
     }
 
-    @Test func inThePersonsOtherLanguage() async {
+    @Test(.enabled(if: QuickLog.readsSentences)) func inThePersonsOtherLanguage() async {
         let w = QuickWorld(["en", "es"])
         await w.start()
         await w.type("18 de lenta y 4 de rápida", at: .high)
@@ -130,12 +131,19 @@ import Testing
         #expect(Set(w.log) == ["18u long-acting insulin", "4u rapid insulin"])
     }
 
+    /// The review of the rules that read sentences found wrong ones called clear: no build reads words before new rules were reviewed.
+    @Test func wordsAreNotReadInAnyBuild() {
+        #expect(!QuickLog.readsSentences)
+    }
+
     @Test(arguments: [
-        "", "0", "-4", "600", "1e2", "maybe", "should I take 4 units of rapid?", "I didn't take 4 rapid",
-        "100 g of pasta",
-        "no, it was 9",
+        "", " ", "0", "0,0", ",", "4.5.6", "-4", "600", "100000", "1e2", "0x10", "٤", "½", "15-20", "15 or 20", "4u",
+        "15g",
+        "maybe", "should I take 4 units of rapid?", "I didn't take 4 rapid", "100 g of pasta", "no, it was 9",
+        "4 rapid", "15 grams of carbs", "18 long-acting and 4 rapid", "no, eran 20 unidades", "4 de rápida",
+        "20 carbs and 3 rapid",
     ])
-    func whatIsntCertainIsNeverSaved(_ text: String) async {
+    func onlyANumberIsEverTaken(_ text: String) async {
         let w = QuickWorld()
         await w.start()
         for side in [AlertSide.low, .high] {
@@ -143,6 +151,7 @@ import Testing
             #expect(w.log.isEmpty)
             #expect(w.note?.title == "Not Saved")
             #expect(w.note?.body.isEmpty == false)
+            #expect(w.note?.categoryIdentifier.contains(".asks") == false)
         }
         // typed again there, a number means the same as before
         await w.answer(QuickLog.typedAction, "4")
@@ -181,6 +190,90 @@ import Testing
         await w.answer(UNNotificationDefaultActionIdentifier)
         #expect(w.model.answersAlert == .rapidInsulin)
         #expect(w.log.isEmpty)
+    }
+
+    /// Every answer that iOS can bring, to every kind of question: only *Save* under a question and a number at *Log Carbs* write
+    /// anything.
+    @Test func nothingIsSavedWithoutAYes() async throws {
+        let w = QuickWorld()
+        await w.start()
+        await w.world.reading(62)
+        let doses = [w.dose(.rapid, 4), w.dose(.carbs, 30)]
+        let notes: [QuickLog.Note?] = [
+            nil, .asks(doses, of: "me"), .asks([], of: "me"), .again(.carbs), .again(.rapidInsulin), .saved([]),
+            .saved(["x"]), .said,
+        ]
+        let actions = [
+            QuickLog.typedAction, QuickLog.saveAction, QuickLog.undoAction, QuickLog.id + ".no",
+            UNNotificationDefaultActionIdentifier, UNNotificationDismissActionIdentifier,
+            AlertNotificationIDs.treatmentAction, AlertNotificationIDs.muteAction, "",
+        ]
+        let sides: [AlertSide?] = [nil] + AlertSide.allCases
+        for note in notes {
+            for action in actions {
+                for side in sides {
+                    for typed in [nil, "15", "yes", "4 rapid"] {
+                        let answer = QuickLog.Answer(action: action, typed: typed, side: side, note: note)
+                        let isYes =
+                            if case .asks(doses, _)? = note { action == QuickLog.saveAction } else { false }
+                        let isCarbs =
+                            action == QuickLog.typedAction && answer.kind == .carbs && typed == "15"
+                        let before = w.log.count
+                        await w.take(answer)
+                        let said = "\(action) \(String(describing: note)) \(String(describing: side)) \(typed ?? "-")"
+                        #expect(w.log.count - before == (isYes ? 2 : isCarbs ? 1 : 0), "\(said)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Siri's action is iOS's to run, so its source is looked at: it saves in one place, after the question, and reads no sentence.
+    @Test func siriSavesOnlyAfterItsQuestion() throws {
+        let app = URL(filePath: #filePath).appending(path: "../../../App").standardized
+        let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        var saving: [String] = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            if source.contains("quick.save(") { saving.append(file.lastPathComponent) }
+            if source.contains("TreatmentSentence.read(") { #expect(file.lastPathComponent == "QuickLog.swift") }
+        }
+        #expect(saving == ["LogIntents.swift"])
+        let source = try String(contentsOf: app.appending(path: "Siri/LogIntents.swift"), encoding: .utf8)
+        let parts = source.components(separatedBy: "quick.save(")
+        #expect(parts.count == 2)
+        let before = try #require(parts[0].components(separatedBy: "func perform()").last)
+        #expect(before.contains("try await requestConfirmation("))
+        #expect(!before.contains("try? await requestConfirmation("))
+        #expect(!source.contains("var sentence"))
+    }
+
+    @Test func aYesForAnotherPersonsLogSavesNothing() async {
+        let w = QuickWorld()
+        await w.start()
+        await w.type("4", at: .high)
+        #expect(w.note?.title == "Save 4u rapid insulin?")
+        await w.world.tell(.source(SourceFacts(person: .theirs, kind: .libreLinkUp)))
+        await w.world.tell(.history("ana"))
+        await w.world.tell(.name("Ana"))
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log.isEmpty)
+        #expect(w.note?.title == "Not Saved")
+        #expect(w.note?.body == "Sukrara shows another log now than when you typed this. Log it again.")
+    }
+
+    @Test func anotherPersonsLogIsNamed() async {
+        let w = QuickWorld()
+        await w.start(SourceFacts(person: .theirs, kind: .libreLinkUp))
+        await w.world.tell(.name("Ana"))
+        await w.type("4", at: .high)
+        #expect(w.note?.body.hasPrefix("Ana's log\n") == true)
+        #expect(
+            QuickWords.askAloud([w.dose(.rapid, 4)], whose: w.quick.whose, now: 0).hasPrefix("Ana's log. Save 4 units"))
+        await w.answer(QuickLog.saveAction)
+        #expect(w.log == ["4u rapid insulin"])
+        #expect(w.note?.body.hasPrefix("Ana's log") == true)
     }
 
     // MARK: where it can't be saved
@@ -278,6 +371,8 @@ import Testing
         let now = Int64(w.world.clock.now.timeIntervalSince1970)
         #expect(doses(4, long: 18, carbs: 45, ago: 20)?.map(\.at) == [now - 1200, now - 1200, now - 1200])
         #expect(doses(4, long: 18, carbs: 45)?.map(\.kind) == [.rapid, .long, .carbs])
+        #expect(doses(4, long: 18, carbs: 45)?.map(\.amount) == [4, 18, 45])
+        #expect(doses(80)?.map(\.odd) == [OddAmount.far.rawValue])
     }
 
     // MARK: the notifications

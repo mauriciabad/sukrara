@@ -255,9 +255,14 @@ struct ExportView: View {
             } header: {
                 if size.isAccessibilitySize { Text("Period") }
             } footer: {
-                Text(
-                    "A spreadsheet file (CSV) in LibreView's format, for your clinic, Tidepool or another Sukrara: a row every 5 minutes, with insulin, carbs and notes. It has no name in it, and whoever gets it can read it."
-                )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        "A spreadsheet file (CSV) in LibreView's format, for your clinic, Tidepool or another Sukrara: a row every 5 minutes, with insulin, carbs and notes. It has no name in it, and whoever gets it can read it."
+                    )
+                    if model.glucose.whose == .theirs {
+                        Text(.history("Only what this iPhone has received: it is their data, not yours."))
+                    }
+                }
             }
             Section("In the File") {
                 if let made {

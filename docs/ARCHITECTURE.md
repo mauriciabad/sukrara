@@ -196,6 +196,12 @@ phone is connected to Android Auto (`CarState.connected`): should `:car` go, `An
   Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
   headphones' *play* wakes (docs/58 "What our session must give back").
 
+### What a person said
+
+`TreatmentSentence` (`:core:model` `assistants/`, Windows' logic too; for the Mac and the iPhone `SukraraCore/Assistants`) reads a sentence by the rules of
+[`contracts/assistants`](../contracts/assistants/README.md): text, the clock, the form's amounts and the usual ones in, `Said` out. It is pure: it stores nothing and
+reads no store, so what is done with a sentence is always its caller's. `SentenceRules` is generated from the contract. The iPhone's Kotlin leaves the package out.
+
 ### Sharing
 
 **First-run setup and wearer sharing screens: `:feature:sharing`** (package `app.mauri.sukrara.feature.sharing`).
@@ -311,8 +317,8 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **Alerts**: the Mac's `AlertController` and `Notifier` over `PhoneCenter`, which puts them into iOS: notifications, AlarmKit for
   what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep.
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
-  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
-  Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `live/running.json`, `source.json`; secrets in the
+  Keychain. One file is readable before the first unlock too, and has nothing of the person in it: `before-unlock.json`. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
 - **Apple Health**: `HealthRules` says what goes in, `HealthWriter` when (`App/Live`; `live/health.json`, `live/health-log.json`), `AppleHealth`
   (`App/Health`) is the only file that knows HealthKit. It only writes, after everything of the alerts, and takes no background time.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.

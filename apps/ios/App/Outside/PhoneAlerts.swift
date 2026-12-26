@@ -163,13 +163,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             nonisolated(unsafe) let done = done
             Task { @MainActor in
                 if typed.isOpening { opened?() }
-                if let side = typed.side {
-                    // iOS took the alert away with the answer: it is back, silent, until the treatment quiets it
-                    tell { [self] in
-                        $0.perform(.reshow(side))
-                        self.center?.alarmAnswered(AlertNotificationIDs.notificationID(side.mainKind.group))
-                    }
-                }
+                if let side = typed.side { tell { [self] in self.center?.typed(at: side, by: $0) } }
                 await quick?.take(typed)
                 await settled()
                 done()

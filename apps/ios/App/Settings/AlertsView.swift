@@ -42,6 +42,7 @@ private struct AlertsList: View {
             AlertRows(title: "Levels", kinds: [.extremelyHigh, .veryHigh, .high, .low, .veryLow], rules: draft.rules)
             AlertRows(title: "Trend", kinds: [.risingFast, .fallingFast], rules: draft.rules)
             AlertRows(title: "Connection", kinds: [.noData], rules: draft.rules)
+            SensorEndedSection(draft: draft)
             Section("Night") {
                 NavigationLink(value: AlertsPage.night) {
                     LabeledContent {
@@ -65,6 +66,7 @@ private struct AlertsList: View {
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
             Section { NavigationLink(.settings("Fine-Tuning")) { FineTuningView(draft: draft) } }
+            PastAlertsRow()
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
@@ -201,7 +203,12 @@ struct ReliabilityView: View {
                     }
                 }
             }
-            if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
+            if model.source.mustBeAsked {
+                LateNote()
+                LooksSection()
+            } else if model.source.readsSensor {
+                KeepOpenNote()
+            }
             WatchSection()
             TryAlertSection(kind: .veryLow, isAlarm: true, rules: model.alerts.rules)
             Section {

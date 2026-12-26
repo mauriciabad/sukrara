@@ -3415,6 +3415,35 @@ reachable from Help, the right-click menu and Settings › General. *Window open
 
 **States and exits**: *Speaking* (a few seconds): ends by itself; asking again stops it at once (Android: the shortcut again; Mac: the menu item, ⌃⇧⌘G or the VoiceOver action again; with VoiceOver, Control stops VoiceOver's speech as always); volume keys lower it. *No voice for the language* (Android): the toast says so and where to add one; nothing else changes. *Shortcut keys off* (Mac): Settings › General switch back on; the right-click menu item and the VoiceOver action keep working meanwhile. *Keys taken by another app* (Mac): the switch shows on but the system gives the keys to that app; turn it off, Read Glucose Aloud stays in the menu. The Android shortcut is the launcher's: unpin it or ignore it; nothing in Sukrara changes. All of it reachable with TalkBack / VoiceOver (the icon's actions, the menu, the status item's action).
 
+## Asking from AI apps, Spotlight and Shortcuts (Mac)
+
+- Why (#200, docs/69): "how is my glucose?", "how was the night?" or "what did I log today?" asked in the app somebody already has open, in
+  their own words. People ask far more than they log, and gave up assistants that said an old value as if it were new, so every answer says
+  its age and whose glucose it is. **Asking only**: nothing here logs, changes or mutes.
+- **AI apps** (Settings › Assistants, off at first): ChatGPT with Codex, Claude, Claude Code and any other app on this Mac that takes MCP
+  servers. The switch names whose glucose it is and says what they can read, that it goes to the company behind the app, and that they can get it wrong. The Mac doesn't
+  ask whose glucose it shows, so a source that names nobody is named itself (*Glucose from Dexcom Share*).
+  - *Claude*: *Connect…* opens a small extension file in Claude, *Install* there ends it. *ChatGPT*: *Connect…* asks for the folder
+    `.codex` (the App Store version may write only where the person says) and adds Sukrara's table to its `config.toml`; ChatGPT is opened again. It reads that file for tasks that run on this Mac (Work, Codex); a chat in OpenAI's cloud doesn't reach the Mac, and the row says so. *Another
+    app*: a name, then a command for Claude Code or JSON on the clipboard.
+  - Each has a secret of its own; Sukrara keeps only its hash (`assistants.json`), and shows when it last asked. *Disconnect* ends it at once, also for a question being worked out. The file for Claude goes once Claude has asked, after ten minutes, or when Sukrara quits.
+- **How it runs**: the AI app starts `Contents/Helpers/SukraraMCP` (both versions), which speaks MCP over stdin and stdout (with the handshake, to 2025-11-25, and
+  without, 2026-07-28) and passes each question to the open Sukrara over a Unix socket in the App Group container. No port on any network, so no web page and no other user of the Mac reaches it. Questions are taken one at a time on a thread of their own, a second at most for whoever says nothing: nobody can hold up Sukrara and its alerts. The helper is
+  sandboxed with the App Group alone: no network, no files. Sukrara answers only a known secret. A program that runs with the person's full rights could read a
+  secret in another app's settings, as it could read much else of theirs: the secret says who asks and ends one app without the others.
+- **The answers** (`AssistantAnswer`; contracts/assistants `actions.json` for the questions, `answers.json` word for word, English and Spanish) are finished sentences with numbers
+  worked out by the code that draws them elsewhere: the spoken sentence and when it was measured; a period's average, time in range, lowest and highest with their times, lows of 15 min or longer
+  and how much of it has readings (the Glucose Report's numbers); the insulin and carbs logged in up to 72 h with their totals. *Last night* is THE night window. Never *Take insulin* or anything else to do, never a site's address,
+  never a note (someone's free text could give the AI orders), and a name is its first line.
+- **No value** (no reading for 20 min, warming up, nobody followed, nothing read yet, Sukrara closed, the switch off, disconnected): the tool fails and says why, without a glucose. Sukrara isn't opened by an AI app.
+- **Spotlight and Shortcuts**: *Glucose now*, *Glucose over a period* and *Last treatments* (`SukraraIntents`), always there: the answer stays on the Mac unless the
+  person asks through Siri or their own shortcut sends it on, so they need no switch. They open Sukrara when it is closed. No App Shortcuts: Apple's guidelines say the Mac has none. `Bundle/intents.sh` writes the metadata Xcode would.
+- Tests: `AssistantAnswerTests`, `AssistantProtocolTests`, `AssistantsTests`. A debug dev run listens only in the folder `SUKRARA_ASK` names.
+
+**States and exits**: *Off* (at first, nothing listens) → the switch. *On, nothing connected* → *Connect…*, or the switch. *Connected, hasn't asked yet* / *Last asked …* → *Disconnect*, also with the
+switch off; connecting again ends the secret before. *Claude waits for Install*, *ChatGPT has to be opened again*: said on the row, *Disconnect* leaves it. *Couldn't start* → open Sukrara again. *Connect…* is greyed with its reason: the
+switch off, the app not on this Mac, Sukrara outside Applications. The AI app is told each of these too, with where to change it. All of it by keyboard and VoiceOver.
+
 ## Trend arrow
 
 Where glucose is heading, worked out from the readings (#204; the math and its numbers: [docs/34](34-trend.md); the
@@ -6209,8 +6238,8 @@ sources are the Mac's own packages: what the sections above say of them holds he
 
 - **One question a page** (`StartView`), with iOS's own way back: whose glucose, where from, silent mode, permissions, and with a
   sensor the scan and the levels, which nobody else is shown.
-- ***Whose glucose will Sukrara show?*** *Yours*: *Sukrara reads your sensor*, LibreLinkUp, Dexcom Share, Nightscout or *Another
-  Sukrara* (your other phone); MiniMed CareLink is greyed, *Not in this version yet*. *Someone else's*: their invite, or one of
+- ***Whose glucose will Sukrara show?*** *Yours*: *Sukrara reads your sensor*, LibreLinkUp, Dexcom Share, Nightscout,
+  [Juggluco](#juggluco-on-this-network-iphone) or *Another Sukrara* (your other phone); MiniMed CareLink is greyed, *Not in this version yet*. *Someone else's*: their invite, or one of
   the same accounts.
 - ***Should a low ring in silent mode too?***: *Ring Like an Alarm* or *Stay Silent*, neither picked beforehand; *Continue* is
   greyed until one is. Very low and No Readings have a switch each, on from the start. The unit is chosen here.
@@ -6329,7 +6358,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
   Glucose*). The last 24 h fill by themselves (LibreLinkUp's last 12). A Nightscout site's older days come after its newest
-  reading and reach the card's metrics too.
+  reading, the first time everything it has: the last 90 days reach the card's metrics too, and the years before stay in the source's own
+  files, where home's graph, the report and an export look (`WithOlder`). No alert rule hears of them.
 
 **States and exits**: *In use* → *Change Source*, *Sign Out* / *Disconnect* (asked first; the readings stay). *Next, waiting* →
 *Don't Change*, or *Cancel Request* for an invite. *In trouble* → its button here, *Go to Source* on home. *Kept of someone no
@@ -6368,6 +6398,31 @@ page stays. *Nobody shares yet* → what they do in MiniMed Mobile, *Try Again*.
 *Choose Its Source*: nothing changes until that one gives glucose. *Whose pump, not said* → the two answers; *said* → *Change*. *EasyView in
 trouble* → *Sign In Again* or *Try Again*; *Sign Out* (asked first). An EasyView account left behind by another pump keeps its row under
 *Insulin Pump*.
+
+## Juggluco on this network (iPhone)
+
+Juggluco runs on Android phones only; the iPhone reads its web server over the Wi-Fi both are on (`JugglucoLive`, `JugglucoPage`;
+schema `source.kind` lanJuggluco), as [the Mac does](#juggluco-on-this-network-mac): the same reader (`SukraraShare/Lan`), so how it
+is found, what is kept, two sensors at once and *Another Juggluco* are as there. Seen on the simulator against `tools/juggluco-fake`; no real
+Juggluco tried, and iOS's question neither (the simulator has none).
+
+- **Connect Juggluco** (from the first start, *Change Source*, and its *Address* row): what to turn on in Juggluco, an *Address*
+  (empty = found by itself) and its *API Secret*, both optional. *Connect* looks once with nothing kept; only what has answered is
+  kept, the secret in the Keychain. *Juggluco has no reading yet* → *Use It Anyway*.
+- **iOS asks whether Sukrara may find devices on the network** at that first look, and fails it while its question is up: once
+  it is answered Sukrara looks again by itself. Refused → *Sukrara may not use the local network*, with *Open Settings*.
+- **Unencrypted, so only at home**: only to addresses of a home network, only over Wi-Fi or this iPhone's own hotspot, never over
+  the phone company's (`allowsCellularAccess` off). The page says it.
+- **Away from that Wi-Fi nothing comes**, and the page says so, beside *Alerts come only while Sukrara is open*. Back on a Wi-Fi it
+  looks at once. Home says *Juggluco isn't on this network* once readings are missing for 15 min; No Readings rings as for
+  [every source that must be asked](#alerts-outside-the-app-iphone).
+- **With an address typed**, another person's Juggluco there is asked about just the same: Settings › Source has *Answer…*.
+
+**States and exits**: *Not connected* → *Connect*, or back. *Not found*, *refuses the API secret*, *not an address on your
+network* → an alert says what helps, the page stays. *May not use the local network* → *Open Settings*. *Works*, *Late*, *Nothing new
+from Juggluco* → *Try Again*, *Change Source*, *Disconnect* (asked first; the readings stay, under *Also Kept on This iPhone*).
+*Isn't on this network* → by itself, *Try Again*, or another address in its row. *Another Juggluco answers* → *Answer…*: *Same
+Person*, *Someone Else*, or *Cancel* (nothing of it is read). *Reads two sensors* → *Use the Other Now* (asked first), or by itself.
 
 ## Following (iPhone)
 
@@ -6622,23 +6677,40 @@ way back to another phone. Written and tested; Sensor End and its notifications 
 - **The sensor, drawn**, on top (`WornSensorSection`, `WornSensor`), by [whose word it is](#which-sensor-android): read here, a Libre
   3; followed, what their phone says; an account or a site doesn't say, so *Choose Sensor* has the 30, by brand and with a search
   that also finds the ones no longer made. *Another sensor* takes it back. Kept by whose glucose it is (schema `source.sensorLook`),
-  so another person never has it. It sets no length: this iPhone has no *Lasts*.
+  so another person never has it. Choosing one also sets how long it lasts.
+- **A sensor that an account or a site reads** ([Sensor start and length](#sensor-start-and-length), `SensorChoices`): *Started*, *Lasts* and
+  *Ends* under it. How long it lasts can be said for each source that doesn't say it (LibreLinkUp 14 or 15 days, Dexcom 10 or 15, any with
+  Nightscout and CareLink), also of the person you follow; when it started only of one's own, with Dexcom Share, Nightscout and CareLink. The
+  card, the reminders and *Sensor ended* go by it at once, and what your followers get. *A start set by hand* → *Change Start*, and there *Remove Start*; another account or person begins without
+  one. Not seen on a screen yet.
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
   account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
   readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
-- **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
-  and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
-  2 or 4 h or *Never*, not in the night, for 3 days. The night is the alerts' (*Starts* and *Ends* of
-  [Night Alerts](#night-alerts-automatic-mute-and-sounds-iphone), also while those are off).
+- **Sensor End** (`sensor.reminders`, Android's defaults): when this sensor ends; up to 6 reminders, days before at a time or hours
+  before (3 days, 1 day and the end day at 9:00), each written with *Next: Tue 29 Dec, 09:00* for the sensor that is on, or that it is
+  past for this one, or that it is there already (`SensorEndPlan.fate`, the same rule as what iOS is given); *Remind the Evening Before* an
+  end in the night; *Sensor ended* when its readings stop, then every 1 to 12 h or *Never*, not in the night, for 3 days. The night is the
+  alerts' (*Your Night* opens [Night Alerts](#night-alerts-automatic-mute-and-sounds-iphone); its hours hold also while those are off).
+  Android's *Remind at first unlock* isn't there: iOS tells no app that the iPhone was unlocked, so a reminder comes at its time.
+- **Countdown Starts** (`sensor.countdownHours`, 1 to 24 h before the end, 8 as standard): when the card's days left turn into a ring that
+  runs out; a followed person's while theirs show.
 - They wait in iOS, so they come with Sukrara closed: ordinary notifications, which silent mode and a Focus hold back. An iPhone
   that hadn't read the sensor for 12 h before its end says nothing: No Readings has rung by then.
 - With any other source the scan is greyed and there are no reminders; *Sensor ended* follows the alert rules ([Sensor reminders
-  and countdowns](#sensor-reminders-and-countdowns)). No countdown, no *Sensor ready* notice, no calendar.
+  and countdowns](#sensor-reminders-and-countdowns)). No countdown, no *Sensor ready* notice.
+- **Calendar** (`SensorCalendar`, `sensorCalendar.on`, off by default): *Add Sensor End to Calendar* puts one event of 30 minutes, free, at the end of
+  each sensor of one's own, whatever source tells of it, into the calendar iPhone uses for new events. iOS's **write-only access**: Sukrara can
+  add, and neither see the calendar nor change or delete what it added. So unlike [Android's](#sensor-end-in-calendar) there is no calendar of its own, no
+  choice of one, and an event stays when the sensor is changed before its time or this is turned off; the page and the event say so, and
+  *Show in Calendar* leads to it. A sensor told again, or with its start corrected by minutes, gets no second one.
 
-**States and exits**: *A reminder set* → tap it to change it, *Delete Reminder* or a swipe. *Six of them* → *Add Reminder* is
-greyed. *Notifications off* → all greyed, *Open Settings*. *Sensor ended, coming back* → a new sensor, *Never*, or 3 days; the
-first one has no switch. *Forgotten* → *Scan Your Sensor*, here and on home.
+**States and exits**: *A reminder set* → tap it to change it, *Delete Reminder* or a swipe, each with *Undo* for some seconds. *The same one twice* → a
+line says so and ✓ keeps nothing. *Six of them* → *Add Reminder* is
+greyed. *Notifications off* → all but the calendar greyed, *Open Settings*. *Sensor ended, coming back* → a new sensor, *Never*, or 3 days; the
+first one has no switch. *Calendar on* → the same switch; its event → *Show in Calendar*, deleted there. *Calendar refused*, or taken away later → off
+and greyed with *Open Settings*. *The calendar takes no event* → it says so, and the switch is off. *Somebody else is followed* → greyed, *Only for a sensor of your own*. *Forgotten* → *Scan Your Sensor*, here and on home.
+
 
 ## Settings (iPhone)
 
@@ -6652,7 +6724,11 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   bounce that is no new alert (theirs while *Settings From* is the followed person), how long *Mute* lasts, how often *Repeat Less*
   repeats, and when both end; *Reset Fine-Tuning* asks first. A longer wait before a low asks first too (*Alert later for a low?*, with whether a very low waits as well), here and when the
   followed person's settings bring it. A settings file changes none of them. *Where Alerts Ring* and *High That Won't Come Down*
-  ([below](#insulin-pump-iphone)) are for who wears a pump.
+  ([below](#insulin-pump-iphone)) are for who wears a pump. Last on the page is **Last 24 Hours** (`PastAlerts`, Android's
+  [Lately](#alerts), `AlertNotes`), with how many alerts there were: each alert's first ring and each other level inside it with its glucose and time, its end,
+  what was muted, unmuted or set to repeat less, a Mute that ended by itself, and a very low that nobody answered, here or on the followed person's phone. What iOS
+  rang while Sukrara was closed is listed at its own time. Repeats aren't lines. A line leaves after 24 hours, and all of them once somebody else's
+  glucose is read. The list is written after an alert has rung, and no rule reads it.
 - **The card's pages** (`CardPages`, `App/Look`) have the card on top, drawn by the renderer: an *Example* with the person's
   settings, or *Your Data*, one tap apart from page to page. They change it at once; a change that couldn't be kept goes back with the
   reason. **Readings**: the unit, **Trend Arrow** and where each of the six ranges begins, from round numbers that keep them in order.
@@ -6930,6 +7006,12 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
     without a network. **Not seen yet**: the simulator has none.
 - **With an account, a site or another Sukrara** nothing wakes the app: iOS lets it look some 20 min apart at best, never in Low
   Power Mode or without Background App Refresh. No Readings isn't planned ahead then and rings only with Sukrara open.
+  - **How often iOS really lets it look** is in Alert Reliability (`Looks`, `LooksSection`): how many times in the last 24 hours, and the
+    longest it went without, the time Sukrara was open left out. iOS says it nowhere, and it differs from iPhone to iPhone.
+  - ***Say When It Hasn't Looked*** (there; *Off*, 1, 2, 4 or 8 h; schema `general.sayUnlooked`; off until the person turns it on): a
+    notification without a sound that doesn't light the screen, *Sukrara hasn't looked for 2 h · Ana's last glucose is from 5:21 PM. Until you
+    open it no alert rings here* (`LookNotice`). iOS has it before Sukrara sleeps, every look puts it off, and it goes with the
+    next one. It is no alert, for nobody knows how the glucose is, and never says a value.
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed**
   → only what rings like an alarm rings. **In a Focus** alarms and Time Sensitive notifications come through, the rest waits.
   **After a restart of the iPhone** Sukrara reads nothing before the first unlock and ends itself. **After an update of the
@@ -6947,8 +7029,27 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 notification, or the end of the alert. *A notification up* → its answers, or swipe it away: it stays away until its next ring.
 *Muted from it* → *Unmute* on the note, home, or its end. *Test alarm* → *Cancel*, or *Stop* once it rings. *Something iOS holds
 back* → Alert Reliability › *Open Settings*. *Sukrara swiped away* → open it, from the banner, No Readings, the Live Activity or its icon.
-*Sukrara asleep or ended by iOS, with an account* → open it; **no notification says that it stopped looking**, only an old value on the
-Live Activity or a widget.
+*Sukrara asleep or ended by iOS, with an account* → open it; an old value on the Live Activity or a widget says so, and a notification
+only with *Say When It Hasn't Looked*. *It hasn't looked for 2 h* → open it, or by itself with the next look.
+
+## Before the first unlock (iPhone)
+
+After a restart (an update in the night, an empty battery) everything Sukrara keeps is locked until the iPhone is unlocked once. **It
+reads no sensor and warns of no low until then**, unlike [Android](#before-the-first-unlock-android).
+
+- **What rings is what iOS was given before the restart**: No Readings 20 min after the last reading, then every hour, with *Open
+  Sukrara near the sensor*. Not seen yet: that iOS rings it before the unlock too.
+- **If iOS starts Sukrara all the same** (`LockedStart`; Apple says it doesn't, other glucose apps saw it), a notification without a sound says
+  what helps, once per restart: *Unlock your iPhone to get readings again · It restarted. Until you unlock it Sukrara can't read your sensor or
+  warn you of a low.* Only on an iPhone that reads a sensor and may ring. Then the app ends itself: an unreadable file must
+  never pass for an empty one.
+- One small file stays readable for that (`before-unlock.json`): whether to say it, and when iOS started Sukrara. No glucose, no name,
+  no key. The Sensor Log then says how often it was started, the first and the last time: that decides whether monitoring before the
+  unlock can be built here.
+- **After the unlock** iOS starts it again with the sensor's next call (TN3115); opening it does so at once.
+
+**States and exits**: *Restarted, not unlocked* → unlock it: the notice goes and reading goes on with the sensor's next call, or by opening
+Sukrara. *The notice swiped away* → it stays away until the next restart.
 
 ## Logging and reading aloud without opening Sukrara (iPhone)
 
@@ -6956,14 +7057,19 @@ Live Activity or a widget.
 (docs/69-assistants.md).
 
 - **On an alert's notification**: touch and hold it, *Log Carbs* (a low, falling fast) or *Log Rapid Insulin* (a high, rising fast), and type
-  the amount. A number of grams is saved with *Save Carbs*. Insulin, and any sentence (*20 carbs and 3 rapid*), is asked for once more: *Save 4u
-  rapid insulin?*, with the time and what goes quiet. Its time is when it was typed, however late the yes comes.
-- **Siri, Shortcuts, Spotlight, the Action button**: *"Log in Sukrara"* → *What did you take?* → *18 long-acting and 4 rapid* → Siri says it
-  back and asks → *Yes*. Siri can't take two amounts in a phrase, so it is two turns. In Shortcuts each amount has a field of its own, and the shortcut
-  asks all the same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
-- **Nothing is guessed, and nothing is saved before a yes**: a sentence with a word that the rules can't explain, a question, a plan, a *no* or a
-  correction isn't saved, and it says why. An amount that isn't this person's usual, or is that of their other insulin, is named in the
-  question.
+  the number. Grams of carbs are saved with *Save Carbs*. Insulin, and an unusual amount, is asked for once more: *Save 4u rapid insulin?*, with
+  the time and what goes quiet. Its time is when it was typed, however late the yes comes. The alert goes on until something is saved: it is
+  back without a sound, and rings again as before.
+- **Siri, Shortcuts, Spotlight, the Action button**: *"Log carbs in Sukrara"* (or rapid insulin, or long-acting insulin) → *How many grams of carbs?* →
+  *Save 45 grams of carbs?* → *Yes*. One kind at a time by voice. In Shortcuts each amount has a field of its own, and the shortcut asks all the
+  same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
+- **Nothing is guessed, and nothing is saved before a yes** that names kind and amount in full. **No sentence is read anywhere** (*18 long-acting and
+  4 rapid*): the rules for it got some wrong and called them clear, so they are off in every build (`QuickLog.readsSentences`) until they were
+  reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
+  too, and a question that waited while Sukrara went over to another log saves nothing.
+- **Asking**: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last treatments in
+  Sukrara"*: the Mac's actions and answers ([Asking from AI apps](#asking-from-ai-apps-spotlight-and-shortcuts-mac)), from the card, the Glucose
+  Report's readings and the log, with the age and, for somebody you follow, their name. No value → why, and no glucose.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min*, with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
@@ -6971,14 +7077,15 @@ Live Activity or a widget.
   you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
-- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment* asks for Face ID or the code. The rule is the Lock Screen's: what it
+- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment*, a past period and the last treatments ask for Face ID or the code. The rule is the Lock Screen's: what it
   shows anyway, anybody there can ask for. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
-- **Not seen yet**: Siri itself, the controls on a locked iPhone, the voice with the app in the background.
+- **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background.
+- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`.
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
 there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *It couldn't be stored* → the question
-stays, *Save* tries again. *Siri asks what you took* → say it, or cancel Siri. *Speaking* → it ends by itself, or press the control again.
+stays, *Save* tries again. *Siri asks which, or how much* → say it, or cancel Siri: nothing is saved. *Speaking* → it ends by itself, or press the control again.
 
 ## Live Activity and widgets (iPhone)
 

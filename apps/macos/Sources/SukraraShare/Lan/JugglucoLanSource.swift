@@ -55,6 +55,8 @@ public struct LanSnapshot: Sendable, Equatable {
     public var pair: JugglucoPair?
     /// With `another`: the question opens by itself (not after a *Cancel*).
     public var asks = false
+    /// When theirs last answered, with a reading or without (nil = not since it was switched on). To the minute.
+    public var lastAnswer: Date?
 
     public init(
         state: LanState, readings: [Reading], monitoring: Bool, sensor: WearerSensor? = nil,
@@ -218,13 +220,14 @@ public actor JugglucoLanSource: LanSourcing {
 
     /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
-        directory: URL, kept: URL, http: any LanHTTP = URLSessionLanHTTP(), clock: any TimeSource = SystemClock()
+        directory: URL, kept: URL, http: any LanHTTP = URLSessionLanHTTP(), clock: any TimeSource = SystemClock(),
+        interfaces: @escaping @Sendable () -> [LanInterface] = LanInterface.current
     ) -> JugglucoLanSource {
         JugglucoLanSource(
             http: http, open: { .files($0, in: kept, clock: clock) }, kept: kept,
             people: JSONFileStore(
                 url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock),
-            clock: clock)
+            clock: clock, interfaces: interfaces)
     }
 
     /// The history of the person at `who`, open from now on.
@@ -474,6 +477,13 @@ public actor JugglucoLanSource: LanSourcing {
         publish(s, gen: gen)
     }
 
+    /// It is there without a new reading: told once a minute.
+    private func answered(gen: Int) {
+        guard gen == generation, clock.now.timeIntervalSince(current.lastAnswer ?? .distantPast) >= 60 else { return }
+        current.lastAnswer = clock.now
+        publish(current)
+    }
+
     // MARK: - the loop
 
     private func run(_ config: LanConfig, gen: Int) async {
@@ -599,6 +609,7 @@ public actor JugglucoLanSource: LanSourcing {
                 s.state = .connected(host)
                 s.asks = false
                 s.monitoring = true
+                s.lastAnswer = clock.now
                 publish(s, gen: gen)
                 if !unsaid { await readSensor(link) }
                 if gen == generation {
@@ -614,6 +625,7 @@ public actor JugglucoLanSource: LanSourcing {
                         JugglucoApi.live(data, now: clock.now).map { (data, $0) }
                     }
                     if let (data, r) = read {
+                        if gen == generation { current.lastAnswer = clock.now }
                         newest = max(newest ?? r.t, r.t)
                         // its first reading: now its history says whose it is
                         if unsaid {
@@ -623,6 +635,7 @@ public actor JugglucoLanSource: LanSourcing {
                         try await onLive(r, data, link)
                     } else {
                         // Juggluco sends a line every 20 s, also with nothing to say: the other sensor's turn may have come
+                        answered(gen: gen)
                         if tracker.due(.init(clock)) != nil { try await both(nil, link) }
                         await remember(link)
                         if typed.isEmpty, looksOn(base, newest) { break }
@@ -1104,8 +1117,11 @@ public final class URLSessionLanHTTP: LanHTTP {
     public init() {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.waitsForConnectivity = false
+        // unencrypted: never into a phone company's network
+        cfg.allowsCellularAccess = false
         session = URLSession(configuration: cfg)
         let live = URLSessionConfiguration.ephemeral
+        live.allowsCellularAccess = false
         live.timeoutIntervalForRequest = 60  // Juggluco sends a heartbeat every 20 s
         live.timeoutIntervalForResource = .infinity
         stream = URLSession(configuration: live)

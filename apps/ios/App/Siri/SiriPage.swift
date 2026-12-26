@@ -9,16 +9,26 @@ struct SiriPage: View {
     var body: some View {
         List {
             Section {
+                Phrase(.siri("“What's my glucose in Sukrara?”"), .siri("The value, its trend and how old it is."))
                 Phrase(
-                    .siri("“Log in Sukrara”"),
-                    .siri("Siri asks what you took. Say, for example: 18 long-acting and 4 rapid."))
+                    .siri("“Glucose last night in Sukrara”"),
+                    .siri(
+                        "The average, the time in range and the lows. Also today, yesterday, or the last 7, 14, 30 or 90 days."
+                    ))
+                Phrase(
+                    .siri("“Last treatments in Sukrara”"),
+                    .siri("The insulin and carbs of the last 24 hours, with their totals."))
+            } header: {
+                Text(.siri("Ask Siri"))
+            }
+            Section {
+                Phrase(
+                    .siri("“Log carbs in Sukrara”"),
+                    .siri(
+                        "Or rapid insulin, or long-acting insulin. Siri asks how much, and saves it once you say yes."))
                 Phrase(.siri("“Undo in Sukrara”"), .siri("Takes back what was last logged without opening Sukrara."))
             } header: {
-                Text(.siri("Say to Siri"))
-            } footer: {
-                Text(
-                    .siri(
-                        "Siri always asks before it saves. Apple's Siri hears you; this iPhone works out the amounts."))
+                Text(.siri("Log with Siri"))
             }
             Section {
                 Phrase(
@@ -43,8 +53,10 @@ struct SiriPage: View {
                 Text(.siri("Look for Sukrara there."))
             }
             Section {
+                Locked(.siri("Ask for your glucose now"), asks: false)
                 Locked(.siri("Read Glucose Aloud"), asks: false)
                 Locked(.siri("Log and undo, by Siri or on an alert"), asks: false)
+                Locked(.siri("Ask for past glucose or treatments"), asks: true)
                 Locked(.siri("Add Treatment, which opens Sukrara"), asks: true)
             } header: {
                 Text(.siri("With the iPhone Locked"))
