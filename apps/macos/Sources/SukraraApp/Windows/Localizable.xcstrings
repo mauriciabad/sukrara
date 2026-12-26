@@ -1137,18 +1137,18 @@
         }
       }
     },
-    "Not saved yet. Check it" : {
+    "Not saved yet. Press Save." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not saved yet. Check it"
+            "value" : "Not saved yet. Press Save."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aún sin guardar. Compruébalo"
+            "value" : "Aún no está guardado. Pulsa Guardar."
           }
         }
       }

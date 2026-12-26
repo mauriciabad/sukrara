@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
 import Observation
+import SukraraAlerts
 import SukraraCore
+import SukraraShare
 import SukraraVoice
 import SwiftUI
 import Testing
@@ -705,6 +707,74 @@ import Testing
         app.openAddTreatment()
         app.windows.window(.addTreatment)?.alphaValue = 0
         #expect(app.voice?.form == nil && app.voice?.isShown == false && listeners.count == 2)
+        app.windows.close(.addTreatment)
+    }
+
+    /// The app's own wires, from its alert controller to the microphone that is open (#200): `AppServices` puts its notifications through
+    /// `SoundingCenter`, and the windows take the microphone together with what closes it.
+    @Test func theAppsOwnAlertClosesTheMicrophone() async throws {
+        _ = TestApp.shared
+        let name = "app.mauri.sukrara.tests.\(UUID().uuidString)"
+        let home = FileManager.default.temporaryDirectory.appending(path: name)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let store = InMemorySettingsStore()
+        store.set("es", for: MacSettings.voiceLanguage)
+        // no notifications in this plan: nothing is posted, and nothing sounds
+        let services = AppServices(
+            plan: LaunchPlan(
+                mode: .normal, services: .none,
+                data: DataScope(paths: SukraraPaths(home: home), keychainService: name, defaultsSuite: name)))
+        services.start(.alerts)
+        let alerts = try #require(services.alerts)
+        let app = WindowCoordinator(model: AppModelEasyViewTests.model(), store: store) { false }
+        app.takeMicrophone(of: services)
+        app.makeListener = { SyntheticListener([["4 de rápida"]]) }
+        app.openAddTreatment()
+        app.windows.window(.addTreatment)?.alphaValue = 0
+        defer { app.windows.close(.addTreatment) }
+        let voice = try #require(app.voice)
+        voice.start(SaidForm())
+        for _ in 0..<500 where voice.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(voice.state == .listening)
+        alerts.setMirroring(true)
+        let at = Int(Date().timeIntervalSince1970)
+        alerts.wearerAlert(
+            try AlertPayload.decode(
+                #"{"v":5,"type":"alert","k":"low","state":"fire","id":"w1","at":\#(at),"t":\#(at),"sgv":60,"r":-0.5,"th":70,"n":1}"#
+            ))
+        #expect(voice.state == .off && voice.problem == .interrupted && voice.form?.fields.rapid == "4")
+    }
+
+    /// A language's model that is still coming when the window closes: the next window shows the same download, not a second one.
+    @Test func aDownloadGoesOnInTheNextWindow() async throws {
+        _ = TestApp.shared
+        let store = InMemorySettingsStore()
+        store.set("ca", for: MacSettings.voiceLanguage)
+        let app = WindowCoordinator(model: AppModelEasyViewTests.model(), store: store) { false }
+        var made = 0
+        app.makeListener = {
+            made += 1
+            return SyntheticListener([["4 de ràpida"]], ready: ["ca": .needsDownload], pace: .seconds(60))
+        }
+        func open() throws -> TreatmentDictation {
+            app.openAddTreatment()
+            app.windows.window(.addTreatment)?.alphaValue = 0
+            return try #require(app.voice)
+        }
+        let voice = try open()
+        voice.start(SaidForm())
+        for _ in 0..<500 where voice.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
+        voice.download()
+        func isDownloading() -> Bool { if case .downloading = voice.state { true } else { false } }
+        for _ in 0..<500 where !isDownloading() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(isDownloading())
+        app.windows.close(.addTreatment)
+        #expect(try open() === voice)
+        #expect(isDownloading() && made == 1)
+        app.windows.close(.addTreatment)
+        voice.cancel()
+        #expect(try open() !== voice)
+        #expect(made == 2)
         app.windows.close(.addTreatment)
     }
 

@@ -430,6 +430,12 @@ final class WindowCoordinator {
     /// The open form's; a language that is being downloaded outlives its window.
     private(set) weak var voice: TreatmentDictation?
 
+    /// The microphone of this run (nil = none), and what closes it: never the one without the other.
+    func takeMicrophone(of services: AppServices) {
+        makeListener = services.speechListener
+        services.alertSounded = { [weak self] in self?.alertSounded() }
+    }
+
     /// An alert sounds: nobody is listened to over it.
     func alertSounded() { voice?.interrupt() }
 

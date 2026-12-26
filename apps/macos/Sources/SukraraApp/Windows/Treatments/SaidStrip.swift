@@ -243,7 +243,7 @@ struct SaidStrip: View {
         let time = isSaid ? [WhenButton.label(form.when, now: .now)] : []
         let odd = Self.odd(voice, spoken: true)
         let why = form.isUnderstood ? nil : form.unclear.map { SaidText.why($0, language: voice.language) }
-        let unsaved = voice.asksToSave ? L10n.t("Not saved yet. Check it") : nil
+        let unsaved = voice.asksToSave ? L10n.t("Not saved yet. Press Save.") : nil
         let before = [problem].compactMap { $0 }, after = [why, unsaved].compactMap { $0 }
         return (before + removed + amounts + time + odd + after).joined(separator: ". ")
     }

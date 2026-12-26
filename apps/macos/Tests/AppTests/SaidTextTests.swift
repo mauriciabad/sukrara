@@ -86,7 +86,7 @@ import Testing
             voice.show(saying: [sentence], problem: problem)
             return SaidStrip.spoken(voice)
         }
-        let check = L10n.t("Not saved yet. Check it")
+        let check = L10n.t("Not saved yet. Press Save.")
         #expect(said("4 de rápida, guárdalo").hasSuffix(check))
         #expect(!said("4 de rápida").contains(check))
         #expect(said("18 de rápida").contains(SaidText.odd(.otherInsulin, .rapid, 18, spoken: true)))

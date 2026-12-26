@@ -639,7 +639,7 @@ public struct AddTreatmentView: View {
     private var check: String? {
         guard setShown == nil, greyed(now()) == nil else { return nil }
         if voice?.state == .off, voice?.form?.isUnderstood == false { return L10n.t("Saves without that sentence") }
-        if voice?.asksToSave == true { return L10n.t("Not saved yet. Check it") }
+        if voice?.asksToSave == true { return L10n.t("Not saved yet. Press Save.") }
         return checkFirst ? L10n.t("Check it, then save") : nil
     }
 

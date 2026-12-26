@@ -659,7 +659,7 @@ by hand. **Off for good**: Android's settings › Sukrara › Permissions › Mi
   and the fields fill in while they speak: kind, amount, and the time when it was said (*hace 20 minutos*). Several treatments in one sentence are fine. What the
   sentence filled in is tinted, the time too, until it is typed over (VoiceOver: *Filled in by your voice*); what the form held stays. Half a sentence is often none that is understood (*18 de lenta y 4*), so while
   somebody speaks the form keeps what it had: nothing flickers.
-- **Nothing is saved by saying it**: *Save* stays a press. Who ends with *guárdalo* or *save it* reads *Not saved yet. Check it* beside *Cancel* (`TreatmentDictation.asksToSave`; VoiceOver says it too).
+- **Nothing is saved by saying it**: *Save* stays a press. Who ends with *guárdalo* or *save it* reads *Not saved yet. Press Save.* beside *Cancel* (`TreatmentDictation.asksToSave`; VoiceOver says it too).
 - **An amount nobody saw is never saved** (`TreatmentDictation.maySave`, `TreatmentDictationTests`): *Save* while it listens ends the listening, and counts only if
   the last words changed nothing, asked nothing, and what is on screen had been there for 0.7 s, also when another field was typed in meanwhile. Else the form shows it,
   says *Check it, then save* and waits for another press. *Cancel*, Escape and closing the window while it waits save nothing.
