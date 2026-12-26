@@ -2693,6 +2693,9 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] LibreView (test versions; only with the owner's word, their own account): Settings › Share with Apps › LibreView on, the account, *Take
       Over*, *Send Earlier Glucose* right there; an hour locked: *Last sent* moves on, no reading and no alert is late. Airplane Mode for 20
       minutes: it says so and goes on by itself. *Sign Out*: off. The day after, LibreView's *Download glucose data*: each 5 minutes once.
+      A dose, carbs with a note, a change and a deletion: LibreView shows each once, as it is in the log now.
+- [ ] LibreView beside the Libre app (the same; LibreLinkUp is the source): on, the account. LibreLinkUp's readings go on for a quarter of an
+      hour, a dose shows in LibreView under the device that the page names, and *Glucose* is greyed.
       Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
       ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.

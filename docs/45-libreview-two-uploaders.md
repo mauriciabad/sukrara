@@ -384,8 +384,9 @@ a real account). After a scan, and without one too: two apps of one account both
 
 ### In Sukrara: the iPhone uploads too
 
-*December 2026, for test versions first.* The iPhone sends its own Libre 3's glucose by Android's uploader, whose Kotlin files are compiled for
-Apple ([FEATURES › LibreView upload (iPhone)](FEATURES.md#libreview-upload-iphone)). Tried only against `fake.py`, never a real account.
+*December 2026, for test versions first.* The iPhone sends its own Libre 3's glucose, and what is logged on it, by Android's uploader, whose
+Kotlin files are compiled for Apple ([FEATURES › LibreView upload (iPhone)](FEATURES.md#libreview-upload-iphone)). Tried only against `fake.py`
+and a made-up LibreView in the tests, never a real account.
 
 | Added | Where |
 |---|---|
@@ -393,10 +394,13 @@ Apple ([FEATURES › LibreView upload (iPhone)](FEATURES.md#libreview-upload-iph
 | **One device id for each account**, not for each install: a deleted app, a new iPhone or an answer that got lost can't put a value there twice | `LvDevice.of(email)` |
 | The sensor's own words apart from Sukrara's readings, and the sensor asked again for what LibreView lacks and nobody here has | `SensorEvents.said`, `Libre3Driver` |
 | LibreView last: after the alerts and the disk, waited for by nobody | `LiveLogic`, `LiveLibreView`; `LibreViewTests` |
+| Insulin, carbs and notes, and beside the Libre app as on Android: the same guard, the same watchdog | `LibreViewLog`, `LibreViewLogTest` |
+| Which Libre app uploads, said anew by LibreLinkUp after each start, never kept (Android keeps it): until then nobody signs in | `LibreApp`, `LluGraph.deviceType` |
 | The page, and *Send Earlier Glucose* right under *Take Over*'s place | `LibreViewUploadView`, `LibreViewPages` |
 
 | Discarded | Why |
 |---|---|
+| The hand-over from the Libre app without a question (#271) | the upload is off on an iPhone until the person turns it on, and *Take Over* names who stops |
 | The rules written again in Swift | a second queue is where two phones would begin to differ (docs/63) |
 | A background `URLSession` | it uploads files only and starts when iOS likes; each step of sign in → register → send would wait anew |
 | *Take over* by itself after the scan, as Android's hand-over from the Libre app | an iPhone can't see that the Libre app gave the sensor up: the person says it |
