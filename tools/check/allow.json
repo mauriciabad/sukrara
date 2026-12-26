@@ -60,7 +60,7 @@
     {"path": "docs/img/*/store/ciq/hero-*.png", "reason": "Connect IQ store hero, 1440 × 720 PNG as the store asks (~460 KB); tools/release checks the store's limits"}
   ],
   "large_bytes": 2000000,
-  "large_ok": ["contracts/watchface/aura/expect.json"],
+  "large_ok": ["contracts/watchface/app/expect.json", "contracts/watchface/aura/expect.json"],
   "secret_ok": [
     "contracts/protocol/identity/vectors.json",
     "contracts/protocol/ogs/*",
