@@ -392,7 +392,9 @@ final class LiveLogic: Logic {
             // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
             // source's, is from before the app was opened: no data counts from it, nothing rings about it. Of a source that hasn't
             // delivered since it started, no data counts from that start: a sensor scanned again gets its 20 minutes
-            let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
+            // (forgotten and scanned again, one that No Readings would have rung about by now is no longer of now)
+            let age = now.timeIntervalSince(newest.t)
+            let isNow = kind == .sensor && age <= 15 * 60 && (goesOn || age < alerts.noDataAfter)
             if goesOn || isNow { alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow) }
         }
     }
@@ -439,7 +441,9 @@ final class LiveLogic: Logic {
             return
         }
         self.unheard = nil
-        alerts.reading(newest, stale: readings.graph.last?.stale, answered: false)
+        // a followed Sukrara says that it is there and what it read in messages of their own, in any order
+        alerts.reading(
+            newest, stale: readings.graph.last?.stale, answered: false, mayCome: state.source.kind == .sukrara)
     }
 
     /// This iPhone's clock was set back: the readings stamped before are left out, so that the next one is the newest.
@@ -886,9 +890,10 @@ final class LiveLogic: Logic {
     var readsAgain: (() -> Void)?
 
     /// Somebody's glucose is read here and may ring: closed, that ends, and they have to know. Not without a source or a sensor, after the
-    /// sensor's end, or with the alerts turned off.
+    /// sensor's end or once another app has it (opening Sukrara brings neither back), or with the alerts turned off.
     var isCountedOn: Bool {
-        history != nil && !state.source.lacksSensor && why.state != .sensorEnded && alerts.settings.on
+        history != nil && !state.source.lacksSensor && ![.sensorEnded, .sensorTaken].contains(why.state)
+            && alerts.settings.on
     }
 
     private var isInFront = false
@@ -926,7 +931,16 @@ final class LiveLogic: Logic {
     /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
     /// on the disk and told outside. Whether a new reading came.
     @discardableResult
-    func wake(atMost seconds: Double = 20) async -> Bool {
+    func wake(atMost seconds: Double = 20) async -> Bool { await wake { _ in seconds } }
+
+    /// iOS gives some minutes while the iPhone lies idle. Its own sensor calls once a minute: they are for two calls. A source that must
+    /// be asked gets what any wake gives it, which is enough for an answer: after half a minute the rules count it as asked, and *No
+    /// Readings* would ring in the night because this iPhone has no network or their phone is off (SPEC §1).
+    @discardableResult
+    func wakeWhileIdle() async -> Bool { await wake { $0.mustBeAsked ? 20 : 150 } }
+
+    /// `seconds`: asked once it is known what is read, for iOS may have started the app for just this.
+    private func wake(atMost seconds: (SourceFacts) -> Double) async -> Bool {
         wakes += 1
         listen()
         defer {
@@ -936,7 +950,7 @@ final class LiveLogic: Logic {
         await settled()
         let before = readings.newest?.t
         share?.look()
-        await desk.refresh(within: seconds)
+        await desk.refresh(within: seconds(state.source))
         await settled()
         timeMoved()
         await share?.settled()

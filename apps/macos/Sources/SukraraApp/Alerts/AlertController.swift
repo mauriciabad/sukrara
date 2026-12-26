@@ -230,6 +230,8 @@ final class AlertController {
 
     /// The settings with the rules in force now, the night's in its hours (SPEC §1 "Night alerts"): what an alert up now repeats by.
     private var rulesNow: AlertSettings { settings.at(clock.now, in: zone()) }
+    /// How long the source is silent before no data rings, by the rules in force now (s); never with it turned off.
+    var noDataAfter: TimeInterval { rulesNow[.noData].on ? rulesNow[.noData].threshold * 60 : .infinity }
 
     /// The settings an alert rings with here: her *Alert sources* only on her own glucose; following someone else every
     /// alert rings as the rules decide (SPEC §2 "Alert sources"), and so with an answer that no longer holds (`ringsHold`).
@@ -262,7 +264,8 @@ final class AlertController {
     /// `GraphReading.stale`: the source's cadence and delay; nil = 5 min), which only the shown value's look reads.
     /// `answered`: the source said it in this run; false = it may be the one stored from before (a follow's, shown before
     /// the wearer is heard). One this Mac had judged before it opened rings nothing again: only no data counts from it (#353).
-    func reading(_ r: Reading, stale: TimeInterval? = nil, answered: Bool = true) {
+    /// `mayCome`: `AlertInput.kept`.
+    func reading(_ r: Reading, stale: TimeInterval? = nil, answered: Bool = true, mayCome: Bool = false) {
         // still on its way from a follow or source that ended: it can't arm no data again (#128)
         if let fence, r.t <= fence { return }
         noteClock()
@@ -280,7 +283,7 @@ final class AlertController {
         }
         if !answered, let kept = engine.kept, knew(said) {
             newest = max(newest ?? kept.at, kept.at)
-            handle(.kept(kept))
+            handle(.kept(kept, mayCome: mayCome))
             refreshValues()
             return
         }

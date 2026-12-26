@@ -47,8 +47,9 @@ public enum AlertInput: Equatable, Sendable {
     /// A reading (older than the newest one: ignored, but the rules still run).
     case reading(GlucoseSample)
     /// A reading the source had stored from before Sukrara opened (a follow shows them before the wearer is heard): only no
-    /// data counts from it (`AlertEngine.kept`).
-    case kept(GlucoseSample)
+    /// data counts from it (`AlertEngine.kept`). `mayCome`: the source has spoken, and newer ones may still be on their way: no data
+    /// waits as after a wake (`AlertEngine.asks`).
+    case kept(GlucoseSample, mayCome: Bool = false)
     /// The treatment log changed (live carbs / rapid insulin entries, no deleted ones).
     case treatments([AlertTreatment])
     case sensor(SensorWindow?)
@@ -120,8 +121,8 @@ public struct AlertEngine: Sendable {
     public internal(set) var movedBack: TimeInterval = 0
     /// A reading came since the source started: no data counts from the readings alone (also an old first one).
     var sourceDelivered = false
-    /// Since `sourceAnew` nothing newer than what was known then has come: a reading from before is no first one, and that no data
-    /// is over says nothing against a Mute on it.
+    /// Since `sourceAnew` no reading taken after it has come: one from before is no first one, however late it comes, and that no
+    /// data is over says nothing against a Mute on it.
     var isAnew = false
     /// The last reading from before Sukrara opened. Only no data counts from it and names it. The other rules never judge it:
     /// at the opening nobody knows yet what was logged or whose alerts these are, and a value rang when it came (#353).
@@ -332,11 +333,13 @@ public struct AlertEngine: Sendable {
                 context.latest = r
             }
             resumed = nil
-            if !isAnew || kept.map({ r.at > $0.at }) ?? true { (sourceDelivered, isAnew) = (true, false) }
-        case .kept(var r):
+            // set up anew it may hand over what it had from before that (a sensor's last values): no first reading of it
+            if !isAnew || context.sourceStart.map({ r.at >= $0 }) ?? true { (sourceDelivered, isAnew) = (true, false) }
+        case .kept(var r, let mayCome):
             r.at = min(r.at, t)
             if kept.map({ r.at > $0.at }) ?? true { kept = r }
             sourceDelivered = true
+            if mayCome, asking == nil, let since = noDataSince { asking = Asking(from: t, since: since) }
         case .treatments(let list):
             context.treatments = list
             known.log(list, at: t)
@@ -421,9 +424,12 @@ public struct AlertEngine: Sendable {
         let noData =
             nd.on && silent && !expectsNoReading(at: t) && (!(held || isCutOff) || noDataUp(at: t))
         // once no data holds, the last reading is no longer now: the level and rate alerts go (no data's own alert
-        // says the last value and its time; SPEC §1 "Showing an alert"), and a source set up anew doesn't bring them back
+        // says the last value and its time; SPEC §1 "Showing an alert"), and a source set up anew doesn't bring them back.
+        // One that it hadn't taken the place of by then goes on until it does
         let isPast =
-            isAnew && nd.on && (lastKnown.map { t.timeIntervalSince($0.at) >= nd.threshold * 60 } ?? false)
+            if isAnew, nd.on, let start = context.sourceStart, let last = lastKnown {
+                start.timeIntervalSince(last.at) >= nd.threshold * 60
+            } else { false }
         let rules = context.scope == .all && !noData && !isPast
         var rate: AlertKind?
         if rules, fresh, let v = r?.held {

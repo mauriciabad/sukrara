@@ -49,6 +49,9 @@ import Testing
         #expect(world.logic.isCountedOn)
         await world.tell(.why(WhyFacts(state: .sensorEnded)))
         #expect(!world.logic.isCountedOn)
+        // another app has it: opening Sukrara doesn't bring it back
+        await world.tell(.why(WhyFacts(state: .sensorTaken)))
+        #expect(!world.logic.isCountedOn)
         await world.tell(.why(WhyFacts(state: .sensorQuiet)))
         #expect(world.logic.isCountedOn)
         var off = AlertSettings()

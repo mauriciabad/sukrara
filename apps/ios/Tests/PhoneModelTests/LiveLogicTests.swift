@@ -141,6 +141,44 @@ struct LiveLogicTests {
         #expect(world.notifier.rang == ["very_low"])
     }
 
+    /// iOS's moment while the iPhone lies idle may take minutes, and the rules wait two for an answer. In a night with the service
+    /// down or their phone off none of these moments is long enough to ask in, for whatever must be asked.
+    @Test(arguments: PhoneModel.SourceKind.allCases.filter { $0 != .sensor })
+    func theMomentsOfAnIdleIPhoneRingNoNoData(_ kind: PhoneModel.SourceKind) async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .theirs, kind: kind))
+        await world.reading(120)
+        await world.logic.wentAway()
+        world.desk.during = { [unowned world] in await world.pass(minutes: world.desk.given / 60) }
+        for _ in 0..<20 {
+            world.clock.advance(by: 25 * 60)
+            await world.logic.wakeWhileIdle()
+        }
+        #expect(world.notifier.rang.isEmpty)
+        // a low found in one rings
+        world.desk.during = { [unowned world] in
+            world.desk.tell(.readings([Reading(t: world.clock.now, mgdl: 50)]))
+        }
+        world.clock.advance(by: 25 * 60)
+        await world.logic.wakeWhileIdle()
+        // (of somebody followed their own phone says it)
+        #expect(world.notifier.rang == (kind == .sukrara ? [] : ["very_low"]))
+    }
+
+    /// Two calls of the iPhone's own sensor fit in it, also when iOS started Sukrara for it and nobody has said yet what is read.
+    @Test func theIPhonesOwnSensorGetsTheWholeIdleMoment() async {
+        let world = LiveWorld()
+        await world.start(opens: false)
+        await world.logic.wakeWhileIdle()
+        #expect(world.desk.given >= 120)
+        world.endAndMakeAgain()
+        world.logic.start { _ in }
+        world.desk.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        world.desk.tell(.history("me"))
+        await world.logic.wakeWhileIdle()
+        #expect(world.desk.given >= 120)
+    }
+
     /// The sensor wakes the app by itself: the time in the pocket counts.
     @Test func theIPhonesOwnSensorRingsNoDataInThePocket() async {
         let world = LiveWorld()
@@ -710,6 +748,61 @@ struct LiveLogicTests {
         await expectNoReadings(world, from: world.clock.now, rules[.noData])
     }
 
+    /// With No Readings at 10 min a very low rings on until No Readings takes its place, and that is 10 min after the scan: how old
+    /// the reading was at the scan decides whether the low is still of now.
+    @Test func scannedAgainAVeryLowRingsUntilNoReadings() async {
+        var rules = AlertSettings()
+        rules[.noData].threshold = 10
+        let world = await silent(for: 3, last: 50, rules)
+        #expect(world.notifier.rang == ["very_low"])
+        await scannedAgain(world)
+        await world.pass(minutes: 9)
+        #expect(rules[.veryLow].repeatMin == 5)
+        #expect(world.notifier.rang == ["very_low", "very_low", "very_low"])
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["very_low", "very_low", "very_low", "no_data"])
+        #expect(world.notifier.lines.contains("-level"))
+    }
+
+    /// Forgotten and scanned again within 15 min, with No Readings under 15: the last reading of before never rings it, not for a
+    /// moment before the scan's own word is told either.
+    @Test(arguments: [120, 50]) func forgottenAndScannedWithinTheQuarter(last mgdl: Int) async {
+        var rules = AlertSettings()
+        rules[.noData].threshold = 5
+        let world = LiveWorld()
+        world.logic.alerts.plansAhead = true
+        await world.start()
+        #expect(await world.logic.set(alerts: rules).isDone)
+        await world.reading(mgdl)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history(nil)])
+        world.notifier.clearLines()
+        await world.pass(minutes: 10)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me")])
+        #expect(world.notifier.rang.isEmpty)
+        await scannedAgain(world)
+        #expect(world.notifier.rang.isEmpty)
+        await expectNoReadings(world, from: world.clock.now, rules[.noData])
+    }
+
+    /// The values a sensor hands over before its first live one end 16 to 20 min ago: newer than what this iPhone had, but not of
+    /// the time since the scan. Only one taken since then is the first reading.
+    @Test func scannedAgainTheSensorsOldValuesAreNoFirstReading() async {
+        var rules = AlertSettings()
+        rules[.noData].threshold = 15
+        let world = await silent(for: 40, rules)
+        await scannedAgain(world)
+        world.notifier.clearLines()
+        await world.tell([
+            .answered(world.clock.now),
+            .readings([32, 27, 22, 17].map { Reading(t: world.clock.now.addingTimeInterval(-$0 * 60), mgdl: 118) }),
+        ])
+        #expect(world.seen.values == [120, 118, 118, 118, 118])
+        await world.pass(minutes: 14)
+        #expect(world.notifier.rang.isEmpty)
+        await world.reading(119)
+        await expectNoReadings(world, from: world.clock.now, rules[.noData])
+    }
+
     /// Another source in its place: from its start, too.
     @Test func anotherSourceAfterTheSensorCountsFromItsStart() async {
         let world = LiveWorld()
@@ -732,13 +825,16 @@ struct LiveLogicTests {
     {
         let world = LiveWorld()
         await world.start(SourceFacts(person: person, kind: kind), "them")
+        // a followed Sukrara's readings wait for whose alerts ring
+        let settings: [SourceNews] = kind == .sukrara ? [.wearer(.empty)] : []
+        await world.tell(settings)
         let kept = Reading(t: world.clock.now, mgdl: mgdl)
         await world.tell([.readings([kept]), .answered(world.clock.now)])
         await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history(nil)])
         world.notifier.clearLines()
         await world.pass(minutes: minutes)
-        await world.tell([.source(SourceFacts(person: person, kind: kind)), .history("them")])
-        #expect(world.notifier.rang.isEmpty)
+        await world.tell([.source(SourceFacts(person: person, kind: kind)), .history("them")] + settings)
+        #expect(world.notifier.rang.isEmpty && world.seen.values == [mgdl])
         return (world, kept)
     }
 
@@ -781,6 +877,25 @@ struct LiveLogicTests {
             await world.pass(minutes: isNewer ? 19 : 9)
             #expect(world.notifier.rang.isEmpty)
             await world.pass(minutes: 2)
+            #expect(world.notifier.rang == ["no_data"])
+        }
+    }
+
+    /// A followed phone's status and its hours are messages of their own: a status alone says that it is there, and the hours may
+    /// come a moment later. Without any No Readings rings two minutes after it.
+    @Test(arguments: [true, false]) func followedAgainItsWordComesBeforeItsHours(hoursCome: Bool) async {
+        let (world, kept) = await chosenAgain(.sukrara, .theirs, after: 60)
+        await world.tell([.readings([kept]), .answered(world.clock.now)])
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 1)
+        if hoursCome {
+            let new = (0...55).map { Reading(t: kept.t.addingTimeInterval(Double($0 + 5) * 60), mgdl: 120) }
+            await world.tell([.answered(world.clock.now), .readings(new)])
+            #expect(world.notifier.rang.isEmpty)
+            await world.pass(minutes: 18)
+            #expect(world.notifier.rang.isEmpty)
+        } else {
+            await world.pass(minutes: 1.1)
             #expect(world.notifier.rang == ["no_data"])
         }
     }

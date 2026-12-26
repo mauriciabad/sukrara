@@ -15,19 +15,18 @@ import BackgroundTasks
 enum BackgroundLook {
     private static let look = "app.mauri.sukrara.look"
     private static let idle = "app.mauri.sukrara.idle"
-    /// Long enough for two calls of the sensor.
-    static let idleTakes: Double = 150
     /// Not sooner: while Sukrara runs, the sensor wakes it anyway.
     private static let idleFrom: TimeInterval = 15 * 60
     /// iOS ends an app that asks without it.
     private static var registered: Set<String> = []
 
-    /// Called while the app starts. `look` has so many seconds, comes back when everything is done, and says whether a reading came.
-    static func start(_ look: @escaping @MainActor (_ seconds: Double) async -> Bool, log: @escaping (String) -> Void) {
-        register(Self.look) { _ = await look(20) }
+    /// Called while the app starts. `look` takes as long as fits what is read, comes back when everything is done, and says whether a
+    /// reading came. `isIdle`: the longer one.
+    static func start(_ look: @escaping @MainActor (_ isIdle: Bool) async -> Bool, log: @escaping (String) -> Void) {
+        register(Self.look) { _ = await look(false) }
         register(idle) {
             log("the iPhone lies idle: iOS gives Sukrara a moment")
-            let came = await look(idleTakes)
+            let came = await look(true)
             log(came ? "a reading came in it" : "no reading came in it")
         }
     }

@@ -39,8 +39,8 @@ final class Live {
             Self.connect(logic, model)
         }
         BackgroundLook.start(
-            { [logic] seconds in
-                let came = await logic.wake(atMost: seconds)
+            { [logic] isIdle in
+                let came = await isIdle ? logic.wakeWhileIdle() : logic.wake()
                 // asleep again in a moment, unless the person opened it meanwhile
                 if UIApplication.shared.applicationState == .background { await logic.wentAway() }
                 return came

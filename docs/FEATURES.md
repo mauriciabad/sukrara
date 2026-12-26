@@ -6304,7 +6304,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   same LibreLinkUp account replaces the first at once; a new sensor takes over with its first reading. From following to an
   account it asks *Stop following Ana?*.
 - **No Readings after a change** counts from the choice until the new one answers, then from its last reading: if that is old it rings
-  at once, also when this iPhone had kept it from the last time (SPEC §1 "The source's start", #354). Nothing else rings about it.
+  at once, also when this iPhone had kept it from the last time (SPEC §1 "The source's start", #354). Another Sukrara's first word may come
+  before its readings, so there it waits two minutes more. Nothing else rings about it.
 - **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an
   account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
@@ -6461,9 +6462,10 @@ made-up sensor on the simulator**.
   - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
   - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
     min as ever, **counted from every scan** (SPEC §1 "The source's start"): of a sensor scanned the first time, after *Forget*, by *Scan
-    Again*, and of one that runs already in the place of one that ended, whatever the iPhone has of before, and when iOS ended Sukrara
-    in between. One that is up goes at the scan, and its hourly rhythm with it; mutes and *Repeat Less* stay. A low of the last 15 min
-    rings at the scan. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
+    Again*, and of one that runs already in the place of one that ended, whatever the iPhone has of before or the sensor hands over from
+    before, and when iOS ended Sukrara in between. One that is up goes at the scan, and its hourly rhythm with it; mutes and *Repeat Less*
+    stay. A low that rings goes on until No Readings takes its place. After *Forget* a low of the last 15 min rings at the scan, unless
+    No Readings would have rung about it by then. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.
@@ -6661,11 +6663,13 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 - **Swiped away in the app switcher** Sukrara reads nothing any more, whatever the source, and iOS doesn't start it again for a sensor.
   - **A banner without a sound says so at once** (`ClosedNotice`): *Sukrara is closed · No readings come, and nothing here warns you of
     a low, until you open it*. It goes when Sukrara is opened, or with the next reading. Not without a source or a sensor, after the
-    sensor's end, or with the alerts turned off. **Only if Sukrara wasn't asleep yet**: iOS says goodbye to no other app, so swiped away
+    sensor's end or once another app has it, or with the alerts turned off. **Only if Sukrara wasn't asleep yet**: iOS says goodbye to no other app, so swiped away
     hours after it was used nothing comes until No Readings does.
   - **While the iPhone lies idle iOS may give it some minutes** (`BackgroundLook`, a processing task: the only one that also comes after a
     swipe). Then it reads and alerts as ever. When, and whether at all, iOS alone decides, so no page counts on it; the Sensor Log says when
-    one came and whether a reading did. **Not seen yet**: the simulator has none.
+    one came and whether a reading did. Two and a half minutes for the iPhone's own sensor, which calls once a minute; 20 seconds, as by any
+    other look, for a source that must be asked: longer it would count as asked, and No Readings would ring in the night for an iPhone
+    without a network. **Not seen yet**: the simulator has none.
 - **With an account, a site or another Sukrara** nothing wakes the app: iOS lets it look some 20 min apart at best, never in Low
   Power Mode or without Background App Refresh. No Readings isn't planned ahead then and rings only with Sukrara open.
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed**
