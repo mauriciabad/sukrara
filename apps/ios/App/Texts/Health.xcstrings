@@ -221,6 +221,16 @@
         }
       }
     },
+    "Turn it off and nothing more goes in. What is there stays until you delete it in Health." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo desactivas, no entra nada más. Lo que ya está se queda hasta que lo elimines en Salud."
+          }
+        }
+      }
+    },
     "Waiting for a reading" : {
       "localizations" : {
         "es" : {
@@ -231,12 +241,12 @@
         }
       }
     },
-    "When you turn it on, your last 30 days go in first. What you change or delete in Sukrara changes in Health too. LO and HI have no number and stay out.\n\nTurn it off and nothing more goes in. What is there stays until you delete it in Health." : {
+    "When you turn it on, your last 30 days go in first. What you change or delete in Sukrara changes in Health too. LO and HI have no number and stay out." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Al activarlo, primero entran tus últimos 30 días. Lo que cambies o elimines en Sukrara también cambia en Salud. LO y HI no tienen número y no entran.\n\nSi lo desactivas, no entra nada más. Lo que ya está se queda hasta que lo elimines en Salud."
+            "value" : "Al activarlo, primero entran tus últimos 30 días. Lo que cambies o elimines en Sukrara también cambia en Salud. LO y HI no tienen número y no entran."
           }
         }
       }

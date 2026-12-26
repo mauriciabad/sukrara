@@ -27,10 +27,16 @@ struct HealthView: View {
                         Text(.health("Open Health"))
                     }
                 } footer: {
-                    Text(
-                        .health(
-                            "When you turn it on, your last 30 days go in first. What you change or delete in Sukrara changes in Health too. LO and HI have no number and stay out.\n\nTurn it off and nothing more goes in. What is there stays until you delete it in Health."
-                        ))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(
+                            .health(
+                                "When you turn it on, your last 30 days go in first. What you change or delete in Sukrara changes in Health too. LO and HI have no number and stay out."
+                            ))
+                        Text(
+                            .health(
+                                "Turn it off and nothing more goes in. What is there stays until you delete it in Health."
+                            ))
+                    }
                 }
             }
         }

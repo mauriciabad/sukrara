@@ -14,24 +14,25 @@ final class AppleHealth: HealthStoring {
     var isThere: Bool { HKHealthStore.isHealthDataAvailable() }
     var isLocked: Bool { !UIApplication.shared.isProtectedDataAvailable }
 
-    func allowed() async -> Set<HealthKind> { await Self.allowed() }
+    func allowed() async -> Set<HealthKind> { await Self.asked() }
 
     /// Away from the main actor: Health answers from a process of its own.
-    @concurrent private nonisolated static func allowed() async -> Set<HealthKind> {
+    @concurrent private nonisolated static func asked() async -> Set<HealthKind> {
         guard HKHealthStore.isHealthDataAvailable() else { return [] }
         return Set(HealthKind.allCases.filter { store.authorizationStatus(for: $0.type) == .sharingAuthorized })
     }
 
     func ask() async {
         // what the person answered is asked of Health afterwards (`allowed`)
-        try? await Self.store.requestAuthorization(toShare: Set(HealthKind.allCases.map(\.type)), read: [])
+        try? await Self.store.requestAuthorization(
+            toShare: Set(HealthKind.allCases.map { $0.type as HKSampleType }), read: [])
     }
 
     func save(_ records: [HealthRecord]) async throws(HealthRefusal) {
-        do { try await Self.save(records) } catch { throw Self.refusal(error) }
+        do { try await Self.write(records) } catch { throw Self.refusal(error) }
     }
 
-    @concurrent private nonisolated static func save(_ records: [HealthRecord]) async throws {
+    @concurrent private nonisolated static func write(_ records: [HealthRecord]) async throws {
         try await store.save(records.map(sample))
     }
 

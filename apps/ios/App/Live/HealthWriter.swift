@@ -46,6 +46,8 @@ final class HealthWriter {
     /// Counts the readings that came: a value read before the last ones may be an old one.
     private var changes = 0
     private var isBlocked = false
+    /// The page knows nothing before the first time.
+    private var isTold = false
     private var isRefused = false
     /// On the screen everything that is due goes in at once; else one batch each time, for iOS counts what an app does there.
     var isInFront = false
@@ -148,8 +150,8 @@ final class HealthWriter {
                 uniqueKeysWithValues: state.last.compactMap { at in HealthKind(rawValue: at.key).map { ($0, at.value) }
                 }),
             failed: state.failed)
-        guard now != facts else { return }
-        facts = now
+        guard now != facts || !isTold else { return }
+        (facts, isTold) = (now, true)
         tell(now)
     }
 
