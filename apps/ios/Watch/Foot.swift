@@ -5,34 +5,32 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-extension View {
-    /// The foot of a first page: the bell, at one's own low 15g and 20g, and +. One for every page the app can open on.
-    func foot(_ card: WidgetSnapshot, isShown: Bool = true) -> some View {
-        modifier(Foot(card: card, isShown: isShown))
-    }
-}
-
-private struct Foot: ViewModifier {
+/// The first page's foot, the same under both cards: the bell, at one's own low 15g and 20g, and +. In watchOS's own bar at the bottom, so
+/// here it takes no room. A lowered wrist has none.
+struct Foot: View {
     let card: WidgetSnapshot
-    let isShown: Bool
+    let data: CardData
     @Environment(WatchModel.self) private var model
+    @Environment(\.isLuminanceReduced) private var isDimmed
 
-    func body(content: Content) -> some View {
-        content.toolbar {
-            if isShown {
-                ToolbarItemGroup(placement: .bottomBar) {
-                    BellButton(name: card.name)
-                    if let whose = model.lowOfOnesOwn {
-                        QuickGrams(whose: whose, isWide: false, model: model)
-                    } else {
-                        Spacer()
-                    }
-                    if let openForm = model.openForm {
-                        Button("Log", systemImage: "plus") { openForm(nil) }.labelStyle(.iconOnly).tint(.accentColor)
+    var body: some View {
+        Color.clear.frame(height: 0).accessibilityHidden(true)
+            .toolbar {
+                if !isDimmed {
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        BellButton(name: card.name)
+                        if let whose = model.lowOfOnesOwn {
+                            QuickGrams(whose: whose, isWide: false, model: model)
+                        } else {
+                            Spacer()
+                        }
+                        if let openForm = model.openForm {
+                            Button("Log", systemImage: "plus") { openForm(nil) }.labelStyle(.iconOnly).tint(
+                                .accentColor)
+                        }
                     }
                 }
             }
-        }
     }
 }
 

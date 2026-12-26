@@ -32,11 +32,11 @@ struct OverviewPage: View {
                             horizontal: false, vertical: true)
                     }
                 }
+                Foot(card: card, data: card.data(at: time.date))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .scenePadding(.horizontal)
-        .foot(card, isShown: !isDimmed && !redaction.contains(.privacy))
         .navigationTitle(card.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(.black, for: .tabView)

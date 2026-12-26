@@ -58,6 +58,13 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
         throw Failure.tooLarge
     }
 
+    /// The card with what was pressed on the watch and isn't in it yet.
+    func shown(_ box: WatchOutbox) -> WidgetSnapshot? {
+        var card = card
+        card?.data.marks = box.shown(on: card?.data.marks ?? [], whose: log?.whose)
+        return card
+    }
+
     enum Read: Equatable, Sendable {
         case message(WatchMessage)
         /// Another version of Sukrara sent it: the older side has to be updated.

@@ -22,6 +22,7 @@ struct SukraraWatchApp: App {
                 #endif
             }
             .environment(model)
+            .task(id: phase) { if phase == .active { await model.tend() } }
         }
         .onChange(of: phase, initial: true) {
             if phase == .active { model.opened() }

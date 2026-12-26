@@ -25,7 +25,18 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         case refused(WatchSaid.Refusal)
     }
 
+    /// The iPhone has done it, and what it showed last doesn't know that yet.
+    struct Settled: Codable, Equatable, Sendable {
+        /// What was logged is as the iPhone's log has it.
+        var act: WatchAct
+        /// By the iPhone's clock.
+        var at: TimeInterval
+    }
+
     private(set) var items: [Item] = []
+    /// Stays in the day's entries until the iPhone's next word on them: a dose that is saved never seems gone meanwhile, as if it had
+    /// to be logged again.
+    private(set) var settled: [Settled] = []
     /// The iPhone's clock minus this watch's (s).
     private(set) var lead: TimeInterval = 0
 
@@ -69,6 +80,7 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
     mutating func undo(_ id: String, whose: String?, now: Date) {
         let old = self[id]
         items.removeAll { $0.id == id }
+        settled.removeAll { $0.act.id == id }
         if let old, !old.isTried { return }
         guard !items.contains(where: { $0.act.what == .undo(id) }) else { return }
         items.append(Item(act: WatchAct(at: theirs(now), whose: old?.act.whose ?? whose, what: .undo(id))))
@@ -135,11 +147,19 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
     }
     static let sameClock: TimeInterval = 10
 
-    /// The iPhone's word on an act. Of one that isn't here any more there is nothing to do.
-    mutating func hear(_ word: WatchSaid.Word) {
+    /// The iPhone's word on an act, said `at` that time of its clock. Of one that isn't here any more there is nothing to do.
+    mutating func hear(_ word: WatchSaid.Word, at: TimeInterval) {
         guard let i = items.firstIndex(where: { $0.id == word.id }) else { return }
         switch word.outcome {
-        case .saved, .done, .gone, .alerts: items.remove(at: i)
+        case .saved(let entry, _, _):
+            var act = items.remove(at: i).act
+            act.what = .log(entry)
+            settled.append(Settled(act: act, at: at))
+        case .done:
+            let act = items.remove(at: i).act
+            // an answer to an alert is on no list
+            if act.what.side == nil { settled.append(Settled(act: act, at: at)) }
+        case .gone, .alerts: items.remove(at: i)
         case .pens(let doses):
             // of an older try, which didn't know them yet
             if case .log(_, let known) = items[i].act.what, !known.isEmpty, Set(doses).isSubset(of: Set(known)) {
@@ -152,8 +172,17 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         }
     }
 
-    /// The iPhone's log as its message has it: what is there was saved, though its answer never came.
-    mutating func hear(log ids: Set<String>) -> [String] {
+    /// The iPhone's log as its message has it, `written` at that time of its clock: what is there was saved, though its answer never came.
+    mutating func hear(log ids: Set<String>, whose: String?, written: TimeInterval) -> [String] {
+        settled.removeAll {
+            if $0.act.whose != whose || written > $0.at + Self.known { return true }
+            return switch $0.act.what {
+            case .log: ids.contains($0.act.id)
+            case .delete(let id, _), .undo(let id): !ids.contains(id)
+            case .edit: false
+            case .mute, .unmute, .repeatLess, .repeatAsUsual, .heard: true
+            }
+        }
         let there = items.filter {
             guard case .log = $0.act.what else { return false }
             return $0.isTried && ids.contains($0.id)
@@ -161,17 +190,19 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         items.removeAll { there.contains($0.id) }
         return there
     }
+    /// What the iPhone writes this long after it did an act knows of it.
+    static let known: TimeInterval = 60
 
     // MARK: shown
 
-    /// The day's entries with what waits here already in them. What isn't saved isn't among them.
-    func shown(on marks: [GraphMark]) -> [GraphMark] {
+    /// The day's entries of the log `whose`, with what waits here already in them. What isn't saved isn't among them.
+    func shown(on marks: [GraphMark], whose: String?) -> [GraphMark] {
         var all = marks
-        for item in waiting {
-            switch item.act.what {
+        for act in settled.map(\.act) + waiting.map(\.act) where act.whose == whose {
+            switch act.what {
             case .log(let entry, _):
-                if !all.contains(where: { $0.id == item.id }) {
-                    all.append(GraphMark(t: TimeInterval(entry.t), k: entry.k.rawValue, a: entry.a, id: item.id))
+                if !all.contains(where: { $0.id == act.id }) {
+                    all.append(GraphMark(t: TimeInterval(entry.t), k: entry.k.rawValue, a: entry.a, id: act.id))
                 }
             case .edit(let id, _, let to):
                 for i in all.indices where all[i].id == id { (all[i].t, all[i].a) = (TimeInterval(to.t), to.a) }
@@ -200,6 +231,11 @@ nonisolated struct WatchOutboxFile: Sendable {
     let folder: URL?
 
     private var file: URL? { folder?.appending(path: "watch.outbox", directoryHint: .notDirectory) }
+
+    /// For whoever only shows it: a complication.
+    func look() -> WatchOutbox? {
+        file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(WatchOutbox.self, from: $0) }
+    }
 
     /// nil = there is one that can't be read now (this watch wasn't unlocked yet): nothing may be written over it.
     func read() -> WatchOutbox? {

@@ -404,8 +404,10 @@ private final class WristAir: WatchCarrying {
         post.hear(WatchBell(at: 20, whose: "me", all: .untilTurnedOff))
         post.hear(WatchBell(at: 10, whose: "me"))
         #expect(post.bell?.all == .untilTurnedOff)
-        // another person's always
-        post.hear(WatchBell(at: 5, whose: "you"))
+        // another person's only with their card
+        post.hear(WatchBell(at: 25, whose: "you"))
+        #expect(post.bell?.whose == "me")
+        post.hear(WatchBell(at: 5, whose: "you"), isMessage: true)
         #expect(post.bell?.whose == "you")
     }
 

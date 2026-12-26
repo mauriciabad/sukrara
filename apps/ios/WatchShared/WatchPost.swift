@@ -156,24 +156,33 @@ final class WatchPost {
                 // an older answer says nothing of what was taken back since
                 if new[word.id] != nil { said[word.id] = word.outcome }
                 if case .alerts(let stands) = word.outcome { hear(stands) }
-                new.hear(word)
+                new.hear(word, at: answer.now)
             }
             _ = keep(new)
             return atOnce && answer.isOtherTime
         }
     }
 
-    func hear(_ stands: WatchBell?) {
-        guard let stands, bell.map({ stands.at >= $0.at || $0.whose != stands.whose }) ?? true else { return }
+    /// `isMessage`: the iPhone's newest card came with it, so it is about whoever that shows. An answer may be about the person before.
+    func hear(_ stands: WatchBell?, isMessage: Bool = false) {
+        guard let stands else { return }
+        if let bell, isMessage && bell.whose != stands.whose ? false : stands.at < bell.at || stands.whose != bell.whose
+        {
+            return
+        }
         bell = stands
     }
 
-    /// The iPhone's message: its clock when it came at once, and the ids of its log.
-    func hear(log ids: Set<String>, clock: TimeInterval?) {
+    /// The iPhone's message. `atOnce`: not through iOS's queue, so its clock is right.
+    func hear(_ message: WatchMessage, atOnce: Bool) {
         open()
         var new = box
-        if let clock { new.hear(clock: clock, now: now()) }
-        for id in new.hear(log: ids) { said[id] = said[id] ?? .done }
+        if atOnce { new.hear(clock: message.sent, now: now()) }
+        hear(message.bell, isMessage: true)
+        let ids = Set((message.card?.data.marks ?? []).map(\.id))
+        for id in new.hear(log: ids, whose: message.log?.whose, written: message.card?.writtenAt ?? message.sent) {
+            said[id] = said[id] ?? .done
+        }
         _ = keep(new)
     }
 }
