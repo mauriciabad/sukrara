@@ -25,7 +25,7 @@ final class HandSharing: SharingEngine {
         (self.log, self.telling) = (log, telling)
     }
 
-    func clearLines() { (lines, alerts) = ([], []) }
+    func clearLines() { (lines, alerts, stored) = ([], [], []) }
 
     /// How the followers would see the person now.
     private(set) var me: Me?
@@ -64,7 +64,10 @@ final class HandSharing: SharingEngine {
     func readings(_ new: [Reading], from source: String, of history: String, whole: Bool) {
         lines.append("\(whole ? "all" : "new") \(history) \(new.map { Int($0.mgdl) })")
     }
+    /// Every version of an entry that went to the followers.
+    private(set) var stored: [Treatment] = []
     func stored(_ entry: SharedEntry, in history: String) {
+        stored.append(entry.treatment)
         lines.append("\(entry.treatment.del ? "gone" : "entry") \(history) \(entry.treatment.a)")
     }
     func source(says state: String, until: Date?, of history: String) { lines.append("source \(history) \(state)") }

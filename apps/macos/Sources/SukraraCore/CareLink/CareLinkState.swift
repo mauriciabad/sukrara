@@ -19,6 +19,10 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     /// The pump's manual boluses and meals by id (a moving 24-hour window: never deleted when it leaves it; one an
     /// answer no longer lists inside its span goes, `CareLink.reconcile`).
     public var fromPump: [String: CareLinkTreatment]
+    /// The versions (epoch ms) of those that changed once they were told: a bolus is listed while it runs, and its amount put right after it.
+    public var pumpVersions: [String: Int64]?
+    /// Those CareLink no longer lists, as deleted entries.
+    public var pumpGone: [String: Treatment]?
     /// Where earlier answers placed each stamp, and their offsets (docs/51 "Clocks": travel, a clock set by hand).
     public var clocks: CareLinkClocks?
     /// This Mac's treatment log, by id, tombstones included.
@@ -52,6 +56,39 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     /// The pump's entries, oldest first.
     public var pumpEntries: [CareLinkTreatment] {
         fromPump.values.sorted { ($0.t, $0.kind.rawValue, $0.id) < ($1.t, $1.kind.rawValue, $1.id) }
+    }
+
+    /// The pump's entries as a log that others follow: whoever has one takes only a newer version of it, and hears that it went only from a
+    /// deleted one (Android's `CareLinkTreatments`). The first version is the pump's own time, so a log read anew has the same ones.
+    public var pumpLog: [Treatment] {
+        let listed = pumpEntries.map { entry in
+            var one = entry.treatment
+            one.u = pumpVersions?[entry.id] ?? one.u
+            return one
+        }
+        return listed + (pumpGone ?? [:]).values.sorted { ($0.t, $0.id) < ($1.t, $1.id) }
+    }
+
+    /// The pump's entries mirror the answer `d` where it speaks: a stamp CareLink rewrote never leaves a copy.
+    public mutating func mirror(_ d: CareLinkDisplay, at now: Date) {
+        let told = Dictionary(pumpLog.map { ($0.id, $0) }) { $1 }
+        let next = CareLink.reconcile(fromPump, d, keepFrom: .min)
+        let ms = Int64(now.timeIntervalSince1970 * 1000)
+        var (versions, gone) = (pumpVersions ?? [:], pumpGone ?? [:])
+        for entry in next.fresh {
+            guard let was = told[entry.id], was.del || was.a != entry.amount || was.t != Int64(entry.t) else {
+                continue
+            }
+            versions[entry.id] = max(ms, was.u + 1)
+            gone[entry.id] = nil
+        }
+        for id in next.gone {
+            guard var was = told[id] else { continue }
+            (was.del, was.u) = (true, max(ms, was.u + 1))
+            gone[id] = was
+            versions[id] = nil
+        }
+        (fromPump, pumpVersions, pumpGone) = (next.kept, versions, gone)
     }
 
     /// The id the readings and logs are kept under: the account and whose glucose it reads (its own: the account).

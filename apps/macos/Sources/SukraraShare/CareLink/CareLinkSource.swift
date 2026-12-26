@@ -76,6 +76,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var deleted: [Treatment] = []
     /// The pump's manual boluses and meals (read-only, D4), oldest first.
     public var fromPump: [CareLinkTreatment]
+    /// The same as a log others follow, those that went as deleted ones (`CareLinkState.pumpLog`).
+    public var pumpLog: [Treatment] = []
     public var lastAnswer: Date?
     /// The sensor CareLink says (its end and state; nil = unknown).
     public var sensor: CareLinkSensor?
@@ -567,6 +569,7 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.treatments = []
             snap.deleted = []
             snap.fromPump = []
+            snap.pumpLog = []
             snap.sensor = nil
             snap.readings = []
             current = snap
@@ -814,6 +817,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.deleted = log.deleted
         snap.clock = log.clocks?.anchors.last
         snap.fromPump = log.pumpEntries
+        snap.pumpLog = log.pumpLog
     }
 
     /// `whose` history: open already in this run, else its folder's.
@@ -938,8 +942,7 @@ public actor CareLinkSource: CareLinkSourcing {
             guard gen == generation, let now = histories[whose]?.log else { return Cycle(outcome: .ok) }
             s = now
             if let sensor = d.sensor { s.sensor = sensor }
-            // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
-            s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
+            s.mirror(d, at: clock.now)
             // the pump's data for the hub; her boluses' details point at the treatments the log keeps
             let (u, memory) = CareLinkPumpMap.update(d, memory: s.pumpMemory ?? CareLinkPumpMemory())
             s.pumpMemory = memory
@@ -970,6 +973,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.sensor = s.sensor
         snap.clock = s.clocks?.anchors.last
         snap.fromPump = s.pumpEntries
+        snap.pumpLog = s.pumpLog
         snap.name = s.name
         snap.outcome = .ok
         snap.online = true

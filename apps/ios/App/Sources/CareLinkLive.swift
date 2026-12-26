@@ -42,14 +42,14 @@ nonisolated extension CareLinkSnapshot {
     /// What it says of `wanted` (`CareLinkState.whose`); nil while it still speaks of another person, or of nobody.
     func heard(of wanted: String, at now: Date) -> Heard? {
         guard running, !wanted.isEmpty, whose == wanted else { return nil }
-        let given = fromPump.map(\.treatment)
         return Heard(
             history: KeptHistory.id(.miniMed, whose), name: name.orNil, readings: readings,
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             sensor: heard ? life(at: now).map { SensorInfo($0.wearer, renew: .pump) } : nil,
             log: LogFacts(
-                entries: treatments + deleted + given,
-                locks: Dictionary(given.map { ($0.id, LogFacts.Lock.pump) }, uniquingKeysWith: { first, _ in first })))
+                entries: treatments + deleted + pumpLog,
+                locks: Dictionary(pumpLog.map { ($0.id, LogFacts.Lock.pump) }, uniquingKeysWith: { first, _ in first }))
+        )
     }
 }
 
