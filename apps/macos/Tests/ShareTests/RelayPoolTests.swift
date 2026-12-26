@@ -49,6 +49,25 @@ import Testing
         await pool.stop()
     }
 
+    /// What time it is by a relay is told once, before anything it sends (#396).
+    @Test func aRelaysTimeIsToldAsItConnects() async throws {
+        let factory = FakeWebSocketFactory()
+        let pool = pool(factory)
+        await pool.start()
+        #expect(await factory.waitForConnections(1))
+        let at = Date(timeIntervalSince1970: 1_792_087_200)
+        factory.sockets[0].served = at
+        for _ in 0..<2 { factory.sockets[0].push("[\"EOSE\",\"live\"]") }
+        var told: [RelayInbound] = []
+        for await message in pool.inbound {
+            told.append(message)
+            if told.count == 4 { break }
+        }
+        let end = RelayInbound.endOfStored(subscription: "live", relay: "relay.test.invalid")
+        #expect(told == [.served(at), .connection(.connected, relay: "relay.test.invalid"), end, end])
+        await pool.stop()
+    }
+
     @Test func sameFilterIsNotResent() async throws {
         let factory = FakeWebSocketFactory()
         let pool = pool(factory)

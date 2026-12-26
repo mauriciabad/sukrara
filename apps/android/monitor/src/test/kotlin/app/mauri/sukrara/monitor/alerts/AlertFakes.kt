@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Reading
@@ -194,6 +195,8 @@ class FakeAlarm : AlertAlarm {
 class AlertRig(
     val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L)),
     val record: StateStore<AlertRecord> = InMemoryStateStore(AlertRecord()),
+    /** What the runtime takes for the time: [clock], or that one put right by what is heard (#396). */
+    private val time: Clock = clock,
 ) {
     val settingsRepo = InMemorySettingsRepository()
 
@@ -251,7 +254,7 @@ class AlertRig(
         alarm,
         events,
         { published = it },
-        clock,
+        time,
         newId = { "id${++ids}" },
         lockedBoot = { lockedBoot = it },
         elapsed = { elapsed },

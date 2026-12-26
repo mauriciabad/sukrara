@@ -63,7 +63,7 @@ final class WindowCoordinator {
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
         settings.pumpArrows = { [weak model] in model?.pumpArrows ?? false }
         settings.arrowArrives = { [weak model] in
-            let now = Date()
+            let now = HeardClock.rightNow()
             return TrendRate.arrives(
                 model?.readings(since: now.addingTimeInterval(-TrendRate.arrivesWithin)) ?? [], now: now)
         }
@@ -73,7 +73,8 @@ final class WindowCoordinator {
         // the rows' glucose then: the readings the card shows (each with its own trend) and the card's unit
         treatments.readings = { [weak model] in
             // its 31 calendar days (32 × 24 h hold them), never the whole 90 days
-            model?.readings(since: Date().addingTimeInterval(-Double(TreatmentsModel.shownDays + 1) * 86_400)) ?? []
+            model?.readings(
+                since: HeardClock.rightNow().addingTimeInterval(-Double(TreatmentsModel.shownDays + 1) * 86_400)) ?? []
         }
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
         treatments.arrows = { [weak model] in model?.graph.drawnArrows ?? .turning }
@@ -329,7 +330,7 @@ final class WindowCoordinator {
     /// now; then the window opens on that change, to correct or delete it.
     func logSetChange() {
         guard treatments.canWrite else { return openPump() }
-        let change = pumpPage.change(at: Int64(Date().timeIntervalSince1970))
+        let change = pumpPage.change(at: Int64(HeardClock.rightNow().timeIntervalSince1970))
         Task {
             if await treatments.log(change) {
                 NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
@@ -460,7 +461,7 @@ final class WindowCoordinator {
                 focus: field, focusRequests: addFocus,
                 quiet: { [weak model] rapid, carbs, at in
                     TreatmentQuietNote.of(
-                        rapid: rapid, carbs: carbs, at: at, now: Int64(Date().timeIntervalSince1970),
+                        rapid: rapid, carbs: carbs, at: at, now: Int64(HeardClock.rightNow().timeIntervalSince1970),
                         settings: model?.alerts?.settings, mirroring: model?.alerts?.mirroring ?? false)
                 },
                 penDuplicates: { [weak self] entries in self?.treatments.penDuplicates(of: entries) ?? [] },

@@ -48,6 +48,7 @@ public final class HeardClock: TimeSource {
         var server: Mark?
         /// The readings in use are stamped by this device: nobody else's word counts.
         var own = false
+        var takenBack = 0
 
         func now(_ here: Date, _ steady: TimeInterval?) -> Date {
             guard let by = mark?.by(here, steady), by > here.addingTimeInterval(HeardClock.tolerance) else {
@@ -87,9 +88,15 @@ public final class HeardClock: TimeSource {
         return known.withLock { $0.now(here, steady).timeIntervalSince(here) }
     }
 
+    public var takenBack: Int { known.withLock { $0.takenBack } }
+
     public func served(_ at: Date) {
-        let mark = Mark(at: at, here: device.now, steady: device.monotonic)
-        known.withLock { $0.server = mark }
+        let here = device.now, steady = device.monotonic
+        known.withLock { k in
+            k.server = Mark(at: at, here: here, steady: steady)
+            // somebody ahead of this device's clock was believed before: it was right
+            if Self.near(at, here), k.now(here, steady) != here { Self.set(here, &k, here, steady) }
+        }
     }
 
     public func heard(answer times: [Date]) {
@@ -103,14 +110,17 @@ public final class HeardClock: TimeSource {
         known.withLock { k in
             guard !k.own, at < here.addingTimeInterval(Self.most) else { return }
             let now = k.now(here, steady)
-            let server = live ? nil : k.server?.by(here, steady)
-            func set(_ at: Date) {
-                k.mark = Mark(at: at, here: here, steady: steady)
-                k.doubt = nil
-            }
-            if let server, Self.near(server, here) {
-                set(here)  // a server says that this device's clock is right, whatever a reading does
-            } else if let server, at > server.addingTimeInterval(Self.told) {
+            let said = k.server?.by(here, steady)
+            // a server says that this device's clock is right, whatever a reading or the wearer's phone does: nothing moves
+            if let said, Self.near(said, here) { return Self.set(here, &k, here, steady) }
+            // without one only what is said at that very moment tells the time: a message kept somewhere may be dated by a clock that
+            // was ahead then
+            guard live || said != nil else { return }
+            // the wearer's phone was ahead and is right again: it says the same as this device's clock
+            if said == nil, Self.near(at, here) { return Self.set(here, &k, here, steady) }
+            let server = live ? nil : said
+            func set(_ at: Date) { Self.set(at, &k, here, steady) }
+            if let server, at > server.addingTimeInterval(Self.told) {
                 // ahead of what a server says too: one entry with a wrong date, an uploader whose clock is fast
             } else if at > now.addingTimeInterval(Self.tolerance) || (k.mark?.guess == true && now != here) {
                 set(server.map { max(at, $0) } ?? at)
@@ -162,5 +172,57 @@ public final class HeardClock: TimeSource {
         }
     }
 
+    /// It is `at` now. Earlier than it was taken to be: somebody's clock was ahead and believed.
+    private static func set(_ at: Date, _ k: inout Known, _ here: Date, _ steady: TimeInterval?) {
+        if k.now(here, steady).timeIntervalSince(at) > tolerance { k.takenBack += 1 }
+        k.mark = Mark(at: at, here: here, steady: steady)
+        k.doubt = nil
+    }
+
     private static func near(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) <= tolerance }
+}
+
+/// What one keeper of readings took in although this device's own clock says that they are of later (#396). If that clock was right
+/// after all (`TimeSource.takenBack`: the wearer's was ahead), they go again, as if they had been refused when they came: else the last
+/// of them would stay the newest until its time comes, and a new low reach neither the card nor the alert rules.
+public struct TakenAhead: Sendable {
+    /// Those to forget: these times, and all dated `after` that.
+    public struct Wrong: Sendable, Equatable {
+        public let times: Set<Date>
+        public let after: Date
+
+        public init(times: Set<Date>, after: Date) { (self.times, self.after) = (times, after) }
+
+        public func has(_ t: Date) -> Bool { t > after || times.contains(t) }
+    }
+
+    private static let most = 1500
+    private var times: Set<Date> = []
+    private var seen: Int
+
+    public init(_ clock: any TimeSource) { seen = clock.takenBack }
+
+    /// Readings of `times` came. Ask `wrong` after it.
+    public mutating func took(_ times: some Sequence<Date>, _ clock: any TimeSource) {
+        let latest = clock.now.addingTimeInterval(HeardClock.tolerance - clock.put)
+        for t in times { if t > latest { self.times.insert(t) } else { self.times.remove(t) } }
+        if self.times.count > Self.most { self.times = Set(self.times.sorted().suffix(Self.most - 60)) }
+    }
+
+    /// Once, after this device's clock proved right: what is to go.
+    public mutating func wrong(_ clock: any TimeSource) -> Wrong? {
+        let now = clock.takenBack
+        guard now != seen else {
+            // this device's clock was put right: they were
+            if clock.put == 0 { times = [] }
+            return nil
+        }
+        defer { (seen, times) = (now, []) }
+        return Wrong(times: times, after: clock.now.addingTimeInterval(HeardClock.tolerance))
+    }
+}
+
+extension HeardClock {
+    /// `shared`'s: for what the app's windows date and count by themselves (a dose logged as *Now* is judged by the alert rules' now).
+    public static func rightNow() -> Date { shared.now }
 }

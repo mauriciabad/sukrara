@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import Network
+import Synchronization
 
 /// One WebSocket connection carrying text frames (NIP-01 messages).
 public protocol WebSocket: Sendable {
@@ -13,6 +14,8 @@ public protocol WebSocket: Sendable {
     /// receiving meanwhile: the answer may be read only for a `receive()` (Network.framework), else this can wait forever.
     func ping() async throws
     func cancel()
+    /// What time it is now by the relay's own clock, from its answer's `Date` as it connected; nil = it didn't say.
+    var served: Date? { get }
 }
 
 /// Makes connections. `RelayPool` takes one so tests inject fakes and never open a socket to a real relay.
@@ -35,6 +38,8 @@ final class RelayWebSocket: WebSocket {
     static let maximumMessageSize = 1 << 20
 
     let connection: NWConnection
+    /// The relay's own time as the socket opened, and when that was on the clock that never jumps.
+    private let opened = Mutex<(at: Date, then: ContinuousClock.Instant)?>(nil)
     private let queue = DispatchQueue(label: "app.mauri.sukrara.relay-socket")
 
     /// The connection ended (a close frame, or nothing more to read).
@@ -49,14 +54,25 @@ final class RelayWebSocket: WebSocket {
         let parameters: NWParameters = url.scheme == "wss" ? .tls : .tcp
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
         let connection = NWConnection(to: .url(url), using: parameters)
-        connection.stateUpdateHandler = { [weak connection] state in
+        self.connection = connection
+        connection.stateUpdateHandler = { [weak self, weak connection] state in
             switch state {
+            case .ready:
+                let metadata = connection?.metadata(definition: NWProtocolWebSocket.definition)
+                let headers = (metadata as? NWProtocolWebSocket.Metadata)?.additionalServerHeaders ?? []
+                let then = ContinuousClock.now
+                if let at = headers.first(where: { $0.0.lowercased() == "date" }).flatMap({ HTTPDate.of($0.1) }) {
+                    self?.opened.withLock { $0 = (at, then) }
+                }
             case .waiting, .failed: connection?.cancel()
             default: break
             }
         }
-        self.connection = connection
         connection.start(queue: queue)
+    }
+
+    var served: Date? {
+        opened.withLock { $0.map { $0.at.addingTimeInterval((ContinuousClock.now - $0.then) / .seconds(1)) } }
     }
 
     func send(_ text: String) async throws {

@@ -139,6 +139,14 @@ public actor ReadingsFileStore: ReadingsStoring {
         }
     }
 
+    public func remove(_ wrong: TakenAhead.Wrong) throws {
+        let open = openPart()
+        let right = open.filter { !wrong.has($0.t) }
+        guard right.count != open.count else { return }
+        cache = right
+        try rewrite()
+    }
+
     public func removeAll() throws {
         cache = []
         unsaved = false

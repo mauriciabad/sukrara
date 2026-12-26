@@ -217,11 +217,11 @@ private struct WhenRows: View {
         .onChange(of: moment) { old, new in
             // *Custom* starts at the moment that was picked
             guard new == .custom else { return }
-            if case .ago(let minutes) = old { date = .now.addingTimeInterval(TimeInterval(-minutes * 60)) }
-            if old == .now { date = .now }
+            if case .ago(let minutes) = old { date = PhoneClock().now.addingTimeInterval(TimeInterval(-minutes * 60)) }
+            if old == .now { date = PhoneClock().now }
         }
         if moment == .custom {
-            DatePicker("Time", selection: $date, in: ...Date.now)
+            DatePicker("Time", selection: $date, in: ...PhoneClock().now)
         }
     }
 

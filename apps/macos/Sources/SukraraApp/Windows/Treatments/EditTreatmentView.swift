@@ -16,7 +16,7 @@ struct EditTreatmentView: View {
     /// kept), waited for: false = this Mac couldn't store it, and the sheet says so with what was typed still in it.
     let save: (_ amount: Double, _ note: String, _ at: Int64, _ set: (type: String, days: Int?)?) async -> Bool
     let cancel: () -> Void
-    var now: () -> Date = Date.init
+    var now: () -> Date = HeardClock.rightNow
     /// Her set types (a set change's picker shows with two or more) and her own type's length.
     var sets = SetChoice()
     @State private var text: String

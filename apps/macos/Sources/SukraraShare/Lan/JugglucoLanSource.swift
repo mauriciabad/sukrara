@@ -165,6 +165,8 @@ public actor JugglucoLanSource: LanSourcing {
     /// This Juggluco has no list of both sensors (`stream`): its history has to tell.
     private var listless = false
     private let clock: any TimeSource
+    /// The readings that only the phone's word on the time let in.
+    private var ahead: TakenAhead
     private let interfaces: @Sendable () -> [LanInterface]
     private let sleep: @Sendable (Double) async throws -> Void
     private let backoff: Backoff
@@ -226,6 +228,7 @@ public actor JugglucoLanSource: LanSourcing {
         self.peopleFile = people
         self.pause = pause
         self.clock = clock
+        ahead = TakenAhead(clock)
         self.interfaces = interfaces
         self.sleep = sleep
         self.backoff = backoff
@@ -637,8 +640,7 @@ public actor JugglucoLanSource: LanSourcing {
                 let (status, body) = try await http.get(
                     JugglucoApi.entriesURL(base, count: await historyCount(mine)), headers: headers, timeout: 15)
                 try Self.check(status)
-                let now = heard(try JugglucoApi.entries(body, now: .distantFuture).last)
-                let entries = try JugglucoApi.entries(body, now: now)
+                let entries = try JugglucoApi.entries(body, now: clock.now)
                 var unsaid = false
                 switch try await whose(
                     body, base, headers: headers, who: who, mine, listsNothing: listsNothing)
@@ -689,12 +691,15 @@ public actor JugglucoLanSource: LanSourcing {
                 let (liveStatus, lines) = try await http.lines(JugglucoApi.liveURL(base), headers: headers)
                 try Self.check(liveStatus)
                 var parser = SseParser()
+                // it says another time than this Mac took it to be: its list is read again by that one
+                var isLater = false
                 for try await line in lines {
                     attempt = 0
-                    let read = parser.feed(line).flatMap { data in
-                        let now = heard(JugglucoApi.live(data, now: .distantFuture))
-                        return JugglucoApi.live(data, now: now).map { (data, $0) }
-                    }
+                    let put = clock.put
+                    let data = parser.feed(line)
+                    if let data { await heard(JugglucoApi.live(data, now: .distantFuture), link) }
+                    let read = data.flatMap { data in JugglucoApi.live(data, now: clock.now).map { (data, $0) } }
+                    isLater = abs(clock.put - put) > 60
                     if let (data, r) = read {
                         if gen == generation { current.lastAnswer = clock.now }
                         newest = max(newest ?? r.t, r.t)
@@ -704,6 +709,7 @@ public actor JugglucoLanSource: LanSourcing {
                             break
                         }
                         try await onLive(r, data, link)
+                        if isLater { break }
                     } else {
                         // Juggluco sends a line every 20 s, also with nothing to say: the other sensor's turn may have come
                         answered(gen: gen)
@@ -715,7 +721,7 @@ public actor JugglucoLanSource: LanSourcing {
                 guard !Task.isCancelled, gen == generation else { return }
                 if typed.isEmpty, looksOn(base, newest) { continue }
                 Self.log.info("live stream ended")
-                if unsaid, listsNothing { continue }
+                if isLater || unsaid && listsNothing { continue }
             } catch let error where !idle.isEmpty && error as? JugglucoError != .localNetworkDenied {
                 guard !Task.isCancelled else { return }
                 // theirs answers, this one doesn't
@@ -927,10 +933,16 @@ public actor JugglucoLanSource: LanSourcing {
         tracker.turns.counts(e.serial, at: e.reading.t.timeIntervalSince1970)
     }
 
-    /// What time it is once the phone's Juggluco gave `newest`: with this Mac's clock behind, it isn't from the future (#396).
-    private func heard(_ newest: Reading?) -> Date {
-        if let newest { clock.heard(newest.t, live: false) }
-        return clock.now
+    /// A value of just now says what time it is by the phone: with this Mac's clock behind, it isn't from the future (#396). Its list
+    /// says nothing: an entry of it may be from when the phone's clock was ahead, and Juggluco sends no time of its own to tell by.
+    private func heard(_ live: Reading?, _ link: Link) async {
+        guard let live, link.gen == generation else { return }
+        clock.heard(live.t, live: true)
+        ahead.took([live.t], clock)
+        guard let wrong = ahead.wrong(clock) else { return }
+        let history = history(link.who)
+        try? await history.readings.remove(wrong)
+        await refreshReadings(history, gen: link.gen)
     }
 
     /// A connection's history (`readings`, from `body`): what the sensor whose turn it was gave. Juggluco answers with the one that

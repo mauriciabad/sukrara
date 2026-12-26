@@ -63,6 +63,8 @@ public enum RelayInbound: Equatable, Sendable {
     /// The relay closed a subscription (reason text from the relay; auth-required is handled inside the pool).
     case closed(subscription: String, reason: String, relay: String)
     case connection(RelayConnection, relay: String)
+    /// What time it is by a relay just connected (the `Date` of its answer, over TLS only): it says whether this device's clock is right.
+    case served(Date)
 }
 
 /// A relay's NIP-01 answer to an event we sent, `["OK", <event id>, <true|false>, <message>, …]` (PROTOCOL-v2 "Relay

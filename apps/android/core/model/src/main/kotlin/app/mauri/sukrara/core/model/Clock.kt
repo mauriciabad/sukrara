@@ -19,6 +19,9 @@ interface Clock {
     /** How far this device's clock is behind the readings' (over 5 min: the person is told); null = it isn't ([HeardClock]). */
     val behind: Duration? get() = null
 
+    /** How many times it proved earlier than others had said ([HeardClock], [TakenAhead]). */
+    val takenBack: Int get() = 0
+
     /** [at] as this device's own clock would tell it: for what goes by that clock alone (a system alarm, another process). */
     fun here(at: Instant): Instant = at
 

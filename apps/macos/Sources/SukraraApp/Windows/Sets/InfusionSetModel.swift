@@ -13,7 +13,7 @@ public final class InfusionSetModel {
     @ObservationIgnored let app: AppModel
     @ObservationIgnored let treatments: TreatmentsModel
     @ObservationIgnored let store: any SettingsStoring
-    @ObservationIgnored var now: () -> Date = Date.init
+    @ObservationIgnored var now: () -> Date = HeardClock.rightNow
     /// *Log Change…* and *Edit…*: the treatment window on its set side, for a new change or the one it corrects.
     @ObservationIgnored var logChange: () -> Void = {}
     @ObservationIgnored var editChange: (Treatment) -> Void = { _ in }

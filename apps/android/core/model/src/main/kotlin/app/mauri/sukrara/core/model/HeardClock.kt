@@ -41,6 +41,9 @@ class HeardClock(
     /** The readings in use are stamped by this device: nobody else's word counts. */
     @Volatile private var own = false
 
+    @Volatile override var takenBack = 0
+        private set
+
     override val zone get() = device.zone
 
     override fun now(): Instant = now(device.now())
@@ -58,6 +61,9 @@ class HeardClock(
 
     override fun served(at: Instant) {
         server = mark(at)
+        // somebody ahead of this device's clock was believed before: it was right
+        val here = device.now()
+        if (near(at, here) && now(here) != here) set(here)
     }
 
     override fun heard(answer: Collection<Instant>) {
@@ -72,14 +78,17 @@ class HeardClock(
         val here = device.now()
         if (own || at > here + MOST) return
         val now = now(here)
-        val server = if (live) null else server?.by(here)
+        val said = server?.by(here)
+        // a server says that this device's clock is right, whatever a reading or the wearer's phone does: nothing moves
+        if (said != null && near(said, here)) return set(here)
+        // without one only what is said at that very moment tells the time: a message kept somewhere may be dated by a clock that was
+        // ahead then
+        if (!live && said == null) return
+        // the wearer's phone was ahead and is right again: it says the same as this device's clock
+        if (said == null && near(at, here)) return set(here)
+        val server = if (live) null else said
         val was = mark
         when {
-            // a server says that this device's clock is right, whatever a reading does
-            server != null && near(server, here) -> {
-                set(here)
-            }
-
             // ahead of what a server says too: one entry with a wrong date, an uploader whose clock is fast
             server != null && at > server + TOLD -> {
                 return
@@ -130,7 +139,9 @@ class HeardClock(
         if (own) forget()
     }
 
+    /** It is [at] now. Earlier than it was taken to be: somebody's clock was ahead and believed. */
     private fun set(at: Instant) {
+        if (now() > at + TOLERANCE) takenBack++
         mark = mark(at)
         doubt = null
     }
@@ -167,5 +178,47 @@ class HeardClock(
 
         /** Nor does anything heard that is further ahead: no clock is set back this far, a damaged or absurd time is. */
         val MOST: Duration = Duration.ofDays(366)
+    }
+}
+
+/**
+ * What one keeper of readings took in although this device's own clock says that they are of later (#396; the Mac's `TakenAhead`). If
+ * that clock was right after all ([Clock.takenBack]: the wearer's was ahead), they go again, as if they had been refused when they came:
+ * else the last of them would stay the newest until its time comes, and a new low reach neither the card nor the alert rules.
+ */
+class TakenAhead(
+    private val clock: Clock,
+) {
+    /** Those to leave out: these [times], and all dated after [after]. */
+    class Wrong(
+        val times: Set<Instant>,
+        val after: Instant,
+    )
+
+    private var times: Set<Instant> = emptySet()
+    private var seen = clock.takenBack
+
+    /** Readings of [new] came. Ask [wrong] after it. */
+    fun took(new: Collection<Instant>) {
+        val latest = clock.here(clock.now()) + HeardClock.TOLERANCE
+        val (ahead, right) = new.partition { it > latest }
+        times = times - right.toSet() + ahead
+        if (times.size > MOST) times = times.sorted().takeLast(MOST - 60).toSet()
+    }
+
+    /** Once, after this device's clock proved right: what is to go. */
+    fun wrong(): Wrong? {
+        val now = clock.takenBack
+        if (now == seen) {
+            // this device's clock was put right: they were
+            if (clock.now().let { clock.here(it) == it }) times = emptySet()
+            return null
+        }
+        seen = now
+        return Wrong(times, clock.now() + HeardClock.TOLERANCE).also { times = emptySet() }
+    }
+
+    private companion object {
+        const val MOST = 1500
     }
 }

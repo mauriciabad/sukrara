@@ -55,6 +55,7 @@ struct HistoryOlderTests {
         func load(since: Date) async throws -> [Reading] { throw Gone() }
         func merge(_ readings: [Reading]) async throws { throw Gone() }
         func correct(_ readings: [Reading]) async throws { throw Gone() }
+        func remove(_ wrong: TakenAhead.Wrong) async throws { throw Gone() }
         func removeAll() async throws { throw Gone() }
         var issue: StoreIssue? { get async { nil } }
     }

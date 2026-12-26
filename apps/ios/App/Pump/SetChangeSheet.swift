@@ -136,10 +136,10 @@ struct SetChangeForm: View {
         Section {
             DatePicker(
                 selection: Binding {
-                    typed.at ?? .now
+                    typed.at ?? PhoneClock().now
                 } set: {
                     typed.at = $0
-                }, in: ...Date.now
+                }, in: ...PhoneClock().now
             ) {
                 Text(.pump("When"))
             }
@@ -164,7 +164,7 @@ struct SetChangeForm: View {
                         ).oneStop)
                 }
                 if let days = form.days(care, set) {
-                    let start = Int64((typed.at ?? .now).timeIntervalSince1970)
+                    let start = Int64((typed.at ?? PhoneClock().now).timeIntervalSince1970)
                     Text(.pump("Next change: \(PumpText.day(care.due(start, days: days)))"))
                 }
             }

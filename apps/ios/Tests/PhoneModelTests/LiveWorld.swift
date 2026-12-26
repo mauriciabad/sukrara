@@ -13,6 +13,9 @@ import Synchronization
 /// The hub with a desk, a clock and a notifier a test holds in its hand; its files are real ones, in a folder of its own.
 final class LiveWorld {
     let clock: FakeClock
+    /// What the app takes for the time: `clock`, or that one put right by what is heard (`HeardClock`, #396), anew with each start.
+    private(set) var time: any TimeSource
+    private let hearsTime: Bool
     let notifier = Rings()
     let home = URL.temporaryDirectory.appending(path: "hub-" + UUID().uuidString, directoryHint: .isDirectory)
     private(set) var desk = HandDesk()
@@ -36,20 +39,23 @@ final class LiveWorld {
     private let outside: (any Outside)?
 
     init(
-        at now: Date = Date(timeIntervalSince1970: 1_800_000_000), outside: (any Outside)? = nil,
+        at now: Date = Date(timeIntervalSince1970: 1_800_000_000), hearsTime: Bool = false,
+        outside: (any Outside)? = nil,
         shares: @escaping Shares = { _ in nil }, uploads: @escaping Uploads = { _ in nil }
     ) {
         clock = FakeClock(now, steady: true)
+        self.hearsTime = hearsTime
+        time = hearsTime ? HeardClock(clock) : clock
         self.outside = outside
         self.shares = shares
         self.uploads = uploads
-        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
+        logic = Self.make(desk, time, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
     private static func make(
-        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL,
+        _ desk: HandDesk, _ clock: any TimeSource, _ notifier: Rings, _ wake: HandWake, _ home: URL,
         _ outside: (any Outside)?, _ shares: Shares, _ uploads: Uploads, _ followersWake: HandWake, _ held: Held,
         _ cloud: MadeUpCloud
     ) -> LiveLogic {
@@ -85,7 +91,8 @@ final class LiveWorld {
         wake = HandWake()
         seen = Seen()
         followersWake = HandWake()
-        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
+        time = hearsTime ? HeardClock(clock) : clock
+        logic = Self.make(desk, time, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
     }
 
     func tell(_ news: SourceNews) async { await tell([news]) }

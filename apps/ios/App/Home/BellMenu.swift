@@ -96,7 +96,10 @@ struct MuteUntilView: View {
     @State private var problem: Problem?
 
     init(_ mute: MuteAll?) {
-        end = if case .until(let end) = mute { max(end, Self.soonest) } else { .now.addingTimeInterval(3 * 3600) }
+        end =
+            if case .until(let end) = mute { max(end, Self.soonest) } else {
+                PhoneClock().now.addingTimeInterval(3 * 3600)
+            }
     }
 
     var body: some View {
@@ -130,7 +133,7 @@ struct MuteUntilView: View {
         .takesFiles()
     }
 
-    private static var soonest: Date { .now.addingTimeInterval(5 * 60) }
+    private static var soonest: Date { PhoneClock().now.addingTimeInterval(5 * 60) }
 
     private var range: ClosedRange<Date> {
         Self.soonest...PhoneClock().now.addingTimeInterval(AlertLimits.longestMuteAllMin * 60)

@@ -9,12 +9,17 @@ import app.mauri.sukrara.alerts.AlertMachine
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertRole
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.core.data.readings.ClockedReadings
+import app.mauri.sukrara.core.data.readings.EarlierClock
+import app.mauri.sukrara.core.data.readings.EarlierReadings
 import app.mauri.sukrara.core.model.HeardClock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
+import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.OwnerFixtures.NOW
@@ -28,6 +33,7 @@ import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.SeenWraps
 import app.mauri.sukrara.share.owner.usecase.CreateIdentity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -48,8 +54,15 @@ import java.time.Instant
 class FollowingClockTest {
     private val ctx = OwnerFixtures.context()
 
-    /** Each minute of the same hour: the newest reading, how old the follower's phone takes it to be, what rings. */
-    private fun hour(back: Long): List<String> {
+    /**
+     * Each minute of the same hour: the newest reading, how old the follower's phone takes it to be, what rings. The follower's clock goes
+     * [back] at minute 6; or the wearer's is [ahead] from minute 2 to 9, with a [relay] that says the time or none.
+     */
+    private fun hour(
+        back: Long,
+        ahead: Long = 0,
+        relay: Boolean = false,
+    ): List<String> {
         val minutes = mutableListOf<String>()
         runTest {
             val right = FakeClock(Instant.ofEpochSecond(NOW))
@@ -57,8 +70,12 @@ class FollowingClockTest {
             var ms = 0L
             val time = HeardClock(device) { ms }
             val hub = FakeHub()
-            val got = mutableListOf<Reading>()
-            follow(right, time, hub, got)
+            val earlier = EarlierClock(InMemoryStateStore(EarlierReadings()), time, { ms })
+            val stored = InMemoryReadingsRepository().also { it.earlier = earlier::leavesOut }
+            val readings = ClockedReadings(stored, earlier, time)
+            val wearers = FakeClock(Instant.ofEpochSecond(NOW))
+            follow(wearers, time, hub, readings)
+            if (relay) time.served(right.now())
             val machine = AlertMachine(AlertRole.FOLLOWER_OWN, AlertSettings())
 
             fun now() = time.now().epochSecond
@@ -72,21 +89,24 @@ class FollowingClockTest {
             for (m in 1L..60) {
                 val passed = Duration.ofMinutes(1)
                 right.advance(passed)
+                wearers.advance(passed)
+                if (m == 2L) wearers.advance(Duration.ofMinutes(ahead))
+                if (m == 10L) wearers.advance(Duration.ofMinutes(-ahead))
                 device.advance(passed)
                 ms += passed.toMillis()
                 advanceTimeBy(passed.toMillis())
                 if (m == 6L) device.advance(Duration.ofMinutes(-back))
                 val rings = mutableListOf<String>()
                 if (m <= 11) {
-                    val new = Reading(right.now(), if (m == 11L) 62 else 120, 0.0, SourceId.Libre3)
+                    val new = Reading(wearers.now(), if (m == 11L) 62 else 120, 0.0, SourceId.Libre3)
                     hub.state.value = hub.state.value.let { it.copy(latest = new, recent = it.recent + new) }
                     runCurrent()
-                    got.lastOrNull()?.takeIf { it.t == new.t }?.let {
+                    readings.latest().first()?.takeIf { it.t == new.t }?.let {
                         rings += rang(AlertInput.Reading(AlertReading(it.t.epochSecond, it.mgdl, it.sensorRate)))
                     }
                 }
                 rings += rang(AlertInput.Tick)
-                val newest = got.maxByOrNull { it.t }
+                val newest = readings.latest().first()
                 minutes += "$m: ${newest?.mgdl} ${newest?.let { Duration.between(it.t, time.now()).toMinutes() }} min $rings"
             }
             if (back > 5) assertEquals(Duration.ofMinutes(back), time.behind)
@@ -98,7 +118,7 @@ class FollowingClockTest {
         right: FakeClock,
         time: HeardClock,
         hub: FakeHub,
-        got: MutableList<Reading>,
+        readings: ReadingsRepository,
     ) {
         val bus = RelayBus()
         val store = OwnerIdentityStore(InMemorySecureStore())
@@ -113,7 +133,7 @@ class FollowingClockTest {
                 crypto,
                 FollowerStore(InMemorySecureStore(), crypto),
                 { _, _ -> bus.link() },
-                InMemoryReadingsRepository(),
+                readings,
                 InMemoryTreatmentsRepository(),
                 time,
                 dispatcher,
@@ -126,7 +146,7 @@ class FollowingClockTest {
         runCurrent()
         backgroundScope.launch { follower.join((found as InviteLookup.Found).invite, Profile("Phone", null)) }
         runCurrent()
-        backgroundScope.launch { follower.readings.collect { got += it } }
+        backgroundScope.launch { follower.readings.collect { readings.upsert(it) } }
         runCurrent()
         val request = (wearer.state.value as OwnerShareState.Sharing).pending.single()
         backgroundScope.launch { wearer.approve(request.follower, null) }
@@ -138,5 +158,20 @@ class FollowingClockTest {
         assertEquals("the low at once: $right", 10, right.indexOfFirst { "LOW" in it })
         assertEquals("no data comes: $right", true, right.any { "NO_DATA" in it })
         for (back in listOf(4L, 30, 90)) assertEquals("$back min back", right.joinToString("\n"), hour(back).joinToString("\n"))
+    }
+
+    /**
+     * The follower's clock is right all along, and the wearer's was ahead (#396): from the first reading of the right time on, the hour is
+     * the one that it always was. That first one is minute 10, the low is minute 11.
+     */
+    @Test fun `the wearer's phone ahead for a while leaves nothing behind`() {
+        val right = hour(back = 0)
+        for (ahead in listOf(3L, 12, 40)) {
+            // (ahead by up to 5 minutes it is taken for right, with a relay as ever: its last times hold until they come)
+            for (relay in if (ahead > 5) listOf(true, false) else listOf(false)) {
+                val hour = hour(back = 0, ahead, relay)
+                assertEquals("$ahead min ahead, relay=$relay", right.drop(9).joinToString("\n"), hour.drop(9).joinToString("\n"))
+            }
+        }
     }
 }

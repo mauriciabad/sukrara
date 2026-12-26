@@ -798,7 +798,7 @@ all unmerged as of 2026-10.)
   An accepted roster without a valid `profile` keeps the wearer's last one ([Profiles](#profiles)).
 - Data (live/chunk): author ∈ current `roster.devices`, `gk` matches a known epoch, decrypts, `v == 4`. A chunk's `c`
   must be `H("cgm2:glucose:"+sid)` and its `d` must be `H("cgm2:h:"+sid+":"+h)` for the payload's own hour `h`. A
-  live reading, a chunk's hour, any reading in it or any pump row's `t` / `start` later than now + 300 s is rejected (`reading-in-future`): the
+  live reading, a chunk's hour, any reading in it or any pump row's `t` / `start` later than now + 300 s is rejected (`reading-in-future`; *now* is the time put right by what is heard, alerts/SPEC.md §1 "The clock behind"): the
   whole event, a live event's sensor fields (`ss`, `se`, `sw`) too, so a wearer clock that runs ahead can't end or
   replace the sensor ([sync/sensor-life.json](sync/sensor-life.json) `live-future-sensor`). Nothing is lost: the
   sensor state also rides on reading-less live events, which carry no `t`.

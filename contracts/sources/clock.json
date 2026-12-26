@@ -8,6 +8,7 @@
   "own (whether this device's own clock stamps the readings of the source in use, a sensor of its own: then nobody else's word counts),",
   "stored (the newest reading kept from before the start), served (a server's own time in its answer), heard (the reading, or",
   "the readings, of an answer), live (the wearer's phone says its time).",
+  "A server that says that this clock is right: nothing moves, whoever says otherwise. Without a server's time only `live` tells the time.",
   "Expected: now = what time Sukrara takes it to be, behind = how many minutes the person is told that this clock is behind (absent = nothing)."
  ],
  "cases": [
@@ -38,10 +39,17 @@
    {"m": 0, "clock": -30, "served": 0, "heard": [-2, 1440], "now": 0, "behind": 30}, {"m": 5, "served": 5, "heard": [3, 1440], "now": 5, "behind": 30}]},
   {"name": "A site whose own clock is 10 min fast: its readings say that this one is right", "steps": [
    {"m": 0, "clock": 0, "served": 10, "heard": 0, "now": 0}, {"m": 5, "served": 15, "heard": 5, "now": 5}]},
-  {"name": "The wearer's clock is 30 min ahead: their readings keep their age here too, and nobody here is told to change a clock", "steps": [
-   {"m": 0, "clock": 0, "served": 0, "live": 30, "now": 30}, {"m": 4, "served": 4, "live": 34, "now": 34}, {"m": 9, "served": 9, "now": 39}]},
-  {"name": "The wearer's clock ahead, then right: two readings, and it is right here too", "steps": [
-   {"m": 0, "clock": 0, "live": 30, "now": 30, "behind": 30}, {"m": 5, "live": 5, "now": 35, "behind": 30}, {"m": 6, "live": 6, "now": 6}]},
+  {"name": "The wearer's clock is 12 min ahead, and a server says that this one is right: nothing moves, as with every right clock", "steps": [
+   {"m": 0, "clock": 0, "served": 0, "live": 12, "now": 0}, {"m": 4, "live": 16, "now": 4}, {"m": 9, "served": 9, "live": 21, "now": 9},
+   {"m": 12, "live": 12, "now": 12}]},
+  {"name": "The wearer's clock ahead was believed over Bluetooth, then a server says that this one is right: right at once", "steps": [
+   {"m": 0, "clock": 0, "live": 12, "now": 12, "behind": 12}, {"m": 4, "served": 4, "now": 4}, {"m": 5, "live": 17, "now": 5}]},
+  {"name": "A stored message dated by a clock that was ahead, and no server that says the time: nothing", "steps": [
+   {"m": 0, "clock": 0, "heard": 10, "now": 0}, {"m": 1, "live": 1, "now": 1}, {"m": 2, "heard": 10, "now": 2}, {"m": 3, "live": 3, "now": 3}]},
+  {"name": "The wearer's clock ahead, then right as this one: right here too with their first reading", "steps": [
+   {"m": 0, "clock": 0, "live": 30, "now": 30, "behind": 30}, {"m": 5, "live": 5, "now": 5}, {"m": 6, "live": 6, "now": 6}]},
+  {"name": "The wearer's clock ahead, then right, and this one 10 min behind: two readings, and it is right here too", "steps": [
+   {"m": 0, "clock": -10, "live": 30, "now": 30, "behind": 40}, {"m": 5, "live": 5, "now": 35, "behind": 40}, {"m": 6, "live": 6, "now": 6, "behind": 10}]},
   {"name": "A late word of the wearer's phone changes nothing", "steps": [
    {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 9, "live": 2, "now": 9, "behind": 30}, {"m": 10, "live": 10, "now": 10, "behind": 30}]},
   {"name": "Started again with the clock behind: how old the last reading is nobody knows, so it is never new", "steps": [

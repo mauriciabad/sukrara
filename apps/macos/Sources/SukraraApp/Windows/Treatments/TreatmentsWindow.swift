@@ -88,7 +88,7 @@ public struct AddTreatmentView: View {
     /// Saves `entries`; `close` = the form is done (false: something stays in it).
     let save: (_ entries: [Treatment], _ close: Bool) -> Void
     let cancel: () -> Void
-    var now: () -> Date = Date.init
+    var now: () -> Date = HeardClock.rightNow
     /// Focus moves asked for while the window is open.
     var focusRequests: AddTreatmentFocus?
     /// A pump user's two sides (#315): *Treatment* | *Set* in the title's place; nil = the title, as for a pen user.
@@ -482,7 +482,7 @@ private struct OpenSets: ViewModifier {
 public struct TreatmentsView: View {
     @Bindable var model: TreatmentsModel
     var add: () -> Void
-    var now: () -> Date = Date.init
+    var now: () -> Date = HeardClock.rightNow
     /// The entry Edit… opened (the sheet over the window).
     @State private var editing: TreatmentsModel.Row?
     /// The last delete or Undo this Mac couldn't store, in words.
@@ -502,22 +502,23 @@ public struct TreatmentsView: View {
                     description: Text(L10n.t("Treatments logged on the phone or here show up in this list.")))
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
+                    let date = context.date.addingTimeInterval(HeardClock.shared.put)
                     let pump = model.pump()
-                    let days = TreatmentsModel.byDay(model.rows, pump: pump, now: context.date)
+                    let days = TreatmentsModel.byDay(model.rows, pump: pump, now: date)
                     let ofPump = model.pumpEntries(pump)
                     List {
                         ForEach(days, id: \.day) { group in
-                            Section(Self.dayTitle(group.day, now: context.date)) {
+                            Section(Self.dayTitle(group.day, now: date)) {
                                 ForEach(group.rows) { item in
                                     Group {
                                         switch item {
                                         case .entry(let row):
                                             rowView(
-                                                row, now: context.date,
+                                                row, now: date,
                                                 pump: ofPump.contains(row.id)
                                                     ? .some(TreatmentsModel.bolus(row.treatment, pump)) : nil)
-                                        case .pile(let pile): PumpPileRow(pile: pile, now: context.date)
-                                        case .run(let run): PumpRunRow(run: run, now: context.date)
+                                        case .pile(let pile): PumpPileRow(pile: pile, now: date)
+                                        case .run(let run): PumpRunRow(run: run, now: date)
                                         }
                                     }
                                     .transition(.move(edge: .top).combined(with: .opacity))

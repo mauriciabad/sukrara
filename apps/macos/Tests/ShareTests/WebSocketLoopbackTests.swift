@@ -41,6 +41,26 @@ struct WebSocketLoopbackTests {
         #expect(try await socket.receive() == "[\"REQ\",\"live\",{}]")
     }
 
+    /// The relay's own time comes with its answer as the socket opens (a web server's `Date`): by it a follower's clock that is right is
+    /// known to be, whatever the wearer's phone says (#396).
+    @Test func aRelaySaysWhatTimeItIs() async throws {
+        for date in ["Sat, 26 Dec 2026 11:53:47 GMT", nil] {
+            let relay = try await LoopbackRelay.start(.echo, date: date)
+            defer { relay.stop() }
+            let socket = factory.connect(to: relay.url)
+            defer { socket.cancel() }
+            try await socket.send("hi")
+            _ = try await socket.receive()
+            let served = socket.served?.timeIntervalSince1970
+            // the time goes on since then
+            if date != nil {
+                #expect((1_798_286_027...1_798_286_057).contains(served ?? 0))
+            } else {
+                #expect(served == nil)
+            }
+        }
+    }
+
     @Test func aPingIsAnswered() async throws {
         let relay = try await LoopbackRelay.start(.echo)
         defer { relay.stop() }
@@ -111,14 +131,20 @@ final class LoopbackRelay: Sendable {
         self.queue = queue
     }
 
-    static func start(_ behaviour: Behaviour) async throws -> LoopbackRelay {
+    /// `date`: the `Date` of its answer.
+    static func start(_ behaviour: Behaviour, date: String? = nil) async throws -> LoopbackRelay {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let options = NWProtocolWebSocket.Options()
         options.autoReplyPing = true
+        let queue = DispatchQueue(label: "loopback-relay")
+        if let date {
+            options.setClientRequestHandler(queue) { _, _ in
+                .init(status: .accept, subprotocol: nil, additionalHeaders: [(name: "Date", value: date)])
+            }
+        }
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
         let listener = try NWListener(using: parameters)
-        let queue = DispatchQueue(label: "loopback-relay")
         listener.newConnectionHandler = { connection in
             connection.start(queue: queue)
             switch behaviour {

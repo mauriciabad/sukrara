@@ -28,7 +28,7 @@ import Testing
             follower: v.secret("F"), identity: v.pub("I"), token: "t", code: "0000", pair: nil,
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
         state.status = .requested
-        var session = try FollowerSession(state: state, crypto: crypto)
+        var session = try FollowerSession(state: state, crypto: crypto, clock: nil)
         var verdicts: [String] = []
         var readings = 0
         for (id, filter) in session.filters(now: v.now, newestStored: nil) { await relay.subscribe(id, filter) }
@@ -81,7 +81,8 @@ import Testing
         let invite = Invite(identity: v.pub("I"), token: "t", expiry: v.now - 1, relays: [], profile: nil)
         #expect(throws: FollowerSession.JoinError.expired) {
             try FollowerSession.join(
-                invite: invite, me: Profile(name: "Mac", avatar: nil), commit: nil, crypto: crypto, now: v.now)
+                invite: invite, me: Profile(name: "Mac", avatar: nil), commit: nil, crypto: crypto, clock: nil,
+                now: v.now)
         }
     }
 
@@ -94,7 +95,7 @@ import Testing
         state.sid = v.sid
         state.epochs = [.init(n: 1, g: v.secret("G1"))]
         state.devices = [v.pub("D")]
-        var writer = try FollowerSession(state: state, crypto: crypto)
+        var writer = try FollowerSession(state: state, crypto: crypto, clock: nil)
         let entry = TreatmentPayload(
             id: "0b9e3f52-7c1d-4e8a-9f60-123456789abd", kind: "rapid", amount: 2, t: v.now - 60, note: "",
             u: v.now * 1000,

@@ -13,6 +13,7 @@ nonisolated struct PhoneClock: TimeSource {
     var monotonic: TimeInterval? { system.monotonic }
     var behind: TimeInterval? { system.behind }
     var put: TimeInterval { system.put }
+    var takenBack: Int { system.takenBack }
     func heard(_ at: Date, live: Bool) { system.heard(at, live: live) }
     func heard(answer times: [Date]) { system.heard(answer: times) }
     func served(_ at: Date) { system.served(at) }
@@ -44,6 +45,7 @@ nonisolated final class ListeningClock: TimeSource {
     var monotonic: TimeInterval? { clock.monotonic }
     var behind: TimeInterval? { clock.behind }
     var put: TimeInterval { clock.put }
+    var takenBack: Int { clock.takenBack }
     func heard(_ at: Date, live: Bool) { clock.heard(at, live: live) }
     func heard(answer times: [Date]) { clock.heard(answer: times) }
     func served(_ at: Date) { clock.served(at) }

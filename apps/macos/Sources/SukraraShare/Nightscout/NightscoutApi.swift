@@ -136,11 +136,13 @@ public enum NightscoutApi {
 
     /// How far ahead of `now` the service's own clock is: its answer's `Date` header (RFC 9110 §6.6.1); nil without one.
     public static func ahead(_ headers: [String: String], now: Date) -> TimeInterval? {
-        headers.first { $0.key.lowercased() == "date" }.flatMap { date($0.value) }?.timeIntervalSince(now)
+        headers.first { $0.key.lowercased() == "date" }.flatMap { HTTPDate.of($0.value) }?.timeIntervalSince(now)
     }
+}
 
-    /// An HTTP date ("Wed, 23 Dec 2026 14:05:00 GMT").
-    private static func date(_ text: String) -> Date? {
+/// An HTTP date ("Wed, 23 Dec 2026 14:05:00 GMT").
+enum HTTPDate {
+    static func of(_ text: String) -> Date? {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"

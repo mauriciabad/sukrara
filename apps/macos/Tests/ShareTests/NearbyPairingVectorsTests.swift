@@ -98,7 +98,7 @@ import Testing
             identity: seq["identity"] as! String, token: start["t"]!, code: "0000", pair: pair,
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: [])
         state.status = .requested
-        var session = try FollowerSession(state: state, crypto: crypto)
+        var session = try FollowerSession(state: state, crypto: crypto, clock: nil)
         let events = seq["events"] as! [String: Any]
         for step in seq["steps"] as! [[String: Any]] {
             let verdict: String?

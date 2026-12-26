@@ -190,6 +190,69 @@ import Testing
         #expect(await wait(source) { $0.state == .off && !$0.monitoring } != nil)
     }
 
+    /// This Mac's clock is right, and Juggluco still has an entry from when the phone's was two hours ahead (#396): the time doesn't move,
+    /// the entry is left out, and the value of now is the newest.
+    @Test func anEntryFromAClockAheadMovesNothing() async {
+        let time = HeardClock(clock), store = InMemoryReadingsStore()
+        let source = Self.reading(
+            time, store, list: [(-300, 110), (7200, 140)], live: [[(0, 62)]], from: clock.now)
+        await source.set(LanConfig(address: Self.phone))
+        let s = await wait(source) { $0.readings.last?.mgdl == 62 }
+        #expect(s?.readings.map(\.mgdl) == [110, 62])
+        #expect(time.now == clock.now)
+        await source.set(nil)
+    }
+
+    /// This Mac's clock is 30 min behind: the first live value says so, and what the list had of the last half hour comes in then.
+    @Test func withThisMacsClockBehindEverythingComesIn() async {
+        let time = HeardClock(clock), store = InMemoryReadingsStore()
+        let right = clock.now.addingTimeInterval(30 * 60)
+        let source = Self.reading(
+            time, store, list: [(-45 * 60, 100), (-600, 110), (-60, 115)], live: [[(0, 62)]], from: right)
+        await source.set(LanConfig(address: Self.phone))
+        let s = await wait(source) { $0.readings.count == 4 }
+        #expect(s?.readings.map(\.mgdl) == [100, 110, 115, 62])
+        #expect(time.behind == 30 * 60)
+        await source.set(nil)
+    }
+
+    /// The phone's clock was 12 min ahead, believed, and is right again: what it had dated later goes, the value of now is the newest.
+    @Test func whatAPhoneAheadHadDatedGoes() async {
+        let time = HeardClock(clock), store = InMemoryReadingsStore()
+        let source = Self.reading(
+            time, store, list: [(-300, 110)], live: [[(660, 120)], [(690, 121), (0, 62)], [(0, 62)]], from: clock.now)
+        await source.set(LanConfig(address: Self.phone))
+        let s = await wait(source) { $0.readings.last?.mgdl == 62 }
+        #expect(s?.readings.map(\.mgdl) == [110, 62])
+        #expect(time.now == clock.now)
+        await source.set(nil)
+    }
+
+    /// Juggluco with these entries, and the live values of each connection (the last one's from then on), by their seconds from `now`.
+    static func reading(
+        _ clock: any TimeSource, _ store: InMemoryReadingsStore, list: [(Int, Int)], live: [[(Int, Int)]],
+        from now: Date
+    ) -> JugglucoLanSource {
+        let t = Int(now.timeIntervalSince1970)
+        let entries = list.map { "{\"date\": \((t + $0.0) * 1000), \"sgv\": \($0.1)}" }.joined(separator: ",")
+        let lines = live.map {
+            $0.flatMap { ["event: glucose", "data: {\"timestamp\": \(t + $0.0), \"glucoseMgDl\": \($0.1)}", ""] }
+        }
+        let connections = Mutex(0)
+        let http = FakeLanHTTP(
+            answer: { url, _ in url.path().hasSuffix("entries.json") ? (200, Data("[\(entries)]".utf8)) : (404, Data())
+            },
+            live: { _ in
+                let n = connections.withLock {
+                    $0 += 1; return $0
+                }
+                return (200, lines[min(n, lines.count) - 1])
+            })
+        return JugglucoLanSource(
+            http: http, store: store, clock: clock, interfaces: { mac },
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+    }
+
     @Test func theSecretGoesOnlyToTheHostThatAskedForIt() async {
         let http = Self.network(clock.now, secret: "s3cret")
         let source = source(http)

@@ -116,6 +116,8 @@ public actor FollowerRuntime: FollowerService {
     private var timesAsked = 0
     /// Counts the ends of connections: a question that waited across one isn't asked on the next.
     private var disconnections = 0
+    /// The readings that only the wearer's word on the time let in.
+    private var ahead: TakenAhead
     /// Whether the treatments of now are all there are (`FollowerSnapshot.treatmentsRead`).
     private var logRead = TreatmentsRead()
     private var nearby: (any NearbyTransport)?
@@ -172,6 +174,7 @@ public actor FollowerRuntime: FollowerService {
         self.stores = stores
         self.crypto = crypto
         self.clock = clock
+        ahead = TakenAhead(clock)
         self.me = me
         self.makeRelays = makeRelays
         self.makeNearby = makeNearby
@@ -269,8 +272,7 @@ public actor FollowerRuntime: FollowerService {
         }
         do {
             let state = try FollowerState.decode(data)
-            session = try FollowerSession(state: state, crypto: crypto)
-            session?.clock = clock
+            session = try FollowerSession(state: state, crypto: crypto, clock: clock)
             persisted = state
             persistedAt = clock.now
             // the newest pump event kept: the source (and the rows the hub stored for it) is back before the relays
@@ -540,7 +542,8 @@ public actor FollowerRuntime: FollowerService {
         endKeychainRetry()  // following someone new: the unreadable item is overwritten
         let joined: FollowerSession
         do {
-            joined = try FollowerSession.join(invite: invite, me: me, commit: commit, crypto: crypto, now: now)
+            joined = try FollowerSession.join(
+                invite: invite, me: me, commit: commit, crypto: crypto, clock: clock, now: now)
         } catch .expired {
             link = .notFollowing
             await publishSnapshot()
@@ -834,6 +837,7 @@ public actor FollowerRuntime: FollowerService {
             guard up != connectedRelays else { return }
             connectedRelays = up
             await publishSnapshot()
+        case .served(let at): clock.served(at)
         case .closed: break
         }
     }
@@ -935,9 +939,13 @@ public actor FollowerRuntime: FollowerService {
         let before = session.state
         let updateBefore = session.update
         let outcome = session.receive(event, now: now)
+        for case .readings(let new) in outcome.deltas { ahead.took(new.map { Self.reading($0).t }, clock) }
+        let wrong = ahead.wrong(clock)
+        if let wrong { session.forget(wrong) }
         self.session = session
         note(event, outcome.verdict, way)
         for event in outcome.publish { await publish(event) }
+        if let wrong { try? await stores.readings.remove(wrong) }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return }  // unfollowed or joined someone else meanwhile
         if session.state.relays != relayURLs {
@@ -949,7 +957,9 @@ public actor FollowerRuntime: FollowerService {
             await nearby?.update(identity: nearbyIdentity)
         }
         persist(force: false)
-        if !outcome.deltas.isEmpty || session.update != updateBefore || hasReadTreatments != current.treatmentsRead {
+        if wrong != nil || !outcome.deltas.isEmpty || session.update != updateBefore
+            || hasReadTreatments != current.treatmentsRead
+        {
             await publishSnapshot()
         }
         await stopNearbyIfOver()

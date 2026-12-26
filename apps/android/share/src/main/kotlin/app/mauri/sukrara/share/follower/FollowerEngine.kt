@@ -303,6 +303,9 @@ class FollowerEngine(
 
     private fun now() = clock.now().epochSecond
 
+    /** [Clock.takenBack] as last seen. */
+    private var takenBack = clock.takenBack
+
     /** The wearer's phone stamps what it sends: with this phone's clock behind, the time goes by that one ([clock]). */
     private fun streamOf(state: FollowerState) =
         StreamFollower(crypto, state) { at, live ->
@@ -1049,6 +1052,12 @@ class FollowerEngine(
         val r = record ?: return
         val before = f.state
         val result = f.onEvent(ev, now())
+        if (clock.takenBack != takenBack) {
+            // the wearer's phone was ahead of this one, which was right: what it had dated goes (#396), and what comes for those times is new
+            takenBack = clock.takenBack
+            said.tailMap(now() + 1).clear()
+            readingsRepo.clockChanged()
+        }
         var next = r.copy(stream = f.state)
         var resubscribe = false
         when (result) {

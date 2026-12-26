@@ -43,6 +43,8 @@ final class LiveLogic: Logic {
     /// Whose glucose is open: its files, and what of it is in memory.
     private(set) var history: (id: String, files: OpenHistory<KeptLog>)?
     private(set) var readings = Readings()
+    /// Those of them that only somebody else's word on the time let in.
+    private var ahead: TakenAhead
     /// What a forgotten sensor left: home goes on showing it until glucose comes from somewhere. Only shown there: the
     /// rules, the widgets and the Live Activity know of nobody's glucose then.
     private var past: (readings: [GraphReading], log: KeptLog)?
@@ -136,6 +138,7 @@ final class LiveLogic: Logic {
         self.files = files
         shelf = ImportShelf(folder: files.imports, clock: clock)
         self.clock = clock
+        ahead = TakenAhead(clock)
         self.outside = outside
         (self.secrets, self.isMadeUp) = (secrets, isMadeUp)
         self.changes = changes
@@ -260,6 +263,7 @@ final class LiveLogic: Logic {
     // MARK: what comes
 
     private func take(_ news: SourceNews) async {
+        if case .readings = news {} else { await forgetWrong() }
         switch news {
         case .source(let now): await take(now)
         case .history(let id): await read(id)
@@ -463,8 +467,11 @@ final class LiveLogic: Logic {
     /// Opens `id`'s files, and arms *No data*: it counts from now, or goes on counting after a restart.
     private func open(_ id: String) async {
         let files = await files.open(id, clock)
+        let since = clock.now.addingTimeInterval(-Readings.span)
+        let stored = (try? await files.readings.load(since: since)) ?? []
+        // with this iPhone's clock behind, nothing says how old the last reading is until the source is heard (#396)
+        if state.source.kind != .sensor, let newest = stored.last { clock.stored(newest.t) }
         let now = clock.now
-        let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
         history = (id, files)
         sensor = files.log.sensor
         answered = files.log.answered
@@ -535,7 +542,9 @@ final class LiveLogic: Logic {
     private func add(_ new: [Reading]) async {
         guard let history else { return }
         if state.source.isLinked, wearer == nil { return early += new }
+        ahead.took(new.map(\.t), clock)
         await lookAtClock()
+        await forgetWrong()
         if !new.isEmpty { unheard?.hasTold = true }
         let before = readings.newest
         let changed = readings.add(new.map(\.asKept), now: clock.now)
@@ -577,6 +586,13 @@ final class LiveLogic: Logic {
         tellReadings()
         share?.whole(forFollowers)
         await keepEarlier()
+    }
+
+    /// This iPhone's clock was right, and the wearer's phone ahead of it: what that one had dated goes (#396).
+    private func forgetWrong() async {
+        guard let wrong = ahead.wrong(clock), !readings.stampedHere, let history, readings.remove(wrong) else { return }
+        tellReadings()
+        try? await history.files.readings.remove(wrong)
     }
 
     private func keepEarlier() async {

@@ -752,17 +752,21 @@ private final class KeptState: AlertStateStoring {
         #expect(p.shown == ["No data"])
     }
 
-    /// The clock set back while the readings come from elsewhere (#396): iOS rings an alarm by its own clock, so *No data* would come
-    /// as much later. It comes at its time, once, also when Sukrara doesn't run any more.
-    @Test func noDataComesInTimeWithTheClockSetBack() async {
+    /// The clock set back (#396): iOS rings an alarm by its own clock, so *No data* would come as much later. It comes at its time, once,
+    /// also when Sukrara doesn't run any more. Of this iPhone's own sensor, whose readings its clock stamps: iOS is given *No data*
+    /// ahead for no other source (SPEC §1). And of any alarm while the readings come with their own time, a low's say.
+    @Test(arguments: [true, false]) func noDataComesInTimeWithTheClockSetBack(own: Bool) async {
         var after: [Int] = []
-        for back in [0, 30] {
+        for back in [0, 30, 90] {
             let p = await Pocket(likeAnAlarm)
+            p.time.stamps(own: own)
+            // somebody is followed beside it: with its own sensor their word on the time counts for nothing
             p.time.heard(p.clock.now, live: true)
             await p.read(110)
             p.sleep(60)
             p.clock.set(forward: TimeInterval(-back * 60))
             await p.timeMoved()
+            #expect((p.time.now == p.clock.now) == (own || back == 0))
             var minutes = 1
             while p.ios.sounded.isEmpty, minutes < 90 {
                 p.sleep(60)
@@ -771,7 +775,7 @@ private final class KeptState: AlertStateStoring {
             after.append(minutes)
             #expect(p.ios.sounded == ["alarm No data"])
         }
-        #expect(after[0] == after[1] && after[0] < 30, "\(after)")
+        #expect(Set(after).count == 1 && after[0] < 30, "\(after)")
     }
 
     /// Started again after an update, by the sensor or the person: the alarms iOS dropped are set again at once, before

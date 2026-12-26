@@ -40,7 +40,7 @@ struct TypedAmounts: Equatable {
         switch job {
         case .add:
             opened = TreatmentForm.Fields()
-            (moment, date, given) = (.now, .now, nil)
+            (moment, date, given) = (.now, PhoneClock().now, nil)
         case .edit(let entry):
             opened = TreatmentForm.Fields(entry, locale: AppLanguage.current.locale)
             (moment, date, given) = (.custom, Date(timeIntervalSince1970: TimeInterval(entry.t)), entry.t)

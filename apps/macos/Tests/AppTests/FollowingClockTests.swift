@@ -24,12 +24,27 @@ import Testing
         }
     }
 
-    private func hour(back: Int) async throws -> [String] {
+    /// Whoever begins to follow with the app running has the same (it was the start of the app alone that handed the clock on).
+    @Test func theSameHourForSomebodyJustFollowed() async throws {
+        let right = try await hour(back: 0, joins: true)
+        #expect(right.firstIndex { $0.contains("low") } == 10)
+        #expect(try await hour(back: 30, joins: true) == right)
+    }
+
+    /// This Mac's clock is right all along, and the wearer's was ahead from minute 2 to 9: from their first reading of the right time
+    /// on, the hour is the one it always was. The low is in minute 11. `relay`: whether one says what time it is (Bluetooth says none).
+    @Test(arguments: [12, 40], [true, false])
+    func theWearersPhoneAheadForAWhileLeavesNothingBehind(_ ahead: Int, relay: Bool) async throws {
+        let right = try await hour(back: 0)
+        #expect(try await hour(back: 0, ahead: ahead, relay: relay).dropFirst(9) == right.dropFirst(9))
+    }
+
+    private func hour(back: Int, joins: Bool = false, ahead: Int = 0, relay: Bool = false) async throws -> [String] {
         let phone = try WearersPhone(followedBy: "Mac")
         let device = FakeClock(phone.start, steady: true)
         let clock = HeardClock(device)
         let secrets = InMemorySecretStore()
-        secrets.write(phone.follower, account: KeychainStore.followerAccount)
+        if !joins { secrets.write(phone.follower, account: KeychainStore.followerAccount) }
         let home = FileManager.default.temporaryDirectory.appending(path: "following-clock-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         let hub = phone.hub
@@ -46,9 +61,18 @@ import Testing
         let model = AppModel(plan: plan, clock: clock, alerts: alerts, follower: follower)
         model.sourceKind = .sukrara
         model.run()
-        await until { hub.relays.count == 1 }
-        await phone.letsIn()
+        if joins {
+            try await follower.join(invite: phone.invite)
+            await until { hub.relays.count == 1 }
+            let state = try #require(secrets.read(account: KeychainStore.followerAccount))
+            try await phone.letsIn(joined: state)
+        } else {
+            await until { hub.relays.count == 1 }
+            await phone.letsIn()
+        }
         await until { model.link.isFollowing && hub.relays.count == 2 }
+
+        if relay { await hub.says(device.now) }
 
         var minutes: [String] = []
         for m in 1...60 {
@@ -60,8 +84,13 @@ import Testing
                 model.systemTimeChanged()
             }
             if m <= 11 {
-                try await phone.reads(m == 11 ? 62 : 120, at: now)
-                await until { model.readings.last?.t == now }
+                let theirs = now.addingTimeInterval((2...9).contains(m) ? TimeInterval(ahead * 60) : 0)
+                try await phone.reads(m == 11 ? 62 : 120, at: theirs)
+                if relay, theirs != now {
+                    try await Task.sleep(for: .milliseconds(50))  // refused, as ever
+                } else {
+                    await until { model.readings.last?.t == theirs }
+                }
             }
             if let at = wake.at, at <= clock.now { alerts.tick() }
             model.systemTimeChanged()
@@ -82,5 +111,28 @@ import Testing
     private func until(_ condition: () -> Bool) async {
         for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(condition())
+    }
+
+    /// Insulin logged as *Now* with this Mac's clock 40 min behind has the time that the alert rules go by: 40 minutes older, its quiet
+    /// would end after 20 of its 60, and the high ask for a second dose. Every window that dates an entry by itself.
+    @MainActor @Test func aDoseLoggedNowIsOfTheTimePutRight() {
+        let app = AppModel(
+            plan: LaunchPlan(
+                mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp"))),
+            clock: FakeClock())
+        let list = TreatmentsModel(rows: [], canWrite: true, actions: nil)
+        let dose = Treatment(id: "i", k: .rapid, a: 4, t: 0, u: 1, o: .mac)
+        let right = Date().addingTimeInterval(40 * 60)
+        HeardClock.shared.heard(right, live: true)
+        // nothing else runs until it is over: the app's clock is everybody's
+        defer { HeardClock.shared.forget() }
+        let nows = [
+            AddTreatmentView(focus: .rapid, save: { _, _ in }, cancel: {}).now(),
+            TreatmentsView(model: list, add: {}).now(),
+            EditTreatmentView(treatment: dose, save: { _, _, _, _ in true }, cancel: {}).now(),
+            PumpPageModel(treatments: list, app: app).now(),
+            InfusionSetModel(app: app, treatments: list, store: InMemorySettingsStore()).now(),
+        ]
+        for now in nows { #expect(abs(now.timeIntervalSince(right)) < 5) }
     }
 }

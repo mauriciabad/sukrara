@@ -10,6 +10,8 @@ import app.mauri.sukrara.core.data.readings.ClockedReadings
 import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.data.readings.EarlierReadings
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.HeardClock
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
@@ -67,12 +69,18 @@ class ClockSetBackTest {
         private val test: TestScope,
         spec: SourceSpec = SourceSpec.YourSensor,
         private val own: SourceId = SourceId.Libre3,
+        /** The readings of [own] come with a time of their own, which the app takes for right (#396). */
+        heard: Boolean = false,
     ) {
-        private val rig = AlertRig(FakeClock(Instant.parse("2026-01-15T09:00:00Z"))).apply { elapsed = 5_000 }
+        val clock = FakeClock(Instant.parse("2026-01-15T09:00:00Z"))
+        private var up = 5_000L
+
+        /** What the app takes for the time. */
+        val time: Clock = if (heard) HeardClock(clock) { up * 1000 } else clock
+        private val rig = AlertRig(clock, time = time).apply { elapsed = up }
         private val dispatchers = TestDispatchers(StandardTestDispatcher(test.testScheduler))
         private val scope = CoroutineScope(test.backgroundScope.coroutineContext + dispatchers.dispatcher)
         private val source = Source()
-        val clock = rig.clock
         val stored = InMemoryReadingsRepository()
         val runtime = rig.runtime()
         val hub: GlucoseHubImpl
@@ -93,14 +101,14 @@ class ClockSetBackTest {
         val noData = mutableListOf<Int>()
 
         init {
-            val earlier = EarlierClock(InMemoryStateStore(EarlierReadings()), clock, { rig.elapsed!! * 1000 })
+            val earlier = EarlierClock(InMemoryStateStore(EarlierReadings()), time, { up * 1000 })
             stored.earlier = earlier::leavesOut
-            val readings = TrendReadings(ClockedReadings(stored, earlier, clock), flowOf(TrendUse(TrendSetting.DEFAULT)))
+            val readings = TrendReadings(ClockedReadings(stored, earlier, time), flowOf(TrendUse(TrendSetting.DEFAULT)))
             hub =
                 GlucoseHubImpl(
                     scope,
                     dispatchers,
-                    clock,
+                    time,
                     readings,
                     InMemoryStateStore(MonitorRecord()),
                     MutableStateFlow<SourceSpec?>(spec),
@@ -130,7 +138,8 @@ class ClockSetBackTest {
             noting {
                 minute++
                 clock.advance(Duration.ofMinutes(1))
-                rig.elapsed = rig.elapsed!! + 60
+                up += 60
+                rig.elapsed = up
                 if (mgdl != null) {
                     source.readings.emit(listOf(Reading(clock.now(), mgdl, null, own)))
                     test.runCurrent()
@@ -166,6 +175,27 @@ class ClockSetBackTest {
                 runtime.tick()
                 hub.onClockChanged()
             }
+        }
+
+        /**
+         * A minute goes by, and the wearer's phone, whose clock is [ahead] of the right one, sends a reading of now over the relays or
+         * Bluetooth, as the follower engine takes it in: refused when dated over 5 minutes after now.
+         */
+        suspend fun hears(
+            mgdl: Int,
+            ahead: Duration = Duration.ZERO,
+        ) = noting {
+            minute++
+            clock.advance(Duration.ofMinutes(1))
+            up += 60
+            rig.elapsed = up
+            val at = clock.now() + ahead
+            val before = time.takenBack
+            time.heard(at, live = true)
+            if (time.takenBack != before) hub.onClockChanged()
+            if (at <= time.now() + Duration.ofMinutes(5)) source.readings.emit(listOf(Reading(at, mgdl, null, own)))
+            test.runCurrent()
+            runtime.tick()
         }
 
         /** The person moves to another time zone. */
@@ -414,6 +444,45 @@ class ClockSetBackTest {
             }
             assertEquals(listOf(5, 10, 65, 70, 75, 80), phone.lows)
             assertEquals(emptyList<Int>(), phone.noData)
+        }
+
+    /**
+     * The wearer's phone 12 minutes ahead of this one, which is right, and then put right (#396). A relay says the time: nothing moves,
+     * those readings are refused, as ever. Over Bluetooth nobody does, so they are taken in with their times: once the wearer's phone is
+     * right they go, the new ones count and nothing is doubled.
+     */
+    @Test
+    fun `a low rings in its minute after the wearer's phone was ahead and is right again`() =
+        runTest {
+            for (relay in listOf(true, false)) {
+                for (rights in 0..2) {
+                    val phone = Phone(this, SourceSpec.of(Person.Theirs, SourceKind.Sukrara)!!, SourceId.Relay, heard = true)
+                    repeat(3) { phone.hears(120) }
+                    if (relay) phone.time.served(phone.clock.now())
+                    repeat(10) { phone.hears(118, Duration.ofMinutes(12)) }
+                    assertEquals("relay=$relay: the time", relay, phone.time.now() == phone.clock.now())
+                    repeat(rights) { phone.hears(120) }
+                    val from = phone.minute
+                    phone.hears(62)
+                    val at = from + 1
+                    val what = "relay=$relay, $rights right ones before"
+                    assertEquals(what, 62, phone.shown)
+                    assertEquals(what, listOf(at), phone.lows)
+                    val recent = phone.hub.state.value.recent
+                    assertEquals("$what: none of later", true, recent.all { it.t <= phone.clock.now() })
+                    // the hour goes on: one low, and nothing of the hour before comes back
+                    repeat(30) { phone.hears(110) }
+                    assertEquals(what, 110, phone.shown)
+                    assertEquals(what, listOf(at), phone.lows)
+                    assertEquals(what, emptyList<Int>(), phone.noData)
+                    assertEquals(
+                        what,
+                        false,
+                        phone.hub.state.value.recent
+                            .any { it.mgdl == 118 },
+                    )
+                }
+            }
         }
 
     @Test

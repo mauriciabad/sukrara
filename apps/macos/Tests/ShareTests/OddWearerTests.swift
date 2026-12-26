@@ -97,7 +97,7 @@ import Testing
         var n = 0, taken: [String: Int] = [:]
         for m in try messages() {
             // the message itself is one this app takes
-            var fresh = try FollowerSession(state: active(), crypto: crypto)
+            var fresh = try FollowerSession(state: active(), crypto: crypto, clock: nil)
             let good = fresh.receive(try event(m.kind, m.tags, by: m.by, m.body, at: v.now - 30), now: v.now)
             if case .accepted = good.verdict {} else { Issue.record("\(m.name): \(good.verdict)") }
             for (i, v) in OddNumbers.variants(m.body, texts: false).enumerated() {
@@ -110,11 +110,11 @@ import Testing
                 }
                 for at in [self.v.now - 29 + i % 25, 0, .max] {
                     let e = try event(m.kind, tags, by: m.by, v.message, at: at)
-                    var one = try FollowerSession(state: active(), crypto: crypto)
+                    var one = try FollowerSession(state: active(), crypto: crypto, clock: nil)
                     if case .accepted = one.receive(e, now: self.v.now).verdict { taken[m.name, default: 0] += 1 }
                     _ = (one.filters(now: self.v.now, newestStored: nil), one.canWrite, try? one.state.encoded())
                     // the state it left is what a start begins with
-                    var again = try FollowerSession(state: one.state, crypto: crypto)
+                    var again = try FollowerSession(state: one.state, crypto: crypto, clock: nil)
                     _ = again.receive(e, now: self.v.now + 3600)
                     OddNumbers.running("over a relay, one before \(what)")
                     await h.hub.push(e)

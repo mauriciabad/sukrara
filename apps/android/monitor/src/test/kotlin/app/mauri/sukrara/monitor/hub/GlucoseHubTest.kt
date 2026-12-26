@@ -304,7 +304,9 @@ class GlucoseHubTest {
             runCurrent()
             val t0 = clock.now()
 
+            // as the app's HTTP client tells it, the site's server says the time in each answer
             suspend fun reads(mgdl: Int, min: Long) {
+                time.served(t0 + Duration.ofMinutes(min))
                 source.emitted.emit(listOf(Reading(t0 + Duration.ofMinutes(min), mgdl, null, SourceId.Nightscout)))
                 runCurrent()
             }

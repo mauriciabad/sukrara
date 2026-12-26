@@ -37,6 +37,24 @@ public struct WearersPhone {
         for name in ["key", "roster"] { await hub.push(SignedEvent.decode(json: JSONText.encode(events[name]!))!) }
     }
 
+    /// What its link says to whoever opens it.
+    public var invite: Invite {
+        Invite(
+            identity: identity, token: "t", expiry: Int(start.timeIntervalSince1970) + 3600, relays: [], profile: nil)
+    }
+
+    /// It lets in who asked with `invite`; `state`: theirs, as the Keychain holds it.
+    public func letsIn(joined state: Data) async throws {
+        let theirs = try crypto.publicKey(of: FollowerState.decode(state).follower)
+        let key = SignedEvent.decode(json: JSONText.encode(events["key"]!))!
+        let content = try crypto.unwrap(key, with: SecretKeyHex(keys["F"]!["sec"]!)!).content
+        await hub.push(
+            try crypto.giftWrap(
+                kind: Wire.kindToFollower, content: content, from: SecretKeyHex(keys["I"]!["sec"]!)!, to: theirs,
+                expiration: Int(start.timeIntervalSince1970) + 3600))
+        await hub.push(SignedEvent.decode(json: JSONText.encode(events["roster"]!))!)
+    }
+
     /// A reading taken and sent `at`.
     public func reads(_ mgdl: Int, at: Date) async throws {
         let (t, author) = (Int(at.timeIntervalSince1970), SecretKeyHex(keys["D"]!["sec"]!)!)

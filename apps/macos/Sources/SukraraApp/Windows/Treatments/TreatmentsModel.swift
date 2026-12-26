@@ -70,7 +70,9 @@ public final class TreatmentsModel {
     @ObservationIgnored weak var actions: (any TreatmentActions)?
     @ObservationIgnored private let now: () -> Date
 
-    public init(rows: [Row], canWrite: Bool, actions: (any TreatmentActions)?, now: @escaping () -> Date = Date.init) {
+    public init(
+        rows: [Row], canWrite: Bool, actions: (any TreatmentActions)?, now: @escaping () -> Date = HeardClock.rightNow
+    ) {
         self.rows = rows.sorted { $0.treatment.t > $1.treatment.t }
         self.canWrite = canWrite
         self.actions = actions

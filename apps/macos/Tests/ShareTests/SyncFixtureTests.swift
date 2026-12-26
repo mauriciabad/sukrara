@@ -32,7 +32,7 @@ import Testing
             relays: Wire.defaultRelays)
         state.status = .requested
         let crypto = NostrSDKCrypto()
-        var session = try FollowerSession(state: state, crypto: crypto)
+        var session = try FollowerSession(state: state, crypto: crypto, clock: nil)
         let identitySecret = try #require(
             keys.values.first { $0["pub"] == fixture["identity"] as? String }.flatMap { SecretKeyHex($0["sec"]!) })
         let events = fixture["events"] as! [String: Any]
@@ -47,7 +47,8 @@ import Testing
         for (i, step) in (fixture["steps"] as! [[String: Any]]).enumerated() {
             if step["restart"] as? Bool == true {
                 // A relaunch: the state goes through the Keychain format; seen ids and rekey throttles are forgotten.
-                session = try FollowerSession(state: FollowerState.decode(session.state.encoded()), crypto: crypto)
+                session = try FollowerSession(
+                    state: FollowerState.decode(session.state.encoded()), crypto: crypto, clock: nil)
                 continue
             }
             let label = "\(name) step \(i) \(step["event"] as! String)"

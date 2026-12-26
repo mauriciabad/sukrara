@@ -88,7 +88,7 @@ import Testing
                 SignedEvent.decode(json: JSONText.encode($0))
             }
             // the relays its roster names, so that it changes nothing but who may add
-            var reader = try FollowerSession(state: state, crypto: NostrSDKCrypto())
+            var reader = try FollowerSession(state: state, crypto: NostrSDKCrypto(), clock: nil)
             #expect(
                 reader.receive(try #require(told["roster-1"]), now: fixture["now"] as! Int).verdict
                     == .accepted("roster"))

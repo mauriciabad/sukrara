@@ -16,6 +16,8 @@ public protocol ReadingsStoring: Sendable {
     /// Adds readings from a source that may correct one (the wearer's phone, CareLink): another value at a stored `t`
     /// replaces it.
     func correct(_ readings: [Reading]) async throws
+    /// Forgets those that a clock ahead of the right one had dated (`TakenAhead`): all of them recent.
+    func remove(_ wrong: TakenAhead.Wrong) async throws
     /// Forgets every reading (unfollow: two people's history never mix).
     func removeAll() async throws
     /// The file was unreadable and moved aside (shown to the person).

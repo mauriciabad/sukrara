@@ -52,7 +52,7 @@ struct Stranger {
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
         state.status = .active
         state.sid = v.sid
-        return try FollowerSession(state: state, crypto: crypto)
+        return try FollowerSession(state: state, crypto: crypto, clock: nil)
     }
 
     /// What the wearer's phone would send: a key, the end, another version.

@@ -25,7 +25,16 @@ struct FollowingClockTests {
         }
     }
 
-    private func hour(back: Int) async throws -> [String] {
+    /// This iPhone's clock is right all along, and the wearer's was ahead from minute 2 to 9: from their first reading of the right
+    /// time on, the hour is the one it always was. The low is in minute 11. `relay`: whether one says what time it is (Bluetooth says none).
+    @Test(arguments: [12, 40], [true, false])
+    func theWearersPhoneAheadForAWhileLeavesNothingBehind(_ ahead: Int, relay: Bool) async throws {
+        let right = try await hour(back: 0)
+        let other = try await hour(back: 0, ahead: ahead, relay: relay)
+        #expect(other.dropFirst(9) == right.dropFirst(9))
+    }
+
+    private func hour(back: Int, ahead: Int = 0, relay: Bool = false) async throws -> [String] {
         let phone = try WearersPhone(followedBy: "iPhone")
         let device = FakeClock(phone.start, steady: true)
         let clock = HeardClock(device)
@@ -62,6 +71,8 @@ struct FollowingClockTests {
         await phone.letsIn()
         await until("let in") { seen.link.state == .following }
 
+        if relay { await hub.says(device.now) }
+
         var minutes: [String] = []
         for m in 1...60 {
             device.advance(by: 60)
@@ -69,8 +80,13 @@ struct FollowingClockTests {
             let now = phone.start.addingTimeInterval(TimeInterval(m * 60))
             if m == 6 { device.set(forward: TimeInterval(-back * 60)) }
             if m <= 11 {
-                try await phone.reads(m == 11 ? 62 : 120, at: now)
-                await until("minute \(m)") { seen.values.count == m }
+                let theirs = now.addingTimeInterval((2...9).contains(m) ? TimeInterval(ahead * 60) : 0)
+                try await phone.reads(m == 11 ? 62 : 120, at: theirs)
+                if relay, theirs != now {
+                    try await Task.sleep(for: .milliseconds(50))  // refused, as ever
+                } else {
+                    await until("minute \(m)") { newest == theirs }
+                }
             }
             if let at = wake.at, at <= clock.now { wake.ring() }
             await logic.settled()
@@ -85,6 +101,23 @@ struct FollowingClockTests {
         }
         _ = await desk.stopFollowing()
         return minutes
+    }
+
+    /// Started again with this iPhone's clock 30 min behind, 5 min after the last reading, and the source says nothing yet: how old that
+    /// one is nobody knows, so it is never one of now (SPEC §1). With the clock right it is as old as it is.
+    @Test func theLastReadingIsNeverOneOfNowAfterAStartWithTheClockBehind() async {
+        for (back, age) in [(0, 5), (30, 10)] {
+            let w = LiveWorld(hearsTime: true)
+            await w.start(SourceFacts(person: .theirs, kind: .nightscout), "site")
+            let at = w.clock.now
+            await w.tell(.readings([Reading(t: at, mgdl: 120)]))
+            w.endAndMakeAgain()
+            w.clock.advance(by: 300)
+            w.clock.set(forward: TimeInterval(-back * 60))
+            await w.start(SourceFacts(person: .theirs, kind: .nightscout), "site")
+            #expect(w.seen.values == [120])
+            #expect(w.time.now.timeIntervalSince(at) == TimeInterval(age * 60), "\(back) min behind")
+        }
     }
 
     /// Up to 3 s: the follower and the desk work on tasks of their own.

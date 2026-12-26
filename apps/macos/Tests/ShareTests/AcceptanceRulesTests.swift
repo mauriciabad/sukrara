@@ -17,7 +17,7 @@ import Testing
             follower: v.secret("F"), identity: v.pub("I"), token: "t", code: "0000", pair: nil,
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
         state.status = status
-        return try FollowerSession(state: state, crypto: crypto)
+        return try FollowerSession(state: state, crypto: crypto, clock: nil)
     }
 
     @Test func ogsScenario() throws {
@@ -235,7 +235,7 @@ import Testing
             follower: v.secret("F"), identity: v.pub("I"), token: "t", code: "0000", pair: nil,
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
         state.status = .requested
-        var follower = try FollowerSession(state: state, crypto: crypto, seenLimit: 3)
+        var follower = try FollowerSession(state: state, crypto: crypto, clock: nil, seenLimit: 3)
         let key = v.event("key-1"), roster = v.event("roster-1"), live = v.event("live")
         #expect(follower.receive(key, now: v.now).verdict == .accepted("key"))
         #expect(follower.receive(roster, now: v.now).verdict == .accepted("roster"))
@@ -276,7 +276,7 @@ import Testing
         _ = follower.receive(v.event("roster-1-writer"), now: v.now)
         let restored = try FollowerState.decode(follower.state.encoded())
         #expect(restored == follower.state)
-        var again = try FollowerSession(state: restored, crypto: crypto)
+        var again = try FollowerSession(state: restored, crypto: crypto, clock: nil)
         // trust survives: the hijack is still refused after a restart
         #expect(
             again.receive(v.event("treatment-writer-hijack"), now: v.now).verdict == .rejected("writer-not-creator"))

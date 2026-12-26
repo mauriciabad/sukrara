@@ -170,6 +170,7 @@ public actor RelayPool: RelayTransport {
                     if openedAt == nil {
                         openedAt = now()
                         connections[url]?.open = true
+                        if url.scheme == "wss", let at = socket.served { continuation.yield(.served(at)) }
                         continuation.yield(.connection(.connected, relay: Self.host(url)))
                     }
                     connections[url]?.lastReceived = now()

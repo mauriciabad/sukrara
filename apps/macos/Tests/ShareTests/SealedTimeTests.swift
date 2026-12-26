@@ -23,7 +23,7 @@ import Testing
             follower: v.secret("F"), identity: v.pub("I"), token: "t", code: "0000", pair: nil,
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
         state.status = .active
-        var follower = try FollowerSession(state: state, crypto: crypto)
+        var follower = try FollowerSession(state: state, crypto: crypto, clock: nil)
         #expect(follower.receive(wrap, now: v.now).verdict == .rejected("wrap-not-from-identity"))
     }
 }

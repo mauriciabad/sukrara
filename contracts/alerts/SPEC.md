@@ -90,8 +90,12 @@ times). It can't be earlier than a reading was when it came, plus the time that 
 minute behind that, a device takes this for the time (`HeardClock`, `contracts/sources/clock.json`; the rules get it as their `now`, so
 they see no jump). So the last reading is as old as it is, *No data* rings when it would have, and a low that comes rings. What says the
 time: the wearer's phone, by when it sent something; an account or a site, by its newest reading together with the `Date` of its server
-(a server that says this clock is right, or an entry dated later than the server's own time, changes nothing). A wearer's clock that was
-ahead and is right again counts from the second reading in a row. Over 5 minutes behind the person is told, with the way to the setting,
+(a server that says this clock is right, or an entry dated later than the server's own time, changes nothing). A server that says this
+clock is right settles it also against the wearer's phone: nothing moves, and what that one dates over 5 minutes ahead is refused, as ever.
+A relay says it as it connects (its answer's `Date`, over TLS). With no server's time (Bluetooth alone, Juggluco) only what is said at that
+very moment tells the time, never a stored message or an entry of a list. A wearer's clock that was ahead and is right again counts at once
+if it then says the same as this device's, else from the second reading in a row; what was taken in only on its word is left out for good
+(`TakenAhead`), so that the next reading is the newest. Over 5 minutes behind the person is told, with the way to the setting,
 over the value too. Not known: how old a stored reading dated after now is when Sukrara starts; it counts as 10 minutes old until the
 source is heard, so it is never a value of now. While a device's own clock stamps the readings in use (its own sensor, an app on the
 phone, MiniMed Mobile's notification beside CareLink) it goes by that clock as above, and nobody else's word counts. What the system

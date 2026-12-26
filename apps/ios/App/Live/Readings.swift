@@ -113,6 +113,16 @@ nonisolated struct Readings: Sendable {
         return changed
     }
 
+    /// Forgets those that a clock ahead of the right one had dated (#396). True: other readings show.
+    mutating func remove(_ wrong: TakenAhead.Wrong) -> Bool {
+        let right = all.filter { !wrong.has($0.t) }
+        guard right.count != all.count else { return false }
+        all = right
+        graph = []
+        workAll()
+        return true
+    }
+
     private mutating func put(_ new: [Reading], now: Date) -> [Reading] {
         let oldest = now.addingTimeInterval(-Self.span)
         var changed: [Date: Reading] = [:]

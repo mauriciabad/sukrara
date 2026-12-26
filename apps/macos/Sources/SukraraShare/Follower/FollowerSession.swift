@@ -87,7 +87,7 @@ public struct FollowerSession: Sendable {
     private var seenClock = 0
     /// Told what time a device of the wearer's says it is: with this Mac's clock behind, what comes isn't from the future
     /// (#396). nil = `now` alone counts.
-    public var clock: (any TimeSource)?
+    private let clock: (any TimeSource)?
     private let seenLimit: Int
     private var rekeyAskedAt: [String: Int] = [:]
     /// d tag → created_at of our last treatment event (strictly increasing per d).
@@ -95,10 +95,12 @@ public struct FollowerSession: Sendable {
     /// The most event ids remembered as seen (PROTOCOL-v2 "Relay rules"; Android `StreamFollower.SEEN_LIMIT`).
     public static let seenLimit = 5000
 
-    public init(state: FollowerState, crypto: any NostrCrypto, seenLimit: Int = FollowerSession.seenLimit)
-        throws(CryptoError)
-    {
+    public init(
+        state: FollowerState, crypto: any NostrCrypto, clock: (any TimeSource)?,
+        seenLimit: Int = FollowerSession.seenLimit
+    ) throws(CryptoError) {
         self.state = state
+        self.clock = clock
         self.crypto = crypto
         self.seenLimit = seenLimit
         spokeAt = max(state.sensorCreatedAt, state.wearerStatus?.at ?? -1)
@@ -111,7 +113,7 @@ public struct FollowerSession: Sendable {
     /// `commit`: a nearby offer's commitment; the join then makes its pairing nonce now, after the offer was read
     /// (PROTOCOL-v2 "Nearby pairing").
     public static func join(
-        invite: Invite, me: Profile, commit: String?, crypto: any NostrCrypto, now: Int,
+        invite: Invite, me: Profile, commit: String?, crypto: any NostrCrypto, clock: (any TimeSource)?, now: Int,
         nonce: String = NearbyPairing.nonce()
     ) throws(JoinError) -> FollowerSession {
         guard invite.expiry > now else { throw .expired }
@@ -124,7 +126,9 @@ public struct FollowerSession: Sendable {
             wearer: invite.profile, relays: invite.relays.isEmpty ? Wire.defaultRelays : invite.relays)
         var withExpiry = state
         withExpiry.inviteExpiry = invite.expiry
-        guard let session = try? FollowerSession(state: withExpiry, crypto: crypto) else { throw .keyFailed }
+        guard let session = try? FollowerSession(state: withExpiry, crypto: crypto, clock: clock) else {
+            throw .keyFailed
+        }
         return session
     }
 
@@ -272,6 +276,11 @@ public struct FollowerSession: Sendable {
             spokeAt = at
             update = nil
         }
+    }
+
+    /// What was said of these readings was dated by a clock ahead of the right one: what comes for those times is new.
+    public mutating func forget(_ wrong: TakenAhead.Wrong) {
+        said = said.filter { !wrong.has(Date(timeIntervalSince1970: TimeInterval($0.key))) }
     }
 
     private func heard(_ event: SignedEvent) -> Int? {

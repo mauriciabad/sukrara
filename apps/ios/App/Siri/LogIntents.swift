@@ -64,7 +64,7 @@ struct LogTreatmentIntent: AppIntent {
             let question = quick.question(doses)
             let words = QuickWords.askAloud(
                 doses, whose: quick.whose, pens: quick.pens(doses, aloud: true),
-                now: Int64(Date.now.timeIntervalSince1970))
+                now: Int64(PhoneClock().now.timeIntervalSince1970))
             let line = (quick.pens(doses) + [quick.quiets(doses)].compactMap(\.self)).joined(separator: "\n")
             let shown = DosesView(entries: doses.map(\.entry), whose: quick.whose, line: line)
             try await requestConfirmation(

@@ -159,7 +159,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   once Sukrara runs. Known limits: MiniMed on Android with MiniMed Mobile's notification read beside CareLink goes by the phone's clock, which
   stamps it: CareLink's readings are left out then, and it says so; so are an account's on an iPhone that still reads its own sensor (it goes
   over to the account once the clock is right); a Garmin watch goes by its own clock; without a server's time (Bluetooth alone, Juggluco) a
-  phone's clock that is ahead passes for this one behind. A treatment logged *now* gets this device's time, as before. States and exits: the
+  phone's clock that is ahead passes for this one behind, until it is right again: what it had dated later goes then. A treatment logged *now*
+  has the time put right, the one the alerts count by. States and exits: the
   clock behind → the reason with *Date & time settings* → set right, the reason goes at once.
 - **A new reading counts at once after the phone's clock is set back** (#355, Android): by hand, or a wrong network time
   put right. A reading stored before would stay the newest until the clock caught up, and a new one, a low too, reached

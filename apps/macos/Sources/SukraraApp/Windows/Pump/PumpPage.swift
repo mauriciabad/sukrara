@@ -22,7 +22,7 @@ final class PumpPageModel {
     private(set) var logged: Logged?
     @ObservationIgnored let treatments: TreatmentsModel
     @ObservationIgnored let app: AppModel
-    @ObservationIgnored var now: () -> Date = Date.init
+    @ObservationIgnored var now: () -> Date = HeardClock.rightNow
 
     init(treatments: TreatmentsModel, app: AppModel) {
         self.treatments = treatments
@@ -80,7 +80,7 @@ private struct PickTime: View {
     let done: (Int64?) -> Void
     @State private var when: TreatmentForm.When = {
         var when = TreatmentForm.When()
-        when.move(to: TreatmentForm.Day(Date()), now: Int64(Date().timeIntervalSince1970))
+        when.move(to: TreatmentForm.Day(HeardClock.rightNow()), now: Int64(HeardClock.rightNow().timeIntervalSince1970))
         return when
     }()
 
@@ -88,7 +88,7 @@ private struct PickTime: View {
         TimelineView(.everyMinute) { _ in
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.t("When?")).font(.headline)
-                WhenPicker(when: $when, now: Date(), submit: confirm)
+                WhenPicker(when: $when, now: HeardClock.rightNow(), submit: confirm)
                 DialogButtons(
                     L10n.t("OK"), greyed: .unless(at != nil, L10n.t("Can't be in the future")),
                     cancel: { done(nil) }, confirm: confirm)
@@ -98,7 +98,7 @@ private struct PickTime: View {
         .frame(width: 360)
     }
 
-    private var at: Int64? { when.resolve(now: Int64(Date().timeIntervalSince1970)) }
+    private var at: Int64? { when.resolve(now: Int64(HeardClock.rightNow().timeIntervalSince1970)) }
 
     private func confirm() {
         WhenPicker.endTyping()
@@ -120,10 +120,11 @@ struct PumpPageView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
+            let date = context.date.addingTimeInterval(HeardClock.shared.put)
             Form {
-                status(now: context.date)
-                setSection(now: context.date)
-                parts(now: context.date)
+                status(now: date)
+                setSection(now: date)
+                parts(now: date)
                 Section {
                     Button(L10n.t("Infusion Set Settings…")) { openSettings(.infusionSet) }
                     Button(L10n.t("Insulin Pump Settings…")) { openSettings(.pump) }

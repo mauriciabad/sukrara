@@ -15,6 +15,8 @@ public protocol TimeSource: Sendable {
     var behind: TimeInterval? { get }
     /// How much later than this device's clock `now` is (s; 0 = it is the clock's): for what goes by that clock alone, a widget.
     var put: TimeInterval { get }
+    /// How many times it proved earlier than others had said (`HeardClock`, `TakenAhead`).
+    var takenBack: Int { get }
     /// A reading taken `at` came from elsewhere, the newest of its answer; `live` = its phone said so at that very moment.
     func heard(_ at: Date, live: Bool)
     /// The times of all readings of one answer: the newest counts (`heard`), but not one dated later than its server's own time (one
@@ -36,6 +38,7 @@ extension TimeSource {
     public var asleep: TimeInterval? { nil }
     public var behind: TimeInterval? { nil }
     public var put: TimeInterval { 0 }
+    public var takenBack: Int { 0 }
     public func heard(_ at: Date, live: Bool) {}
     public func heard(answer times: [Date]) { if let newest = times.max() { heard(newest, live: false) } }
     public func served(_ at: Date) {}

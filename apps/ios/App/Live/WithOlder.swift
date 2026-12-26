@@ -25,6 +25,7 @@ nonisolated struct WithOlder: ReadingsStoring {
 
     func merge(_ readings: [Reading]) async throws { try await own.merge(readings) }
     func correct(_ readings: [Reading]) async throws { try await own.correct(readings) }
+    func remove(_ wrong: TakenAhead.Wrong) async throws { try await own.remove(wrong) }
     func removeAll() async throws { try await own.removeAll() }
     var issue: StoreIssue? { get async { await own.issue } }
 }

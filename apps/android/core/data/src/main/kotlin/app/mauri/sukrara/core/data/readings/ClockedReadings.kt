@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.TakenAhead
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
@@ -42,6 +43,8 @@ data class EarlierReadings(
     val ahead: List<Long> = emptyList(),
     /** Shortly before [at]: they look taken just now and are older than that by as much as the clock went back. */
     val near: List<Long> = emptyList(),
+    /** Those of the wearer's phone from when its clock was ahead of this one and believed ([TakenAhead]), left out for good. */
+    val theirs: List<Long> = emptyList(),
 )
 
 /** Which readings [EarlierClock] leaves out now. */
@@ -50,9 +53,13 @@ class LeftOut internal constructor(
 ) {
     private val times: Set<Long> = if (of.ahead.isEmpty() && of.near.isEmpty()) emptySet() else HashSet(of.ahead).apply { addAll(of.near) }
 
+    private val theirs: Set<Long> = if (of.theirs.isEmpty()) emptySet() else HashSet(of.theirs)
+    internal val isNone get() = times.isEmpty() && theirs.isEmpty()
+
     /** [r] is listed: stamped by the clock from before it was set back, or beside what it stamped ([EarlierClock.BESIDE]). */
     fun has(r: Reading): Boolean =
-        times.isNotEmpty() && r.t.toEpochMilli() in times && (EarlierClock.stampedHere(r.source) || r.source in EarlierClock.BESIDE)
+        (times.isNotEmpty() && r.t.toEpochMilli() in times && (EarlierClock.stampedHere(r.source) || r.source in EarlierClock.BESIDE)) ||
+            (theirs.isNotEmpty() && r.source in SourceId.Relayed && r.t.toEpochMilli() in theirs)
 
     /** [list] (oldest first) as read at [now]: without the listed ones, nor any this phone would only take in later. */
     internal fun visible(
@@ -60,7 +67,7 @@ class LeftOut internal constructor(
         now: Instant,
     ): List<Reading> {
         val limit = now + EarlierClock.AHEAD
-        val none = times.isEmpty() && list.lastOrNull()?.t?.isAfter(limit) != true
+        val none = isNone && list.lastOrNull()?.t?.isAfter(limit) != true
         if (none) return list
         val beside = EarlierClock.besides(list)
         return list.filterNot { hides(it, limit, beside) }
@@ -87,7 +94,8 @@ class LeftOut internal constructor(
  * Only readings this phone's clock stamped ([stampedHere]): another person's, an online source's or imported ones keep
  * their own. But CareLink's go with the notification's beside it ([BESIDE]): one of an hour ago in a gap of the
  * notification would be the newest in the new hour, and its low would ring. Nothing is moved, deleted or sent again: what was uploaded stays as it is. A time zone or daylight saving
- * changes no instant, so nothing here. The alert rules move what they keep by themselves (`AlertEngine.shiftBack`).
+ * changes no instant, so nothing here. Of another person's only those go, for good, that this phone took in on the wearer's word on the time,
+ * which then proved wrong (#396, [EarlierReadings.theirs]). The alert rules move what they keep by themselves (`AlertEngine.shiftBack`).
  */
 class EarlierClock(
     private val store: StateStore<EarlierReadings>,
@@ -102,6 +110,8 @@ class EarlierClock(
     private val state = MutableStateFlow<Pair<EarlierReadings, Int>?>(null)
 
     @Volatile private var out = LeftOut(EarlierReadings())
+
+    private val ahead = TakenAhead(clock)
 
     /** The clock and the monotonic one as last seen. */
     private var seen: Pair<Instant, Long?>? = null
@@ -119,7 +129,7 @@ class EarlierClock(
     /** The system said that the clock or its zone changed. */
     internal suspend fun changed(base: ReadingsRepository) =
         mutex.withLock {
-            set(look(base, loaded(base)), again = true)
+            set(theirs(base, look(base, loaded(base))), again = true)
         }
 
     /** Before [readings] are stored in [base]. */
@@ -127,7 +137,7 @@ class EarlierClock(
         base: ReadingsRepository,
         readings: List<Reading>,
     ) = mutex.withLock {
-        val s = look(base, loaded(base), readings)
+        val s = theirs(base, look(base, loaded(base), readings), readings.filter { it.source in SourceId.Relayed }.map { it.t })
         // the very second of a reading left out: a new one replaces it, unless its source only sent the old one again. One
         // just taken is new whatever its value: MiniMed's come on a 5-minute grid and a sensor's on the minutes of its
         // count, so after an hour on the old ones' times
@@ -181,10 +191,31 @@ class EarlierClock(
 
     /** No reading is left out. */
     internal suspend fun leavesOutNone(base: ReadingsRepository): Boolean =
-        mutex.withLock { loaded(base).let { it.ahead.isEmpty() && it.near.isEmpty() } }
+        mutex.withLock { LeftOut(loaded(base)).isNone }
 
     /** A person change: their readings went. */
     internal suspend fun clear() = mutex.withLock { set(EarlierReadings()) }
+
+    /** [s], with the wearer's readings that a clock ahead had dated, and without the times of those that come now ([incoming]). */
+    private suspend fun theirs(
+        base: ReadingsRepository,
+        s: EarlierReadings,
+        incoming: List<Instant> = emptyList(),
+    ): EarlierReadings {
+        ahead.took(incoming)
+        val wrong = ahead.wrong()
+        val came = incoming.map { it.toEpochMilli() }.toSet()
+        if (wrong == null) return if (s.theirs.any { it in came }) s.copy(theirs = s.theirs - came) else s
+        val later =
+            safely("read") { base.range(wrong.after.plusMillis(1), wrong.after + HORIZON) }
+                .orEmpty()
+                .filter { it.source in SourceId.Relayed }
+                .map { it.t.toEpochMilli() }
+        val oldest = clock.now().minus(KEPT).toEpochMilli()
+        val all = (s.theirs + wrong.times.map { it.toEpochMilli() } + later).toSet() - came
+        log("the wearer's clock was ahead: ${later.size} readings dated after now left out")
+        return s.copy(theirs = all.filter { it >= oldest }.sorted())
+    }
 
     private suspend fun loaded(base: ReadingsRepository): EarlierReadings {
         state.value?.let { return it.first }
@@ -229,7 +260,7 @@ class EarlierClock(
                         }
                     if (later.isEmpty() && near.isEmpty()) return@safely s
                     log("the clock was set back: ${later.size} readings ahead of it and ${near.size} just before left out")
-                    EarlierReadings(
+                    s.copy(
                         at = at.toEpochMilli(),
                         until = maxOf(s.until, later.maxOrNull() ?: 0),
                         ahead = (s.ahead + later).sorted(),

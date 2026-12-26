@@ -61,6 +61,9 @@ public actor FakeRelay: RelayLink {
         continuation.yield(.connection(state, relay: host))
     }
 
+    /// The pool's word of what time it is by this relay.
+    public func says(_ time: Date) { continuation.yield(.served(time)) }
+
     /// An event arriving from elsewhere (the wearer's phone publishing).
     public func inject(_ event: SignedEvent) {
         published.append(event)
@@ -108,6 +111,11 @@ public final class FakeRelayHub: Sendable {
         for relay in relays where await !relay.isStopped { await relay.connection(state) }
     }
 
+    /// Every open connection says what time it is by its relay.
+    public func says(_ time: Date) async {
+        for relay in relays where await !relay.isStopped { await relay.says(time) }
+    }
+
     /// Delivers `event` on every open connection whatever the subscriptions (fixture replay in step order).
     public func push(_ event: SignedEvent) async {
         for relay in relays where await !relay.isStopped { await relay.push(event) }
@@ -131,6 +139,7 @@ public final class FakeWebSocket: WebSocket, @unchecked Sendable {
     private var waiting = 0
     private var cancelled = false
     private var hangs = false
+    private var time: Date?
     private let frames: AsyncThrowingStream<String, any Error>
     private let frameContinuation: AsyncThrowingStream<String, any Error>.Continuation
 
@@ -172,6 +181,12 @@ public final class FakeWebSocket: WebSocket, @unchecked Sendable {
         }
         defer { lock.withLock { waiting -= 1 } }
         if hang { try await Task.sleep(for: .seconds(86_400)) }
+    }
+
+    /// The relay's own time in its answer.
+    public var served: Date? {
+        get { lock.withLock { time } }
+        set { lock.withLock { time = newValue } }
     }
 
     public func cancel() {
