@@ -17,6 +17,13 @@ nonisolated enum PumpText {
         }
     }
 
+    /// Over the question of ✕, about what is typed on the side that doesn't show (`QuickForm.unseen`).
+    static func unsaved(_ entries: [Treatment]) -> String {
+        if entries.isEmpty { return t("Not saved yet: treatment") }
+        if entries.contains(where: { $0.k == .site }) { return t("Not saved yet: set change") }
+        return t("Not saved yet: \(QuickWords.list(entries))")
+    }
+
     static let table = "Pump"
 
     static func t(_ key: String.LocalizationValue) -> String { String(localized: key, table: table) }

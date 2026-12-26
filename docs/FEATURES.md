@@ -6877,7 +6877,9 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 - **An answer on a notification that couldn't be kept is said** (`PumpNotices.take`): *Not Saved: Set Change* with why and the same
   buttons, without a sound.
 - **+** (`TreatmentEditor`): for who has a pump, or had a set changed in the last month, *Treatment* | *Set* (*Pod*, *Patch*) stands
-  in the title's place. What was typed on one side stays while the other shows, and ✓ goes there next. **Nothing typed is ever logged twice** (`QuickForm`, for
+  in the title's place. What was typed on one side stays while the other shows, and ✓ goes there next; ✕ asks first about what is out of sight
+  (*Not saved yet: 4u rapid insulin* → *Discard*, or *Keep Editing*, which goes there). A pump that shows up while something is typed changes nothing
+  of the open form. **Nothing typed is ever logged twice** (`QuickForm`, for
   every treatment form): a side is emptied the moment it is saved, ✓ does nothing while a save runs, for 0.8 s after the side changed (a
   double tap) or once all is saved, and what couldn't be saved stays, is told, and goes again as the same entry. *Set* starts at now, or at the
   time of a new reservoir nobody answered about (then **+** opens on it, unless a low or an alert is there); a change logged under 6

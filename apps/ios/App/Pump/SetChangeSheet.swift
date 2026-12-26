@@ -10,15 +10,8 @@ struct TreatmentEditor: View {
     let job: TreatmentJob
     @Environment(AppModel.self) private var model
 
-    var body: some View {
-        if case .edit(let entry) = job, entry.k == .site {
-            SetChangeSheet(entry: entry)
-        } else if case .add = job, let care = model.pumpCare, care.offersSet {
-            QuickSheet(QuickForm(job, care: care, model: model))
-        } else {
-            QuickSheet(QuickForm(job, model: model))
-        }
-    }
+    // one sheet whatever is known of a pump: with another in its place all that was typed would be gone
+    var body: some View { QuickSheet(QuickForm.of(job, model)) }
 }
 
 /// *Log Change…* and *Last Change* on the set's page, and a set change of the log.
@@ -67,6 +60,26 @@ struct QuickSides: View {
     }
 }
 
+/// ✕, and the question before it when the side that doesn't show holds something.
+struct QuickClose: View {
+    @Bindable var form: QuickForm
+    let dismiss: () -> Void
+
+    var body: some View {
+        Button(role: .cancel) { form.close(dismiss) }
+            .confirmationDialog(
+                Text(verbatim: PumpText.unsaved(form.unseen)), isPresented: $form.asksToClose, titleVisibility: .visible
+            ) {
+                Button(role: .destructive, action: dismiss) { Text(.pump("Discard")) }
+                Button {
+                    form.turn()
+                } label: {
+                    Text(.pump("Keep Editing"))
+                }
+            }
+    }
+}
+
 /// A set change, new or corrected: when, which set, where it went in.
 struct SetChangeForm: View {
     @Bindable var form: QuickForm
@@ -103,7 +116,7 @@ struct SetChangeForm: View {
             .navigationTitle(Text(entry == nil ? .pump("Log Set Change") : .pump("Edit Set Change")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { QuickClose(form: form) { dismiss() } }
                 if form.hasSides { ToolbarItem(placement: .principal) { QuickSides(form: form) } }
                 ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) { form.yes() }.tint(.prominent) }
             }

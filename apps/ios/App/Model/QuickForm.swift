@@ -164,10 +164,42 @@ final class QuickForm {
         self.init(job, side, hasSides: true, model, clock, starts: starts)
     }
 
+    /// What **+** and *Edit* open: with both sides for who has a pump now, a set change with its own, and everything else with one. Asked
+    /// once, when the job begins: a pump that shows up later changes nothing of what is being typed.
+    static func of(_ job: TreatmentJob, _ model: AppModel) -> QuickForm {
+        switch job {
+        case .edit(let entry) where entry.k == .site: QuickForm(set: entry, model: model)
+        case .add:
+            if let care = model.pumpCare, care.offersSet {
+                QuickForm(job, care: care, model: model)
+            } else {
+                QuickForm(job, model: model)
+            }
+        case .edit: QuickForm(job, model: model)
+        }
+    }
+
     var isEditing: Bool { if case .edit = job { true } else { false } }
 
     /// The other side still holds something that isn't saved.
     var otherHolds: Bool { hasSides && (side == .set ? amounts.isTouched : set.isTouched) }
+
+    // MARK: ✕
+
+    /// ✕ was pressed, and what the other side holds would go with it.
+    var asksToClose = false
+
+    /// ✕. It throws away what shows; of what is out of sight it is asked first.
+    func close(_ dismiss: () -> Void) { if otherHolds { asksToClose = true } else { dismiss() } }
+
+    /// *Keep Editing*: what was asked about is in sight.
+    func turn() { side = side == .set ? .treatment : .set }
+
+    /// What the other side holds, as entries of the log: a set change as such, whatever was typed of it. Empty = an amount that can't be.
+    var unseen: [Treatment] {
+        guard side == .set else { return [Treatment(k: .site, a: 0, t: 0, u: 0, o: .phone)] }
+        return model.made(amounts.fields.entries ?? [], at: 0)
+    }
 
     // MARK: ✓
 

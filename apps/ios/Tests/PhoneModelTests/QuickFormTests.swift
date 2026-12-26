@@ -83,6 +83,55 @@ struct QuickFormTests {
         #expect(count(.rapid, world) == 1 && count(.site, world) == 1)
     }
 
+    /// The first answer of a pump or a site comes while something is typed: it stays in the same form, whose ✓ still closes it.
+    @Test func aPumpThatShowsUpMeanwhileTakesNothingAway() async throws {
+        let (world, model) = await world(.init(person: .yours, kind: .nightscout))
+        #expect(try !#require(model.pumpCare).offersSet)
+        let form = QuickForm.of(.add(focus: .rapid), model)
+        form.amounts.fields.rapid = "4"
+        world.logic.parts.pump.take(.init(isUsed: true, system: .tandem))
+        await world.logic.settled()
+        #expect(try #require(model.pumpCare).offersSet)
+        #expect(!form.hasSides && form.amounts.fields.rapid == "4")
+        await tap(form, world)
+        #expect(count(.rapid, world) == 1 && form.isOver)
+        // the next one has both sides
+        #expect(QuickForm.of(.add(focus: nil), model).hasSides)
+        // and the page is one sheet whatever is known of a pump: SwiftUI gives another one in its place a form of its own
+        let page = URL(filePath: #filePath).appending(path: "../../../App/Pump/SetChangeSheet.swift").standardized
+        let source = try String(contentsOf: page, encoding: .utf8)
+        let editor = try #require(
+            source.components(separatedBy: "struct TreatmentEditor: View {").last?.components(separatedBy: "\n}\n")
+                .first)
+        #expect(editor.contains("var body: some View { QuickSheet(QuickForm.of(job, model)) }"))
+    }
+
+    /// ✕ throws away what shows. What the other side holds is named first, and *Keep Editing* goes there.
+    @Test func whatIsOutOfSightIsAskedAboutBeforeItGoes() async throws {
+        let (_, model) = await world()
+        let form = try form(model)
+        var closed = 0
+        form.amounts.fields.rapid = "4"
+        form.side = .set
+        form.close { closed += 1 }
+        #expect(closed == 0 && form.asksToClose)
+        #expect(PumpText.unsaved(form.unseen) == "Not saved yet: 4u rapid insulin")
+        form.asksToClose = false
+        form.turn()
+        #expect(form.side == .treatment && form.amounts.fields.rapid == "4")
+        // in sight it goes with ✕
+        form.close { closed += 1 }
+        #expect(closed == 1 && !form.asksToClose)
+        form.set.note = "left"
+        form.close { closed += 1 }
+        #expect(closed == 1 && form.asksToClose)
+        #expect(PumpText.unsaved(form.unseen) == "Not saved yet: set change")
+        // an amount that can't be is still something that was typed
+        form.side = .set
+        form.amounts.fields.rapid = "400"
+        #expect(form.otherHolds && PumpText.unsaved(form.unseen) == "Not saved yet: treatment")
+    }
+
     /// Without a pump the form has one side: a tap while it closes saves nothing again.
     @Test func aFormAloneSavesOnce() async throws {
         let (world, model) = await world()

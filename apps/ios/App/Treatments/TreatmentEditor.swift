@@ -57,7 +57,7 @@ struct AmountsEditor: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { QuickClose(form: form) { dismiss() } }
                 if form.hasSides { ToolbarItem(placement: .principal) { QuickSides(form: form) } }
                 ToolbarItem(placement: .confirmationAction) {
                     // never dimmed: pressed too early, it says what is missing

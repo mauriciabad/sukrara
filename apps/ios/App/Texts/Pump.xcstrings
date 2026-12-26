@@ -997,6 +997,17 @@
         }
       }
     },
+    "Discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        }
+      }
+    },
     "Do you use an insulin pump?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1443,6 +1454,17 @@
         }
       }
     },
+    "Keep Editing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir editando"
+          }
+        }
+      }
+    },
     "Last Change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1782,6 +1804,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin elegir"
+          }
+        }
+      }
+    },
+    "Not saved yet: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin guardar: %@"
+          }
+        }
+      }
+    },
+    "Not saved yet: set change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin guardar: cambio de equipo"
+          }
+        }
+      }
+    },
+    "Not saved yet: treatment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin guardar: tratamiento"
           }
         }
       }
