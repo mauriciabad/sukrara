@@ -53,6 +53,51 @@ import Testing
         #expect(!reply.text.contains("112"), "\(reply.text)")
     }
 
+    /// The new readings are dropped, so the last one looks newer than it is (`SourceClock`): the card says so above it, Siri says no
+    /// value at all.
+    @Test func withThisClockBehindNothingIsTold() async {
+        let it = Asked()
+        await it.start(SourceFacts(person: .theirs, kind: .nightscout))
+        await it.world.reading(112)
+        await it.world.tell(.why(WhyFacts(state: .account(.clockBehind(minutes: 30)))))
+        for question in [AssistantQuestion.now, .period(.today), .treatments(hours: 24, kind: nil)] {
+            let reply = await it.ask(question)
+            #expect(
+                reply.error && reply.text.contains("clock is behind") && !reply.text.contains("112"), "\(reply.text)")
+        }
+    }
+
+    /// The site's glucose comes and its treatments don't (that part of the read failed, or not yet): nobody knows what was logged.
+    @Test func aSitesTreatmentsAreKnownOnlyOnceRead() async {
+        let it = Asked()
+        await it.start(SourceFacts(person: .theirs, kind: .nightscout))
+        await it.world.reading(112)
+        #expect(await it.ask(.treatments(hours: 24, kind: nil)).error)
+        let now = it.world.clock.now
+        await it.world.tell(
+            .accounts(
+                AccountFacts(known: [
+                    .nightscout: Account(
+                        login: "ns.example.org", bothWays: true, treatmentsRead: now.addingTimeInterval(-90_000)...now)
+                ])))
+        let read = await it.ask(.treatments(hours: 24, kind: nil))
+        #expect(!read.error && read.text.hasSuffix("last 24 hours: none, or they weren't logged."), "\(read.text)")
+        #expect(!read.text.contains("example.org"))
+    }
+
+    /// LibreLinkUp brings no treatments: with none logged on this iPhone nobody knows; one's own log is all there is.
+    @Test func whatIsLoggedElsewhereIsntNone() async {
+        let it = Asked()
+        await it.start(SourceFacts(person: .theirs, kind: .libreLinkUp))
+        await it.world.reading(112)
+        let theirs = await it.ask(.treatments(hours: 24, kind: nil))
+        #expect(theirs.error && theirs.text.contains("can't know what was logged"), "\(theirs.text)")
+        await it.start()
+        it.world.clock.advance(by: 3 * 3600)
+        let own = await it.ask(.treatments(hours: 1, kind: nil))
+        #expect(!own.error && own.text == "Treatments logged, last hour: none, or they weren't logged.", "\(own.text)")
+    }
+
     /// Locked, and its Lock Screen shows no glucose: it isn't told there either.
     @Test func aLockedIPhoneTellsOnlyWhatItsLockScreenShows() async {
         let it = Asked()

@@ -63,10 +63,28 @@ extension AppModel {
         let night = alerts.rules.night
         return AssistantFacts(
             whose: assistantWhose, ready: isReady && glucose.history != nil, card: card(at: now), readings: readings,
-            treatments: treatments, config: look.config, unit: look.unit, night: (night.from, night.to),
+            treatments: treatments, log: assistantLog, config: look.config, unit: look.unit,
+            night: (night.from, night.to),
             automaticInsulin: pump.source != nil,
             // the card would only say that nothing comes
-            reason: source.kind == nil || source.lacksSensor ? Words.lock(.noSensor) : nil)
+            reason: source.kind == nil || source.lacksSensor ? Words.lock(.noSensor) : nil,
+            clockBehind: why.state.isClock)
+    }
+
+    /// Whether what the person logs elsewhere comes here: *none* is only said where this iPhone can know.
+    private var assistantLog: AssistantFacts.Log {
+        switch source.kind {
+        case .sensor: return .own
+        case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
+        case .careLink:
+            return .arrives(from: (accounts[.careLink]?.treatmentsRead?.lowerBound ?? now).timeIntervalSince1970)
+        case .nightscout:
+            let site = accounts[.nightscout]
+            guard site?.bothWays != false else { return .here }
+            return .site(
+                site?.treatmentsRead.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
+        case .sukrara, nil: return .arrives()
+        }
     }
 
     /// Another person's glucose is never answered as if it were yours: their name, or where it comes from.
@@ -74,4 +92,9 @@ extension AppModel {
         guard isFollowing else { return nil }
         return glucose.name.map(AssistantFacts.Whose.person) ?? .source(Words.name(source.kind))
     }
+}
+
+nonisolated extension WhyFacts.State {
+    /// This iPhone's clock is behind: the last value looks newer than it is.
+    fileprivate var isClock: Bool { if case .account(let trouble) = self { trouble.isClock } else { false } }
 }
