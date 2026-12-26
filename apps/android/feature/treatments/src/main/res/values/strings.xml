@@ -138,7 +138,6 @@
     <string name="voice_unsaved_amount">Not saved yet: %1$s. Press Save.</string>
     <string name="voice_about">Say, for example, “%1$s”. The form fills in and you press Save.</string>
     <string name="voice_here">On this phone</string>
-    <string name="voice_recognition">Speech recognition</string>
     <string name="voice_this_phone">This phone</string>
     <string name="voice_kept">The form is as it was.</string>
     <string name="voice_here_about">Your voice stays on the phone. Works without the internet.</string>

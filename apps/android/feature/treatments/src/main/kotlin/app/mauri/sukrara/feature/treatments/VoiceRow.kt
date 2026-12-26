@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,7 +63,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -90,8 +88,8 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The microphone at the end of the note's line, outside every field and in a colour of its own: Material's microphone *inside* a
- * field says that field takes speech, and this one fills in the form. While [boxed] it stands in the box over the amounts ([VoiceBox]),
- * always in sight with what is heard, and the note has the whole line.
+ * field says that field takes speech, and this one fills in the form. While [boxed] it stands in the box over the amounts ([VoiceBox]):
+ * *stop*, and *again* after a sentence that filled in nothing, are in sight wherever the form was scrolled, and the note has the whole line.
  */
 @Composable
 internal fun VoiceRow(
@@ -176,6 +174,8 @@ private fun VoiceButton(
 internal fun VoiceBox(
     voice: VoiceInput?,
     show: Boolean,
+    /** The microphone stands here, not beside the note. */
+    boxed: Boolean,
     onTap: () -> Unit,
     onOptions: () -> Unit,
     filled: @Composable (List<SaidTreatment>) -> String,
@@ -199,11 +199,10 @@ internal fun VoiceBox(
             color = colors.surfaceContainerLowest,
             border = line,
         ) {
-            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) { WhoHears(voice, onOptions) }
-                    // gone at once as the box slides away: the one beside the note is there again
-                    if (show) VoiceButton(voice, onTap, 48.dp) else Spacer(Modifier.size(48.dp))
+                    if (boxed) Box(Modifier.padding(top = 8.dp)) { VoiceButton(voice, onTap, 48.dp) }
                 }
                 if (on) Hearing(voice) else last?.let { HeardLines(it, filled) }
             }
@@ -211,22 +210,20 @@ internal fun VoiceBox(
     }
 }
 
-/** *Español · En este móvil*, quiet beside what is heard: a tap opens the options. */
+/** *Español · En este móvil*: a tap changes them. */
 @Composable
 private fun WhoHears(
     voice: VoiceInput,
     onOptions: () -> Unit,
 ) {
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val tint = MaterialTheme.colorScheme.primary
     Row(
         Modifier
             .clickable(onClickLabel = stringResource(R.string.voice_change), role = Role.Button, onClick = onOptions)
             .heightIn(min = 48.dp)
             .testTag("treatment-voice-who"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(painterResource(DsR.drawable.ds_ic_tune), contentDescription = null, Modifier.size(18.dp), tint = tint)
         val who = voice.name?.takeIf { voice.hears == VoiceHears.Service } ?: stringResource(R.string.voice_here)
         Text(
             "${voice.language.label} · $who",
@@ -234,6 +231,7 @@ private fun WhoHears(
             style = MaterialTheme.typography.labelLarge,
             color = tint,
         )
+        Icon(painterResource(DsR.drawable.ds_ic_arrow_drop_down), contentDescription = null, Modifier.size(20.dp), tint = tint)
     }
 }
 
@@ -528,12 +526,6 @@ internal fun VoiceOptions(voice: VoiceInput) {
         LaunchedEffect(voice.hears, offer) { chosen.bringIntoView() }
         val inSight = { who: VoiceHears -> if (voice.hears == who) Modifier.bringIntoViewRequester(chosen) else Modifier }
         Column(Modifier.selectableGroup()) {
-            Text(
-                stringResource(R.string.voice_recognition),
-                Modifier.padding(bottom = 4.dp).semantics { heading() },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             DialogRadio(
                 text = stringResource(R.string.voice_here),
                 sub =

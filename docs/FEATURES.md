@@ -562,7 +562,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   *guárdalo*, or says nothing else, is answered: *Not saved yet. Press Save.*
 - **Where**: in the form that adds a treatment, in the app and outside it (a pump user's *Treatment* side); not on *Set*, not while editing. It
   stands at the end of the note's line, outside every field and in a colour of its own (a microphone inside a field says that only that field
-  takes speech), 56 dp, no height added. While the box with what is heard shows, it stands in that box, at the top: *stop* and *again* are always in sight. Touch and hold Sukrara's icon › **Add by voice** (es *Añadir por voz*) opens the form already
+  takes speech), 56 dp, no height added. While it listens, and after a sentence that filled in nothing, it stands in the box with what is heard, at the top: *stop* and *again* are
+  always in sight. Touch and hold Sukrara's icon › **Add by voice** (es *Añadir por voz*) opens the form already
   listening; like any shortcut it can stand on the home screen by itself.
 - **The first tap opens its options**, a page of its own in the form's place, *Add by voice*: an example to say, the language, and who hears.
   *Back* and *Speak* stand where *Cancel* and *Save* were. Only *Speak* makes Android ask for the microphone, never setup or a page before. From

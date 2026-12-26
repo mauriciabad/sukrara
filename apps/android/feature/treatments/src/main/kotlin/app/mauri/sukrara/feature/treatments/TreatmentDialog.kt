@@ -585,8 +585,9 @@ fun TreatmentDialogContent(
         }
     }
     val hearing = options || speaks?.listening == true
-    // the box over the amounts is there, with the microphone in it
-    val boxed = !options && !open && speaks != null && (speaks.listening || speaks.result != null)
+    // the box over the amounts, and the microphone in it: to stop, or to say it again
+    val box = !options && !open && speaks != null && (speaks.listening || speaks.result != null)
+    val boxed = box && speaks?.result?.failed != false
     LaunchedEffect(hearing) { if (hearing) leaveFields() }
     LaunchedEffect(form.rapid, form.long, form.carbs) {
         speaks?.typed()
@@ -701,7 +702,7 @@ fun TreatmentDialogContent(
             val forAllWords = stringResource(R.string.treatment_time_for_all, time)
             Announcement(onlyShown.ifEmpty { if (forAll) forAllWords else "" })
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
-            VoiceBox(speaks, boxed, quietFields { speaks?.tap() }, quietFields { speaks?.open() }) { said ->
+            VoiceBox(speaks, box, boxed, quietFields { speaks?.tap() }, quietFields { speaks?.open() }) { said ->
                 // each with its time, once where all have the same: *6u de rápida · 18u de lenta, hace 20 min*
                 val times = said.map { ownTime(form, it.kind, zone, clock, form.moment.takeIf { m -> m != Moment.Now || it.time != null }) }
                 val same = times.distinct().size == 1

@@ -134,7 +134,6 @@
     <string name="voice_unsaved_amount">Aún no está guardado: %1$s. Pulsa Guardar.</string>
     <string name="voice_about">Di, por ejemplo, «%1$s». Se rellena el formulario y tú pulsas Guardar.</string>
     <string name="voice_here">En este móvil</string>
-    <string name="voice_recognition">Reconocimiento de voz</string>
     <string name="voice_this_phone">Este móvil</string>
     <string name="voice_kept">El formulario sigue como estaba.</string>
     <string name="voice_here_about">Tu voz no sale del móvil. Funciona sin internet.</string>

@@ -84,6 +84,9 @@ data class VoiceResult(
     /** The kinds it gave an amount. */
     val filledIn: Set<TreatmentKind> get() = said?.treatments.orEmpty().map { it.kind }.toSet()
 
+    /** Nothing was filled in, and there is a reason to read. */
+    val failed: Boolean get() = fail != null || (said != null && !changed)
+
     /** The form isn't as it was. */
     val changed: Boolean get() = said != null && (said.treatments.isNotEmpty() || said.removes.isNotEmpty())
 }
