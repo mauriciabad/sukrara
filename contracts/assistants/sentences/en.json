@@ -8,7 +8,7 @@
   "just": "(I just | just | I've just | I have just) (took | taken | injected | had | jabbed | bolused | given myself | gave myself | did)",
   "ate": "[then] ((I | I've | I have) [also | only | already] (ate | eaten | had) | ate | had | (I just | just | I've just) (ate | eaten | had) | (I had | I've had | had) breakfast [of] {5to12} | (I had | I've had | had) lunch [of] {11to17} | (I had | I've had | had) dinner [of] {17to26} | lunch [of | was | ,] {11to17} | dinner [of | was | ,] {17to26} | breakfast [of | was | ,] {5to12} | snack [of | was | ,])",
 
-  "and": "and | plus | but | so | with",
+  "and": "and [also] | plus | but | so | with",
   "of": "of [the | my]",
   "the": "the | my",
   "then": ",",

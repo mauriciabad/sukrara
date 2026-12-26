@@ -8,7 +8,7 @@
   "just": "[ya] (acabo de (ponerme | pincharme | inyectarme | meterme | poner | pinchar) | me acabo de (poner | pinchar | inyectar | meter))",
   "ate": "[ya | yo | solo | luego | después | también] ([me] he (comido | tomado | bebido) | [me] (comí | tomé | bebí) | acabo de (comer | tomar | comerme | tomarme) | me acabo de (comer | tomar) | ([me] (he desayunado | desayuné) | acabo de desayunar) {5to13} | ([me] (he almorzado | almorcé) | acabo de almorzar) {9to17} | ([me] (he merendado | merendé) | acabo de merendar) {16to21} | ([me] (he cenado | cené) | acabo de cenar) {19to27} | [la] (comida | almuerzo) [de | <been> | ,] | [la] cena [de | <been> | ,] {19to27} | [el] desayuno [de | <been> | ,] {5to13} | [la] merienda [de | <been> | ,] {16to21})",
 
-  "and": "y | e | pero | así que | con",
+  "and": "y [también] | e | pero | así que | con",
   "of": "de [la | mi]",
   "the": "la | el | los | las | mi | la dosis de | dosis de",
   "then": ", | que",

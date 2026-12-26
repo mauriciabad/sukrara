@@ -8,7 +8,7 @@
   "just": "[ja] (acabo de (posar-me | punxar-me | injectar-me | ficar-me | posar | punxar) | m'acabo de (posar | punxar | injectar | ficar))",
   "ate": "[ja | jo | només | després | també] ((he | m'he) (menjat | pres | begut) | acabo de (menjar | prendre | menjar-me | prendre'm) | m'acabo de (menjar | prendre) | ((he | m'he) esmorzat | acabo d'esmorzar) {5to13} | ((he | m'he) dinat | acabo de dinar) {12to18} | ((he | m'he) berenat | acabo de berenar) {16to21} | ((he | m'he) sopat | acabo de sopar) {19to27} | [el] dinar [de | <been> | ,] {12to18} | [el] sopar [de | <been> | ,] {19to27} | [l'] esmorzar [de | <been> | ,] {5to13} | [el] berenar [de | <been> | ,] {16to21})",
 
-  "and": "i | però | així que | amb",
+  "and": "i [també] | però | així que | amb",
   "of": "de [la | l' | el | meva] | d' | del",
   "the": "la | el | l' | els | les | la meva | la dosi de | dosi de",
   "then": ", | que",

@@ -202,13 +202,13 @@ Whatever understands many wordings has to throw words away or give them a second
 
 | | Flexible rules, last build | Commands |
 |---|---|---|
-| Lines of an engine, Swift / Kotlin | 735 / 749 | 342 / 409, without the answer's types |
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 345 / 420, of code 272 / 315; the answer's types not counted |
 | Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences |
 | … filled in without a mark though the file says *ask* | | 14, which say what is read; listed in `known.json` for somebody else to judge |
-| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 288 |
+| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 289 |
 | The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 175 / 0 |
 
-The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it, and nothing wrong is ever in it. **0 wrong on known sentences proves little**: a fourth reviewer decides. Real voices will be worse.
+The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**: a fourth reviewer decides. Real voices will be worse.
 
 **Decided while building:**
 - **A number alone is never an amount.** Apple's recogniser loses nearly every brand name: *"20 de Toujeo"* came out as *"20"* in Catalan (**M**). *"9 unidades"* and nothing else stays rapid, as the owner wants; near a usual long-acting dose, unlike their

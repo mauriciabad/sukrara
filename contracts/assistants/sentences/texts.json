@@ -1,11 +1,12 @@
 {
- "about": "What an app says when a sentence isn't one of the commands (`why`: nothing was filled in) or an amount deserves a second look (`odd`: it was, and is marked at its field). Every app shows these, in its own strings; a test holds them to this file. A text never asks what the next sentence can't answer. {words}: from the first of the person's own words that nobody understood; all of them when it isn't one word. {sentence}: the example in the language that is LISTENED to, whatever the app's own is; the engines read each of them. {amount}: the amount with its unit; {kind}, {other}: its kind and the other insulin, from `kinds`. The *no* of a correction is the same word in the three languages.",
+ "about": "What an app says when a sentence isn't one of the commands (`why`: nothing was filled in) or an amount deserves a second look (`odd`: it was, and is marked at its field). Every app shows these, in its own strings; a test holds them to this file. A text never asks what the next sentence can't answer. {words}: from the first of the person's own words that nobody understood; all of them when it isn't one word. {sentence}: the example in the language that is LISTENED to, whatever the app's own is; the engines read each of them. {amount}: the amount with its unit; {kind}, {other}: its kind and the other insulin, from `kinds`, for a warning may stand or be read far from its field. The *no* of a correction is the same word in the three languages.",
  "examples": {
   "sentence": {"es": "4 de rápida y 45 gramos de hidratos", "ca": "4 de ràpida i 45 grams d'hidrats", "en": "4 rapid and 45 grams of carbs"}
  },
  "kinds": {
   "rapid": {"en": "rapid", "es": "rápida"},
-  "long": {"en": "long-acting", "es": "lenta"}
+  "long": {"en": "long-acting", "es": "lenta"},
+  "carbs": {"en": "carbs", "es": "hidratos"}
  },
  "why": {
   "nothing": {"en": "No treatment heard. Say, for example: “{sentence}”", "es": "No se ha oído ningún tratamiento. Di, por ejemplo: «{sentence}»"},
@@ -20,7 +21,7 @@
   "odd": {"en": "Check the amount", "es": "Comprueba la cantidad"}
  },
  "odd": {
-  "far": {"en": "Not your usual amount", "es": "No es tu cantidad habitual"},
+  "far": {"en": "{amount} of {kind}? Not your usual amount", "es": "¿{amount} de {kind}? No es tu cantidad habitual"},
   "other_insulin": {"en": "{amount} of {kind}? That's what you usually take of {other}", "es": "¿{amount} de {kind}? Es lo que sueles ponerte de {other}"},
   "kind": {"en": "Is it {kind}? Only the amount was said", "es": "¿Es {kind}? Solo se ha dicho la cantidad"},
   "half": {"en": "Is it {amount}? It was heard as a time", "es": "¿Son {amount}? Se ha oído como una hora"},

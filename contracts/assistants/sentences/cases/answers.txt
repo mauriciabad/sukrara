@@ -221,6 +221,7 @@ es lenta 16 hidratos 45 rápida 9 → long 16.0, carbs 45.0, rapid 9.0
 es hidratos 45 rápida 9 lenta 16 → carbs 45.0, rapid 9.0, long 16.0
 es 16 lenta 9 rápida 45 hidratos → long 16.0, rapid 9.0, carbs 45.0
 es he comido 45 de hidratos y 9 de rápida y 16 de lantus → carbs 45.0, rapid 9.0, long 16.0
+es me he puesto 16 de lantus y también 9 unidades de rápida → long 16.0, rapid 9.0
 es me he puesto 9 de la rápida y 16 de la lenta → rapid 9.0, long 16.0
 es me he puesto rápida 9 y lenta 16 → rapid 9.0, long 16.0
 es me he puesto la lenta 16 y la rápida 9 → long 16.0, rapid 9.0
@@ -1323,4 +1324,4 @@ refused, nothing: 1
 refused, same_amount: 9
 refused, time: 52
 refused, twice: 43
-refused, unknown: 4450
+refused, unknown: 4449
