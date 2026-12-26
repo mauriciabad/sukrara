@@ -102,7 +102,7 @@ struct AnswerPage: View {
 
 struct Mark: View {
     let symbol: String
-    var tint: Color = .accentColor
+    var tint = Color("Bright")
 
     var body: some View {
         Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(tint).accessibilityHidden(true)

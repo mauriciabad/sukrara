@@ -27,7 +27,7 @@ struct Foot: View {
                             }
                         }
                         Button("Log", systemImage: "plus") { model.sheet = .log(nil) }.labelStyle(.iconOnly)
-                            .tint(model.canLog ? .accentColor : .gray)
+                            .tint(model.canLog ? Color("Bright") : .gray)
                             .opacity(model.canLog ? 1 : 0.5)
                             .accessibilityHint(model.canLog ? "" : "Says why you can't log here")
                     }
@@ -42,7 +42,7 @@ private struct BellButton: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: 15)) { time in
             let isMuted = model.bell?.isAnyMuted(at: time.date.timeIntervalSince1970) ?? false
             Button {
                 model.showsBell = true
@@ -70,7 +70,7 @@ struct LowCarbs: View {
     let log: (Double) -> Void
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 5)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: 5)) { time in
             switch model.oneTapOffer(isLow: isLow(time.date), at: time.date) {
             case .none: EmptyView()
             case .amounts:

@@ -7301,8 +7301,8 @@ pressed. **Nothing rings from the watch app**, and no alert waits for it. Wearer
 
 **Seen so far**, on pictures of simulators of 42 and 49 mm: the overview, the report and the treatments in their states, English and Spanish,
 and the large and round complications. **Written, not seen yet**: the graph on its own with the crown (it hung on its first pictures; cured since,
-not looked at again), the wrist down, the largest text, corner and one line, anything of the pump, the number as the first page, logging, an alert's look, the bell and its answers. Nothing of it ran on a real watch, nor
-with an iPhone beside it.
+not looked at again), the wrist down, the largest text, corner and one line, anything of the pump, the number as
+the first page, logging, an alert's look, the bell and its answers. Nothing of it ran on a real watch, nor with an iPhone beside it.
 
 - **It opens on the overview or the number**, as chosen on the iPhone ([Apple Watch](#apple-watch-iphone)). The overview is the standard.
 - **The overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
@@ -7319,9 +7319,11 @@ with an iPhone beside it.
 - **An alert on the wrist** (`AlertLook`; iOS brings the iPhone's notification there while the iPhone is locked): its name, the value and
   arrow with the reading's time, and the last three hours, very low on red. All of it comes in the notification (`WristAlert`), so nothing
   is asked or waited for; without it, or without a graph to show (no readings), the notification's own words. A followed person's name
-  stands in front. Under it, at your own low, *15g* and *20g*, which log at once as on the first page. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*, in this
-  order, for a double tap takes the first: each opens Sukrara on the watch, which says what became of it. *Forget This Sensor* and
-  *Update* are on the iPhone only. *Treatment* opens the form at carbs or rapid insulin and logs nothing by itself.
+  stands in front. Under it, at your own low, *15g* and *20g*, as on the first page: they log at once and *Undo* takes their place; with
+  carbs logged a quarter of an hour ago or less, Sukrara opens and asks. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*,
+  in this order, for a double tap takes the first: each opens Sukrara on the watch, which says what became of it. *Treatment* opens the
+  form at carbs or rapid insulin and logs nothing by itself; an alert about somebody whose log the watch doesn't show opens no form.
+  *Forget This Sensor* and *Update* are on the iPhone only.
 - **With Sukrara open on the watch an alert comes all the same** (`WatchNotes`): watchOS silences what comes to an open app that
   doesn't say otherwise.
 - **The bell** at the first page's foot, struck through while anything is muted, opens the alerts (`BellPage`): what is up, how often it
@@ -7330,8 +7332,8 @@ with an iPhone beside it.
 - ***Mute*, *Unmute*, *Repeat Less*, *Repeat as Usual*** are the iPhone's own functions and rules (`WatchDesk`, `WristAnswer`): a mute
   from the wrist is the same mute, with the lengths that the iPhone offers. What was pressed is on the watch's disk until the iPhone has
   answered, and is done once however often it comes. *Lows muted* is said only once the iPhone says so. The iPhone's alarm falls silent
-  with *Mute* and *Repeat Less*, and when an alert is opened on the wrist, as with its own notification. Dismissing an alert there, with
-  the button or a flick, is no answer: it rings again as ever.
+  with *Mute* and *Repeat Less*, with *Treatment* and carbs in one tap, and when an alert is opened on the wrist, as with its own
+  notification; the alert goes on. Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
 - **Late**: an answer is good for 10 minutes. A mute that arrives in that time ends when it would have; later it changes nothing, and
   the watch says *Not muted*. One about another person's alerts, or older than what was answered on the iPhone since, changes nothing
   either.
@@ -7353,7 +7355,8 @@ with an iPhone beside it.
   VoiceOver until the page is left. Then the page closes by itself; one that waits for an answer never does.
   A finger that taps twice doesn't undo what it logged, or log it again: for most of a second what came under it does nothing.
 - **Carbs in one tap**: at your own low the first page has *15g* and *20g*. After the tap *Undo 15g* stands in their place for a quarter
-  of an hour, or as long as your carbs mute lows, if that is less. Never while following somebody.
+  of an hour, or as long as your carbs mute lows, if that is less. Never while following somebody, nor
+  while the glucose is hidden.
 - **Nothing is lost and nothing is saved twice** (`WatchPost`, `WatchOutbox`; on the iPhone `WatchDesk`): what is pressed is on the watch's disk
   before the page says anything, and stays until the iPhone has answered. It goes straight there and through iOS's queue at once; each
   entry has its number from the press on, so any copy of it is the same entry. One that was undone before it came is never saved. The

@@ -49,9 +49,9 @@ struct RootView: View {
         }
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
-            case .lengths(let side): MuteLengths(side: side)
-            case .answer(let id, let what): AnswerPage(id: id, what: what)
-            default: LogSheet(sheet: sheet)
+            case .lengths(let side): MuteLengths(side: side).asPictured()
+            case .answer(let id, let what): AnswerPage(id: id, what: what).asPictured()
+            default: LogSheet(sheet: sheet).asPictured()
             }
         }
         .onOpenURL { url in

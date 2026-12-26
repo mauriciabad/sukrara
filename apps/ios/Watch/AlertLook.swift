@@ -95,7 +95,7 @@ struct AlertLook: View {
     @ScaledMetric(relativeTo: .title) private var number: CGFloat = 40
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: 15)) { time in
             VStack(spacing: 8) {
                 Button(action: open) { card(time.date) }
                     .buttonStyle(.plain)

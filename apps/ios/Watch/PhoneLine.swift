@@ -87,12 +87,11 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
     private func bring() {
         let s = WCSession.default
         guard s.activationState == .activated else { return }
-        guard
-            let parcel = lock.withLock({
-                defer { toLeave = nil }
-                return toLeave
-            })
-        else { return }
+        let next: Data?? = lock.withLock { () -> Data?? in
+            defer { toLeave = nil }
+            return toLeave
+        }
+        guard case .some(let parcel) = next else { return }
         for old in s.outstandingUserInfoTransfers where old.userInfo[WatchParcel.key] != nil { old.cancel() }
         if let parcel { s.transferUserInfo([WatchParcel.key: parcel]) }
     }

@@ -162,7 +162,7 @@
         }
         @MainActor var post: WatchPost {
             let act = WatchAct(id: "1", at: Date.now.timeIntervalSince1970, whose: "example", what: Self.answered)
-            var box = box
+            var box = self.box
             var said: [String: WatchSaid.Outcome] = [:]
             switch UserDefaults.standard.string(forKey: "answer") {
             case "waits": box.add(act)
@@ -264,11 +264,11 @@
                     if case .message(let m) = model.read, let card = m.card {
                         NavigationStack { GraphPage(card: card).asPictured() }
                     }
-                case "alert": alert
-                case "bell": NavigationStack { BellPage(name: card?.name) }
-                case "mute": MuteLengths(side: .low)
-                case "muteall": MuteLengths(side: .all)
-                case "answer": AnswerPage(id: "1", what: WatchScene.answered)
+                case "alert": alert.asPictured()
+                case "bell": NavigationStack { BellPage(name: card?.name).asPictured() }
+                case "mute": MuteLengths(side: .low).asPictured()
+                case "muteall": MuteLengths(side: .all).asPictured()
+                case "answer": AnswerPage(id: "1", what: WatchScene.answered).asPictured()
                 default:
                     RootView().onAppear {
                         model.page = WatchPage(rawValue: name) ?? .overview

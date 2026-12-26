@@ -11,7 +11,7 @@ struct BellPage: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: 15)) { time in
             let now = time.date.timeIntervalSince1970
             List {
                 ForEach(model.post.box.answers) { Unanswered(item: $0) }
@@ -37,8 +37,7 @@ struct BellPage: View {
                 }
             }
         }
-        .navigationTitle(name ?? String(localized: "Alerts"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(name.map { Text(verbatim: $0) } ?? Text("Alerts"))
     }
 
     @ViewBuilder private func all(_ bell: WatchBell, _ now: TimeInterval) -> some View {

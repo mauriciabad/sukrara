@@ -179,8 +179,7 @@ struct FormPage: View {
             }
             .scenePadding(.horizontal)
         }
-        .navigationTitle(WatchWords.kind(kind))
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(Text(WatchWords.kind(kind)))
         .navigationDestination(isPresented: $isPickingTime) { WhenPage(when: $when) }
         .navigationDestination(isPresented: $isUnsure) {
             SurePage(new: .init(k: kind, a: form.amount, t: when.time(now)), isNow: when.isNow, done: done)
@@ -308,8 +307,7 @@ struct EntryPage: View {
             }
             .scenePadding(.horizontal)
         }
-        .navigationTitle(WatchWords.kind(was.k))
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(Text(WatchWords.kind(was.k)))
         .navigationDestination(isPresented: $isPickingTime) { WhenPage(when: $when) }
         .notKept($isNotKept)
         .onAppear { when.entry = when.entry ?? was.t }
@@ -377,8 +375,7 @@ private struct WhenPage: View {
             }
             .scenePadding(.horizontal)
         }
-        .navigationTitle("When")
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(Text("When"))
     }
 }
 
