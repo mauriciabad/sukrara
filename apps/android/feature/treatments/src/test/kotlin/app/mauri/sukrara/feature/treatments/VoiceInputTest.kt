@@ -830,10 +830,24 @@ class VoiceInputTest {
             val v = voice()
             v.tap()
             runCurrent()
+            ears.hear(Heard.Ready)
+            // somebody who goes on and on
+            for (n in 1..19) {
+                ears.hear(Heard.Words("6 de rápida " + "y ".repeat(n)))
+                advanceTimeBy(1_000)
+                assertTrue("after $n s", v.listening)
+            }
+            assertEquals(0, ears.stops)
+            advanceTimeBy(1_100)
+            assertEquals(VoiceFail.Again, v.result?.fail)
+            // told that the sentence is over, it says nothing more
+            v.tap()
+            runCurrent()
             ears.hear(Heard.Ready, Heard.Words("6 de rápida"))
-            advanceTimeBy(19_900)
+            advanceTimeBy(2_600)
+            assertEquals(1, ears.stops)
             assertTrue(v.listening)
-            advanceTimeBy(200)
+            advanceTimeBy(6_000)
             assertEquals(VoiceFail.Again to "6 de rápida", v.result?.fail to v.result?.words)
             v.tap()
             runCurrent()
