@@ -9,7 +9,34 @@ import SwiftUI
 /// History and past alerts: on the screens.
 enum HistoryPlaces: Places {
     static var finds: [SettingsPage: [LocalizedStringResource]] {
-        [.alerts: [.history("Last 24 Hours")], .sensor: [.history("Add Sensor End to Calendar")]]
+        [
+            .alerts: [.history("Last 24 Hours"), .history("Sensor Ended")],
+            .sensor: [
+                .history("Add Sensor End to Calendar"), .history("Countdown Starts"), .history("Your Night"),
+                .history("Sensor end reminders"),
+            ],
+        ]
+    }
+
+    /// Under the log, as on Android and in the Mac's panel: for the doctor's visit nobody looks in Settings.
+    static func home(_ model: AppModel, now: Date) -> [HomeCard] {
+        guard model.glucose.history != nil, !model.readings.isEmpty, let desk = model.fileDesk else { return [] }
+        return [
+            HomeCard("report", .afterLog) {
+                NavigationLink {
+                    ReportView(desk: desk)
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Glucose Report")
+                            Text("1 to 90 days, to share or print").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "doc.text").foregroundStyle(.tint)
+                    }
+                }
+            }
+        ]
     }
 
     #if DEBUG

@@ -241,6 +241,16 @@
         }
       }
     },
+    "GMI, glucose management indicator: an estimate of HbA1c." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GMI, indicador de gestión de la glucosa: una estimación de la HbA1c."
+          }
+        }
+      }
+    },
     "In your calendar: %@" : {
       "localizations" : {
         "es" : {
@@ -351,6 +361,16 @@
         }
       }
     },
+    "Nothing will tell you when readings stop after the sensor's end. No Readings is already quiet by then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin lecturas ya no suena entonces."
+          }
+        }
+      }
+    },
     "On the Card" : {
       "localizations" : {
         "es" : {
@@ -381,6 +401,16 @@
         }
       }
     },
+    "Only what this iPhone has received: it is their data, not yours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo lo que ha recibido este iPhone: son sus datos, no los tuyos."
+          }
+        }
+      }
+    },
     "Past for this sensor: it comes from the next one on." : {
       "localizations" : {
         "es" : {
@@ -397,6 +427,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recordatorio eliminado"
+          }
+        }
+      }
+    },
+    "Sensor Ended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor finalizado"
+          }
+        }
+      }
+    },
+    "Sensor end reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios del fin del sensor"
           }
         }
       }
@@ -457,6 +507,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este sensor"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        }
+      }
+    },
+    "Turn off Sensor Ended?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. No sound while No Readings is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin lecturas esté desactivada."
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. Sounds like No Readings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Suena como Sin lecturas."
           }
         }
       }
