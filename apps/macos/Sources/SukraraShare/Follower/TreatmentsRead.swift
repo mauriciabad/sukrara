@@ -21,8 +21,8 @@ struct TreatmentsRead: Equatable, Sendable {
 
     /// No question reaches further back (`AssistantQuestion`): an older treatment that can't be read is not missed.
     static let reach = 72 * 3600
-    /// A relay without a single treatment proves little (one may have lost them): as many as must keep a `leave`.
-    static let without = 2
+    /// One relay proves little: it may have lost the newest, or all of them. As many as must keep a `leave`.
+    static let enough = 2
 
     private var relays: [String: Relay] = [:]
     private var nearby = Nearby.none
@@ -33,8 +33,10 @@ struct TreatmentsRead: Equatable, Sendable {
     func isWhole(of listed: Int) -> Bool {
         if nearby == .whole, unreadNearby.isEmpty { return true }
         guard unread.isEmpty else { return false }
-        return relays.values.contains { $0.ended == true }
-            || relays.values.filter { $0.ended == false && $0.hasHours }.count >= max(1, min(Self.without, listed))
+        // where one gave treatments, one without any has lost them
+        let gave = relays.values.count { $0.ended == true }
+        return (gave > 0 ? gave : relays.values.count { $0.ended == false && $0.hasHours })
+            >= max(1, min(Self.enough, listed))
     }
 
     // MARK: over the relays

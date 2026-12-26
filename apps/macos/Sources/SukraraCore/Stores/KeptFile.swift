@@ -216,6 +216,16 @@ public final class UnreadFiles: Sendable {
         return some || since.withLock { $0.keys.contains { $0.hasPrefix(inside) } }
     }
 
+    /// Whether a treatment log in `folder`, of anybody, can't be read now: what was logged in it isn't in the log shown.
+    public func hasLog(in folder: URL) -> Bool {
+        let inside = folder.path.hasSuffix("/") ? folder.path : folder.path + "/"
+        let ends = [TreatmentFileStore.fileName, KeptHistory.stateFile].map { "/" + $0 }
+        return since.withLock { $0.keys }.contains { path in
+            path.hasPrefix(inside) && ends.contains(where: path.hasSuffix)
+                && FileManager.default.fileExists(atPath: path)
+        }
+    }
+
     /// Those in `folder` that weren't read for long, by their path.
     public func lasting(in folder: URL, now: Date) -> [StoreIssue] {
         let inside = folder.path.hasSuffix("/") ? folder.path : folder.path + "/"

@@ -198,7 +198,10 @@ final class AssistantsModel {
             let reply = if let facts { await Self.work(question, facts) } else { AssistantReply.closed() }
             // a source that brings no treatments won't bring them in a moment either
             let isFinal = if case .treatments = question { facts?.ready == true && facts?.log == .here } else { false }
-            guard reply.error, !isFinal, started.duration(to: .now) < .seconds(12) else { return reply }
+            // a followed person's log comes a little after their glucose
+            let isOnItsWay =
+                if case .treatments = question, case .arrives(_, read: false)? = facts?.log { true } else { false }
+            guard reply.error || isOnItsWay, !isFinal, started.duration(to: .now) < .seconds(12) else { return reply }
             try? await Task.sleep(for: .milliseconds(500))
         }
     }

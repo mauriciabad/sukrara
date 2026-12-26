@@ -1022,10 +1022,14 @@ public final class AppModel {
     /// Whether the source brings what the person logs elsewhere (`applyTreatments`), so that an assistant isn't told that
     /// nothing was logged when this Mac can't know.
     private var treatmentsFrom: AssistantFacts.Log {
+        // what this Mac logged is in a file it can't read now (#426)
+        if UnreadFiles.shared.hasLog(in: plan.data.paths.appSupport) { return .arrives(read: false) }
         switch runningKind {
-        case .sukrara, nil: return .arrives()
+        case .sukrara: return .arrives(read: lastSnapshot?.treatmentsRead == true)
+        case nil: return .arrives(read: true)
         case .miniMed:
-            return .arrives(from: (careLinkSnapshot.treatmentsRead?.lowerBound ?? clock.now).timeIntervalSince1970)
+            return .arrives(
+                from: (careLinkSnapshot.treatmentsRead?.lowerBound ?? clock.now).timeIntervalSince1970, read: true)
         case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
         case .nightscout:
             guard nightscoutConfig?.treatments == true else { return .here }

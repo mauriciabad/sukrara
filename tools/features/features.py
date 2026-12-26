@@ -116,7 +116,7 @@ def inventory(read):
     inv["tiles"] = {t: None for t in re.findall(r'<FeatureTile\b[^>]*?\stitle="([^"]+)"', read(TILES) or "")}
     known = [p["id"] for p in json.loads(read(REGISTRY))["platforms"]]
     settings = json.loads(read(SETTINGS) or "{}").get("settings", [])
-    inv["settings"] = {s["id"]: {p for p in known if s.get(p)} for s in settings}
+    inv["settings"] = {s["id"]: {p for p in known if s.get(p) and "none" not in s[p]} for s in settings}
     # why a platform has none of it ("iphoneNo")
     inv["no"] = {s["id"]: {p: s[p + "No"] for p in known if s.get(p + "No")} for s in settings}
     surfaces = collections.defaultdict(set)

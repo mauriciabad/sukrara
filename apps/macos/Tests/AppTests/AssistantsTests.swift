@@ -26,7 +26,9 @@ import Testing
             return AssistantFacts(
                 whose: .person("Anna"),
                 card: CardData(readings: [GraphReading(t: now - 60, v: 112, rate: 0)], now: now),
-                readings: [], treatments: [], config: GraphConfig(), unit: .mgdl, night: (1320, 420), words: .en)
+                readings: [], treatments: [], log: .arrives(read: true), config: GraphConfig(), unit: .mgdl,
+                night: (1320, 420),
+                words: .en)
         }
         return m
     }
@@ -171,7 +173,15 @@ import Testing
         }
         m.facts = {
             looks += 1
-            return facts(.arrives(), reading: looks > 2)
+            return facts(.arrives(read: true), reading: looks > 2)
+        }
+        #expect(await m.answerSoon(ask, started: started).error == false)
+        #expect(looks > 2)
+        // the glucose is here, their log isn't yet
+        looks = 0
+        m.facts = {
+            looks += 1
+            return facts(.arrives(read: looks > 2), reading: true)
         }
         #expect(await m.answerSoon(ask, started: started).error == false)
         #expect(looks > 2)
@@ -211,11 +221,46 @@ import Testing
         var facts = model.assistantFacts
         facts.words = .en
         let reply = AssistantAnswer.of(.treatments(hours: 24, kind: nil), facts)
-        #expect(facts.ready && facts.log == .arrives())
+        #expect(facts.ready && facts.log == .arrives(read: false))
         #expect(reply.error)
         #expect(
             reply.text
-                == "Ana's logged treatments: There is no reading from Ana. Sukrara can't know what was logged.")
+                == "Ana's logged treatments: There is no reading from Ana. What was logged may not all have arrived yet, so the newest may be missing. Ask again in a moment."
+        )
+    }
+
+    /// Their glucose is here seconds before their log, and a log that can't be read now isn't an empty one.
+    @Test func noneIsOnlySaidOfALogThatIsHere() async throws {
+        let home = try folder()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: home))
+        let clock = FakeClock()
+        let model = AppModel(plan: plan, clock: clock)
+        model.sourceKind = .sukrara
+        var following = FollowerSnapshot.empty
+        following.link = .following(wearer: "Ana", canWrite: true)
+        following.readings = [Reading(t: clock.now.addingTimeInterval(-60), mgdl: 112)]
+        model.apply(following)
+        for _ in 0..<500 where !model.assistantFacts.ready { try await Task.sleep(for: .milliseconds(10)) }
+        func said() -> AssistantReply {
+            var facts = model.assistantFacts
+            facts.words = .en
+            return AssistantAnswer.of(.treatments(hours: 24, kind: nil), facts)
+        }
+        #expect(said().error)
+        following.treatmentsRead = true
+        model.apply(following)
+        #expect(!said().error && said().text.contains(": none"))
+        // the file with what this Mac logged is there and can't be read
+        let log = plan.data.paths.appSupport.appending(path: TreatmentFileStore.fileName)
+        try FileManager.default.createDirectory(at: log, withIntermediateDirectories: true)
+        let store = TreatmentFileStore(directory: plan.data.paths.appSupport, clock: clock)
+        _ = await store.load()
+        #expect(said().error)
+        // it can be again
+        try FileManager.default.removeItem(at: log)
+        await store.removeAll()
+        #expect(!said().error)
     }
 
     @Test func undoAfterDisconnect() async throws {

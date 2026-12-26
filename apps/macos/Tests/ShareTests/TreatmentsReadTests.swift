@@ -112,6 +112,13 @@ import Testing
         func ends(_ relay: String, _ id: String = "treatments") {
             made.last.say(.endOfStored(subscription: id, relay: relay))
         }
+        /// Each its treatments, and the end.
+        func givesAll(_ relays: String..., as id: String = "treatments") {
+            for relay in relays {
+                gives("writer-readable", relay, as: id)
+                ends(relay, id)
+            }
+        }
         func now() async -> FollowerSnapshot {
             for await snapshot in await runtime.snapshots() { return snapshot }
             return .empty
@@ -135,14 +142,17 @@ import Testing
         await f.handled()
         #expect(await f.now().treatments.count == 1)
         #expect(await !f.isRead())
+        // one relay alone may lack the newest
         f.ends("a")
+        await f.handled()
+        #expect(await !f.isRead())
+        f.givesAll("c")
         #expect(await eventually { await f.isRead() })
         // the connection is lost, and the relay is there again
         f.made.last.say(.connection(.disconnected, relay: "a"))
         await f.handled()
         #expect(await !f.isRead())
-        f.gives("writer-readable", "a")
-        f.ends("a")
+        f.givesAll("a")
         #expect(await eventually { await f.isRead() })
         // sleep
         await f.runtime.rest()
@@ -150,8 +160,7 @@ import Testing
         await f.runtime.reconnect()
         await f.handled()
         #expect(await !f.isRead() && f.made.count == 2)
-        f.gives("writer-readable", "a")
-        f.ends("a")
+        f.givesAll("a", "b")
         #expect(await eventually { await f.isRead() })
         await f.runtime.stop()
     }
@@ -163,12 +172,10 @@ import Testing
         #expect(await f.made.last.asked == ["inbox", "live", "roster", "settings", "treatments", "chunks"])
         f.gives("roster-1", "a", as: "roster")
         #expect(await eventually { await f.made.last.asked.last?.hasPrefix("treatments-") ?? false })
-        f.gives("writer-readable", "a")
-        f.ends("a")
+        f.givesAll("a", "b")
         await f.handled()
         #expect(await !f.isRead())
-        f.gives("writer-readable", "a", as: "treatments-2")
-        f.ends("a", "treatments-2")
+        f.givesAll("a", "b", as: "treatments-2")
         #expect(await eventually { await f.isRead() })
         await f.runtime.stop()
     }
