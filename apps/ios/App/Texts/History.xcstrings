@@ -141,6 +141,16 @@
         }
       }
     },
+    "Add Sensor End to Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir el fin del sensor al calendario"
+          }
+        }
+      }
+    },
     "All alerts muted for %@" : {
       "localizations" : {
         "es" : {
@@ -181,6 +191,46 @@
         }
       }
     },
+    "Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendario"
+          }
+        }
+      }
+    },
+    "Couldn't add the event" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido añadir el evento"
+          }
+        }
+      }
+    },
+    "In your calendar: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu calendario: %@"
+          }
+        }
+      }
+    },
+    "Is there a calendar on this iPhone? Turn it on again to try once more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Hay algún calendario en este iPhone? Actívalo de nuevo para volver a intentarlo."
+          }
+        }
+      }
+    },
     "Last 24 Hours" : {
       "localizations" : {
         "es" : {
@@ -197,6 +247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fin del silencio: todas las alertas activas de nuevo"
+          }
+        }
+      }
+    },
+    "Needs the calendar allowed for Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita permiso para el calendario"
           }
         }
       }
@@ -237,6 +297,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En las últimas 24 horas no ha sonado ninguna alerta en este iPhone."
+          }
+        }
+      }
+    },
+    "One event for each sensor of yours, in the calendar iPhone uses for new events. Sukrara can only add: it doesn't see your calendar and can't delete there. If you change a sensor before its time, delete its event yourself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un evento por cada sensor tuyo, en el calendario que el iPhone usa para los eventos nuevos. Sukrara solo puede añadir: no ve tu calendario ni puede eliminar nada en él. Si cambias un sensor antes de tiempo, elimina tú su evento."
+          }
+        }
+      }
+    },
+    "Only for a sensor of your own" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo para un sensor tuyo"
+          }
+        }
+      }
+    },
+    "Sensor ends" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina el sensor"
+          }
+        }
+      }
+    },
+    "Show in Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en Calendario"
+          }
+        }
+      }
+    },
+    "Started on %@. Added by Sukrara, which can't change it afterwards: delete it if you change the sensor before." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezó el %@. Lo añadió Sukrara, que no puede cambiarlo después: elimínalo si cambias el sensor antes."
           }
         }
       }

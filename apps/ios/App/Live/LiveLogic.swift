@@ -40,6 +40,7 @@ final class LiveLogic: Logic {
     private var importsLook: (count: Int, work: Task<Void, Never>?) = (0, nil)
     private(set) lazy var fileDesk: FileDesk? = FileDesk(self, shelf, before: files.settingsBefore, clock: clock)
     private(set) lazy var pastAlerts: PastAlerts? = PastAlerts(files.pastAlerts, clock: clock)
+    var sensorCalendar: SensorCalendar? { didSet { tellCalendar() } }
     private var sensor: SensorInfo?
     private var why = WhyFacts()
     /// What *No data* says of it.
@@ -204,6 +205,7 @@ final class LiveLogic: Logic {
         case .history(let id): await read(id)
         case .scanned: alerts.sourceStartsAnew()
         case .readings(let new): await add(new)
+        case .olderStored: return tell(.olderReadings)
         case .stored(let done):
             if history != nil, !isBehind { done() }
             return
@@ -223,6 +225,7 @@ final class LiveLogic: Logic {
             share?.sensor(now)
             await keepLog { $0.sensor = now }
             tell(.sensor(sensor))
+            tellCalendar()
             sensorAfterwards()
             if now != nil { alerts.sourceAnswered() }
         case .name(let now):
@@ -997,6 +1000,9 @@ final class LiveLogic: Logic {
 
     private func tellReadings() { tell(.readings(shownReadings)) }
 
+    /// Only a sensor of one's own, and one that is on: the calendar isn't told of nobody's for a moment at a start.
+    private func tellCalendar() { sensorCalendar?.sensor(state.source.person == .yours ? sensor : nil) }
+
     /// With the imported ones between them: never after the newest, which stays the source's.
     private var shownReadings: [GraphReading] {
         let own = past?.readings ?? readings.graph
@@ -1029,10 +1035,17 @@ final class LiveLogic: Logic {
         return await files.open(id, clock)
     }
 
+    /// What is kept of `id`, with the years its source keeps beside.
+    private func store(_ id: String, _ files: OpenHistory<KeptLog>) async -> any ReadingsStoring {
+        guard let older = await desk.stored(of: id) else { return files.readings }
+        return WithOlder(own: files.readings, older: older)
+    }
+
     func readings(of id: String, from: Date, to: Date) async -> [GraphReading] {
         guard let files = await files(of: id) else { return [] }
         // a trend is worked out from the readings before it
-        let stored = (try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
+        let stored =
+            (try? await store(id, files).load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
         let own = await Readings.worked(stored, from: from, files.log.earlier, look.config.usedTrend)
         guard isOwn else { return own }
         let imported = await shelf.readings(from: from.addingTimeInterval(-Readings.context), to: to)
@@ -1042,7 +1055,7 @@ final class LiveLogic: Logic {
 
     func oldestReading(of id: String) async -> Date? {
         guard let files = await files(of: id) else { return nil }
-        return [try? await files.readings.oldest(), isOwn ? await shelf.oldest() : nil].compactMap { $0 }.min()
+        return [try? await store(id, files).oldest(), isOwn ? await shelf.oldest() : nil].compactMap { $0 }.min()
     }
 
     // MARK: files
@@ -1057,7 +1070,7 @@ final class LiveLogic: Logic {
         await importsShown()
         guard let shown, let files = await files(of: shown) else { return nil }
         return OwnHistory(
-            readings: files.readings, log: shownLog, sensor: files.log.sensor, earlier: files.log.earlier,
+            readings: await store(shown, files), log: shownLog, sensor: files.log.sensor, earlier: files.log.earlier,
             isWhole: isOwn)
     }
 

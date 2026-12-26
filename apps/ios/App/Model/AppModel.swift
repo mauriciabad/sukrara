@@ -123,6 +123,7 @@ final class AppModel {
     /// The history and the settings as files.
     var fileDesk: FileDesk? { logic.fileDesk }
     var pastAlerts: PastAlerts? { logic.pastAlerts }
+    var sensorCalendar: SensorCalendar? { logic.sensorCalendar }
     /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
     /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
     func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }

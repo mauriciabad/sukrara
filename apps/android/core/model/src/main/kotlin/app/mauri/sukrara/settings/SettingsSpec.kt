@@ -317,7 +317,7 @@ object SettingsSpec {
         SettingInfo("pens.offer", "number", "penOffer", false, null, "pens:penOffer", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.notify", "bool", null, false, null, "pens:penNotify", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.pen", "group", null, false, null, "pens:pens", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
-        SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
+        SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone (an iPhone too) knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("sensorCalendar.calendarId", "enum", null, false, null, "integrations:sensorCalendarId", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("pump.shape", "enum", null, false, null, "graph:pumpShape", "defaults:pumpShape", null, null, null, listOf()),
         SettingInfo("pump.rateCorrections", "bool", null, true, "graph.pumpCorrections", "graph:pumpCorrections", "defaults:pumpCorrections", null, null, null, listOf()),

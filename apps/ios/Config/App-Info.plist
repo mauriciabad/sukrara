@@ -49,6 +49,8 @@
 	</array>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>The alerts you set to ring like an alarm sound in silent mode and Focus too.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Sukrara adds the day your sensor ends to your calendar. It can't see what is in it.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Your sensor sends its readings over Bluetooth, also while Sukrara is closed.</string>
 	<key>UIBackgroundModes</key>

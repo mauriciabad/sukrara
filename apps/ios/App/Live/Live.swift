@@ -60,6 +60,7 @@ final class Live {
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, shares: shares,
             hold: { ThisApp.time.take($0) })
+        logic.sensorCalendar = SensorCalendar(files.sensorCalendar, calendar: PhoneCalendar(), clock: PhoneClock())
         made = logic
         return logic
     }

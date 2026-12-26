@@ -28,6 +28,24 @@
         }()
         var sharing: any Sharing { scripted ?? NoSharing() }
 
+        private(set) lazy var sensorCalendar: SensorCalendar? = {
+            let book = SensorCalendar(
+                .temporaryDirectory.appending(path: "calendar-\(UUID().uuidString).json"), calendar: NoCalendar(),
+                clock: SystemClock())
+            book.sensor(facts.source.person == .yours ? facts.sensor : nil)
+            return book
+        }()
+
+        /// Takes everything and keeps nothing.
+        private final class NoCalendar: CalendarAdding {
+            var access = CalendarAccess.notAsked
+            func ask() async -> CalendarAccess {
+                access = .allowed
+                return access
+            }
+            func add(_ event: SensorEndEvent) throws {}
+        }
+
         /// A night and a morning of alerts.
         private(set) lazy var pastAlerts: PastAlerts? = {
             let past = PastAlerts(

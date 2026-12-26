@@ -152,6 +152,7 @@ final class Seen {
     var glucose = GlucoseFacts()
     var why = WhyFacts()
     var values: [Int] = []
+    var olderTold = 0
     var sensorEnd: TimeInterval?
     var log = LogFacts()
     var alerts = AlertFacts()
@@ -165,7 +166,8 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look, .sensorEnd, .accounts, .olderReadings: break
+        case .olderReadings: olderTold += 1
+        case .pump, .look, .sensorEnd, .accounts: break
         case .sharing(let it): sharing = it
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
@@ -196,6 +198,9 @@ final class HandDesk: Desk {
         self.newest = newest
     }
     func look() { looked += 1 }
+    /// What it keeps by itself, by history.
+    var keeps: [String: any ReadingsStoring] = [:]
+    func stored(of history: String) async -> (any ReadingsStoring)? { keeps[history] }
     /// What happens while iOS lets the app look, and how long that may take (s).
     var during: () async -> Void = {}
     private(set) var given: Double = 0

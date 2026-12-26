@@ -31,6 +31,13 @@ protocol Desk: AnyObject {
     /// Entries for a log the source keeps (the followed person's, a site's). nil = the log is this iPhone's: the hub's.
     func log(_ entries: [Treatment]) async -> Answer?
 
+    /// What the source in use keeps of `history` by itself, maybe from years before what it told; nil = nothing.
+    func stored(of history: String) async -> (any ReadingsStoring)?
+
     /// The accounts and sites, for the sign-in pages (`Logic.accounts`).
     var accounts: any Accounts { get }
+}
+
+extension Desk {
+    func stored(of history: String) async -> (any ReadingsStoring)? { nil }
 }

@@ -108,6 +108,12 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             if isLast || oldest < start.addingTimeInterval(86_400) { break }
             try? await Task.sleep(for: .seconds(3))
         }
+        // the years before stay where they are, and home can look at them as they come
+        while !Task.isCancelled, heard?.history == history {
+            tell?(.olderStored)
+            guard isFilling else { return }
+            try? await Task.sleep(for: .seconds(30))
+        }
     }
 
     private func again() {

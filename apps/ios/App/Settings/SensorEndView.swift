@@ -92,6 +92,7 @@ struct SensorEndView: View {
             } footer: {
                 Text("“Sensor ended” comes back until you start a new one, never in your night.")
             }
+            SensorCalendarSection()
         }
         .navigationTitle("Sensor End")
         .navigationBarTitleDisplayMode(.inline)

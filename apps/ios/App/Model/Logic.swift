@@ -108,11 +108,14 @@ protocol Logic: AnyObject {
     var fileDesk: FileDesk? { get }
     /// The last day's alerts; nil = this logic lists none.
     var pastAlerts: PastAlerts? { get }
+    /// The sensor's end in the calendar; nil = this logic writes none.
+    var sensorCalendar: SensorCalendar? { get }
 }
 
 extension Logic {
     var fileDesk: FileDesk? { nil }
     var pastAlerts: PastAlerts? { nil }
+    var sensorCalendar: SensorCalendar? { nil }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }
