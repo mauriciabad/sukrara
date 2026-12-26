@@ -95,9 +95,7 @@ struct SourceView: View {
         }
     }
 
-    @ViewBuilder private func fix(_ trouble: AccountTrouble, _ kind: SourceKind, _ account: Account)
-        -> some View
-    {
+    @ViewBuilder private func fix(_ trouble: AccountTrouble, _ kind: SourceKind, _ account: Account) -> some View {
         switch trouble {
         case .signedOut:
             NavigationLink(value: SourcePage.account(kind, login: account.login)) {
@@ -107,8 +105,7 @@ struct SourceView: View {
         case .personGone: EmptyView()
         case .terms, .notShared:
             Button("Try Again") { again(kind) }
-        case .silent, .unreachable, .stopped, .locked, .clockBehind:
-            Button("Try Again") { model.retry(kind) }
+        case .silent, .unreachable, .stopped, .locked, .clockBehind: Button("Try Again") { model.retry(kind) }
         // asking sooner only makes it longer
         case .busy: EmptyView()
         }
@@ -163,9 +160,7 @@ struct SourceView: View {
             case .none, .following, .revoked, .broken: break
             }
         }
-        if kind == .sensor, model.source.pairing != .paired {
-            return String(localized: "No sensor paired yet")
-        }
+        if kind == .sensor, model.source.pairing != .paired { return String(localized: "No sensor paired yet") }
         if let account = model.accounts[kind], case .trouble = account.state {
             return Words.state(account, kind, now: now)
         }
@@ -218,21 +213,19 @@ struct SourceView: View {
         case .sukrara, .sensor, .careLink: EmptyView()
         case .libreLinkUp, .dexcomShare, .nightscout:
             Section {
-                Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) {
-                    isStopping = true
-                }
-                .confirmationDialog(
-                    "Stop reading \(Words.name(kind))?", isPresented: $isStopping, titleVisibility: .visible
-                ) {
-                    Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) {
-                        Task { problem = await model.signOut(kind) }
+                Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) { isStopping = true }
+                    .confirmationDialog(
+                        "Stop reading \(Words.name(kind))?", isPresented: $isStopping, titleVisibility: .visible
+                    ) {
+                        Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) {
+                            Task { problem = await model.signOut(kind) }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text(
+                            "Glucose and alerts stop here until you choose another source. The readings stay on this iPhone."
+                        )
                     }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text(
-                        "Glucose and alerts stop here until you choose another source. The readings stay on this iPhone."
-                    )
-                }
             }
         }
     }
@@ -243,8 +236,7 @@ struct SourceView: View {
     static func title(_ model: AppModel) -> String {
         guard model.source.kind == .sukrara else { return Words.name(model.source.kind) }
         if model.source.person == .yours { return String(localized: "Your Other Phone") }
-        return model.link.name.map { String(localized: "\($0)'s Sukrara") }
-            ?? String(localized: "Another Sukrara")
+        return model.link.name.map { String(localized: "\($0)'s Sukrara") } ?? String(localized: "Another Sukrara")
     }
 
     private func state(_ kind: SourceKind, _ account: Account?, _ now: Date) -> String {
@@ -306,8 +298,7 @@ struct WhosePeopleView: View {
                             Text(verbatim: Words.person(person))
                             Spacer()
                             if person.id == model.accounts[kind]?.reads {
-                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor).fontWeight(
-                                    .semibold)
+                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor).fontWeight(.semibold)
                             }
                         }
                         .contentShape(.rect)

@@ -147,9 +147,7 @@ actor ImportShelf {
         var found: [Reading] = []
         for one in await opened().values
         where (one.about.to ?? .distantPast) >= from && (one.about.from ?? .distantFuture) < to {
-            guard let some = try? await one.readings.load(from: from, to: to), !some.isEmpty else {
-                continue
-            }
+            guard let some = try? await one.readings.load(from: from, to: to), !some.isEmpty else { continue }
             found = found.isEmpty ? some : ImportRules.joined(found, some)
         }
         return found
@@ -175,9 +173,7 @@ actor ImportShelf {
         var isEmpty: Bool { graph.isEmpty && entries.isEmpty }
     }
 
-    @concurrent nonisolated func shown(beside own: [Treatment], from: Date, _ trend: TrendUse) async
-        -> Shown
-    {
+    @concurrent nonisolated func shown(beside own: [Treatment], from: Date, _ trend: TrendUse) async -> Shown {
         let near = await readings(from: from.addingTimeInterval(-Readings.context), to: .distantFuture)
         let all = await entries()
         return Shown(
@@ -192,9 +188,7 @@ actor ImportShelf {
         let before = await opened()
         var by: [String: [Treatment]] = [:]
         for entry in entries {
-            guard let id = before.first(where: { $0.value.log.entries[entry.id] != nil })?.key else {
-                return nil
-            }
+            guard let id = before.first(where: { $0.value.log.entries[entry.id] != nil })?.key else { return nil }
             by[id, default: []].append(entry)
         }
         for (id, entries) in by {
@@ -218,19 +212,15 @@ actor ImportShelf {
         // the first look at the folder clears what an ended app left there: before this file has its place in it
         _ = await opened()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let place = folder.appending(
-            path: Self.waiting + UUID().uuidString, directoryHint: .isDirectory)
-        do {
-            return try await read(file, into: place, zone: zone, beside: own, progress: progress)
-        } catch {
+        let place = folder.appending(path: Self.waiting + UUID().uuidString, directoryHint: .isDirectory)
+        do { return try await read(file, into: place, zone: zone, beside: own, progress: progress) } catch {
             try? FileManager.default.removeItem(at: place)
             throw error
         }
     }
 
     @concurrent nonisolated private func read(
-        _ file: URL, into place: URL, zone: TimeZone, beside own: Own,
-        progress: @Sendable (Double) -> Void
+        _ file: URL, into place: URL, zone: TimeZone, beside own: Own, progress: @Sendable (Double) -> Void
     ) async throws -> Waiting {
         let now = clock.now
         let found = try HistoryFile.read(file, zone: zone, now: now) { progress($0 * 0.8) }
@@ -246,8 +236,7 @@ actor ImportShelf {
         try await found.eachMonth { month in
             try Task.checkCancellation()
             guard found.isLocal, let first = month.first?.t, let last = month.last?.t else {
-                placed += month.map(HistoryFile.Row.init)
-                return
+                return placed += month.map(HistoryFile.Row.init)
             }
             let near = await stored(own, from: first - reach, to: last + reach)
             placed += zones.place(month, beside: near).map(HistoryFile.Row.init)
@@ -283,14 +272,11 @@ actor ImportShelf {
             from = to
         }
 
-        let past = zones.place(found.entries).filter {
-            TimeInterval($0.treatment.t) < now.timeIntervalSince1970
-        }
+        let past = zones.place(found.entries).filter { TimeInterval($0.treatment.t) < now.timeIntervalSince1970 }
         about.tooNew += found.entries.count - past.count
         let imported = await entries()
         let ids = Set(imported.map(\.id))
-        let new = ImportRules.entries(
-            own.entries.filter { !ids.contains($0.id) } + imported, adding: past)
+        let new = ImportRules.entries(own.entries.filter { !ids.contains($0.id) } + imported, adding: past)
         about.alreadyHere += past.count - new.count
         about.entries = new.count
         if let first = new.first, let final = new.last {
@@ -303,10 +289,8 @@ actor ImportShelf {
         try Task.checkCancellation()
         do {
             try StoreFiles.write(
-                try JSONEncoder().encode(TreatmentLog(entries: new)),
-                to: place.appending(path: Self.logFile))
-            try StoreFiles.write(
-                try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
+                try JSONEncoder().encode(TreatmentLog(entries: new)), to: place.appending(path: Self.logFile))
+            try StoreFiles.write(try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
         } catch { throw ImportRefusal.notStored }
         progress(1)
         return Waiting(about: about, folder: place)
@@ -322,9 +306,7 @@ actor ImportShelf {
     func add(_ waiting: Waiting) async -> Answer {
         _ = await opened()
         let place = folder.appending(path: waiting.about.id, directoryHint: .isDirectory)
-        do { try FileManager.default.moveItem(at: waiting.folder, to: place) } catch {
-            return .failure(.notStored)
-        }
+        do { try FileManager.default.moveItem(at: waiting.folder, to: place) } catch { return .failure(.notStored) }
         guard let kept = await open(place) else {
             try? FileManager.default.removeItem(at: place)
             return .failure(.notStored)
@@ -339,10 +321,7 @@ actor ImportShelf {
     /// Everything one import brought goes, what was changed of it since too.
     func remove(_ id: String) async -> Answer {
         guard await opened()[id] != nil else { return .success(()) }
-        do {
-            try FileManager.default.removeItem(
-                at: folder.appending(path: id, directoryHint: .isDirectory))
-        } catch {
+        do { try FileManager.default.removeItem(at: folder.appending(path: id, directoryHint: .isDirectory)) } catch {
             return .failure(.notStored)
         }
         all?[id] = nil

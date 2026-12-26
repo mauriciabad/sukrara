@@ -47,10 +47,7 @@ final class HubDevice: ScenarioDevice {
     /// Whose glucose, counted: another source has a history of its own.
     private var history: Int?
 
-    init(
-        _ role: ScenarioRole, _ settings: AlertSettings, at now: Date, trends: [Int: GraphConfig],
-        restarts: Bool
-    ) {
+    init(_ role: ScenarioRole, _ settings: AlertSettings, at now: Date, trends: [Int: GraphConfig], restarts: Bool) {
         self.role = role
         self.settings = settings
         self.trends = trends
@@ -72,8 +69,7 @@ final class HubDevice: ScenarioDevice {
         let settings = settings
         let zone: () -> TimeZone = { [weak self] in self?.zone ?? Self.utc }
         post.real = Notifier(
-            center: shade, sounds: nil, text: AlertText(language: .en), clock: clock,
-            throughFocus: { true }, zone: zone
+            center: shade, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true }, zone: zone
         ) { [weak self] in self?.logic?.alerts.ringSettings ?? settings }
         (desk, wake) = (HandDesk(), HandWake())
         let files = LiveFiles(paths: SukraraPaths(home: home))
@@ -147,9 +143,7 @@ final class HubDevice: ScenarioDevice {
 
     // MARK: what it hears
 
-    func hear(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) async throws
-        -> [ScenarioSaw]
-    {
+    func hear(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) async throws -> [ScenarioSaw] {
         pass(to: now, monotonic)
         let isOpen = self.logic != nil
         if case .settings(let new) = input { settings = new }
@@ -196,6 +190,7 @@ final class HubDevice: ScenarioDevice {
             (reading, sensor) = (nil, nil)
             await tell([.source(source)] + whose)
             if role == .wearer { _ = await logic.log(entries) }
+        case .sensorScanned: await tell([.scanned])
         case .settings(let new):
             _ = await logic.set(alerts: own(new))
             if role == .mirroring { await tell([.wearer(wearer)]) }
@@ -211,8 +206,7 @@ final class HubDevice: ScenarioDevice {
         case .remindLess(let side): _ = await logic.repeatLess(side)
         case .unmute(let side): _ = await logic.unmute(side)
         case .remindAsUsual(let side): _ = await logic.repeatAsUsual(side)
-        case .muteAll(let until):
-            _ = await logic.muteAll(until == muteAllForever ? .untilTurnedOff : .until(until))
+        case .muteAll(let until): _ = await logic.muteAll(until == muteAllForever ? .untilTurnedOff : .until(until))
         case .unmuteAll: _ = await logic.unmuteAll()
         case .wearer(let event): await tell([.wearerAlert(try event.payload(now: now))])
         case .pumpAlarms(let alarms):
@@ -260,8 +254,7 @@ final class HubDevice: ScenarioDevice {
             switch ring.what {
             case .alert(let f, _):
                 rang.insert(f.id)
-                post.rangByItself(
-                    f, logic?.alerts.ringSettings.at(ring.at, in: zone).ring(f.kind) ?? .notification)
+                post.rangByItself(f, logic?.alerts.ringSettings.at(ring.at, in: zone).ring(f.kind) ?? .notification)
             case .sensorEnded: post.saw.append(.says("Sensor ended"))
             }
         }
@@ -303,9 +296,7 @@ final class HubDevice: ScenarioDevice {
         return saw()
     }
 
-    func nextClosed(after now: Date) -> Date? {
-        given.first.map { now.addingTimeInterval($0.due - (monotonic ?? 0)) }
-    }
+    func nextClosed(after now: Date) -> Date? { given.first.map { now.addingTimeInterval($0.due - (monotonic ?? 0)) } }
 
     /// A followed phone whose sensor has ended.
     private var saysEnded: Bool {
@@ -341,9 +332,7 @@ final class HubDevice: ScenarioDevice {
     /// The log as it is now: what is new in it, and what was deleted.
     private func log(_ list: [AlertTreatment], _ logic: LiveLogic) async {
         await read()
-        var left = list.map {
-            ($0.kind == .carbs ? Treatment.Kind.carbs : .rapid, Int64($0.at.timeIntervalSince1970))
-        }
+        var left = list.map { ($0.kind == .carbs ? Treatment.Kind.carbs : .rapid, Int64($0.at.timeIntervalSince1970)) }
         var changed: [Treatment] = []
         for i in entries.indices where !entries[i].del {
             if let same = left.firstIndex(where: { $0 == (entries[i].k, entries[i].t) }) {
@@ -359,9 +348,7 @@ final class HubDevice: ScenarioDevice {
         }
         entries += new
         if role == .wearer {
-            if case .failure(let why) = await logic.log(changed + new) {
-                post.wrong("not logged: \(why)")
-            }
+            if case .failure(let why) = await logic.log(changed + new) { post.wrong("not logged: \(why)") }
         } else {
             await tell([.treatments(LogFacts(entries: entries))])
         }

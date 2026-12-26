@@ -89,8 +89,7 @@ final class FollowersAlerts {
     private func tell(_ effects: [AlertEffect], answer: Bool) {
         let now = clock.now
         for event in watch.step(
-            shared: effects, answer: answer, newest: engine.showing(.level),
-            settings: engine.settings.escalation,
+            shared: effects, answer: answer, newest: engine.showing(.level), settings: engine.settings.escalation,
             at: now)
         { send(Self.json(event, last: engine.context.latest, at: now)) }
     }
@@ -105,9 +104,7 @@ final class FollowersAlerts {
     }
 
     /// As it travels (PROTOCOL-v2 "Alerts").
-    nonisolated static func json(_ event: EscalationWatch.Event, last: GlucoseSample?, at now: Date)
-        -> String
-    {
+    nonisolated static func json(_ event: EscalationWatch.Event, last: GlucoseSample?, at now: Date) -> String {
         func unix(_ t: Date) -> Int { Int(t.timeIntervalSince1970) }
         var o: [String: Any] = ["v": Wire.version, "type": "alert", "at": unix(now), "n": 0, "tr": 0]
         func put(_ r: GlucoseSample?) {
@@ -132,8 +129,7 @@ final class FollowersAlerts {
         case .clear(let f):
             put(f, "clear")
             put(last)
-        case .answered(let kind, let id):
-            (o["id"], o["k"], o["state"]) = (id, kind.rawValue, "answered")
+        case .answered(let kind, let id): (o["id"], o["k"], o["state"]) = (id, kind.rawValue, "answered")
         }
         let data = (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)

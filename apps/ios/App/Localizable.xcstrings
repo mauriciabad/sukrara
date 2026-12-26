@@ -3024,6 +3024,16 @@
         }
       }
     },
+    "No readings come, and nothing here warns you of a low, until you open it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No llegan lecturas, y aquí nada te avisa de una baja, hasta que lo abras."
+          }
+        }
+      }
+    },
     "No readings from the sensor" : {
       "localizations" : {
         "es" : {
@@ -4634,6 +4644,16 @@
         }
       }
     },
+    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source, and whoever follows you gets no readings either. The readings stay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor sigue funcionando para quien lo escanee después. Este iPhone no recibe lecturas ni avisa hasta que escanees un sensor o elijas otra fuente, y a quien te sigue tampoco le llegan. Las lecturas se conservan."
+          }
+        }
+      }
+    },
     "The Sensor Wasn't Read" : {
       "localizations" : {
         "es" : {
@@ -6030,6 +6050,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alarma"
+          }
+        }
+      }
+    },
+    "Sukrara is closed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara está cerrado"
           }
         }
       }

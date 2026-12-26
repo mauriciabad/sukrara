@@ -36,8 +36,7 @@ nonisolated struct KeptLog: Codable, Sendable {
 
     /// Written here or by a follower, into `own` or into the source's log.
     mutating func wrote(_ entries: [SharedEntry]) {
-        for one in entries
-        where one.creator != nil || one.author != nil || writers?[one.treatment.id] != nil {
+        for one in entries where one.creator != nil || one.author != nil || writers?[one.treatment.id] != nil {
             let now = Writers(creator: one.creator, author: one.author, u: one.treatment.u)
             writers = (writers ?? [:]).merging([one.treatment.id: now]) { $1 }
         }
@@ -78,9 +77,7 @@ nonisolated struct LiveFiles: Sendable {
     /// The rules' state for the followers (`FollowersAlerts`).
     var followersAlerts: URL { file("followers-alerts.json") }
 
-    private func file(_ name: String) -> URL {
-        folder.appending(path: name, directoryHint: .notDirectory)
-    }
+    private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
     /// What was read when the app ended, and where it is kept.
     func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource) {
@@ -97,10 +94,8 @@ nonisolated struct LiveFiles: Sendable {
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).
     static func folderName(_ history: String) -> String {
-        let hash = SHA256.hash(data: Data(history.utf8)).prefix(8).map { String(format: "%02x", $0) }
-            .joined()
-        let safe = history.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }
-            .prefix(40)
+        let hash = SHA256.hash(data: Data(history.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let safe = history.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(40)
         return String(safe) + "-" + hash
     }
 
@@ -121,8 +116,7 @@ nonisolated struct LiveFiles: Sendable {
             #if os(iOS)
                 // what is written in a folder gets its protection
                 try? fm.setAttributes(
-                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-                    ofItemAtPath: folder.path
+                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path
                 )
             #endif
         }

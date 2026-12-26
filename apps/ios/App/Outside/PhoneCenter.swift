@@ -12,6 +12,8 @@ protocol SystemRings: AnyObject {
     var timeSensitiveAllowed: Bool { get }
     /// nil = it took it.
     func add(_ request: UNNotificationRequest) async -> (any Error)?
+    /// The app ends as soon as this comes back: once iOS has it, or didn't answer in time.
+    func addAtTheEnd(_ request: UNNotificationRequest)
     /// The notifications still to come.
     func waiting() async -> [UNNotificationRequest]
     func removeWaiting(_ ids: [String])
@@ -104,8 +106,7 @@ final class PhoneCenter: NotificationPosting {
     }
 
     init(
-        system: any SystemRings, clock: any TimeSource, store: any BookStoring,
-        patience: TimeInterval = patience
+        system: any SystemRings, clock: any TimeSource, store: any BookStoring, patience: TimeInterval = patience
     ) {
         self.patience = patience
         self.system = system
@@ -226,9 +227,7 @@ final class PhoneCenter: NotificationPosting {
     private enum Ring { case set, notTaken, notWanted }
 
     /// Rings the system's alarm for `content` in `lead` seconds, if the alert rings like one here.
-    private func ringAlarm(_ content: UNNotificationContent, _ place: String, in lead: TimeInterval)
-        async -> Ring
-    {
+    private func ringAlarm(_ content: UNNotificationContent, _ place: String, in lead: TimeInterval) async -> Ring {
         // the notifier's plain words, because iOS took no notification for this alert (they aren't allowed): its alarm
         // rings all the same
         if content.userInfo[Notifier.firingKey] == nil, let alarm = book.alarm, alarm.place == place,
@@ -243,9 +242,7 @@ final class PhoneCenter: NotificationPosting {
             return .notWanted
         }
         guard system.alarmsAllowed else { return .notWanted }
-        if let now = book.alarm, now.place != place, isRinging(now.id),
-            Self.rank(now.kind) < Self.rank(kind)
-        {
+        if let now = book.alarm, now.place != place, isRinging(now.id), Self.rank(now.kind) < Self.rank(kind) {
             return .notWanted
         }
         endAlarm()
@@ -320,10 +317,8 @@ final class PhoneCenter: NotificationPosting {
             return book.planned[id].map { (id, $0) }
         }
         // *Sensor ended* has no firing: the newest that was due
-        return book.planned.filter {
-            $0.value.place == place && $0.value.at <= clock.now.addingTimeInterval(1)
-        }
-        .max { $0.value.at < $1.value.at }.map { ($0.key, $0.value) }
+        return book.planned.filter { $0.value.place == place && $0.value.at <= clock.now.addingTimeInterval(1) }
+            .max { $0.value.at < $1.value.at }.map { ($0.key, $0.value) }
     }
 
     private func rang(_ id: String, _ p: Book.Planned) async -> Bool {
@@ -380,22 +375,18 @@ final class PhoneCenter: NotificationPosting {
         leave(until: made.addingTimeInterval(Self.aboutToRing))
         for note in notes where note.at > clock.now {
             guard isNewest() else { return }
-            let kind =
-                note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
+            let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
             let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
             var alarm = kind != nil && system.alarmsAllowed && far
             let look = Self.look(note.content)
             let had = book.planned[note.id]
             // the alarm shows no value and no reason: a new one in the notification doesn't touch it
-            let sounds = [
-                Self.alarmTitle(note.content), note.content.userInfo[Notifier.soundKey] as? String ?? "",
-            ]
+            let sounds = [Self.alarmTitle(note.content), note.content.userInfo[Notifier.soundKey] as? String ?? ""]
             if alarm, had?.alarm != true || had?.sounds != sounds || alarms[Self.alarmID(note.id)] == nil {
                 func toSet(_ lead: TimeInterval) -> AlarmToSet {
                     AlarmToSet(
                         id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(lead)),
-                        title: Self.alarmTitle(note.content),
-                        sound: note.content.userInfo[Notifier.soundKey] as? String
+                        title: Self.alarmTitle(note.content), sound: note.content.userInfo[Notifier.soundKey] as? String
                     )
                 }
                 if had?.alarm == true || alarms[Self.alarmID(note.id)] != nil {
@@ -435,8 +426,7 @@ final class PhoneCenter: NotificationPosting {
                 if had?.alarm == true, !alarm { system.endAlarm(Self.alarmID(note.id)) }
             }
             book.planned[note.id] = .init(
-                at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look,
-                sounds: sounds,
+                at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, sounds: sounds,
                 alarm: alarm)
             if !hasAnswer { return }
         }
@@ -454,9 +444,7 @@ final class PhoneCenter: NotificationPosting {
 
     /// The place on the Lock Screen of the alert `content` is of: the id its notification is posted with.
     static func place(of content: UNNotificationContent) -> String {
-        guard
-            let side = (content.userInfo[Notifier.sideKey] as? String).flatMap(AlertSide.init(rawValue:))
-        else {
+        guard let side = (content.userInfo[Notifier.sideKey] as? String).flatMap(AlertSide.init(rawValue:)) else {
             return AlertNotificationIDs.sensorEndedID
         }
         return AlertNotificationIDs.notificationID(side.mainKind.group)
@@ -466,10 +454,7 @@ final class PhoneCenter: NotificationPosting {
     static func alarmID(_ planned: String) -> UUID {
         let b = Array(Insecure.MD5.hash(data: Data(planned.utf8)))
         return UUID(
-            uuid: (
-                b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13],
-                b[14], b[15]
-            )
+            uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])
         )
     }
 
@@ -524,12 +509,9 @@ final class PhoneCenter: NotificationPosting {
     private static func changed(
         _ request: UNNotificationRequest, _ change: (UNMutableNotificationContent) -> Void
     ) -> UNNotificationRequest {
-        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
-            return request
-        }
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return request }
         change(content)
-        return UNNotificationRequest(
-            identifier: request.identifier, content: content, trigger: request.trigger)
+        return UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger)
     }
 }
 
