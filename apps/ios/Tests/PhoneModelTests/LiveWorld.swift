@@ -327,3 +327,38 @@ nonisolated final class MadeUpCloud: IdentityKeeping {
         items[id] = nil
     }
 }
+
+/// Reminders on the due day and each day after it, in UTC: enough to see what Sukrara makes of them. Android's own rules, compiled
+/// for Apple, have their tests beside the Kotlin (`KotlinPumpCareTests`, `SetDailyReminderTest`).
+final class SimplePumpRules: PumpCareRules {
+    func slots(
+        start: Int64, lifeDays: Int, _ reminders: SetReminders, dayStartMin: Int, zone: TimeZone,
+        now: Int64,
+        reminded: Int64
+    ) -> [Int64] {
+        guard reminders.on else { return [] }
+        let due = PumpDays.due(start: start, lifeDays: lifeDays, dayStartMin: dayStartMin, zone: zone)
+        let listed = reminders.reminders.map { (due - Int64($0.days)) * 86_400 + Int64($0.minute) * 60 }
+        let today = now / 86_400
+        let daily =
+            reminders.daily ? [today, today + 1].filter { $0 > due }.map { $0 * 86_400 + 20 * 3600 } : []
+        return Set(listed + daily).filter {
+            $0 > start && (reminded == 0 || $0 / 86_400 != reminded / 86_400)
+        }.sorted()
+    }
+
+    func snoozed(at now: Int64, night: Night, zone: TimeZone) -> Int64 { now + 3600 }
+
+    func clock(
+        _ pump: PumpClock?, _ asked: ClockAsked, phoneOffsetS: Int64, now: Int64, on: Bool,
+        apartS: Int64
+    )
+        -> ClockAsked
+    {
+        guard on, let pump, abs(phoneOffsetS - pump.offsetS) >= apartS else { return ClockAsked() }
+        let key = "\(pump.offsetS)/\(phoneOffsetS)"
+        return ClockAsked(
+            asked: asked.seen == key ? "" : key, seen: asked.seen == key ? key : "",
+            apartS: phoneOffsetS - pump.offsetS)
+    }
+}
