@@ -3272,6 +3272,17 @@
         }
       }
     },
+    "Your pump doesn’t get this sensor’s glucose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba no recibe la glucosa de este sensor"
+          }
+        }
+      }
+    },
     "Your pump doesn’t send this" : {
       "extractionState" : "manual",
       "localizations" : {

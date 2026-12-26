@@ -19,7 +19,8 @@ final class HubDevice: ScenarioDevice {
     private let role: ScenarioRole
     /// iOS ends the app and starts it again after every moment, and nobody may notice.
     private let restarts: Bool
-    /// Their pump may ring for them (*Alert sources*), so it gets this glucose too: from a Dexcom that both read.
+    /// Their pump may ring for them (*Alert sources*), so it gets this glucose too: from a Dexcom that both read. No pump gets
+    /// that of a sensor this iPhone reads itself.
     private let hasPumpToo: Bool
     /// The glucose is a pump's own, with its arrow (`source=pump`): only such a source makes the *Trend arrow* the pump's.
     private var isPumps: Bool { trends.values.contains { $0.pumpArrows } }

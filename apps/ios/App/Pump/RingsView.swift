@@ -13,9 +13,10 @@ struct RingsView: View {
 
     var body: some View { RingsList(model: model) }
 
-    /// Only for one's own glucose, beside a pump: a person who follows hears every alert as the rules decide.
+    /// Only for one's own glucose, beside a pump that gets it too: a person who follows hears every alert as the rules decide.
     static func greyed(_ model: AppModel, _ care: PumpCare) -> Greyed? {
         care.noPump ?? .unless(care.isWearers, .pump("Only with your own glucose"))
+            ?? .unless(!care.isSensorHere, .pump("Your pump doesn’t get this sensor’s glucose"))
             ?? .unless(care.alarmPump != nil, .pump("Only with your own glucose"))
     }
 
