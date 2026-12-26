@@ -51,6 +51,10 @@
 	<string>The alerts you set to ring like an alarm sound in silent mode and Focus too.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Your sensor sends its readings over Bluetooth, also while Sukrara is closed.</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D2760000850101</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

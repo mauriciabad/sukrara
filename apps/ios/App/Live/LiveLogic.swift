@@ -641,12 +641,14 @@ final class LiveLogic: Logic {
         }
     }
 
-    /// Entries of the hub's own log, on the disk before anybody hears of them; the followers get them as every other.
-    private func store(_ entries: [SharedEntry]) async -> Answer {
+    /// Entries of the hub's own log, on the disk before anybody hears of them; the followers get them as every other. `pens`: what is known
+    /// of the pens from here on, in the same write.
+    func store(_ entries: [SharedEntry], pens: String? = nil) async -> Answer {
         guard let history else { return .failure(.notStored) }
         var log = history.files.log
         log.own.merge(entries.map(\.treatment))
         log.wrote(entries)
+        if let pens { log.pens = pens }
         do { try await history.files.file.save(log) } catch { return .failure(.notStored) }
         self.history?.files.log = log
         tellLog()
