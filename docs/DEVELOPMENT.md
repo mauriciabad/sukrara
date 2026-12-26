@@ -299,6 +299,13 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   **When it doesn't compile after a change in Android** (workflow *Kotlin for Apple*, on Linux): a name of the JDK that is new there gets its place in
   `Kotlin/jdk`, with the JDK's answer in `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere;
   what only Android has stays out in `Kotlin/core/build.gradle.kts`.
+- **A fast answer while writing** (workflow *iPhone quick*, `tools/ci/iphone-quick`): two of GitHub's Macs at most, one for tests and one for
+  pictures of pages, stay up as long as somebody asks, everything compiled and the simulator started, and take one question after another. A
+  question is a commit without files at `refs/quick/ask/<time>-<id>-<tests|pictures>` whose message is JSON (`branch`, `commit`, `filter` or
+  `pages`, `kotlin`); the answer comes to `refs/quick/answer/<id>-<what>`, its pictures and logs as an artifact of the run (`worker.py` says it
+  all). A page is `[scene:]page[:light,dark,es,ax][?argument=value]`, what `-page` opens. The workflow lives on the branch `ios-quick` and is started
+  there (`gh workflow run "iphone-quick.yml" --ref ios-quick -f place=tests`); it decides nothing, `iphone` in Checks does. The app's sounds are
+  silence there. Xcode 26 (`macos-26`, of which GitHub has more) compiles neither the project nor `SukraraGraph`.
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
   `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
