@@ -126,6 +126,20 @@ nonisolated enum SettingsFile {
         "sukrara-settings-\(day.formatted(Date.ISO8601FormatStyle(timeZone: zone).year().month().day())).json"
     }
 
+    /// A text that is JSON (the pump modes' own names) is an object in the file, as Android writes it.
+    private static func json(_ text: String) -> Any {
+        guard text.hasPrefix("{") else { return text }
+        return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) ?? text
+    }
+
+    private static func text(_ said: Any) -> String? {
+        if let said = said as? String { return said }
+        guard let said = said as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: said) else {
+            return nil
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     static func write(_ settings: OwnSettings, app: String) throws -> Data {
         var stores: [String: [String: Any]] = [:]
         func put(_ id: String, _ value: Any) {
@@ -134,7 +148,7 @@ nonisolated enum SettingsFile {
         }
         for one in numbers { put(one.id, settings.look[keyPath: one.at]) }
         for one in switches { put(one.id, settings.look[keyPath: one.at]) }
-        for one in LookText.all { put(one.id, one.read(settings.look.config)) }
+        for one in LookText.all { put(one.id, json(one.read(settings.look.config))) }
         for one in LookHours.all { put(one.id, one.read(settings.look.config)) }
         for one in LookPump.values(settings.look.config) { put(one.id, one.value) }
         if let every = settings.uploadsEvery { put(uploads, every) }
@@ -212,7 +226,7 @@ nonisolated enum SettingsFile {
             }
         }
         for one in LookText.all {
-            take(one.id) { ($0 as? String).map { one.take(&found.settings.look.config, $0) } ?? false }
+            take(one.id) { text($0).map { one.take(&found.settings.look.config, $0) } ?? false }
         }
         for one in LookHours.all {
             take(one.id) { said in
