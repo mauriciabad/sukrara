@@ -40,7 +40,11 @@ final class MadeUpIOS: SystemRings {
         }
     }
     private var list: [String: UNNotificationContent] = [:]
-    private var row: [String: Waiting] = [:]
+    private var row: [String: Waiting] = [:] {
+        didSet { if let few = fewest { fewest = min(few, toCome.count) } }
+    }
+    /// Set to how many are to come: the fewest there ever were since.
+    var fewest: Int?
     /// nil = an empty seat.
     private static func whose(_ id: String, _ content: UNNotificationContent) -> String? {
         let ring = content.userInfo[Seats.ringKey] as? String ?? id
@@ -94,8 +98,7 @@ final class MadeUpIOS: SystemRings {
 
     // MARK: the real `Seats` between Sukrara and this iPhone
 
-    /// `SUKRARA_SEATS=1 swift test`: in every test. Without it only where a test says so. One can't hold then:
-    /// `theNewPlanComesBeforeTheOldOneGoes` waits for a removal, and with seats each new ring takes an old one's place instead.
+    /// `SUKRARA_SEATS=1 swift test`: in every test. Without it only where a test says so.
     nonisolated static let isSeated = ProcessInfo.processInfo.environment["SUKRARA_SEATS"] != nil
     private var seats: Seats?
     private var desk: Desk?
@@ -238,7 +241,7 @@ final class MadeUpIOS: SystemRings {
     }
     func waiting() async -> [UNNotificationRequest] {
         await hang(.waiting)
-        let now = if let seats { await seats.waiting() } else { toCome.values.map(\.request) }
+        let now = if let seats { await seats.waiting() } else { row.values.map(\.request) }
         await later()
         return now
     }
@@ -872,7 +875,8 @@ private final class KeptState: AlertStateStoring {
     }
 
     /// The new ring is there before the old one goes: Sukrara may be ended in between.
-    @Test func theNewPlanComesBeforeTheOldOneGoes() async {
+    /// (With seats nothing is removed, for each new one takes an old one's place: `noRingIsMissingWhileThePlanMovesOn`.)
+    @Test(.enabled(if: !MadeUpIOS.isSeated)) func theNewPlanComesBeforeTheOldOneGoes() async {
         let p = await Pocket()
         await p.read(110)
         p.sleep(60)

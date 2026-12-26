@@ -99,6 +99,24 @@ import Testing
         #expect(p.shown.isEmpty && p.ios.ringing.isEmpty && planned(p) == ["No data"], "\(p.shown) \(planned(p))")
     }
 
+    /// Each reading moves *No Readings* on. Sukrara may be ended at any moment of that: iOS never has fewer of them than before, and at the
+    /// end each once, as far from this reading as they were from the last.
+    @Test(arguments: [true, false], [true, false]) func noRingIsMissingWhileThePlanMovesOn(
+        byAlarm: Bool, seated: Bool
+    ) async {
+        let p = await pocket(byAlarm: byAlarm, seated: seated)
+        func due() -> [TimeInterval] { p.ios.toCome.values.map { $0.at.timeIntervalSince(p.clock.now) }.sorted() }
+        await p.read(110)
+        let before = due()
+        #expect(before.count > 1)
+        for _ in 0..<5 {
+            p.sleep(60)
+            p.ios.fewest = p.ios.toCome.count
+            await p.read(110)
+            #expect(p.ios.fewest == before.count && due() == before && planned(p) == ["No data"], "\(due())")
+        }
+    }
+
     /// The same with somebody who is followed: their very low rings here.
     @Test(arguments: [true, false], [true, false]) func aFollowedVeryLowRings(byAlarm: Bool, seated: Bool) async throws
     {
