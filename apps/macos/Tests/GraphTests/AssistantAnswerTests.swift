@@ -38,7 +38,9 @@ import Testing
             guard let k = t.string("k").flatMap(Treatment.Kind.init(rawValue:)), let at = time(t.string("at")) else {
                 return nil
             }
-            return Treatment(k: k, a: t.number("a") ?? 0, t: Int64(at), n: t.string("n") ?? "", u: 1, o: .phone)
+            return Treatment(
+                k: k, a: t.number("a") ?? 0, t: Int64(at), n: t.string("n") ?? "", u: 1, del: t.bool("del") ?? false,
+                o: .phone)
         }
         return AssistantFacts(
             whose: who.string("person").map { .person($0) } ?? who.string("source").map { .source($0) },
@@ -61,8 +63,9 @@ import Testing
 
     private func log(_ c: JSON, _ now: TimeInterval) -> AssistantFacts.Log {
         if let log = c.string("log") { return log == "own" ? .own : .here }
-        guard c["log"] is [String: Any] else { return .arrives() }
-        if let from = c.child("log").number("arrives") { return .arrives(from: now - from) }
+        guard c["log"] is [String: Any] else { return .arrives(read: true) }
+        if let read = c.child("log").bool("read") { return .arrives(read: read) }
+        if let from = c.child("log").number("arrives") { return .arrives(from: now - from, read: true) }
         let read = c.child("log")["site"] as? [Double]
         return .site(read.map { (now - $0[0])...(now - $0[1]) })
     }

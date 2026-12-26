@@ -336,6 +336,7 @@
     "SukraraShare/Follower/FollowerSession.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraShare/Follower/FollowerState.swift": "Sukrara.Share/Follower/FollowerSnapshot.cs",
     "SukraraShare/Follower/LeaveSender.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
+    "SukraraShare/Follower/TreatmentsRead.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraShare/Lan/JugglucoApi.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraShare/Lan/JugglucoLanSource.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraShare/Lan/JugglucoSensors.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},

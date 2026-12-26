@@ -32,7 +32,10 @@ struct LogView: View {
         // in sight wherever the list is, and for as long as the page is open
         .undoBar(model.change, seconds: nil)
         .overlay {
-            if days.isEmpty {
+            if days.isEmpty, model.isLogOnItsWay {
+                ContentUnavailableView(
+                    "What was logged may not all have arrived yet", systemImage: "list.bullet")
+            } else if days.isEmpty {
                 ContentUnavailableView(
                     "Nothing Logged", systemImage: "list.bullet",
                     description: Text("Insulin, carbs and notes you add show here."))
