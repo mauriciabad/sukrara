@@ -28,7 +28,7 @@ case $PAGES in
 esac
 if [ "$PAGES" = graph ]; then
   cd apps/macos && swift build --build-tests --disable-index-store >> "$log" 2>&1 || fail "the Mac's package doesn't compile"
-  swift test --skip-build --filter '(WatchCardTests|LayoutTests|TimelineTests|TintedWidgetTests|PublicAPITests|MomentTests)' > "$out/tests.txt" 2>&1; ran=$?
+  swift test --skip-build --filter '(WatchCardTests|PumpFloorFixtureTests|LayoutTests|TimelineTests|TintedWidgetTests|PublicAPITests|MomentTests)' > "$out/tests.txt" 2>&1; ran=$?
   [ "$ran" = 0 ] && say "PASS ($((SECONDS / 60)) min)" || say "FAIL (exit $ran)"
   python3 "$here/short.py" tests "$out/tests.txt" | tee -a "$out/result.txt"; exit "$ran"
 fi

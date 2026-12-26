@@ -20,7 +20,7 @@
     {"id": "iphone", "name": "iPhone", "family": "app", "stage": "building", "like": "android", "apps": ["iphone"]},
     {"id": "windows", "name": "Windows", "family": "app", "stage": "building", "like": "mac", "apps": ["windows"]},
     {"id": "garmin", "name": "Garmin", "family": "wrist", "stage": "out", "apps": ["aura", "garmin-app", "garmin-field", "face-sdk"]},
-    {"id": "applewatch", "name": "Apple Watch", "family": "wrist", "stage": "building", "like": "garmin", "apps": []}
+    {"id": "applewatch", "name": "Apple Watch", "family": "wrist", "stage": "building", "like": "garmin", "apps": ["iphone"]}
   ],
   "not_features": ["Development and release builds (both apps)", "Not included"],
   "features": [
@@ -129,7 +129,7 @@
     {"id": "app.private", "name": "No account, no tracking, free and open source", "who": "both", "android": "yes", "mac": "yes", "iphone": "yes", "windows": "yes", "wrist": "no", "tiles": ["No account, no tracking", "Free and open source"]},
     {"id": "wrist.face", "name": "Sukrara's own watch face, its dials and fields", "who": "both", "garmin": "yes", "applewatch": "todo: as the watch app's first page, and a ready Apple face with our complications", "docs": ["Garmin watch face"], "tiles": ["The aura of your glucose", "Seven dials", "Your fields"], "settings": ["garmin.aura.*"], "surfaces": ["garmin-aura"]},
     {"id": "wrist.glance", "name": "Glucose, trend and what to do now, at a glance", "who": "both", "garmin": "yes", "applewatch": "todo: as a Smart Stack widget and the iPhone's Live Activity", "tiles": ["What to do now", "A glance and an app", "Within seconds", "The last hours"], "surfaces": ["garmin-app-glance"]},
-    {"id": "wrist.app", "name": "The watch app: value, graph and numbers", "who": "both", "garmin": "yes", "applewatch": "yes", "docs": ["Sukrara on Garmin watches: the app and the data field (the watch"], "surfaces": ["watch-app", "watch-look", "garmin-app"]},
+    {"id": "wrist.app", "name": "The watch app: value, graph and numbers", "who": "both", "garmin": "yes", "applewatch": "yes", "docs": ["Sukrara on Garmin watches: the app and the data field (the watch", "Sukrara on the Apple Watch (iPhone)"], "surfaces": ["watch-app", "watch-look", "garmin-app"]},
     {"id": "wrist.complications", "name": "Glucose on any watch face (complications)", "who": "both", "garmin": "yes", "applewatch": "yes", "tiles": ["On any watch face"], "surfaces": ["watch-face"]},
     {"id": "wrist.fresh", "name": "Never an old value as current", "who": "both", "garmin": "part: old after 5 min whatever the source #296", "applewatch": "yes", "tiles": ["Never old as current"]},
     {"id": "wrist.sensor", "name": "The sensor's life", "who": "both", "garmin": "yes", "applewatch": "yes", "tiles": ["The sensor's life"]},

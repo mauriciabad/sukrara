@@ -918,7 +918,7 @@ def check_card(ch, rep):
             if re.search(r"\bAuraDraw\.draw\(|\bnew AuraModel\(", l):
                 rep.add("FAIL", "card-surface", "%s:%d lays out or draws the face outside its registered files (%s garmin)."
                         % (p, n, SURFACES))
-    for plat, lang in (("android", "kt"), ("mac", "swift"), ("iphone", "swift"), ("windows", "cs")):
+    for plat, lang in (("android", "kt"), ("mac", "swift"), ("iphone", "swift"), ("applewatch", "swift"), ("windows", "cs")):
         swift = lang == "swift"
         cfg = reg.get(plat)
         if not cfg:

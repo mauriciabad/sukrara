@@ -152,10 +152,10 @@ import Testing
         }
     }
 
-    /// The band on every registered card surface size of the Mac and the iPhone: drawn where the chart's area leaves the plot 56 dp beside
-    /// it (`PumpArea.fits`), else it gives way, and never a plot under 56 dp; the answers are floor.json `surfaces.mac`
-    /// and `surfaces.iphone`.
-    @Test(arguments: ["mac", "iphone"]) func bandFollowsTheRoomRuleOnEverySurface(platform: String) {
+    /// The band on every registered card surface size of the Mac, the iPhone and the Apple Watch: drawn where the chart's area leaves the plot 56 dp beside
+    /// it (`PumpArea.fits`), else it gives way, and never a plot under 56 dp; the answers are floor.json `surfaces.mac`,
+    /// `surfaces.iphone` and `surfaces.applewatch`.
+    @Test(arguments: ["mac", "iphone", "applewatch"]) func bandFollowsTheRoomRuleOnEverySurface(platform: String) {
         let entries = GraphFixtures.surfaces([platform])
         let tt = TimeInterval(Self.now)
         let readings = (0..<144).map { i in
