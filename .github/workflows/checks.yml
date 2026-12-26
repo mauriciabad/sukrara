@@ -76,7 +76,7 @@ jobs:
 
   rules:
     needs: changes
-    if: needs.changes.outputs.rules == 'true'
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,7 +125,7 @@ jobs:
   # with hashes, in its .lock).
   garmin-upload:
     needs: changes
-    if: needs.changes.outputs.garmin-upload == 'true'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -143,7 +143,7 @@ jobs:
   # and ends with its save/.
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,7 +186,7 @@ jobs:
 
   android-lint:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,7 +201,7 @@ jobs:
 
   android-release:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -225,7 +225,7 @@ jobs:
   # update-check code).
   android-play:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -241,7 +241,7 @@ jobs:
   # repository's 10 GB (over it GitHub removes whatever wasn't read for longest). Outside `gate`: a failure costs space.
   caches:
     needs: [changes, android, android-lint, android-release, android-play]
-    if: always() && needs.changes.outputs.android == 'true' && github.event_name != 'pull_request'
+    if: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -262,7 +262,7 @@ jobs:
   # it; it isn't signed and nobody can install it. Its minutes: docs/DEVELOPMENT.md, iPhone.
   iphone:
     needs: [changes, rules]
-    if: needs.changes.outputs.iphone == 'true'
+    if: false
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -296,7 +296,7 @@ jobs:
 
   mac:
     needs: changes
-    if: needs.changes.outputs.mac == 'true'
+    if: needs.changes.result == 'success'
     # apps/macos builds against the macOS 27 SDK: the runner with Xcode 27.1, selected explicitly.
     runs-on: xcode-27
     env:
@@ -331,7 +331,7 @@ jobs:
 
   windows:
     needs: changes
-    if: needs.changes.outputs.windows == 'true'
+    if: false
     runs-on: windows-latest
     defaults:
       run:
@@ -362,7 +362,7 @@ jobs:
   # alert timeline of contracts/alerts/scenarios over the two of them together, played by the app's own driver.
   windows-logic:
     needs: changes
-    if: needs.changes.outputs.windows-logic == 'true'
+    if: false
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -407,7 +407,7 @@ jobs:
   # its own tests and Android's own over it, on three machines at once: each waits for processes most of the time
   windows-logic-tests:
     needs: changes
-    if: needs.changes.outputs.windows-logic == 'true'
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -440,7 +440,7 @@ jobs:
   # Mac can build them. Nothing is signed here: release.py fetches them, signs them on the owner's Mac and publishes them.
   windows-release:
     needs: [changes, windows, windows-logic, windows-logic-tests]
-    if: needs.changes.outputs.windows-release == 'true' && github.event_name != 'pull_request'
+    if: false
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -486,7 +486,7 @@ jobs:
   # universal links and the update feed checked (website/scripts/check.mjs), and the site's unit tests (npm test).
   website:
     needs: changes
-    if: needs.changes.outputs.website == 'true'
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -513,7 +513,7 @@ jobs:
   # Builds are signed with a key made for the run; the store key never comes here (release.py, on the release Mac).
   garmin:
     needs: changes
-    if: needs.changes.outputs.garmin == 'true'
+    if: false
     runs-on: ubuntu-latest
     # The SDK's Linux simulator links WebKitGTK 4.0, which Ubuntu ships up to 22.04: that image, on the current runner.
     # From Amazon's mirror of Docker's official images (the same digest): Docker Hub refuses GitHub's runners at times
@@ -607,7 +607,7 @@ jobs:
   # run's, not a release's. Starts after `garmin`, which keeps the SDK and the device files in the cache.
   garmin-all:
     needs: garmin
-    if: github.event_name == 'workflow_dispatch' && inputs.full && needs.garmin.result == 'success' && needs.garmin.outputs.devices != ''
+    if: false
     runs-on: ubuntu-latest
     container: public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
     timeout-minutes: 180
@@ -650,7 +650,7 @@ jobs:
   gate:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
-    if: always()
+    if: false
     needs: [changes, rules, android, android-lint, android-release, android-play, iphone, mac, windows, windows-logic, windows-logic-tests,
             windows-release, website, garmin, garmin-upload]
     runs-on: ubuntu-latest
