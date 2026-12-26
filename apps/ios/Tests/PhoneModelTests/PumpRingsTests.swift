@@ -161,21 +161,30 @@ struct PumpRingsTests {
         #expect(world.logic.own.rings.isEmpty, "no pump any more: it is asked again with the next one")
     }
 
-    /// The sensor read by this iPhone itself changes nothing about the answer (SPEC §2): it holds, is kept, and home asks where
-    /// nobody answered.
-    @Test func withItsOwnSensorTheAnswerStays() async {
+    /// A Libre 3 that this iPhone reads itself is no pump's: none can ring for this glucose, so a low rings here and home doesn't
+    /// ask. The answer is kept, and counts again with a glucose that the pump gets too.
+    @Test func withItsOwnSensorNoPumpRingsForALow() async {
         let world = await world(about: .tandem, from: .dexcomShare)
         let care = world.logic.parts.pump.care
         await world.tell(.pumpUse(PumpFacts(pump: .tandem, isAnswered: true, person: .yours)))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump])
         await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        #expect(world.logic.alerts.ringSettings.rings.isEmpty && care.alarmPump == nil)
+        await fall(world, to: 62, pump: false)
+        #expect(world.notifier.rang.contains("low"))
         await world.logic.settled()
-        #expect(care.alarmPump == .tandem && world.logic.alerts.ringSettings.rings == [.pump])
-        #expect(world.logic.own.rings == [.pump] && !care.asksWhereAlertsRing(world.logic.own))
+        #expect(world.logic.own.rings == [.pump] && world.logic.own.ringsPump == PumpSystem.tandem.rawValue)
 
+        await world.tell(.source(SourceFacts(person: .yours, kind: .dexcomShare)))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump])
+
+        // nobody answered: with one's own sensor home doesn't ask, with the other glucose it does
         var rules = world.logic.own
         (rules.rings, rules.ringsPump) = ([], "")
         _ = await world.logic.set(alerts: rules)
         #expect(care.asksWhereAlertsRing(world.logic.own))
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        #expect(!care.asksWhereAlertsRing(world.logic.own))
     }
 
     /// One's own glucose from one's own other phone: that one rings by its own answer, this one as it is set.
