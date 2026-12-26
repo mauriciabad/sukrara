@@ -85,7 +85,9 @@ struct PumpGraphPage: View {
             } footer: {
                 Text(
                     needs?.reason
-                        ?? .look("At the bottom left. The Live Activity can have its own: Settings › Live Activity."))
+                        ?? .look(
+                            "At the bottom left: with little room, what needs you soonest stays. The Live Activity can have its own: Settings › Live Activity."
+                        ))
             }
             BadgeSection(
                 part: .insulin, format: config.pump.reservoir,
@@ -104,7 +106,10 @@ struct PumpGraphPage: View {
             } header: {
                 Text(.look("Beside Your Glucose"))
             } footer: {
-                Text(.look("Its colour and tip say how much insulin works, and how fast more comes."))
+                Text(
+                    config.wrappedValue.pump.shape == .drop
+                        ? .look("Its colour and tip say how much insulin works, and how fast more comes.")
+                        : .look("Its colour and waves say how much insulin works, and how fast more comes."))
             }
         }
     }
@@ -214,10 +219,16 @@ private struct LineStatusRow: View {
     var body: some View {
         let isShaded = kind == .stopped || pump.bands.contains(kind)
         let (title, line) = words.line(kind)
-        Picker(selection: look) {
-            Text(verbatim: L10n.t("Line and Shading")).tag(Look.shaded)
-            Text(verbatim: L10n.t("Only the Line")).tag(Look.line)
-            Text(verbatim: L10n.t("Off")).tag(Look.off)
+        // the whole row opens it, and what is chosen stands under its words: beside them it has no room, and a picker puts it
+        // under the picture then
+        Menu {
+            Picker(selection: look) {
+                ForEach([Look.shaded, .line, .off], id: \.self) { Text(verbatim: name($0)).tag($0) }
+            } label: {
+                Text(verbatim: title)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
         } label: {
             HStack(spacing: 14) {
                 RowDrawing { side, scale, dark, contrast in
@@ -226,12 +237,33 @@ private struct LineStatusRow: View {
                         dark: dark, contrast: contrast)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    NameAndLine(title, line)
-                    if says, let greyed { Text(greyed.reason).font(.subheadline) }
+                    NameAndLine(title, line).foregroundStyle(Color.primary)
+                    if says, let greyed {
+                        Text(greyed.reason).font(.subheadline).foregroundStyle(Color.primary)
+                    }
+                    HStack(spacing: 4) {
+                        Text(verbatim: name(look.wrappedValue))
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Color.accentColor)
+                    .opacity(greyed == nil ? 1 : 0.45)
+                    .padding(.top, 2)
                 }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
             }
+            .contentShape(.rect)
         }
         .greyed(greyed)
+    }
+
+    private func name(_ look: Look) -> String {
+        switch look {
+        case .shaded: L10n.t("Line and Shading")
+        case .line: L10n.t("Only the Line")
+        case .off: L10n.t("Off")
+        }
     }
 
     /// *Off* keeps the shading as it was, for when it comes back.

@@ -37,7 +37,11 @@
         func careLink(_ text: String) -> Fetching { Self.pump(.careLink, days: 90) }
         func tidepool() -> Fetching? { nil }
         func tandem(isUnitedStates: Bool) -> TandemDoor? {
-            TandemDoor(page: URL(filePath: "/dev/null"), isBack: { _ in false }) { _ in Self.pump(.tandem, days: 400) }
+            // no page of Tandem's is imitated: *United States* is back at once, as after a sign-in, and *Elsewhere* finds nobody
+            TandemDoor(
+                page: URL(string: isUnitedStates ? "about:blank" : "https://tandem.invalid")!,
+                isBack: { $0.absoluteString == "about:blank" }
+            ) { _ in Self.pump(.tandem, days: 400) }
         }
 
         static func isReady() -> Bool { UserDefaults.standard.string(forKey: "import") == "ready" }
@@ -88,9 +92,8 @@
             NavigationStack { if isThere { page } }
                 .task {
                     while !model.isReady { try? await Task.sleep(for: .milliseconds(50)) }
-                    if ExampleEngine.isReady(), let desk = model.fileDesk, desk.engine == nil {
-                        desk.engine = ExampleEngine()
-                    }
+                    // also in place of Android's own, which asks no real account in a debug build
+                    if ExampleEngine.isReady() { model.fileDesk?.engine = ExampleEngine() }
                     isThere = true
                 }
         }
