@@ -1,28 +1,14 @@
 {
-  "about": "The watch face Hills's listing in Pebble's store, as the watch app's (../../app/store/listing.json). A face has no category and no icon. 'screenshots' and 'banner' are drawn by apps/pebble/tools/pictures.py from the watches' own pictures.",
+  "about": "The watch face Hills's listing in Pebble's store, as the watch app's (../../app/store/listing.json). A face has no category and no icon.",
   "title": "Sukrara Hills",
   "website": "https://sukrara.mauri.app/pebble/",
   "source": "https://github.com/mauriciabad/sukrara",
   "images": "assets/brand/sukrara/pebble/hills",
   "screenshots": [
-    "hills-in",
-    "hills-low",
-    "hills-high",
-    "hills-old",
-    "hills-in-night"
-  ],
-  "banner": {
-    "title": "Sukrara Hills",
-    "line": "Your glucose,\nas a landscape",
-    "screens": [
-      [
-        "emery",
-        "hills-in"
-      ],
-      [
-        "gabbro",
-        "hills-high"
-      ]
-    ]
-  }
+    "day",
+    "ranges",
+    "alerts",
+    "night",
+    "old"
+  ]
 }

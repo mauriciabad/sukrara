@@ -48,9 +48,12 @@ AGENT = {"User-Agent": "release-script/1"}
 SCREENS = {"aplite": (144, 168), "basalt": (144, 168), "chalk": (180, 180), "diorite": (144, 168), "emery": (200, 228),
            "flint": (144, 168), "gabbro": (260, 260)}
 SCREENSHOTS_MAX = 5  # a watch
+# What a screenshot may be, with the type it is sent as (the pebble tool's publish.py sends both so). A GIF keeps moving in the store
+PICTURES = {".gif": "image/gif", ".png": "image/png"}
 ICONS = {"icon-80.png": (80, 80), "icon-144.png": (144, 144)}
-BANNER = "banner.png"
+BANNER = (720, 320)
 FORM_MAX = 4 * 1000 * 1000  # the store's server refuses a form over 4.5 MB (the pebble tool's own limit is 4 MB for the file)
+FILE_ROOM = 600 * 1000  # of it, for the .pbw: a version sends its screenshots, all watches', in the same form
 CATEGORIES = ("Daily", "Tools & Utilities", "Notifications", "Remotes", "Health & Fitness", "Games")
 MUST_SAY = ("not a medical device", "Android", "iPhone", "Gravel", "https://sukrara.mauri.app/privacy/",
             "not affiliated with Pebble")
@@ -83,17 +86,35 @@ def listing(root, app):
     return out
 
 
-def png_size(path):
+def picture_size(path):
+    """(width, height) of a file that is what its name says, a PNG or a GIF; else None."""
     with open(path, "rb") as f:
         head = f.read(24)
-    return struct.unpack(">II", head[16:24]) if head[:8] == b"\x89PNG\r\n\x1a\n" else None
+    if path.endswith(".png") and head[:8] == b"\x89PNG\r\n\x1a\n":
+        return struct.unpack(">II", head[16:24])
+    if path.endswith(".gif") and head[:6] in (b"GIF87a", b"GIF89a"):
+        return struct.unpack("<HH", head[6:10])
+    return None
+
+
+def names(l, watch):
+    """The names of a watch's screenshots, in the order the store shows them."""
+    return l.get("screenshotsOn", {}).get(watch, l["screenshots"])
 
 
 def screenshots(root, app):
-    """[(watch, path)] in the order the store shows them: <images>/<watch>_<name>.png, by the listing's list of names."""
-    l = listing(root, app)
-    out = [(w, "%s/%s_%s.png" % (l["images"], w, name)) for w in SCREENS for name in l["screenshots"]]
-    return [(w, p) for w, p in out if os.path.exists(os.path.join(root, p))]
+    """[(watch, path)] in the order the store shows them: <images>/<watch>_<name>.gif, or .png for one that stands still."""
+    l, out = listing(root, app), []
+    for watch in SCREENS:
+        for name in names(l, watch):
+            path = "%s/%s_%s" % (l["images"], watch, name)
+            out.append((watch, next((path + e for e in PICTURES if os.path.exists(os.path.join(root, path + e))), path + ".png")))
+    return out
+
+
+def banners(l, kind):
+    """[path]: one for each watch; a plugin has one."""
+    return [l["images"] + "/" + b for b in (["banner.png"] if kind == "plugin" else ["%s_banner.png" % w for w in SCREENS])]
 
 
 def text_problems(root, app):
@@ -126,27 +147,35 @@ def picture_problems(root, app):
         want.update({"%s/%s" % (l["images"], name): size for name, size in ICONS.items()})
     if "companion" in l:
         want[l["companion"]["icon"]] = (144, 144)
+    want.update({b: BANNER for b in banners(l, kind)})
     if kind != "plugin":
-        shots = screenshots(root, app)
-        want.update({p: SCREENS[w] for w, p in shots})
-        without = [w for w in SCREENS if w not in [s for s, _ in shots]]
+        shots, without = screenshots(root, app), []
+        for watch, path in shots:
+            if os.path.exists(os.path.join(root, path)):
+                want[path] = SCREENS[watch]
+            else:
+                without.append(os.path.basename(path)[:-len(".png")])
         if without:
-            out.append("%s: no screenshot for %s" % (app, ", ".join(without)))
-        if len(l["screenshots"]) > SCREENSHOTS_MAX:
-            out.append("%s: %d screenshots a watch (the store takes %d)" % (app, len(l["screenshots"]), SCREENSHOTS_MAX))
-        folder = os.path.join(root, l["images"])
-        extra = [f for f in sorted(os.listdir(folder)) if f.split("_")[0] in SCREENS and "_" in f
-                 and "%s/%s" % (l["images"], f) not in want] if os.path.isdir(folder) else []
-        if extra:
-            out.append("%s: not in the listing's list, so not sent: %s" % (app, ", ".join(extra)))
-        if os.path.exists(os.path.join(folder, BANNER)):
-            want["%s/%s" % (l["images"], BANNER)] = (720, 320)
+            out.append("%s: no screenshot %s (.gif or .png)" % (app, ", ".join(without)))
+        unknown = sorted(set(l.get("screenshotsOn", {})) - set(SCREENS))
+        if unknown:
+            out.append("%s: \"screenshotsOn\" names no watch: %s" % (app, ", ".join(unknown)))
+        out += ["%s: %d screenshots on %s (the store takes 1 to %d)" % (app, len(names(l, w)), w, SCREENSHOTS_MAX)
+                for w in SCREENS if not 1 <= len(names(l, w)) <= SCREENSHOTS_MAX]
+        weight = sum(os.path.getsize(os.path.join(root, p)) for _, p in shots if p in want)
+        if weight > FORM_MAX - FILE_ROOM:
+            out.append("%s: the screenshots of all watches are %d KB, a version can send %d: smaller or fewer GIFs" % (
+                app, weight // 1000, (FORM_MAX - FILE_ROOM) // 1000))
+    folder = os.path.join(root, l["images"])
+    extra = [f for f in sorted(os.listdir(folder)) if f[0] != "." and "%s/%s" % (l["images"], f) not in want] if os.path.isdir(folder) else []
+    if extra:
+        out.append("%s: not in the listing, so nobody sees it: %s" % (app, ", ".join(extra)))
     for path, size in want.items():
         at = os.path.join(root, path)
-        got = png_size(at) if os.path.exists(at) else None
-        if got != size:
-            out.append("%s: %s %s" % (app, path, "is missing" if not os.path.exists(at) else
-                                      "isn't a PNG of %d × %d" % size))
+        if not os.path.exists(at):
+            out.append("%s: %s is missing" % (app, path))
+        elif picture_size(at) != size:
+            out.append("%s: %s isn't a %s of %d × %d" % ((app, path, path[-3:].upper()) + size))
     return out
 
 
@@ -303,7 +332,7 @@ def publish(root, tag, path, dry=False, store=STORE, env=None, wait_s=600, every
         fields.append(("replaceScreenshots", "true"))  # the listing shows this version, never two mixed
     for watch, rel in pictures:
         with open(os.path.join(root, rel), "rb") as f:
-            files.append(("screenshots_" + watch, os.path.basename(rel), "image/png", f.read()))
+            files.append(("screenshots_" + watch, os.path.basename(rel), PICTURES[os.path.splitext(rel)[1]], f.read()))
     kind, body = multipart(fields, files)
     print("%s %s\n  %s, SHA-256 %s\n  %d screenshots, the form is %d KB\n  notes:\n%s" % (
         app["name"], version, os.path.basename(path), digest, len(pictures), len(body) // 1000,
@@ -398,8 +427,8 @@ def first(root, app):
     if kind != "face":
         rows += [("Small Icon", l["images"] + "/icon-80.png"), ("Large Icon", l["images"] + "/icon-144.png")]
     if kind != "plugin":
-        rows += [("Screenshots", "\n" + "\n".join(p for _, p in screenshots(root, app))),
-                 ("Banner Image", "%s/%s (each watch)" % (l["images"], BANNER))]
+        rows.append(("Screenshots, each watch's in this order", "\n" + "\n".join(p for _, p in screenshots(root, app))))
+    rows.append(("Banner Image", "\n" + "\n".join(banners(l, kind))))
     rows += [("Website URL", l["website"]), ("Source Code URL", l["source"])]
     if kind == "app":
         rows.append(("Companion app, Android", "%(name)s · %(url)s · %(icon)s" % l["companion"]))

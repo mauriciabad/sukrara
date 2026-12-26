@@ -40,6 +40,10 @@ def png(size):
     return b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", *size) + b"\0" * 40
 
 
+def gif(size, more=b""):
+    return b"GIF89a" + struct.pack("<HH", *size) + b"\0" * 40 + more
+
+
 def pbw(uuid, version, more=b""):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
@@ -107,6 +111,7 @@ class StandIn(http.server.BaseHTTPRequestHandler):
             b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + body)
         s.form = [(p.get_param("name", header="content-disposition"), p.get_filename(), p.get_payload(decode=True))
                   for p in form.iter_parts()]
+        s.kinds = {p.get_filename(): p.get_content_type() for p in form.iter_parts() if p.get_filename()}
         if s.refuses:
             return self.answer(400, {"error": s.refuses})
         if s.drops != "before":
@@ -130,15 +135,18 @@ class World(unittest.TestCase):
             os.makedirs(os.path.dirname(at), exist_ok=True)
             (shutil.copytree if os.path.isdir(os.path.join(ps.ROOT, rel)) else shutil.copy)(os.path.join(ps.ROOT, rel), at)
         self.edit(ps.REGISTRY, lambda d: next(a for a in d["apps"] if a["app"] == "app").update(store=APP_ID))
-        self.edit("apps/pebble/app/store/listing.json", lambda d: d.update(screenshots=["glance", "graph"]))
+        self.edit("apps/pebble/app/store/listing.json", lambda d: d.update(
+            screenshots=["tour", "night"], screenshotsOn={"aplite": ["tour"]}))
         self.write("apps/pebble/app/CHANGELOG.md", "# Changelog\n\n## 1.0.1 — 2027-01-02\n\n- **Old values**: struck through\n"
                                                    "  at once ([#1](https://x)). Ñandú.\n\n## 1.0.0 — 2027-01-01\n\n- First.\n")
         images = "assets/brand/sukrara/pebble/app/"
         for name, size in {**ps.ICONS, "companion-144.png": (144, 144)}.items():
             self.write(images + name, png(size))
         for watch, size in ps.SCREENS.items():
-            self.write("%s%s_glance.png" % (images, watch), png(size))
-        self.write(images + "emery_graph.png", png(ps.SCREENS["emery"]))
+            self.write("%s%s_banner.png" % (images, watch), png((720, 320)))
+            self.write("%s%s_tour.gif" % (images, watch), gif(size))
+            if watch != "aplite":
+                self.write("%s%s_night.png" % (images, watch), png(size))
         self.write("new.pbw", pbw(self.entry["id"], "1.0.1"))
 
         s = self.store = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandIn)
@@ -188,9 +196,11 @@ class PublishTest(World):
             ("replaceScreenshots", "true")])
         files = [(n, file) for n, file, _ in self.store.form if file]
         self.assertEqual(files[0], ("pbwFile", "new.pbw"))
-        self.assertEqual(len(files), 1 + 7 + 1)
-        self.assertEqual([f for f in files if f[0] == "screenshots_emery"], [
-            ("screenshots_emery", "emery_glance.png"), ("screenshots_emery", "emery_graph.png")])
+        self.assertEqual(len(files), 1 + 1 + 6 * 2)  # no banner: a version can't change it
+        self.assertEqual([f for f in files if f[0] in ("screenshots_aplite", "screenshots_emery")], [
+            ("screenshots_aplite", "aplite_tour.gif"), ("screenshots_emery", "emery_tour.gif"), ("screenshots_emery", "emery_night.png")])
+        self.assertEqual({file[-3:]: kind for file, kind in self.store.kinds.items()}, {
+            "pbw": "application/octet-stream", "gif": "image/gif", "png": "image/png"})
         with open(os.path.join(self.root, "new.pbw"), "rb") as f:
             self.assertEqual(self.store.releases["1.0.1"], f.read())  # byte for byte
         self.assertIn("the store gives out 1.0.1, this very file", said)
@@ -253,10 +263,10 @@ class PublishTest(World):
 
     def test_warnings(self):
         self.store.description = "Edited in the dashboard"
-        self.store.failed = [{"filename": "emery_graph.png", "error": "wrong size"}]
+        self.store.failed = [{"filename": "emery_tour.gif", "error": "wrong size"}]
         said = self.publish()
         self.assertIn("::warning::the store's description", said)
-        self.assertIn("::warning::the store didn't take the screenshot emery_graph.png: wrong size", said)
+        self.assertIn("::warning::the store didn't take the screenshot emery_tour.gif: wrong size", said)
 
     def test_an_identity_goes_nowhere_else(self):
         self.store.elsewhere = True
@@ -296,13 +306,54 @@ class ListingTest(World):
         self.edit("apps/pebble/app/store/listing.json", lambda d: d.update(title="Sukrara for Pebble", category="Diabetes"))
         self.write("apps/pebble/app/store/description.txt", "**Glucose** on Android")
         self.write(images + "icon-80.png", png((81, 80)))
-        os.unlink(os.path.join(self.root, images + "chalk_glance.png"))
+        os.unlink(os.path.join(self.root, images + "chalk_tour.gif"))
         self.write(images + "chalk_old.png", png((180, 180)))
         found = "\n".join(ps.listing_problems(self.root, "app"))
         for part in ("the title names Pebble", "no category 'Diabetes'", "doesn't say 'not a medical device'", "has Markdown",
-                     "icon-80.png isn't a PNG of 80 × 80", "no screenshot for chalk", "not sent: chalk_old.png"):
+                     "icon-80.png isn't a PNG of 80 × 80", "no screenshot chalk_tour (.gif or .png)", "nobody sees it: chalk_old.png"):
             self.assertIn(part, found)
         self.assertRegex(ps.text_problems(self.root, "hills")[0], "hills: no listing")
+
+    def pictures_say(self, *parts):
+        """Each part is said once, and nothing else."""
+        found = ps.picture_problems(self.root, "app")
+        self.assertEqual(len(found), len(parts), found)
+        for part in parts:
+            self.assertEqual(len([f for f in found if part in f]), 1, (part, found))
+
+    def test_pictures_that_move(self):
+        images = "assets/brand/sukrara/pebble/app/"
+        self.write(images + "emery_tour.gif", gif((228, 200)))
+        self.write(images + "flint_tour.gif", png(ps.SCREENS["flint"]))  # not what its name says
+        self.write(images + "basalt_night.gif", gif(ps.SCREENS["basalt"]))  # beside basalt_night.png: only one of them is sent
+        self.pictures_say("emery_tour.gif isn't a GIF of 200 × 228", "flint_tour.gif isn't a GIF of 144 × 168", "nobody sees it: basalt_night.png")
+
+    def test_what_a_form_can_carry(self):
+        """All watches' GIFs go in one form with the file: said when they are committed, not at the release."""
+        self.write("assets/brand/sukrara/pebble/app/emery_tour.gif", gif(ps.SCREENS["emery"], b"\0" * (ps.FORM_MAX - ps.FILE_ROOM)))
+        self.pictures_say("KB, a version can send 3400")
+
+    def test_a_watch_with_a_list_of_its_own(self):
+        change = lambda **x: self.edit("apps/pebble/app/store/listing.json", lambda d: d.update(x))  # noqa: E731
+        change(screenshotsOn={})
+        self.pictures_say("no screenshot aplite_night (.gif or .png)")
+        change(screenshotsOn={"aplite": []})
+        self.pictures_say("0 screenshots on aplite (the store takes 1 to 5)", "nobody sees it: aplite_tour.gif")
+        change(screenshotsOn={"aplite": ["tour"], "steel": ["tour"]})
+        self.pictures_say('"screenshotsOn" names no watch: steel')
+        change(screenshotsOn={"aplite": ["tour"] * 6})
+        self.pictures_say("6 screenshots on aplite")
+
+    def test_a_banner_for_each_watch_and_one_for_the_plugin(self):
+        images = "assets/brand/sukrara/pebble/"
+        os.unlink(os.path.join(self.root, images + "app/gabbro_banner.png"))
+        self.write(images + "app/chalk_banner.png", png((640, 320)))
+        self.pictures_say("gabbro_banner.png is missing", "chalk_banner.png isn't a PNG of 720 × 320")
+        for name, size in ps.ICONS.items():
+            self.write(images + "plugin/" + name, png(size))
+        self.assertEqual(ps.picture_problems(self.root, "plugin"), ["plugin: %splugin/banner.png is missing" % images])
+        self.write(images + "plugin/banner.png", png(ps.BANNER))
+        self.assertEqual(ps.picture_problems(self.root, "plugin"), [])
 
     def test_the_first_time_is_by_hand(self):
         self.edit(ps.REGISTRY, lambda d: next(a for a in d["apps"] if a["app"] == "plugin").update(store=None))
@@ -310,6 +361,7 @@ class ListingTest(World):
         self.assertIn("dashboard › New", form)
         self.assertIn("App visibility: Unlisted", form)
         self.assertNotIn("Screenshots", form)
+        self.assertIn("Banner Image: \nassets/brand/sukrara/pebble/plugin/banner.png\n", form)
         with self.assertRaisesRegex(ps.Refused, "in the store already"):
             ps.first(self.root, "app")
 
