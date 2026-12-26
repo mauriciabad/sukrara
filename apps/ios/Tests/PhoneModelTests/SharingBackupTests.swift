@@ -37,19 +37,68 @@ struct SharingBackupTests {
 
     // MARK: iCloud Keychain
 
-    @Test func theKeyGoesToTheKeychainOnceThereIsOne() async {
+    /// The first invite asks before there is a key.
+    @Test func theKeyGoesToTheKeychainOnceTheySaidYes() async {
         let world = await begin()
         engines.engine.facts = SharingFacts(state: .never, name: "Ana")
         await world.logic.settled()
+        #expect(world.seen.sharing.backup.asksForCloud && world.seen.sharing.backup.startsInCloud)
+        #expect(await world.logic.sharing.set(inCloud: true).isDone)
         #expect(world.cloud.items.isEmpty)
         engines.engine.facts = sharing()
         await soon("kept") { world.cloud.items == [own: .init(key: "nsec1a", name: "Ana")] }
         #expect(world.seen.sharing.backup.isInCloud && world.seen.sharing.backup.isSafe)
+        #expect(!world.seen.sharing.backup.asksForCloud)
         #expect(world.seen.sharing.backup.others.isEmpty, "this iPhone's own is no other one")
+    }
+
+    /// An iPhone that shared before anybody asked: no start, name or picture sends the key anywhere, and the sharing page asks.
+    @Test func withoutAYesNoKeyLeavesTheIPhone() async {
+        let world = await begin()
+        for name in ["Ana", "Anna"] {
+            engines.engine.facts = sharing(name, "Berta")
+            await soon("asked") { world.seen.sharing.backup.asksForCloud }
+            #expect(await world.logic.sharing.set(name: name).isDone)
+            world.logic.cameToFront()
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(world.cloud.items.isEmpty && !world.seen.sharing.backup.isInCloud)
+            #expect(!world.seen.sharing.backup.isSafe && world.seen.sharing.backup.asksForCloud)
+            await again(world)
+        }
+        #expect(await world.logic.sharing.startAnew().isDone)
+        #expect(world.cloud.items.isEmpty)
+        #expect(await world.logic.sharing.bring(.code("x", password: nil), replaces: true).isDone)
+        #expect(world.cloud.items.isEmpty)
+    }
+
+    /// Whatever they answer, it isn't asked again.
+    @Test(arguments: [true, false]) func itIsAskedOnce(_ answer: Bool) async {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        await soon("asked") { world.seen.sharing.backup.asksForCloud }
+        #expect(await world.logic.sharing.set(inCloud: answer).isDone)
+        await again(world)
+        engines.engine.facts = sharing("Ana", "Berta")
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(!world.seen.sharing.backup.asksForCloud)
+        #expect(world.seen.sharing.backup.isInCloud == answer && world.cloud.items.isEmpty != answer)
+    }
+
+    /// Another iPhone of the same person put it there: it is said so, and it stays.
+    @Test func whatIsThereAlreadyStays() async {
+        let world = await begin()
+        world.cloud.items = [own: .init(key: "nsec1a", name: "Ana")]
+        engines.engine.facts = sharing("Ana", "Berta")
+        await soon("seen") { world.seen.sharing.backup.isInCloud }
+        #expect(!world.seen.sharing.backup.asksForCloud && world.seen.sharing.backup.others.isEmpty)
+        #expect(world.cloud.items.keys.sorted() == [own])
+        #expect(await world.logic.sharing.set(inCloud: false).isDone)
+        #expect(world.cloud.items.isEmpty && !world.seen.sharing.backup.isInCloud)
     }
 
     @Test func offTakesItOutAndStaysOff() async {
         let world = await begin()
+        #expect(await world.logic.sharing.set(inCloud: true).isDone)
         engines.engine.facts = sharing()
         await soon("kept") { !world.cloud.items.isEmpty }
         #expect(await world.logic.sharing.set(inCloud: false).isDone)
@@ -66,6 +115,7 @@ struct SharingBackupTests {
     @Test func aRefusalIsSaid() async {
         let world = await begin()
         world.cloud.refuses = true
+        #expect(await world.logic.sharing.set(inCloud: true).isDone, "there is no key yet")
         engines.engine.facts = sharing()
         await soon("said") { world.seen.sharing.backup.cloudFailed }
         #expect(!world.seen.sharing.backup.isSafe)
@@ -83,6 +133,7 @@ struct SharingBackupTests {
         #expect(engines.engine.brought == ["nsec1a"])
         engines.engine.facts = sharing("Ana", "Berta", "Pau")
         await soon("it is the one in use") { world.seen.sharing.backup.others.isEmpty }
+        #expect(world.cloud.items.keys.sorted() == [own] && world.seen.sharing.backup.isInCloud)
         world.cloud.items = [:]
         #expect(await world.logic.sharing.bring(.cloud(mine.id), replaces: true).failure == .notInCloud)
     }
@@ -182,6 +233,8 @@ struct BackupWordsTests {
 
     @Test func theRowSaysWhetherANewPhoneWouldLoseThem() {
         var facts = SharingFacts(state: .sharing)
+        #expect(Words.backup(facts).hasPrefix("None"))
+        facts.backup.isInCloud = true
         #expect(Words.backup(facts) == "In iCloud Keychain")
         facts.backup.cloudFailed = true
         #expect(Words.backup(facts).hasPrefix("None"))

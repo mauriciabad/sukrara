@@ -8,7 +8,7 @@
     /// Who follows in a made-up state: `-sharing asked` beside `-scene`, or Settings › Debug.
     enum SharingScene: String, CaseIterable, Identifiable {
         case nobody, followers, asked, askedTwice, off, offline, elsewhere, starting, stuck, broken,
-            left, allLeft, newIPhone, older, later
+            left, allLeft, newIPhone, older, later, unasked
 
         var id: Self { self }
 
@@ -29,6 +29,7 @@
             case .newIPhone: "A new iPhone"
             case .older: "Back from a backup"
             case .later: "As a release build"
+            case .unasked: "Never asked about iCloud"
             }
         }
 
@@ -39,6 +40,7 @@
         func facts(isYours: Bool, now: Date) -> SharingFacts {
             var facts = SharingFacts(state: .sharing, name: "Alex", reach: .connected)
             facts.picture = .v1(c: 0, s: "drop", a: 45, n: 4)
+            facts.backup.isInCloud = true
             facts.backup.list = now.addingTimeInterval(-3 * 86_400)
             facts.past = [
                 PastFollower(
@@ -60,7 +62,9 @@
                     updatesThere: true),
             ]
             switch self {
-            case .nobody: facts = SharingFacts(state: .never)
+            case .nobody:
+                facts = SharingFacts(state: .never)
+                facts.backup.asksForCloud = true
             case .followers: facts.invites = [Self.invite(2, "Grandma", hoursAgo: 5, now)]
             case .asked: facts.requests = [Self.request(1, "Pau", for: "my brother", now)]
             case .askedTwice:
@@ -80,11 +84,13 @@
                 facts.left = [LeftFollower(id: "l1", name: "Berta", at: now.addingTimeInterval(-2 * 3600))]
             case .newIPhone:
                 facts = SharingFacts(state: .never, name: "Alex", lost: ["Marta", "Joan"])
+                facts.backup.asksForCloud = true
                 facts.backup.others = [
                     KeptIdentity(id: "one", name: "Alex", kept: now.addingTimeInterval(-40 * 86_400))
                 ]
             case .older: facts = SharingFacts(state: .older, name: "Alex", olderList: ["Marta", "Joan"])
             case .later: break
+            case .unasked: (facts.backup.isInCloud, facts.backup.asksForCloud) = (false, true)
             }
             if !isYours { (facts.state, facts.reach) = (.notYours, .off) }
             return facts
@@ -242,7 +248,7 @@
 
         func set(inCloud: Bool) async -> Answer {
             await work()
-            facts.backup.isInCloud = inCloud
+            (facts.backup.isInCloud, facts.backup.asksForCloud) = (inCloud, false)
             return done()
         }
 

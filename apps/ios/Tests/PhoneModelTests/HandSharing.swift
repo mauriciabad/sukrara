@@ -99,6 +99,7 @@ final class HandSharing: SharingEngine {
     }
     func stop() async -> Answer { yes }
     func goOn() async -> Answer { yes }
+    func startAnew() async -> Answer { yes }
     func sawWhoLeft() async {}
     func forgetLost() async {}
 }
