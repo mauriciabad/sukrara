@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
 }
 
+val carApp = "1.9.0-alpha04"
+
 android {
     namespace = "dev.spike.auto.carapp"
     compileSdk = 37
@@ -37,8 +39,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }
-
-val carApp get() = "1.9.0-alpha04"
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "1500m"

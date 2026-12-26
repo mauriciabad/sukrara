@@ -117,8 +117,8 @@ private class PaneFace(
         cv.drawColor(under)
         when {
             look == PaneLook.NUMBER -> alone()
-            inner.width() > 2.1f * inner.height() -> beside()
             look == PaneLook.CARD -> card()
+            inner.width() > 2.1f * inner.height() -> beside()
             else -> stacked(if (look == PaneLook.COLOUR) 0.5f else 0.44f)
         }
         return rec
@@ -239,8 +239,8 @@ private class PaneFace(
         draw: Boolean,
         centred: Boolean = false,
     ): RectF {
-        // an old one is measured as a number of three digits
-        val text = face.text?.takeIf { current } ?: ValueGlyphs.REFERENCE
+        // the room is measured for the widest one, so that nothing moves between 99 and 188
+        val text = face.text?.takeIf { draw } ?: ValueGlyphs.REFERENCE
         val paint = ValueGlyphs.numberPaint(hue, 100f)
         val digits = Rect().also { paint.getTextBounds(DIGITS, 0, DIGITS.length, it) }
         val ink = Rect()
