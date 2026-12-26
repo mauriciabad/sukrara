@@ -6048,7 +6048,7 @@ wearer's Settings › Sharing. TalkBack reads the notice's title, text and butto
 
 Settings › Share with apps › Watches › **Pebble** (#423, [68](68-pebble.md); `PebblePage`, `PebbleStatus`; `PebblePageTest`, `PebbleStatusTest`), for a wearer and a follower alike.
 **Only in development builds for now** (`PebbleOffer`): nobody can install Sukrara's watch app, watch face or plugin yet, so in a published version every row would be a promise and the switch
-would do nothing. The page comes to everybody by itself with the version in which `pebble.json` has the three listings (`store`). Where it was turned on it stays, whatever the build, so it can be turned off. It says
+would do nothing. The page comes to everybody with the version in which `pebble.json` has the three listings (`store`) and `PebbleOffer.OUT` is true: `PebbleStatusTest` fails while only one of the two is so. Where it was turned on it stays, whatever the build, so it can be turned off. It says
 *Only for testing* itself until then. What a published version has for a Pebble is Settings › Alerts › *Separate alert notifications*.
 
 - *The person*: has a Pebble on the wrist and the phone in a bag. They set it up once, on the phone, and come back only when the watch shows nothing. So the page says first what stands in the way, in one line under the
