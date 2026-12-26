@@ -20,6 +20,7 @@
             self.scene = scene
             who = sharing
             facts = DebugFacts(scene, now: .now)
+            facts.link.nearby = .atLaunch
             doors.show(scene)
         }
 

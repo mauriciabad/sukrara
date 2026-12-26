@@ -76,7 +76,7 @@ struct InviteSheet: View {
     @ViewBuilder private func page(_ step: InviteStep, _ now: Date) -> some View {
         switch step {
         case .form:
-            InviteForm(made: { invite = $0 }).toolbar { close }
+            InviteForm(made: { invite = $0 }, asks: { seen = $0 }).toolbar { close }
         case .waits(let sent):
             InviteCodePage(invite: sent, now: now, another: another)
                 .toolbar {
@@ -136,6 +136,7 @@ extension InviteStep {
 /// For whom, and what they may do. Nothing here has to be filled in but your own name, the first time.
 private struct InviteForm: View {
     let made: (SentInvite) -> Void
+    let asks: (FollowRequest) -> Void
     @Environment(AppModel.self) private var model
     @State private var label = ""
     @State private var name = ""
@@ -161,6 +162,7 @@ private struct InviteForm: View {
                     Text("Your followers see it, to know whose glucose it is.")
                 }
             }
+            BesideYouSection(asks: asks)
             Section {
                 LabeledContent("For") {
                     TextField("Optional", text: $label)
@@ -393,7 +395,9 @@ private struct RequestPage: View {
     }
 
     @ViewBuilder private var code: some View {
-        if request.needsCode {
+        if request.isNearby {
+            NearbyCodeSection(request: request)
+        } else if request.needsCode {
             Section {
                 LabeledContent("Their Code") {
                     TextField("4 digits", text: $typed)

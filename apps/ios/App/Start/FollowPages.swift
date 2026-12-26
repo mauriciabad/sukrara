@@ -36,6 +36,7 @@ struct FollowSomeonePage: View {
                         IconTile(mark: .symbol("link"), colour: .tileNavy)
                     }
                 }
+                FindNearbyRow(whose: whose)
                 PhotosPicker(selection: $picture, matching: .images) {
                     ChoiceLabel(title: "Choose a Picture of the Code") {
                         IconTile(mark: .symbol("photo"), colour: .tilePurple)

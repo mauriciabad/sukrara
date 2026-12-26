@@ -202,9 +202,37 @@ Seal the card's state for it, not Nostr events: a Live Activity can't reach the 
 
 ### Bluetooth between phones
 
-- **iPhone follows an Android wearer or another iPhone**: works in the background, slower to find; restoration needs a pending connect or scan by service UUID [doc].
-- **An iPhone wearer in the background can't be found by Android or a Mac**: its service UUID moves to an "overflow" area that only an *iOS device that explicitly scans for it* sees [doc].
-  Two ways to test: the Live Activity privilege of iOS 26, or swapped roles (the follower advertises, the iPhone connects). Until then Bluetooth sharing from an iPhone is for iPhones, and for others only with Sukrara open.
+*Built on 26 December 2026 (`NearbyCentral` with `NearbyManner.iPhone`, `NearbyPeripheral`, `SwiftNearby.kt`), tried with a made-up
+radio only.* Two managers beside the sensor's, each with its own queue and restore identifier (`app.mauri.sukrara.sensor`, `.nearby`,
+`.sharing`), so none waits for another; neither of the two new ones asks for Bluetooth by itself.
+
+**Certain** (Apple's documentation)
+
+| | |
+|---|---|
+| A link that is there | Stays in the background, on both sides (`bluetooth-central`, `bluetooth-peripheral`). Each word wakes the app; the wearer's is awake for its sensor's reading anyway |
+| iPhone follows, in the background | Finds a phone that advertises the service openly (Android; an iPhone with Sukrara in front), later than in front. iOS tells of each phone once a scan. The scan has to be placed at once after a link ends: asleep nobody would place it later |
+| iPhone shares, Sukrara in front | Found by all |
+| iPhone shares, in the background | The service moves to the "overflow" area: [found only by an iOS device that scans for it](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager/startadvertising(_:)) |
+| After iOS ended the app | Started again for a pending connect, a scan by service, a subscription, or while advertising ([TN3115](https://developer.apple.com/documentation/technotes/tn3115-bluetooth-state-restoration-app-relaunch-rules)); not after a force quit, nor before the first unlock |
+| Ending a link from the sharing side | No call for it (PROTOCOL-v2 *Bluetooth link*) |
+
+**Only two real devices show it**
+
+| Question | What is known |
+|---|---|
+| iPhone finds iPhone, both locked | [ran, 2020] [the receiving iPhone needs its screen on](https://davidgyoungtech.com/2020/05/07/hacking-the-overflow-area) to see the overflow area. Row 12 below |
+| Android, Mac, PC with an iPhone in the background | By the service: no. Does the Live Activity privilege of iOS 26 ("the same privileges … as in the foreground") cover advertising? Apple names only scanning. Row 9 |
+| Can Android and Windows look into the overflow area? | [rep] It is Apple's manufacturer data (`0x004C`, type 1), a 128-bit mask with one bit per service, so a filter on ours is possible; not documented, and a bit is shared by many services. Not built |
+| A phone's address changes about every 15 minutes | A connect that waits for the old one may never end: while it waits the scan goes on, and a phone found then takes its place |
+| Does the second role cost the sensor's link anything? | Not expected: other queue, few bytes. Row 13 |
+
+**What the person is told** (Settings › Sharing › *Over Bluetooth*): with Sukrara open all devices find this iPhone; in the background only
+another iPhone, maybe only while its screen is on; a connected device stays connected; what doesn't arrive this way arrives over the internet. Pairing
+nearby needs its page open, so it always runs in front, where everybody finds it.
+
+**Not chosen**: swapped roles (the follower advertises, the iPhone connects) would also reach Android and computers in the background; it changes
+the link of every app, so only if row 9 says no and somebody misses it.
 
 ## 4. Alerts that get through
 
@@ -369,6 +397,8 @@ extensions for `simctl push` nor alarms on a lock screen ([rep](https://github.c
 | 7 | Phone and watch: who sounds, for each of the three ways; Stop on the wrist; watch in silent mode | A table of 12 cases |
 | 8 | Which gestures report a Stop (`stopIntent`)? Volume and side button, screen, watch | One alarm at a time, 10 of each |
 | 9 | iPhone wearer found by Android and the Mac in the background, with a Live Activity, screen off | Two devices, one hour |
+| 12 | An iPhone follower finds an iPhone wearer again: both locked; one screen on; with a Live Activity | Walk away for 20 min and come back, 5 times each; time until *Over Bluetooth* |
+| 13 | A Libre 3's readings with *Share over Bluetooth* on and two followers connected, against off | A night each; gaps and reconnects in the sensor's log |
 | 10 | Encrypted Live Activity: does the extension read its key while locked for hours? | APNs updates overnight |
 | 11 | Does Cloudflare reach APNs, and how fast? | Deployed probe: `POST /3/device/00` must answer 403 |
 

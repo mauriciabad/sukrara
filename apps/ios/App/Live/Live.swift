@@ -81,6 +81,8 @@ final class Live {
                 { log, telling in
                     KotlinSharing(
                         log: log, secrets: secrets, handled: files.sharingHandled, testRelays: relays.instead,
+                        // what is made up goes to nobody beside this iPhone either
+                        radio: relays == .real && ThisBluetooth.isThere ? NearbyPeripheral() : nil,
                         failed: { line.error("survived \($0, privacy: .public)") }, telling: telling)
                 }, secrets
             )

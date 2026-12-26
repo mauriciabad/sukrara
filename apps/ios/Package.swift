@@ -33,12 +33,13 @@ let package = Package(
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
                 "Outside/SensorNotices.swift",
+                "Nearby/NearbyFacts.swift", "Nearby/NearbyPeripheral.swift",
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
                 "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
-                "Debug/ExampleDesk.swift",
+                "Debug/ExampleDesk.swift", "Debug/ScriptedNearby.swift",
             ],
             // what `canImport` said is compiled in: another flag has it asked again
             swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN")] : [])),
