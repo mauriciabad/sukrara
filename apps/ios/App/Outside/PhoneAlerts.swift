@@ -133,7 +133,11 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         let content = notification.request.content
-        done(PhoneCenter.isBesideAlarm(content) ? [.list] : Notifier.presentation(content))
+        let isBesideAlarm = PhoneCenter.isBesideAlarm(content)
+        // somebody may be dictating: iOS plays nothing before the microphone is closed
+        OpenMicrophone.shared.closes(
+            before: isBesideAlarm ? [.list] : Notifier.presentation(content),
+            rings: isBesideAlarm || content.sound != nil, done)
     }
 
     nonisolated func userNotificationCenter(
