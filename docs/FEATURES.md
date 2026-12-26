@@ -3448,7 +3448,7 @@ reachable from Help, the right-click menu and Settings › General. *Window open
 - Tests: `AssistantAnswerTests`, `AssistantProtocolTests`, `AssistantsTests`. A debug dev run listens only in the folder `SUKRARA_ASK` names.
 
 **States and exits**: *Off* (at first, nothing listens) → the switch. *Off by itself* (another person's glucose; said under the switch) → the switch. *On, nothing connected* → *Connect…*, or the switch. *Connected, not
-asked yet*: the row keeps its last step (*click Install in Claude*, *quit ChatGPT and open it again*), since Sukrara can't know whether it was done; *Connect…* begins again, *Disconnect* ends it. *Last asked …* → *Disconnect*, then
+asked yet*: the row keeps its last step (*click Install in Claude*, *quit ChatGPT and open it again*), since Sukrara can't know whether it was done; *Try Again* begins again, *Disconnect* ends it. *Last asked …* → *Disconnect*, then
 *Undo* on the page. *Connected, can't ask while this is off* → the switch, or *Disconnect*. *Couldn't start* → open Sukrara again. *Connect…* is greyed with its reason: the switch off, the app not on this Mac (with *Get Claude…*), Sukrara outside
 Applications. The AI app is told each of these too, with where to change it. All of it by keyboard; VoiceOver hears a row's text when it changes.
 

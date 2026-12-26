@@ -149,7 +149,7 @@ struct AssistantsPane: View {
         ) {
             // until it has asked, whoever cancelled there can begin again
             if program?.asked == nil {
-                Button(L10n.t("Connect…")) { Task { await connect() } }
+                Button(program == nil ? L10n.t("Connect…") : L10n.t("Try Again")) { Task { await connect() } }
                     .greyed(greyed ?? missing)
                     .accessibilityLabel(L10n.t("Connect \(name)"))
             }
