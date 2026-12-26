@@ -97,11 +97,16 @@ struct LowCarbs: View {
     private func capsule(_ action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button(action: action) {
             label().font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).fixedSize()
-                .padding(.horizontal, 8).frame(minWidth: 40, maxWidth: isInAlert ? .infinity : nil, minHeight: 40)
+                .padding(.horizontal, 6)
+                .frame(
+                    minWidth: 38, maxWidth: isInAlert ? .infinity : nil, minHeight: isInAlert ? 40 : 34
+                )
                 .foregroundStyle(WatchWords.colour(.carbs))
                 .background(WatchWords.colour(.carbs).opacity(0.25), in: .capsule)
         }
         .buttonStyle(.plain)
+        // the foot has one height, and four buttons beside each other on the smallest watch
+        .dynamicTypeSize(...(isInAlert ? DynamicTypeSize.accessibility5 : .large))
     }
 }
 

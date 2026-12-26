@@ -55,6 +55,12 @@ def made():
     return watches()
 
 
+def used(pid):
+    """Seconds of a processor so far."""
+    t = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return sum(float(x) * 60**k for k, x in enumerate(reversed(t.split(":")))) if t else 0
+
+
 def parse(spec):
     spec, _, more = spec.partition("?")
     parts = spec.split(":")
@@ -106,7 +112,12 @@ def main():
                         before = now
                         time.sleep(0.8)
                     os.kill(pid, 0)
-                    if page.startswith("graph"):  # it hung here once: where the time goes
+                    busy = used(pid)
+                    time.sleep(0.5)
+                    busy = used(pid) - busy
+                    if busy > 0.25:  # it has no rest: a page that hangs lives on and leaves no crash report
+                        bad += 1
+                        print(f"HANGS: {name} {size} {look}, {busy * 200:.0f} % of a processor")
                         subprocess.run(["sample", str(pid), "1", "-file", path[:-4] + ".sample.txt"], capture_output=True, timeout=60)
                     shots.append((f"{size} {LOOKS[look]}", path))
                 except (OSError, ValueError, subprocess.SubprocessError) as e:
