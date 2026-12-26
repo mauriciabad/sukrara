@@ -674,7 +674,8 @@ by hand. **Off for good**: Android's settings › Sukrara › Permissions › Mi
 - **Half an amount is said to be one** (*lenta 20* may be half of a 22). A sentence ends 3 s after its last new word, but not while the microphone still hears a voice (`Loudness`: against the
   quietest and the loudest of the same sentence): then after 6 s, for it may be somebody else's. The longest listening is 60 s. What is ended while a voice was heard, or without the recogniser's last
   words (3 s), keeps its last amount, marked at its field and in the line: *20u of long-acting? The sentence may have been cut off*. The mark goes when the amount is typed over or said again, and *Save*
-  counts only once it has been in sight. Quiet and whole: no mark. Whoever ends it by hand gets none either.
+  counts only once it has been in sight. The same when an alert,
+  Escape, another field typed in, a covered window, a headset that goes away or a failing recogniser ends it in the middle of a word. Quiet and whole: no mark, nor when the person ends it with the button.
 - **All or nothing: a sentence is one of the known commands word for word** (`contracts/assistants`, the same in every app), or it fills in nothing: the form is as it was before it, and the sentence stays in its field, to be put right by
   hand, with why and what to say under it (*Not understood: “Tokio”. Say, for example: “4 de rápida y 45 gramos de hidratos”*, the example in the language spoken). When the form
   holds something else, *Saves without that sentence* stands beside *Cancel*. A question, a plan or a *no* is no command. An amount far from what they logged in the

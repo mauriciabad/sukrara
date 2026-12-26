@@ -208,6 +208,29 @@ import Testing
         #expect(await marked(d))
     }
 
+    /// Whatever else ends it in the middle of a word: an alert, another field typed in, Escape, a covered window, a headset that went
+    /// away, a recogniser that fails.
+    @Test(arguments: 0..<5) func endedByAnythingElse(_ what: Int) async throws {
+        let listener = SyntheticListener([["lenta 20"]]), d = slow(listener)
+        listener.hearsVoice = true
+        d.start(SaidForm())
+        try await until { d.form?.fields.long == "20" }
+        switch what {
+        case 0: d.interrupt()
+        case 1:
+            var shown = try #require(d.form)
+            shown.fields.carbs = "30"
+            d.typed(.carbs, shown: shown)
+        case 2: d.cancel()
+        case 3:
+            d.window(seen: true)
+            d.window(seen: false)
+        default: listener.unhang()
+        }
+        try await settled(d)
+        #expect(await marked(d))
+    }
+
     /// Quiet, and all the words are there: nothing to look at. Nor when the person ends it.
     @Test func aWholeSentenceIsntMarked() async throws {
         for voice in [false, true] {
@@ -225,6 +248,8 @@ import Testing
         let ears = Loudness(), t = ContinuousClock.now
         #expect(ears.hearsVoice(at: t) == nil)
         for i in 0..<20 { ears.heard(i % 2 == 0 ? -34 : -31, at: t + .milliseconds(20 * i)) }
+        #expect(ears.hearsVoice(at: t + .milliseconds(400)) == nil)
+        ears.heard(-90, at: t)  // no sound yet
         #expect(ears.hearsVoice(at: t + .milliseconds(400)) == nil)
         ears.heard(-14, at: t + .milliseconds(500))
         #expect(ears.hearsVoice(at: t + .milliseconds(900)) == true)

@@ -216,6 +216,8 @@ public final class AppModel {
     @ObservationIgnored private var continued: [Reading] = []
     /// Their treatments (read-only): the chart's marks and the export, never the alert rules.
     @ObservationIgnored private var continuedTreatments: [Treatment] = []
+    /// The kept histories they are from.
+    @ObservationIgnored private var continuedIds: [String] = []
     /// Counts the changes of what is kept or shown (a leave, a continuation bound, another identity read, a delete):
     /// *Also saved on this Mac* reads the kept histories again.
     private(set) var keptRevision = 0
@@ -1050,9 +1052,7 @@ public final class AppModel {
         var folders: [URL] = []
         if runningKind == .sukrara || runningKind == nil { folders.append(plan.data.paths.appSupport) }
         if let kept, let id = shownIdentity {
-            for one in [id] + KeptHistory.continuing(id, in: kept).map(\.id) {
-                folders.append(KeptHistory.folder(one, in: kept))
-            }
+            folders += ([id] + continuedIds).map { KeptHistory.folder($0, in: kept) }
         }
         return folders
     }
@@ -1765,6 +1765,7 @@ public final class AppModel {
         historyLoads += 1
         continued = []
         continuedTreatments = []
+        continuedIds = []
         keptRevision += 1
         loadHistory()
         onPerson?()
@@ -2390,8 +2391,9 @@ public final class AppModel {
         let read = sourceReader(source)
         return Task { [weak self] in
             let loaded = await read(since)
-            let (before, marks) = await Self.continuation(of: identity, in: kept, since: since)
+            let (before, marks, ids) = await Self.continuation(of: identity, in: kept, since: since)
             guard let self, self.historySource == source, self.historyIdentity == identity else { return }
+            self.continuedIds = ids
             if !before.isEmpty { self.keptRevision += 1 }  // a continuation bound: no longer listed apart
             if before != self.continued || marks != self.continuedTreatments {
                 self.continued = before
@@ -2432,18 +2434,19 @@ public final class AppModel {
     /// The kept histories `identity` continues (binding the one a leave left waiting), their readings from `since` on
     /// merged oldest first, and their treatments; read off the main thread.
     @concurrent nonisolated private static func continuation(of identity: String?, in kept: URL?, since: Date) async
-        -> ([Reading], [Treatment])
+        -> ([Reading], [Treatment], [String])
     {
-        guard let identity, let kept else { return ([], []) }
+        guard let identity, let kept else { return ([], [], []) }
         KeptHistory.continueAwaiting(by: identity, in: kept)
         var readings: [Reading] = []
         var treatments: [Treatment] = []
-        for info in KeptHistory.continuing(identity, in: kept) {
+        let all = KeptHistory.continuing(identity, in: kept)
+        for info in all {
             let theirs = await KeptHistory.readings(info.id, in: kept, since: since)
             readings = LinkRules.continuing(kept: readings, current: theirs)
             treatments += await KeptHistory.treatments(info, in: kept)
         }
-        return (readings, treatments)
+        return (readings, treatments, all.map(\.id))
     }
 
     /// Reads `source`'s store from a time on (nothing for none).

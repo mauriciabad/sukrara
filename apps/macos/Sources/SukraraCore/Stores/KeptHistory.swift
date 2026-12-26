@@ -281,12 +281,13 @@ public enum KeptHistory {
             let name = info.kind == .lanJuggluco ? TreatmentFileStore.fileName : stateFile
             let file = folder(info.id, in: kept).appending(path: name, directoryHint: .notDirectory)
             // no store has it open: whoever goes on with it has to know that it isn't all here
-            if StoreFiles.isUnread(file) {
+            let all = log(info.id, in: kept)
+            if all == nil, FileManager.default.fileExists(atPath: file.path) {
                 UnreadFiles.shared.add(file, now: Date())
             } else {
                 UnreadFiles.shared.remove(file)
             }
-            return log(info.id, in: kept)?.live ?? []
+            return all?.live ?? []
         }
         return await TreatmentFileStore(directory: folder(info.id, in: kept)).load().log.live
     }

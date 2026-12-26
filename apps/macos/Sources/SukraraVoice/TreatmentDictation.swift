@@ -172,6 +172,8 @@ public final class TreatmentDictation {
     public func cancel() {
         guard state != .off else { return }
         cuts += 1
+        // its last words aren't waited for
+        isCut = isCut || state == .finishing || state == .listening && listener.hearsVoice != false
         listener.stop()
         work?.cancel()
         silence?.cancel()
@@ -202,6 +204,7 @@ public final class TreatmentDictation {
     public func interrupt() {
         guard isOn || state == .finishing else { return }
         listener.close {}
+        isCut = true
         cancel()
         problem = .interrupted
     }
@@ -390,6 +393,8 @@ public final class TreatmentDictation {
         guard !Task.isCancelled else { return }
         silence?.cancel()
         listener.stop()
+        // a microphone that went away, a recogniser that failed
+        isCut = isCut || problem != nil || state == .listening && listener.hearsVoice != false
         self.problem = problem
         state = .off
         settle()

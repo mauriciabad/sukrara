@@ -10,19 +10,21 @@ nonisolated final class Loudness: Sendable {
         var low = Float.infinity, high = -Float.infinity
         var voiceAt: ContinuousClock.Instant?
     }
-    /// Decibels: quieter than this is silence in any room, and between a silence and a voice there is at least `apart`.
-    private static let floor: Float = -60, apart: Float = 12
+    /// Decibels: `nothing` is a microphone that gives no sound yet, quieter than `floor` is silence in any room, and between a
+    /// silence and a voice there is at least `apart`.
+    private static let nothing: Float = -85, floor: Float = -60, apart: Float = 8
     private static let now: Duration = .seconds(1)
     private let sentence = Mutex(Heard())
 
     func begin() { sentence.withLock { $0 = Heard() } }
 
     func heard(_ level: Float?, at time: ContinuousClock.Instant = .now) {
-        guard let level = level.map({ max($0, Self.floor) }) else { return }
+        guard let level, level > Self.nothing else { return }
+        let loud = max(level, Self.floor)
         sentence.withLock { s in
-            s.low = min(s.low, level)
-            s.high = max(s.high, level)
-            if s.high - s.low >= Self.apart, level >= (s.low + s.high) / 2 { s.voiceAt = time }
+            s.low = min(s.low, loud)
+            s.high = max(s.high, loud)
+            if s.high - s.low >= Self.apart, loud >= (s.low + s.high) / 2 { s.voiceAt = time }
         }
     }
 
