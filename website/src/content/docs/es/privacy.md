@@ -99,7 +99,7 @@ los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es c
 Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las conexiones que hace Sukrara van cifradas
 (`https` o `wss`), salvo las opcionales en tu propio móvil o en tu red de casa mencionadas arriba.
 
-Sukrara nunca pide tu ubicación, tus contactos, el micrófono ni tus archivos. La cámara solo se usa para escanear un
+Sukrara nunca pide tu ubicación, tus contactos ni tus archivos, y en el móvil tampoco el micrófono. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
 acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba, y
 para Android Auto, para ver qué suena y pasarle los botones: para la música, Sukrara no lee ninguna notificación.
@@ -148,6 +148,9 @@ actualización de GitHub; la versión de la App Store no hace ninguna de las dos
 Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud.
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
+El micrófono solo se abre cuando lo pulsas en *Añadir tratamiento*, hasta que dejas de hablar o cierras la ventana. El Mac convierte tu voz en palabras por sí
+solo, con el reconocimiento de voz de Apple en el propio dispositivo: ni el sonido ni las palabras se nos envían a nosotros, a Apple ni a nadie, ni se guardan.
+La primera vez que usas un idioma puede que haya que descargar su modelo de Apple, si tú lo aceptas.
 
 ## Sukrara para Windows
 

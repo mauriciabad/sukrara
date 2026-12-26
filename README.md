@@ -19,7 +19,7 @@ sensors](#compatible-cgm-sensors) directly or through Juggluco, and shows your *
 beside it: a MiniMed 780G, any pump AAPS, Loop or Trio runs, or an Omnipod 5, not yet tried with a real one ([which pumps](#insulin-pumps)). It only
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
-carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
+carbs in seconds, on the Mac by saying them too, which only the Mac hears. The people who look after you see your glucose live on their Android phone or in their **Mac menu
 bar** or on the taskbar of a **Windows** PC (or your own), shared **end-to-end encrypted** over
 public Nostr relays or Bluetooth nearby. There's no cloud account to create and no server to host. It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...), and
 its glucose charts are advanced, beautiful and easy to understand.

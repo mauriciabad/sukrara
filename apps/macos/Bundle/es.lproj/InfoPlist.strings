@@ -12,3 +12,6 @@
 
 /* Asked before the camera is first used: the follow step's QR scanner */
 "NSCameraUsageDescription" = "Leer el código QR de invitación de su móvil, para seguirle. No se graba ni se envía nada.";
+
+/* Asked before the microphone is first used: a treatment said in Add Treatment */
+"NSMicrophoneUsageDescription" = "Di un tratamiento y se rellena el formulario. Este Mac convierte tu voz en palabras por sí solo: no se graba ni se envía nada.";

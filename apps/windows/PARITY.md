@@ -29,6 +29,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Windows/FollowerAdapter.swift`: between the windows and the Mac's follower runtime: here AppModel is what the windows know, and its logic is Android's Kotlin (docs/67)
 - `SukraraApp/Windows/PumpPaneSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/SourceSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
+- `SukraraApp/Windows/Treatments/SaidStrip.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraApp/Windows/WindowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
 - `SukraraCore/Assistants/SentenceRules.swift`: Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)
@@ -38,8 +39,14 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraCore/Import/HistoryFile.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Import/ImportRules.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
+- `SukraraCore/Treatments/SaidForm.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
+- `SukraraVoice/AppleListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
+- `SukraraVoice/SpeechListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
+- `SukraraVoice/SpokenLanguage.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
+- `SukraraVoice/SyntheticListener.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
+- `SukraraVoice/TreatmentDictation.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `sukrara-snap/CardSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `sukrara-snap/PumpSnapshots.swift`: lists the made-up pump's states: on Windows the tests hold SyntheticPump.cs against contracts/pump/synthetic.json
 - `sukrara-snap/ShowcaseCards.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them

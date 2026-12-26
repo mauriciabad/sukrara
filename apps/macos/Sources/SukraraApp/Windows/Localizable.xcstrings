@@ -1,6 +1,70 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ grams" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ grams"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gramos"
+          }
+        }
+      }
+    },
+    "%@ has to be downloaded first" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has to be downloaded first"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes hay que descargar: %@"
+          }
+        }
+      }
+    },
+    "%@ wasn't downloaded. Try again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wasn't downloaded. Try again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha descargado: %@. Inténtalo otra vez"
+          }
+        }
+      }
+    },
+    "%@: another time. Add it after saving this" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: another time. Add it after saving this"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: a otra hora. Añádelo después de guardar esto"
+          }
+        }
+      }
+    },
     "Another Juggluco answers on this network" : {
       "localizations" : {
         "en" : {
@@ -13,6 +77,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Responde otro Juggluco en esta red"
+          }
+        }
+      }
+    },
+    "Check the amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the amount"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la cantidad"
+          }
+        }
+      }
+    },
+    "Dictation stopped. Try again, or type it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation stopped. Try again, or type it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado se ha parado. Inténtalo otra vez o escríbelo"
+          }
+        }
+      }
+    },
+    "Download" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar"
+          }
+        }
+      }
+    },
+    "Downloading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando"
+          }
+        }
+      }
+    },
+    "From Apple, once, and it takes a few minutes. After that this Mac understands it by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Apple, once, and it takes a few minutes. After that this Mac understands it by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Apple, una sola vez, y tarda unos minutos. Después este Mac lo entiende por sí solo."
           }
         }
       }
@@ -97,6 +241,150 @@
         }
       }
     },
+    "Language you speak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language you speak"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma en el que hablas"
+          }
+        }
+      }
+    },
+    "Needs macOS 26" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs macOS 26"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita macOS 26"
+          }
+        }
+      }
+    },
+    "No microphone found" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No microphone found"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado ningún micrófono"
+          }
+        }
+      }
+    },
+    "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"
+          }
+        }
+      }
+    },
+    "Not clear what to correct. Say all of it again, or change it by hand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not clear what to correct. Say all of it again, or change it by hand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+          }
+        }
+      }
+    },
+    "Not clear when it was. Check the time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not clear when it was. Check the time"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro cuándo fue. Comprueba la hora"
+          }
+        }
+      }
+    },
+    "Not understood: “%@”. Check the amounts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not understood: “%@”. Check the amounts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
+          }
+        }
+      }
+    },
+    "Not your usual amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not your usual amount"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es tu cantidad habitual"
+          }
+        }
+      }
+    },
+    "Nothing heard. Try again, or type it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing heard. Try again, or type it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído nada. Inténtalo otra vez o escríbelo"
+          }
+        }
+      }
+    },
     "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then." : {
       "localizations" : {
         "en" : {
@@ -109,6 +397,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin datos ya no suena entonces."
+          }
+        }
+      }
+    },
+    "Say or type: 4 rapid and 18 long-acting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say or type: 4 rapid and 18 long-acting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di o escribe: 4 de rápida y 18 de lenta"
+          }
+        }
+      }
+    },
+    "Start Dictation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Dictation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar dictado"
+          }
+        }
+      }
+    },
+    "Stop Dictation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Dictation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener dictado"
+          }
+        }
+      }
+    },
+    "Sukrara can't use the microphone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara can't use the microphone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no puede usar el micrófono"
           }
         }
       }
@@ -301,6 +653,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara se cerró el %@"
+          }
+        }
+      }
+    },
+    "That sounds like a question. Say what you took" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like a question. Say what you took"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
+          }
+        }
+      }
+    },
+    "That sounds like something you haven't taken yet. Save it once you have" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like something you haven't taken yet. Save it once you have"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
+          }
+        }
+      }
+    },
+    "The other insulin has that same amount. Is it one of them, or both?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The other insulin has that same amount. Is it one of them, or both?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
+          }
+        }
+      }
+    },
+    "There was a “no” in it. Say only what you took" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There was a “no” in it. Say only what you took"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
+          }
+        }
+      }
+    },
+    "This Mac can't understand %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac can't understand %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no entiende: %@"
           }
         }
       }
@@ -897,6 +1329,22 @@
         }
       }
     },
+    "This offline run doesn't use the microphone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This offline run doesn't use the microphone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ejecución sin conexión no usa el micrófono."
+          }
+        }
+      }
+    },
     "Turn off Sensor ended?" : {
       "localizations" : {
         "en" : {
@@ -909,6 +1357,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "Two amounts of the same kind. Say one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two amounts of the same kind. Say one"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos cantidades del mismo tipo. Di una"
+          }
+        }
+      }
+    },
+    "What you said" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you said"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que has dicho"
           }
         }
       }
@@ -957,6 +1437,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De quién es la bomba"
+          }
+        }
+      }
+    },
+    "You can type the sentence instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can type the sentence instead."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También puedes escribir la frase."
+          }
+        }
+      }
+    },
+    "You usually take this amount of the other insulin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You usually take this amount of the other insulin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cantidad es la habitual de tu otra insulina"
           }
         }
       }
@@ -19313,6 +19825,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Igual que tu bomba"
+          }
+        }
+      }
+    },
+    "“%@” is more than can be saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is more than can be saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es más de lo que se puede guardar"
+          }
+        }
+      }
+    },
+    "“%@” is what the food weighs. How many grams of carbs?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is what the food weighs. How many grams of carbs?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"
+          }
+        }
+      }
+    },
+    "“%@”: how much?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: how much?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿cuánto?"
+          }
+        }
+      }
+    },
+    "“%@”: is that each, or all of it?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: is that each, or all of it?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿es cada uno o todo junto?"
+          }
+        }
+      }
+    },
+    "“%@”: rapid, long-acting or carbs?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: rapid, long-acting or carbs?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿rápida, lenta o hidratos?"
           }
         }
       }
