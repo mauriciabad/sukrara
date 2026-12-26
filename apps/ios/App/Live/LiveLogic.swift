@@ -30,6 +30,9 @@ final class LiveLogic: Logic {
     private let kept: JSONFileStore<KeptSource>
     private let lookFile: JSONFileStore<LookFacts>
     private let sensorEndFile: JSONFileStore<SensorEndSettings>
+    private let halfFile: JSONFileStore<OwnSettings>
+    /// All settings as they were before a file's, of which only some could be kept or put back: they come back (`putHalfBack`).
+    private var half: OwnSettings?
 
     private var tell: (Fact) -> Void = { _ in }
     private var isReady = false
@@ -136,7 +139,9 @@ final class LiveLogic: Logic {
         state = files.loadSource()
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
-        own = files.loadAlertSettings()
+        halfFile = files.settingsHalf(clock)
+        half = files.loadSettingsHalf()
+        own = half?.alerts ?? files.loadAlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
             zone: zone,
@@ -200,14 +205,20 @@ final class LiveLogic: Logic {
                 try? await Task.sleep(for: .seconds(20), tolerance: .seconds(5))
                 self?.alerts.refreshUI()
                 self?.tellAlerts()
+                // the disk was full: once it isn't
+                if self?.half != nil { self?.line.add { [weak self] in await self?.putHalfBack() } }
             }
         }
     }
 
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
     private func resume() async {
-        ownLook = await lookFile.load() ?? LookFacts()
-        sensorEnd = await sensorEndFile.load() ?? SensorEndSettings()
+        if let half {
+            (ownLook, sensorEnd) = (half.look, half.sensorEnd)
+        } else {
+            ownLook = await lookFile.load() ?? LookFacts()
+            sensorEnd = await sensorEndFile.load() ?? SensorEndSettings()
+        }
         tell(.look(look))
         tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
@@ -229,6 +240,7 @@ final class LiveLogic: Logic {
         if state.source.kind != nil { ready() }
         // one that hangs doesn't keep the sensor unread: it hears later what it missed
         _ = await atMost(2) { [parts] in await parts.begin() }
+        await putHalfBack()
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
             guard let self else { return }
             if case .readings = news { readingsToCome += 1 }
@@ -829,6 +841,7 @@ final class LiveLogic: Logic {
     }
 
     func set(alerts new: AlertSettings) async -> Answer {
+        guard await putHalfBack() else { return .failure(.notStored) }
         let mine = mine(new)
         do { try files.save(mine) } catch { return .failure(.notStored) }
         own = mine
@@ -839,6 +852,7 @@ final class LiveLogic: Logic {
     }
 
     func set(look new: LookFacts) async -> Answer {
+        guard await putHalfBack() else { return .failure(.notStored) }
         // the card's look is the followed person's while it shows; the Live Activity is always chosen here
         let mine = ownLook.with(new, while: theirLook)
         do { try await lookFile.save(mine) } catch { return .failure(.notStored) }
@@ -850,6 +864,7 @@ final class LiveLogic: Logic {
     }
 
     func set(sensorEnd new: SensorEndSettings) async -> Answer {
+        guard await putHalfBack() else { return .failure(.notStored) }
         do { try await sensorEndFile.save(new) } catch { return .failure(.notStored) }
         sensorEnd = new
         tell(.sensorEnd(new))
@@ -1306,40 +1321,18 @@ final class LiveLogic: Logic {
             uploadsEvery: share?.every, libreViewEvery: upload?.facts.minutes)
     }
 
-    /// All of them from here on, or none.
+    /// All of them from here on, or none. Each is kept in a file of its own, one after the other: those of before are on the disk, whole,
+    /// until the last one is, and come back if the app is ended or the disk is full in between. An alert never stays quieter by half a file.
     func set(_ new: OwnSettings) async -> Answer {
+        guard await putHalfBack() else { return .failure(.notStored) }
         let before = ownSettings
-        // what others keep: each only if it is another one
-        func uploads(_ settings: OwnSettings) async -> Bool {
-            if let share, let every = settings.uploadsEvery, every != share.every,
-                case .failure = await share.set(every: every)
-            {
-                return false
-            }
-            if let upload, let every = settings.libreViewEvery, every != upload.facts.minutes,
-                case .failure = await upload.set(minutes: every)
-            {
-                return false
-            }
-            if settings.pump.checked != parts.pump.care.kept, case .failure = await parts.pump.care.set(settings.pump) {
-                return false
-            }
-            return settings.pens == doors.pens.settings ? true : await parts.pens.set(settings.pens) == nil
-        }
-        guard await uploads(new) else {
-            _ = await uploads(before)
+        do { try await halfFile.save(before) } catch { return .failure(.notStored) }
+        guard await keep(new, all: false) else {
+            half = before
+            await putHalfBack()
             return .failure(.notStored)
         }
-        do {
-            try files.save(new.alerts)
-            try await lookFile.save(new.look)
-            try await sensorEndFile.save(new.sensorEnd)
-        } catch {
-            try? files.save(before.alerts)
-            try? await lookFile.save(before.look)
-            _ = await uploads(before)
-            return .failure(.notStored)
-        }
+        try? await halfFile.save(nil)
         (own, ownLook, sensorEnd) = (new.alerts, new.look, new.sensorEnd)
         applySettings()
         lookChanged()
@@ -1347,6 +1340,46 @@ final class LiveLogic: Logic {
         tellAlerts()
         tellOutside()
         return .success(())
+    }
+
+    /// `settings` into the files, other parts' only where they are others; false = not all of them, and the rest wasn't tried. `all`: every
+    /// one, whatever seems to be there, and as many as can be.
+    private func keep(_ settings: OwnSettings, all: Bool) async -> Bool {
+        let each: [() async -> Bool] = [
+            { [share] in
+                guard let share, let every = settings.uploadsEvery, all || every != share.every else { return true }
+                return await share.set(every: every).isKept
+            },
+            { [upload] in
+                guard let upload, let every = settings.libreViewEvery, all || every != upload.facts.minutes else {
+                    return true
+                }
+                return await upload.set(minutes: every).isKept
+            },
+            { [parts] in
+                guard all || settings.pump.checked != parts.pump.care.kept else { return true }
+                return await parts.pump.care.set(settings.pump).isKept
+            },
+            { [parts, doors] in
+                guard all || settings.pens != doors.pens.settings else { return true }
+                return await parts.pens.set(settings.pens) == nil
+            },
+            { [files] in (try? files.save(settings.alerts)) != nil },
+            { [lookFile] in (try? await lookFile.save(settings.look)) != nil },
+            { [sensorEndFile] in (try? await sensorEndFile.save(settings.sensorEnd)) != nil },
+        ]
+        var isWhole = true
+        for one in each where isWhole || all { isWhole = await one() && isWhole }
+        return isWhole
+    }
+
+    /// Half a file was taken: everything as it was before it. false = the disk still can't, and nothing else may be kept over it.
+    @discardableResult private func putHalfBack() async -> Bool {
+        guard let half else { return true }
+        guard await keep(half, all: true) else { return false }
+        self.half = nil
+        try? await halfFile.save(nil)
+        return true
     }
 
     private func tellLog() {
@@ -1468,4 +1501,8 @@ extension SourceKind {
 extension SensorInfo {
     /// Its end, planned or said, is behind it.
     nonisolated fileprivate func isOver(at now: Date) -> Bool { min(end, endedAt ?? end) <= now.timeIntervalSince1970 }
+}
+
+extension Answer {
+    fileprivate var isKept: Bool { if case .success = self { true } else { false } }
 }

@@ -68,6 +68,9 @@ internal class Whose(private val swift: Histories, private val cameFrom: suspend
     val role: Flow<SourceSpec?> = open.map { it?.spec }.distinctUntilChanged()
     val now: SourceSpec? get() = open.value?.spec
 
+    /** Its id. */
+    val history: Flow<String?> = open.map { it?.id }.distinctUntilChanged()
+
     /**
      * [kind]: its name in contracts/sources; [reader]: whose readings they are there (`libre3`, `librelinkup` …). A pair that can't be is
      * nobody's. [before]: one's own from before it, oldest first; a history that was gone back to stands there more than once.

@@ -110,6 +110,17 @@ struct FilesTests {
         case future
         case broken
         case endless
+        /// All of it from an account and from a pump's report, to this minute, as no reader hands it over.
+        case tidepool
+        case careLink
+    }
+
+    private func read(_ what: Import, _ desk: FileDesk) async throws -> ImportShelf.Waiting {
+        switch what {
+        case .tidepool: try await desk.read(.madeUp(.tidepool, now: now, mgdl: 390)) { _ in }
+        case .careLink: try await desk.read(.madeUp(.careLink, now: now)) { _ in }
+        default: try await desk.read(try file(what), progress: { _ in })
+        }
     }
 
     private func file(_ what: Import) throws -> URL {
@@ -133,6 +144,7 @@ struct FilesTests {
         case .endless:
             let line = Self.row(now, 40, 0, "44")
             return try written(Self.head + [String](repeating: line, count: 4_000))
+        case .tidepool, .careLink: throw ImportRefusal.unreadable
         }
     }
 
@@ -185,7 +197,7 @@ struct FilesTests {
                 if minute == 20 || minute == 60 {
                     for what in files {
                         // whatever the file says of itself, a refusal too
-                        guard let found = try? await desk.read(try test.file(what), progress: { _ in }) else {
+                        guard let found = try? await test.read(what, desk) else {
                             continue
                         }
                         if minute == 20 { #expect(!found.about.isEmpty, "\(what)") }
@@ -212,7 +224,7 @@ struct FilesTests {
         let without = try await Self.play(course)
         // two at a time, the smaller first: the other would fill its times. A low and a high never together, they could
         // make up for each other
-        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated]] {
+        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated], [.tidepool], [.careLink]] {
             let with = try await Self.play(course, files)
             let other = zip(without, with).enumerated().first { $0.element.0 != $0.element.1 }
             #expect(without.count == with.count)

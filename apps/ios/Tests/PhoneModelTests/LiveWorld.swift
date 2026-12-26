@@ -260,7 +260,11 @@ final class Rings: AlertNotifying {
     var aheadKinds: Set<String> {
         Set(ahead.map { if case .alert(let firing, _) = $0.what { firing.kind.rawValue } else { "sensor ended" } })
     }
-    func plan(_ rings: [RingAhead]) { ahead = rings }
+    func plan(_ rings: [RingAhead]) {
+        ahead = rings
+        planned?()
+    }
+    var planned: (() -> Void)?
     var rang: [String] { lines.filter { !$0.hasPrefix("(") && !$0.hasPrefix("-") } }
     var heard: ((AlertFiring, _ sound: Bool) -> Void)?
     var gone: ((AlertGroup) -> Void)?

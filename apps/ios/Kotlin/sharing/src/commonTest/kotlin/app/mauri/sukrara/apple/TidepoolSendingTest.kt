@@ -91,6 +91,38 @@ class TidepoolSendingTest {
             assertEquals(phone.readings.getValue(THEIRS).keys.map { it / 300 }.toSet().size, place.data.size - had)
         }
 
+    /** It was turned on for one person, into that one's account: the next one who is followed never goes there, until it is chosen for them. */
+    @Test
+    fun theChoiceIsForThePersonItWasMadeFor() =
+        run {
+            on()
+            sending.history(THEIRS, false, "sukrara", "relay")
+            phone.reads(THEIRS, 30)
+            choose(followed = true)
+            look()
+            val had = place.data.size
+            sending.history("bert", false, "sukrara", "relay")
+            phone.reads("bert", 30)
+            phone.logs("bert", id(1), TreatmentKind.Carbs, 10.0)
+            look()
+            assertEquals(listOf(false, UploadState.Off, had), listOf(now?.followed, now?.state, place.data.size))
+            // another choice made meanwhile, and a restart, leave it as it is
+            choose(followed = false, fromSource = true)
+            sending = make()
+            sending.history("bert", false, "sukrara", "relay")
+            look()
+            assertEquals(had, place.data.size)
+
+            // back with the first one it goes on
+            sending.history(THEIRS, false, "sukrara", "relay")
+            look()
+            assertEquals(true, now?.followed)
+            sending.history("bert", false, "sukrara", "relay")
+            choose(followed = true)
+            look()
+            assertTrue(place.data.size > had)
+        }
+
     /** What a site or a pump's service gave may be there already. */
     @Test
     fun fromAnotherServiceOnlyWhenChosen() =
@@ -144,12 +176,12 @@ class TidepoolSendingTest {
     fun nothingOfOnesOwnGoesWithTheirs() =
         run {
             on()
-            choose(followed = true)
             place.isThere = false
             phone.reads(OWN, 30)
             look()
             place.isThere = true
             sending.history(THEIRS, false, "sukrara", "relay", listOf(phone.before(OWN)))
+            choose(followed = true)
             phone.reads(THEIRS, 30)
             val had = place.data.size
             phone.time += 7200

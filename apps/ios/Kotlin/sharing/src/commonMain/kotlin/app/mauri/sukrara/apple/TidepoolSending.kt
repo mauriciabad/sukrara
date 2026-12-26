@@ -94,6 +94,7 @@ class TidepoolSending internal constructor(
             failed,
             server ?: TidepoolClient.API,
             whose.hold,
+            whose.history,
         )
 
     init {
