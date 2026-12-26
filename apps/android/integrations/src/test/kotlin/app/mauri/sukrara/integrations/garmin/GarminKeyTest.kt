@@ -32,7 +32,6 @@ import app.mauri.sukrara.integrations.librelinkup.LluSourceSettings
 import app.mauri.sukrara.integrations.librelinkup.LluSourceState
 import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvUnsent
-import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
 import app.mauri.sukrara.integrations.localserver.LanPin
 import app.mauri.sukrara.integrations.minimed.CareLinkConfig
@@ -60,7 +59,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -73,8 +71,7 @@ import java.time.Instant
 /**
  * What the phone gives Garmin's watches to sign with, over the module as the app builds it and the phone's own store of secrets: what
  * is pushed to every Sukrara app on a watch, the public ones and the betas, what they fetch, what their writes are answered, and what
- * is kept. Closed for now (#429): no Garmin watch gets a key until Connect IQ has the watch app that says what waited for it. The
- * commit that opens it turns this test round.
+ * is kept (#429).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -127,7 +124,7 @@ class GarminKeyTest {
     }
 
     @Test
-    fun noGarminWatchGetsAKeyYet() =
+    fun onlyTheWatchAppsPushBringsTheKey() =
         runTest {
             val data =
                 DataModule(
@@ -146,7 +143,10 @@ class GarminKeyTest {
             settle()
             val ids = GarminApp.entries.flatMap { it.ids }.toSet()
             assertEquals("every app got its glucose", ids, watch.got.map { it.first }.toSet())
-            assertEquals("no push has a key", emptyList<String>(), watch.got.filter { "key" in it.second }.map { it.first })
+            val key = checkNotNull(data.secureStore.read(WatchKey.NAME)) { "the phone's store has no key" }.copyOf(WatchKey.SIZE)
+            val pushed = watch.got.filter { "key" in it.second }
+            assertEquals("the watch app and its beta, no other", GarminApp.App.ids.toSet(), pushed.map { it.first }.toSet())
+            assertEquals("the one the phone keeps", setOf<Any?>(WatchKey.hex(key)), pushed.map { it.second["key"] }.toSet())
 
             for (path in WatchProfile.entries.map { it.path }) {
                 for (query in listOf(emptyMap<String, String>(), mapOf("w" to "7"))) {
@@ -156,13 +156,12 @@ class GarminKeyTest {
                 }
             }
 
-            // a watch that has a key of before: it keeps what it sent and sends it again
-            for (write in writes(ByteArray(WatchKey.SIZE))) {
-                assertEquals(write.path, HttpAnswer("503 Service Unavailable", "{}"), link.answer(write))
+            // signed with it, a write reaches the phone's own path, which here takes none
+            for (write in writes(key)) {
+                val a = link.answer(write)
+                assertEquals(write.path, "200 OK", a.status)
+                assertTrue("${write.path}: ${a.body}", "\"r\":\"off\"" in a.body)
             }
-            settle()
-            assertTrue("nor after its writes", watch.got.none { "key" in it.second })
-            assertNull("none was made", data.secureStore.read(WatchKey.NAME))
             link.stop()
         }
 

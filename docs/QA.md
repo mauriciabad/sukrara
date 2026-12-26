@@ -1725,11 +1725,8 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] Waiting for your phone: a fresh install with no payload (Simulation › Delete app storage, no fake phone): the
       glance and the app say *Waiting for your phone*, START opens nothing but *Open on phone* (→ *Look at your phone*,
       5 s), the Log complication opens the same page; start `fake_phone.py`: page 1 replaces it within seconds.
-- [ ] **Closed: no Garmin watch gets a key** (#429; every phone version until the one that opens it). With the new watch app log 5 g of carbs, the phone near and unlocked:
-      *5g not logged yet* stays, its page says *Log it on your phone: can't be sent yet* with *Send now* greyed, and the phone has nothing of it after two readings, nor *Not
-      logged from your watch*. *Mute alerts*: *Not muted yet*, gone 10 minutes later, and the phone's alerts never went quiet. *Undo* takes the 5 g away.
-- [ ] **What you log and mute reaches the phone** (#429; a phone version that gives the watch its key: none is out yet; a real phone and watch, `adb logcat -s
-      Sukrara.Garmin` beside them). Only a real pair shows it:
+- [ ] **What you log and mute reaches the phone** (#429; a real phone and watch, `adb logcat -s Sukrara.Garmin` beside them). Until
+      this was fixed it never had, and only a real pair shows it:
       - before the update, on the watch: log 1 g of carbs and press *Mute alerts › Until I unmute*; both say *Waiting for the phone*.
       - **5 g logged on the watch before the update** (the owner's own, 26 December, about 11 am; both apps from before): install the new watch app first. Page 1 says *5g not logged
         yet* over the glucose; the tap opens *5g carbs · 11:…*, how long it has waited, *Log it on your phone: can't be sent yet*, *Send now* greyed (so it stays with every phone version that gives no key yet). Leave it there and update the phone to the version that gives it. Within a minute of

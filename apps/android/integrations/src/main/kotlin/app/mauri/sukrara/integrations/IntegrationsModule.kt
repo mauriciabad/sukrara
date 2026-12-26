@@ -612,7 +612,7 @@ class IntegrationsModule(
 
     /**
      * Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback
-     * (docs/43, docs/47). The watch app signs what it writes with a [WatchKey], once this phone gives it one.
+     * (docs/43, docs/47). The watch app signs what it writes with a [WatchKey], which only its push brings.
      */
     val aura =
         GarminLink(
@@ -626,9 +626,7 @@ class IntegrationsModule(
             log,
             sensor = sensor,
             entries = watchEntries,
-            // no key yet, as in every version so far: a Garmin watch logs and mutes once Connect IQ has the watch app that says what
-            // waited for the key (#429). Opened in a commit of its own then: WatchKey(secure, clock)
-            key = null,
+            key = WatchKey(secure, clock),
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,

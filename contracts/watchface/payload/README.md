@@ -258,9 +258,6 @@ missing: 400 with `{r: bad}`) stores nothing. What the phone couldn't do (its ke
 time) is a 503 without an answer: the watch keeps the write and sends it again. **So is every write to a phone that gives no key.** Never
 `sig` for either: the watch would wait for another key, and this phone's stays the same.
 
-**Closed for now**: Android gives no Garmin watch a key and answers none of its writes, until Connect IQ has the watch app that says what waited
-for the key (#429; `GarminKeyTest`). *Old and new* below has what each side does meanwhile.
-
 **Not logged** (the watch, `../app/SPEC.md` §6): an entry that leaves the outbox any other way than into the log (a drop above, or the
 25th waiting pushes the oldest out) is said on the glance and when the app opens, until the person has seen it or a payload's `tx.i` has it
 (logged after all, with a tap on the phone's list). Not by the watch apps
@@ -314,7 +311,7 @@ to be near, however long: the rule of 22 November (`../app/SPEC.md` §13) holds 
 
 Old and new, the watch app of 26 December 2026 and the phone version that gives the key:
 
-| | A phone that gives no key (every release so far) | A phone that gives it |
+| | A phone that gives no key (every release before #429's) | A phone that gives it |
 |---|---|---|
 | **The watch app before** (0.20.0) | nothing arrives: all it logs and mutes stays as *Waiting for the phone* | from the key on, logging works. What was taken before the key is listed on the phone, and on the watch its *Waiting for the phone* just goes; what was confirmed between the key and its arrival is logged by itself. No mute is done |
 | **The new watch app** | nothing arrives. A mute leaves after 10 minutes; of more than 24 waiting the oldest leaves and is said as *Not logged*. Signed with a key of before (the phone gave one once), it gets no answer and is logged when the phone gives that key again, up to a day later | logging and muting work. What waited for the key is listed on the phone and said on the watch, also what the watch app before had left in the outbox; what only waited for the phone is logged |
