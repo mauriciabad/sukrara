@@ -131,8 +131,9 @@ final class QuickForm {
             job, side, hasSides, model, clock, starts
         )
         amounts = TypedAmounts(job)
-        start = starts()
-        set = TypedSet(start.entry, at: start.reservoir)
+        let now = starts()
+        start = now
+        set = TypedSet(now.entry, at: now.reservoir)
     }
 
     nonisolated static func uptime() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
