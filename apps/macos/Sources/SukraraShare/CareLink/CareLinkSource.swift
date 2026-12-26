@@ -59,6 +59,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var patient: String
     /// Their name as CareLink says it ("" = the account's own glucose, or not known).
     public var name: String
+    /// The first name alone, for what is said aloud: never a surname. nil = not known.
+    public var firstName: String?
     /// It reads now (signed in and MiniMed the source).
     public var running: Bool
     /// The last call's outcome (nil = nothing asked yet, or off).
@@ -567,7 +569,7 @@ public actor CareLinkSource: CareLinkSourcing {
             var snap = current
             snap.whose = ""
             snap.patient = ""
-            snap.name = ""
+            (snap.name, snap.firstName) = ("", nil)
             snap.treatments = []
             snap.deleted = []
             snap.fromPump = []
@@ -797,9 +799,9 @@ public actor CareLinkSource: CareLinkSourcing {
             histories.read(whose, history)
             KeptHistory.reading(KeptHistory.id(.miniMed, whose), in: kept)
             if var log = histories[whose]?.log, log.name.isEmpty,
-                let name = reads.patients.first(where: { $0.username == config.patient })?.name
+                let person = reads.patients.first(where: { $0.username == config.patient })
             {
-                log.name = name
+                (log.name, log.firstName) = (person.name, person.firstName)
                 histories.setLog(log, of: whose)
             }
             if reads.whose != whose {
@@ -814,7 +816,7 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     private static func fill(_ snap: inout CareLinkSnapshot, _ log: CareLinkState) {
-        snap.name = log.name
+        (snap.name, snap.firstName) = (log.name, log.firstName)
         snap.sensor = log.sensor
         snap.treatments = log.live
         snap.deleted = log.deleted
@@ -973,8 +975,8 @@ public actor CareLinkSource: CareLinkSourcing {
                 pumpUpdate = u
             }
             s.clocks = d.clocks
-            if let patient, let n = reads.patients.first(where: { $0.username == patient })?.name, !n.isEmpty {
-                s.name = n
+            if let patient, let n = reads.patients.first(where: { $0.username == patient }), !n.name.isEmpty {
+                (s.name, s.firstName) = (n.name, n.firstName)
             }
             histories.setLog(s, of: whose)
             try? await history.file.save(s)
@@ -988,7 +990,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.fromPump = s.pumpEntries
         snap.pumpLog = s.pumpLog
         snap.treatmentsRead = Self.read(s)
-        snap.name = s.name
+        (snap.name, snap.firstName) = (s.name, s.firstName)
         snap.outcome = .ok
         snap.online = true
         online = true

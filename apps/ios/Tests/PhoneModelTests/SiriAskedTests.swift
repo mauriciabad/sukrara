@@ -282,6 +282,40 @@ import Testing
         #expect(await it.asked(.nothing).aloud() == reply.text)
     }
 
+    /// LibreLinkUp's and CareLink's names are first and last name: aloud, in a shop, no surname. A first name of two words stays whole.
+    @Test(arguments: Language.allCases) func noSurnameIsSaid(_ language: Language) async {
+        for kind in [PhoneModel.SourceKind.libreLinkUp, .careLink] {
+            for (name, first) in [("María José García López", "María José"), ("Ana García", nil)] {
+                let it = Asked()
+                await it.start(.theirs(kind))
+                await it.world.tell(.name(name, first: first))
+                await it.world.reading(112)
+                await it.accountsAreRead()
+                #expect(it.model.glucose.name == name, "the screens have it whole")
+                var said = [await it.asked(.all, language).aloud()]
+                for question in [AssistantQuestion.now, .period(.today), .day] {
+                    said.append(await it.ask(question, language).text)
+                }
+                it.world.clock.advance(by: 3 * 3600)
+                said.append(await it.ask(.day, language).text)
+                for text in said {
+                    #expect(text.contains(first ?? "Ana") && !text.contains("García"), "\(text)")
+                }
+                let log = LogOwner(followed: it.model.followedAloud).line
+                #expect(log?.contains("García") == false && log?.contains(first ?? "Ana") == true, "\(log ?? "-")")
+            }
+        }
+    }
+
+    /// The followed Sukrara's name is what its person calls themselves: whole.
+    @Test func aSukrarasNameStaysWhole() async {
+        let it = Asked()
+        await it.start(.theirs(.sukrara))
+        await it.world.tell(.name("Escola del Mar"))
+        await it.world.reading(112)
+        #expect(await it.ask(.now).text.hasPrefix("Escola del Mar's glucose: 112"))
+    }
+
     @Test func nobodyChosenYetSaysWhatIsMissing() async {
         let it = Asked()
         await it.world.logic.settled()

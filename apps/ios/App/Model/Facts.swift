@@ -19,6 +19,8 @@ nonisolated struct GlucoseFacts: Equatable, Sendable {
     var whose = Whose.yours
     /// The followed person's name; nil = yours, or not known yet.
     var name: String?
+    /// Their first name alone, where the source has first and last name (LibreLinkUp, CareLink).
+    var firstName: String?
     /// Whose readings and log are shown, as the logic names what it keeps of them: another one is another person's, or
     /// another account's. nil = nobody's.
     var history: String?

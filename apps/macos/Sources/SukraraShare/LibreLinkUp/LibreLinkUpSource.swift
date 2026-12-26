@@ -41,6 +41,8 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// Whose readings and log this Mac holds, and their name as LibreLinkUp says it.
     public var patient: String
     public var name: String
+    /// The first name alone, for what is said aloud: never a surname. nil = not known yet.
+    public var firstName: String?
     /// It reads now (a person picked and LibreLinkUp the source).
     public var running: Bool
     /// The last call's outcome (nil = nothing asked yet, or off).
@@ -357,7 +359,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             reads.patient = ""
             var snap = current
             snap.patient = ""
-            snap.name = ""
+            (snap.name, snap.firstName) = ("", nil)
             snap.treatments = []
             snap.deleted = []
             snap.sensor = nil
@@ -497,7 +499,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             let history = await opened(reads.patient)
             histories.read(reads.patient, history)
             snap.patient = reads.patient
-            snap.name = history.log.name
+            (snap.name, snap.firstName) = (history.log.name, history.log.firstName)
             snap.treatments = history.log.live
             snap.deleted = history.log.deleted
             snap.sensor = history.log.sensor
@@ -528,7 +530,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         guard self.config == config, let log = histories[patient]?.log else { return false }
         var snap = current
         snap.patient = patient
-        snap.name = log.name
+        (snap.name, snap.firstName) = (log.name, log.firstName)
         snap.people = reads.people
         snap.sensor = log.sensor
         snap.treatments = log.live
@@ -704,7 +706,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         if !graphBatch.isEmpty { try? await history.graph.merge(graphBatch) }
         // the log as it is now, with no wait before it is set: a treatment written meanwhile stays
         guard gen == generation, var s = histories[patient]?.log else { return Cycle(outcome: nil) }
-        if !g.name.isEmpty { s.name = g.name }
+        if !g.name.isEmpty { (s.name, s.firstName) = (g.name, g.firstName) }
         if let sensor = g.sensor { s.sensor = sensor }
         histories.setLog(s, of: patient)
         try? await history.file.save(s)
@@ -712,7 +714,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         guard gen == generation else { return Cycle(outcome: nil) }
         var snap = current
         snap.readings = day
-        snap.name = s.name
+        (snap.name, snap.firstName) = (s.name, s.firstName)
         snap.sensor = s.sensor
         snap.deviceType = g.deviceType ?? snap.deviceType
         snap.outcome = .ok

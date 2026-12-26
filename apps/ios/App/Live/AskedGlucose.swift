@@ -127,7 +127,7 @@ extension AppModel {
     /// (someone's email) isn't told.
     fileprivate func whose(named: Bool) -> AssistantFacts.Whose? {
         guard isFollowing else { return nil }
-        guard named, let name = glucose.name, !AssistantAnswer.hasAddress(name) else {
+        guard named, let name = spokenName, !AssistantAnswer.hasAddress(name) else {
             return .source(Words.name(source.kind))
         }
         return .person(name)

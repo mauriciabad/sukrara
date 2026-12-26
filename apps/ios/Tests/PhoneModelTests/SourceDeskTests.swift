@@ -144,6 +144,7 @@ import Testing
         #expect(await said(desk.read(people[1], from: .libreLinkUp)) == .yes)
         #expect(await said(desk.choose(.theirs, .libreLinkUp)) == .yes)
         #expect(await told.until { $0.name?.hasPrefix("Leo") == true && !$0.readings.isEmpty })
+        #expect(told.firstName == "Leo", "\(told.name ?? "-") \(told.firstName ?? "-")")
         #expect(told.history != ana)
         #expect(told.log.entries.isEmpty)
 
