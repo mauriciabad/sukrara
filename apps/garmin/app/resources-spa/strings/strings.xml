@@ -17,6 +17,7 @@
     <string id="SendSent" scope="glance">Enviado</string>
     <string id="SendAsk" scope="glance">El móvil tiene una pregunta</string>
     <string id="SendUpdate" scope="glance">En espera: actualiza Sukrara</string>
+    <string id="NotLogged" scope="glance">No registrado</string>
 
     <string id="CxValue">CGM-GB-value</string>
     <string id="CxValueShort">CGM</string>
@@ -45,9 +46,7 @@
     <string id="Logged">Registrado $1$</string>
     <string id="Undo">Deshacer</string>
     <string id="Undone">Deshecho</string>
-    <string id="NotLoggedOld">No registrado: demasiado antiguo</string>
-    <string id="NotLoggedOff">No registrado: el móvil no acepta registros ahora</string>
-    <string id="NotSent">No enviado, nada guardado</string>
+    <string id="LogMissing">Registra en tu móvil lo que falte</string>
     <string id="PenAsk">¿Ya registrada por tu pluma?</string>
     <string id="PenAt">$1$ a las $2$</string>
     <string id="LogAnyway">Registrar igualmente</string>

@@ -1814,9 +1814,9 @@ GitHub *environment* that only `main` may use.
 
 `tools/release/release.py pebble-app …` ([DEVELOPMENT.md › Release](DEVELOPMENT.md#release)), as every app's:
 
-1. The release commit's Checks run builds the three files (job `pebble`), and GitHub signs that it did (job `pebble-release`). A `.pbw` has no
+1. The release commit's Checks run builds the four files (job `pebble`), and GitHub signs that it did (job `pebble-release`). A `.pbw` has no
    signature of its own.
-2. `github`: that file, checked again, on the app's own GitHub release (`pebble-app-v…`, `pebble-face-v…`, `pebble-plugin-v…`).
+2. `github`: that file, checked again, on the app's own GitHub release (`pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…`).
 3. `pebble`: starts [`pebble-store.yml`](../.github/workflows/pebble-store.yml) on `main`. It takes the release's file, refuses one that GitHub
    didn't build from that commit, sends it with the CHANGELOG entry and the screenshots, and reads the store until it gives out **that very
    file** ([`pebble_store.py`](../tools/release/pebble_store.py)). `release.py` waits for the same.
@@ -1834,7 +1834,7 @@ notes and screenshots; **name, text, category, icons and banner are changed by h
 
 | | |
 |---|---|
-| Names | *Sukrara* for the app and for the face (the store keeps them apart: Apps, Faces), *Sukrara glucose* for the plugin. No "Pebble" in a title: the [agreement](https://developer.repebble.com/legal/distribution/) (4.2) wants permission for that |
+| Names | *Sukrara* for the app, *Sukrara Hills* and *Sukrara Tilt* for the faces, *Sukrara glucose* for the plugin. No "Pebble" in a title: the [agreement](https://developer.repebble.com/legal/distribution/) (4.2) wants permission for that |
 | Category | *Health & Fitness* for the app; a face has none; a plugin's comes from its file |
 | Screenshots | PNG, exactly the screen (144×168, 180×180, 200×228, 260×260), no watch around it, at most 5 a watch: `assets/brand/sukrara/pebble/<app>/<watch>_<name>.png`. From the emulator, with made-up values |
 | Icons | 80×80 and 144×144 for the app and the plugin. **Always ours**: the store draws one from the name when none is sent |
@@ -1860,11 +1860,11 @@ Nothing here before the design is approved and the apps were tried on a wrist.
 Then, in this order:
 1. **The owner** opens [the dashboard](https://developer.repebble.com/dashboard) in Chrome and signs in with GitHub. Everything after this can be done by an agent in that window.
 2. *Settings*: the name; then *Publish from GitHub Actions*: repository `mauriciabad/sukrara`, workflow `.github/workflows/pebble-store.yml`, branch `main`.
-3. `release.py pebble-app pebble-face pebble-plugin`: three GitHub releases with their files, and nothing in the store.
-4. *New*, *New*, *New Plugin*: `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
+3. `release.py pebble-app pebble-hills pebble-tilt pebble-plugin`: four GitHub releases with their files, and nothing in the store.
+4. *New* for the app and for each face, *New Plugin* for the plugin: `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
 5. Their ids into `pebble.json` (`store`), with `PebbleOffer.OUT` for the page in Sukrara for Android ([FEATURES.md](FEATURES.md)); the button of `pebble-store.yml`, dry: it has to say that the
    store takes the identity.
-6. Install all three from their links, on a phone that never had them. Then Android's release, then *Listed*.
+6. Install all four from their links, on a phone that never had them. Then Android's release, then *Listed*.
 
 **What Pebble learns.** Of the owner: the address and the name of the account. Of people: the Pebble app and the store know which apps are on whose
 watch, and measure a face's use (the store publishes its battery cost and time on the wrist), so with Pebble's own app its maker can know that

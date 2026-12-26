@@ -260,7 +260,7 @@ module AppParts {
 
     function sendingText(snd as String) as String {
         return AppWords.s(snd.equals("ask") ? Rez.Strings.SendAsk : snd.equals("wait") ? Rez.Strings.SendWait
-            : snd.equals("update") ? Rez.Strings.SendUpdate : Rez.Strings.SendSent);
+            : snd.equals("update") ? Rez.Strings.SendUpdate : snd.equals("lost") ? Rez.Strings.NotLogged : Rez.Strings.SendSent);
     }
 
     // ---- the glance (S.glance): its own area right of Sukrara's icon, x −83 … 165, y −51.5 … 51.5 -------------
@@ -342,21 +342,27 @@ module AppParts {
         }
         left += 6;
         // the row under the value: the reading's time when late, Sukrara's pill (1.5 caps tall), then the outbox's line
-        // (Waiting for the phone, Sent, The phone has a question) where it fits after the rest
+        // (Waiting for the phone, Sent, The phone has a question, Not logged) where it fits after the rest
+        var s = snd != null ? sendingText(snd) : null;
+        var ws = s != null ? AppDraw.ww(s, GL) : 0.0;
+        // Not logged is there until the app has said it: the time and the pill give way where they don't fit beside it
+        var lost = "lost".equals(snd);
+        var most = lost ? x1 - ws - 10 : 9999;
         var ax = x0.toFloat();
-        var tx = late ? ax : null;
-        if (late) {
-            ax += AppDraw.ww(d.readAt, GL) + 10;
+        var wt = late ? AppDraw.ww(d.readAt, GL) : 0.0;
+        var tx = late && ax + wt <= most ? ax : null;
+        if (tx != null) {
+            ax += wt + 10;
         }
-        var px = d.pill != null ? ax : null;
+        var wp = d.pill != null ? pillWidth((d.pill as Array)[1] as String, GL) : 0.0;
+        var px = d.pill != null && ax + wp <= most ? ax : null;
         if (px != null) {
-            ax += pillWidth((d.pill as Array)[1] as String, GL) + 10;
+            ax += wp + 10;
         }
         // the places stay on the content's middle while the row ends left of them (SPEC §3; the owner, 2026-11-23:
         // centred), else they rise beside the value, centred on it
-        var mid = ax - 10 <= left - 10;
-        var s = snd != null ? sendingText(snd) : null;
-        if (s != null && ax + AppDraw.ww(s, GL) > (mid ? left - 10 : x1)) {
+        var mid = ax + (lost ? ws : -10) <= left - 10;
+        if (s != null && ax + ws > (mid ? left - 10 : x1)) {
             s = null;
         }
         var row = tx != null || px != null || s != null;
@@ -379,7 +385,7 @@ module AppParts {
             pill(g, px, cy, d.pill as Array, GL, 1.5, START);
         }
         if (s != null) {
-            g.w(ax, cy + gc / 2, s, GL, snd.equals("ask") || snd.equals("update") ? AppMath.pal("high") : AppMath.SOFT, START);
+            g.w(ax, cy + gc / 2, s, GL, lost || snd.equals("ask") || snd.equals("update") ? AppMath.pal("high") : AppMath.SOFT, START);
         }
     }
 }

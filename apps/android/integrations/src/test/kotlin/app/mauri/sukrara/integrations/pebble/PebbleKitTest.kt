@@ -83,7 +83,7 @@ class PebbleKitTest {
             assertEquals(r, ask(service))
             val b = asked.single()
             assertEquals("SEND_DATA_TO_WATCH", b.getString("ACTION"))
-            assertEquals(PebbleApp.Face.id, b.getString("WATCHAPP_UUID"))
+            assertEquals(PebbleApp.Hills.id, b.getString("WATCHAPP_UUID"))
             assertEquals(listOf("w1"), b.getStringArray("WATCHES_ID")!!.toList())
             val d = b.getBundle("DATA_DICTIONARY")!!
             assertEquals("ByteArray", d.getString("1_TYPE"))
@@ -97,7 +97,7 @@ class PebbleKitTest {
             val request =
                 Bundle().apply {
                     putString("ACTION", PebbleWire.DO_SEND)
-                    putString("WATCHAPP_UUID", PebbleApp.Face.id)
+                    putString("WATCHAPP_UUID", PebbleApp.Hills.id)
                     putStringArray("WATCHES_ID", arrayOf("w1"))
                     putBundle("DATA_DICTIONARY", PebbleWire.dictionary(mapOf(1 to byteArrayOf(5, 6))))
                 }
@@ -128,7 +128,7 @@ class PebbleKitTest {
         install(PebblePhoneApp.Gravel, certificate = SignedApps.FALSE)
         assertEquals("another's signature under its name", PebbleTrust.Foreign, apps.trust(PebblePhoneApp.Gravel))
         serves { _, answer -> answer(result("w1" to "SUCCESS")) }
-        val sent = runBlocking { kit.send(PebblePhoneApp.Gravel, PebbleApp.Face.id, "w1", mapOf(1 to byteArrayOf(1))) }
+        val sent = runBlocking { kit.send(PebblePhoneApp.Gravel, PebbleApp.Hills.id, "w1", mapOf(1 to byteArrayOf(1))) }
         assertEquals("it is never bound", PebbleSent.NoAnswer, sent)
         assertTrue(asked.isEmpty())
         assertEquals(null, runBlocking { kit.watches(PebblePhoneApp.Gravel) })
@@ -157,7 +157,7 @@ class PebbleKitTest {
         val info = ProviderInfo().apply { authority = "${PebblePhoneApp.Gravel.pkg}.pebblekit" }
         Robolectric.buildContentProvider(Provider::class.java).create(info)
         assertEquals(
-            listOf(PebbleDevice("w1", "Time 2", "emery", PebbleApp.Face.id), PebbleDevice("w2", "Round", "chalk", null)),
+            listOf(PebbleDevice("w1", "Time 2", "emery", PebbleApp.Hills.id), PebbleDevice("w2", "Round", "chalk", null)),
             runBlocking { kit.watches(PebblePhoneApp.Gravel) },
         )
     }
@@ -181,7 +181,7 @@ class PebbleKitTest {
                 }
 
                 "activeApp" -> {
-                    MatrixCursor(projection).apply { if (uri.pathSegments[1] == "w1") addRow(arrayOf(PebbleApp.Face.id)) }
+                    MatrixCursor(projection).apply { if (uri.pathSegments[1] == "w1") addRow(arrayOf(PebbleApp.Hills.id)) }
                 }
 
                 else -> {

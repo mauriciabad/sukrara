@@ -5913,7 +5913,23 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   answered with the stored entry, never stored twice. It goes through the phone's own Add treatment
   (`TreatmentsModule.fromWatch`, `WatchEntryTest`): who may add, the dialog's limits (100 u, 500 g, one decimal /
   whole grams, never rounded), a time the dialog could pick, *Already logged by your pen?* (the watch asks, then *Log
-  anyway*), then the log, sync, uploads and the alert runtime's quiet rules like any entry. The next push shows it.
+  anyway*), then the log, sync, uploads and the alert runtime's quiet rules like any entry. The next push shows it. A phone
+  that couldn't store it (full, failing) gives no answer, so the dose stays on the watch and comes again.
+- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429): made once by the phone, kept with
+  the time it was made, in every push to the watch app. While it can't be made or read the push still goes (the glucose never
+  waits for it), what the watch sends gets no answer and stays on it to come again, the log says why, and the app's row on the Garmin page says *Nothing you log or mute on it reaches this phone ·
+  tap Send to try again, or restart the phone*, as a problem; each push asks again by itself. A key damaged for good is made
+  anew. Every secret's name is read from the code by a test (`SecretNamesTest`), and the whole way, from the real store to the
+  log, is `WatchSignsTest`. Until the version that brought this, no phone gave a watch its key: nothing logged or muted there ever arrived.
+- **Not logged from your watch** (`NotLogged`, `NotLoggedGroup`, `WatchTreatments`; payload README *What waited for a key*):
+  what the watch sent too late, after waiting for this phone's key (the watch says so, `late`; of a watch app from before, what is from
+  before this phone made it) or after a day, is never logged by itself: the person may
+  have logged it again. The watch lets it go and says *Not logged*, and the phone keeps up to 24: one silent notification on
+  *Unsaved treatments*' channel (*4.5u rapid insulin, 20:41 · 30g carbs, 19:10*; only the title on the lock screen) opens the
+  Garmin page, whose first group lists them with their times. A tap asks *Log 4.5u rapid insulin?* (*If you already logged it on
+  this phone, it would count twice*) and logs it at its own time, never twice, after *Already logged by your pen?* where a pen
+  logged the same insulin near it; one of over a day ago can only be read. Not on a phone that takes no entries, and a change of
+  whose glucose empties the list.
 - **Undo from the watch** (`POST /sukrara/undo`, the same key; `undos.json`): the watch's *Undo* after *Logged*
   deletes that entry through the phone's own delete (`TreatmentsModule.undoFromWatch` → `TreatmentLog.delete`, as
   home's: synced, deleted from Nightscout, retracted from LibreView / Tidepool, no longer quieting an alert). Only an
@@ -5922,7 +5938,12 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
 - **Mute from the watch** (`POST /sukrara/mute`, the same key): Mute all for 15 / 30 / 60 / 120 min or until turned
   off, a side for 15 / 30 / 60 / 120 min, unmute either, *Remind less* / *Remind as usual* on a side, through the
   alert runtime's own actions (`AlertControls`); the next push's pill shows it, and what rings says per side whether
-  it reminds less now and whether *Remind less* would slow it (the watch offers the button only then).
+  it reminds less now and whether *Remind less* would slow it (the watch offers the button only then). **An old press never
+  silences**: *Mute* and *Remind less* count for 10 minutes from the press, *Unmute* and *Remind as usual* for a day, though never
+  over a mute (or *Remind less*) made on the phone since, none from
+  before the phone had its key, and none that doesn't say when it was pressed: the watch apps before that (0.20.0) say *Not sent*
+  from their own screens, but their *Mute lows 30m* on Garmin's notification says *Lows muted for 30 min* before the phone answers, while
+  the alerts go on. Once one came, the app's row on the Garmin page says *Muting from it needs its newest version, in Connect IQ*.
 - **The Garmin page, per watch**: *Sukrara on your watch* (one group per watch with two or more, *Sukrara on Venu 3*):
   the face, the app and the field on that watch (`AppLine.on`; `GarminStatusTest`): *not installed*, *asked this phone
   at 14:23* (the app's fetch says which watch, `&w=`; the face's and the field's count while one watch may have them),
@@ -5989,7 +6010,10 @@ watch's settings: every value *Same as the app* until changed; each one back by 
 switching *Same as the app* on (a value's page), all at once by *Same as the app for everything* (shown while any value
 is its own); back leaves the page, the values kept. A watch Garmin Connect no longer knows keeps its row while it has
 values of its own (*Garmin Connect no longer knows this watch*, by the name it had): its page says so and *Forget this
-watch's settings* lets them go and leaves. The two-buzz line goes once no watch has the app. An entry logged on the watch is in the
+watch's settings* lets them go and leaves. The two-buzz line goes once no watch has the app. *Not logged from
+your watch* (its group, its notification; whatever the switch says): each out by logging it (tap → *Log*, and *Log anyway* where a
+pen may have logged it; *Cancel* leaves it) or all by *Remove all* (after a question: nothing brings them back); the notification goes with its tap, a swipe or the last of them, and the group stays. No key for the watch
+(the app's row, as a problem): *Send* tries again, and it goes by itself with the first push that has one. An entry logged on the watch is in the
 phone's log like any other: edit, delete and undo it there (home's list), or *Undo* it on the watch for 10 s after
 *Logged* (the phone's delete; to have it back, log it again); a deleted one is never brought back by a
 retry. A mute from the watch is the phone's mute: its pill, *Unmute* and *Mute all*'s switch on the phone end it, as
@@ -6164,11 +6188,19 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
 - **Logging and mutes wait in an outbox** (`Outbox`, contracts/watchface/payload "Entries from the watch"): each with
   the watch's own id, signed with the key only the phone's push carries, sent at once and again by the background on
   every run until the phone answers for it. *Logged* / known: gone (*Sent* for 10 min); a mismatched signature waits
-  for a push with a new key; a clock answer takes the phone's time and goes again; *Already logged by your pen?* waits
-  for the person (*Log anyway* sends it with the override, *Cancel* drops it); too old / the phone takes no entries:
-  dropped and said; no phone: kept (*Waiting for the phone*). An entry the next push lists by id leaves the outbox
+  for a push with a new key; a clock answer takes the phone's time and goes again, and the entry's own time with it; *Already
+  logged by your pen?* waits for the person (*Log anyway* sends it with the override, *Cancel* drops it), and the app asks it when it
+  opens if nobody was looking; not logged (it waited for the key, is over a day old, or the phone takes no entries):
+  dropped and said (below); no phone: kept (*Waiting for the phone*). An entry the next push lists by id leaves the outbox
   even if its answer was lost. Kept while the phone is away and sent when it is back (the owner's call; one switch in
-  code, `Outbox.SEND_LATE`).
+  code, `Outbox.SEND_LATE`), except what silences: *Mute* and *Remind less* say when they were pressed and leave the outbox 10
+  minutes later (`MUTE_LATE_S`, #429), so no alert is silenced by an old press.
+- **Not logged** (`Outbox.LOST`, SPEC §6, #429): an entry that leaves the outbox without getting into the log is said on the watch
+  until the person has seen it, never only on the phone. The glance says *Not logged* in the high colour (the pill and the reading's time
+  give way where it doesn't fit beside them), and the app shows it over page 1 when it opens: *Not logged* (*Not logged: 3*), the newest one with its time (*4.5u rapid · 20:41*,
+  or its day), *Log what's missing on your phone* / *The phone takes no entries now*. The same screen comes at once when the person is looking.
+  An entry says whether it waited for the key that signs it (`late`, signed): what a push with a new key finds in the outbox, never what only
+  waited for the phone to be near.
 - **A new alert from the phone, on the wrist** (`Ring`, `Alerts`): the phone says what the wrist says (what rang with
   the phone locked and is still up, unseen: the phone's side above, #248); while the reading is fresh (or for no data),
   a kind that appears is announced once (again at its next ring with the phone locked, after an unlock or a swipe). The app's background shows Garmin's
@@ -6186,7 +6218,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   none for UP / DOWN on the two-button watches, which page and change the amount by swipe and tap): the
   glance (the value, the main metric's ring and the last treatment or second metric, the value shrinking to keep both;
   the reading's time when late, the pill, then the outbox's line: *Waiting for the phone*, *Sent*, *The phone has a
-  question* in the high colour; the value with its line and the places centred on the glance's middle, the places
+  question* and *Not logged* in the high colour; the value with its line and the places centred on the glance's middle, the places
   rising beside the value only where that line would reach under them), page 1 (the widget: clock, value between its two places, 12 h chart with the %
   column, the pill or the sensor's days; the main metric's ring always in colour, the phone's *Dimmed* is for the places
   after it), page 2 (the phone's report card; a tap on a period chip or MENU switches the period here, never saved),
@@ -6210,7 +6242,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   with *Undo* for 10 s (sends *Unmute*) and a short buzz → back to page 1, whose pill counts the mute down. *Muted*
   (or a side's *Lows muted*) in the list → *Unmute* (filled, selected) / *Change time* (the lengths again). The phone
   runs every action (its alert runtime's own), so a mute shows only once the phone has answered; no answer: *Waiting
-  for the phone* and the outbox sends it later.
+  for the phone*, and the outbox sends it within 10 minutes or lets it go.
 - **The app's alert** (SPEC §7): while the app is open, a kind that starts to ring opens the alert screen with the
   backlight and a vibration (longer for very low and extremely high), and the background leaves Garmin's notification
   out (one buzz); opened while one rings, the app shows it first; tapping Garmin's notification opens it too. The
@@ -6245,13 +6277,16 @@ to page 1; BACK: dismiss, kept); BACK on the lengths: the list. *Muted* → *Unm
 to the alert) / *Remind less* ↔ *Remind as usual* (done, *Undo* 10 s) / *Mute* (that side's lengths) / BACK (the alert
 stays on the phone; it comes back only as a new kind). Unlocking the phone (or answering, swiping or muting there)
 closes it within 10 s; locking the phone again keeps the watch quiet, and only the alert's next ring with the phone
-locked brings it back, as a new alert. Garmin's notification: an action opens the app with it (the
-body: the app's alert), or dismiss it (Garmin's button); a new kind notifies again, the same one not. The data field takes no input (Garmin reserves it for the activity): it is added, moved and removed in the
+locked brings it back, as a new alert. Garmin's notification: an action opens the app with it (*Mute* and
+*Remind less* say in a toast what the phone answered, *Lows muted for 30 min*, *Not sent* or *Waiting for the phone*, never "muted" before
+it is, and close; the body: the app's alert), or dismiss it (Garmin's button); a new kind notifies again, the same one not. The data field takes no input (Garmin reserves it for the activity): it is added, moved and removed in the
 activity's data screens; each of its states (setup, value, late, old, no reading, low block) ends by itself with the
 next message from the phone or the reading's age. The field's alert dismisses as Garmin's alerts do (it also times
 out); it is off until turned on in the activity's Alerts › Connect IQ; the field's *Record glucose* is switched in the
-Connect IQ app. An outbox entry leaves on the phone's answer; one the
-phone asks about stays until the person answers *Log anyway* or *Cancel*. The pump's places have no input: they come
+Connect IQ app. An outbox entry leaves on the phone's answer, a mute also 10 minutes after the press; one the
+phone asks about stays until the person answers *Log anyway* or *Cancel* (BACK leaves it; the glance says *The phone has a question*,
+and opening the app asks it again). *Not logged*, on the glance and over page 1 as the app opens: START, BACK or a tap on that screen, and
+both are gone; by themselves once it is logged from the phone's list (*Not logged from your watch*), where the entry stays until it is logged or removed. The pump's places have no input: they come
 with a pump linked on the phone and go when it is unlinked or its data is lost; old data is struck with its age until
 fresh data comes; the state goes at its set end or when the data turns old (the phone's next message says what
 follows). Every setting is changed back in the Connect

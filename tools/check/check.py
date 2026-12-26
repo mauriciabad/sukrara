@@ -1474,7 +1474,7 @@ def normal_field(path, kinds):
 
 
 PEBBLE = "apps/pebble/"
-PEBBLE_WATCH = re.compile(r"^apps/pebble/(app|face|shared)/")
+PEBBLE_WATCH = re.compile(r"^apps/pebble/(app|faces|hills|tilt|shared)/")
 # what only the tests have: the contracts' cases as data
 PEBBLE_TEST_NAMES = re.compile(r"\b(sk_cases\.h|sk_flat|SK_CASES|SK_WRITES)\b")
 PEBBLE_LOG = re.compile(r"\b(APP_LOG|app_log|printf|console\.\w+)\s*\(")

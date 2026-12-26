@@ -5,7 +5,7 @@
 """Pebble's store (docs/20-publishing.md › Pebble's store): the listings, what the store shows, and a new version of an app
 that is there already. release.py asks GitHub for the upload; .github/workflows/pebble-store.yml runs it.
 
-    python3 tools/release/pebble_store.py check                   the three listings (apps/pebble/<app>/store): texts, pictures
+    python3 tools/release/pebble_store.py check                   the listings (apps/pebble/<app>/store): texts, pictures
     python3 tools/release/pebble_store.py shows                   what the store shows of each app
     python3 tools/release/pebble_store.py first <app>             the first publication, by hand: what goes in each field
     python3 tools/release/pebble_store.py publish <tag> --file <file.pbw> [--root <checkout of the tag>] [--dry-run]
@@ -68,8 +68,13 @@ def read(root, path):
 
 
 def entries(root=ROOT):
-    """{app: its entry of pebble.json}: app, face, plugin."""
+    """{app: its entry of pebble.json}: the app, the faces, the plugin."""
     return {e["app"]: e for e in json.loads(read(root, REGISTRY))["apps"]}
+
+
+def kind_of(root, app):
+    """app, face or plugin: what the store asks for differs by it."""
+    return entries(root)[app]["type"]
 
 
 def listing(root, app):
@@ -97,11 +102,12 @@ def text_problems(root, app):
         l = listing(root, app)
     except (OSError, ValueError) as e:
         return ["%s: no listing (%s)" % (app, e)]
-    need = ["title", "website", "source", "images"] + (["category"] if app == "app" else [])
+    is_app = kind_of(root, app) == "app"
+    need = ["title", "website", "source", "images"] + (["category"] if is_app else [])
     out = ["%s: listing.json has no %s" % (app, k) for k in need if not l.get(k)]
     if "pebble" in l.get("title", "").lower():
         out.append("%s: the title names Pebble (their agreement 4.2 wants permission for that)" % app)
-    if app == "app" and l.get("category") not in CATEGORIES:
+    if is_app and l.get("category") not in CATEGORIES:
         out.append("%s: the store has no category %r" % (app, l.get("category")))
     out += ["%s: description.txt doesn't say %r" % (app, m) for m in MUST_SAY if m not in l["description"]]
     if re.search(r"^#|\*\*|\]\(|`", l["description"], re.M):
@@ -115,12 +121,12 @@ def picture_problems(root, app):
         l = listing(root, app)
     except (OSError, ValueError):
         return []  # text_problems says it
-    out, want = [], {}
-    if app != "face":
+    out, want, kind = [], {}, kind_of(root, app)
+    if kind != "face":
         want.update({"%s/%s" % (l["images"], name): size for name, size in ICONS.items()})
     if "companion" in l:
         want[l["companion"]["icon"]] = (144, 144)
-    if app != "plugin":
+    if kind != "plugin":
         shots = screenshots(root, app)
         want.update({p: SCREENS[w] for w, p in shots})
         without = [w for w in SCREENS if w not in [s for s, _ in shots]]
@@ -292,7 +298,7 @@ def publish(root, tag, path, dry=False, store=STORE, env=None, wait_s=600, every
     text = notes(root, tag)
     fields = [("version", version), ("releaseNotes", text), ("isPublished", "true")]
     files = [("pbwFile", os.path.basename(path), "application/octet-stream", pbw)]
-    pictures = screenshots(root, app["pebble"]) if app["pebble"] != "plugin" else []
+    pictures = screenshots(root, app["pebble"]) if entry["type"] != "plugin" else []
     if pictures:
         fields.append(("replaceScreenshots", "true"))  # the listing shows this version, never two mixed
     for watch, rel in pictures:
@@ -380,25 +386,26 @@ def works(question):
 def first(root, app):
     """The dashboard's form for the first publication, field by field in its order."""
     entry, l = entries(root)[app], listing(root, app)
+    kind = entry["type"]
     if entry["store"]:
         raise Refused("%s is in the store already: %s" % (l["title"], PAGE % entry["store"]))
     rows = [("The .pbw", "the one of its GitHub release, never one built here"),
             ("Version Number", "as the form reads it from the file"),
             ("Release Notes", "the CHANGELOG entry of the GitHub release"),
             ("App Name", l["title"]), ("Description", "\n" + l["description"])]
-    if app == "app":
+    if kind == "app":
         rows.append(("Category", l["category"]))
-    if app != "face":
+    if kind != "face":
         rows += [("Small Icon", l["images"] + "/icon-80.png"), ("Large Icon", l["images"] + "/icon-144.png")]
-    if app != "plugin":
+    if kind != "plugin":
         rows += [("Screenshots", "\n" + "\n".join(p for _, p in screenshots(root, app))),
                  ("Banner Image", "%s/%s (each watch)" % (l["images"], BANNER))]
     rows += [("Website URL", l["website"]), ("Source Code URL", l["source"])]
-    if app == "app":
+    if kind == "app":
         rows.append(("Companion app, Android", "%(name)s · %(url)s · %(icon)s" % l["companion"]))
     rows.append(("App visibility", "Unlisted: only who has the link finds it. Listed once it was installed from there and works"))
     return "%s › %s\n\n%s\n\nThen: its id (the end of its address, apps.repebble.com/<id>) into %s \"store\"." % (
-        DASHBOARD, "New Plugin" if app == "plugin" else "New", "\n".join("%s: %s" % r for r in rows), REGISTRY)
+        DASHBOARD, "New Plugin" if kind == "plugin" else "New", "\n".join("%s: %s" % r for r in rows), REGISTRY)
 
 
 def main(argv):
@@ -406,7 +413,7 @@ def main(argv):
     sub = p.add_subparsers(dest="do", required=True)
     sub.add_parser("check")
     sub.add_parser("shows")
-    sub.add_parser("first").add_argument("app", choices=["app", "face", "plugin"])
+    sub.add_parser("first").add_argument("app", choices=list(entries()))
     up = sub.add_parser("publish")
     up.add_argument("tag")
     up.add_argument("--file", required=True)
@@ -416,7 +423,7 @@ def main(argv):
     try:
         if a.do == "check":
             found = [x for app in entries() for x in listing_problems(ROOT, app)]
-            print("\n".join(found) or "the three listings are complete")
+            print("\n".join(found) or "the listings are complete")
             return 1 if found else 0
         if a.do == "shows":
             for e in entries().values():

@@ -22,6 +22,7 @@
     <string id="SendSent" scope="glance">Sent</string>
     <string id="SendAsk" scope="glance">The phone has a question</string>
     <string id="SendUpdate" scope="glance">Waiting: update Sukrara</string>
+    <string id="NotLogged" scope="glance">Not logged</string>
 
     <!-- complications (the CGM-GB long labels are CGM+ GB's names: never translated) -->
     <string id="CxValue">CGM-GB-value</string>
@@ -53,9 +54,7 @@
     <string id="Logged">Logged $1$</string>
     <string id="Undo">Undo</string>
     <string id="Undone">Undone</string>
-    <string id="NotLoggedOld">Not logged: too old</string>
-    <string id="NotLoggedOff">Not logged: the phone takes no entries now</string>
-    <string id="NotSent">Not sent, nothing saved</string>
+    <string id="LogMissing">Log what’s missing on your phone</string>
     <string id="PenAsk">Already logged by your pen?</string>
     <string id="PenAt">$1$ at $2$</string>
     <string id="LogAnyway">Log anyway</string>

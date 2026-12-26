@@ -191,7 +191,7 @@ class PebbleMeetsWatchTest {
                 d,
                 {},
                 entries,
-                WatchKey(InMemorySecureStore()),
+                WatchKey(InMemorySecureStore(), clock),
                 alerts,
                 InMemoryStateStore(PebbleMemory()),
                 post = { kind -> posted.add(kind) },
@@ -199,7 +199,7 @@ class PebbleMeetsWatchTest {
         link.start(backgroundScope)
         wait(5)
         watch.say("clock ${clock.now().epochSecond - behind}")
-        watch.say("open ${if (app == PebbleApp.Face) 0 else 1}")
+        watch.say("open ${PebblePlan.profiles.indexOf(app.profile?.key)}")
         watch.open = app
         link.moved()
         assertTrue("what it asks when it opens", link.brings(watch.say("asks")))
@@ -228,7 +228,7 @@ class PebbleMeetsWatchTest {
     }
 
     @Test
-    fun aRingThePhoneKeepsToItselfVibratesTheFaceOnce() = ringsOnce(PebbleApp.Face)
+    fun aRingThePhoneKeepsToItselfVibratesTheFaceOnce() = ringsOnce(PebbleApp.Hills)
 
     @Test
     fun aRingThePhoneKeepsToItselfVibratesTheAppOnce() = ringsOnce(PebbleApp.App)
@@ -249,7 +249,7 @@ class PebbleMeetsWatchTest {
     @Test
     fun inTheWatchsQuietTimeItVibratesOnlyIfThePersonLetsIt() =
         runTest {
-            val link = link(PebbleApp.Face)
+            val link = link(PebbleApp.Hills)
             watch.say("quiet 1")
             assertTrue(link.ring("very_low"))
             wait(30)

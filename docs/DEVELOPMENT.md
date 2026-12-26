@@ -170,7 +170,7 @@ Each app (`contracts/apps/apps.json`, one per store listing) has its own version
 | `mac` | `apps/macos/VERSION` | `mac-v<version>` | dmg + zip, Sparkle, Homebrew, TestFlight, App Store |
 | `aura`, `garmin-app`, `garmin-field` | the app's `manifest.xml` | `aura-v…`, `garmin-app-v…`, `garmin-field-v…` | `.iq` + sideload zip, Connect IQ store |
 | `face-sdk` | `apps/garmin/sdk/manifest.xml` | `face-sdk-v<version>` | `SukraraFace-<version>.barrel` |
-| `pebble-app`, `pebble-face`, `pebble-plugin` (none released yet) | the app's `package.json` | `pebble-app-v…`, `pebble-face-v…`, `pebble-plugin-v…` | `.pbw`, Pebble's store |
+| `pebble-app`, `pebble-hills`, `pebble-tilt`, `pebble-plugin` (none released yet) | the app's `package.json` | `pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…` | `.pbw`, Pebble's store |
 
 Each has its own `CHANGELOG.md` next to its version source (CHANGELOG.md at the root keeps the shared history up to
 0.17.1).
@@ -773,16 +773,16 @@ The apps are in [`apps/pebble`](../apps/pebble/README.md) (what is where, the ge
   `~/Library/Application Support/Pebble SDK`; installing it accepts Pebble's terms and developer licence). No account, no
   `pebble login`. To remove it: `uv tool uninstall pebble-tool`, then that folder and `/var/tmp/pebble-sdk`.
 - **Build**: `apps/pebble/build.sh app | hills | tilt | plugin [--test]` → `apps/pebble/dist/*.pbw`, for all seven watches, checked.
-- **In the emulator**: `apps/pebble/tools/emulator.sh app | face <watch> <folder>` installs it, sends the contract's cases and
+- **In the emulator**: `apps/pebble/tools/emulator.sh app | hills | tilt <watch> <folder>` installs it, sends the contract's cases and
   takes the pictures. Always through `tools/qemu-quiet.sh`: by itself Pebble's emulator plays sounds on the Mac and opens its
   ports to the network. Its pictures are the same at every start, so they can be compared exactly.
-- **On CI**: the job `pebble` runs the tests, then the three builds with the SDK from the cache
+- **On CI**: the job `pebble` runs the tests, then the four builds with the SDK from the cache
   (`.github/actions/pebble`), and keeps the files for 90 days.
 
 ### A test build
 
 For somebody who tries the apps before the store has them. `python3 tools/release/pebble_test.py` (`--dry-run` first) takes the commit that is
-checked out, pushes the tag `pebble-test-<n>`, and `pebble-test.yml` does the rest in about 5 minutes: the rules' tests, the three files under **ids of
+checked out, pushes the tag `pebble-test-<n>`, and `pebble-test.yml` does the rest in about 5 minutes: the rules' tests, the four files under **ids of
 their own** (so the store's apps never take their place, nor they the store's), their version ending in the number, GitHub's word for where they come
 from, and a GitHub **pre-release** with their SHA-256, how to install them with the Pebble app or Gravel, and how to get the next one.
 Send its link, together with a test build of Sukrara for Android: the published one has no Pebble page until the listings exist (`PebbleOffer`).

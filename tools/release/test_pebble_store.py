@@ -302,7 +302,7 @@ class ListingTest(World):
         for part in ("the title names Pebble", "no category 'Diabetes'", "doesn't say 'not a medical device'", "has Markdown",
                      "icon-80.png isn't a PNG of 80 × 80", "no screenshot for chalk", "not sent: chalk_old.png"):
             self.assertIn(part, found)
-        self.assertRegex(ps.text_problems(self.root, "face")[0], "face: no listing")
+        self.assertRegex(ps.text_problems(self.root, "hills")[0], "hills: no listing")
 
     def test_the_first_time_is_by_hand(self):
         form = ps.first(self.root, "plugin")
@@ -430,8 +430,8 @@ class TestBuildTest(unittest.TestCase):
                 with open(os.path.join(d, "sukrara-%s-test-3.pbw" % app), "wb") as f:
                     f.write(app.encode())
             text = pebble_test.notes(3, d)
-        self.assertIn("releases/download/pebble-test-3/sukrara-face-test-3.pbw", text)
-        self.assertIn(hashlib.sha256(b"face").hexdigest(), text)
+        self.assertIn("releases/download/pebble-test-3/sukrara-hills-test-3.pbw", text)
+        self.assertIn(hashlib.sha256(b"hills").hexdigest(), text)
         self.assertIn("**3**, says which one", text)
 
     def test_its_own_id_and_number(self):

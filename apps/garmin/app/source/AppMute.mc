@@ -141,6 +141,17 @@ module AppMute {
         AppScreens.btnHint(g, 60, AppMath.INK);
     }
 
+    // after the answer to the action [id]: null = the phone did it, else what the watch says instead: it waits in the outbox
+    // (the background sends it, within Outbox.MUTE_LATE_S), or the phone didn't take it and nothing changed
+    function failed(id as String) as ResourceId? {
+        if (Outbox.find(Outbox.items(), id) != null) {
+            return Rez.Strings.SendWait;
+        }
+        var note = Application.Storage.getValue(Outbox.NOTE);
+        var r = note instanceof Dictionary && id.equals(note.get("id")) ? note.get("r") : null;
+        return "done".equals(r) || "known".equals(r) ? null : Rez.Strings.NotSentShort;
+    }
+
     // which row a tap at [y] hits, on the lengths ([n] rows) or the muted screen's buttons; -1 none
     function hit(ys as Array, n as Number, y as Float, half as Number) as Number {
         for (var i = 0; i < n && i < ys.size(); i++) {
@@ -271,14 +282,9 @@ class MuteView extends WatchUi.View {
         if (_id == null || !state.equals("sending")) {
             return;
         }
-        if (Outbox.find(Outbox.items(), _id) != null) {
-            say(AppWords.s(Rez.Strings.SendWait)); // it waits in the outbox; the background sends it
-            return;
-        }
-        var note = Application.Storage.getValue(Outbox.NOTE);
-        var r = note instanceof Dictionary && (_id as String).equals(note.get("id")) ? note.get("r") : null;
-        if (!"done".equals(r) && !"known".equals(r)) {
-            say(AppWords.s(Rez.Strings.NotSentShort)); // dropped (a bug): nothing changed
+        var failed = AppMute.failed(_id as String);
+        if (failed != null) {
+            say(AppWords.s(failed));
         } else if (undoing) {
             say(AppWords.s(act.equals("unmute") ? unmuted() : Rez.Strings.Undone));
         } else if (act.equals("unmute")) {

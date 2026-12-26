@@ -1,4 +1,4 @@
-# 68 · Pebble: an app, a watch face, and glucose for other faces
+# 68 · Pebble: an app, two watch faces, and glucose for other faces
 
 Issue #423 (from #201). Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
 Android 2, the whole store catalogue, and a bench on the seven emulated watches with synthetic values. **Nothing was
@@ -8,7 +8,7 @@ tried on a real watch.** The first release is being built since 2026-12-26 ([dec
 
 ## In half a page
 
-- **An app, a watch face and a plugin, all in the first release.** The plugin puts glucose on faces others made, but most of
+- **An app, two watch faces (Hills and Tilt) and a plugin, all in the first release.** The plugin puts glucose on faces others made, but most of
   those can't tell that a value is old. On our own screens Sukrara strikes it as everywhere else.
 - **Sukrara on the phone talks to the watch directly**, through PebbleKit Android 2: no server, no account, no internet
   permission for our app or face. It works in Pebble's own app and in Gravel (its build without Google services, on F-Droid).
@@ -37,7 +37,7 @@ By the owner, 2026-12-26:
 | **P2** | How does an alert reach the wrist, unless the person says otherwise? | As a notification, or by our face when it is open. *The phone opens our app* is an option: it closes whatever was open |
 | **P3** | Are Sukrara's own notifications fixed for Pebble now? | Yes, in the next Android version (#417) |
 | **P4** | The store | Published once it is ready, and CI publishes the updates by itself if possible. It is: [20 › Pebble's store](20-publishing.md#pebbles-store) |
-| **P5** | The look | The owner sees it before approving it. Everything that doesn't depend on the look goes on meanwhile |
+| **P5** | The look | Approved the same day: the app as drawn, and both faces, Hills and Tilt ("we can make the hills and tilt watchfaces for the first release"), each an app of its own in the store |
 
 They follow: **every watch** ("should also work for other pebble,s including round ones"), **C**, and the plugin's names from
 those already in use. Writing to the plugins' makers or to Core Devices is the owner's to decide once ours works.

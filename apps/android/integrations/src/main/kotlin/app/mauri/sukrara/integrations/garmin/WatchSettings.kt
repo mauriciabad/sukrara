@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
 
 /**
  * One watch's own values as stored (settings.json `apps.garmin.watch`), each field under its schema key, the compound
@@ -71,16 +72,44 @@ data class WatchOverrides(
 }
 
 /**
+ * An entry from a watch that this phone didn't log because it is from before the phone had its key, or waited over a day
+ * ([WatchLogged.When]): as the watch sent it, [k] and [a] in the contract's words, [t] when it was taken (epoch s).
+ */
+@Serializable
+data class NotLogged(
+    val id: String,
+    val k: String,
+    val a: String,
+    val t: Long,
+) {
+    /** Whether it can still be logged at [now]: as far back as an entry may be. */
+    fun loggable(now: Instant): Boolean = now.epochSecond - t in -WatchWrites.CLOCK_S..WatchWrites.DAY_S
+
+    /**
+     * The entry again, now that the person says so on the phone: its own id, so it is never logged twice; [anyway]: also when a pen
+     * logged one near it. Null = no kind of ours.
+     */
+    fun entry(anyway: Boolean = false): WatchEntry? =
+        WatchWrites.KINDS[k]?.let { WatchEntry(id, it, a, Instant.ofEpochSecond(t), force = anyway, since = Instant.EPOCH) }
+
+    companion object {
+        fun of(e: WatchEntry) = NotLogged(e.id, WatchWrites.word(e.kind), e.amount, e.at.epochSecond)
+    }
+}
+
+/**
  * Every watch's own values by Garmin Connect's id for it (the typed state file `watches`), and its name when they were
  * set ([names]: the page lists a watch Garmin Connect no longer knows by it, so its values can be let go); and which of
  * Sukrara's Connect IQ app ids each watch was last known to have ([apps]), so a restart with Garmin Connect not
- * answering doesn't leave them without their fetch (#315).
+ * answering doesn't leave them without their fetch (#315); and the entries of any watch that weren't logged ([notLogged]),
+ * until the person logs them or removes them.
  */
 @Serializable
 data class GarminWatches(
     val byId: Map<Long, WatchOverrides> = emptyMap(),
     val names: Map<Long, String> = emptyMap(),
     val apps: Map<Long, Set<String>> = emptyMap(),
+    val notLogged: List<NotLogged> = emptyList(),
 )
 
 /** Reads and writes [GarminWatches]; a watch whose values all follow the app has no entry. */
@@ -102,6 +131,23 @@ class WatchSettingsStore(
         ids: Set<String>,
     ) = store.update { w -> w.copy(apps = if (ids.isEmpty()) w.apps - watch else w.apps + (watch to ids)) }
 
+    /** What this phone didn't log of a watch's, the newest first. */
+    val notLogged: Flow<List<NotLogged>> = store.data.map { it.notLogged }
+
+    /** Keeps [e] (once: the watch sends it again when it missed the answer) and says whether it is new. */
+    suspend fun keep(e: NotLogged): Boolean {
+        var added = false
+        store.update { w ->
+            added = w.notLogged.none { it.id == e.id }
+            if (added) w.copy(notLogged = (w.notLogged + e).sortedByDescending { it.t }.take(NOT_LOGGED_KEPT)) else w
+        }
+        return added
+    }
+
+    /** Lets [id] go: logged after all, or removed by the person; null = all of them. */
+    suspend fun forget(id: String?) =
+        store.update { w -> w.copy(notLogged = if (id == null) emptyList() else w.notLogged.filterNot { it.id == id }) }
+
     /** [watch]'s own values ([name]: Garmin Connect's name for it); all Same as the app removes its entry. */
     suspend fun set(
         watch: Long,
@@ -116,5 +162,10 @@ class WatchSettingsStore(
                 names = name?.let { w.names + (watch to it) } ?: w.names,
             )
         }
+    }
+
+    private companion object {
+        /** A watch's outbox holds 24. */
+        const val NOT_LOGGED_KEPT = 24
     }
 }

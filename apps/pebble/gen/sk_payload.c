@@ -212,7 +212,7 @@ static void rd_SkRing(Rd *r, SkRing *o) {
   o->relaxed = rd_most(r, 1);
   o->less = rd_most(r, 1);
 }
-#if SK_PROFILES & 2
+#if SK_PROFILES & 3
 static void rd_SkTx(Rd *r, SkTx *o) {
   o->on = 1;
   o->t_n = rd_most(r, 64);
@@ -422,8 +422,8 @@ SkRead sk_read(const uint8_t *b, uint16_t n, uint8_t profile, SkPayload *p) {
     for (int i1 = 0; i1 < p->ring_n; i1++) {
       rd_SkRing(r, &p->ring[i1]);
     }
-#if SK_PROFILES & 2
-    if (2 >> profile & 1) {
+#if SK_PROFILES & 3
+    if (3 >> profile & 1) {
       rd_SkTx(r, &p->tx);
     }
 #endif

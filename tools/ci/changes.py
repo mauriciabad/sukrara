@@ -69,7 +69,7 @@ MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Sources/SukraraApp/Panel/ChartEase.swift", "Sources/SukraraApp/Panel/ChartScroll.swift",
     "Sources/SukraraApp/System/Log.swift", "Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
     "Sources/SukraraApp/Resources/ServiceIcons/", "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift")]
-PEBBLE_APPS = ("app", "face", "plugin")
+PEBBLE_APPS = ("app", "hills", "tilt", "plugin")
 IPHONE_NOT_BUILT = ["apps/ios/CHANGELOG.md", "apps/ios/Config/Version.xcconfig"]
 GROUPS = {
     # the Pebble's C too: PebbleMeetsWatchTest runs it, with what this phone's code sends

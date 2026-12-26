@@ -63,8 +63,8 @@ class PebblePageTest {
     private val now = Instant.parse("2026-12-26T14:35:00Z")
     private val gravel = mapOf(PebblePhoneApp.Gravel to PebbleTrust.Known)
     private val pebble = mapOf(PebblePhoneApp.Pebble to PebbleTrust.Unchecked)
-    private val time2 = PebbleDevice("w", "Pebble Time 2", "emery", PebbleApp.Face.id)
-    private val heard = mapOf(PebbleApp.Face.id to PebblePlan.VERSION)
+    private val time2 = PebbleDevice("w", "Pebble Time 2", "emery", PebbleApp.Hills.id)
+    private val heard = mapOf(PebbleApp.Hills.id to PebblePlan.VERSION)
     private val got = PebbleWatch(time2, delivered = now - Duration.ofSeconds(20), last = PebbleSent.Taken)
     private val all = PebblePhoneApp.entries.toSet()
 
@@ -119,8 +119,8 @@ class PebblePageTest {
                 uiOf(watches = listOf(PebbleWatch(time2, last = PebbleSent.NotAllowed, failed = now))) {
                     copy(notAllowed = true, heard = emptyMap())
                 },
-            "update-watch" to uiOf { copy(heard = mapOf(PebbleApp.Face.id to PebblePlan.VERSION - 1)) },
-            "update-phone" to uiOf { copy(heard = mapOf(PebbleApp.Face.id to PebblePlan.VERSION + 1)) },
+            "update-watch" to uiOf { copy(heard = mapOf(PebbleApp.Hills.id to PebblePlan.VERSION - 1)) },
+            "update-phone" to uiOf { copy(heard = mapOf(PebbleApp.Hills.id to PebblePlan.VERSION + 1)) },
             "cannot-read" to works.copy(readers = emptySet()),
             "two-watches" to
                 uiOf(
@@ -303,7 +303,7 @@ class PebblePageTest {
         }
         // the watch app's own page in the Pebble app, where it is allowed
         compose.onNode(hasContentDescription(text(R.string.in_pebble_open, "Gravel"))).performClick()
-        assertEquals(PebblePhoneApp.Gravel to PebbleApp.Face.id, opened.last())
+        assertEquals(PebblePhoneApp.Gravel to PebbleApp.Hills.id, opened.last())
         state("no-watch")
         compose.onNode(hasContentDescription(text(R.string.in_pebble_open, "Gravel"))).performClick()
         assertEquals(PebblePhoneApp.Gravel to null, opened.last())

@@ -1107,12 +1107,14 @@ var WL = (function () {
       for (var i = 0; i < mets.length && room >= pw[i]; i++) { xs.push(left - pw[i] / 2); left -= pw[i] + gapR; room -= pw[i] + gapR; }
       left += gapR;
       // the row under the value: the reading's time when late, Sukrara's pill (1.5 caps tall), then the outbox's line
-      // (Waiting for the phone, Sent, The phone has a question) where it fits after the rest
+      // (Waiting for the phone, Sent, The phone has a question, Not logged) where it fits after the rest
       var gc = capOf('glance'), rowH = gc * 1.5, items = [], ax = X0;
-      if (late) { items.push({ t: d.readAt, x: ax }); ax += ww(d.readAt, 'glance') + 10; }
-      if (pl) { items.push({ p: pl, x: ax }); ax += pillWidth(pl, 'glance') + 10; }
+      // Not logged is there until the app has said it: the time and the pill give way where they don't fit beside it
+      var lost = snd && snd.lost, most = lost ? X1 - ww(snd.text, 'glance') - 10 : 1e9;
+      if (late && ax + ww(d.readAt, 'glance') <= most) { items.push({ t: d.readAt, x: ax }); ax += ww(d.readAt, 'glance') + 10; }
+      if (pl && ax + pillWidth(pl, 'glance') <= most) { items.push({ p: pl, x: ax }); ax += pillWidth(pl, 'glance') + 10; }
       // the places stay on the middle while the row ends left of them
-      var mid = ax - 10 <= left - 10;
+      var mid = ax + (lost ? ww(snd.text, 'glance') : -10) <= left - 10;
       if (snd && ax + ww(snd.text, 'glance') <= (mid ? left - 10 : X1)) items.push({ s: snd, x: ax });
       // the block (the value's caps, 8, the row) on the content's middle
       var cap = fs * 0.668, vy = items.length ? (cap - 8 - rowH) / 2 : cap / 2, cy = vy + 8 + rowH / 2;
@@ -1122,7 +1124,7 @@ var WL = (function () {
       items.forEach(function (it) {
         if (it.t) g.t(it.x, cy + gc / 2, it.t, { f: 'glance', fill: PAL.soft, anchor: 'start' });
         else if (it.p) pill(g, it.x, cy, it.p, { f: 'glance', anchor: 'start', tall: 1.5 });
-        else g.t(it.x, cy + gc / 2, it.s.text, { f: 'glance', fill: it.s.ask || it.s.update ? PAL.high : PAL.soft, anchor: 'start' });
+        else g.t(it.x, cy + gc / 2, it.s.text, { f: 'glance', fill: it.s.ask || it.s.update || it.s.lost ? PAL.high : PAL.soft, anchor: 'start' });
       });
     }, c);
   };
@@ -1312,6 +1314,28 @@ var WL = (function () {
     var y2 = 18 + capOf('tiny') + 8 + 14 + capOf('tiny');
     g.t(0, y2, 'Goes to your phone', { f: 'tiny', edge: true, fill: PAL.soft });
     g.t(0, y2 + lh('tiny'), 'when it’s near', { f: 'tiny', edge: true, fill: PAL.soft });
+  };
+  // a sentence centred on baseline y, in the largest role from f down to xtiny that holds it on one line, else on two
+  // centred on y (AppScreens.para)
+  function para(g, y, s, f, fill) {
+    function lineW(b, r) { return 2 * Math.min(edgeX(b - capOf(r)), edgeX(b + capOf(r) * 0.3)) - 4; }
+    for (var i = ROLES.indexOf(f); i >= 0; i--) {
+      var r = ROLES[i], h = lh(r);
+      if (ww(s, r) <= lineW(y, r)) { g.t(0, y, s, { f: r, fill: fill }); return; }
+      var ls = wrap(s, r, Math.min(lineW(y - h / 2, r), lineW(y + h / 2, r)));
+      if (ls.length <= 2 || !i) { ls.forEach(function (t, j) { g.t(0, y + (j - (ls.length - 1) / 2) * h, t, { f: r, edge: true, fill: fill }); }); return; }
+    }
+  }
+  // what the phone didn't log (Not logged): how many when more than one, the newest, and where to look
+  S.logLost = function (g, d, c) {
+    g.icon('warn', 0, -60, 46, PAL.high);
+    g.t(0, 10, (c.title || 'Not logged') + (c.n > 1 ? ': ' + c.n : ''), { f: 'medium', edge: true, fill: PAL.ink });
+    var y = 18 + capOf('tiny') + 8, w = c.text || what(c), at = c.at || '19:56';
+    // over a day ago nothing can be logged any more: its day under it, and no advice
+    g.t(0, y, c.why === null ? w : w + ' · ' + at, { f: 'tiny', edge: true, fill: PAL[c.kind || 'rapid'] });
+    if (c.why === null) g.t(0, y + lh('tiny'), at, { f: 'tiny', edge: true, fill: PAL.soft });
+    else para(g, y + 14 + capOf('tiny') + lh('tiny') / 2, c.why || 'Log what’s missing on your phone', 'tiny', PAL.soft);
+    btnHint(g, 60, '', {});
   };
 
   // ---- alerts -------------------------------------------------------------------------------------------------------

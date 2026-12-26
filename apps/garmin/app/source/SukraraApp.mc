@@ -49,7 +49,8 @@ class SukraraApp extends Application.AppBase {
         if (at != null && Time.now().value() - at >= LinkBackground.FETCH_EVERY_S) {
             AppNav.fetch();
         }
-        Outbox.flush(null);
+        Outbox.flush(new Lang.Method(AppNav, :flushed));
+        var acted = _note != null;
         // the notification's action it was opened with, then the ones Garmin queued (the same one once more: skipped)
         if (_note != null) {
             take(_note as Dictionary);
@@ -64,6 +65,7 @@ class SukraraApp extends Application.AppBase {
             var v = new AppView("list");
             return [v, new ListDelegate(v)];
         }
+        AppNav.asks = !acted;
         return AppNav.pages();
     }
 
@@ -166,10 +168,13 @@ module AppNav {
     const FG = "sukFg"; // when the app was last seen open (watch clock): the background's notification waits
     const FG_S = 45;
     var _exit as Timer.Timer? = null;
+    var _sent as String? = null; // the id of what a notification's action sent, until its answer is said
+    var _said as ResourceId? = null; // what is said once the phone did it
     var _beat as Timer.Timer? = null;
     var _later as Timer.Timer? = null;
     var current as AppView? = null; // the view on screen (a new payload rebuilds it)
     var alert as AlertView? = null; // the alert screen while it's open
+    var asks as Boolean = false; // opened on page 1, by nothing else to do: the phone's question comes up (ask), or Not logged
 
     // the app opened: the beat (the open flag, a new alert) every 10 s; what rings now shown once the first view is up
     function begin() as Void {
@@ -189,7 +194,42 @@ module AppNav {
     }
 
     function opened() as Void {
+        _later = null;
         check(false);
+        if (asks && alert == null) {
+            ask();
+        }
+    }
+
+    // The phone's question about an entry it got while nobody looked at the app (Already logged by your pen?), or one left with
+    // BACK: the glance says The phone has a question, so opening the app asks it, each time until it is answered.
+    function ask() as Void {
+        var it = Outbox.asked();
+        if (it != null) {
+            var v = new LogView(it.get("k") as String, 1);
+            v.ask(it);
+            WatchUi.pushView(v, new LogDelegate(v), WatchUi.SLIDE_UP);
+        } else {
+            lost();
+        }
+    }
+
+    // What the phone didn't log while nobody looked: the glance says Not logged, the app what, over page 1 until a press
+    function lost() as Void {
+        var l = Outbox.lost();
+        if (l.size() > 0) {
+            var v = new LogView((l[l.size() - 1] as Array)[0] as String, 1);
+            v.notLogged();
+            WatchUi.pushView(v, new LogDelegate(v), WatchUi.SLIDE_UP);
+        }
+    }
+
+    // what waited went out as the app opened, and page 1 is still up: what the phone said to it, now (before the first view
+    // is up, opened says it: never twice, one screen over the other)
+    function flushed() as Void {
+        if (_later == null && asks && alert == null && current != null && (current as AppView).kind.equals("pages")) {
+            lost();
+        }
     }
 
     function beat() as Void {
@@ -330,16 +370,33 @@ module AppNav {
         WatchUi.pushView(v, new MuteDelegate(v), WatchUi.SLIDE_LEFT);
     }
 
-    // a notification's Remind less / as usual / Mute: into the outbox, sent at once, said, and the app closes once the
-    // phone answered (or after 8 s: the outbox keeps it and the background sends it)
+    // a notification's Remind less / as usual / Mute: into the outbox and sent at once. Once the phone answered (or after
+    // 8 s) the watch says what became of it, never before (#429: it said "muted" at once, whatever the phone did), and the
+    // app closes
     function sendAndClose(item as Dictionary, said as ResourceId) as Void {
+        _sent = item.get("id") as String;
+        _said = said;
         Outbox.add(item);
-        if (WatchUi has :showToast) {
-            WatchUi.showToast(said, null);
-        }
-        Outbox.flush(new Lang.Method(AppNav, :close));
         _exit = new Timer.Timer();
-        (_exit as Timer.Timer).start(new Lang.Method(AppNav, :close), 8000, false);
+        (_exit as Timer.Timer).start(new Lang.Method(AppNav, :told), 8000, false);
+        Outbox.flush(new Lang.Method(AppNav, :told));
+    }
+
+    function told() as Void {
+        var id = _sent;
+        if (id == null) {
+            return;
+        }
+        _sent = null;
+        var failed = AppMute.failed(id);
+        if (WatchUi has :showToast) {
+            WatchUi.showToast(failed != null ? failed : (_said as ResourceId), null);
+        }
+        if (failed == null) {
+            confirm();
+        }
+        (_exit as Timer.Timer).stop();
+        (_exit as Timer.Timer).start(new Lang.Method(AppNav, :close), 2000, false);
     }
 
     function close() as Void {

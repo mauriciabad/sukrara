@@ -137,7 +137,7 @@ class PebbleLinkTest {
             d,
             { lines += it },
             entries,
-            WatchKey(secure),
+            WatchKey(secure, clock),
             memory = memory,
             locked = { locked },
             otherWatch = { otherWatch },
@@ -195,7 +195,7 @@ class PebbleLinkTest {
             pebble.tell()
             wait(5)
             assertEquals("another maker's face", 0, pebble.tries)
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             assertEquals("what it asked for, once", 1, pebble.got.size)
             assertEquals("the payload alone", setOf(PebblePlan.KEY_PAYLOAD), pebble.got[0].parts.keys)
             glucose.value = glucose.value.copy(latest = Reading(clock.now(), 64, null, SourceId.Libre3))
@@ -212,7 +212,7 @@ class PebbleLinkTest {
     fun twoWatchesEachGetTheirAppsPayload() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id, "w1")
+            opens(link, PebbleApp.Hills.id, "w1")
             opens(link, PebbleApp.App.test, "w2")
             assertEquals(listOf(0, 1), pebble.got.map { it.parts.getValue(PebblePlan.KEY_PAYLOAD)[1].toInt() })
             pebble.got.clear()
@@ -225,7 +225,7 @@ class PebbleLinkTest {
     fun onlyASendWithoutAnAnswerIsTriedAgainAndLessAndLess() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.takesMs = 10_000
             val before = pebble.tries
             glucose.value = glucose.value.copy(latest = Reading(clock.now(), 64, null, SourceId.Libre3))
@@ -252,7 +252,7 @@ class PebbleLinkTest {
     @Test
     fun offOrWithAFalsePebbleAppNothingGoesOutAndNothingIsTaken() =
         runTest {
-            pebble.screens["w1"] = PebbleApp.Face.id
+            pebble.screens["w1"] = PebbleApp.Hills.id
             val off = link(on = false)
             assertFalse(off.listensTo(PebblePhoneApp.Gravel))
             pebble.phoneApps = mapOf(PebblePhoneApp.Gravel to PebbleTrust.Foreign, PebblePhoneApp.Pebble to PebbleTrust.Unchecked)
@@ -285,11 +285,11 @@ class PebbleLinkTest {
     fun anotherVersionGetsItsAnswerAndSaysWhichSideToUpdate() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id, version = PebblePlan.VERSION + 1)
+            opens(link, PebbleApp.Hills.id, version = PebblePlan.VERSION + 1)
             assertEquals("the head is for every version", 1, pebble.got.size)
             assertEquals(UpdateSide.Phone, link.state.value.update)
             assertFalse("it may not know how to say a ring: the notification does", link.ring("low"))
-            opens(link, PebbleApp.Face.id, version = PebblePlan.VERSION)
+            opens(link, PebbleApp.Hills.id, version = PebblePlan.VERSION)
             assertEquals(null, link.state.value.update)
         }
 
@@ -303,7 +303,7 @@ class PebbleLinkTest {
             pebble.got.clear()
             val id = "3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b"
             val now = clock.now().epochSecond
-            val write = entry(id, 0, "4.5", now, WatchKey(secure).get()!!)
+            val write = entry(id, 0, "4.5", now, WatchKey(secure, clock).get()!!)
             repeat(2) { assertTrue(link.message(PebblePhoneApp.Gravel, PebbleApp.App.id, "w1", mapOf(PebblePlan.KEY_REQUEST to write))) }
             wait(3)
             assertEquals(1, entries.stored.size)
@@ -311,11 +311,11 @@ class PebbleLinkTest {
             assertEquals(listOf("stored", "known"), answers)
             assertFalse(
                 "the face writes nothing",
-                link.message(PebblePhoneApp.Gravel, PebbleApp.Face.id, "w1", mapOf(PebblePlan.KEY_REQUEST to write)),
+                link.message(PebblePhoneApp.Gravel, PebbleApp.Hills.id, "w1", mapOf(PebblePlan.KEY_REQUEST to write)),
             )
             assertFalse("another maker's app", link.message(PebblePhoneApp.Gravel, UUID.randomUUID().toString(), "w1", mapOf(2 to write)))
             val said = lines.joinToString()
-            for (secret in listOf("4.5", "62", id, "w1", WatchKey.hex(WatchKey(secure).get()!!))) assertFalse(secret, secret in said)
+            for (secret in listOf("4.5", "62", id, "w1", WatchKey.hex(WatchKey(secure, clock).get()!!))) assertFalse(secret, secret in said)
         }
 
     private fun entry(
@@ -326,7 +326,7 @@ class PebbleLinkTest {
         key: ByteArray,
     ): ByteArray {
         fun i32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
-        val text = "$id|${PebblePlan.kinds[kind]}|$amount|$at|$at|0"
+        val text = "$id|${PebblePlan.kinds[kind]}|$amount|$at|$at|0|0"
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(text.toByteArray())
         val uuid =
             id
@@ -334,7 +334,7 @@ class PebbleLinkTest {
                 .chunked(2)
                 .map { it.toInt(16).toByte() }
                 .toByteArray()
-        return byteArrayOf(PebblePlan.VERSION.toByte(), 1) + uuid + i32(at) + kind.toByte() + i32(at) + 0 +
+        return byteArrayOf(PebblePlan.VERSION.toByte(), 1) + uuid + i32(at) + kind.toByte() + i32(at) + 0 + 0 +
             amount.length.toByte() + amount.toByteArray() + mac
     }
 
@@ -376,7 +376,7 @@ class PebbleLinkTest {
                 val answer = PebbleWire.ask(door, message, 1_000).also { wait(5) } ?: return null
                 return answer.getBundle(PebbleWire.RESULTS)?.getString(PebbleWire.TYPE) ?: "empty"
             }
-            val write = entry("3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b", 0, "4.5", clock.now().epochSecond, WatchKey(secure).get()!!)
+            val write = entry("3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b", 0, "4.5", clock.now().epochSecond, WatchKey(secure, clock).get()!!)
 
             fun nothing(why: String) {
                 assertEquals(why, 0, pebble.tries + entries.stored.size)
@@ -440,7 +440,7 @@ class PebbleLinkTest {
     fun ring01_ourFaceIsOpen_itSaysItAlone() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             assertTrue(link.ring("low"))
             wait(30)
             assertEquals(listOf("w1" to "low"), rung)
@@ -454,7 +454,7 @@ class PebbleLinkTest {
     fun ring02_everyRingOfThePhoneIsOneOnTheWatch() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             repeat(3) {
                 assertTrue(link.ring("low"))
                 wait(300)
@@ -466,7 +466,7 @@ class PebbleLinkTest {
     fun ring03_somethingElseIsOpen_theNotification() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.screens["w1"] = null
             pebble.tell()
             wait(5)
@@ -479,7 +479,7 @@ class PebbleLinkTest {
     fun ring04_inThePersonsHand_onThePhoneOnly() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             locked = false
             assertTrue(link.ring("low"))
             wait(60)
@@ -490,7 +490,7 @@ class PebbleLinkTest {
     fun ring05_theFaceClosesBeforeItHasIt_theNotification() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.onTheWay = { pebble.screens["w1"] = null }
             assertTrue(link.ring("low"))
             wait(30)
@@ -502,7 +502,7 @@ class PebbleLinkTest {
     fun ring06_theFaceClosesBetweenTheRingAndItsAnswer_inDoubtTheNotificationToo() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.beforeAnswer = { pebble.screens["w1"] = null }
             assertTrue(link.ring("low"))
             wait(30)
@@ -525,7 +525,7 @@ class PebbleLinkTest {
                 pebble.busy = false
                 pebble.allowed = true
                 pebble.dead = false
-                opens(link, PebbleApp.Face.id)
+                opens(link, PebbleApp.Hills.id)
                 posted.clear()
                 breaks()
                 assertTrue(name, link.ring("low"))
@@ -538,7 +538,7 @@ class PebbleLinkTest {
     fun ring08_noWatchInReach_itWaitsForOne() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.screens.clear()
             pebble.tell()
             wait(5)
@@ -562,13 +562,13 @@ class PebbleLinkTest {
     fun ring09_theWatchGoesWithTheRingOnItsWay_itWaitsForItToComeBack() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.onTheWay = { pebble.screens.clear() }
             assertTrue(link.ring("low"))
             wait(30)
             assertEquals("no watch would get the notification", 0, posted.size)
             pebble.onTheWay = {}
-            pebble.screens["w1"] = PebbleApp.Face.id
+            pebble.screens["w1"] = PebbleApp.Hills.id
             pebble.tell()
             wait(10)
             assertEquals("back with our face", listOf("w1" to "low"), rung)
@@ -579,7 +579,7 @@ class PebbleLinkTest {
     fun ring10_overOrSeenWhenTheWatchIsBack_nothing() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             for (over in listOf({ glucose.value = glucose.value.copy(alerts = AlertUiState()) }, { locked = false })) {
                 locked = true
                 pebble.screens.clear()
@@ -589,7 +589,7 @@ class PebbleLinkTest {
                 wait(30)
                 over()
                 wait(5)
-                pebble.screens["w1"] = PebbleApp.Face.id
+                pebble.screens["w1"] = PebbleApp.Hills.id
                 pebble.tell()
                 wait(10)
                 assertEquals(0, rung.size + posted.size)
@@ -600,7 +600,7 @@ class PebbleLinkTest {
     fun ring11_twoWatches_ourFaceOnOneOnly_theNotificationForBoth() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id, "w1")
+            opens(link, PebbleApp.Hills.id, "w1")
             pebble.screens["w2"] = null
             pebble.tell()
             wait(5)
@@ -649,11 +649,11 @@ class PebbleLinkTest {
     fun ring13_neverHeardFromAnotherWatchOrAlertsOff_asWithoutTheLink() =
         runTest {
             val link = link()
-            pebble.screens["w1"] = PebbleApp.Face.id
+            pebble.screens["w1"] = PebbleApp.Hills.id
             pebble.tell()
             wait(5)
             assertFalse("never heard from", link.state.value.alerts || link.ring("low"))
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             otherWatch = true
             assertFalse("Gadgetbridge's watch would miss it", link.ring("low"))
             otherWatch = false
@@ -666,7 +666,7 @@ class PebbleLinkTest {
     fun ring14_aSecondRingWhileTheFirstIsOnItsWay_eachIsSettled() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.takesMs = 5_000
             assertTrue(link.ring("low"))
             wait(3)
@@ -682,7 +682,7 @@ class PebbleLinkTest {
         runTest {
             glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf("low")))
             pebble.screens["w1"] = null
-            link(memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Face.id to PebblePlan.VERSION), owed = setOf("low"))))
+            link(memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Hills.id to PebblePlan.VERSION), owed = setOf("low"))))
             wait(10)
             assertEquals(listOf("low"), posted)
         }
@@ -691,7 +691,7 @@ class PebbleLinkTest {
     fun ring16_unlockedMeanwhile_theNotificationStaysOnThePhone() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.takesMs = 10_000
             assertTrue(link.ring("low"))
             wait(2)
@@ -704,7 +704,7 @@ class PebbleLinkTest {
     fun ring17_theStandInAsksAgainForTheSameRing_oneBuzz() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             assertTrue(link.ring("low") && link.ring("low"))
             wait(30)
             assertEquals(1, rung.size + posted.size)
@@ -714,7 +714,7 @@ class PebbleLinkTest {
     fun ring18_theWatchComesAndGoesWhileItIsSettled_theRingIsNotLost() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.screens.clear()
             pebble.tell()
             wait(5)
@@ -732,7 +732,7 @@ class PebbleLinkTest {
     fun ring19_givenBackBeforeTheNotificationIsUp_itGoesOnceItIs() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.onTheWay = { pebble.screens["w1"] = null }
             notYet = 2
             assertTrue(link.ring("low"))
@@ -744,7 +744,7 @@ class PebbleLinkTest {
     fun ring20_theNextRingComesWhileOneWaits_theNotificationTellsBoth() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.screens.clear()
             pebble.tell()
             wait(5)
@@ -762,7 +762,7 @@ class PebbleLinkTest {
     fun ring21_aVeryLowIsALowWhenTheWatchIsBack_itSaysTheLow() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.screens.clear()
             pebble.tell()
             wait(5)
@@ -770,7 +770,7 @@ class PebbleLinkTest {
             wait(60)
             glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf("low")))
             wait(60)
-            pebble.screens["w1"] = PebbleApp.Face.id
+            pebble.screens["w1"] = PebbleApp.Hills.id
             pebble.tell()
             wait(10)
             assertEquals(listOf("w1" to "low"), rung)
@@ -780,7 +780,7 @@ class PebbleLinkTest {
     fun ring22_aWorseOneRingsWhileTheFirstIsOnItsWay_onlyTheWorseIsLeftToTell() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             pebble.takesMs = 10_000
             assertTrue(link.ring("low"))
             wait(3)
@@ -829,7 +829,7 @@ class PebbleLinkTest {
     fun theChoicesTravelWithTheRingAndAreOffByThemselves() =
         runTest {
             val link = link()
-            opens(link, PebbleApp.Face.id)
+            opens(link, PebbleApp.Hills.id)
             link.ring("very_low")
             wait(5)
             assertEquals(
