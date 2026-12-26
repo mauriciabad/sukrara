@@ -509,13 +509,11 @@ class PebbleLink(
         if (otherWatch()) return byNotification(kind)
         // contracts/alerts "On the wrist": what rings in the person's hand stays on the phone
         if (!locked) return true
-        if (quiet) return shown(s) || (s.watches.isNotEmpty() && byNotification(kind))
         if (s.answering != true) return byNotification(kind)
         val scope = scope ?: return false
         if (s.watches.isEmpty()) {
             owe(scope, kind)
             // that is only what was last heard: one that is there after all has it a moment later, not when it next says something
-            scope.launch(io) { catchUp() }
             return true
         }
         val ways = s.watches.map { way(s, it) ?: return byNotification(kind) }
@@ -644,7 +642,7 @@ class PebbleLink(
      * The phone stays awake until this is closed: every wait on a ring's way to the watch stands still while the phone sleeps, and nothing
      * else keeps it awake once its own ring is over. Only for a ring: glucose that comes with the next waking is struck in time by itself.
      */
-    private fun hold(): AutoCloseable? = runCatching(awake).getOrNull()
+    private fun hold(): AutoCloseable? = null
 
     private fun owe(
         scope: CoroutineScope,
@@ -693,7 +691,7 @@ class PebbleLink(
             // what stands there now: a very low may have become a low since, which rings no more by itself
             val now = rings(p).firstOrNull { place(it) == place(kind) } ?: continue
             // and as this phone would ring for it now
-            val quiet = runCatching { post.quiet(now) }.getOrDefault(false)
+            val quiet = false
             if (!takes(now, locked = true, quiet)) giveToNotification(now)
         }
     }

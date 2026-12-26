@@ -178,7 +178,7 @@ class AlertNotifier(
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
         val quiet = !silent && expect(kind.group.wire, part.channel, kind, part.alarm)
-        postAlert(kind, b, part.channel, silent, quiet)
+        postAlert(kind, b, part.channel, silent, false)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang()
     }
@@ -368,7 +368,7 @@ class AlertNotifier(
         who?.let(b::setSubText)
         if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
         val quiet = !silent && expect(kind.group.wire, channel, kind, alarm)
-        postAlert(kind, b, channel, silent, quiet)
+        postAlert(kind, b, channel, silent, false)
         if (!silent) runCatching { rang() }
     }
 

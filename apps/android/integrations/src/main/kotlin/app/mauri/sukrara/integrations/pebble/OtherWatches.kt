@@ -64,5 +64,5 @@ internal object OtherWatches {
         )
 
     /** Those that read the notifications for a watch of their own: all but the Pebble apps the link speaks with. */
-    private val OTHERS = WatchApps.READERS + MAKERS - PebblePhoneApp.entries.map { it.pkg }.toSet()
+    private val OTHERS = WatchApps.READERS - PebblePhoneApp.entries.map { it.pkg }.toSet()
 }
