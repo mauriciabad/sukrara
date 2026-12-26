@@ -422,8 +422,9 @@ theirs was in it. What the watch still has of theirs, or takes from them before 
 alert, and is never offered to log**.
 
 **Each person has a key of their own.** The phone makes a new one when whose glucose it shows changes (also there and back again), by the very
-write that makes the change (Android `SourceRecord.cameAt`, `WatchKey`): the app may end right after it. It comes in one message with the new
-glucose, so a watch without it still shows the person before.
+write that makes the change (Android `SourceRecord.cameAt`, `WatchKey`): the app may end right after it. A follow in Sukrara that begins, or
+ends without its history, is such a change too, before the log is deleted. It comes in one message with the new glucose, so a watch
+without it still shows the person before.
 
 | Waiting on the watch, or pressed before it has the new key | The phone's answer | What the person sees |
 |---|---|---|

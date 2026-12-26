@@ -139,8 +139,12 @@ class FollowerEngineTest {
         settingsCache = settingsCache,
         network = network,
         leaves = leaves,
+        forgetPump = { heldAtChange += readings.range(Instant.EPOCH, Instant.ofEpochSecond(NOW + 1)).size },
         wakes = wakes,
     )
+
+    /** How many readings of the person before were still here each time the engine said that another's come. */
+    private val heldAtChange = mutableListOf<Int>()
 
     private val network = FakeNetworkWatch()
 
@@ -881,6 +885,32 @@ class FollowerEngineTest {
             assertEquals(FollowState.NotFollowing, e.state.value)
             assertNull(links.last())
             assertFalse(relay.started)
+        }
+
+    /**
+     * #423: the app changes the watches' key there and lets go of what they sent too late. It has to come before the log goes: a dose
+     * that a watch logs in between would be the next person's.
+     */
+    @Test fun aFollowThatBeginsOrEndsSaysSoWhileTheLogIsStillThere() =
+        runTest {
+            val e = engine()
+            val invite = lookedUp(e)
+            val one = listOf(Reading(Instant.ofEpochSecond(NOW - 60), 111, 0.0, SourceId.Libre3))
+            readings.upsert(one)
+            backgroundScope.launch { e.join(invite, null) }
+            runCurrent()
+            assertEquals("it begins", listOf(1), heldAtChange)
+            readings.upsert(one)
+            backgroundScope.launch { e.unfollow(keepHistory = true) }
+            runCurrent()
+            assertEquals("the history stays, and with it whose it is", listOf(1), heldAtChange)
+            backgroundScope.launch { e.join(invite, null) }
+            runCurrent()
+            assertEquals("the next one begins", listOf(1, 1), heldAtChange)
+            readings.upsert(one)
+            backgroundScope.launch { e.unfollow() }
+            runCurrent()
+            assertEquals("it ends", listOf(1, 1, 1), heldAtChange)
         }
 
     /**

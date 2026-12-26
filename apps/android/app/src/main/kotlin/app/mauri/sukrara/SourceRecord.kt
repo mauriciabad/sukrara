@@ -112,7 +112,8 @@ data class SourceRecord(
      */
     val leftAt: Long = 0,
     /**
-     * The moment of the last change of whose glucose (epoch ms), 0 = there was none: written with the change as [leftAt], and it stays.
+     * The moment of the last change of whose glucose (epoch ms), 0 = there was none: written with the change as [leftAt], or as a follow
+     * in Sukrara is left with its history or begins (`AppGraph.forgetPump`: the person stays *someone else* then), and it stays.
      * What a watch kept from before is of the person before, whenever it comes (`:integrations` WatchKey).
      */
     val cameAt: Long = 0,
