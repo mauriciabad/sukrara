@@ -62,7 +62,7 @@ nonisolated enum WatchOffer {
             model.treatments, history: model.glucose.history, lock: model.logLock, inOneTap: model.logsInOneTap,
             locked: Set(model.locks.keys),
             facts: facts(
-                reading: model.readings.last.map { ($0.t, $0.mgdl) }, alerts: model.alerts,
+                reading: model.readings.last.map { ($0.t, $0.sgv) }, alerts: model.alerts,
                 hasPump: model.pump.source != nil, now: model.now),
             now: Int64(model.now.timeIntervalSince1970))
     }
