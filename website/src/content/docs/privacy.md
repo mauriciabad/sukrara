@@ -93,7 +93,7 @@ Bluetooth too once someone follows you, because that is how sharing works (Setti
 and *Over Bluetooth nearby* turn them off). Every connection Sukrara makes is encrypted (`https` or `wss`), except the
 opt-in ones on your own phone or home network named above.
 
-Sukrara never asks for your location, contacts, microphone or files. The camera is used only to scan an invite QR code,
+Sukrara never asks for your location, contacts or files. The microphone is used only after you press it to say a treatment. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
 MiniMed Mobile as the source and for Omnipod 5, for the notifications above, and for Android Auto, to see what plays and pass its buttons
 on: for the music, Sukrara reads no notification.
@@ -140,7 +140,9 @@ website (`sukrara.mauri.app/appcast.xml`) once a day and when you choose *Check 
 from GitHub; the App Store version does neither (the App Store updates it). It keeps readings with no time limit and
 your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
-while the scanner is open: nothing is recorded or sent.
+while the scanner is open: nothing is recorded or sent. The microphone is open only after you press it in *Add Treatment*, until you stop
+speaking or close the window. The Mac turns your voice into words by itself, with Apple's speech recognition on the device: neither the sound nor the words
+are sent to us, to Apple or to anyone, or kept. The first time you use a language, its model may be downloaded from Apple, if you say so.
 
 ## Sukrara for Windows
 

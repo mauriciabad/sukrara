@@ -43,6 +43,7 @@ class QualityConventionPlugin : Plugin<Project> {
                     "src/main/kotlin/app/mauri/sukrara/core/model/pump/PumpCatalog.kt",
                     "src/main/kotlin/app/mauri/sukrara/core/model/SensorCatalog.kt",
                     "src/main/kotlin/app/mauri/sukrara/core/model/PenCatalog.kt",
+                    "src/main/kotlin/app/mauri/sukrara/core/model/assistants/SentenceRules.kt",
                 )
                 ktlint(ktlint).customRuleSets(listOf(composeRules))
                 licenseHeader(HEADER, "(package|import|@file) ")

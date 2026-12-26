@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
 import SukraraCore
+import SukraraVoice
 import SwiftUI
 import Testing
 
@@ -503,5 +504,64 @@ import Testing
         #expect(up(20, 300, was: 90) == 50)
         #expect(up(-20, 300, was: 10) == nil, "moved off the screen by hand")
         #expect(up(-100, 820, was: 60) == 30, "never past the top")
+    }
+
+    /// A treatment said (#200): it fills in the form and saves nothing; *Save* takes only what was on screen to be read.
+    @Test func aSpokenAmountIsNeverSavedUnseen() async throws {
+        let got = Got()
+        let listener = SyntheticListener([["4 de rápida"]], lastWords: ["40 de rápida"])
+        let voice = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
+            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(300)))
+        let host = try await Host(
+            AddTreatmentView(
+                focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
+                cancel: { got.cancelled += 1 }))
+        defer { host.window.close() }
+        voice.start(SaidForm())
+        #expect(try await host.becomes { voice.form?.fields.rapid == "4" })
+        #expect(got.saved.isEmpty)
+        try await Task.sleep(for: .milliseconds(400))
+        // Return on the 4: the last words make it 40, which nobody has seen
+        try await host.key("\r", 36)
+        #expect(try await host.becomes { voice.state == .off })
+        try await host.settle()
+        #expect(got.saved.isEmpty)
+        #expect(voice.form?.fields.rapid == "40")
+        // seen, and Return again
+        try await Task.sleep(for: .milliseconds(400))
+        try await host.key("\r", 36)
+        #expect(try await host.becomes { !got.saved.isEmpty })
+        #expect(got.saved.first?.map(\.a) == [40])
+        #expect(got.saved.count == 1 && got.cancelled == 0)
+    }
+
+    /// Escape while *Save* waits for the last words (#200): nothing is saved, then or later.
+    @Test func escapeStopsASaveThatWaits() async throws {
+        let got = Got()
+        let listener = SyntheticListener([["4 de rápida"]])
+        listener.hangs = true
+        let voice = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
+            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(100)))
+        let host = try await Host(
+            AddTreatmentView(
+                focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
+                cancel: { got.cancelled += 1 }))
+        defer { host.window.close() }
+        voice.start(SaidForm())
+        #expect(try await host.becomes { voice.form?.fields.rapid == "4" })
+        try await Task.sleep(for: .milliseconds(300))
+        try await host.key("\r", 36)
+        #expect(try await host.becomes { voice.state == .finishing })
+        try await host.key("\u{1b}", 53)
+        #expect(try await host.becomes { voice.state == .off })
+        try await host.settle()
+        #expect(got.saved.isEmpty)
+        #expect(got.cancelled == 0)
+        // the next one leaves the form
+        try await host.key("\u{1b}", 53)
+        #expect(try await host.becomes { got.cancelled == 1 })
+        #expect(got.saved.isEmpty)
     }
 }

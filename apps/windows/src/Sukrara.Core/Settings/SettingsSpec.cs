@@ -372,6 +372,7 @@ public static class SettingsSpec
         new("setup.steps", "setup", null, false, null, "", "defaults:setupSteps", "defaults:setupSteps", null, []),
         new("general.guideTipClosed", "bool", null, false, null, "", "defaults:guideTipClosed", "defaults:guideTipClosed", null, []),
         new("general.openAtLogin", "bool", null, false, null, "", "system:SMAppService.mainApp", "system:SMAppService.mainApp", null, []),
+        new("voice.language", "enum", null, false, null, "", "defaults:voiceLanguage", "defaults:voiceLanguage", null, []),
         new("general.readAloudShortcut", "bool", null, false, null, "", "defaults:readAloudShortcut", "defaults:readAloudShortcut", null, []),
         new("source.person", "enum", null, false, null, "state:person", "", "", null, []),
         new("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", "defaults:sourceKind", null, []),
@@ -534,6 +535,7 @@ public static class SettingsSpec
         public const string Unit = "unit";
         public const string SetupSteps = "setupSteps";
         public const string GuideTipClosed = "guideTipClosed";
+        public const string VoiceLanguage = "voiceLanguage";
         public const string ReadAloudShortcut = "readAloudShortcut";
         public const string SourceKind = "sourceKind";
         public const string SourcePump = "sourcePump";

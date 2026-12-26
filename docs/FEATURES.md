@@ -516,6 +516,42 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   on an equal `u` the greater origin (`phone` > `mac` > `follower`), whatever order they arrive in.
 - Every writer sends `o: follower` (the Mac too: it knows its own treatments by the delivery state it keeps for each one it sent). The Mac's *On the phone* (accepted) comes from the wearer's echo: a version signed by a wearer device with `u` ≥ the sent one, also when the relay returned the Mac's own copy first (same version: the echo still counts; `FollowerRuntimeTests`). Mac following someone: Edit… and Delete (the row's buttons, the context menu, Undo / ⌘Z) work only on treatments made on this Mac, while the wearer allows it to log; the wearer's and other followers' rows are read-only.
 
+## Say a treatment (Mac)
+
+- *The person*: at the Mac, with food on their hands or in the middle of something, they say *Registra 18 de insulina lenta y 4 de rápida* in one breath instead
+  of finding three fields ([docs/69](69-assistants.md), #200). The owner: "and also the microphone (put it also in the treatment dialog)".
+- The microphone stands beside the time in *Add Treatment* (⌘D; for a pump user on the *Treatment* side). A press opens a line under the title with what is heard,
+  and the fields fill in while they speak: kind, amount, and the time when it was said (*hace 20 minutos*). Several treatments in one sentence are fine. What the
+  sentence filled in is tinted; what the form held stays. **Nothing is saved by saying it**: *Save* stays a press.
+- **An amount nobody saw is never saved** (`TreatmentDictation.maySave`, `TreatmentDictationTests`): *Save* while it listens ends the listening, and counts only if
+  the last words changed nothing, asked nothing, and what is on screen had been there for 0.7 s, also when another field was typed in meanwhile. Else the form shows it,
+  says *Check what was filled in, then save* and waits for another press. *Cancel* and Escape while it waits save nothing.
+- **Corrections** are said right after, in the same breath or with another press: *ay perdón, 9 de rápida*; *no, 18 de lenta* over 18 of rapid leaves only the long one.
+  With two amounts in the form, *eran 9* changes nothing and asks which. A word the recogniser changes its mind about leaves nothing behind.
+- **What isn't understood is said, never guessed**: the rules (`contracts/assistants`, the same in every app) fill in what they can explain, and a line says the rest in the
+  person's own words (*“18 de Tokio”: rapid, long-acting or carbs?*). A question, a plan or a *no* fills in nothing. An amount far from their usual, or their usual one of the
+  other insulin, says so under its field. The form has one time: a treatment said with another one stays out, and the line says to add it afterwards.
+- The sentence can be typed or put right in the same line, also without a microphone. Typing in any field ends the listening: a hand always wins over the voice.
+- It says it listens (the moving waveform, the filled microphone) only once the microphone is open. It ends by itself 3 s after the last word, after 8 s without any, after a
+  minute at most, and when the window is closed, covered or minimized. macOS shows its own microphone mark meanwhile.
+- **Languages**: Spanish, Catalan and English, whatever the app's own; the first is the one highest in the person's own list, and the menu at the end of the line changes
+  it (`voice.language`). Changing it while it listens starts over.
+- The line stays, once open, until the form is saved or closed, so nothing moves under the pointer on its way to *Save*.
+- **Who hears it: only this Mac.** Apple's recognisers that work on the device (`AppleListener`; `SpeechTranscriber`, and `DictationTranscriber` for Catalan, which the first
+  doesn't know): no sound leaves the Mac, nothing is recorded or kept, and macOS asks for the microphone alone, the first time it is pressed. A language that isn't on the Mac yet is
+  downloaded from Apple once, only after *Download*. Needs macOS 26: before it, the button is dimmed and says so. The same in the App Store version (sandbox: audio input).
+- What it hears well (measured with a synthetic voice, not people): *rápida*, *lenta*, *hidratos* and numbers, in a quiet room. Badly: brand names (Toujeo comes back as *Tokio*), noise,
+  and Catalan, where *lenta* is often lost. In those tests nearly all of them ended in a question; one was filled in wrong: *20 de Toujeo* in
+  Catalan was heard as *20*, which is rapid. A word that is lost can't be noticed, only seen in the form.
+- The Mac's own dictation (the microphone key) also works in the line. In an amount field it doesn't: a number field keeps only the digits it is given.
+- Dev, snapshot and test runs never open the microphone (`LaunchMode`); their words are made up (`SyntheticListener`).
+
+**States and exits**: *Off* → the microphone (⌘D). *First time* → macOS asks → *Allow*, or *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*, or type the
+sentence. *Not downloaded* → *Download* → its progress (*Stop*; it goes on with the window covered) → *is on this Mac now* → the microphone: it never opens by itself; *wasn't downloaded* → the microphone again. *Listening* → a pause, the microphone again (*Stop Dictation*),
+Escape, typing in a field, *Set*, or closing the window: what is filled in stays, to change or empty by hand. *Heard* → *Save*, *Cancel* / Escape (nothing saved), the microphone again, or the
+sentence put right. *Not clear* → say it again, correct the words, or fill in the field. *Nothing heard*, *No microphone found*, *stopped* → the microphone again, or type. VoiceOver:
+*Start Dictation* / *Stop Dictation*; it is quiet while the microphone is open and reads the amounts, the time and what wasn't understood when it closes.
+
 ## Mac App Store version (Mac)
 
 - Two versions of the one app `app.mauri.sukrara` (team QWUV9H4A3G, the same App Group, keychain group and widget),
@@ -532,7 +568,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
     Version shows *<version> · App Store version*
     without the update button or switches. The store brings the updates (App Review 2.4.5 vii).
   - **Sandboxed** (App Review 2.4.5 i) with exactly what it uses: network client (relays, Juggluco's web server),
-    Bluetooth (the wearer's phone nearby), the camera (QR scanner), files the person picks (the report's *Export
+    Bluetooth (the wearer's phone nearby), the camera (QR scanner), the microphone (a treatment said), files the person picks (the report's *Export
     CSV…*), the App Group shared with the widget, and the provisioning profile's Time Sensitive alarms,
     data-protection keychain and universal links. Its readings, treatments, log and alert sounds are in its container
     (`~/Library/Containers/app.mauri.sukrara/Data/Library/…`, the paths the GitHub version uses under the home

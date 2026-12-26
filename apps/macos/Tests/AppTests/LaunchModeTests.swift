@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
+import SukraraVoice
 import Testing
 
 @testable import SukraraApp
@@ -193,12 +194,15 @@ import Testing
         }
     }
 
-    /// The QR scanner's camera: only the installed app may open it; a dev, fixture or snapshot run never does (a debug
-    /// run gets the made-up feed instead, a release dev copy none), and the app's services never make one there.
-    @Test func onlyTheInstalledAppMayOpenTheCamera() throws {
+    /// The QR scanner's camera and the microphone of Add Treatment: only the installed app may open them; a dev, fixture or snapshot run never does (a debug
+    /// run gets a made-up one instead, a release dev copy none), and the app's services never make one there.
+    @Test func onlyTheInstalledAppMayOpenTheCameraAndTheMicrophone() throws {
         #expect(try plan(installed).services.allows(.camera))
         #expect(ServicesPlan.all.camera && !ServicesPlan.none.camera)
         #expect(!ServicesPlan.all.limited(by: .none).camera)
+        #expect(try plan(installed).services.allows(.microphone))
+        #expect(ServicesPlan.all.microphone && !ServicesPlan.none.microphone)
+        #expect(!ServicesPlan.all.limited(by: .none).microphone)
         let offline = [
             try plan(repoBundle, env: ["SUKRARA_DEV": "1"]),
             try plan(debugBundle, env: ["SUKRARA_DEV": "1", "SUKRARA_FIXTURE": "1"]),
@@ -212,11 +216,15 @@ import Testing
             let services = AppServices(plan: p)
             p.services.start(using: services)
             #expect(services.makeCamera == nil)
+            #expect(!p.services.allows(.microphone) && !p.services.enabled.contains(.microphone))
+            #expect(services.makeListener == nil)
             if case .snapshot = p.mode {
                 #expect(services.scannerCamera == nil)
+                #expect(services.speechListener == nil)
             } else {
                 #if DEBUG
                     #expect(services.scannerCamera?() is SyntheticCamera)
+                    #expect(services.speechListener?() is SyntheticListener)
                 #endif
             }
         }

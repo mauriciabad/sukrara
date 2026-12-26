@@ -6,6 +6,7 @@ import ServiceManagement
 import SukraraAlerts
 import SukraraCore
 import SukraraShare
+import SukraraVoice
 @preconcurrency import UserNotifications
 
 /// The app's `ServiceStarting`: the only code that creates the notification center, copies alert sounds, runs the
@@ -46,6 +47,9 @@ final class AppServices: ServiceStarting {
     /// Makes the Mac's camera for the QR scanner (`SystemCamera`; it opens the camera only while the scanner is on
     /// screen). nil unless the plan allows `.camera`: never in a dev, fixture or snapshot run.
     private(set) var makeCamera: (() -> any QRCamera)?
+    /// Makes what hears a treatment said (`AppleListener`; it opens the microphone only while the person speaks into the
+    /// form). nil unless the plan allows `.microphone`, and before macOS 26.
+    private(set) var makeListener: (() -> any SpeechListener)?
     private let makeWidget: () -> WidgetFeed
     let responder = NotificationResponder()
     /// Makes the updater (the `Sukrara` executable's Sparkle; nil in the App Store executable and in tests).
@@ -195,6 +199,8 @@ final class AppServices: ServiceStarting {
             break  // Bluetooth runs inside the follower runtime (`relays`)
         case .camera:
             makeCamera = { SystemCamera() }
+        case .microphone:
+            if #available(macOS 26, *) { makeListener = { AppleListener() } }
         case .lan:
             lan = JugglucoLanSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "juggluco", directoryHint: .isDirectory),
@@ -228,6 +234,21 @@ final class AppServices: ServiceStarting {
         #if DEBUG
             if case .snapshot = plan.mode { return nil }
             return { SyntheticCamera.feed() }
+        #else
+            return nil
+        #endif
+    }
+
+    /// What hears a treatment said in this run: the microphone when the plan allows it. In a debug dev or fixture run never
+    /// the microphone: the sound file of `SUKRARA_VOICE_FILE` through Apple's recogniser, else made-up words.
+    var speechListener: (() -> any SpeechListener)? {
+        if let makeListener { return makeListener }
+        #if DEBUG
+            if case .snapshot = plan.mode { return nil }
+            if #available(macOS 26, *), let file = ProcessInfo.processInfo.environment["SUKRARA_VOICE_FILE"] {
+                return { AppleListener(.file(URL(fileURLWithPath: file))) }
+            }
+            return { SyntheticListener(sentence: "Registra 18 de insulina lenta y 4 de rápida") }
         #else
             return nil
         #endif

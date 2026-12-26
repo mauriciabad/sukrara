@@ -53,6 +53,8 @@ Checks
   looks       the drawings of what a person wears: the Android drawables and the catalogue code are what tools/looks/gen.py
               makes of contracts/sensor/sensors.json, contracts/pump/{sets,pumps}.json, contracts/pens/pens.json and the
               Mac's SVGs
+  assistants  the rules that read a sentence, as code in Kotlin and Swift, are what tools/assistants/gen.py makes of
+              contracts/assistants/sentences
   strings     new hardcoded UI text in Android Kotlin; each module's values/ and values-es/ keys in sync
   cleartext   the app permits cleartext only to loopback (network_security_config, for Juggluco): every
               http:// / ws:// literal or "http"/"ws" scheme in Android Kotlin and Mac Swift, and every place that opens a
@@ -1626,6 +1628,23 @@ def check_looks(ch, rep):
             rep.add("FAIL", "looks", "%s is stale or edited by hand: run python3 tools/looks/gen.py and commit it." % p)
 
 
+def check_assistants(ch, rep):
+    """assistants: see the module doc. Only for a change of the rules, their code or the generator."""
+    if not any(p.startswith(("contracts/assistants/sentences/", "tools/assistants/")) or "/SentenceRules." in p for p in ch.files):
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("assistants_gen", os.path.join(HERE, "..", "assistants", "gen.py"))
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    try:
+        want = gen.outputs(lambda p: ch.blob(p) or "")
+    except Exception as e:  # rules that don't parse
+        return rep.add("FAIL", "assistants", "tools/assistants/gen.py can't read the rules: %r" % e)
+    for p, text in want.items():
+        if ch.blob(p) != text:
+            rep.add("FAIL", "assistants", "%s is stale or edited by hand: run python3 tools/assistants/gen.py and commit it." % p)
+
+
 NSC = ANDROID + "app/src/main/res/xml/network_security_config.xml"
 
 
@@ -2288,6 +2307,7 @@ STATIC = (
     (check_trend, ("trend",)),
     (check_settings, ("settings",)),
     (check_looks, ("looks",)),
+    (check_assistants, ("assistants",)),
     (check_states, ("states",)),
     (check_reused, ("reused",)),
     (check_durations, ("durations",)),

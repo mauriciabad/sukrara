@@ -8,6 +8,7 @@
     import SukraraCore
     import SukraraGraph
     import SukraraShare
+    import SukraraVoice
     import SwiftUI
 
     /// `sukrara-snap windows <dir>`: every window state with synthetic data, light + dark, default + large text.
@@ -532,6 +533,7 @@
                             save: { _, _ in }, cancel: {}))
                 ))
             out += timeScenes()
+            out += voiceScenes()
             let t0 = Int64(Date().timeIntervalSince1970)
             let rows: [TreatmentsModel.Row] = [
                 .init(treatment: Treatment(id: "1", k: .rapid, a: 4.5, t: t0 - 600, u: 1, o: .mac), delivery: .sending),
@@ -732,6 +734,45 @@
                 ),
                 ("pump-page-no-sets", page(["set-new"], sets: [], logged: false)),
             ] + quickScenes(t0: t0)
+        }
+
+        /// A treatment said into the form, with made-up words: heard, clear, not clear, corrected, and what can stand in the way.
+        private static func voiceScenes() -> [(String, AnyView)] {
+            func scene(
+                _ name: String, _ said: [String] = [], into fields: TreatmentForm.Fields = .init(),
+                state: TreatmentDictation.State = .off, problem: TreatmentDictation.Problem? = nil,
+                language: String = "es", usual: UsualAmounts = .init(), quick: QuickActions? = nil
+            ) -> (String, AnyView) {
+                let voice = TreatmentDictation(
+                    listener: SyntheticListener(), language: language, numbers: L10n.numbers, usual: { usual })
+                voice.show(state, saying: said, into: SaidForm(fields: fields), problem: problem)
+                let form = voice.form ?? SaidForm(fields: fields)
+                return (
+                    "treatment-voice-\(name)",
+                    AnyView(
+                        AddTreatmentView(
+                            focus: .rapid, fields: form.fields, when: form.when,
+                            quiet: { rapid, _, _ in rapid ? L10n.t("Highs quiet for \(Durations.text(60))") : nil },
+                            quick: quick, voice: voice, save: { _, _ in }, cancel: {}))
+                )
+            }
+            let part = PumpCard.Part(kind: .site, look: .set, days: 2)
+            let pump = QuickActions(now: { SetNow(offer: SetChoice(), part: part) })
+            let ten = Array(repeating: 5.0, count: 10)
+            return [
+                scene("off"), scene("listening", state: .listening),
+                scene("heard", ["18 de lenta y 4"], state: .listening),
+                scene("clear", ["Registra 18 de insulina lenta y 4 de rápida"]),
+                scene("time", ["Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos"]),
+                scene("corrected", ["18 de lenta y 4 de rápida", "ay perdón, 9 de rápida"]),
+                scene("unclear", ["6 de rápida y 18 de Tokio"]), scene("question", ["¿Me pongo 6 de rápida?"]),
+                scene("odd", ["22 de rápida"], usual: .init(rapid: ten, long: Array(repeating: 22, count: 10))),
+                scene("two-times", ["Me he puesto 6 de rápida hace 20 minutos y 18 de lenta hace 10 minutos"]),
+                scene("nothing", problem: .nothingHeard), scene("denied", problem: .microphoneDenied),
+                scene("download", problem: .needsDownload, language: "ca"),
+                scene("downloading", state: .downloading(0.4), language: "ca"),
+                scene("pump", ["9 unidades"], state: .listening, quick: pump),
+            ]
         }
 
         /// The time unfolded in the treatment window: *Now*, a time, another day, later than now (unfolded and folded).

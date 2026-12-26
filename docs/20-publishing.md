@@ -380,7 +380,7 @@ Built next to the GitHub version, like Android's flavors ([FEATURES › Mac App 
 | `SukraraDistribution` (Info.plist) | `github` | `appStore` |
 | Update check | once a day + *Check for Updates…* | none: not started (`ServicesPlan.all(for: .appStore)`), no menu item, no *Check now* |
 | About | *0.13.0 · GitHub version* | *0.13.0 · App Store version* |
-| Sandbox | no (hardened runtime) | `Bundle/appstore.entitlements.in`: network client, Bluetooth, files the person picks; plus the camera, the App Group and the profile's entitlements both versions have |
+| Sandbox | no (hardened runtime) | `Bundle/appstore.entitlements.in`: network client, Bluetooth, files the person picks; plus the camera, the microphone, the App Group and the profile's entitlements both versions have |
 | Signing | Developer ID + the Developer ID profiles, notarized | Apple Distribution + the Mac App Store profiles; the pkg with Mac Installer Distribution |
 | `CFBundleVersion` | `<versionCode>` | `<versionCode>.<yyMMdd>.<HHmm>` (a new one per upload) |
 | Checks | `verify-app.sh --notarized` | `verify-app.sh --app-store`, `pkgutil --check-signature`, `altool --validate-app` |
@@ -397,7 +397,7 @@ start from the defaults (no migration: CLAUDE.md).
 **What the sandbox changed in the shared code**: nothing broke. Every path comes from `homeDirectoryForCurrentUser`,
 which is the container in the sandbox (`~/Library/Containers/app.mauri.sukrara/Data`), so readings, treatments, the log
 and the alert sounds (`Library/Sounds` of the container, where notifications look for them) move there by themselves;
-the App Group, the data-protection keychain, `SMAppService`, the global shortcut (`RegisterEventHotKey`), the camera,
+the App Group, the data-protection keychain, `SMAppService`, the global shortcut (`RegisterEventHotKey`), the camera, the microphone,
 Bluetooth, the save panel and `Host.current()` work as before (checked with a sandboxed probe and the smoke run: no
 sandbox denial in the log). The Mac app opens no listening socket, so no `network.server`. Fixed on the way, in both
 versions, for App Review: the in-app medical reminder (setup's Welcome and About Sukrara, 1.4.1) and the
@@ -644,7 +644,7 @@ Not a medical device: setup, About and the description say that values can be wr
 
 Data: from the phone app, readings travel end-to-end encrypted (NIP-44) through public Nostr relays the developer doesn't run, or over Bluetooth nearby. What the app reads stays on the Mac. Insulin, carbs and notes that the person adds go only to the person they follow, when allowed, or to the Nightscout site they chose as the source (on from the start; Treatments both ways turns it off). No analytics, ads or crash reporting; the developer receives nothing.
 
-Entitlements: network client (the source the person chose), Bluetooth (the phone nearby), camera (scanning an invite QR code, nothing recorded), user-selected files (CSV export, importing a QR code image). A small helper inside the app opens Sukrara again after a crash, never after Quit. Open at login is a switch the person turns on.
+Entitlements: network client (the source the person chose), Bluetooth (the phone nearby), camera (scanning an invite QR code, nothing recorded), audio input (Add Treatment has a microphone button: the person says what they took, Apple's on-device speech recognition fills in the form, and they press Save; nothing recorded or sent, and no dose is ever suggested), user-selected files (CSV export, importing a QR code image). A small helper inside the app opens Sukrara again after a crash, never after Quit. Open at login is a switch the person turns on.
 
 Free software (GPL-3.0-or-later) by its only author: https://github.com/mauriciabad/sukrara
 ```
