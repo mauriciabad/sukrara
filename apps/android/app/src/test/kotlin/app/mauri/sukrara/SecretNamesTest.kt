@@ -56,8 +56,8 @@ class SecretNamesTest {
 
                 isConstant(name) -> listOf(name)
 
-                // a parameter of the function around it: what that one is called with
-                else -> given(text, text.substring(0, c.range.first), name)
+                // a parameter of the function around it: what that one is called with; or a value the class is made with
+                else -> given(text, text.substring(0, c.range.first), name).ifEmpty { madeWith(text, name) }
             }.also { check(it.isNotEmpty()) { "$file: the secret's name in ${c.value} can't be read: give it as a constant" } }
                 .map { valueOf(it, file, text) }
         }
@@ -79,6 +79,18 @@ class SecretNamesTest {
             .map { it.groupValues[1] }
             .filter(::isConstant)
             .toList()
+    }
+
+    /** What the class in [text] with the value [parameter] in its constructor is made with: its default, and every place that says one. */
+    private fun madeWith(
+        text: String,
+        parameter: String,
+    ): List<String> {
+        val made =
+            Regex("""(?s)\bclass (\w+)\((?:(?!\n\)).)*?\bval $parameter: String(?: = ([\w.]+))?,""").find(text) ?: return emptyList()
+        val (name, default) = made.destructured
+        val said = Regex("""\b$name\([^()]*\b((?:\w+\.)?[A-Z][A-Z_]+)\)""")
+        return listOf(default).filter(String::isNotEmpty) + code.flatMap { (_, t) -> said.findAll(t).map { it.groupValues[1] } }
     }
 
     /** The text of the constant [name], as [file] or the class it names says it. */

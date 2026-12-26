@@ -15,6 +15,7 @@
     "ds.marks.note": 4
   },
   "message": 2048,
+  "faceMessage": 1024,
   "keys": {"PAYLOAD": 1, "REQUEST": 2, "ANSWER": 3, "RING": 4},
   "requests": {
     "ask": {"n": 0, "fields": [["p", "profile"]]},

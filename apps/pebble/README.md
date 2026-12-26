@@ -10,8 +10,8 @@ download it yet, its look is a placeholder, and Sukrara for Android doesn't send
 |---|---|
 | `app/` | the watch app: `package.json`, `wscript`, `src/c/main.c` |
 | `hills/`, `tilt/` | the two watch faces: each its `package.json`, its listing and, in `src/c`, its drawing; a third one is a third folder |
-| `faces/` | what every face shares: the program (`main.c`) and the `wscript` |
-| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
+| `faces/` | what every face shares: what there is to show (`face.c`), the program with the way a new reading moves in (`main.c`), the `wscript`. A face adds `face_draw` |
+| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/arrow.js` (the trend as a picture), `src/glue.js` (around them; what each reading is for: [PEBBLE-FACES.md](../../docs/PEBBLE-FACES.md)), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
 | `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
 | `shared/pb_*` | what needs a Pebble: `pb_link` (messages, and the vibration for a ring), `pb_store` (its storage), `pb_plain` (the placeholder look). `test/link.c` runs the first two on `test/watch/`, a stand-in for the watch, and `test/say.c` the line's words; `test/phone.c` is the same as a program that Android's `PebbleMeetsWatchTest` talks to, so what the phone sends and what the watch does with it are tested together |
 | `shared/pb_kit`, `pb_line`, `pb_say` | **the drawing kit**, as approved ([SPEC](../../contracts/watchface/pebble/SPEC.md) §8): the ranges' colours and shapes, numbers, texts, arrows, marks, icons; the value with its arrow and the line under it; and, apart from the drawing, what that line says. `pb_fonts.h`: the number fonts with their metrics |
@@ -40,6 +40,19 @@ As on Garmin ([its README](../garmin/README.md#one-seam)): the **input** from th
 replaces its layout and drawing, one for rectangles and one for circles, and nothing before them. Never test the watch's name in
 the code: ask for the size, the shape and the colours.
 
+## The screens, on each watch's own software
+
+`test/screens` runs an app's own code in each watch's emulator, over made-up scenes (`scenes.py`), and fails when a picture isn't the approved one (`pictures.json`, fingerprints),
+when a scene leaves less than 256 bytes of the 2,016 of stack that a 64 KB watch gives, when a text is cut, and when the app closes. A forced include (`screens.h`) stands in for the clock, the
+language and Quiet Time, and measures: the app's files don't know of it. CI's job `pebble` runs it and keeps the pictures of a red run as `pebble-screens`.
+
+```sh
+apps/pebble/build.sh hills --screens
+~/.local/share/uv/tools/pebble-tool/bin/python apps/pebble/test/screens/screens.py hills emery,chalk /tmp/pictures [--record] [scene…]
+```
+
+After a change that was meant: look at the pictures, then `--record` and commit `pictures.json`. Another app joins with its scenes in `SCENES`.
+
 ## Building
 
 `apps/pebble/build.sh app | hills | tilt | plugin [--test]` (the SDK: [DEVELOPMENT.md](../../docs/DEVELOPMENT.md#pebble)) builds for all seven
@@ -61,5 +74,5 @@ Not inside the app's file, though that would be one install less:
 
 What it costs: two entries in the store, which the page in Sukrara links.
 
-It never serves a value that Sukrara would strike through, only its time and that it is old, and no answer is valid past that
-moment: most faces show what they were given for as long as they like.
+It never serves a value that Sukrara would strike through: from then on it says `---`, its time and that it is old. An answer says until when
+it is good (`validUntilMs`), and most faces show what they were given for as long as they like.

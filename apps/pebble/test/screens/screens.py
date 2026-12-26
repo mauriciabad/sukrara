@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The screens of a Pebble app, drawn by each watch's own software in its emulator (no window, no sound, no open port) and compared,
+pixel by pixel, with the ones approved: their fingerprints are in pictures.json. It also fails when a scene leaves less than 256
+bytes of stack on a watch that gives an app 2,016, when a text is cut, and when the app closes.
+
+  apps/pebble/build.sh <app> --screens
+  <the pebble tool's python> apps/pebble/test/screens/screens.py <app> <watch>[,<watch>…] <folder> [--record] [--jobs <n>] [scene…]
+
+The pictures go to <folder>/<app>/<watch>/, what the watch said to log.txt there. --record writes the fingerprints instead of
+comparing them. The tool's python: ~/.local/share/uv/tools/pebble-tool/bin/python."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "../../../..")
+PEBBLE = os.path.join(HERE, "../..")
+PICTURES = os.path.join(HERE, "pictures.json")
+sys.path[:0] = [HERE, os.path.join(PEBBLE, "tools")]
+import gen  # noqa: E402
+from scenes import SCENES  # noqa: E402
+
+SMALL = {"basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack; the first Pebble's isn't where it can be measured
+EVENTS = {"basalt", "diorite", "emery", "flint"}  # a timeline event can cover the face
+FREE = 256
+SETUP = 100
+NIGHT, SPANISH, TWELVE = 1, 2, 4
+
+
+def pebble(*args, **kw):
+    vnc = ["--vnc"] if sys.platform.startswith("linux") else []  # a machine without a screen (their guide)
+    return subprocess.run(["pebble", *args, *vnc], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=kw.get("timeout", 150))
+
+
+class Watch:
+    def __init__(self, app, watch, folder):
+        # in its own temporary folder: the tool's list of emulators is there, so only this one is ever stopped
+        from libpebble2.communication import PebbleConnection
+        from libpebble2.communication.transports.websocket import WebsocketTransport
+        from libpebble2.protocol.logs import AppLogMessage, AppLogShippingControl
+        from libpebble2.services.appmessage import AppMessageService
+        from pebble_tool.sdk.emulator import get_emulator_info
+        self.watch, self.folder = watch, folder
+        self.log = open(os.path.join(folder, "log.txt"), "w")
+        self.lines, self.heard = [], threading.Condition()
+        with open(os.path.join(ROOT, "contracts/watchface/payload/pebble.json"), encoding="utf-8") as f:
+            self.id = uuid.UUID(next(a["id"] for a in json.load(f)["apps"] if a["app"] == app))
+        for _ in range(3):
+            r = pebble("install", "--emulator", watch, os.path.join(PEBBLE, "build/%s-screens.pbw" % app))
+            self.say("install", r.returncode, (r.stdout + r.stderr).strip()[-600:])
+            if r.returncode == 0:
+                break
+        info = get_emulator_info(watch)
+        if not info:
+            raise SystemExit("%s %s: no emulator" % (app, watch))
+        self.pb = PebbleConnection(WebsocketTransport("ws://localhost:%s/" % info["pypkjs"]["port"]))
+        self.pb.connect()
+        self.pb.run_async()
+        self.pb.register_endpoint(AppLogMessage, self.logged)
+        self.pb.send_packet(AppLogShippingControl(enable=True))
+        self.messages = AppMessageService(self.pb)
+        time.sleep(1.5)
+
+    def say(self, *a):
+        print(time.strftime("%H:%M:%S"), *a, file=self.log, flush=True)
+
+    def logged(self, m):
+        t = m.message.decode("utf-8", "replace") if isinstance(m.message, bytes) else str(m.message)
+        t = t.strip("\0")
+        self.say("watch:", t)
+        with self.heard:
+            self.lines.append(t)
+            self.heard.notify_all()
+
+    def send(self, parts):
+        from libpebble2.services.appmessage import ByteArray
+        for _ in range(3):
+            done = threading.Event()
+            h = self.messages.register_handler("ack", lambda *a: done.set())
+            self.messages.send_message(self.id, {k: ByteArray(v) for k, v in parts.items()})
+            ok = done.wait(5)
+            self.messages.unregister_handler(h)
+            if ok:
+                return True
+        return False
+
+    def drawn(self, number):
+        """waits until this scene has been drawn"""
+        want = "scene %d drawn" % number
+        with self.heard:
+            return self.heard.wait_for(lambda: any(l.startswith(want) for l in self.lines), 6)
+
+    def picture(self):
+        from libpebble2.services.screenshot import Screenshot
+        for _ in range(4):
+            try:
+                return [bytes(r) for r in Screenshot(self.pb).grab_image()]
+            except Exception as e:  # noqa: BLE001 the tool's own errors, whatever they are: asked again
+                self.say("again", repr(e))
+                time.sleep(1)
+        raise SystemExit("%s: no picture" % self.watch)
+
+    def stop(self):
+        pebble("kill")
+
+
+def save(rows, path, round_):
+    from PIL import Image
+    w, h = len(rows[0]) // 3, len(rows)
+    im = Image.frombytes("RGB", (w, h), b"".join(rows)).convert("RGBA")
+    if round_:
+        px, r = im.load(), w / 2
+        for y in range(h):
+            for x in range(w):
+                if (x + .5 - r) ** 2 + (y + .5 - r) ** 2 > r * r:
+                    px[x, y] = (0, 0, 0, 0)
+    im.save(path)
+
+
+def run(app, watch, folder, only):
+    """one watch: {scene: fingerprint}, and what is wrong"""
+    os.makedirs(folder, exist_ok=True)
+    m = gen.model(gen.from_disk)
+    scenes = [s for s in SCENES[app]() if (not only or s.name in only) and (not s.event or watch in EVENTS)]
+    prints, wrong, w = {}, [], Watch(app, watch, folder)
+    try:
+        event = False
+        for number, s in enumerate(scenes, 1):
+            if s.event and not event:
+                event = True
+                w.say("a timeline event over the face", pebble("emu-set-timeline-quick-view", "on", "--emulator", watch).returncode)
+                time.sleep(3)
+            for x, n in ((s.before, 1000 + number), (s, number)):
+                if x is None:
+                    continue
+                w.say("scene", n, x.name)
+                flags = (NIGHT if x.night else 0) | (SPANISH if x.es else 0) | (TWELVE if x.twelve else 0)
+                parts = {SETUP: struct.pack("<BHiH", flags, n, x.now, x.ms)}
+                if x.has_payload:
+                    parts[1] = x.bytes(gen, m)
+                if not w.send(parts) or not w.drawn(n):
+                    wrong.append("%s: the app has closed or doesn't draw" % x.name)
+                    return prints, wrong
+            time.sleep(.12)  # the screen follows the drawing
+            rows = w.picture()
+            prints[s.name] = hashlib.sha256(b"".join(rows)).hexdigest()[:16]
+            save(rows, os.path.join(folder, s.name + ".png"), watch in ("chalk", "gabbro"))
+        names = {n: s.name for n, s in enumerate(scenes, 1)}
+        most = (0, "")
+        for l in w.lines:
+            q = re.match(r"scene (\d+) (.*)", l)
+            if not q or int(q[1]) not in names:
+                continue
+            name = names[int(q[1])]
+            if q[2].startswith("CUT"):
+                wrong.append("%s: %s" % (name, q[2]))
+            k = re.search(r"stack (\d+) of (\d+)", q[2])
+            if k:
+                most = max(most, (int(k[1]), name + (" (its message)" if "message" in q[2] else "")))
+        w.say("the most of the stack:", *most)
+        print("%s %s: %d screens; stack %d at the most (%s)" % (app, watch, len(prints), *most), flush=True)
+        if watch in SMALL and 2016 - most[0] < FREE:
+            wrong.append("%s: %d bytes of stack, less than %d free" % (most[1], most[0], FREE))
+    finally:
+        w.stop()
+    return prints, sorted(set(wrong))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("app", choices=sorted(SCENES))
+    p.add_argument("watches")
+    p.add_argument("folder")
+    p.add_argument("scenes", nargs="*")
+    p.add_argument("--record", action="store_true")
+    p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
+    a = p.parse_args()
+    os.environ.setdefault("PEBBLE_QEMU_PATH", os.path.join(PEBBLE, "tools/qemu-quiet.sh"))
+    os.environ["PYTHONUNBUFFERED"] = "1"
+    if a.one:
+        prints, wrong = run(a.app, a.watches, a.folder, a.scenes)
+        with open(os.path.join(a.folder, "result.json"), "w", encoding="utf-8") as f:
+            json.dump({"prints": prints, "wrong": wrong}, f)
+        os._exit(0)  # the connection's threads don't end by themselves
+    if subprocess.run(["pgrep", "-x", "qemu-pebble"], capture_output=True).returncode == 0:
+        sys.exit("screens.py: another Pebble emulator is running: wait until it has ended")
+    left, going, results = a.watches.split(","), {}, {}
+    while left or going:
+        while left and len(going) < a.jobs:
+            w = left.pop(0)
+            folder = os.path.abspath(os.path.join(a.folder, a.app, w))
+            os.makedirs(folder, exist_ok=True)
+            env = dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix="screens-"))
+            going[w] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), "--one", a.app, w, folder, *a.scenes], env=env), folder, time.time())
+        for w, (process, folder, began) in list(going.items()):
+            if process.poll() is None and time.time() - began < 420:
+                continue
+            process.kill()
+            path = os.path.join(folder, "result.json")
+            results[w] = json.load(open(path)) if os.path.exists(path) else {"prints": {}, "wrong": ["it didn't finish: %s/log.txt" % folder]}
+            del going[w]
+        time.sleep(.5)
+    known = json.load(open(PICTURES)) if os.path.exists(PICTURES) else {}
+    bad = 0
+    for w, r in results.items():
+        old = known.setdefault(a.app, {}).get(w, {})
+        if a.record:
+            known[a.app][w] = dict(old, **r["prints"]) if a.scenes else r["prints"]
+        else:
+            r["wrong"] += ["%s: %s" % (s, "not the approved picture" if s in old else "new, no approved picture") for s, f in r["prints"].items() if old.get(s) != f]
+        for x in r["wrong"]:
+            print("FAIL %s %s: %s" % (a.app, w, x))
+        bad += len(r["wrong"])
+    if a.record:
+        known = {x: {w: dict(sorted(known[x][w].items())) for w in sorted(known[x])} for x in sorted(known)}
+        with open(PICTURES, "w", encoding="utf-8") as f:
+            f.write(json.dumps(known, indent=1) + "\n")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -203,7 +203,7 @@ int main(void) {
   is("Quiet Time", watch_buzzes, 2);
   phone(p, c->n, through);
   is("Quiet Time, and the person lets it through", watch_buzzes, 3);
-  static uint8_t longest[SK_MESSAGE];
+  static uint8_t longest[SK_FACE_MESSAGE];
   is("the longest payload fits with a ring", phone(longest, sizeof longest, through), true);
   is("damaged, its ring still counts", watch_buzzes, 4);
 
@@ -214,7 +214,7 @@ int main(void) {
   pb_link_open(SK_PROFILE_FACE, changed);
   phone(p, c->n, NULL);
   is("shown though not kept", pb_data()->any && pb_data()->payload.g.on, true);
-  uint8_t broken[SK_MESSAGE];
+  uint8_t broken[SK_FACE_MESSAGE];
   memcpy(broken, p, c->n);
   sent_at(broken, t0 + 60);
   phone(broken, c->n - 1, NULL);

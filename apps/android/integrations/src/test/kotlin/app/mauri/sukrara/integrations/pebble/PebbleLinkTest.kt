@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.KindFacts
@@ -45,6 +46,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -137,7 +139,7 @@ class PebbleLinkTest {
             d,
             { lines += it },
             entries,
-            WatchKey(secure, clock),
+            WatchKey(secure, clock, SecretName.PEBBLE_WATCH),
             memory = memory,
             locked = { locked },
             otherWatch = { otherWatch },
@@ -303,7 +305,7 @@ class PebbleLinkTest {
             pebble.got.clear()
             val id = "3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b"
             val now = clock.now().epochSecond
-            val write = entry(id, 0, "4.5", now, WatchKey(secure, clock).get()!!)
+            val write = entry(id, 0, "4.5", now, WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!)
             repeat(2) { assertTrue(link.message(PebblePhoneApp.Gravel, PebbleApp.App.id, "w1", mapOf(PebblePlan.KEY_REQUEST to write))) }
             wait(3)
             assertEquals(1, entries.stored.size)
@@ -315,7 +317,34 @@ class PebbleLinkTest {
             )
             assertFalse("another maker's app", link.message(PebblePhoneApp.Gravel, UUID.randomUUID().toString(), "w1", mapOf(2 to write)))
             val said = lines.joinToString()
-            for (secret in listOf("4.5", "62", id, "w1", WatchKey.hex(WatchKey(secure, clock).get()!!))) assertFalse(secret, secret in said)
+            for (secret in listOf("4.5", "62", id, "w1", WatchKey.hex(WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!))) {
+                assertFalse(
+                    secret,
+                    secret in said,
+                )
+            }
+        }
+
+    /** Garmin's key judges what its watches kept from before it was made (#429): made or given early, by a Pebble, it would log that by itself. */
+    @Test
+    fun aPebblesKeyIsItsOwnAndMakesNoneForGarmin() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.App.id)
+            val given =
+                WatchKey.hex(
+                    pebble.got
+                        .single()
+                        .parts
+                        .getValue(PebblePlan.KEY_PAYLOAD),
+                )
+            val pebbles = WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!
+            assertTrue("the app got its key", WatchKey.hex(pebbles) in given)
+            assertNull("no key for Garmin", secure.read(SecretName.WATCH_KEY))
+            clock.advance(Duration.ofDays(9))
+            val garmins = WatchKey(secure, clock)
+            assertFalse(pebbles.contentEquals(garmins.get()))
+            assertEquals("made when Garmin's link first asks", clock.now(), garmins.since())
         }
 
     private fun entry(
@@ -376,7 +405,14 @@ class PebbleLinkTest {
                 val answer = PebbleWire.ask(door, message, 1_000).also { wait(5) } ?: return null
                 return answer.getBundle(PebbleWire.RESULTS)?.getString(PebbleWire.TYPE) ?: "empty"
             }
-            val write = entry("3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b", 0, "4.5", clock.now().epochSecond, WatchKey(secure, clock).get()!!)
+            val write =
+                entry(
+                    "3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    0,
+                    "4.5",
+                    clock.now().epochSecond,
+                    WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!,
+                )
 
             fun nothing(why: String) {
                 assertEquals(why, 0, pebble.tries + entries.stored.size)

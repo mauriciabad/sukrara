@@ -259,7 +259,8 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
   glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
   so its glucose is struck at 5 minutes.
 - **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character;
-  anything else too long isn't sent. No message is over 2,048 bytes; a full day with 64 treatments takes about 1,500.
+  anything else too long isn't sent. No message is over 2,048 bytes, and none for a face over 1,024 (`faceMessage`: the first Pebble
+  has 24 KB for a face and its message box); a full day with 64 treatments takes about 1,500, a face about 200.
 
 ### The watch's requests
 
@@ -308,8 +309,8 @@ The app logs rapid insulin, long-acting insulin and carbs with `POST http://127.
 Garmin Connect's proxy (`makeWebRequest`; before API 6.0.3 a POST can only send its params as a form or JSON body, so
 both are taken). Another app on the phone can reach 127.0.0.1 too, so **every write is signed with `key`**, which only
 Garmin Connect's push to the app's id carries, or the Pebble app's to ours (docs/47 §6, docs/68); a write needs one delivered push, and an app that never got
-one has nothing to log against anyway. The phone makes the key once and keeps **when it made it** with it (below, *What
-waited for a key*).
+one has nothing to log against anyway. The phone makes the key once, one for Garmin and one for Pebble, and keeps **when it made it** with it
+(below, *What waited for a key*).
 
 **Request** (`entries.json` `cases`): a JSON object (`Content-Type: application/json`) or a form
 (`application/x-www-form-urlencoded`), at most 1 KB, **every value a string**:

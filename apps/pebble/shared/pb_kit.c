@@ -311,6 +311,18 @@ PART cross(int x, int y, int h, int stroke, GColor c) {
   line(x - h + 3, y + h - 3, x + h - 3, y - h + 3, stroke, c);
 }
 
+void line_icon(int i, int x, int y, int s, GColor c, GColor ground) {
+  int h = s / 2;
+  if (i == I_BELL || i == I_OFF) {
+    bell(x, y, s, c);
+    if (i == I_OFF) crossed(x, y, h, c, ground);
+  } else if (i == I_STATE) {
+    rect(x - h + 2, y - h + 2, 2 * h - 4, 2 * h - 4, 1, c);
+  } else {
+    drop(x, y, s, i == I_DROPOLD, c, ground);
+  }
+}
+
 void icon(int i, int x, int y, int s, GColor c, GColor ground) {
   int h = s / 2, w = s >= 20 ? 4 : s >= 13 ? 3 : 2, dot = 2 + (s > 18), d = i == I_DOWN ? 1 : -1;
   switch (i) {
@@ -333,13 +345,6 @@ void icon(int i, int x, int y, int s, GColor c, GColor ground) {
     case I_RETRY:
       arc(x, y, h - 2, 60, 350, 3, c);
       triangle(x + h + 1, y - 2, x + h, y - h - 1, x + 1, y - h / 2 + 1, c);
-      break;
-    case I_BELL:
-      bell(x, y, s, c);
-      break;
-    case I_OFF:
-      bell(x, y, s, c);
-      crossed(x, y, h, c, ground);
       break;
     case I_LESS:
       if (s < 18) {
@@ -370,13 +375,6 @@ void icon(int i, int x, int y, int s, GColor c, GColor ground) {
     case I_CAL:
       calendar(x, y, h, c, ground);
       break;
-    case I_DROP:
-    case I_DROPOLD:
-      drop(x, y, s, i == I_DROPOLD, c, ground);
-      break;
-    case I_STATE:
-      rect(x - h + 2, y - h + 2, 2 * h - 4, 2 * h - 4, 1, c);
-      break;
     case I_TIR:
       arc(x, y, h - 1, 0, 281, s >= 14 ? 3 : 2, c);
       break;
@@ -384,5 +382,7 @@ void icon(int i, int x, int y, int s, GColor c, GColor ground) {
     case I_UP:
       triangle(x - h, y - d * h / 2, x + h, y - d * h / 2, x, y + d * h / 2, c);
       break;
+    default:
+      line_icon(i, x, y, s, c, ground);
   }
 }

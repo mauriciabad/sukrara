@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.pebble
 
+import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
@@ -191,7 +192,7 @@ class PebbleMeetsWatchTest {
                 d,
                 {},
                 entries,
-                WatchKey(InMemorySecureStore(), clock),
+                WatchKey(InMemorySecureStore(), clock, SecretName.PEBBLE_WATCH),
                 alerts,
                 InMemoryStateStore(PebbleMemory()),
                 post = { kind -> posted.add(kind) },

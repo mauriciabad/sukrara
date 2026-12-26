@@ -1,0 +1,33 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The screens' tests on the watch's own software (screens.py): `build.sh <app> --screens` puts this before every file of the app, so
+// that the app's own code runs unchanged with a clock, a language and a Quiet Time that the test sets, and says how deep its
+// drawing went into the stack and which text it cut. No other build has it (tools/verify_pbw.py looks).
+#pragma once
+#include <pebble.h>
+
+time_t screens_time(time_t *t);
+uint16_t screens_time_ms(time_t *s, uint16_t *ms);
+const char *screens_locale(void);
+bool screens_24h(void);
+bool screens_quiet(void);
+void screens_update_proc(Layer *layer, LayerUpdateProc f);
+void screens_inbox(AppMessageInboxReceived f);
+void screens_tick(TimeUnits units, TickHandler f);
+void screens_text(GContext *g, const char *s, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a);
+
+#ifndef SCREENS_OWN
+#undef quiet_time_is_active
+#undef localtime
+#define time(t) screens_time(t)
+#define time_ms(s, ms) screens_time_ms(s, ms)
+#define localtime(t) gmtime(t)
+#define i18n_get_system_locale() screens_locale()
+#define clock_is_24h_style() screens_24h()
+#define quiet_time_is_active() screens_quiet()
+#define layer_set_update_proc(layer, f) screens_update_proc(layer, f)
+#define app_message_register_inbox_received(f) screens_inbox(f)
+#define tick_timer_service_subscribe(units, f) screens_tick(units, f)
+#define graphics_draw_text(...) screens_text(__VA_ARGS__)
+#endif

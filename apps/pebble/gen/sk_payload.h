@@ -12,10 +12,12 @@
 #define SK_NEVER (-1) // an `until` without an end
 #define SK_HEAD 26 // the bytes that never move: version, profile, sent, unit, bands, the glucose's time and value
 #define SK_MESSAGE 2048 // the longest message
+#define SK_FACE_MESSAGE 1024 // a face's
 enum { SK_PROFILE_FACE = 0, SK_PROFILE_APP = 1, SK_PROFILE_FIELD = 2 };
 #ifndef SK_PROFILES
 #define SK_PROFILES 7 // which profiles this build reads, a bit each
 #endif
+#define SK_IDS(n) (SK_PROFILES == 1 ? 1 : n) // a face writes nothing: its treatments come without their ids
 typedef struct {
   const char *s; // not ended by a 0
   uint16_t n;
@@ -104,7 +106,7 @@ typedef struct {
   uint8_t k_n;
   int32_t a[64];
   uint8_t a_n;
-  char i[64][8];
+  char i[SK_IDS(64)][8];
   uint8_t i_n;
 } SkTx;
 typedef struct {

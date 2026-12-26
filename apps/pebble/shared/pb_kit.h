@@ -97,3 +97,5 @@ void mark(int kind, int x, int y, int s); // in its colour
 
 // ---- icons (pb_marks.h); [ground]: what they stand on ----
 void icon(int i, int x, int y, int s, GColor c, GColor ground);
+// those of the line under the glucose alone: I_BELL, I_OFF, I_DROP, I_DROPOLD, I_STATE. A face that draws no others leaves them out
+void line_icon(int i, int x, int y, int s, GColor c, GColor ground);
