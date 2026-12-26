@@ -14,6 +14,17 @@
     <description>Updates of Sukrara for Mac (the GitHub and Homebrew version).</description>
     <language>en</language>
     <item>
+      <title>Sukrara 0.25.0</title>
+      <pubDate>Sat, 26 Dec 2026 18:53:52 GMT</pubDate>
+      <sparkle:version>25000</sparkle:version>
+      <sparkle:shortVersionString>0.25.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/mauriciabad/sukrara/releases/tag/mac-v0.25.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Ask ChatGPT and Claude about the glucose.</b> "How is it now?", "How was the night?", "What did I log today?", in their Mac apps: connect them in Settings › Assistants. They only read, never log or mute, and it is off until you turn it on. What they read goes to OpenAI or Anthropic. The same questions work in Shortcuts, and in Spotlight from macOS 26, where the answer stays on the Mac.</li><li><b>Add by voice</b> (<a href="https://github.com/mauriciabad/sukrara/issues/200">#200</a>): <i>Add Treatment</i> has a microphone (⌘D). Say <i>18 long-acting and 4 rapid 20 minutes ago</i>, in Spanish, Catalan or English: the form fills in, and you press <i>Save</i>. Your voice is turned into words on your Mac and goes nowhere. Needs macOS 26.<ul><li>Put it right in the same breath: <i>sorry, 9 rapid</i>.</li><li>What it doesn't understand fills in nothing: you see what was heard and what to say. An amount that isn't your usual one, or may have been cut off, is marked.</li></ul></li></ul>]]></description>
+      <enclosure url="https://github.com/mauriciabad/sukrara/releases/download/mac-v0.25.0/Sukrara-0.25.0.dmg" length="29695005" type="application/octet-stream"
+        sparkle:edSignature="88UCshM+uPNhpPgVnNCPj9TGjJr/yLb7xzb3gdJ9bOjNTXDMDPUKHZXaruvl9I4xz8MbMO5gwM5pUuW3+IdJBg=="/>
+    </item>
+    <item>
       <title>Sukrara 0.24.2</title>
       <pubDate>Sat, 26 Dec 2026 16:18:10 GMT</pubDate>
       <sparkle:version>24002</sparkle:version>
