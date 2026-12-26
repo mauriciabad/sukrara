@@ -19,6 +19,14 @@ struct HistoryPastAlertsTests {
         }
     }
 
+    /// iOS ends the app and starts it again.
+    private func startAgain(_ world: LiveWorld, plansAhead: Bool = false) async {
+        await world.logic.doors.history.pastAlerts?.settled()
+        world.endAndMakeAgain()
+        world.logic.alerts.plansAhead = plansAhead
+        await world.start()
+    }
+
     @Test func aLowItsMuteAndItsEndAreListedNewestFirst() async {
         let world = LiveWorld()
         await world.start()
@@ -60,8 +68,7 @@ struct HistoryPastAlertsTests {
         await world.reading(120)
         #expect(lines(world).filter { $0 == "allBack" }.count == 1)
         for _ in 0..<2 {
-            world.endAndMakeAgain()
-            await world.start()
+            await startAgain(world)
             #expect(lines(world).filter { $0 == "allBack" }.count == 1)
         }
         _ = await world.logic.muteAll(.untilTurnedOff)
@@ -79,9 +86,7 @@ struct HistoryPastAlertsTests {
         _ = await world.logic.muteAll(.until(last.addingTimeInterval(10 * 60)))
         world.clock.advance(by: 90 * 60)
         for _ in 0..<2 {
-            world.endAndMakeAgain()
-            world.logic.alerts.plansAhead = true
-            await world.start()
+            await startAgain(world, plansAhead: true)
             let notes = try #require(world.logic.doors.history.pastAlerts).lately(at: world.clock.now)
             #expect(notes.filter { $0.what == .allBack }.map(\.at) == [last.addingTimeInterval(10 * 60)])
             let silent = notes.filter { $0.kind == .noData && $0.what == .fired }
@@ -93,8 +98,7 @@ struct HistoryPastAlertsTests {
         let world = LiveWorld()
         await world.start()
         await world.reading(60)
-        world.endAndMakeAgain()
-        await world.start()
+        await startAgain(world)
         #expect(lines(world) == ["fired low 60"])
         world.clock.advance(by: 25 * 3600)
         #expect(lines(world).isEmpty)

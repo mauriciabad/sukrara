@@ -7,7 +7,7 @@ import SukraraAlerts
 import SukraraCore
 
 /// The last day's alerts of this iPhone, and what was done about them: what the alert rules leave to be listed
-/// (`AlertController.noted`). It is written down after the alert has rung, and no rule reads it.
+/// (`AlertController.onNote`). It is written down after the alert has rung, and no rule reads it.
 @Observable
 final class PastAlerts {
     nonisolated struct Kept: Codable, Equatable, Sendable {
@@ -25,10 +25,15 @@ final class PastAlerts {
 
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let clock: any TimeSource
+    /// Keeps iOS from stopping the app while a line is written (`LiveLogic.hold`).
+    @ObservationIgnored private let hold: (String) -> @Sendable () -> Void
+    @ObservationIgnored private var writing: Task<Void, Never>?
+    @ObservationIgnored private var isUnwritten = false
 
-    init(_ file: URL, clock: any TimeSource) {
-        self.file = file
-        self.clock = clock
+    init(
+        _ file: URL, clock: any TimeSource, hold: @escaping (String) -> @Sendable () -> Void = { _ in {} }
+    ) {
+        (self.file, self.clock, self.hold) = (file, clock, hold)
         kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
     }
 
@@ -54,8 +59,26 @@ final class PastAlerts {
         keep()
     }
 
-    // a disk that refuses costs a line after a restart, never an alert
+    // written beside the main thread: the line may come in the moment of a low, which waits for no disk. One that refuses costs a line
+    // after a restart, never an alert
     private func keep() {
+        isUnwritten = true
+        guard writing == nil else { return }
+        let release = hold("past alerts")
+        writing = Task {
+            while isUnwritten {
+                isUnwritten = false
+                await Self.write(kept, to: file)
+            }
+            writing = nil
+            release()
+        }
+    }
+
+    @concurrent nonisolated private static func write(_ kept: Kept, to file: URL) async {
         if let data = try? JSONEncoder().encode(kept) { try? StoreFiles.write(data, to: file) }
     }
+
+    /// All of it is on the disk.
+    func settled() async { await writing?.value }
 }

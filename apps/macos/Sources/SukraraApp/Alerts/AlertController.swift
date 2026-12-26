@@ -59,17 +59,20 @@ final class AlertController {
         /// Another source or person: nothing said before is about them.
         case reset
     }
-    /// The lines of the alerts' recent history (`AlertNotes`), each once what it is about was shown: an iPhone lists them. Those from
-    /// before this was set come at once.
-    @ObservationIgnored var noted: ((AlertNote) -> Void)? {
+    /// The lines of the alerts' recent history (`AlertNotes`), each once what it is about was shown: an iPhone lists them. Nothing here
+    /// asks the listener or its lines anything, so with or without one every alert is the same (`AlertNotesTests`). Those from before
+    /// this was set come at once.
+    @ObservationIgnored var onNote: ((AlertNote) -> Void)? {
         didSet {
-            guard let noted else { return }
+            guard let onNote else { return }
             let waited = unheardNotes
             unheardNotes = []
-            waited.forEach(noted)
+            waited.forEach(onNote)
         }
     }
+    /// A Mac lists none: the newest few are all that wait.
     @ObservationIgnored private var unheardNotes: [AlertNote] = []
+    private static let mostUnheard = 50
     @ObservationIgnored private var lines = AlertNotes()
     /// Whether this Mac can add treatments now (following with *Can add treatments*): the notifications then offer *Treatment*
     /// (elsewhere Add Treatment couldn't open; the click already opens the panel).
@@ -187,7 +190,6 @@ final class AlertController {
             saved?.engine, context: AlertContext(settings: settings, timeZone: zone(), wearersOwn: wearersOwn),
             at: clock.now)
         self.engine = engine
-        if let left { unheardNotes = Self.notedMeanwhile(left, now: clock.now, &lines) }
         before = self.engine.takeSource()
         aheadBefore = saved?.ahead?.filter { $0.at > clock.now }
         if let last = saved?.engine.lastNow { closed = max(0, clock.now.timeIntervalSince(last)) }
@@ -230,6 +232,7 @@ final class AlertController {
         for g in Self.onScreen(left, now: clock.now) where self.engine.showing(g) == nil && !effects.clears(g) {
             remove(g)
         }
+        if let left { noteDown(Self.notedMeanwhile(left, now: clock.now, &lines)) }
         noteDown(lines.of(effects, at: clock.now))
         resumeMirrored()
         engineWake = [engineWake, self.engine.nextCheck(after: clock.now)].compactMap { $0 }.min()
@@ -744,7 +747,11 @@ final class AlertController {
     /// For the recent history, after what it is about was shown: no alert waits for a list.
     private func noteDown(_ new: [AlertNote?]) {
         let new = new.compactMap(\.self)
-        if let noted { new.forEach(noted) } else { unheardNotes += new }
+        if let onNote {
+            new.forEach(onNote)
+        } else {
+            unheardNotes = (unheardNotes + new).suffix(Self.mostUnheard)
+        }
     }
 
     /// What iOS rang by its plan while Sukrara was closed (`rungMeanwhile`), each at its own time. Of the steps only the rules'
@@ -1084,10 +1091,8 @@ final class AlertController {
     private func run(_ effects: [AlertEffect]) {
         // a timed Mute all that ran out by itself, logged before what it lets ring (Unmute all ends it early: no line)
         let allEnd = engine.muteAllEnd(at: clock.now)
-        if let seen = muteAllSeen, seen <= clock.now, allEnd == nil {
-            notifier.log(AlertLog.allBack)
-            noteDown([AlertNote(.allBack, at: seen)])
-        }
+        let ended = muteAllSeen.flatMap { $0 <= clock.now && allEnd == nil ? $0 : nil }
+        if ended != nil { notifier.log(AlertLog.allBack) }
         muteAllSeen = allEnd
         for effect in effects {
             switch effect {
@@ -1107,6 +1112,7 @@ final class AlertController {
         refreshNotes()
         refreshUI()
         save()
+        if let ended { noteDown([AlertNote(.allBack, at: ended)]) }
     }
 
     /// Wakes at the engine's next check, or earlier at a shown value's next freshness step (its time, then the ring).

@@ -16,7 +16,7 @@ final class HistoryPart: HubPart, HistoryAsks {
     init(_ hub: LiveLogic, _ door: HistoryDoor) {
         (self.hub, self.door) = (hub, door)
         door.hub = self
-        door.pastAlerts = PastAlerts(hub.files.pastAlerts, clock: hub.clock)
+        door.pastAlerts = PastAlerts(hub.files.pastAlerts, clock: hub.clock, hold: hub.hold)
         door.sensorCalendar = SensorCalendar(
             hub.files.sensorCalendar, calendar: Self.calendar(hub.isMadeUp), clock: hub.clock)
     }
@@ -29,7 +29,7 @@ final class HistoryPart: HubPart, HistoryAsks {
         return NoCalendar()
     }
 
-    func begin() async { hub.alerts.noted = { [weak self] in self?.note($0) } }
+    func begin() async { hub.alerts.onNote = { [weak self] in self?.note($0) } }
 
     /// A line of the last day's alerts, about whoever's glucose is open.
     func note(_ line: AlertNote) {
@@ -52,4 +52,8 @@ final class HistoryPart: HubPart, HistoryAsks {
     }
 
     func cameToFront() { door.sensorCalendar?.look() }
+
+    // iOS may stop Sukrara right after
+    func woken() async { await door.pastAlerts?.settled() }
+    func wentAway() async { await door.pastAlerts?.settled() }
 }

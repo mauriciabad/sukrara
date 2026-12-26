@@ -25,7 +25,7 @@ final class FollowersAlerts {
     private let zone: () -> TimeZone
     private let send: (String) -> Void
     /// That they were told of a very low nobody answered here, and of its answer (`PastAlerts`).
-    var noted: ((AlertNote) -> Void)?
+    var onNote: ((AlertNote) -> Void)?
     private var engine: AlertEngine
     private var watch = EscalationWatch()
 
@@ -93,8 +93,8 @@ final class FollowersAlerts {
         {
             send(Self.json(event, last: engine.context.latest, at: now))
             switch event {
-            case .fire(let f, let esc?): noted?(AlertNote(.escalated, f.kind, at: now, minutes: esc))
-            case .answered(let kind, _): noted?(AlertNote(.answered, kind, at: now))
+            case .fire(let f, let esc?): onNote?(AlertNote(.escalated, f.kind, at: now, minutes: esc))
+            case .answered(let kind, _): onNote?(AlertNote(.answered, kind, at: now))
             case .fire, .show, .clear: break
             }
         }

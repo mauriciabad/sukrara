@@ -793,7 +793,7 @@ final class LiveLogic: Logic {
             of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts, clock: clock,
             wake: makesWake(), zone: zone
         ) { [weak share] in share?.alert($0) }
-        theirs.noted = { [weak self] in
+        theirs.onNote = { [weak self] in
             if self?.share?.facts.followers.isEmpty == false { self?.parts.history.note($0) }
         }
         followersAlerts = theirs
