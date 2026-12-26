@@ -4,6 +4,15 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.28.6 — 2026-12-26
+
+- **Alerts reach a Pebble.** With Pebble's app, Gravel, microPebble or Gadgetbridge on the phone, Settings › Alerts now suggests *Separate alert
+  notifications*, without which a watch gets hardly any of Sukrara's alerts. With it on, the watch buzzes once for each ring and not every time the
+  glucose moves, a repeat always buzzes, and you can mute with one press: *Mute 30 min* or *Mute 1 h* (#417).
+- **An alert no longer stays silent because another app beeped.** While you dictate to an app or talk to an assistant, Android keeps every
+  notification's sound back, and Sukrara sounds the alert itself. It could take the other app's beep for the alert and stay silent. That could
+  happen to an alert at notification volume: the first one after Sukrara had started, or any whose sound you had picked in Android's settings (#431).
+
 ## 0.28.5 — 2026-12-26
 
 - **A very low after a gap no longer leaves the phone dark.** When a very low was the first reading after a gap (*No data*), or came in the same moment as
