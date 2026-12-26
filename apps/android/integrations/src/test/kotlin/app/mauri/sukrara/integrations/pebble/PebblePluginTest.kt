@@ -53,7 +53,7 @@ class PebblePluginTest {
             "unit" to "mgdl",
             "bands" to listOf(55, 70, 140, 180, 250, 300),
             "hist" to "",
-            "g" to mapOf("t" to clock.now().epochSecond, "v" to 112),
+            "g" to mapOf("t" to clock.now().epochSecond.toInt(), "v" to 112),
             "tr" to listOf(mapOf("id" to "a treatment")),
             "pump" to "a pump",
         )
