@@ -500,6 +500,7 @@ class PebbleLink(
     override fun takes(
         kind: String,
         locked: Boolean,
+        quiet: Boolean,
     ): Boolean {
         val s = _state.value
         val app = s.phoneApp
@@ -508,6 +509,7 @@ class PebbleLink(
         if (otherWatch()) return byNotification(kind)
         // contracts/alerts "On the wrist": what rings in the person's hand stays on the phone
         if (!locked) return true
+        if (quiet) return shown(s) || (s.watches.isNotEmpty() && byNotification(kind))
         if (s.answering != true) return byNotification(kind)
         val scope = scope ?: return false
         if (s.watches.isEmpty()) {
@@ -561,13 +563,23 @@ class PebbleLink(
         s: PebbleLinkState,
         w: PebbleWatch,
     ): Way? {
-        fun reads(uuid: String) = s.heard[uuid.lowercase()] == PebblePlan.VERSION
-        val open = w.device.open?.takeIf { w.open != null && reads(it) }
         if (s.settings.opens && w.open != PebbleApp.App) {
-            listOf(PebbleApp.App.id, PebbleApp.App.test).firstOrNull(::reads)?.let { return Way(w.device.id, it, open = true) }
+            listOf(PebbleApp.App.id, PebbleApp.App.test).firstOrNull { s.reads(it) }?.let { return Way(w.device.id, it, open = true) }
         }
-        return open?.let { Way(w.device.id, it, open = false) }
+        return s.speaks(w)?.let { Way(w.device.id, it, open = false) }
     }
+
+    private fun PebbleLinkState.reads(uuid: String) = heard[uuid.lowercase()] == PebblePlan.VERSION
+
+    /** Sukrara's app or face that is open on [w] and reads what this link writes (its UUID); null = something else. */
+    private fun PebbleLinkState.speaks(w: PebbleWatch): String? = w.device.open?.takeIf { w.open != null && reads(it) }
+
+    /**
+     * A ring that the person keeps silent on this phone is on every watch by the glucose's own message, which has what is up: nothing vibrates
+     * for it, nothing is opened, and no watch is owed it. False: a notification, which the Pebble app treats as any other of a silent phone.
+     */
+    private fun shown(s: PebbleLinkState) =
+        s.answering == true && !s.notAllowed && s.watches.isNotEmpty() && s.watches.all { s.speaks(it) != null }
 
     /** True once the app on every one of the [ways]' watches took [kind]: it vibrates before it answers (the payload's README). */
     private suspend fun say(
@@ -680,7 +692,9 @@ class PebbleLink(
             if (ring in saying || !paid(kind, ring) || !locked()) continue
             // what stands there now: a very low may have become a low since, which rings no more by itself
             val now = rings(p).firstOrNull { place(it) == place(kind) } ?: continue
-            if (!takes(now, locked = true)) giveToNotification(now)
+            // and as this phone would ring for it now
+            val quiet = runCatching { post.quiet(now) }.getOrDefault(false)
+            if (!takes(now, locked = true, quiet)) giveToNotification(now)
         }
     }
 

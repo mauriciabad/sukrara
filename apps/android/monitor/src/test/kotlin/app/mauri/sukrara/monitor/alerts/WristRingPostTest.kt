@@ -35,7 +35,7 @@ class WristRingPostTest {
             ctx,
             locked = { locked },
             wrist =
-                WristRings { kind, l ->
+                WristRings { kind, l, _ ->
                     asked += kind to l
                     takes
                 },
@@ -68,7 +68,7 @@ class WristRingPostTest {
                 ctx,
                 locked = { true },
                 watchReads = { true },
-                wrist = WristRings { _, _ -> true },
+                wrist = WristRings { _, _, _ -> true },
             )
 
         fun onTheWatch() = Notification.WearableExtender(up).actions.map { it.title.toString() }
@@ -128,7 +128,7 @@ class WristRingPostTest {
                 ctx,
                 locked = { true },
                 wrist =
-                    WristRings { _, _ ->
+                    WristRings { _, _, _ ->
                         early = n.toWatch(AlertKind.LOW)
                         true
                     },
@@ -140,9 +140,43 @@ class WristRingPostTest {
         assertFalse(phoneOnly)
     }
 
+    /** By Do Not Disturb, silent mode or its channel. The person's choices are read once, for the phone's own ring and for the wrist. */
+    @Test
+    fun aRingThePersonKeepsSilentHereIsSaidToBeQuiet() {
+        val phone = FakeRingPhone()
+        var reads = 0
+        val quiet = mutableListOf<Boolean>()
+        val n =
+            AlertNotifier(
+                ctx,
+                RingProof(phone, clock = { 0 }),
+                locked = { true },
+                wrist = WristRings { _, _, q -> quiet.add(q) },
+            )
+
+        fun rings(
+            sounds: Boolean,
+            vibrates: Boolean,
+        ) {
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds, vibrates).also { reads++ } }
+            n.show(low, AlertSettings(), false, null, 0, now)
+        }
+        rings(sounds = true, vibrates = true)
+        rings(sounds = false, vibrates = true)
+        rings(sounds = false, vibrates = false)
+        assertEquals("one that only vibrates is felt", listOf(false, false, true), quiet)
+        assertEquals("the phone's ring waits for no second read", 3, reads)
+        assertTrue("and asked later", n.quiet(AlertKind.LOW, alarm = false))
+        n.showPlain(low, AlertSettings(), false, null)
+        assertTrue("its plain stand-in too", quiet.last())
+        phone.chosen = { _, _ -> error("Android doesn't say") }
+        n.show(low, AlertSettings(), false, null, 0, now)
+        assertFalse("then it rings", quiet.last() || n.quiet(AlertKind.LOW, alarm = false))
+    }
+
     @Test
     fun aFaultThereNeverStopsTheRing() {
-        val n = AlertNotifier(ctx, locked = { true }, wrist = WristRings { _, _ -> error("x") })
+        val n = AlertNotifier(ctx, locked = { true }, wrist = WristRings { _, _, _ -> error("x") })
         n.show(low, AlertSettings(), false, null, 0, now)
         assertFalse(phoneOnly)
     }

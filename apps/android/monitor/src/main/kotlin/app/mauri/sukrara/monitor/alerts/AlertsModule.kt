@@ -278,6 +278,12 @@ class AlertsModule(
     /** What is up on this phone now in its notifications' words, for an alarm's page over the lock screen (#368). */
     val alarmsUp: Flow<AlarmsNow> = runtime.up.map { it.told(notifier, clock.now().epochSecond) }.distinctUntilChanged()
 
+    /** Whether the person keeps [kind], which is up, silent on this phone now: Sukrara on a Pebble shows it then, and doesn't vibrate. */
+    fun quiet(kind: AlertKind): Boolean =
+        runtime.up.value
+            .alarm(kind)
+            ?.let { notifier.quiet(kind, it) } ?: false
+
     /** The checklist's *Turn off* (SPEC §9): its switch off; Settings › Alerts and the Pump page turn it on again. */
     suspend fun highCheckOff() = store.updateSettings { it.copy(highCheck = false) }
 

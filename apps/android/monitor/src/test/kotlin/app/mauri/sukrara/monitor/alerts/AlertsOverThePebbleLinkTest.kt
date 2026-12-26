@@ -49,6 +49,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,13 +86,15 @@ class AlertsOverThePebbleLinkTest {
         )
     private lateinit var link: PebbleLink
     private val wrist = WristRingsLater()
-    private val notifier: AlertNotifier = AlertNotifier(ctx, locked = { true }, wrist = wrist)
+    private val phone = FakeRingPhone()
+    private val notifier: AlertNotifier = AlertNotifier(ctx, RingProof(phone, clock = { 0 }), locked = { true }, wrist = wrist)
 
     /** Gravel with one watch, where Sukrara's face is open. */
     private class Face : PebblePort {
         var answer = PebbleSent.Taken
         var takesMs = 300L
         var buzzes = 0
+        var messages = 0
 
         override fun installed() = mapOf(PebblePhoneApp.Gravel to PebbleTrust.Known)
 
@@ -108,6 +111,7 @@ class AlertsOverThePebbleLinkTest {
             parts: Map<Int, ByteArray>,
         ): PebbleSent {
             delay(takesMs)
+            if (answer == PebbleSent.Taken) messages++
             if (answer == PebbleSent.Taken && RING in parts) buzzes++
             return answer
         }
@@ -156,7 +160,12 @@ class AlertsOverThePebbleLinkTest {
                 d,
                 {},
                 memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Hills.id to PACKED))),
-                post = WristPost { kind -> notifier.toWatch(AlertKind.fromWire(kind)!!) },
+                post =
+                    object : WristPost {
+                        override fun toWatch(kind: String) = notifier.toWatch(AlertKind.fromWire(kind)!!)
+
+                        override fun quiet(kind: String) = notifier.quiet(AlertKind.fromWire(kind)!!, alarm = false)
+                    },
             )
         // the app starts what it integrates by the side: the link can hear of a ring before it runs
         wrist.come(link)
@@ -212,6 +221,22 @@ class AlertsOverThePebbleLinkTest {
             assertEquals(1, mirror.buzzes.size)
         }
 
+    /** Do Not Disturb, silent mode or its channel: nothing sounds or vibrates here. */
+    private fun silenced(on: Boolean) {
+        phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds = !on, vibrates = !on) }
+    }
+
+    @Test fun `nor does no data that the phone kept silent vibrate there, also once the phone may ring again`() =
+        runTest {
+            silenced(true)
+            noDataStartsSukrara {
+                silenced(false)
+                start()
+            }
+            assertEquals(0, face.buzzes)
+            assertEquals(emptyList<OnWatch>(), mirror.buzzes)
+        }
+
     @Test fun `with the alerts on the Pebble off it stays on the phone`() =
         runTest {
             noDataStartsSukrara { start(alerts = false) }
@@ -248,6 +273,24 @@ class AlertsOverThePebbleLinkTest {
             }
             assertEquals("one for each ring", 3, face.buzzes)
             assertEquals(emptyList<OnWatch>(), mirror.buzzes)
+        }
+
+    @Test fun `one the phone keeps silent is on the face without a vibration, and nowhere twice`() =
+        runTest {
+            start()
+            silenced(true)
+            val before = face.messages
+            low(62)
+            wait(60)
+            assertTrue("the face has the alert", face.messages > before)
+            assertEquals(0, face.buzzes)
+            assertEquals(emptyList<OnWatch>(), mirror.buzzes)
+            silenced(false)
+            wait(240)
+            assertEquals("nor when Do Not Disturb ends", 0, face.buzzes)
+            low(60)
+            wait(30)
+            assertEquals("the next ring does", 1, face.buzzes)
         }
 
     @Test fun `one it gives back is mirrored once`() =

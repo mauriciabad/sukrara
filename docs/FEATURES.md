@@ -6130,6 +6130,7 @@ would do nothing. The page comes to everybody with the version in which `pebble.
   what the phone can't write for the watch is left out, and the log says which part (`PebblePacker`).
 - **Watches**: each one the Pebble app has connected now, when it last got the glucose, and what stands in the way of the next (*Sukrara isn't open on it*; *doesn't answer, trying again*).
 - **Alerts** (one ring, one way: docs/68). *Alerts on the watch* (on): those that ring with the phone locked, by Sukrara where it is open there, else as a notification. It says first that they don't vibrate in the watch's Quiet Time.
+  Nor does Sukrara there vibrate for an alert that this phone keeps silent (Do Not Disturb, silent mode, its channel): it shows it, whatever the options below say. One that gets through on the phone vibrates (docs/68 rows 26 and 27).
   All that vibrates more, or closes what is open, is off until the person turns it on, and says what it does: *Open Sukrara for an alert*; *Vibrate in Quiet Time*, *Keep vibrating*, *Sound*, which count while Sukrara is open there. While the watch gets
   them, *Separate alert notifications* (and Status bar's *Alerts in the notification*) is on by itself, greyed with why; the person's own choice comes back after it.
 - **Other makers' watch faces**: Sukrara's plugin in the Pebble app. It is connected from the plugin's own settings: *Connect* there opens Sukrara, which asks with a number of four digits that both show; *Not now* is the easy answer, Back and a tap

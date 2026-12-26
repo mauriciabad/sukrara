@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.WristPost
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -77,6 +78,9 @@ class PebbleLinkTest {
     private val lines = mutableListOf<String>()
     private var locked = true
     private var otherWatch = false
+
+    /** The person keeps the alerts silent on this phone: Do Not Disturb, silent mode or their channel. */
+    private var quiet = false
 
     /** When whose glucose this phone shows last changed (epoch ms). */
     private var cameAt = 0L
@@ -166,7 +170,12 @@ class PebbleLinkTest {
             memory = memory,
             locked = { locked },
             otherWatch = { otherWatch },
-            post = { kind -> if (notYet > 0) false.also { notYet-- } else posted.add(kind) },
+            post =
+                object : WristPost {
+                    override fun toWatch(kind: String) = if (notYet > 0) false.also { notYet-- } else posted.add(kind)
+
+                    override fun quiet(kind: String) = quiet
+                },
             awake = {
                 held++
                 holds++
@@ -208,7 +217,7 @@ class PebbleLinkTest {
 
     /** The phone rings [kind], as the runtime does: the notifier asks, then the wrist's kinds are said. */
     private fun PebbleLink.ring(kind: String): Boolean {
-        val kept = takes(kind, locked)
+        val kept = takes(kind, locked, quiet)
         if (locked) glucose.value = glucose.value.copy(alerts = glucose.value.alerts.copy(wristKinds = setOf(kind)))
         return kept
     }
@@ -982,7 +991,7 @@ class PebbleLinkTest {
             pebble.screens.remove("w2")
             pebble.tell()
             wait(5)
-            assertTrue(link.takes("low", true) && link.takes("falling_fast", true))
+            assertTrue(link.takes("low", true, false) && link.takes("falling_fast", true, false))
             glucose.value = glucose.value.copy(alerts = glucose.value.alerts.copy(wristKinds = setOf("low", "falling_fast")))
             wait(15)
             assertEquals(listOf("falling_fast", "low"), rung.map { it.second }.sorted())
@@ -1011,6 +1020,82 @@ class PebbleLinkTest {
                 wait(300)
                 assertEquals("once", says, rung to posted.size)
             }
+        }
+
+    @Test
+    fun ring26_silentOnThePhone_theFaceShowsItWithoutVibrating() =
+        runTest {
+            settings.set(PebbleSettings.Opens, true)
+            var opened = 0
+            pebble.onOpen = { _, _ -> opened++ }
+            val link = link()
+            opens(link, PebbleApp.App.id)
+            opens(link, PebbleApp.Hills.id)
+            pebble.got.clear()
+            quiet = true
+            assertTrue("no notification beside it", link.ring("high"))
+            wait(30)
+            assertEquals("the glucose's message has it", listOf(emptyList<String>()), pebble.got.map { it.rings })
+            quiet = false
+            wait(300)
+            assertEquals("nor once the phone may ring", 0, rung.size + posted.size + opened)
+            quiet = true
+            pebble.allowed = false
+            glucose.value = glucose.value.copy(latest = Reading(clock.now(), 190, null, SourceId.Libre3))
+            wait(5)
+            assertFalse("the face gets nothing: the notification", link.ring("high"))
+            pebble.allowed = true
+            pebble.screens["w1"] = null
+            pebble.tell()
+            wait(5)
+            assertFalse("something else is open: the notification", link.ring("high"))
+            wait(30)
+            assertEquals("nothing is opened for it, and nobody owes it", 0, rung.size + posted.size + opened)
+        }
+
+    @Test
+    fun ring27_silentOnThePhoneByTheTimeAWatchIsBack_itComesAsItWouldRingNow() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Hills.id)
+
+            fun away() {
+                pebble.screens.clear()
+                pebble.tell()
+                wait(5)
+            }
+
+            fun back(open: String?) {
+                pebble.screens["w1"] = open
+                pebble.tell()
+                wait(10)
+            }
+            away()
+            assertTrue(link.ring("low"))
+            quiet = true
+            back(PebbleApp.Hills.id)
+            assertEquals("shown", 0, rung.size + posted.size)
+            quiet = false
+            away()
+            assertTrue(link.ring("low"))
+            quiet = true
+            back(null)
+            assertEquals("its notification", 0 to listOf("low"), rung.size to posted)
+            posted.clear()
+            quiet = false
+            away()
+            assertTrue(link.ring("low"))
+            quiet = true
+            assertFalse("with no watch as any notification", link.ring("low"))
+            quiet = false
+            back(PebbleApp.Hills.id)
+            assertEquals("the one that rang still waits", listOf("w1" to "low"), rung)
+            quiet = true
+            away()
+            assertFalse(link.ring("low"))
+            quiet = false
+            back(PebbleApp.Hills.id)
+            assertEquals("the silent one never did", 1, rung.size)
         }
 
     /** Asleep, every wait of the link stands still: the alert would come with the phone's next waking. */

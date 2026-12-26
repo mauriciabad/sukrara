@@ -112,7 +112,8 @@ One ring, one way ([docs/68](../../../docs/68-pebble.md) "Decided" P2, "One ring
 
 **Falling fast, rising fast**: their words are the title, since the glucose can be in range; the colour and the shape stay the value's. **No readings**: since when, as on *Now*, and the graph as far as it goes; Down mutes all alerts, Up does nothing.
 
-While Quiet Time is on, face and app show it without vibrating, unless its own option (off) says otherwise. The phone rings as always.
+While Quiet Time is on, face and app show it without vibrating, unless its own option (off) says otherwise. The phone rings as always. The phone's own silence counts too, without an
+option: an alert that Do Not Disturb, silent mode or its channel keeps silent there is shown here, and nothing vibrates.
 
 ## 4. When there is nothing to show
 

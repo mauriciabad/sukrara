@@ -177,8 +177,8 @@ class AlertNotifier(
         } else if (part.alarm && !silent && nm.fullScreenAllowed) {
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
-        if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
-        postAlert(kind, b, part.channel, silent)
+        val quiet = !silent && expect(kind.group.wire, part.channel, kind, part.alarm)
+        postAlert(kind, b, part.channel, silent, quiet)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang()
     }
@@ -298,16 +298,23 @@ class AlertNotifier(
         return AlertButton.Treatment
     }
 
-    /** A post that rings on [channel] follows, or a [line] of one: the person's choices for it are read now, and its sound is watched. */
+    /**
+     * A post that rings on [channel] follows, or a [line] of one: the person's choices for it are read now, and its sound is watched. True:
+     * by them it is silent here.
+     */
     fun expect(
         slot: String,
         channel: String,
         kind: AlertKind,
         alarm: Boolean,
         line: Boolean = false,
-    ) {
-        rings?.expect(slot, channel, kind, alarm, line)
-    }
+    ): Boolean = rings?.expect(slot, channel, kind, alarm, line) == true
+
+    /** Whether the person keeps [kind], an [alarm] or not, silent on this phone now ([RingProof.quiet]). */
+    fun quiet(
+        kind: AlertKind,
+        alarm: Boolean,
+    ): Boolean = rings?.quiet(AlertChannels.id(ctx, kind, alarm), kind, alarm) == true
 
     /** A ring went out: info sounds wait (one sound per second). */
     fun rang() = SoundGap.shared.alertRang()
@@ -360,8 +367,8 @@ class AlertNotifier(
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
         if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
-        if (!silent) expect(kind.group.wire, channel, kind, alarm)
-        postAlert(kind, b, channel, silent)
+        val quiet = !silent && expect(kind.group.wire, channel, kind, alarm)
+        postAlert(kind, b, channel, silent, quiet)
         if (!silent) runCatching { rang() }
     }
 
@@ -602,12 +609,13 @@ class AlertNotifier(
         channelsReady = true
     }
 
-    /** A ring that Sukrara's own app on the watch takes ([wrist]) is a notification for this phone only. */
+    /** A ring that Sukrara's own app on the watch takes ([wrist]) is a notification for this phone only; [quiet]: it makes no sound here. */
     private fun Notification.alsoOnWatch(
         kind: AlertKind,
         silent: Boolean,
+        quiet: Boolean,
     ) = apply {
-        if (!silent && runCatching { wrist.takes(kind.wire, runCatching(locked).getOrDefault(true)) }.getOrDefault(false)) {
+        if (!silent && runCatching { wrist.takes(kind.wire, runCatching(locked).getOrDefault(true), quiet) }.getOrDefault(false)) {
             flags = flags or Notification.FLAG_LOCAL_ONLY
         }
     }
@@ -623,10 +631,11 @@ class AlertNotifier(
         b: Notification.Builder,
         channelId: String,
         silent: Boolean,
+        quiet: Boolean,
     ) {
         val id = idOf(kind.group)
         if (!silent) put[id] = nothing
-        val n = b.build().alsoOnWatch(kind, silent)
+        val n = b.build().alsoOnWatch(kind, silent, quiet)
         post(id, n, channelId, silent)
         put[id] = n
     }

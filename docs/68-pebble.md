@@ -163,10 +163,15 @@ the answer doesn't come it is posted again without that mark and without a sound
 | 23 | *Sukrara opens on the watch*: two alerts of one moment, or two watches | our app, opened once on each; each alert said there |
 | 24 | Muted with the ring on its way | nothing: the note that takes the alert's place never goes to the watch |
 | 25 | No watch in reach as far as the link knows, and one is there | the link asks again at each such ring, and then as 8: about 3 s later |
+| 26 | The phone keeps it silent: Do Not Disturb, silent mode, or its channel without sound and vibration | our face or app where one is open on every watch, shown with the glucose, no vibration, nothing opened; else the notification, as without the link. Nobody owes it later |
+| 27 | It rang with no watch in reach, and the phone would be silent by the time one is back | as 26 |
 
 - **The answer proves the buzz** **C**: the firmware confirms a message only after the app's callback has run (`app_message_inbox_receive`), and our
   watch code buzzes in that callback. So the buzz is asked for in the message itself (`RING`), never worked out from a new kind in the payload:
   a face opened after a notification shows the alert and stays quiet.
+- **The wrist is never louder than the phone**: what the person silenced there doesn't vibrate by our face or app (26, 27), whatever the options say. An alert like an alarm that gets through Do Not Disturb or silent mode there vibrates here too, and so
+  does one that Android dropped by itself (a call, a car, #372): nobody silenced that. The notification is the Pebble app's to treat: it shows what Do Not Disturb filters without vibrating, but doesn't look at the phone's
+  silent mode (`LibPebbleNotificationListener.isNotificationFilteredByDoNotDisturb`), so with something else open an alert vibrates there as any app's notification does.
 - **The phone stays awake until the ring is on the wrist** (`StayAwake`, at most 30 s for each step): the runtime keeps it awake for 15 s from right before a ring, and
   the slow ways above (7, 8, 12) take longer; asleep, their waits would stand still and the alert would come with the phone's next waking. Not for glucose, which is struck in time by itself.
 - **While the link gives alerts, they are notifications of their own** also with *Separate alert notifications* off: the Pebble app leaves out the glucose notification.

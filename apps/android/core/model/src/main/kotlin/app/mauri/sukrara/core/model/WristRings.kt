@@ -13,11 +13,13 @@ fun interface WristRings {
     /**
      * [kind] is about to ring on this phone, [locked] or in the person's hand. True: its notification is for this phone only.
      * Then the watch's own app says it, or, where that fails, [the notification goes to the watch after all][WristPost].
+     * [quiet]: the person keeps it silent on this phone (Do Not Disturb, silent mode, its channel), so the watch's app only shows it.
      * Answers at once from what is known.
      */
     fun takes(
         kind: String,
         locked: Boolean,
+        quiet: Boolean,
     ): Boolean
 
     /**
@@ -31,7 +33,7 @@ fun interface WristRings {
 
     companion object {
         /** No such app: every ring's notification is as it always was. */
-        val None = WristRings { _, _ -> false }
+        val None = WristRings { _, _, _ -> false }
     }
 }
 
@@ -53,7 +55,8 @@ class WristRingsLater : WristRings {
     override fun takes(
         kind: String,
         locked: Boolean,
-    ): Boolean = link?.takes(kind, locked) ?: false
+        quiet: Boolean,
+    ): Boolean = link?.takes(kind, locked, quiet) ?: false
 
     // noted first, then told: a link that comes in this very moment finds it, or is found
     override fun missed(
@@ -70,7 +73,11 @@ class WristRingsLater : WristRings {
     }
 }
 
-/** Gives [kind]'s notification, which was for the phone only, to the watch, without a sound here; false: it is no longer up. */
+/** What [WristRings] asks of the phone's own notifications. */
 fun interface WristPost {
+    /** Gives [kind]'s notification, which was for the phone only, to the watch, without a sound here; false: it is no longer up. */
     fun toWatch(kind: String): Boolean
+
+    /** Whether the person keeps [kind] silent on this phone now: a ring that waited for a watch comes to it as it would ring here. */
+    fun quiet(kind: String): Boolean = false
 }

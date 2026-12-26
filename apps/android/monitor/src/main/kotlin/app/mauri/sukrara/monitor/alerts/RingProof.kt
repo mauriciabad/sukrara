@@ -254,7 +254,7 @@ class RingProof(
     /**
      * A post that rings on [channelId] follows. [line]: it is only a line on the notification that a louder alert rings by. Whether that
      * one's sound does for both is [prove]'s to say, by what became of it, never the shade's. No lock around the calls into Android: any of
-     * them may never return.
+     * them may never return. True: the person keeps it [quiet] here.
      */
     fun expect(
         slot: String,
@@ -262,9 +262,8 @@ class RingProof(
         kind: AlertKind,
         alarm: Boolean,
         line: Boolean = false,
-    ) {
-        // a phone that can't say its settings still gets its alert, by the alert's own sound
-        val facts = runCatching { phone.facts(channelId, kind, alarm) }.getOrDefault(RingFacts(kind, alarm))
+    ): Boolean {
+        val facts = choices(channelId, kind, alarm)
         val before = if (facts.asksUs) emptySet() else runCatching { phone.playing(facts) }.getOrDefault(emptySet())
         synchronized(this) {
             // one time for all: an answer or *Close* comes before the ring or after it, never in between
@@ -272,12 +271,27 @@ class RingProof(
             known[kind to alarm] = facts
             posts[kind] = Post(slot, now, late = slot in hanging)
             // one that was given up before it came this far has had its ring
-            if (slot in hanging) return
+            if (slot in hanging) return !facts.felt
             expected[slot] = Expected(facts, now, before, line)
             beganAt[slot] = now
             if (own?.let { it.endedAt != null && !it.cameFor(now) } == true) own = null
         }
+        return !facts.felt
     }
+
+    /** By the person's choices a ring on [channelId] would be neither heard nor felt now: Do Not Disturb, silent mode, the channel's own. */
+    fun quiet(
+        channelId: String,
+        kind: AlertKind,
+        alarm: Boolean,
+    ): Boolean = !choices(channelId, kind, alarm).felt
+
+    /** A phone that can't say its settings still gets its alert, by the alert's own sound. */
+    private fun choices(
+        channelId: String,
+        kind: AlertKind,
+        alarm: Boolean,
+    ) = runCatching { phone.facts(channelId, kind, alarm) }.getOrDefault(RingFacts(kind, alarm))
 
     /** A ring is on its way: the phone doesn't fall asleep before it is proven, whatever hangs meanwhile. */
     suspend fun awake() = questions.runOr(Unit) { phone.awake() }

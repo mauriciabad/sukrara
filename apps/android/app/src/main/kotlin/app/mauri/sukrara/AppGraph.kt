@@ -50,6 +50,7 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.WristPost
 import app.mauri.sukrara.core.model.WristRingsLater
 import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
@@ -1400,7 +1401,12 @@ class AppGraph(
             pebbleOffered = PebbleOffer.on(AppBuildInfo.build(app)),
             // a lost one forgets which of Sukrara's Pebble apps spoke, until the next one does
             pebbleMemory = data.typedStore("pebble", PebbleMemory.serializer(), PebbleMemory(), whenCorrupt = PebbleMemory()),
-            pebblePost = { kind -> AlertKind.fromWire(kind)?.let(alerts.notifier::toWatch) ?: false },
+            pebblePost =
+                object : WristPost {
+                    override fun toWatch(kind: String) = AlertKind.fromWire(kind)?.let(alerts.notifier::toWatch) ?: false
+
+                    override fun quiet(kind: String) = AlertKind.fromWire(kind)?.let(alerts::quiet) ?: false
+                },
             phoneLocked = { PhoneLock.now(app) },
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
             // Sukrara on the watch shows the pump's active insulin and state as the card does (docs/54 P3)
