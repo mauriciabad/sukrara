@@ -1326,6 +1326,9 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
   - [ ] Whether the alert is as loud as ever, and whether speaking again then, with the alert still sounding, turns it down or gets it into the words.
   - [ ] Over the lock screen, with the phone in the hand: the sound, then the alarm's page; then *Treatment not saved*, without the words.
   - [ ] TalkBack on: the reason is read after the alert's sound, not under it.
+  - [ ] A low at notification volume as the first alert after Sukrara was started again (*Force stop*, open it), while the form listens through Google: it sounds. The
+        same with a sound for *Low* chosen in Android's settings, and with *Vibrate only when unlocked* on (then it may only vibrate). The recogniser's own beep
+        must not pass for the alert (#431).
 - [ ] When the microphone is back, with the alert still up: say what you ate. Whether the rest of the alert's sound goes down as it starts to listen, and what of it gets into the words.
 - [ ] Home button, screen off, another app over it, turning the phone: the green dot goes at once, nothing is filled in afterwards.
 - [ ] **A phone without Google** (GrapheneOS): the microphone is greyed and says why. With another recogniser installed and chosen in Android's settings: its own name, and whether
