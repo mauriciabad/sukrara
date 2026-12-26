@@ -117,16 +117,17 @@ import Testing
         await r.end()
     }
 
-    /// What an assistant is told (docs/69): nothing "not logged" before the source answered, and an age that counts to now,
+    /// What an assistant is told (docs/69): nothing before the source answered, and an age that counts to now,
     /// also between two things the card draws.
     @Test func anAssistantHearsTheAgeNow() async throws {
         let run = Run(http, clock: clock)
-        let ask = AssistantQuestion.treatments(hours: 24, kind: nil)
+        let ask = AssistantQuestion.now
         #expect(AssistantAnswer.of(ask, run.model.assistantFacts).error)
         await run.signIn()
         await run.until { run.model.assistantFacts.ready && run.model.readings.last != nil }
         #expect(!AssistantAnswer.of(ask, run.model.assistantFacts).error)
         #expect(run.model.assistantFacts.whose == .source("Dexcom Share"))
+        #expect(run.model.assistantFacts.log == .here, "Dexcom brings no treatments")
         let latest = try #require(run.model.readings.last?.t)
         clock.advance(by: 100)
         let card = run.model.assistantFacts.card

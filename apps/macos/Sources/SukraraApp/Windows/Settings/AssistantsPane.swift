@@ -77,11 +77,20 @@ struct AssistantsPane: View {
             } footer: {
                 Text(examples).formFooter()
             }
-            Section(L10n.t("Spotlight and Shortcuts")) {
+            Section {
                 Text(
                     L10n.t(
-                        "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
+                        "The Shortcuts app has “Glucose now”, “Glucose over a period” and “Last treatments”. From macOS 26, Spotlight too: press ⌘ Space and type one. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
                     ))
+            } header: {
+                Text(L10n.t("Spotlight and Shortcuts"))
+            } footer: {
+                Text(
+                    L10n.t(
+                        "Any app on this Mac, AI apps too, can run a shortcut you made and read its answer, even with the switch off."
+                    )
+                )
+                .formFooter()
             }
         }
         .formStyle(.grouped)
@@ -145,7 +154,10 @@ struct AssistantsPane: View {
             name, icon: app.map { NSWorkspace.shared.icon(forFile: $0.path) },
             status: program.map(status) ?? trouble[kind] ?? missing?.reason
                 ?? (kind == .chatGPT
-                    ? L10n.t("Not connected. For Work and Codex tasks on this Mac") : L10n.t("Not connected"))
+                    ? L10n.t("Not connected. For Work and Codex tasks on this Mac")
+                    : L10n.t(
+                        "Not connected. Claude will warn of access to everything, as for any extension opened from a file; this one only reads from Sukrara"
+                    ))
         ) {
             // until it has asked, whoever cancelled there can begin again
             if program?.asked == nil {
@@ -252,17 +264,17 @@ struct ConnectAppSheet: View {
                     Text(L10n.t("Another app (JSON)")).tag(false)
                 }
                 .pickerStyle(.radioGroup)
-                TextField(L10n.t("Name"), text: $name)
+                LabeledContent(L10n.t("Name")) { TextInput(label: L10n.t("Name"), text: $name) }
             }
             .onChange(of: terminal) { _, isTerminal in name = isTerminal ? "Claude Code" : "" }
             Text(steps).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Spacer()
-                Button(made == nil ? L10n.t("Cancel") : L10n.t("Done")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(made == nil ? L10n.t("Copy") : L10n.t("Copy Again"), action: copy)
-                    .keyboardShortcut(.defaultAction)
-                    .greyed(.unless(!trimmed.isEmpty, L10n.t("Type a name")))
+            if made == nil {
+                DialogButtons(L10n.t("Copy"), greyed: nameless, cancel: { dismiss() }, confirm: copy)
+            } else {
+                // Return ends it now: a second copy would make the first one's secret open nothing
+                DialogButtons(L10n.t("Done"), cancel: nil, confirm: { dismiss() }) {
+                    Button(L10n.t("Copy Again"), action: copy).greyed(nameless)
+                }
             }
         }
         .padding(20)
@@ -277,6 +289,8 @@ struct ConnectAppSheet: View {
         let secret = L10n.t("It works like a password: don't share it.")
         return (made == nil ? "" : L10n.t("Copied.") + " ") + how + " " + secret
     }
+
+    private var nameless: Greyed? { .unless(!trimmed.isEmpty, L10n.t("Type a name")) }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
 

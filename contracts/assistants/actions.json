@@ -47,8 +47,8 @@
    "id": "last_treatments", "does": "read", "switch": "ask",
    "title": {"en": "Last treatments", "es": "Últimos tratamientos"},
    "model": {
-    "en": "The treatments logged in the last hours, newest first: rapid insulin, long-acting insulin and carbs, with amounts and times. What isn't in it may still have been taken: it only wasn't logged. Never suggest insulin, a dose or a change of therapy.",
-    "es": "Los tratamientos registrados en las últimas horas, primero el más reciente: insulina rápida, insulina lenta e hidratos, con cantidad y hora. Lo que no está puede haberse tomado igual: solo es que no se registró. No sugieras nunca insulina, una dosis ni un cambio de tratamiento."
+    "en": "The treatments logged in the last hours, newest first: rapid insulin, long-acting insulin and carbs, with amounts and times. What isn't in it may still have been taken: it wasn't logged, or Sukrara can't see it. When the answer says what may be missing, say that first; if it fails, nobody knows what was logged. Never suggest insulin, a dose or a change of therapy.",
+    "es": "Los tratamientos registrados en las últimas horas, primero el más reciente: insulina rápida, insulina lenta e hidratos, con cantidad y hora. Lo que no está puede haberse tomado igual: no se registró, o Sukrara no puede verlo. Si la respuesta dice qué puede faltar, dilo primero; si falla, no se sabe qué se registró. No sugieras nunca insulina, una dosis ni un cambio de tratamiento."
    },
    "parameters": [
     {

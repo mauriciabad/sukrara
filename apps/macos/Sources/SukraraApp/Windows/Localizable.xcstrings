@@ -737,18 +737,18 @@
         }
       }
     },
-    "Not connected" : {
+    "Not connected. Claude will warn of access to everything, as for any extension opened from a file; this one only reads from Sukrara" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not connected"
+            "value" : "Not connected. Claude will warn of access to everything, as for any extension opened from a file; this one only reads from Sukrara"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin conectar"
+            "value" : "Sin conectar. Claude avisará de acceso a todo, como con cualquier extensión abierta desde un archivo; esta solo lee de Sukrara"
           }
         }
       }
@@ -785,18 +785,34 @@
         }
       }
     },
-    "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on." : {
+    "The Shortcuts app has “Glucose now”, “Glucose over a period” and “Last treatments”. From macOS 26, Spotlight too: press ⌘ Space and type one. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
+            "value" : "The Shortcuts app has “Glucose now”, “Glucose over a period” and “Last treatments”. From macOS 26, Spotlight too: press ⌘ Space and type one. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa ⌘ Espacio y escribe «Glucosa ahora», «Glucosa en un periodo» o «Últimos tratamientos». También están en la app Atajos. No necesitan interruptor: la respuesta se queda en este Mac, salvo que preguntes a través de Siri o que tu atajo la envíe."
+            "value" : "La app Atajos tiene «Glucosa ahora», «Glucosa en un periodo» y «Últimos tratamientos». Desde macOS 26, Spotlight también: pulsa ⌘ Espacio y escribe uno de esos nombres. No necesitan interruptor: la respuesta se queda en este Mac, salvo que preguntes a través de Siri o que tu atajo la envíe."
+          }
+        }
+      }
+    },
+    "Any app on this Mac, AI apps too, can run a shortcut you made and read its answer, even with the switch off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any app on this Mac, AI apps too, can run a shortcut you made and read its answer, even with the switch off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier app de este Mac, también las de IA, puede ejecutar un atajo que hayas creado y leer su respuesta, aunque el interruptor esté desactivado."
           }
         }
       }

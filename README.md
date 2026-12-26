@@ -215,7 +215,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Mac asks only where the glucose comes from: names come from the source.
 - One person, one link: a device follows a Sukrara or reads another source, never both. Picking another source while
   following asks first; leaving asks which settings and history the device keeps, and the wearer is told.
-- On the Mac, ChatGPT, Claude and other AI apps can ask for the glucose, a summary of the night or the last 90 days, and what was logged. They only read, and only once connected in Settings › Assistants. Spotlight and Shortcuts answer the same questions on the Mac itself.
+- On the Mac, ChatGPT, Claude and other AI apps can ask for the glucose, a summary of the night or the last 90 days, and what was logged. They only read, and only once connected in Settings › Assistants. Shortcuts, and Spotlight from macOS 26, answer the same questions on the Mac itself.
 - Sukrara for Mac and for Windows open again by themselves after a crash, and say when it stopped and whether alerts may have been missed.
 - A feature you use that Android or macOS blocks (a missing permission, a login item waiting for you) never fails
   silently: home or the menu bar panel says so, with Allow and Turn off.

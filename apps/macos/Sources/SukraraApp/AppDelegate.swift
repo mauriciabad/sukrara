@@ -145,7 +145,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         nightscout.retry = { [weak model] in model?.retryNightscout() }
         nightscout.bringBack = { [weak model] in model?.bringBackNightscout() }
         nightscout.stopBringingBack = { [weak model] in model?.stopNightscoutBringBack() }
-        nightscout.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
+        nightscout.moveSite = { [weak self, weak model] from, to in
+            await model?.moveNightscout(from: from, to: to)
+            self?.assistants.siteMoved(from: AppModel.nightscoutIdentity(from), to: AppModel.nightscoutIdentity(to))
+        }
         nightscout.secretChanged = { [weak self] secret in
             self?.nightscoutSecret?.set(secret)
             self?.settingsChanged()
@@ -275,8 +278,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.settings.checkNotifications = { [weak self] in self?.refreshNotificationPermission() }
         services.permissionChanged = { [weak self] in self?.refreshNotificationPermission() }
         assistants.facts = { [weak model] in model?.assistantFacts }
+        assistants.refresh = { [weak model] in await model?.refreshHistory() }
         assistants.whose = { [weak model] in model?.glucoseWhose }
         assistants.person = { [weak model] in model?.shownIdentity }
+        // after what the model is in the middle of: the switch going off is a change of the settings
+        model.onPerson = { [assistants] in Task { assistants.checkPerson() } }
         assistants.turnOff = { [store] in store.set(false, for: MacSettings.assistantsAsk) }
         windows.settings.assistants = assistants
         AssistantSetup.clear()

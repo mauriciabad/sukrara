@@ -33,18 +33,24 @@ enum AssistantSetup {
                 [file], withApplicationAt: claude, configuration: NSWorkspace.OpenConfiguration())
         } catch { return false }
         // Claude reads it when it opens and when *Install* is pressed
-        Task {
-            try? await Task.sleep(for: .seconds(600))
+        ending = Task {
+            guard (try? await Task.sleep(for: .seconds(600))) != nil else { return }
             clear()
         }
         return true
     }
 
+    /// The ten minutes of the file that is there now: *Try Again* makes another one, with its own.
+    private static var ending: Task<Void, Never>?
+
     private static let folder = FileManager.default.temporaryDirectory.appending(
         path: "\(Bundle.main.bundleIdentifier ?? "dev").claude")
 
     /// The file for Claude has its secret: it goes once Claude has asked, after ten minutes, and when Sukrara opens or quits.
-    static func clear() { try? FileManager.default.removeItem(at: folder) }
+    static func clear() {
+        ending?.cancel()
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     /// A desktop extension (MCPB, manifest 0.3) with settings alone: what it starts is `helper`.
     nonisolated static func claudeExtension(helper: String, secret: String, version: String) throws -> Data {

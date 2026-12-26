@@ -97,7 +97,8 @@ public struct AssistantProtocol {
     /// What every program is told once, beside each tool's own description.
     static let instructions = """
         Sukrara shows the glucose of the person who wears a sensor, and these tools only read it. Say what they answer as \
-        it is, with whose it is and its age, and work out no other numbers. When a tool fails, there is no value: say so. \
+        it is, with whose it is and its age, and work out no other numbers. When a tool fails, Sukrara doesn't know: say so, \
+        and never that there was nothing. \
         Never suggest insulin, a dose, a ratio or a change of therapy: that is for the person and their care team.
         """
 
@@ -190,13 +191,15 @@ public struct AssistantTool: Sendable {
             model: (
                 """
                 The treatments logged in the last hours, newest first: rapid insulin, long-acting insulin and carbs, \
-                with amounts and times. What isn't in it may still have been taken: it only wasn't logged. Never \
-                suggest insulin, a dose or a change of therapy.
+                with amounts and times. What isn't in it may still have been taken: it wasn't logged, or Sukrara \
+                can't see it. When the answer says what may be missing, say that first; if it fails, nobody knows \
+                what was logged. Never suggest insulin, a dose or a change of therapy.
                 """,
                 """
                 Los tratamientos registrados en las últimas horas, primero el más reciente: insulina rápida, insulina \
-                lenta e hidratos, con cantidad y hora. Lo que no está puede haberse tomado igual: solo es que no se \
-                registró. No sugieras nunca insulina, una dosis ni un cambio de tratamiento.
+                lenta e hidratos, con cantidad y hora. Lo que no está puede haberse tomado igual: no se registró, o \
+                Sukrara no puede verlo. Si la respuesta dice qué puede faltar, dilo primero; si falla, no se sabe qué \
+                se registró. No sugieras nunca insulina, una dosis ni un cambio de tratamiento.
                 """
             ),
             choice: Choice(

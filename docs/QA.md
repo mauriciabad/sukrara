@@ -343,7 +343,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Assistants (docs/69), on an installed build: Settings › Assistants names whose glucose it is; off, *Connect…* is greyed and says why. On:
       Claude › *Connect…* → *Install* in Claude → "how is my glucose?" gives the menu bar's value, its age and whose it is; ChatGPT › *Connect…* (App Store version: *Allow* works with nothing chosen in the folder panel) → quit and open
       it → the same in a Work or Codex task on this Mac (note whether a plain chat has it too), and "how was my night?" matches the Glucose Report's kind of numbers. The row says *Last asked*. *Disconnect* → the next question fails, without a glucose; *Undo* → it works again. Choose another source → the switch is off and says whose glucose it is now. Quit Sukrara and ask: it
-      says Sukrara isn't open. ⌘ Space, "Glucose now", also in Spanish ("Glucosa ahora"); the Shortcuts app lists the three. The App Store version the same (TestFlight).
+      says Sukrara isn't open. ⌘ Space, "Glucose now", also in Spanish ("Glucosa ahora"); the Shortcuts app lists the three. Locked: with a shortcut that asks *Glucose now*, `sleep 20; shortcuts run "<its name>"` in Terminal and lock the screen at once: no glucose is said, shown or in Terminal until the Mac is unlocked. The App Store version the same (TestFlight).
 - [ ] Read Glucose Aloud (#159): ⌃⇧⌘G in another app says the menu bar value's sentence in the Mac's language (also
       in Spanish); again while it speaks stops it; with VoiceOver on, VoiceOver says it in its own voice; the status
       item's right-click menu has *Read Glucose Aloud ⌃⇧⌘G* first; VoiceOver on the value → VO-Command-Space → *Read

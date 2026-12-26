@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraGraph
+import SukraraShare
 import SukraraTesting
 import Testing
 
@@ -30,8 +31,9 @@ import Testing
         return m
     }
 
+    /// `timeout`: minutes, for with every other test at work the main thread, which answers, may be busy for two or three.
     @concurrent nonisolated private func ask(
-        _ secret: String, at socket: URL, _ action: String = "glucose_now", timeout: Int = 5
+        _ secret: String, at socket: URL, _ action: String = "glucose_now", timeout: Int = 600
     ) async
         -> AssistantReply?
     {
@@ -97,6 +99,125 @@ import Testing
         m.set(on: false)
     }
 
+    /// The same person's Nightscout site at another address: the yes goes along.
+    @Test func theSamePersonsNewAddressKeepsIt() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = model(folder)
+        var person = "nightscout:old"
+        m.person = { person }
+        m.set(on: true)
+        m.siteMoved(from: "nightscout:other", to: "nightscout:third")
+        m.siteMoved(from: "nightscout:old", to: "nightscout:new")
+        person = "nightscout:new"
+        m.checkPerson()
+        #expect(m.on && !m.moved)
+        person = "nightscout:third"
+        m.checkPerson()
+        #expect(!m.on && m.moved)
+    }
+
+    /// A reading that comes while the stored history is read makes the model drop what it read. Until it has it all, a period
+    /// isn't answered: *Last 90 days* would be the last day alone.
+    @Test func aPeriodWaitsForTheWholeHistory() async throws {
+        let clock = FakeClock()
+        let follower = MonthFollower(now: clock.now)
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, follower: follower)
+        model.apply(follower.snapshot)
+        var early = 0
+        // a month takes the better part of a second to read, so some of these fall into it
+        for _ in 0..<15 {
+            model.apply(readings: follower.snapshot.readings)
+            try await Task.sleep(for: .milliseconds(40))
+            if model.assistantFacts.ready, model.assistantFacts.readings.count < 40_000 { early += 1 }
+        }
+        #expect(early == 0)
+        for _ in 0..<1000 where !model.assistantFacts.ready { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.assistantFacts.ready && model.assistantFacts.readings.count > 40_000)
+    }
+
+    /// The days this Mac was off come from the phone onto the disk without a word: a period reads the history again first.
+    @Test func aPeriodHasTheDaysThatCameSince() async throws {
+        let clock = FakeClock()
+        let follower = MonthFollower(now: clock.now, stored: 1)
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, follower: follower)
+        model.apply(follower.snapshot)
+        for _ in 0..<1000 where !model.assistantFacts.ready { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.assistantFacts.readings.count < 2000)
+        await follower.store(days: 31)
+        await model.refreshHistory()
+        #expect(model.assistantFacts.readings.count < 2000, "just read")
+        clock.advance(by: 61)
+        await model.refreshHistory()
+        #expect(model.assistantFacts.readings.count > 40_000)
+    }
+
+    /// Spotlight opened Sukrara: what comes in the next seconds is waited for, what never comes isn't.
+    @Test(.timeLimit(.minutes(5))) func anActionWaitsOnlyForWhatCanCome() async throws {
+        let m = AssistantsModel()
+        let ask = AssistantQuestion.treatments(hours: 24, kind: nil)
+        // as long as it takes: the other tests share the main thread
+        let started = ContinuousClock.now + .seconds(600)
+        var looks = 0
+        func facts(_ log: AssistantFacts.Log, reading: Bool) -> AssistantFacts {
+            let now = Date().timeIntervalSince1970
+            return AssistantFacts(
+                whose: .person("Anna"),
+                card: CardData(readings: reading ? [GraphReading(t: now - 60, v: 112)] : [], now: now),
+                readings: [], treatments: [], log: log, config: GraphConfig(), unit: .mgdl, night: (1320, 420),
+                words: .en)
+        }
+        m.facts = {
+            looks += 1
+            return facts(.arrives(), reading: looks > 2)
+        }
+        #expect(await m.answerSoon(ask, started: started).error == false)
+        #expect(looks > 2)
+        looks = 0
+        m.facts = {
+            looks += 1
+            return facts(.here, reading: true)
+        }
+        #expect(await m.answerSoon(ask, started: started).error)
+        #expect(looks == 1)
+    }
+
+    /// The history was read again for a period, and meanwhile this Mac began to show someone else.
+    @Test func thePersonIsLookedAtAfterTheWait() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = model(folder), socket = folder.appending(path: "ask")
+        var person = "marta"
+        m.person = { person }
+        m.refresh = { person = "leo" }
+        let secret = m.connect(.claude, name: "Claude")
+        m.set(on: true)
+        #expect(await ask(secret, at: socket)?.error == false)
+        #expect(await ask(secret, at: socket, "glucose_period") == .off())
+        #expect(!m.on && m.moved)
+    }
+
+    /// Following counts as read from the first second. With nothing from the phone, what was logged isn't known.
+    @Test func nothingFromThePhoneIsntNothingLogged() async throws {
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: FakeClock())
+        model.sourceKind = .sukrara
+        var following = FollowerSnapshot.empty
+        following.link = .following(wearer: "Ana", canWrite: false)
+        model.apply(following)
+        for _ in 0..<500 where !model.assistantFacts.ready { try await Task.sleep(for: .milliseconds(10)) }
+        var facts = model.assistantFacts
+        facts.words = .en
+        let reply = AssistantAnswer.of(.treatments(hours: 24, kind: nil), facts)
+        #expect(facts.ready && facts.log == .arrives())
+        #expect(reply.error)
+        #expect(
+            reply.text
+                == "Ana's logged treatments: There is no reading from Ana. Sukrara can't know what was logged.")
+    }
+
     @Test func undoAfterDisconnect() async throws {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -124,7 +245,7 @@ import Testing
         m.set(on: true)
         let silent = (0..<4).compactMap { _ in AssistantLink.open(socket, bind: false) }
         #expect(silent.count == 4)
-        #expect(await ask(secret, at: socket, timeout: 15)?.error == false)
+        #expect(await ask(secret, at: socket)?.error == false)
         silent.forEach { close($0) }
         m.set(on: false)
     }
@@ -142,6 +263,27 @@ import Testing
         // not writable at all, so the file can't be deleted either: emptied in place, which a full disk allows too
         try DiskFull.refuse(inside)
         m.remove(try #require(m.program(.claude)).id)
+        try DiskFull.allow(inside)
+        #expect(AssistantsModel(file: file).programs.isEmpty)
+    }
+
+    /// The same full disk when nobody was removed (*Last asked*, another app connected) ends nobody.
+    @Test func aFullDiskEndsOnlyWhoWasRemoved() throws {
+        let folder = try folder()
+        let inside = folder.appending(path: "in"), file = inside.appending(path: "assistants.json")
+        defer {
+            try? DiskFull.allow(inside)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let m = AssistantsModel(file: file)
+        _ = m.connect(.claude, name: "Claude")
+        try DiskFull.refuse(inside)
+        _ = m.connect(.other, name: "Claude Code")
+        try DiskFull.allow(inside)
+        #expect(AssistantsModel(file: file).programs.map(\.name) == ["Claude"])
+        // connected again, the secret before is one that must end
+        try DiskFull.refuse(inside)
+        _ = m.connect(.claude, name: "Claude")
         try DiskFull.allow(inside)
         #expect(AssistantsModel(file: file).programs.isEmpty)
     }

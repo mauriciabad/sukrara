@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraGraph
 import SukraraShare
 import SukraraTesting
 import Synchronization
@@ -155,6 +156,10 @@ import Testing
         // the pump's manual bolus (stopped early) and meal: marks and quiets, read-only
         await until { model.treatments.count == 2 }
         #expect(Set(model.treatments.map(\.k)) == Set<Treatment.Kind>([.rapid, .carbs]))
+        // CareLink gives a day: an assistant is told of nothing before it
+        let read = try #require(model.careLinkSnapshot.treatmentsRead)
+        #expect(model.assistantFacts.log == .arrives(from: read.lowerBound.timeIntervalSince1970))
+        #expect(clock.now.timeIntervalSince(read.lowerBound) < 86_400)
         #expect(model.treatments.first { $0.k == .rapid }?.a == 2.1)
         // the sensor's end from its time left, the start the wear length before it; a new one on the pump
         let end = try #require(model.sensor?.end)

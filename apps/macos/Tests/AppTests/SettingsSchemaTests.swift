@@ -77,6 +77,7 @@ import Testing
             n(MacSettings.miniMedWear),
             t("sensor.manualStart", MacSettings.manualStart),
             t("report.days", MacSettings.reportDays),
+            t("assistants.ask", MacSettings.assistantsAsk),
             t("general.readAloudShortcut", MacSettings.readAloudShortcut), t(json, MacSettings.alerts),
             t("alerts.throughFocus", MacSettings.throughFocus), t("alerts.quietHidden", MacSettings.quietHidden),
             t("alerts.ringsTipClosed", MacSettings.alertRingsTipClosed),
