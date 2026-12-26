@@ -311,7 +311,7 @@ after testing (`lsregister -u <app>`, `pluginkit -r <appex>`).
 **Finding: go, TestFlight first, then the Mac App Store**, with the listing and in-app texts below. It replaces the
 2026-10-18 "not now", which assumed the Mac app talks to LibreView: it doesn't (LibreView, the Nightscout upload and
 the local Nightscout-style server are Android only, `only: android` in `contracts/settings/settings.json`; the Mac
-has no listening socket). What Sukrara for Mac does, against the guidelines [[A4]](https://developer.apple.com/app-store/review/guidelines/):
+has no listening socket on any network; since docs/69 one in its App Group container, for its own helper). What Sukrara for Mac does, against the guidelines [[A4]](https://developer.apple.com/app-store/review/guidelines/):
 
 | Guideline | What it asks | Sukrara for Mac |
 |---|---|---|

@@ -16,6 +16,9 @@ struct SourcePlaces {
     var nightscout: any NightscoutHTTP
     var careLink: any CareLinkHTTP
     var easyView: any EasyViewHTTP
+    /// Juggluco on the network this iPhone is on.
+    var lan: any LanHTTP = URLSessionLanHTTP()
+    var lanInterfaces: @Sendable () -> [LanInterface] = LanInterface.current
     var relays: FollowerRuntime.RelayFactory
     /// The way to the phone of whoever is followed when it is near; nil = none, for what is made up.
     var nearby: FollowerRuntime.NearbyFactory?
@@ -39,8 +42,8 @@ struct SourcePlaces {
     }
 
     /// `real`, or in a debug build the made-up servers in tools/ on this computer, asked for at the start:
-    /// `-fakeServers 127.0.0.1` (LibreLinkUp 8766, CareLink 8767, EasyView 8768, Dexcom Share 8772, relay 7447; a Nightscout site is typed). It has files
-    /// and secrets of its own, so nothing made up ever meets a real person's.
+    /// `-fakeServers 127.0.0.1` (LibreLinkUp 8766, CareLink 8767, EasyView 8768, Dexcom Share 8772, Juggluco 8780, relay 7447; a
+    /// Nightscout site is typed). It has files and secrets of its own, so nothing made up ever meets a real person's.
     static var atLaunch: SourcePlaces {
         #if DEBUG
             if let host = UserDefaults.standard.string(forKey: "fakeServers"), let fake = fake(host: host) {
@@ -54,7 +57,7 @@ struct SourcePlaces {
         static func fake(
             host: String, home: URL = .homeDirectory.appending(path: "tmp/fake-servers", directoryHint: .isDirectory),
             secrets: (any SecretStoring)? = nil, libreLinkUp: Int = 8766, dexcomShare: Int = 8772, careLink: Int = 8767,
-            easyView: Int = 8768, relay: Int = 7447
+            easyView: Int = 8768, relay: Int = 7447, juggluco: Int = 8780
         ) -> SourcePlaces? {
             guard let llu = loopbackServer("http://\(host):\(libreLinkUp)"),
                 let dexcom = loopbackServer("http://\(host):\(dexcomShare)"),
@@ -69,10 +72,41 @@ struct SourcePlaces {
                 libreLinkUp: LoopbackLibreLinkUpHTTP(base: llu), libreViewStatus: nil,
                 dexcomShare: LoopbackDexcomShareHTTP(base: dexcom), nightscout: URLSessionNightscoutHTTP(),
                 careLink: LoopbackCareLinkHTTP(base: care), easyView: LoopbackEasyViewHTTP(base: easy),
+                lan: LoopbackLanHTTP(port: juggluco), lanInterfaces: LoopbackLanHTTP.interfaces,
                 relays: { relays, key in
                     // one socket is enough: every relay is the same made-up one
                     RelayPool(relays: Array(relays.prefix(2)), authKey: key, crypto: crypto, factory: socket)
                 }, isMadeUp: true, madeUpRelay: socket.url, allowsLoopback: true)
+        }
+
+        /// The made-up phones of tools/juggluco-fake at addresses of a made-up home network, its first at 192.168.1.23.
+        nonisolated struct LoopbackLanHTTP: LanHTTP {
+            static let addresses = ["192.168.1.23", "192.168.1.77", "192.168.1.50"]
+            let port: Int
+            private let http = URLSessionLanHTTP()
+
+            init(port: Int) { self.port = port }
+
+            @Sendable static func interfaces() -> [LanInterface] {
+                [LanInterface(address: LanAddress("192.168.1.10")!, netmask: LanAddress("255.255.255.0")!)]
+            }
+
+            private func here(_ url: URL) throws -> URL {
+                guard let phone = Self.addresses.firstIndex(of: url.host() ?? ""),
+                    var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                else { throw URLError(.cannotConnectToHost) }
+                (parts.host, parts.port) = ("127.0.0.1", port + phone)
+                guard let here = parts.url else { throw URLError(.badURL) }
+                return here
+            }
+
+            func get(_ url: URL, headers: [String: String], timeout: TimeInterval) async throws -> (
+                status: Int, body: Data
+            ) { try await http.get(here(url), headers: headers, timeout: timeout) }
+
+            func lines(_ url: URL, headers: [String: String]) async throws -> (
+                status: Int, lines: AsyncThrowingStream<String, any Error>
+            ) { try await http.lines(here(url), headers: headers) }
         }
 
         /// Every relay is the one on this computer.

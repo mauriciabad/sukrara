@@ -13,6 +13,18 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Las lecturas llegan de tu sensor, y pasan entre móviles cercanos, por Bluetooth, también con Sukrara cerrada." } }
       }
     },
+    "NSCalendarsWriteOnlyAccessUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara adds the day your sensor ends to your calendar. It can't see what is in it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara añade a tu calendario el día en que termina tu sensor. No puede ver lo que hay en él." } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara reads the glucose from Juggluco on another phone on this Wi-Fi." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara lee la glucosa de Juggluco en otro móvil de esta red wifi." } }
+      }
+    },
     "NSCameraUsageDescription" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara uses the camera to scan the QR code of an invite." } },

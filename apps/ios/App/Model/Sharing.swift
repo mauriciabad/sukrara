@@ -57,6 +57,8 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var links: [SentInvite.ID: URL] = [:]
     /// When a relay last took a reading, since the app started: it left this iPhone. Nothing says that a follower has it.
     var taken: Date?
+    /// *Upload Interval*, in minutes: how often readings go out over the internet; 0 = each one.
+    var every = 0
     /// The last one to go first; `left` are among them.
     var past: [PastFollower] = []
     var backup = SharingBackup()
@@ -168,6 +170,8 @@ protocol Sharing: AnyObject {
     /// In `older`: who is on this iPhone's list follows.
     func goOnWithOlderList() async -> Answer
 
+    /// *Upload Interval*, in minutes; 0 = every reading.
+    func set(every minutes: Int) async -> Answer
     /// The switch of Bluetooth alone.
     func set(nearby: Bool) async -> Answer
     /// For 10 minutes, or until `endPairing`, whoever is beside this iPhone can ask to follow without a link. The first one ever
@@ -179,6 +183,7 @@ protocol Sharing: AnyObject {
 }
 
 extension Sharing {
+    func set(every minutes: Int) async -> Answer { .failure(.noLogic) }
     func set(nearby: Bool) async -> Answer { .failure(.noLogic) }
     func pairNearby() async -> Answer { .failure(.noLogic) }
     func endPairing() async {}

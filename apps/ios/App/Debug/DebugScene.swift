@@ -15,6 +15,7 @@
         case noReadings, longQuiet, elsewhere, taken, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff,
             warmUp, maintenance
         case following, followingLow, followingQuiet, followingReadOnly, otherPhone, waiting, declined
+        case pump, pumpLate
         case firstStart, newSensor, invited, starting, notConnected
 
         var id: Self { self }
@@ -23,6 +24,8 @@
             switch self {
             case .ordinary: "Ordinary"
             case .saved: "A treatment just saved"
+            case .pump: "An insulin pump"
+            case .pumpLate: "Its insulin suspended, the set late"
             case .setChange: "A set change, and what the pump gave"
             case .low: "Low"
             case .veryLow: "Very low"
@@ -106,7 +109,7 @@
             if UserDefaults.standard.string(forKey: "unit") == "mmol" { look.unit = .mmol }
             alerts.rules[.veryLow].alarm = true
             switch scene {
-            case .ordinary, .saved, .notificationsOff, .starting, .notConnected:
+            case .ordinary, .saved, .notificationsOff, .starting, .notConnected, .pump, .pumpLate:
                 readings = Self.readings(until: now, last: 108)
                 treatments = Self.day(before: now)
             case .setChange:
@@ -231,7 +234,12 @@
             sensor = nil
             source = SourceFacts(person: whose, kind: .sukrara)
             link = LinkFacts(
-                state: state, of: "ana", name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true, heard: now)
+                state: state, of: "ana", name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true,
+                heard: now)
+            if state == .following {
+                link.status = WearerStatus(
+                    src: "sensor", st: "live", sensor: "libre3", at: Int(now.timeIntervalSince1970))
+            }
             alerts.mirroring = state == .following
             alerts.settingsFromThem = true
         }

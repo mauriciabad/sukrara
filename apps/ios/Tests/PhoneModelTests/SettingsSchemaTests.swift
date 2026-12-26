@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraGraph
 import SukraraTesting
 import Testing
 
@@ -36,11 +37,12 @@ struct SettingsSchemaTests {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
+        // iOS keeps a widget's own choices with it (`WidgetChoices`)
         #expect(
             stores.isSuperset(of: [
-                "alerts", "look", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens", "sending",
-                "sendingNightscout",
-                "sendingTidepool",
+                "alerts", "look", "activity", "sensorEnd", "sensorCalendar", "settings", "source", "running", "pump",
+                "keychain", "sharing",
+                "health", "pens", "sending", "sendingNightscout", "sendingTidepool", "widget",
             ]))
     }
 
@@ -60,18 +62,57 @@ struct SettingsSchemaTests {
         }
     }
 
-    /// The unit, and what the card's pages change (`GraphConfig` and its `Bands`), each starting as the schema says.
+    /// The unit, what the card's pages change (`GraphConfig` and its `Bands`), each starting as the schema says, and what the Live
+    /// Activity has of its own.
     @Test func look() throws {
+        var own = LookFacts()
+        #expect(own.activity == nil)
+        own.place = PlaceOverrides(hours: 3, slots: 1, sensor: false)
+        let place = try #require(try object(try JSONEncoder().encode(own))["activity"] as? [String: Any])
+        #expect(Set(try places("activity").map(\.key)) == Set(place.keys))
         let stored = try object(try JSONEncoder().encode(LookFacts()))
         let config = try #require(stored["config"] as? [String: Any])
         let bands = try #require(config["bands"] as? [String: Any])
         let rows = try places("look")
-        #expect(rows.count == 14)
+        #expect(rows.count == 28)
         for row in rows {
-            let folder = row.id.hasPrefix("graph.band.") ? bands : row.id.hasPrefix("graph.") ? config : stored
-            let kept = try #require(folder[row.key], "\(row.id)"), preset = try #require(row.preset, "\(row.id)")
+            // said once somebody chooses it, and then by whose glucose it is
+            if row.id == "source.sensorLook" { continue }
+            // kept in the card's own way: what every file says of it starts as the schema says
+            if let text = LookText.all.first(where: { $0.id == row.id }) {
+                #expect(row.preset == nil || text.read(GraphConfig()) == "\(row.preset ?? "")", "\(row.id)")
+                #expect(row.key == "slots" || config[row.key] != nil, "\(row.id)")
+                continue
+            }
+            if let hours = LookHours.all.first(where: { $0.id == row.id }) {
+                #expect(hours.read(GraphConfig()) == (row.preset as? NSNumber)?.doubleValue, "\(row.id)")
+                continue
+            }
+            let folder =
+                row.id.hasPrefix("graph.band.") ? bands : row.id.hasPrefix("graph.") ? config : stored
+            let kept = try #require(folder[row.key], "\(row.id)")
+            let preset = try #require(row.preset, "\(row.id)")
             #expect("\(kept)" == "\(preset)", "\(row.id)")
         }
+    }
+
+    /// Whatever a page can choose comes back from its text, and what isn't one of the values changes nothing.
+    @Test func texts() {
+        var config = GraphConfig()
+        config.resetMetrics()
+        (config.arrows, config.trend, config.trendSame) = (.stacked, .quick, .on)
+        (config.mainLeft, config.temporaryBefore, config.metricsSmaller) = (true, true, true)
+        config.slots = GraphConfig.defaultSlots.reversed()
+        config.pump.statuses = [.paused]
+        config.ringOrder.reverse()
+        var read = GraphConfig()
+        for text in LookText.all {
+            #expect(text.take(&read, text.read(config)), "\(text.id)")
+            let before = read
+            if text.id != "pump.statusMetrics" { #expect(!text.take(&read, "?"), "\(text.id)") }
+            #expect(read == before)
+        }
+        #expect(read == config)
     }
 
     @Test func sensorEnd() throws {
@@ -100,11 +141,41 @@ struct SettingsSchemaTests {
         for row in try places("settings") { #expect(stored[row.key] != nil, "\(row.id)") }
     }
 
+    @Test func pump() throws {
+        let stored = try object(try JSONEncoder().encode(KeptPumpCare()))
+        #expect(Set(try places("pump").map(\.key)) == Set(stored.keys))
+        for row in try places("pump") where row.preset != nil && row.id != "pump.sets" {
+            #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
+        }
+    }
+
+    @Test func sensorCalendar() throws {
+        let stored = try object(try JSONEncoder().encode(SensorCalendar.Kept()))
+        for row in try places("sensorCalendar") { #expect(stored[row.key] as? Bool == false, "\(row.id)") }
+    }
+
+    @Test func running() throws {
+        let stored = try object(try JSONEncoder().encode(RunningSettings()))
+        let rows = try places("running")
+        #expect(Set(rows.map(\.key)) == Set(stored.keys))
+        for row in rows { #expect(stored[row.key] as? String == row.preset as? String, "\(row.id)") }
+        #expect(SayUnlooked.allCases.map(\.rawValue) == ["off", "h1", "h2", "h4", "h8"])
+    }
+
+    @Test func sharing() throws {
+        let kept = KeptSharing(isOn: true, every: 5, nearby: true)
+        let stored = try object(try JSONEncoder().encode(kept))
+        let rows = try places("sharing")
+        #expect(rows.count == 3)
+        for row in rows { #expect(stored[row.key] != nil, "\(row.id)") }
+    }
+
     @Test func source() throws {
         var choice = SourceChoice()
         choice.current = .init(person: .yours, kind: .nightscout)
         choice.site = "https://example.com"
         choice.careLinkCountry = "ES"
+        choice.jugglucoAddress = ""
         choice.picks = [
             PhoneModel.SourceKind.libreLinkUp.rawValue: "a", PhoneModel.SourceKind.dexcomShare.rawValue: "b",
         ]
@@ -124,7 +195,7 @@ struct SettingsSchemaTests {
             names == [
                 MacSettings.nightscoutSecretAccount, MacSettings.libreLinkUpSecretAccount,
                 MacSettings.dexcomShareSecretAccount, MacSettings.careLinkSecretAccount,
-                MacSettings.easyViewSecretAccount,
+                MacSettings.easyViewSecretAccount, MacSettings.jugglucoSecretAccount,
             ])
     }
 }

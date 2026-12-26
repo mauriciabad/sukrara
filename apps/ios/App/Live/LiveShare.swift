@@ -11,6 +11,8 @@ import Synchronization
 /// What the person chose of sharing, and this iPhone keeps (the followers and the identity are the engine's).
 nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var isOn = true
+    /// *Upload Interval*, in minutes; nil = never changed, which is every reading.
+    var every: Int?
     /// Over Bluetooth too; nil = never changed, which is on.
     var nearby: Bool?
     var name: String?
@@ -101,6 +103,7 @@ final class LiveShare: Sharing {
             } ?? [:]
         // before a word of the glucose: with the switch off nothing may leave, not even at a start
         engine.goesOn(isOn: chosen.isOn, me: chosen.name.map { Me(name: $0, picture: chosen.picture) })
+        engine.goesOn(every: every)
         engine.goesOn(nearby: chosen.nearby ?? true)
         if chosen.isMarked == true, !thisIPhone.isMarked { engine.wasPutBack() }
     }
@@ -132,6 +135,7 @@ final class LiveShare: Sharing {
     private func show(_ now: SharingFacts) {
         var now = now
         now.links = links
+        now.every = every
         now.left = everLeft.filter { chosen.seenLeft?.contains($0.id) != true }
         now.lost = chosen.lost ?? []
         now.olderList = now.state == .older ? chosen.follow ?? [] : []
@@ -427,6 +431,14 @@ final class LiveShare: Sharing {
         return await engine.set(on: on)
     }
 
+    var every: Int { chosen.every ?? 0 }
+    func set(every minutes: Int) async -> Answer {
+        let minutes = Int(SettingsSpec.nostrInterval.coerce(Double(minutes)))
+        guard await change({ $0.every = minutes }) else { return .failure(.notStored) }
+        show(facts)
+        return await engine.set(every: minutes)
+    }
+
     func set(nearby: Bool) async -> Answer {
         guard await change({ $0.nearby = nearby }) else { return .failure(.notStored) }
         return await engine.set(nearby: nearby)
@@ -459,8 +471,14 @@ final class LiveShare: Sharing {
 }
 
 extension SourceKind {
-    /// Its name in contracts/sources.
-    nonisolated var contract: String { self == .careLink ? "miniMed" : rawValue }
+    /// Its name in contracts/sources, as those who follow know it: of Juggluco no more than that.
+    nonisolated var contract: String {
+        switch self {
+        case .careLink: "miniMed"
+        case .lanJuggluco: "phoneApp"
+        default: rawValue
+        }
+    }
 }
 
 extension WhyFacts.State {
@@ -488,6 +506,9 @@ extension WhyFacts.State {
             case .stopped: "stopped"
             case .clockBehind: "clockBehind"
             case .unreachable, .locked: "unreachable"
+            case .juggluco(.notHere): "appUnreachable"
+            case .juggluco(.secret): "appRefused"
+            case .juggluco: "unreachable"
             }
         }
     }
@@ -497,13 +518,21 @@ extension GraphConfig {
     /// What the iPhone lets a person set of the graph, as a follower's device reads it (`"wire": "graph.…"` in
     /// contracts/settings/settings.json); what isn't there is the preset on both.
     nonisolated var wire: String {
-        let all: [String: Any] = [
+        var all: [String: Any] = [
             "veryLow": bands.veryLow, "low": bands.low, "tight": bands.tight, "high": bands.high,
             "veryHigh": bands.veryHigh, "extremelyHigh": bands.extremelyHigh, "defaultHours": hours,
-            "metricsCount": "\(metricsShown)", "ringMarks": ringMarks, "side": side, "gridHours": gridHours,
-            "last": lastOn,
+            "ringMarks": ringMarks, "side": side, "gridHours": gridHours, "last": lastOn,
+            "columnCrown": columnCrown,
         ]
-        let data = (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
+        func put(_ id: String, _ value: Any) {
+            // one that is each device's own has no name there
+            guard let wire = SettingsSpec.settings.first(where: { $0.id == id })?.wire else { return }
+            all[String(wire.dropFirst("graph.".count))] = value
+        }
+        for one in LookText.all { put(one.id, one.read(self)) }
+        for one in LookHours.all { put(one.id, one.read(self)) }
+        let data =
+            (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }
 }

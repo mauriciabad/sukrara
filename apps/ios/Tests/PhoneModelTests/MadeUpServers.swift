@@ -41,6 +41,7 @@ final class MadeUpServers {
         case nightscout = "nightscout-fake/fake.py"
         case careLink = "carelink-probe/fake.py"
         case easyView = "easyview-fake/fake.py"
+        case juggluco = "juggluco-fake/fake.py"
         case relay = "relay/relay.py"
         case wearer = "relay/wearer.py"
     }
@@ -91,7 +92,7 @@ final class MadeUpServers {
             places: .fake(
                 host: "127.0.0.1", home: home, secrets: secrets, libreLinkUp: port(.libreLinkUp),
                 dexcomShare: port(.dexcomShare), careLink: port(.careLink), easyView: port(.easyView),
-                relay: port(.relay))!, sensor: sensor, clock: clock)
+                relay: port(.relay), juggluco: port(.juggluco))!, sensor: sensor, clock: clock)
     }
 }
 
@@ -116,6 +117,7 @@ final class Told {
     var alerts: [AlertPayload] = []
     var wearer: FollowerSnapshot?
     var forgotten: [String] = []
+    var olderStored = 0
     /// Whose readings were open at each scan.
     var scans: [String?] = []
 
@@ -144,6 +146,7 @@ final class Told {
         case .stored(let done): done()
         case .forgotten(let id): forgotten.append(id)
         case .scanned: scans.append(history)
+        case .olderStored: olderStored += 1
         case .answered, .worn, .resent: break
         case .said(_, let done): done()
         }

@@ -1,7 +1,596 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ muted for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ silenciadas durante %@"
+          }
+        }
+      }
+    },
+    "%@ repeat as usual" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: se repiten como siempre"
+          }
+        }
+      }
+    },
+    "%@ repeat less" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: se repiten menos"
+          }
+        }
+      }
+    },
+    "%@ unmuted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ activadas de nuevo"
+          }
+        }
+      }
+    },
+    "%@'s phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el móvil de %@"
+          }
+        }
+      }
+    },
+    "%@: answered on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: respondida en %@"
+          }
+        }
+      }
+    },
+    "%@: answered, your followers were told" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: respondida, se avisó a quien te sigue"
+          }
+        }
+      }
+    },
+    "%@: no answer for %@, your followers were told" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin respuesta durante %@, se avisó a quien te sigue"
+          }
+        }
+      }
+    },
+    "%@: no answer on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin respuesta en %@"
+          }
+        }
+      }
+    },
+    "%@: over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: terminó"
+          }
+        }
+      }
+    },
+    "%lld alerts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alerts"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alerta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alertas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add Sensor End to Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir el fin del sensor al calendario"
+          }
+        }
+      }
+    },
+    "All alerts muted for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas silenciadas durante %@"
+          }
+        }
+      }
+    },
+    "All alerts muted until you turn it off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas silenciadas hasta que lo desactives"
+          }
+        }
+      }
+    },
+    "All alerts unmuted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas activadas de nuevo"
+          }
+        }
+      }
+    },
+    "Back in range: %@ as usual" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en rango: %@ como siempre"
+          }
+        }
+      }
+    },
+    "Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendario"
+          }
+        }
+      }
+    },
+    "Couldn't add the event" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido añadir el evento"
+          }
+        }
+      }
+    },
+    "Countdown Starts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cuenta atrás empieza"
+          }
+        }
+      }
+    },
+    "Ended %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó el %@"
+          }
+        }
+      }
+    },
+    "Ends %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina el %@"
+          }
+        }
+      }
+    },
+    "GMI, glucose management indicator: an estimate of HbA1c." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GMI, indicador de gestión de la glucosa: una estimación de la HbA1c."
+          }
+        }
+      }
+    },
+    "In your calendar: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu calendario: %@"
+          }
+        }
+      }
+    },
+    "Is there a calendar on this iPhone? Turn it on again to try once more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Hay algún calendario en este iPhone? Actívalo de nuevo para volver a intentarlo."
+          }
+        }
+      }
+    },
+    "Last 24 Hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimas 24 horas"
+          }
+        }
+      }
+    },
+    "Mute over: all alerts on again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin del silencio: todas las alertas activas de nuevo"
+          }
+        }
+      }
+    },
+    "Needs the calendar allowed for Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita permiso para el calendario"
+          }
+        }
+      }
+    },
+    "Next: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo: %@"
+          }
+        }
+      }
+    },
+    "No Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna alerta"
+          }
+        }
+      }
+    },
+    "No alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna alerta"
+          }
+        }
+      }
+    },
+    "No readings alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas sin lecturas"
+          }
+        }
+      }
+    },
+    "No sensor yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay sensor"
+          }
+        }
+      }
+    },
+    "Nothing alerted on this iPhone in the last 24 hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En las últimas 24 horas no ha sonado ninguna alerta en este iPhone."
+          }
+        }
+      }
+    },
+    "Nothing will tell you when readings stop after the sensor's end. No Readings is already quiet by then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin lecturas ya no suena entonces."
+          }
+        }
+      }
+    },
+    "On the Card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la tarjeta"
+          }
+        }
+      }
+    },
+    "One event for each sensor of yours, in the calendar iPhone uses for new events. Sukrara can only add: it doesn't see your calendar and can't delete there. If you change a sensor before its time, delete its event yourself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un evento por cada sensor tuyo, en el calendario que el iPhone usa para los eventos nuevos. Sukrara solo puede añadir: no ve tu calendario ni puede eliminar nada en él. Si cambias un sensor antes de tiempo, elimina tú su evento."
+          }
+        }
+      }
+    },
+    "Only for a sensor of your own" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo para un sensor tuyo"
+          }
+        }
+      }
+    },
+    "Only what this iPhone has received: it is their data, not yours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo lo que ha recibido este iPhone: son sus datos, no los tuyos."
+          }
+        }
+      }
+    },
+    "Past for this sensor: it comes from the next one on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya pasó para este sensor: llega desde el próximo."
+          }
+        }
+      }
+    },
+    "Reminder Deleted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorio eliminado"
+          }
+        }
+      }
+    },
+    "Sensor Ended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor finalizado"
+          }
+        }
+      }
+    },
+    "Sensor end reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios del fin del sensor"
+          }
+        }
+      }
+    },
+    "Sensor ends" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina el sensor"
+          }
+        }
+      }
+    },
+    "Show in Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en Calendario"
+          }
+        }
+      }
+    },
+    "Started on %@. Added by Sukrara, which can't change it afterwards: delete it if you change the sensor before." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezó el %@. Lo añadió Sukrara, que no puede cambiarlo después: elimínalo si cambias el sensor antes."
+          }
+        }
+      }
+    },
+    "The hours of Night Alerts, also while those are off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las horas de Alertas de noche, también cuando están desactivadas."
+          }
+        }
+      }
+    },
+    "The sensor's days left turn into a ring that runs out, wherever the card shows them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los días que le quedan al sensor pasan a ser un anillo que se vacía, allí donde la tarjeta los muestra."
+          }
+        }
+      }
+    },
+    "This Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sensor"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        }
+      }
+    },
+    "Turn off Sensor Ended?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. No sound while No Readings is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin lecturas esté desactivada."
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. Sounds like No Readings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Suena como Sin lecturas."
+          }
+        }
+      }
+    },
+    "You have this reminder already." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes este recordatorio."
+          }
+        }
+      }
+    },
+    "Your Night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu noche"
+          }
+        }
+      }
+    },
+    "their phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su móvil"
+          }
+        }
+      }
+    },
+    "your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tu otro móvil"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

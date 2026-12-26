@@ -1,82 +1,130 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ grams" : {
+    "A command for Claude Code" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ grams"
+            "value" : "A command for Claude Code"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ gramos"
+            "value" : "Un comando para Claude Code"
           }
         }
       }
     },
-    "%@ has to be downloaded first" : {
+    "AI apps can ask about %@'s glucose" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ has to be downloaded first"
+            "value" : "AI apps can ask about %@'s glucose"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Antes hay que descargar: %@"
+            "value" : "Las apps de IA pueden preguntar por la glucosa de %@"
           }
         }
       }
     },
-    "%@ is on this Mac now. Press the microphone to speak" : {
+    "AI apps can ask about the glucose" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is on this Mac now. Press the microphone to speak"
+            "value" : "AI apps can ask about the glucose"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: ya está en este Mac. Pulsa el micrófono para hablar"
+            "value" : "Las apps de IA pueden preguntar por la glucosa"
           }
         }
       }
     },
-    "%@ wasn't downloaded. Try again" : {
+    "AI apps can ask about the glucose from %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wasn't downloaded. Try again"
+            "value" : "AI apps can ask about the glucose from %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha descargado: %@. Inténtalo otra vez"
+            "value" : "Las apps de IA pueden preguntar por la glucosa de %@"
           }
         }
       }
     },
-    "%@: another time. Add it after saving this" : {
+    "Allow" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: another time. Add it after saving this"
+            "value" : "Allow"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: a otra hora. Añádelo después de guardar esto"
+            "value" : "Permitir"
+          }
+        }
+      }
+    },
+    "Allow Sukrara to add itself to ChatGPT's settings, in the folder “.codex”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Sukrara to add itself to ChatGPT's settings, in the folder “.codex”."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que Sukrara se añada a los ajustes de ChatGPT, en la carpeta «.codex»."
+          }
+        }
+      }
+    },
+    "Already copied" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already copied"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya está copiado"
+          }
+        }
+      }
+    },
+    "Another app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra app"
           }
         }
       }
@@ -97,114 +145,338 @@
         }
       }
     },
-    "Check the amount" : {
+    "Any app that takes MCP servers, such as Claude Code" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check the amount"
+            "value" : "Any app that takes MCP servers, such as Claude Code"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprueba la cantidad"
+            "value" : "Cualquier app que admita servidores MCP, como Claude Code"
           }
         }
       }
     },
-    "Check what was filled in, then save" : {
+    "Apps" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check what was filled in, then save"
+            "value" : "Apps"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprueba lo que se ha rellenado y guarda"
+            "value" : "Apps"
           }
         }
       }
     },
-    "Dictation stopped. Try again, or type it" : {
+    "Asking for the glucose from ChatGPT, Claude, Spotlight and Shortcuts" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dictation stopped. Try again, or type it"
+            "value" : "Asking for the glucose from ChatGPT, Claude, Spotlight and Shortcuts"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dictado se ha parado. Inténtalo otra vez o escríbelo"
+            "value" : "Preguntar por la glucosa desde ChatGPT, Claude, Spotlight y Atajos"
           }
         }
       }
     },
-    "Dictation was interrupted. Press the microphone to go on" : {
+    "Assistants" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dictation was interrupted. Press the microphone to go on"
+            "value" : "Assistants"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dictado se ha interrumpido. Pulsa el micrófono para seguir"
+            "value" : "Asistentes"
           }
         }
       }
     },
-    "Download" : {
+    "ChatGPT's settings can't be changed from here. Use “Another app” below." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Download"
+            "value" : "ChatGPT's settings can't be changed from here. Use “Another app” below."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargar"
+            "value" : "Desde aquí no se pueden cambiar los ajustes de ChatGPT. Usa «Otra app», abajo."
           }
         }
       }
     },
-    "Downloading" : {
+    "ChatGPT, Claude and others on this Mac can read the glucose, summaries of up to 90 days, and the insulin and carbs logged. They can't log, change or mute anything." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Downloading"
+            "value" : "ChatGPT, Claude and others on this Mac can read the glucose, summaries of up to 90 days, and the insulin and carbs logged. They can't log, change or mute anything."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargando"
+            "value" : "ChatGPT, Claude y otras de este Mac pueden leer la glucosa, resúmenes de hasta 90 días y la insulina y los hidratos apuntados. No pueden apuntar, cambiar ni silenciar nada."
           }
         }
       }
     },
-    "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself." : {
+    "Choose the folder “.codex”. Open ChatGPT once if it isn't there." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself."
+            "value" : "Choose the folder “.codex”. Open ChatGPT once if it isn't there."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De Apple, una sola vez: unos minutos y hasta 1 GB. Después este Mac lo entiende por sí solo."
+            "value" : "Elige la carpeta «.codex». Si no está, abre ChatGPT una vez."
+          }
+        }
+      }
+    },
+    "Claude didn't open. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude didn't open. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude no se ha abierto. Inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Click Install in Claude to finish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click Install in Claude to finish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en Instalar en Claude para terminar"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar %@"
+          }
+        }
+      }
+    },
+    "Connect another app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect another app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar otra app"
+          }
+        }
+      }
+    },
+    "Connected, hasn't asked yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected, hasn't asked yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectada, aún no ha preguntado"
+          }
+        }
+      }
+    },
+    "Connect…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar…"
+          }
+        }
+      }
+    },
+    "Copied. Paste it in Terminal and press Return, then start Claude Code again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied. Paste it in Terminal and press Return, then start Claude Code again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Pégalo en Terminal y pulsa Retorno; luego abre Claude Code otra vez."
+          }
+        }
+      }
+    },
+    "Copied. Paste it in the app's MCP settings, then open the app again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied. Paste it in the app's MCP settings, then open the app again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Pégalo en los ajustes de MCP de la app y ábrela otra vez."
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Couldn't start. Quit Sukrara and open it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't start. Quit Sukrara and open it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido activar. Cierra Sukrara y ábrela otra vez."
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar"
+          }
+        }
+      }
+    },
+    "Disconnect %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar %@"
+          }
+        }
+      }
+    },
+    "It can't ask any more. Remove Sukrara in its own settings too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It can't ask any more. Remove Sukrara in its own settings too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no podrá preguntar. Quita también Sukrara en sus propios ajustes."
+          }
+        }
+      }
+    },
+    "It has a secret that is only for this app. Don't share it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has a secret that is only for this app. Don't share it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleva un secreto que es solo para esta app. No lo compartas."
           }
         }
       }
@@ -289,146 +561,98 @@
         }
       }
     },
-    "Language you speak" : {
+    "It's %@'s glucose: ask first." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Language you speak"
+            "value" : "It's %@'s glucose: ask first."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Idioma en el que hablas"
+            "value" : "Es la glucosa de %@: pídele permiso antes."
           }
         }
       }
     },
-    "Needs macOS 26" : {
+    "Last asked %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Needs macOS 26"
+            "value" : "Last asked %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Necesita macOS 26"
+            "value" : "Última pregunta: %@"
           }
         }
       }
     },
-    "No microphone found" : {
+    "Move Sukrara to the Applications folder first" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No microphone found"
+            "value" : "Move Sukrara to the Applications folder first"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha encontrado ningún micrófono"
+            "value" : "Mueve antes Sukrara a la carpeta Aplicaciones"
           }
         }
       }
     },
-    "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs" : {
+    "Needs the %@ app on this Mac" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"
+            "value" : "Needs the %@ app on this Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"
+            "value" : "Necesita la app %@ en este Mac"
           }
         }
       }
     },
-    "Not clear what to correct. Say all of it again, or change it by hand" : {
+    "Not connected" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not clear what to correct. Say all of it again, or change it by hand"
+            "value" : "Not connected"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+            "value" : "Sin conectar"
           }
         }
       }
     },
-    "Not clear when it was. Check the time" : {
+    "Not connected. For Work and Codex tasks on this Mac" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not clear when it was. Check the time"
+            "value" : "Not connected. For Work and Codex tasks on this Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No está claro cuándo fue. Comprueba la hora"
-          }
-        }
-      }
-    },
-    "Not understood: “%@”. Check the amounts" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not understood: “%@”. Check the amounts"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
-          }
-        }
-      }
-    },
-    "Not your usual amount" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not your usual amount"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No es tu cantidad habitual"
-          }
-        }
-      }
-    },
-    "Nothing heard. Try again, or type it" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing heard. Try again, or type it"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha oído nada. Inténtalo otra vez o escríbelo"
+            "value" : "Sin conectar. Para tareas de Work y Codex en este Mac"
           }
         }
       }
@@ -449,66 +673,66 @@
         }
       }
     },
-    "Say or type: 4 rapid and 18 long-acting" : {
+    "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say or type: 4 rapid and 18 long-acting"
+            "value" : "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di o escribe: 4 de rápida y 18 de lenta"
+            "value" : "Pulsa ⌘ Espacio y escribe «Glucosa ahora», «Glucosa en un periodo» o «Últimos tratamientos». También están en la app Atajos. No necesitan interruptor: la respuesta se queda en este Mac, salvo que preguntes a través de Siri o que tu atajo la envíe."
           }
         }
       }
     },
-    "Start Dictation" : {
+    "Quit ChatGPT, open it again and ask in Work or Codex" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start Dictation"
+            "value" : "Quit ChatGPT, open it again and ask in Work or Codex"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Iniciar dictado"
+            "value" : "Cierra ChatGPT, ábrela otra vez y pregunta en Work o Codex"
           }
         }
       }
     },
-    "Stop Dictation" : {
+    "Settings text (JSON)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop Dictation"
+            "value" : "Settings text (JSON)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detener dictado"
+            "value" : "Texto de ajustes (JSON)"
           }
         }
       }
     },
-    "Sukrara can't use the microphone" : {
+    "Spotlight and Shortcuts" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara can't use the microphone"
+            "value" : "Spotlight and Shortcuts"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara no puede usar el micrófono"
+            "value" : "Spotlight y Atajos"
           }
         }
       }
@@ -701,86 +925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara se cerró el %@"
-          }
-        }
-      }
-    },
-    "That sounds like a question. Say what you took" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That sounds like a question. Say what you took"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
-          }
-        }
-      }
-    },
-    "That sounds like something you haven't taken yet. Save it once you have" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That sounds like something you haven't taken yet. Save it once you have"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
-          }
-        }
-      }
-    },
-    "The other insulin has that same amount. Is it one of them, or both?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The other insulin has that same amount. Is it one of them, or both?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
-          }
-        }
-      }
-    },
-    "There was a “no” in it. Say only what you took" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There was a “no” in it. Say only what you took"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
-          }
-        }
-      }
-    },
-    "This Mac can't understand %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac can't understand %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac no entiende: %@"
           }
         }
       }
@@ -1377,22 +1521,6 @@
         }
       }
     },
-    "This offline run doesn't use the microphone." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This offline run doesn't use the microphone."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta ejecución sin conexión no usa el micrófono."
-          }
-        }
-      }
-    },
     "Turn off Sensor ended?" : {
       "localizations" : {
         "en" : {
@@ -1409,34 +1537,18 @@
         }
       }
     },
-    "Two amounts of the same kind. Say one" : {
+    "What they read goes to the company behind the app, such as OpenAI or Anthropic, and is kept there: in the chat, and maybe in its memory for other chats. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Two amounts of the same kind. Say one"
+            "value" : "What they read goes to the company behind the app, such as OpenAI or Anthropic, and is kept there: in the chat, and maybe in its memory for other chats. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dos cantidades del mismo tipo. Di una"
-          }
-        }
-      }
-    },
-    "What you said" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What you said"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que has dicho"
+            "value" : "Lo que leen va a la empresa de la app, como OpenAI o Anthropic, y se guarda allí: en el chat y quizá en su memoria para otros chats. Tus ajustes allí dicen si puede entrenar su IA. Pueden equivocarse: mira Sukrara antes de tratar."
           }
         }
       }
@@ -1485,38 +1597,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De quién es la bomba"
-          }
-        }
-      }
-    },
-    "You can type the sentence instead." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can type the sentence instead."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "También puedes escribir la frase."
-          }
-        }
-      }
-    },
-    "You usually take this amount of the other insulin" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You usually take this amount of the other insulin"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta cantidad es la habitual de tu otra insulina"
           }
         }
       }
@@ -19877,86 +19957,6 @@
         }
       }
     },
-    "“%@” is more than can be saved" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is more than can be saved"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@» es más de lo que se puede guardar"
-          }
-        }
-      }
-    },
-    "“%@” is what the food weighs. How many grams of carbs?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is what the food weighs. How many grams of carbs?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"
-          }
-        }
-      }
-    },
-    "“%@”: how much?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”: how much?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿cuánto?"
-          }
-        }
-      }
-    },
-    "“%@”: is that each, or all of it?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”: is that each, or all of it?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿es cada uno o todo junto?"
-          }
-        }
-      }
-    },
-    "“%@”: rapid, long-acting or carbs?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”: rapid, long-acting or carbs?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿rápida, lenta o hidratos?"
-          }
-        }
-      }
-    },
     "“Same as your sensor's app” is on" : {
       "localizations" : {
         "en" : {
@@ -28497,6 +28497,646 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajustes de fecha y hora…"
+          }
+        }
+      }
+    },
+    "%@ grams" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ grams"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gramos"
+          }
+        }
+      }
+    },
+    "%@ has to be downloaded first" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has to be downloaded first"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes hay que descargar: %@"
+          }
+        }
+      }
+    },
+    "%@ is on this Mac now. Press the microphone to speak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is on this Mac now. Press the microphone to speak"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: ya está en este Mac. Pulsa el micrófono para hablar"
+          }
+        }
+      }
+    },
+    "%@ wasn't downloaded. Try again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wasn't downloaded. Try again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha descargado: %@. Inténtalo otra vez"
+          }
+        }
+      }
+    },
+    "%@: another time. Add it after saving this" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: another time. Add it after saving this"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: a otra hora. Añádelo después de guardar esto"
+          }
+        }
+      }
+    },
+    "Check the amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the amount"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la cantidad"
+          }
+        }
+      }
+    },
+    "Check what was filled in, then save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check what was filled in, then save"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba lo que se ha rellenado y guarda"
+          }
+        }
+      }
+    },
+    "Dictation stopped. Try again, or type it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation stopped. Try again, or type it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado se ha parado. Inténtalo otra vez o escríbelo"
+          }
+        }
+      }
+    },
+    "Dictation was interrupted. Press the microphone to go on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation was interrupted. Press the microphone to go on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado se ha interrumpido. Pulsa el micrófono para seguir"
+          }
+        }
+      }
+    },
+    "Download" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar"
+          }
+        }
+      }
+    },
+    "Downloading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando"
+          }
+        }
+      }
+    },
+    "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Apple, una sola vez: unos minutos y hasta 1 GB. Después este Mac lo entiende por sí solo."
+          }
+        }
+      }
+    },
+    "Language you speak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language you speak"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma en el que hablas"
+          }
+        }
+      }
+    },
+    "Needs macOS 26" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs macOS 26"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita macOS 26"
+          }
+        }
+      }
+    },
+    "No microphone found" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No microphone found"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado ningún micrófono"
+          }
+        }
+      }
+    },
+    "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"
+          }
+        }
+      }
+    },
+    "Not clear what to correct. Say all of it again, or change it by hand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not clear what to correct. Say all of it again, or change it by hand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+          }
+        }
+      }
+    },
+    "Not clear when it was. Check the time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not clear when it was. Check the time"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está claro cuándo fue. Comprueba la hora"
+          }
+        }
+      }
+    },
+    "Not understood: “%@”. Check the amounts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not understood: “%@”. Check the amounts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
+          }
+        }
+      }
+    },
+    "Not your usual amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not your usual amount"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es tu cantidad habitual"
+          }
+        }
+      }
+    },
+    "Nothing heard. Try again, or type it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing heard. Try again, or type it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha oído nada. Inténtalo otra vez o escríbelo"
+          }
+        }
+      }
+    },
+    "Say or type: 4 rapid and 18 long-acting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say or type: 4 rapid and 18 long-acting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di o escribe: 4 de rápida y 18 de lenta"
+          }
+        }
+      }
+    },
+    "Start Dictation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Dictation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar dictado"
+          }
+        }
+      }
+    },
+    "Stop Dictation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Dictation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener dictado"
+          }
+        }
+      }
+    },
+    "Sukrara can't use the microphone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara can't use the microphone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no puede usar el micrófono"
+          }
+        }
+      }
+    },
+    "That sounds like a question. Say what you took" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like a question. Say what you took"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
+          }
+        }
+      }
+    },
+    "That sounds like something you haven't taken yet. Save it once you have" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like something you haven't taken yet. Save it once you have"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
+          }
+        }
+      }
+    },
+    "The other insulin has that same amount. Is it one of them, or both?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The other insulin has that same amount. Is it one of them, or both?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
+          }
+        }
+      }
+    },
+    "There was a “no” in it. Say only what you took" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There was a “no” in it. Say only what you took"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
+          }
+        }
+      }
+    },
+    "This Mac can't understand %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac can't understand %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no entiende: %@"
+          }
+        }
+      }
+    },
+    "This offline run doesn't use the microphone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This offline run doesn't use the microphone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ejecución sin conexión no usa el micrófono."
+          }
+        }
+      }
+    },
+    "Two amounts of the same kind. Say one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two amounts of the same kind. Say one"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos cantidades del mismo tipo. Di una"
+          }
+        }
+      }
+    },
+    "What you said" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you said"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que has dicho"
+          }
+        }
+      }
+    },
+    "You can type the sentence instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can type the sentence instead."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También puedes escribir la frase."
+          }
+        }
+      }
+    },
+    "You usually take this amount of the other insulin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You usually take this amount of the other insulin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cantidad es la habitual de tu otra insulina"
+          }
+        }
+      }
+    },
+    "“%@” is more than can be saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is more than can be saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es más de lo que se puede guardar"
+          }
+        }
+      }
+    },
+    "“%@” is what the food weighs. How many grams of carbs?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is what the food weighs. How many grams of carbs?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"
+          }
+        }
+      }
+    },
+    "“%@”: how much?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: how much?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿cuánto?"
+          }
+        }
+      }
+    },
+    "“%@”: is that each, or all of it?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: is that each, or all of it?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿es cada uno o todo junto?"
+          }
+        }
+      }
+    },
+    "“%@”: rapid, long-acting or carbs?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”: rapid, long-acting or carbs?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@»: ¿rápida, lenta o hidratos?"
           }
         }
       }

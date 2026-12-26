@@ -328,7 +328,7 @@ struct BackToOtherPhoneSection: View {
 /// A step the person does in another place of the iPhone.
 struct NumberedRow: View {
     let number: Int
-    let text: LocalizedStringKey
+    let text: LocalizedStringResource
 
     var body: some View {
         Label {

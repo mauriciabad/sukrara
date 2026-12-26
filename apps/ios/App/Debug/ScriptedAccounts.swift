@@ -31,6 +31,17 @@
                 facts.known[.careLink] = Account(
                     login: "alex_example", people: people,
                     careLink: Account.CareLink(isUS: country == "US", isCarePartner: true))
+            case .juggluco(let address, let secret):
+                if secret == "wrong" { return .failure(.juggluco(.secret)) }
+                if address == "nowhere" { return .failure(.juggluco(.notHere)) }
+                // `other`: another one answers; `two`: it reads two sensors
+                facts.known[.lanJuggluco] = Account(
+                    login: "", state: address == "other" ? .trouble(.juggluco(.another("192.168.1.77"))) : .works,
+                    newest: .now,
+                    juggluco: address == "other"
+                        ? JugglucoFacts()
+                        : JugglucoFacts(
+                            host: "192.168.1.23", counts: "3MH00MADE1", other: address == "two" ? "3MH00MADE2" : nil))
             }
             tell(.accounts(facts))
             return .success([.libreLinkUp, .careLink].contains(login.kind) ? .choose(people) : .ready)

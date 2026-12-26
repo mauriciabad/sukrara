@@ -107,6 +107,69 @@ class TidepoolSendingTest {
             assertTrue(place.data.size > had && place.of("food").size == 1)
         }
 
+    /** Another source of the same person has another history here; on Android it is one, and what waits in it isn't forgotten. */
+    @Test
+    fun whatWaitedOfTheSourceBeforeGoesUpToo() =
+        run {
+            on()
+            place.isThere = false
+            phone.reads(OWN, 60)
+            phone.logs(OWN, id(1), TreatmentKind.Carbs, 30.0)
+            look()
+            val own = phone.before(OWN)
+            sending.history("ns", true, "nightscout", "nightscout", listOf(own))
+            phone.reads("ns", 30)
+            phone.logs("ns", id(2), TreatmentKind.Carbs, 10.0, via = "nightscout")
+            place.isThere = true
+            // a try that failed waits a while for the next
+            phone.time += 7200
+            look()
+            assertEquals(phone.readings.getValue(OWN).keys.map { it / 300 }.toSet().size, place.of("cbg").size)
+            assertEquals(1, place.of("food").size)
+            // the site's own way there is still asked for, now that something else is read
+            sending.history("llu", true, "libreLinkUp", "librelinkup", listOf(own, phone.before("ns", "nightscout", "nightscout", "https://ns.example.org")))
+            phone.time += 1800
+            look()
+            assertEquals(1, place.of("food").size)
+            choose(fromSource = true)
+            phone.time += 1800
+            look()
+            assertEquals(2, place.of("food").size)
+            assertEquals((phone.readings.getValue(OWN).keys + phone.readings.getValue("ns").keys).map { it / 300 }.toSet().size, place.of("cbg").size)
+            assertEquals(1, place.records.size)
+        }
+
+    /** One's own never lands among a followed person's, whatever is said with their history. */
+    @Test
+    fun nothingOfOnesOwnGoesWithTheirs() =
+        run {
+            on()
+            choose(followed = true)
+            place.isThere = false
+            phone.reads(OWN, 30)
+            look()
+            place.isThere = true
+            sending.history(THEIRS, false, "sukrara", "relay", listOf(phone.before(OWN)))
+            phone.reads(THEIRS, 30)
+            val had = place.data.size
+            phone.time += 7200
+            look()
+            assertEquals(phone.readings.getValue(THEIRS).keys.map { it / 300 }.toSet().size, place.data.size - had)
+        }
+
+    @Test
+    fun aPensEntryWaitsUntilItsReadIsOver() =
+        run {
+            on()
+            phone.held += id(1)
+            phone.logs(OWN, id(1), TreatmentKind.RapidInsulin, 4.5)
+            look()
+            assertEquals(0, place.of("insulin").size)
+            phone.held.clear()
+            look()
+            assertEquals(1, place.of("insulin").size)
+        }
+
     @Test
     fun aSessionThatTidepoolEndsIsAskedForAgain() =
         run {

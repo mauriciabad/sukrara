@@ -74,6 +74,10 @@ nonisolated struct LiveFiles: Sendable {
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }
+    /// Whether the sensor's end goes into the calendar, and which have (`SensorCalendar`).
+    var sensorCalendar: URL { file("sensor-calendar.json") }
+    /// The last day's alerts (`PastAlerts`).
+    var pastAlerts: URL { file("past-alerts.json") }
     /// The followers' messages that were handled.
     var sharingHandled: URL { file("sharing-handled.json") }
     /// Not in a backup (`ThisIPhone`).
@@ -96,6 +100,13 @@ nonisolated struct LiveFiles: Sendable {
     }
     func sensorEnd(_ clock: any TimeSource) -> JSONFileStore<SensorEndSettings> {
         JSONFileStore(url: file("sensor-end.json"), clock: clock)
+    }
+
+    func pump(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
+        JSONFileStore(url: file("pump.json"), clock: clock)
+    }
+    func pumpCare(_ clock: any TimeSource) -> JSONFileStore<PumpCareMemory> {
+        JSONFileStore(url: file("pump-care.json"), clock: clock)
     }
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).

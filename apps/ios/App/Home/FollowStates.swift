@@ -145,6 +145,7 @@ struct FollowingView: View {
                 }
             }
             FollowedNearbySection()
+            TheirSourceSections()
             Section {
                 Button("Stop Following", role: .destructive) { isAsking = true }
                     .confirmationDialog(

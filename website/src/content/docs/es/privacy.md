@@ -152,6 +152,12 @@ El micrófono solo se abre cuando lo pulsas en *Añadir tratamiento*, hasta que 
 solo, con el reconocimiento de voz de Apple en el propio dispositivo: ni el sonido ni las palabras se nos envían a nosotros, a Apple ni a nadie, ni se guardan.
 La primera vez que usas un idioma puede que haya que descargar su modelo de Apple, si tú lo aceptas.
 
+Las **apps de IA** de ese Mac, como ChatGPT y Claude, solo pueden preguntar a Sukrara cuando lo activas (Ajustes › Asistentes) y conectas cada
+una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, resúmenes de hasta 90 días, la insulina y los hidratos apuntados, y el nombre de
+la persona a quien sigues. Nunca una nota. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
+usarse para entrenar su IA. *Desconectar*, o el interruptor, lo termina al momento; lo que ya tienen lo borras allí, el chat y sus recuerdos. Las mismas preguntas en Spotlight y Atajos se responden en el Mac, y no van
+a ningún sitio salvo que preguntes a través de Siri, que Apple puede entonces procesar, o que un atajo tuyo las envíe.
+
 ## Sukrara para Windows
 
 La app de Windows sigue a quien lleva el sensor: se conecta a los mismos relés y al móvil de quien lleva el sensor por

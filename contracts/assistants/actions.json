@@ -1,5 +1,5 @@
 {
- "about": "THE list of what an assistant can ask of Sukrara or do in it (docs/69-assistants.md 'One list, one door'): Siri, Gemini, ChatGPT, Claude, the microphone, all of them. An assistant's tools, intents and functions are named, described and limited by this list, never by hand. `does`: read (changes nothing) or write. `switch`: which of the two switches it needs, both off until the person turns them on: ask or change. `title`: its name for a person. `model`: its description for a language model. `parameters`: `type` amount (a number of `unit`s, `step`s apart from `min` to `max`), integer, choice (one of `values`) or text; not `required` = may be left out, then `default`. `atLeastOne`: of these parameters one must be there. `answers`: what is said back. `errors`: the reasons in `errors` below it can fail with; an error never carries a glucose value or an amount. Order: the order a person sees them in.",
+ "about": "THE list of what an assistant can ask of Sukrara or do in it (docs/69-assistants.md 'One list, one door'): Siri, Gemini, ChatGPT, Claude, the microphone, all of them. An assistant's tools, intents and functions are named, described and limited by this list, never by hand. `does`: read (changes nothing) or write. `switch`: which of the two switches it needs, both off until the person turns them on: ask or change. An answer that stays on the device needs none (the Mac's Spotlight and Shortcuts). `title`: its name for a person. `model`: its description for a language model. `parameters`: `type` amount (a number of `unit`s, `step`s apart from `min` to `max`), integer, choice (one of `values`) or text; not `required` = may be left out, then `default`. `atLeastOne`: of these parameters one must be there. `answers`: what is said back. `errors`: the reasons in `errors` below it can fail with; an error never carries a glucose value or an amount. Order: the order a person sees them in.",
  "actions": [
   {
    "id": "glucose_now", "does": "read", "switch": "ask",
@@ -41,7 +41,7 @@
     "en": "The period, the average, the time in range, the lowest and the highest value with their times, the number of lows, and how much of the period has readings.",
     "es": "El periodo, la media, el tiempo en rango, el valor más bajo y el más alto con su hora, el número de bajas y cuánto del periodo tiene lecturas."
    },
-   "errors": ["no_readings", "off"]
+   "errors": ["no_readings", "not_ready", "off"]
   },
   {
    "id": "last_treatments", "does": "read", "switch": "ask",
@@ -69,7 +69,7 @@
     "en": "Each treatment's kind, amount and time; that there is none in those hours.",
     "es": "El tipo, la cantidad y la hora de cada tratamiento; que no hay ninguno en esas horas."
    },
-   "errors": ["off"]
+   "errors": ["not_ready", "off"]
   },
   {
    "id": "log", "does": "write", "switch": "change",
@@ -203,6 +203,7 @@
  "errors": [
   {"id": "no_value", "en": "Sukrara has no current glucose value.", "es": "Sukrara no tiene un valor de glucosa actual."},
   {"id": "no_readings", "en": "There are no readings in that period.", "es": "No hay lecturas en ese periodo."},
+  {"id": "not_ready", "en": "Sukrara has read nothing yet.", "es": "Sukrara aún no ha leído nada."},
   {"id": "off", "en": "This is turned off in Sukrara.", "es": "Esto está desactivado en Sukrara."},
   {"id": "not_allowed", "en": "This device can't add treatments. Nothing was saved.", "es": "Este dispositivo no puede añadir tratamientos. No se ha guardado nada."},
   {"id": "amount", "en": "That amount isn't possible. Nothing was saved.", "es": "Esa cantidad no es posible. No se ha guardado nada."},

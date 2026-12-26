@@ -84,6 +84,8 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             tell?(item)
             // right after whose they are
             if case .history = item, !kept.isEmpty { tell?(.readings(kept)) }
+            // home asked how far back it goes before this source ran
+            if case .history = item, calls.isFilling != nil { tell?(.olderStored) }
         }
         let wasFilling = isFilling
         isFilling = calls.isFilling?(snapshot) ?? false
@@ -107,6 +109,12 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             // nothing older is told
             if isLast || oldest < start.addingTimeInterval(86_400) { break }
             try? await Task.sleep(for: .seconds(3))
+        }
+        // the years before stay where they are, and home can look at them as they come
+        while !Task.isCancelled, heard?.history == history {
+            tell?(.olderStored)
+            guard isFilling else { return }
+            try? await Task.sleep(for: .seconds(30))
         }
     }
 

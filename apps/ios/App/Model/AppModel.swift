@@ -97,6 +97,8 @@ final class AppModel {
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
     var answersAlert: TreatmentKind? { didSet { if answersAlert != nil { fileDesk?.stepAside() } } }
+    /// A notification about the pump was tapped: home opens its page.
+    var opensPump: PumpNotices.Subject? { didSet { if opensPump != nil { fileDesk?.stepAside() } } }
     /// *Forget This Sensor* was chosen on one: home asks, as wherever else it is chosen.
     var asksToForgetSensor = false { didSet { if asksToForgetSensor { fileDesk?.stepAside() } } }
 
@@ -130,6 +132,8 @@ final class AppModel {
     var fileDesk: FileDesk? { logic.fileDesk }
     /// What the packages add: `doors.pump`.
     var doors: Doors { logic.doors }
+    /// The infusion set, its reminders and the pump's clock.
+    var pumpCare: PumpCare? { logic.pumpCare }
     /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
     /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
     func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
@@ -244,7 +248,7 @@ final class AppModel {
     func card(at now: Date) -> CardData {
         CardData.of(
             readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why, pump: pump,
-            now: now)
+            params: pumpCare?.params(look.config) ?? PumpParams(), now: now)
     }
 
     /// The reading nearest to `entry`, at most 15 min away.
@@ -290,6 +294,14 @@ final class AppModel {
         let entry = Treatment(k: .carbs, a: grams, t: Int64(now.timeIntervalSince1970), u: stamp, o: origin)
         if let problem = problem(.log, await logic.log([entry])) { return problem }
         oneTap = LogChange(.added, [entry])
+        return nil
+    }
+
+    /// A set change, new or again as it was meant (`old`).
+    func log(set entry: Treatment, instead old: Treatment? = nil) async -> Problem? {
+        if let old { return await edit(old, to: entry) }
+        if let problem = problem(.log, await logic.log([entry])) { return problem }
+        change = LogChange(.added, [entry])
         return nil
     }
 
@@ -359,6 +371,8 @@ final class AppModel {
         }
     }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
+    /// What an answer of `pumpCare` says to the person.
+    func settingProblem(_ answer: Answer) -> Problem? { problem(.settings, answer) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
         problem(.settings, await logic.set(sensorEnd: sensorEnd))
@@ -432,6 +446,7 @@ final class AppModel {
     func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
     /// Which pump, whose, and Medtrum's account.
     var pumps: any Pumps { logic.pumps }
+    func tellJuggluco(_ ask: JugglucoAsk) async { await logic.accounts.tellJuggluco(ask) }
     func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
     func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }
@@ -495,6 +510,9 @@ final class AppModel {
     func forgetLost() async { await logic.sharing.forgetLost() }
     func recoveryCode(password: String) async -> String? { await logic.sharing.recoveryCode(password: password) }
     func codeIsKept() async { await logic.sharing.codeIsKept() }
+    func set(uploadsEvery minutes: Int) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(every: minutes))
+    }
     func set(inCloud: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(inCloud: inCloud)) }
     func bring(_ with: BringWith, replaces: Bool) async -> Result<Int, NotBrought> {
         await logic.sharing.bring(with, replaces: replaces)

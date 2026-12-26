@@ -197,6 +197,8 @@ final class AppServices: ServiceStarting {
             widget = makeWidget()
         case .ble:
             break  // Bluetooth runs inside the follower runtime (`relays`)
+        case .assistants:
+            break  // the app delegate's `AssistantsModel` listens while its switch is on
         case .camera:
             makeCamera = { SystemCamera() }
         case .microphone:

@@ -36,10 +36,14 @@ nonisolated struct Account: Equatable, Sendable {
     var answered: Date?
     /// Nightscout's token can only read: treatments stay on this iPhone.
     var isReadOnly = false
+    /// Nightscout's whole address, with its port and path: what is read from a site never goes back to it.
+    var address: String?
     /// CareLink's: where it was made, and that it follows somebody.
     var careLink: CareLink?
 
     struct CareLink: Equatable, Sendable { var isUS: Bool, isCarePartner: Bool }
+    /// Juggluco's own.
+    var juggluco: JugglucoFacts?
 
     var person: Person? { people.first { $0.id == reads } }
 
@@ -73,6 +77,7 @@ nonisolated enum AccountTrouble: Hashable, Sendable {
     case locked
     /// This iPhone's clock is behind by minutes: the new readings would look fresh for too long, so they are dropped.
     case clockBehind(minutes: Int)
+    case juggluco(JugglucoTrouble)
 
     var isClock: Bool { if case .clockBehind = self { true } else { false } }
 
@@ -81,6 +86,7 @@ nonisolated enum AccountTrouble: Hashable, Sendable {
         switch self {
         case .signedOut, .terms, .notShared, .personGone, .stopped: true
         case .silent, .unreachable, .busy, .locked, .clockBehind: false
+        case .juggluco(let trouble): trouble.needsPerson
         }
     }
 }
@@ -100,6 +106,8 @@ nonisolated enum SourceLogin: Sendable {
     case nightscout(address: String, token: String)
     /// `browse`: opens Medtronic's page and gives the address it ended at; nil when the person closed it.
     case careLink(country: String, browse: @MainActor @Sendable (URL) async -> URL?)
+    /// Both may be empty: found by itself, and without a secret or with the one that is kept.
+    case juggluco(address: String, secret: String)
 
     var kind: SourceKind {
         switch self {
@@ -107,6 +115,7 @@ nonisolated enum SourceLogin: Sendable {
         case .dexcomShare: .dexcomShare
         case .nightscout: .nightscout
         case .careLink: .careLink
+        case .juggluco: .lanJuggluco
         }
     }
 }
@@ -138,6 +147,7 @@ nonisolated enum SignInTrouble: Error, Equatable, Sendable {
     case notAnAddress, notSecure, notNightscout
     /// CareLink isn't in the country that was chosen.
     case otherRegion
+    case juggluco(JugglucoTrouble)
     /// It signed in, and this iPhone couldn't keep it.
     case notStored
     /// The page was left.
@@ -161,6 +171,11 @@ protocol Accounts: AnyObject {
     func keepCurrent() async -> Answer
     /// Deletes what was kept of someone who isn't read.
     func delete(_ kept: KeptPerson) async
+    func tellJuggluco(_ ask: JugglucoAsk) async
+}
+
+extension Accounts {
+    func tellJuggluco(_ ask: JugglucoAsk) async {}
 }
 
 /// None: a build without sources.

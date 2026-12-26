@@ -399,7 +399,6 @@ struct SettingsFileTests {
         let found = try await opened(
             try file {
                 $0.alerts.persistence.lowMin = 15
-                $0.alerts.escalation.follow = false
                 $0.alerts.pump = []
                 $0.alerts.sensorEnded = false
                 $0.alerts.highCheck = false
@@ -411,6 +410,40 @@ struct SettingsFileTests {
         expected.source = found.settings.alerts.source
         expected[.high].threshold = 200
         #expect(found.settings.alerts == expected)
+    }
+
+    /// Whether a very low without an answer is told, here and to the followers, has a page: a file changes it, and says so before.
+    @Test func aVeryLowNobodyAnswers() async throws {
+        let model = try await app()
+        func said(_ change: (inout EscalationSettings) -> Void) async throws -> [String] {
+            let found = try await opened(try file { change(&$0.alerts.escalation) }, model)
+            return model.quieter(with: found.settings).ways.map {
+                let change = Words.change($0, .mgdl)
+                return "\(Words.name($0)): \(change.then), now \(change.now ?? "")"
+            }
+        }
+        #expect(try await said { $0.min = 10 } == ["Tell My Followers: After 10 min, now After 5 min"])
+        #expect(try await said { $0.on = false } == ["Tell My Followers: Off, now After 5 min"])
+        #expect(try await said { $0.follow = false } == ["Tell Me When They Don't Answer: Off, now On"])
+        await model.shownFile?.takeSettings()
+        #expect(world.logic.alerts.settings.escalation == EscalationSettings(follow: false))
+        // the way back is louder
+        #expect(try await said { _ in } == [])
+    }
+
+    /// *Upload Interval* comes with a file, stays with one that hasn't it, and is put back.
+    @Test func theUploadInterval() async throws {
+        let model = try await app()
+        #expect(await world.logic.sharing.set(every: 5).isDone)
+        _ = try await opened(try file { _ in }, model)
+        await model.shownFile?.takeSettings()
+        #expect(world.seen.sharing.every == 5 && engines.engine.every == 5)
+        let found = try await opened(try file { $0.uploadsEvery = 30 }, model)
+        #expect(found.settings.uploadsEvery == 30)
+        await model.shownFile?.takeSettings()
+        #expect(world.seen.sharing.every == 30 && engines.engine.every == 30)
+        #expect(try await #require(model.fileDesk).putBack().isDone)
+        #expect(world.seen.sharing.every == 5 && engines.engine.every == 5)
     }
 
     // MARK: what was changed meanwhile

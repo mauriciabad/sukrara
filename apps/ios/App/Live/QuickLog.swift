@@ -14,6 +14,7 @@ extension QuickLog.App {
             lock: { [weak model] in model?.logLock },
             treatments: { [weak model] in model?.treatments ?? [] },
             alerts: { [weak model] in model?.alerts ?? AlertFacts() },
+            whose: { [weak model] in model.map { LogOwner(history: $0.glucose.history, followed: $0.followed) } },
             add: { [weak model] in
                 await model?.add($0) ?? .failure(Problem.Error(problem: Problem(doing: .log, why: .noLogic)))
             },
@@ -34,11 +35,20 @@ nonisolated struct Dose: Codable, Equatable, Sendable {
     var entry: Treatment { Treatment(k: kind, a: amount, t: at, u: 0, o: .phone) }
 }
 
-/// Treatments logged without Sukrara's form: typed at an alert's notification, said to Siri or typed in Shortcuts
+/// Whose log it is that shows.
+nonisolated struct LogOwner: Equatable, Sendable {
+    /// As the hub names it: another one is another person's, or another account's.
+    var history: String?
+    var followed: Followed
+
+    /// "Ana's log"; nil = one's own.
+    var line: String? { followed.whose == .theirs ? QuickWords.log(of: followed.name) : nil }
+}
+
+/// Treatments logged without Sukrara's form: typed at an alert's notification, or given to Siri or Shortcuts as kind and amount
 /// (`LogTreatmentIntent`). THE one place that reads and saves them; it needs no screen and works with the iPhone locked.
 ///
-/// - What was said is read by the assistants' rules (contracts/assistants), never guessed: a sentence with a word that they can't
-///   explain isn't saved.
+/// - A field names its kind and takes a number and nothing else. Words are never read (`readsSentences`).
 /// - Nothing is saved before the person has seen or heard kind and amount and said yes. Carbs typed as a number at a low's own
 ///   field are that yes: the field is for grams of carbs, and *Save Carbs* is pressed beside the number. Insulin is asked for once more.
 /// - One silent notification says what became of it, with *Undo*: a newer one takes its place.
@@ -50,6 +60,7 @@ final class QuickLog {
         var lock: () -> LogLock?
         var treatments: () -> [Treatment]
         var alerts: () -> AlertFacts
+        var whose: () -> LogOwner?
         var add: ([Dose]) async -> Result<LogChange, Problem.Error>
         var undo: (LogChange) async -> Problem?
         /// Opens the form at this kind.
@@ -77,7 +88,7 @@ final class QuickLog {
     /// What a notification here is about, in its `userInfo`.
     nonisolated enum Note: Codable, Equatable, Sendable {
         /// *Save 4u rapid insulin?*
-        case asks([Dose])
+        case asks([Dose], of: String?)
         /// Not understood: it can be typed again, at what the alert's field was for.
         case again(TreatmentKind)
         /// Saved: the entries' ids.
@@ -87,8 +98,15 @@ final class QuickLog {
 
     enum Reading: Equatable {
         case understood([Dose])
-        case unclear(Unclear)
+        /// Why not, in the words that are shown.
+        case unclear(String)
     }
+
+    /// Whether what a person writes in words is read: "18 long-acting and 4 rapid". **Off in every build**: the review of the rules
+    /// (contracts/assistants) found sentences that they get wrong and call clear, and a dose of the wrong kind is dangerous. With it off
+    /// nothing a person wrote or said gets to those rules, and nothing offers it. Turning it on is a change of its own, with rules that
+    /// were reviewed again.
+    nonisolated static let readsSentences = false
 
     /// How long after it was saved *undo the last one* still means it.
     static let undoable: TimeInterval = 12 * 3600
@@ -121,42 +139,73 @@ final class QuickLog {
 
     // MARK: reading
 
-    /// What `text` says. `kind`: what a number alone is, in an alert's own field.
-    func read(_ text: String, at kind: TreatmentKind? = nil, in languages: [String]? = nil) -> Reading {
-        if let kind, let number = Self.number(text, grams: kind == .carbs) {
-            // by the same rules, so that an odd amount is seen here too
-            return read(kind == .carbs ? "\(number) grams of carbs" : "\(number) units of rapid insulin", in: ["en"])
+    /// What was typed at a field of `kind`: a number of it and nothing else.
+    func read(_ text: String, at kind: TreatmentKind) -> Reading {
+        let kept: Treatment.Kind = kind == .carbs ? .carbs : .rapid
+        if let number = Self.number(text) {
+            guard case .value(let amount) = TreatmentForm.parse(number, grams: kept == .carbs) else {
+                let isTooMuch = Double(number.replacing(",", with: ".")).map { $0 > 1 } ?? false
+                return .unclear(
+                    isTooMuch ? QuickWords.why(.limit, number) : QuickWords.onlyANumber(kind))
+            }
+            return .understood([dose(kept, amount, at: now)])
         }
-        var first: Reading?
-        for language in languages ?? self.languages() {
-            let one = reading(text, language)
-            if case .understood = one { return one }
-            first = first ?? one
+        guard Self.readsSentences else { return .unclear(QuickWords.onlyANumber(kind)) }
+        var first: String?
+        for language in languages() {
+            switch sentence(text, language) {
+            case .understood(let doses): return .understood(doses)
+            case .unclear(let why): first = first ?? why
+            }
         }
-        return first ?? .unclear(Unclear(why: .unknown))
+        return .unclear(first ?? QuickWords.onlyANumber(kind))
     }
 
-    private func reading(_ text: String, _ language: String) -> Reading {
+    /// Only with `readsSentences`.
+    private func sentence(_ text: String, _ language: String) -> Reading {
         let said = TreatmentSentence.read(text, language: language, now: clock.now, usual: usual)
         // what a correction would replace isn't settled yet: it is said again, whole
-        if said.corrects { return .unclear(Unclear(why: .correction)) }
+        if said.corrects { return .unclear(QuickWords.why(.correction)) }
         // an odd amount is asked about like every other, and named in the question
-        if let unclear = said.unclear, unclear.why != .odd { return .unclear(unclear) }
+        if let unclear = said.unclear, unclear.why != .odd {
+            return .unclear(QuickWords.why(unclear.why, unclear.words))
+        }
         let now = self.now
         var doses: [Dose] = []
         for one in said.treatments {
             guard let at = TreatmentForm.When(one.time ?? .now).resolve(now: now) else {
-                return .unclear(Unclear(why: .time))
+                return .unclear(QuickWords.why(.time))
             }
             doses.append(Dose(kind: one.kind, amount: one.amount, at: at, odd: one.odd?.rawValue))
         }
-        return doses.isEmpty ? .unclear(Unclear(why: .nothing)) : .understood(doses)
+        return doses.isEmpty ? .unclear(QuickWords.why(.nothing)) : .understood(doses)
     }
 
-    /// A number and nothing else, within the form's limits.
-    private static func number(_ text: String, grams: Bool) -> String? {
-        guard case .value(let amount) = TreatmentForm.parse(text, grams: grams) else { return nil }
-        return amount.formatted(.number.locale(Locale(identifier: "en")).grouping(.never))
+    /// `text` when it is a number and nothing else, as the form's fields take one: digits and one comma or point.
+    private static func number(_ text: String) -> String? {
+        let number = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return number.contains { $0.isNumber } && TreatmentForm.filterAmount(number) == number ? number : nil
+    }
+
+    private func dose(_ kind: Treatment.Kind, _ amount: Double, at t: Int64) -> Dose {
+        Dose(kind: kind, amount: amount, at: t, odd: odd(kind, amount)?.rawValue)
+    }
+
+    /// Whether it is far from what this person usually logs. The rules that know it take a sentence: it is one of Sukrara's own, and only
+    /// the warning is taken from what they answer, never a kind or an amount. An answer about anything else counts as a warning.
+    private func odd(_ kind: Treatment.Kind, _ amount: Double) -> OddAmount? {
+        let number = amount.formatted(.number.locale(Locale(identifier: "en")).grouping(.never))
+        let own: String? =
+            switch kind {
+            case .rapid: "\(number) units of rapid insulin"
+            case .long: "\(number) units of long-acting insulin"
+            case .carbs: "\(number) grams of carbs"
+            case .note, .site: nil
+            }
+        guard let own else { return nil }
+        let said = TreatmentSentence.read(own, language: "en", now: clock.now, usual: usual).treatments
+        guard said.count == 1, said[0].kind == kind, said[0].amount == amount else { return .far }
+        return said[0].odd
     }
 
     private var usual: UsualAmounts {
@@ -166,13 +215,13 @@ final class QuickLog {
         return UsualAmounts(rapid: amounts(.rapid), long: amounts(.long), carbs: amounts(.carbs))
     }
 
-    /// Amounts given one by one (Shortcuts); nil = one of them can't be, or there is none.
+    /// Amounts given one by one (Siri, Shortcuts); nil = one of them can't be, or there is none.
     func doses(rapid: Double?, long: Double?, carbs: Double?, minutesAgo: Int) -> [Dose]? {
         let given: [(Treatment.Kind, Double?)] = [(.rapid, rapid), (.long, long), (.carbs, carbs)]
         var doses: [Dose] = []
         for case (let kind, let amount?) in given {
             guard case .value(let good) = TreatmentForm.parse("\(amount)", grams: kind == .carbs) else { return nil }
-            doses.append(Dose(kind: kind, amount: good, at: now - Int64(max(0, minutesAgo)) * 60))
+            doses.append(dose(kind, good, at: now - Int64(max(0, minutesAgo)) * 60))
         }
         return doses.isEmpty ? nil : doses
     }
@@ -193,7 +242,9 @@ final class QuickLog {
         let answer = await app.add(doses)
         if case .success(let change) = answer {
             try? StoreFiles.write(JSONEncoder().encode(Last(ids: change.entries.map(\.id), at: now)), to: url)
-            await show(.saved(change.entries.map(\.id)), title: QuickWords.saved(change.entries), body: quiets(doses))
+            await show(
+                .saved(change.entries.map(\.id)), title: QuickWords.saved(change.entries),
+                body: [whose, quiets(doses)].compactMap(\.self).joined(separator: "\n"))
         }
         return answer
     }
@@ -235,6 +286,9 @@ final class QuickLog {
         ids.compactMap { id in app.treatments().first { $0.id == id } }
     }
 
+    /// "Ana's log": said with every question about what is logged; nil = one's own.
+    var whose: String? { app.whose()?.line }
+
     /// "Mutes lows for 15 min"; nil = nothing goes quiet.
     func quiets(_ doses: [Dose]) -> String? {
         let alerts = app.alerts()
@@ -255,7 +309,13 @@ final class QuickLog {
         switch (answer.action, answer.note) {
         case (Self.typedAction, _):
             if let kind = answer.kind { await typed(answer.typed ?? "", at: kind) }
-        case (Self.saveAction, .asks(let doses)?): await saveAsked(doses)
+        case (Self.saveAction, .asks(let doses, let owner)?):
+            await app.ready()
+            // the question may have waited for hours: the yes was for the log of then
+            guard app.whose()?.history == owner else {
+                return await show(.said, title: QuickWords.notSaved, body: QuickWords.anotherLog)
+            }
+            await saveAsked(doses)
         case (Self.undoAction, .saved(let ids)?):
             switch await undo(ids) {
             case .done: break
@@ -265,7 +325,7 @@ final class QuickLog {
             case .failed(let problem):
                 await show(.saved(ids), title: Words.title(problem), body: Words.text(problem))
             }
-        case (UNNotificationDefaultActionIdentifier, .asks(let doses)?):
+        case (UNNotificationDefaultActionIdentifier, .asks(let doses, _)?):
             app.openForm(doses.first?.kind == .carbs ? .carbs : .rapidInsulin)
         case (UNNotificationDefaultActionIdentifier, .again(let kind)?): app.openForm(kind)
         default: break
@@ -275,15 +335,15 @@ final class QuickLog {
     private func typed(_ text: String, at kind: TreatmentKind) async {
         if let why = await refusal() { return await show(.said, title: QuickWords.notSaved, body: why) }
         switch read(text, at: kind) {
-        case .unclear(let unclear):
-            await show(.again(kind), title: QuickWords.notSaved, body: QuickWords.why(unclear))
+        case .unclear(let why): await show(.again(kind), title: QuickWords.notSaved, body: why)
         case .understood(let doses):
-            // the field for carbs, and a number of grams in it
-            if kind == .carbs, Self.number(text, grams: true) != nil, doses.allSatisfy({ $0.odd == nil }) {
+            // the field for carbs, and a number of grams in it: *Save Carbs* was the yes
+            if kind == .carbs, Self.number(text) != nil, doses.allSatisfy({ $0.kind == .carbs && $0.odd == nil }) {
                 await saveAsked(doses)
             } else {
                 await show(
-                    .asks(doses), title: QuickWords.ask(doses), body: QuickWords.details(doses, quiets: quiets(doses)))
+                    .asks(doses, of: app.whose()?.history), title: QuickWords.ask(doses),
+                    body: QuickWords.details(doses, whose: whose, quiets: quiets(doses)))
             }
         }
     }
@@ -292,7 +352,8 @@ final class QuickLog {
         guard case .failure(let failure) = await save(doses) else { return }
         // the question stays, to be tried again
         await show(
-            .asks(doses), title: Words.title(failure.problem) + ": " + QuickWords.list(doses.map(\.entry)),
+            .asks(doses, of: app.whose()?.history),
+            title: Words.title(failure.problem) + ": " + QuickWords.list(doses.map(\.entry)),
             body: Words.text(failure.problem))
     }
 
@@ -360,7 +421,7 @@ final class QuickLog {
                 UNNotificationCategory(identifier: Self.category(note), actions: actions, intentIdentifiers: []))
         }
         add(
-            .asks([]),
+            .asks([], of: nil),
             [
                 UNNotificationAction(identifier: saveAction, title: QuickWords.save),
                 // it goes, and nothing was saved
@@ -390,5 +451,17 @@ final class QuickLog {
         else { return request }
         changed.categoryIdentifier += "." + kind.rawValue
         return UNNotificationRequest(identifier: request.identifier, content: changed, trigger: request.trigger)
+    }
+}
+
+extension PhoneCenter {
+    /// Something was typed at the alert of `side`. iOS took its notification away with the answer: it is back, silent, and its alarm ends,
+    /// for somebody is there. The rules hear of no answer: the alert goes on and rings again as before, until a treatment that is
+    /// saved quiets it.
+    func typed(at side: AlertSide, by rules: AlertController) {
+        // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
+        rules.tick()
+        rules.perform(.reshow(side))
+        alarmAnswered(AlertNotificationIDs.notificationID(side.mainKind.group))
     }
 }

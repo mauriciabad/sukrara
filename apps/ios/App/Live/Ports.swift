@@ -23,6 +23,8 @@ nonisolated enum SourceNews: Sendable {
     case scanned
     /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
     case readings([Reading])
+    /// The source keeps older days now than it did (`Desk.stored`): there is more to look back at.
+    case olderStored
     /// Run once all told before is on this iPhone's disk, and not at all if the disk refuses it: a source that asks for a
     /// reading only once (a sensor) counts it as told then. iOS may end the app at any moment before.
     case stored(@MainActor () -> Void)
@@ -139,6 +141,8 @@ nonisolated struct OutsideFacts: Sendable {
     var sensorEnd = SensorEndSettings()
     /// The person's night, minutes after midnight.
     var night = (from: NightSettings().from, to: NightSettings().to)
+    /// The set's reminders and what is asked about the pump.
+    var pumpCare = PumpToTell.unchanged
     /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
     var ownSensor = false
 }

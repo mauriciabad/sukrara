@@ -38,6 +38,9 @@ struct OpenMicrophoneTests {
         func add() { n.withLock { $0 += 1 } }
     }
 
+    /// The main thread does nothing else meanwhile.
+    private func block(for seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
     @Test("no microphone is open: iOS is answered in the same turn, on the same thread")
     func closed() {
         let microphone = OpenMicrophone()
@@ -85,7 +88,7 @@ struct OpenMicrophoneTests {
         // as a microphone whose end is told on the main thread
         _ = microphone.opens({ closed in DispatchQueue.main.async { closed() } }, ended: {})
         microphone.closes(before: Self.shown, rings: true) { told.take($0) }
-        Thread.sleep(forTimeInterval: 3)
+        block(for: 3)
         #expect(told.all == [Self.shown], "while it was still blocked")
         #expect(try #require(told.first) < .milliseconds(1500))
         try await told.wait()

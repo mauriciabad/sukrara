@@ -23,7 +23,12 @@ final class Live {
         isMadeUp = places.isMadeUp
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
-        if files.isLocked { exit(0) }
+        let locked = LockedStart(paths: files.paths, system: IPhoneRings())
+        if files.isLocked {
+            locked.startedLocked()
+            exit(0)
+        }
+        if let line = locked.unlocked() { Libre3Source.log.add(line) }
         let desk = SourceDesk(places: places, sensor: Libre3Source())
         if places.isMadeUp {
             // made-up glucose never leaves the app: no widget, no Live Activity, no alert, and followers only over the made-up
@@ -43,6 +48,7 @@ final class Live {
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
             CrashKeeper.shared.start()
+            (logic.parts.running.system, logic.parts.running.beforeUnlock) = (IPhoneRings(), locked)
         }
         BackgroundLook.start(
             { [logic] isIdle in
@@ -67,7 +73,7 @@ final class Live {
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
             isMadeUp: isMadeUp, shares: shares, cloud: isMadeUp ? NoCloud() : IdentityInCloud(), uploads: uploads,
-            hold: { ThisApp.time.take($0) })
+            hold: { ThisApp.time.take($0) }, pumpRules: pumpRules)
         made = logic
         return logic
     }
@@ -126,6 +132,15 @@ final class Live {
         #endif
     }
 
+    /// When a set's reminders come; nil in a build without Kotlin: their rows stay greyed.
+    private static var pumpRules: (any PumpCareRules)? {
+        #if canImport(SukraraKotlin)
+            KotlinPumpCareRules()
+        #else
+            nil
+        #endif
+    }
+
     private static var isSimulator: Bool {
         #if targetEnvironment(simulator)
             true
@@ -146,7 +161,9 @@ final class Live {
     /// The alerts' answers reach the rules, and *Treatment* on one of them opens the form.
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
-        logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
+        logic.alerts.openAddTreatment = { [weak model] side in
+            model?.answersAlert = side.mainKind.treatment
+        }
         PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
             guard let model, await logic?.canForgetSensor() == true else { return }
             if model.asksToForgetSensor {
@@ -160,6 +177,7 @@ final class Live {
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         QuickDoor.connect(logic, model)
         model.tellsOpened = { [weak logic] in logic?.opened() }
+        connectPump(logic, model)
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
@@ -174,6 +192,18 @@ final class Live {
                 if logic?.isCountedOn == true { closed.closing() }
             }
         }
+    }
+
+    /// What is answered on the notifications about the pump, and on *Still high after your bolus* (SPEC §9).
+    private static func connectPump(_ logic: LiveLogic, _ model: AppModel) {
+        PhoneAlerts.shared.logSetChange = { [weak logic] in
+            Task { _ = await logic?.answerPump(.changed) }
+        }
+        PhoneAlerts.shared.turnHighCheckOff = { [weak logic] in
+            Task { await logic?.turnHighCheckOff() }
+        }
+        PhoneAlerts.shared.answerPump = { [weak logic] in _ = await logic?.answerPump($0) }
+        PhoneAlerts.shared.openPump = { [weak model] in model?.opensPump = $0 }
     }
 
     #if DEBUG

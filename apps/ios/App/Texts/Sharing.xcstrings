@@ -162,6 +162,17 @@
         }
       }
     },
+    "Connected · readings go out every %@" : {
+      "comment" : "%@ = 15 min",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado · las lecturas salen cada %@"
+          }
+        }
+      }
+    },
     "Copied %@" : {
       "comment" : "A recovery code was copied, and when: Copied 3 Dec, 10:05",
       "localizations" : {
@@ -209,6 +220,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gota"
+          }
+        }
+      }
+    },
+    "Every %@" : {
+      "comment" : "Upload interval: Every 15 min",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada %@"
+          }
+        }
+      }
+    },
+    "Every reading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada lectura"
           }
         }
       }
@@ -867,6 +899,16 @@
         }
       }
     },
+    "Upload Interval" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo de subida"
+          }
+        }
+      }
+    },
     "Use the Old List" : {
       "localizations" : {
         "es" : {
@@ -883,6 +925,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué cuenta como respuesta"
+          }
+        }
+      }
+    },
+    "What their own phone alerts of by itself waits for your readings: the longer the interval, the later it tells them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que su móvil avisa por su cuenta espera a tus lecturas: cuanto más largo el intervalo, más tarde les avisa."
           }
         }
       }
@@ -917,6 +969,26 @@
         }
       }
     },
+    "With an Interval" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con un intervalo"
+          }
+        }
+      }
+    },
+    "With an interval this long their phone may warn in between that no readings come." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con un intervalo tan largo, su móvil puede avisar entre medias de que no llegan lecturas."
+          }
+        }
+      }
+    },
     "Wrong password. Check it and try again." : {
       "localizations" : {
         "es" : {
@@ -934,6 +1006,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dejaste de compartir %@"
+          }
+        }
+      }
+    },
+    "Your alerts go out at once, whatever you choose. Followers near you over Bluetooth get every reading." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus alertas salen al momento, elijas lo que elijas. Quien te sigue y está cerca por Bluetooth recibe cada lectura."
           }
         }
       }

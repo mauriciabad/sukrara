@@ -78,16 +78,28 @@
     private nonisolated func seconds(_ at: Date?) -> Int64 { at.map { Int64($0.timeIntervalSince1970) } ?? 0 }
     private nonisolated func text(_ s: String) -> String? { s.isEmpty ? nil : s }
 
-    extension OpenGlucose {
+    extension SourceKind {
         /// Whose readings they are, by contracts/sources.
         fileprivate var reader: String {
-            switch kind {
+            switch self {
             case .sensor: "libre3"
             case .libreLinkUp: "librelinkup"
             case .dexcomShare: "dexcom-share"
             case .careLink: "carelink"
             case .nightscout: "nightscout"
             case .sukrara: "relay"
+            }
+        }
+    }
+
+    extension OpenGlucose {
+        fileprivate var earlier: [Earlier] {
+            before.compactMap { one in
+                one.until.map {
+                    Earlier(
+                        history: one.id, kind: one.kind.contract, reader: one.kind.reader,
+                        until: Int64($0.timeIntervalSince1970.rounded(.up)), site: one.site ?? "")
+                }
             }
         }
     }
@@ -112,10 +124,11 @@
                 failed: { @Sendable what in log(what) }, tell: { @Sendable now in put(Self.facts(now)) })
         }
 
-        func reads(_ history: OpenGlucose?, site: String?) {
+        func reads(_ history: OpenGlucose?) {
             engine.history(
-                id: history?.id, isYours: history?.whose == .yours, kind: history?.kind.contract ?? "",
-                reader: history?.reader ?? "", site: site)
+                id: history?.key, isYours: history?.whose == .yours, kind: history?.kind.contract ?? "",
+                reader: history?.kind.reader ?? "", site: history?.kind == .nightscout ? history?.site : nil,
+                before: history?.earlier ?? [])
         }
 
         func wears(_ sensor: WornSensor?) {
@@ -179,8 +192,8 @@
 
         func reads(_ history: OpenGlucose?) {
             engine.history(
-                id: history?.id, isYours: history?.whose == .yours, kind: history?.kind.contract ?? "",
-                reader: history?.reader ?? "")
+                id: history?.key, isYours: history?.whose == .yours, kind: history?.kind.contract ?? "",
+                reader: history?.kind.reader ?? "", before: history?.earlier ?? [])
         }
 
         func look(newest: Date?, done: @escaping @Sendable () -> Void) {
@@ -243,7 +256,7 @@
                             case .pump: "carelink"
                             case .others, nil: nil
                             }
-                        return KeptEntry(entry: SharingLog.entry($0.entry), via: via)
+                        return KeptEntry(entry: SharingLog.entry($0.entry), via: via, isHeld: $0.isHeld)
                     })
             }
         }
