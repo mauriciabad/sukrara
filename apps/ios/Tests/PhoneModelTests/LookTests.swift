@@ -58,7 +58,7 @@ struct LookTests {
     private func worn(
         _ kind: PhoneModel.SourceKind?, family: String? = nil, history: String? = "h",
         wears: [String: String]? = nil
-    ) -> WornSensor {
+    ) -> WornKind {
         var link = LinkFacts()
         link.status = WearerStatus(src: "sensor", st: "live", sensor: family, at: 0)
         return .of(SourceFacts(person: .yours, kind: kind), link, history: history, wears: wears)
@@ -67,7 +67,7 @@ struct LookTests {
     @Test func theSensorIsNeverGuessed() {
         #expect(worn(.sensor).name == "FreeStyle Libre 3" && worn(.sensor).look == .libre3)
         #expect(!worn(.sensor).isAsked)
-        #expect(worn(nil) == WornSensor())
+        #expect(worn(nil) == WornKind())
         for kind in [PhoneModel.SourceKind.libreLinkUp, .dexcomShare, .careLink, .nightscout] {
             let unsaid = worn(kind)
             #expect(unsaid.name == nil && unsaid.look == .other && unsaid.flow == nil && unsaid.isAsked)
@@ -85,7 +85,7 @@ struct LookTests {
         #expect(worn(.nightscout, wears: ["h": "no such one"]).name == nil)
         // a followed phone's word is the only one
         #expect(worn(.sukrara, family: "dexcom-g7", wears: said).look == .dexcomG7)
-        #expect(worn(.sukrara, family: "a new one", wears: said) == WornSensor())
+        #expect(worn(.sukrara, family: "a new one", wears: said) == WornKind())
         #expect(!worn(.sukrara).isAsked)
     }
 

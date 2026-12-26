@@ -40,7 +40,7 @@
                 iob: PumpIob(units: 2.4, counts: .bolus, t: t), insulin: PumpInsulin(units: late ? 14 : 112, t: t),
                 battery: PumpBattery(pct: late ? 12 : 80, t: t))
             pump.parts = [
-                PumpPart(
+                SukraraCore.PumpPart(
                     kind: .site, look: .set, type: "minimed-extended", lifeDays: 7, start: t - (late ? 9 : 2) * 86_400,
                     by: .pump)
             ]

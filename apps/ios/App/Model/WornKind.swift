@@ -5,7 +5,7 @@ import Foundation
 import SukraraCore
 
 /// Which sensor gives the glucose that shows, and whose word that is; never a guess (docs/FEATURES.md "Which sensor").
-nonisolated struct WornSensor: Equatable, Sendable {
+nonisolated struct WornKind: Equatable, Sendable {
     var look = SensorLook.other
     /// A brand's name; nil = nobody has said it.
     var name: String?
@@ -19,15 +19,15 @@ nonisolated struct WornSensor: Equatable, Sendable {
     /// `wears`: `LookFacts.wears`.
     static func of(
         _ source: SourceFacts, _ link: LinkFacts, history: String?, wears: [String: String]?
-    ) -> WornSensor {
-        guard let kind = source.kind else { return WornSensor() }
+    ) -> WornKind {
+        guard let kind = source.kind else { return WornKind() }
         switch kind {
         case .sensor: return family("libre3")
         // the phone that reads it says it, and no other word counts
         case .sukrara: return family(link.status?.sensor)
         case .libreLinkUp, .dexcomShare, .careLink, .nightscout, .lanJuggluco:
             let chosen = history.flatMap { SensorCatalog.of(wears?[$0]) }
-            return WornSensor(
+            return WornKind(
                 look: chosen?.look ?? .other, name: chosen?.name,
                 choices: SensorCatalog.choices(kind.catalog),
                 chosen: chosen)
@@ -35,9 +35,9 @@ nonisolated struct WornSensor: Equatable, Sendable {
     }
 
     /// A sensor that a Sukrara reads itself, by its family.
-    private static func family(_ id: String?) -> WornSensor {
-        guard let id, let name = StatusWords.sensor(id) else { return WornSensor() }
-        return WornSensor(
+    private static func family(_ id: String?) -> WornKind {
+        guard let id, let name = StatusWords.sensor(id) else { return WornKind() }
+        return WornKind(
             look: SensorCatalog.sensors.first { $0.profile == id }?.look ?? .other, name: name)
     }
 
