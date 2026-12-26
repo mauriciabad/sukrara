@@ -405,7 +405,7 @@ def first(root, app):
         rows.append(("Companion app, Android", "%(name)s · %(url)s · %(icon)s" % l["companion"]))
     rows.append(("App visibility", "Unlisted: only who has the link finds it. Listed once it was installed from there and works"))
     return "%s › %s\n\n%s\n\nThen: its id (the end of its address, apps.repebble.com/<id>) into %s \"store\"." % (
-        DASHBOARD, "New Plugin" if kind == "plugin" else "New", "\n".join("%s: %s" % r for r in rows), REGISTRY)
+        DASHBOARD, "New", "\n".join("%s: %s" % r for r in rows), REGISTRY)
 
 
 def main(argv):
