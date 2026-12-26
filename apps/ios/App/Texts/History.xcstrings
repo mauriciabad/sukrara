@@ -211,6 +211,36 @@
         }
       }
     },
+    "Countdown Starts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cuenta atrás empieza"
+          }
+        }
+      }
+    },
+    "Ended %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó el %@"
+          }
+        }
+      }
+    },
+    "Ends %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina el %@"
+          }
+        }
+      }
+    },
     "In your calendar: %@" : {
       "localizations" : {
         "es" : {
@@ -261,6 +291,16 @@
         }
       }
     },
+    "Next: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo: %@"
+          }
+        }
+      }
+    },
     "No Alerts" : {
       "localizations" : {
         "es" : {
@@ -291,12 +331,32 @@
         }
       }
     },
+    "No sensor yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay sensor"
+          }
+        }
+      }
+    },
     "Nothing alerted on this iPhone in the last 24 hours." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En las últimas 24 horas no ha sonado ninguna alerta en este iPhone."
+          }
+        }
+      }
+    },
+    "On the Card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la tarjeta"
           }
         }
       }
@@ -317,6 +377,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo para un sensor tuyo"
+          }
+        }
+      }
+    },
+    "Past for this sensor: it comes from the next one on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya pasó para este sensor: llega desde el próximo."
+          }
+        }
+      }
+    },
+    "Reminder Deleted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorio eliminado"
           }
         }
       }
@@ -347,6 +427,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezó el %@. Lo añadió Sukrara, que no puede cambiarlo después: elimínalo si cambias el sensor antes."
+          }
+        }
+      }
+    },
+    "The hours of Night Alerts, also while those are off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las horas de Alertas de noche, también cuando están desactivadas."
+          }
+        }
+      }
+    },
+    "The sensor's days left turn into a ring that runs out, wherever the card shows them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los días que le quedan al sensor pasan a ser un anillo que se vacía, allí donde la tarjeta los muestra."
+          }
+        }
+      }
+    },
+    "This Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sensor"
+          }
+        }
+      }
+    },
+    "You have this reminder already." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes este recordatorio."
+          }
+        }
+      }
+    },
+    "Your Night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu noche"
           }
         }
       }

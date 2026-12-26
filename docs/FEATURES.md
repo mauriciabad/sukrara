@@ -6515,10 +6515,14 @@ way back to another phone. Written and tested; Sensor End and its notifications 
   account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
   readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
-- **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
-  and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
-  2 or 4 h or *Never*, not in the night, for 3 days. The night is the alerts' (*Starts* and *Ends* of
-  [Night Alerts](#night-alerts-automatic-mute-and-sounds-iphone), also while those are off).
+- **Sensor End** (`sensor.reminders`, Android's defaults): when this sensor ends; up to 6 reminders, days before at a time or hours
+  before (3 days, 1 day and the end day at 9:00), each written with *Next: Tue 29 Dec, 09:00* for the sensor that is on, or that it is
+  past for this one, or that it is there already (`SensorEndPlan.fate`, the same rule as what iOS is given); *Remind the Evening Before* an
+  end in the night; *Sensor ended* when its readings stop, then every 1 to 12 h or *Never*, not in the night, for 3 days. The night is the
+  alerts' (*Your Night* opens [Night Alerts](#night-alerts-automatic-mute-and-sounds-iphone); its hours hold also while those are off).
+  Android's *Remind at first unlock* isn't there: iOS tells no app that the iPhone was unlocked, so a reminder comes at its time.
+- **Countdown Starts** (`sensor.countdownHours`, 1 to 24 h before the end, 8 as standard): when the card's days left turn into a ring that
+  runs out; a followed person's while theirs show.
 - They wait in iOS, so they come with Sukrara closed: ordinary notifications, which silent mode and a Focus hold back. An iPhone
   that hadn't read the sensor for 12 h before its end says nothing: No Readings has rung by then.
 - With any other source the scan is greyed and there are no reminders; *Sensor ended* follows the alert rules ([Sensor reminders
@@ -6529,7 +6533,8 @@ way back to another phone. Written and tested; Sensor End and its notifications 
   choice of one, and an event stays when the sensor is changed before its time or this is turned off; the page and the event say so, and
   *Show in Calendar* leads to it. A sensor told again, or with its start corrected by minutes, gets no second one.
 
-**States and exits**: *A reminder set* → tap it to change it, *Delete Reminder* or a swipe. *Six of them* → *Add Reminder* is
+**States and exits**: *A reminder set* → tap it to change it, *Delete Reminder* or a swipe, each with *Undo* for some seconds. *The same one twice* → a
+line says so and ✓ keeps nothing. *Six of them* → *Add Reminder* is
 greyed. *Notifications off* → all but the calendar greyed, *Open Settings*. *Sensor ended, coming back* → a new sensor, *Never*, or 3 days; the
 first one has no switch. *Calendar on* → the same switch; its event → *Show in Calendar*, deleted there. *Calendar refused*, or taken away later → off
 and greyed with *Open Settings*. *The calendar takes no event* → it says so, and the switch is off. *Somebody else is followed* → greyed, *Only for a sensor of your own*. *Forgotten* → *Scan Your Sensor*, here and on home.
