@@ -350,7 +350,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 ### Compatible CGM sensors
 
 - **Directly:** Abbott's FreeStyle Libre 3 and 3 Plus. Not yet tested on a real sensor: Dexcom G6, G7 / ONE+ and
-  G7 15 Day / Stelo; Accu-Chek SmartGuide; Aidex X / LinX.
+  G7 15 Day / Stelo; Accu-Chek SmartGuide; Aidex X / LinX. On an iPhone, of these only the G7 family, beside the Dexcom app.
 - **Through [Juggluco](https://github.com/j-kaltes/Juggluco)** (Sukrara reads what Juggluco reads): FreeStyle Libre 2,
   2 Plus, 3 and 3 Plus; Sibionics GS1; Dexcom G7 / ONE+; Accu-Chek SmartGuide; CareSens Air; Aidex X.
 - **Through Dexcom Share** (the Dexcom app on any phone, and internet), not yet tested: Dexcom G6, G7, G7 15 Day and ONE+.

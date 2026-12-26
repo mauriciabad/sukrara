@@ -156,6 +156,9 @@ class BrandSensor(
     private var run: Run? = null
     private var isWanted = false
 
+    /** What is kept of the sensor couldn't be read this time ([BrandState.Locked]). */
+    private var isLocked = false
+
     init {
         scope.launch {
             for (what in todo) {
@@ -226,9 +229,10 @@ class BrandSensor(
             begin()
         }
 
-    /** Sukrara came to the front or was woken: a link that says nothing for long is made anew. */
+    /** Sukrara came to the front or was woken: what was locked is read again, a link that says nothing for long is made anew. */
     fun look() =
         next {
+            if (isLocked && isWanted) return@next begin()
             val run = run ?: return@next
             if (run.isConnected && clock.elapsed() - run.heardAt > SILENT_MS) {
                 news.log("sensor: connected and silent, connecting anew")
@@ -266,11 +270,13 @@ class BrandSensor(
 
     private suspend fun begin() {
         end()
+        isLocked = false
         val pairing =
             when (val load = pairings.load()) {
                 PairingLoad.None -> return news.status(BrandStatus(BrandState.None))
                 is PairingLoad.Corrupt -> {
                     news.log("sensor: ${load.reason}")
+                    isLocked = load.transient
                     return news.status(BrandStatus(if (load.transient) BrandState.Locked else BrandState.Unreadable))
                 }
                 is PairingLoad.Ok -> load.pairing

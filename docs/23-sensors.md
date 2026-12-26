@@ -343,10 +343,35 @@ with *Pair new sensor*, *Read glucose from* *This phone* / *Juggluco*, the senso
 **How to remove a banner**: when enough feedback issues confirm a family works, set its profile's `verified = true`
 in `core/SensorProfile.kt` (and update `SensorProfileTest`'s list). The tag, the confirmation and the banner go with it.
 
+## On the iPhone (26 December 2026)
+
+**Nobody has held a real one of these to an iPhone with Sukrara.** What an iPhone allows, by what others' apps do:
+
+| Sensor | On an iPhone | In Sukrara for iPhone |
+|---|---|---|
+| **Dexcom G7 / ONE+ / Stelo** | Beside the Dexcom app, as [G7SensorKit](https://github.com/LoopKit/G7SensorKit) does (MIT; Loop, Trio) | Android's `G7Driver` over Core Bluetooth (`apps/ios`: `BrandSensor.kt`, `SensorCentral.swift`), tried with packets like the recorded ones |
+| **Accu-Chek SmartGuide** | Instead of its app; iOS asks for the PIN by itself, and no app can start or see that question | Greyed. Our driver's order of steps comes from Juggluco (GPL): to be written anew from Bluetooth's CGM Service |
+| **AiDEX X / LinX** | Instead of its app, freed there first. Its advertisements don't wake an iPhone, so it stays connected | Greyed. Ours is a port of Juggluco (GPL): to be written anew from [AidexKit](https://github.com/JetFoxy/AidexKit) (MIT) |
+| **Dexcom G6 / ONE** | Beside the Dexcom app by listening | Greyed. Ours follows xDrip+ (GPL): to be written anew from [CGMBLEKit](https://github.com/LoopKit/CGMBLEKit) (MIT) |
+
+| Added | Why |
+|---|---|
+| A G7 is taken only when another app of this iPhone is connected to it (`retrieveConnectedPeripherals`, `registerForConnectionEvents`) | iOS shows no app the phone's bonds, which is how Android knows whose sensor it is |
+| `G7Driver.glucoseAtOnce` (iPhone only): the glucose is asked for as soon as a known sensor is connected | All apps of an iPhone share one link, and the Dexcom app may be done before Sukrara saw its session (G7SensorKit). Android may have the same gap |
+| A connect that always waits, and the app kept awake until the next one does | Only that wakes a sleeping app at the sensor's next call (docs/62) |
+| `Dexcom.kt` rests on G7SensorKit alone; the G6's hash moved to `G6Messages.kt` | Others' GPL code stays out of the iPhone app (docs/62) |
+
+| Left out | Why |
+|---|---|
+| The G7 without the Dexcom app | It asks for a certificate only Dexcom has (above) |
+| A rule of our own for the sum in the stored values' answer (`0x59`) | No recorded one is whole, so the rule couldn't be checked; each record is judged by its state and range. The glucose packet has no sum |
+| Two sensors at once | One person, one source, as on Android |
+
 ## Next
 
 - Buy one G7-family sensor and run step 2 end to end, including: vendor app force-stopped, sensor ended, a second
-  sensor started while the first is in its grace period.
+  sensor started while the first is in its grace period. On an iPhone too: whether iOS tells of the Dexcom app's connection, and
+  whether the value still comes when that app was first.
 - Re-run investigation 11's battery harness with a **scanning** source; compare the Aidex X advertisement path.
 - Check whether a Dexcom ONE (non-plus) transmitter id ever starts with a letter — if it does, it takes the
   certificate path and the G6 driver cannot pair with it (xDrip+'s `txIdMatch` is the only hint in the open code).

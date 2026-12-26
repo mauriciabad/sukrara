@@ -29,8 +29,12 @@ class BrandSensorTest {
     private class Store : SecureStore {
         val kept = HashMap<String, ByteArray>()
         var isFull = false
+        var isLocked = false
 
-        override suspend fun read(name: String): ByteArray? = kept[name]
+        override suspend fun read(name: String): ByteArray? {
+            check(!isLocked) { "locked" }
+            return kept[name]
+        }
 
         override suspend fun write(name: String, bytes: ByteArray) {
             check(!isFull) { "not kept" }
@@ -291,6 +295,22 @@ class BrandSensorTest {
         assertEquals(BrandState.Unknown, second.news.states.last())
         assertEquals(97, first.news.readings.single().mgdl)
         second.go { radio(BrandRadioState.On) }
+        assertEquals(listOf("connect 1111 0"), second.radio.take())
+    }
+
+    /** The iPhone's keychain didn't answer as the app started: the next look reads it, and nobody has to set anything up again. */
+    @Test
+    fun whatWasLockedIsReadAtTheNextLook() = runTest {
+        val first = World(this).chosen().reads()
+        val second = World(this, first.store)
+        second.store.isLocked = true
+        second.go { radio(BrandRadioState.On) }
+        second.go { start() }
+        assertEquals(BrandState.Locked, second.news.states.last())
+        second.go { look() }
+        assertEquals(emptyList(), second.radio.take())
+        second.store.isLocked = false
+        second.go { look() }
         assertEquals(listOf("connect 1111 0"), second.radio.take())
     }
 

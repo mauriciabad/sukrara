@@ -13,7 +13,9 @@ on:
       - apps/android/core/protocol/src/main/**
       - apps/android/share/src/main/**
       - apps/android/pen/src/**
+      - apps/android/sensor/src/**
       - contracts/pens/**
+      - contracts/sensor/**
       # the uploads to LibreView, Nightscout and Tidepool and what they stand on (apps/ios/Kotlin/core/build.gradle.kts, `picked`)
       - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/libreview/**
       - apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/net/**

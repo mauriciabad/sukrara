@@ -31,8 +31,13 @@ final class OwnSensor: SensorSource {
     init(libre: any SensorSource, other: (any OtherSensorReading)?, folder: URL) {
         (self.libre, self.other) = (libre, other)
         file = Self.file(in: folder)
-        // the Libre 3 is forgotten when another one is set up: paired, it is the newer one
-        family = libre.isPaired || other == nil ? nil : Self.kept(in: folder)
+        family = nil
+        if libre.isPaired {
+            // ended halfway from one to the other: the Libre 3 is read, and the other one doesn't come back when that is forgotten
+            _ = keep(nil)
+        } else if other != nil {
+            family = Self.kept(in: folder)
+        }
     }
 
     /// Asked for before anything else at the app's start: whether Bluetooth is opened for one.
@@ -45,6 +50,8 @@ final class OwnSensor: SensorSource {
     }
 
     private func keep(_ family: OtherSensorFamily?) -> Bool {
+        // none is none, whatever becomes of its file
+        if family == nil { self.family = nil }
         do {
             if let family {
                 try FileManager.default.createDirectory(

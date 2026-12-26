@@ -6713,6 +6713,37 @@ on; *refused* → *Open Settings*. *Swiped away in the app switcher*, or *ended 
 scan page and Alert Reliability say it. *The LibreView account's id kept* → **no page shows or removes it**; it goes when a sensor
 of another account is scanned.
 
+## Reading a Dexcom G7 beside the Dexcom app (iPhone)
+
+Dexcom G7, ONE+, G7 15 Day and Stelo (`App/Sources/OtherSensorSource`, `SensorCentral`; Android's own `G7Driver` over
+`Kotlin/core/…/BrandSensor.kt`). **Untested: nobody has held a real one to an iPhone with Sukrara.** It is built after G7SensorKit
+(Loop, Trio) and tried with packets like the recorded ones through a made-up radio; what iOS and the Dexcom app do together is Apple's paper and others'
+experience, seen by none of us. Every page where it is chosen says so in red, and home does for as long as it is read.
+
+- **Beside it, never instead of it**: the Dexcom app starts the sensor and opens its connection; Sukrara listens and writes nothing.
+  Without that app the sensor says nothing.
+- **Whose G7**: only one that another app of this iPhone is connected to. Another person's G7 nearby is never connected to. One that started
+  over an hour before it was chosen (an old one, or somebody's who used this iPhone) is asked about: until *Yes, Use It* nothing of
+  it is shown and nothing rings; *No, Look On* leaves it out from then on.
+- **What counts**: only a value the sensor itself says is good. A warm-up, an error, a wish for a calibration, half a packet and a
+  number outside its range have none. One older than 3 minutes, and what the Dexcom app asks for afterwards, is on the graph and rings
+  nothing; the same packet again is nothing new. The G7 sends no check sum with its glucose.
+- **One sensor at a time**: the Libre 3 is let go once the G7 is kept, and a Libre 3 takes over once its scan is done. Before that
+  neither notices the other: each has a Bluetooth manager of its own. Each kind has a history of its own, so followers,
+  Nightscout and Tidepool hear who measured. Apple Health and LibreView get no *Libre 3* from it.
+- **Its last day** reads as every other. After its end nothing is connected to until a new one is set up.
+- **iOS ended Sukrara**: a connection waits with iOS at all times, so the sensor's next call starts it again, without a search.
+- **Not read by an iPhone**, in the list with the way that is left: Dexcom G6 / ONE, Accu-Chek SmartGuide, AiDEX X / LinX.
+
+**States and exits**: *Another Sensor* → *Which sensor?* → a G7 → its page, *Use It Anyway* (after 10 s) or back. Then home and Settings ›
+Sensor say how it stands. *Looking for your …* → found, or *isn't found yet* after 7½ minutes (it goes on looking). *Is this your sensor?* →
+*Yes, Use It* or *No, Look On*. *Found* → its first reading, within five minutes. *Waiting for the Dexcom app* once readings are missing → open that app.
+*The sensor isn't started* → start it in the Dexcom app. *Bluetooth is off* or not allowed → turn it on. *Sensor ended* → *New Sensor*. At any time,
+Settings › Sensor: *Look for Another …*, *Set Up New Sensor*, *Scan a Libre 3 Instead*, *Forget This Sensor* (its readings stay, the Dexcom app goes on),
+or another source. *No Readings* rings as with every source.
+
+Tests: `OtherSensorSourceTests` (packet to alert, with Android's driver), `OwnSensorTests`, Kotlin's `BrandSensorTest` and Android's `G7DriverTest`.
+
 ## Sensor and its end (iPhone)
 
 Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the sensor started and ends, the scan for the next, the

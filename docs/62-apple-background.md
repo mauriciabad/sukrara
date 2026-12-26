@@ -319,7 +319,7 @@ now the iPhone reads the sensor itself, which the Mac never did, so the risk is 
 
 - The conflict is real: the App Store's usage rules are "further restrictions" ([FSF, 2010](https://www.fsf.org/blogs/licensing/more-about-the-app-store-gpl-enforcement)), and one VLC author had VLC removed in 2011 [rep]. Only a **copyright holder** can complain.
 - **The owner's own code: no problem** (2,684 commits are theirs, the rest bots'). A copyright holder isn't bound by their own licence.
-- **Others' GPL code: not in the iPhone app.** Not Juggluco's core, and not a Swift or shared-Kotlin port of our drivers that name Juggluco or xDrip+ as source (`Dexcom.kt`, Aidex X, SmartGuide): a port is a derived work. Zukka and iPump-mini ship others' GPL code and I found no complaint; that is luck, not a right.
+- **Others' GPL code: not in the iPhone app.** Not Juggluco's core, and not a Swift or shared-Kotlin port of our drivers that name Juggluco or xDrip+ as source (Aidex X, SmartGuide, the G6): a port is a derived work. `Dexcom.kt` and `G7Driver.kt` rest on G7SensorKit (MIT) alone, checked line by line on 26 December 2026, and are linked. Zukka and iPump-mini ship others' GPL code and I found no complaint; that is luck, not a right.
   Take the MIT sources: [RoundWhiteDiscKit](https://github.com/poml88/RoundWhiteDiscKit), [LibreLoop](https://github.com/LoopKit/LibreLoop), [G7SensorKit](https://github.com/LoopKit/G7SensorKit), DiaBLE; NostrSDK is MIT. LoopFollow and LF Hub are AGPL.
 - **Do now, while there is one holder**: an additional permission for app stores (GPL §7) in LICENSE, as [Nextcloud](https://github.com/nextcloud/ios/blob/master/COPYING.iOS) does, and contributions accepted only under it.
 

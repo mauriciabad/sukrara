@@ -99,7 +99,8 @@
             switch said {
             case .readings(let readings, let release):
                 guard let tell else { return release() }
-                newest = max(newest ?? .distantPast, readings.map(\.t).max() ?? .distantPast)
+                // no reading is of a time to come: that one is from before the clock was set back
+                newest = max(min(newest ?? .distantPast, clock.now), readings.map(\.t).max() ?? .distantPast)
                 tell(.readings(readings))
                 // the wake doesn't end before they are on the disk and judged
                 tell(.stored { release() })
@@ -107,7 +108,7 @@
                 sayQuiet()
             case .sensor(let facts):
                 self.facts = facts
-                tell?(.sensor(facts.flatMap(Self.info)))
+                tell?(.sensor(facts.flatMap(info)))
             case .status(let status):
                 self.said = status
                 if case .isityours = status.state { asked = status.start }
@@ -115,11 +116,18 @@
             }
         }
 
-        private static func info(_ f: CoreBrandFacts) -> SensorInfo? {
+        /// After a restart only that it ended is known, not when: one that ended before its time did so after its last reading.
+        private func ended(_ f: CoreBrandFacts) -> Date? {
+            guard f.ended > 0 else { return nil }
+            let said = Date(timeIntervalSince1970: TimeInterval(f.ended))
+            return said > clock.now ? min(newest ?? clock.now, clock.now) : said
+        }
+
+        private func info(_ f: CoreBrandFacts) -> SensorInfo? {
             guard f.start > 0 else { return nil }
             return SensorInfo(
                 start: TimeInterval(f.start), end: TimeInterval(f.end), warmupEnd: TimeInterval(f.warmupEnd),
-                renew: .here, endedAt: f.ended > 0 ? TimeInterval(f.ended) : nil)
+                renew: .here, endedAt: ended(f)?.timeIntervalSince1970)
         }
 
         private var family: OtherSensorFamily { facts.flatMap { OtherSensorFamily(rawValue: $0.profile) } ?? .dexcomG7 }
@@ -149,9 +157,12 @@
             case .notfound where !hasNews: other(.notFound)
             case .waiting where !hasNews: isFirst ? other(.found) : say(.sensorQuiet)
             case .waitingforapp where !hasNews: other(.waitsForApp)
-            case .unknown, .searching, .notfound, .waiting, .waitingforapp: return
-            case .none: say(.sensorQuiet)
-            case .unreadable, .locked, .wrongid: other(.unreadable)
+            case .unknown: return
+            // also when that is all it says from here on: after a restart far from the sensor
+            case .searching, .notfound, .waiting, .waitingforapp: return sayQuiet()
+            // locked: read at the next look, and nothing has to be set up again
+            case .none, .locked: say(.sensorQuiet)
+            case .unreadable, .wrongid: other(.unreadable)
             case .bluetoothoff: say(.bluetoothOff)
             case .bluetoothrefused: say(.bluetoothRefused)
             case .enterpin: other(.enterPin)
@@ -166,7 +177,7 @@
             case .nonumber: other(.noNumber)
             case .refused: other(.refused)
             case .wrongpin: other(.wrongPin)
-            case .ended: say(.sensorEnded, since: facts.map { Date(timeIntervalSince1970: TimeInterval($0.ended)) })
+            case .ended: say(.sensorEnded, since: facts.flatMap(ended))
             // a word of a newer engine
             default: return
             }
