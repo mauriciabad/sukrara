@@ -672,6 +672,14 @@ The coloured shape behind the glucose in the menu bar.
 Sukrara saying the glucose and its trend.
 _Avoid_: speak · anunciar, hablar
 
+**Assistant** · Asistente:
+What answers a question asked in one's own words, or does what it is told: Siri, Gemini, ChatGPT, Claude.
+_Avoid_: bot, agent · bot, agente
+
+**AI app** · App de IA:
+An app whose assistant is a language model: ChatGPT, Claude. What it reads goes to the company behind it.
+_Avoid_: chatbot, LLM · chatbot, LLM
+
 **Watch face** · Esfera:
 The watch's main screen. Sukrara's is *Sukrara Aura*.
 _Avoid_: · pantalla del reloj, carátula
@@ -791,6 +799,10 @@ _Avoid_: restore · restaurar, reiniciar
 **Restore** · Restaurar:
 To bring a backup back.
 _Avoid_: recover · recuperar
+
+**Connect** · Conectar:
+To let another app or service talk to Sukrara, after it was set up there. *Disconnect* · *Desconectar* ends it at once.
+_Avoid_: link, pair · vincular, emparejar
 
 **Undo** · Deshacer:
 To take back what was just done.

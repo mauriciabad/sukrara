@@ -1,0 +1,347 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+
+/// What an answer is made from: the same data the card, the Glucose Report and the Treatments window show.
+public struct AssistantFacts: Sendable {
+    /// Whose glucose it is, as its source says it; a source that names nobody is named itself.
+    public enum Whose: Equatable, Sendable {
+        case person(String)
+        case source(String)
+    }
+
+    public var whose: Whose?
+    /// A source answered and its history was read. Until then "nothing was logged" would only mean "not known".
+    public var ready: Bool
+    /// The card now (`CardData`), with its unit and settings.
+    public var card: CardData
+    /// Everything stored, oldest first, for the periods.
+    public var readings: [Reading]
+    public var treatments: [Treatment]
+    public var config: GraphConfig
+    public var unit: GlucoseUnit
+    /// THE night (`NightSettings`), in minutes of the day.
+    public var night: (from: Int, to: Int)
+    /// A linked pump gives insulin by itself, which isn't in `treatments`.
+    public var automaticInsulin: Bool
+    /// Why Sukrara shows no value, where it knows better than the card (nobody followed, signed out).
+    public var reason: String?
+    public var zone: TimeZone
+    public var words: CardWords
+
+    public init(
+        whose: Whose?, ready: Bool = true, card: CardData, readings: [Reading], treatments: [Treatment],
+        config: GraphConfig,
+        unit: GlucoseUnit, night: (from: Int, to: Int), automaticInsulin: Bool = false, reason: String? = nil,
+        zone: TimeZone = .current, words: CardWords = .current
+    ) {
+        self.whose = whose
+        self.ready = ready
+        self.card = card
+        self.readings = readings
+        self.treatments = treatments
+        self.config = config
+        self.unit = unit
+        self.night = night
+        self.automaticInsulin = automaticInsulin
+        self.reason = reason
+        self.zone = zone
+        self.words = words
+    }
+}
+
+/// THE answers to an assistant (contracts/assistants/answers.json, English and Spanish): finished sentences and numbers
+/// that are worked out here, by the code that draws them elsewhere (`A11y.value`, `GlucoseReport`), so a model has
+/// nothing left to calculate. Every one says whose glucose it is. Never *Take insulin* nor any other thing to do (the
+/// card's pill stays out), never a note: that is someone's free text.
+public enum AssistantAnswer {
+    public static func of(_ question: AssistantQuestion, _ facts: AssistantFacts) -> AssistantReply {
+        let a = Answers(f: facts, w: facts.words, own: AssistantWords.of(facts.words))
+        return switch question {
+        case .now: a.current()
+        case _ where !facts.ready: a.notReady()
+        case .period(let period): a.period(period)
+        case .treatments(let hours, let kind): a.treatments(hours: hours, kind: kind)
+        }
+    }
+
+    /// A low of the summary lasts at least this and ends with as long back in range (the international consensus of
+    /// 2017 and 2019 on CGM metrics).
+    static let lowLasts: TimeInterval = 15 * 60
+
+    /// How many lows `readings` between two times have.
+    static func lows(_ readings: [GraphReading], from: TimeInterval, to: TimeInterval, below low: Int) -> Int {
+        let rs = GlucoseStats.window(readings, from: from, to: to)
+        let lasts = GlucoseStats.weights(rs, to: to)
+        var count = 0
+        var spell: (start: TimeInterval, end: TimeInterval, readings: Int)?
+        // 30 s less: three readings of 5 min are 15 min, give or take a sensor's seconds
+        func close() { if let s = spell, s.readings > 1, s.end - s.start >= lowLasts - 30 { count += 1 } }
+        for (r, last) in zip(rs, lasts) where r.sgv < low {
+            if let s = spell, r.t - s.end < lowLasts {
+                spell = (s.start, r.t + last, s.readings + 1)
+            } else {
+                close()
+                spell = (r.t, r.t + last, 1)
+            }
+        }
+        close()
+        return count
+    }
+
+    /// When a period starts and ends at `now` (epoch s). The night is the last one that has begun, or before midnight the
+    /// one that has ended: at 23:30 *last night* is yesterday's, at 3:00 it is this one so far.
+    static func span(_ period: AssistantQuestion.Period, now: TimeInterval, night: (from: Int, to: Int), zone: TimeZone)
+        -> (
+            from: TimeInterval, to: TimeInterval
+        )
+    {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let at = Date(timeIntervalSince1970: now)
+        let today = cal.startOfDay(for: at)
+        func day(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: today) ?? today }
+        func time(_ minutes: Int, on day: Date) -> TimeInterval {
+            (cal.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day)
+                .timeIntervalSince1970
+        }
+        switch period {
+        case .today: return (today.timeIntervalSince1970, now)
+        case .yesterday: return (day(-1).timeIntervalSince1970, today.timeIntervalSince1970)
+        case .lastNight:
+            let evening = night.from >= night.to
+            var back = 0
+            while back < 2, time(night.from, on: day(evening ? -1 - back : -back)) >= now { back += 1 }
+            let from = time(night.from, on: day(evening ? -1 - back : -back))
+            return (from, min(now, time(night.to, on: day(-back))))
+        case .days7, .days14, .days30, .days90:
+            let to = GlucoseReport.end(now)
+            return (to - TimeInterval(period.days ?? 7) * 86400, to)
+        }
+    }
+}
+
+private struct Answers {
+    let f: AssistantFacts
+    let w: CardWords
+    let own: AssistantWords
+
+    private var now: TimeInterval { f.card.now }
+
+    func current() -> AssistantReply {
+        var style = CardSurface.menubarTitle.style(
+            f.config, sensor: f.card.sensor, pause: f.card.pause, pump: f.card.pump, words: w)
+        style.badge = false  // *Take insulin*, *Muted*: what to do and what is quiet aren't asked
+        var card = f.card
+        if hasValue { card.sensor = nil }  // nor is *Replace sensor*, after a value
+        let said = A11y.value(card, unit: f.unit, surface: .menubarTitle, style: style, words: w)
+        guard hasValue, let r = f.card.latest
+        else {
+            return failed(own.noValue, f.reason ?? said)
+        }
+        return AssistantReply("\(title(own.glucose)): \(said). \(own.measured(time(r.t))).")
+    }
+
+    private var hasValue: Bool { GlucoseCard.face(f.card, unit: f.unit, surface: .menubarTitle).state == .value }
+
+    func notReady() -> AssistantReply { failed(own.notReady, f.reason ?? own.askAgain) }
+
+    func period(_ period: AssistantQuestion.Period) -> AssistantReply {
+        let (from, to) = AssistantAnswer.span(period, now: now, night: f.night, zone: f.zone)
+        // only the period's of up to 90 days, and here: the app hands them over on its main thread
+        let rs = GlucoseStats.window(
+            f.readings.filter { $0.t.timeIntervalSince1970 >= from && $0.t.timeIntervalSince1970 < to + 30 }
+                .map(GraphReading.init), from: from, to: to)
+        let report = GlucoseReport.of(
+            rs, from: from, to: to, days: period.days ?? 1, config: f.config, unit: f.unit, words: w)
+        let when = "\(own.periods[period] ?? "") (\(own.fromTo(moment(from), moment(to))))"
+        guard !report.empty else { return failed(own.noReadings, when) }
+        func share(_ kind: GlucoseReport.Row.Kind) -> String { report.rows.first { $0.kind == kind }?.share ?? "" }
+        let target = report.rows.first { $0.kind == .target }?.range ?? ""
+        let low = rs.min { $0.sgv < $1.sgv }, high = rs.max { $0.sgv < $1.sgv }
+        func extreme(_ r: GraphReading?) -> String {
+            guard let r else { return "" }
+            return own.at(value(r.sgv), to - from > 86_400 ? moment(r.t) : time(r.t))
+        }
+        var parts = [
+            "\(title(own.glucose)), \(when): \(own.average(report.average.value))",
+            own.shares("\(target) \(f.unit.symbol)", share(.target), share(.below), share(.above)),
+            own.extremes(extreme(low), extreme(high)),
+            own.lows(AssistantAnswer.lows(rs, from: from, to: to, below: f.config.bands.sane().low)),
+            own.coverage(report.coverage),
+        ]
+        if report.lowCoverage { parts.append(own.little) }
+        return AssistantReply(parts.map { "\($0)." }.joined(separator: " "))
+    }
+
+    func treatments(hours: Int, kind: Treatment.Kind?) -> AssistantReply {
+        let from = Int64(now) - Int64(hours) * 3600
+        let given = f.treatments
+            .filter { !$0.del && $0.t >= from && $0.t <= Int64(now) }
+            .filter { kind == nil ? AssistantQuestion.kinds.contains($0.k) : $0.k == kind }
+            .sorted { ($0.t, $0.id) > ($1.t, $1.id) }
+        let head = "\(title(own.treatments)), \(own.last(hours))"
+        var after = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
+        // with no value now, what was logged since the last one may not have arrived either
+        if !hasValue, let last = f.card.latest { after += " \(own.nothingSince(moment(last.t)))." }
+        guard !given.isEmpty else {
+            return AssistantReply("\(head): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
+        }
+        let rows = given.map { A11y.logged($0.k.rawValue, amount: $0.a, at: dayTime($0.t), words: w) }
+        let totals = AssistantQuestion.kinds.compactMap { k -> String? in
+            let sum = given.filter { $0.k == k }.reduce(0) { $0 + $1.a }
+            // tenths, as they are logged: 0.1 + 0.2 is 0.3
+            guard sum > 0 else { return nil }
+            // its words without the time they begin with
+            return String(
+                A11y.logged(k.rawValue, amount: (sum * 10).rounded() / 10, at: "", words: w).drop { ", ".contains($0) })
+        }
+        return AssistantReply(
+            "\(head), \(own.newestFirst): \(rows.joined(separator: "; ")). \(own.total): \(totals.joined(separator: ", ")).\(after)"
+        )
+    }
+
+    /// An error: what is missing and why, and still whose it is; never a glucose.
+    private func failed(_ what: String, _ why: String) -> AssistantReply {
+        let end = why.hasSuffix(".") ? "" : "."
+        return AssistantReply("\(title(own.glucose)): \(what) \(w.sentence(line(why, 200)))\(end)", error: true)
+    }
+
+    /// "Anna's glucose", "Glucose from Dexcom Share", "Glucose". A name is someone else's text: one short line of it.
+    private func title(_ what: AssistantWords.Title) -> String {
+        switch f.whose {
+        case .person(let name) where !line(name).isEmpty: return what.of(line(name))
+        case .source(let name) where !line(name).isEmpty: return what.from(line(name))
+        default: return what.plain
+        }
+    }
+
+    /// The first line of someone else's text, without what isn't seen, and short.
+    private func line(_ s: String, _ longest: Int = 40) -> String {
+        let first = s.split(whereSeparator: \.isNewline).first ?? ""
+        let seen = first.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
+        return String(String(String.UnicodeScalarView(seen)).prefix(longest)).trimmingCharacters(in: .whitespaces)
+    }
+
+    private func value(_ sgv: Int) -> String {
+        switch sgv {
+        case ..<GlucoseRange.floor: w.below(f.unit.format(GlucoseRange.floor, locale: w.locale))
+        case GlucoseRange.hi...: w.above(f.unit.format(GlucoseRange.ceiling, locale: w.locale))
+        default: f.unit.format(sgv, locale: w.locale)
+        }
+    }
+
+    private func date(_ t: TimeInterval) -> Date { Date(timeIntervalSince1970: t) }
+
+    private func time(_ t: TimeInterval) -> String {
+        Clock.time(date(t), locale: w.locale, zone: f.zone)
+    }
+
+    /// "25 Dec 22:00".
+    private func moment(_ t: TimeInterval) -> String {
+        let day = DateFormatter()
+        day.locale = w.locale
+        day.timeZone = f.zone
+        day.setLocalizedDateFormatFromTemplate("dMMM")
+        return "\(day.string(from: date(t))) \(time(t))"
+    }
+
+    /// "today 14:02", "yesterday 21:00", "24 Dec 9:10".
+    private func dayTime(_ t: Int64) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = f.zone
+        let at = date(TimeInterval(t))
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: at), to: cal.startOfDay(for: date(now))).day
+        return switch days {
+        case 0: "\(w.drawn.today.lowercased()) \(time(TimeInterval(t)))"
+        case 1: "\(w.drawn.yesterday.lowercased()) \(time(TimeInterval(t)))"
+        default: moment(TimeInterval(t))
+        }
+    }
+}
+
+/// The answers' own words, English and Spanish; the glucose and the treatments are said with the card's (`CardWords`).
+/// The errors are contracts/assistants/actions.json's.
+struct AssistantWords: Sendable {
+    struct Title: Sendable {
+        let plain: String
+        let of, from: @Sendable (String) -> String
+    }
+    let glucose, treatments: Title
+    let noValue, noReadings, notReady, askAgain: String
+    let nothingSince: @Sendable (_ moment: String) -> String
+    let measured: @Sendable (_ time: String) -> String
+    let periods: [AssistantQuestion.Period: String]
+    let fromTo: @Sendable (_ from: String, _ to: String) -> String
+    let average: @Sendable (_ value: String) -> String
+    let shares: @Sendable (_ range: String, _ inRange: String, _ below: String, _ above: String) -> String
+    let at: @Sendable (_ value: String, _ time: String) -> String
+    let extremes: @Sendable (_ low: String, _ high: String) -> String
+    let lows: @Sendable (Int) -> String
+    let coverage: @Sendable (_ share: String) -> String
+    let little: String
+    let last: @Sendable (_ hours: Int) -> String
+    let newestFirst, nothing, total, automatic: String
+    let none: [Treatment.Kind: String]
+
+    static func of(_ w: CardWords) -> AssistantWords { w.language == "es" ? es : en }
+
+    static let en = AssistantWords(
+        glucose: Title(plain: "Glucose", of: { "\($0)'s glucose" }, from: { "Glucose from \($0)" }),
+        treatments: Title(
+            plain: "Treatments logged", of: { "\($0)'s logged treatments" },
+            from: { "Treatments logged (glucose from \($0))" }),
+        noValue: "Sukrara has no current glucose value.", noReadings: "There are no readings in that period.",
+        notReady: "Sukrara has read nothing yet.", askAgain: "Ask again in a moment",
+        nothingSince: { "Nothing has arrived since \($0), so something may be missing" },
+        measured: { "Measured at \($0)" },
+        periods: [
+            .lastNight: "last night", .today: "today", .yesterday: "yesterday", .days7: "last 7 days",
+            .days14: "last 14 days", .days30: "last 30 days", .days90: "last 90 days",
+        ],
+        fromTo: { "\($0) to \($1)" }, average: { "average \($0)" },
+        shares: { "In range (\($0)) \($1)% of the time, below \($2)%, above \($3)%" }, at: { "\($0) at \($1)" },
+        extremes: { "Lowest \($0), highest \($1)" },
+        lows: {
+            $0 == 0
+                ? "No lows of 15 min or longer" : "\($0) \($0 == 1 ? "low" : "lows") of 15 min or longer"
+        },
+        coverage: { "\($0)% of the period has readings" },
+        little: "That is too little to judge the whole period by",
+        last: { $0 == 1 ? "last hour" : "last \($0) hours" }, newestFirst: "newest first",
+        nothing: "none, or they weren't logged", total: "In total",
+        automatic: "What the pump gives by itself, or hasn't confirmed, isn't in this list",
+        none: [
+            .rapid: "no rapid insulin, or it wasn't logged", .long: "no long-acting insulin, or it wasn't logged",
+            .carbs: "no carbs, or they weren't logged",
+        ])
+
+    static let es = AssistantWords(
+        glucose: Title(plain: "Glucosa", of: { "Glucosa de \($0)" }, from: { "Glucosa de \($0)" }),
+        treatments: Title(
+            plain: "Tratamientos registrados", of: { "Tratamientos registrados de \($0)" },
+            from: { "Tratamientos registrados (glucosa de \($0))" }),
+        noValue: "Sukrara no tiene un valor de glucosa actual.", noReadings: "No hay lecturas en ese periodo.",
+        notReady: "Sukrara aún no ha leído nada.", askAgain: "Pregunta otra vez en un momento",
+        nothingSince: { "No ha llegado nada desde el \($0), así que puede faltar algo" },
+        measured: { "Medida a las \($0)" },
+        periods: [
+            .lastNight: "anoche", .today: "hoy", .yesterday: "ayer", .days7: "últimos 7 días",
+            .days14: "últimos 14 días", .days30: "últimos 30 días", .days90: "últimos 90 días",
+        ],
+        fromTo: { "del \($0) al \($1)" }, average: { "media \($0)" },
+        shares: { "En rango (\($0)) el \($1)% del tiempo, por debajo el \($2)%, por encima el \($3)%" },
+        at: { "\($0) (\($1))" }, extremes: { "Mínima \($0), máxima \($1)" },
+        lows: { $0 == 0 ? "Ninguna baja de 15 min o más" : "\($0) \($0 == 1 ? "baja" : "bajas") de 15 min o más" },
+        coverage: { "El \($0)% del periodo tiene lecturas" },
+        little: "Es muy poco para juzgar todo el periodo",
+        last: { $0 == 1 ? "última hora" : "últimas \($0) horas" }, newestFirst: "primero el más reciente",
+        nothing: "ninguno, o no se registraron", total: "En total",
+        automatic: "Lo que la bomba pone por sí sola, o no ha confirmado, no está en esta lista",
+        none: [
+            .rapid: "nada de insulina rápida, o no se registró", .long: "nada de insulina lenta, o no se registró",
+            .carbs: "nada de hidratos, o no se registraron",
+        ])
+}

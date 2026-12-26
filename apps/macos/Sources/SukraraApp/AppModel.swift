@@ -34,6 +34,8 @@ public final class AppModel {
     }
     /// Counts the history's loads (a source's stored days read, or dropped): the Glucose Report counts again.
     private(set) var historyLoads = 0
+    /// The stored history of the source in use was read (it may be empty).
+    @ObservationIgnored private var historyRead = false
     /// `readings` and `allReadings` as the card draws them, made once per change: the panel's chart redraws on every
     /// scroll step and must not convert a month of readings each time.
     private var cardReadings: [GraphReading] = []
@@ -1005,6 +1007,27 @@ public final class AppModel {
         return name?.isEmpty == false ? name : nil
     }
 
+    /// What an assistant's answer is made from now (`AssistantAnswer`). Its age counts to this moment: `now` moves only when
+    /// what the card draws changes.
+    var assistantFacts: AssistantFacts {
+        var card = cardData
+        card.now = clock.now.timeIntervalSince1970
+        let night = alerts?.settings.night
+        return AssistantFacts(
+            whose: glucoseWhose, ready: monitoring && historyRead, card: card, readings: allReadings,
+            treatments: treatments, config: graph, unit: unit,
+            night: (night?.from ?? NightSettings.defaultFrom, night?.to ?? NightSettings.defaultTo),
+            automaticInsulin: pump.source != nil, reason: notMonitoringReason)
+    }
+
+    /// Whose glucose an assistant is told it is: the person their source names, else the source (the Mac doesn't ask whose).
+    /// Never a site's address: whoever has it may read the site.
+    var glucoseWhose: AssistantFacts.Whose? {
+        if let name = shownName { return .person(name) }
+        guard let kind = runningKind else { return nil }
+        return .source(LeaveLinkModel.sourceName(kind))
+    }
+
     private var shownSite: String? {
         guard sourceKind == .nightscout, let site = nightscoutConfig?.site else { return nil }
         return NightscoutSite.parse(site).host
@@ -1695,6 +1718,7 @@ public final class AppModel {
         countNoData()
         guard source != historySource || (source != .none && identity(of: source) != historyIdentity) else { return }
         historySource = source
+        historyRead = false
         sourceStart = clock.now.timeIntervalSince1970
         history = []
         historyLoads += 1
@@ -2334,6 +2358,7 @@ public final class AppModel {
             let current = self.history, version = self.historyVersion
             let sorted = await Self.withTrendInBackground(
                 LinkRules.continuing(kept: before.filter { $0.t >= since }, current: loaded), use)
+            if self.historySource == source, self.historyIdentity == identity { self.historyRead = true }
             guard self.historySource == source, self.historyIdentity == identity, self.historyVersion == version,
                 self.graph.usedTrend == use, await Self.differ(sorted, current)
             else { return }

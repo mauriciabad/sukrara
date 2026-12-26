@@ -213,12 +213,14 @@ PRODUCT=Sukrara
 swift build -c release --product "$PRODUCT"
 swift build -c release --product SukraraWidget
 swift build -c release --product SukraraRestart
+swift build -c release --product SukraraMCP
 BIN=$(swift build -c release --show-bin-path)
 
 OUT=$PKG/build
 APP=$OUT/Sukrara.app
 APPEX=$APP/Contents/PlugIns/SukraraWidget.appex
 RESTART=$APP/Contents/Helpers/SukraraRestart
+MCP=$APP/Contents/Helpers/SukraraMCP
 rm -rf "$APP" "$OUT/entitlements"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Sounds" "$APPEX/Contents/MacOS" \
   "$APP/Contents/Helpers" "$OUT/entitlements"
@@ -226,8 +228,10 @@ cp "$BIN/$PRODUCT" "$APP/Contents/MacOS/Sukrara"
 cp "$BIN/SukraraWidget" "$APPEX/Contents/MacOS/SukraraWidget"
 # starts the app again after a crash (#321); both versions
 cp "$BIN/SukraraRestart" "$RESTART"
+# what ChatGPT and Claude start to ask Sukrara (docs/69); both versions
+cp "$BIN/SukraraMCP" "$MCP"
 # SwiftPM adds its own build folders to the rpaths: a shipped binary searches only its bundle and the system
-for B in "$APP/Contents/MacOS/Sukrara" "$APPEX/Contents/MacOS/SukraraWidget" "$RESTART"; do
+for B in "$APP/Contents/MacOS/Sukrara" "$APPEX/Contents/MacOS/SukraraWidget" "$RESTART" "$MCP"; do
   otool -l "$B" | awk '/cmd LC_RPATH/ {getline; getline; print $2}' | while read -r R; do
     case "$R" in "$PKG"/*) install_name_tool -delete_rpath "$R" "$B" 2>/dev/null ;; esac
   done
@@ -249,6 +253,9 @@ cp -R "$BIN/Sukrara_SukraraApp.bundle" "$APP/Contents/Resources/"
 # The Info.plist's privacy descriptions in Spanish (the English is in Info.plist.in)
 cp -R "$HERE/es.lproj" "$APP/Contents/Resources/"
 [ -f "$APP/Contents/Resources/es.lproj/InfoPlist.strings" ] || die "no es.lproj/InfoPlist.strings in the app"
+# The actions for Spotlight and Shortcuts (Sources/SukraraIntents): Xcode writes their metadata at a build of its own,
+# here its tool is called on what the compiler wrote down. Without it macOS doesn't know the actions, and says nothing.
+"$HERE/intents.sh" "$BIN" "$APP/Contents/Resources"
 [ -n "$ICON" ] && cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
 [ -n "$SOUNDS" ] && cp "$SOUNDS"/*.caf "$APP/Contents/Resources/Sounds/" 2>/dev/null || true
 
@@ -326,10 +333,12 @@ if [ "$APP_STORE" = 1 ]; then
 else
   codesign --force --sign "$SIGN" $RUNTIME $TS -i app.mauri.sukrara.restart "$RESTART"
 fi
+fill "$HERE/mcp.entitlements.in" "$OUT/entitlements/mcp.plist"
+codesign --force --sign "$SIGN" $RUNTIME $TS -i app.mauri.sukrara.mcp --entitlements "$OUT/entitlements/mcp.plist" "$MCP"
 codesign --force --sign "$SIGN" $RUNTIME $TS --entitlements "$OUT/entitlements/widget.plist" "$APPEX"
 codesign --force --sign "$SIGN" $RUNTIME $TS --entitlements "$OUT/entitlements/app.plist" "$APP"
 codesign --verify --deep --strict "$APP"
-for C in "$APP" "$APPEX" "$RESTART"; do
+for C in "$APP" "$APPEX" "$RESTART" "$MCP"; do
   if codesign -d --entitlements - "$C" 2>/dev/null | grep -q get-task-allow; then die "$C has get-task-allow"; fi
 done
 # sandboxed only as the App Store version (the GitHub version reads nothing outside it either, but stays as it is)
