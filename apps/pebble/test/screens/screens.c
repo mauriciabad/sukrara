@@ -68,27 +68,34 @@ bool screens_near(void) { return !(s.flags & FAR); }
 AppLaunchReason screens_reason(void) { return APP_LAUNCH_USER; } // the test opens it over the phone's link
 PreferredContentSize screens_size(void) { return s.flags & LARGE ? PreferredContentSizeExtraLarge : PreferredContentSizeMedium; }
 
-// ---- the stack: it ends where the app's own memory begins. It is filled before, and what stays filled was never used ----
+// ---- the stack: it is filled before, and what stays filled was never used ----
 
+// It ends where the app's own memory begins, but on the first Pebble, whose software keeps it elsewhere. There it is counted from
+// the app's main: ABOVE it stands what Pebble takes to start an app, as much as on the other watches ("main" in their logs). It is
+// filled only as far down as the test allows it to be used
 extern const uint8_t __pbl_app_info[];
 #define STACK ((PBL_DISPLAY_WIDTH >= 200 ? 4096 : 2048) - 32)
 #define FILL 0xA5C35A3Cu
+#define ABOVE 120
+#define DEEP 1800
+static uintptr_t s_main;
+#ifdef PBL_PLATFORM_APLITE
+#define TOP (s_main + ABOVE)
+#define BOTTOM ((TOP - DEEP) & ~3)
+#else
+#define TOP ((uintptr_t)__pbl_app_info)
+#define BOTTOM (TOP - STACK + 64)
+#endif
 
 static __attribute__((noinline)) void fill(void) {
-#ifndef PBL_PLATFORM_APLITE // its software keeps the stack elsewhere
-  uint32_t *p = (uint32_t *)((uintptr_t)__pbl_app_info - STACK + 64), *end = (uint32_t *)__builtin_frame_address(0) - 24;
+  uint32_t *p = (uint32_t *)BOTTOM, *end = (uint32_t *)__builtin_frame_address(0) - 24;
   while (p < end) *p++ = FILL;
-#endif
 }
 
 static __attribute__((noinline)) int used(void) {
-#ifndef PBL_PLATFORM_APLITE
-  const uint32_t *p = (const uint32_t *)((uintptr_t)__pbl_app_info - STACK + 64);
+  const uint32_t *p = (const uint32_t *)BOTTOM;
   while (*p == FILL) p++;
-  return (uintptr_t)__pbl_app_info - (uintptr_t)p;
-#else
-  return 0;
-#endif
+  return TOP - (uintptr_t)p;
 }
 
 static int s_deep;    // the most of the buttons and the timers since the last message
@@ -112,6 +119,8 @@ static __attribute__((noinline)) void runs(AppTimerCallback f, void *data) {
 // ---- the timers: a frame's is the watch's own, a longer one of a scene that walks waits for the scene's clock ----
 
 #define FRAME 250
+#define FRAMES 12
+static uint8_t s_frames; // since the last message
 static struct Timer {
   AppTimerCallback f;
   void *data;
@@ -126,15 +135,20 @@ static void fires(void *context) {
   t->on = false;
   runs(t->f, t->data);
 }
+// a motion stands where the scene wants it: its next frames would be the same one again without end, and a watch that never stops
+// drawing gives no picture (Round 2, 26 December 2026). An app that walks gets the frames of one motion
 AppTimer *screens_timer(uint32_t ms, AppTimerCallback f, void *data) {
+  bool frame = ms > 10 && ms < FRAME, walks = s.flags & WALK;
+  if (frame && s_began && !walks) return NULL;
   int i = 0;
   while (s_timer[i].on) i++;
   s_timer[i] = (struct Timer){f, data, NULL, walked() + ms, true};
-  if (!(s.flags & WALK) || ms < FRAME) s_timer[i].own = app_timer_register(ms, fires, &s_timer[i]);
+  if (!walks || (ms < FRAME && (!frame || s_frames++ < FRAMES))) s_timer[i].own = app_timer_register(ms, fires, &s_timer[i]);
   return (AppTimer *)&s_timer[i];
 }
 void screens_timer_off(AppTimer *timer) {
   struct Timer *t = (struct Timer *)timer;
+  if (!t) return;
   if (t->on && t->own) app_timer_cancel(t->own);
   t->on = false;
 }
@@ -219,20 +233,31 @@ static struct {
 } s_layer[8];
 static int s_layers;
 
-static void update(Layer *layer, GContext *g) {
+static __attribute__((noinline)) LayerUpdateProc begins(Layer *layer) {
   s_screen = layer_get_bounds(layer);
   s_screen.origin = GPointZero;
   s_free = layer_get_unobstructed_bounds(layer).size.h;
   int i = 0;
   while (s_layer[i].layer != layer) i++;
   fill();
-  s_layer[i].f(layer, g);
+  return s_layer[i].f;
+}
+
+static __attribute__((noinline)) void ends(Layer *layer) {
   int u = used();
   took();
-  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d drawn, stack %d of %d, buttons %d, memory %d", s.scene, u, STACK, s_deep, s_taken);
+  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d drawn, stack %d of %d, buttons %d, memory %d, main %d", s.scene, u, STACK, s_deep, s_taken,
+          (int)((uintptr_t)__pbl_app_info - s_main));
+}
+
+// all that the test has on the stack while the app draws: 16 bytes
+static void update(Layer *layer, GContext *g) {
+  begins(layer)(layer, g);
+  ends(layer);
 }
 
 void screens_update_proc(Layer *layer, LayerUpdateProc f) {
+  if (!s_main) s_main = (uintptr_t)__builtin_frame_address(0); // called by the app's main
   int i = 0;
   while (i < s_layers && s_layer[i].layer != layer) i++;
   if (i == s_layers) s_layers++;
@@ -269,7 +294,7 @@ static void received(DictionaryIterator *it, void *context) {
     int32_t before = s.now;
     memcpy(&s, t->value->data, sizeof s);
     s_began = false;
-    s_deep = 0;
+    s_deep = s_frames = 0;
     if (s.flags & CLEAR) {
       for (int i = 0; i < 100; i++) persist_delete(i);
       return;

@@ -42,7 +42,7 @@ static const char *const s_words[][2] = {
     {"for your phone", "a tu móvil"},
     {"Set up Sukrara", "Configura Sukrara"},
     {"on your phone", "en tu móvil"},
-    {"Update this face", "Actualiza esta esfera"},
+    {"Update this face", "Actualiza la esfera"},
     {"Sun", "dom"},
     {"Mon", "lun"},
     {"Tue", "mar"},

@@ -17,9 +17,13 @@ static int32_t s_read_at = SK_NIL; // of the reading on the screen, the phone's 
 static uint32_t s_started;         // ms, of the move
 static int s_moved = FACE_STILL, s_was; // Face.was
 
-static void draw(Layer *layer, GContext *g) {
+static __attribute__((noinline)) void begin(Layer *layer, GContext *g) {
   GRect b = layer_get_bounds(layer);
   kit_begin(g, b.size, PBL_IF_RECT_ELSE(layer_get_unobstructed_bounds(layer).size.h, b.size.h), s_face.night);
+}
+
+static void draw(Layer *layer, GContext *g) {
+  begin(layer, g); // apart: what it keeps would be on the stack below every text
   face_draw(&s_face, s_moved);
 }
 

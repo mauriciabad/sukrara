@@ -38,9 +38,9 @@ void screens_text(const char *t, GFont font, GRect box, GTextOverflowMode overfl
 #define layer_set_update_proc(layer, f) screens_update_proc(layer, f)
 #define app_message_register_inbox_received(f) screens_inbox(f)
 #define tick_timer_service_subscribe(units, f) screens_tick(units, f)
-// looked at first and then drawn by the app itself, so that the stack is what it would be without the test
+// Pebble's own is called from where the app calls it, no deeper: a macro doesn't replace its own name again
 #define graphics_draw_text(g, t, font, box, overflow, at, a) \
-  (screens_text(t, font, box, overflow, at), graphics_draw_text(g, t, font, box, overflow, at, a))
+  (graphics_draw_text(g, t, font, box, overflow, at, a), screens_text(t, font, box, overflow, at))
 #define app_timer_register(ms, f, data) screens_timer(ms, f, data)
 #define app_timer_cancel(t) screens_timer_off(t)
 #define connection_service_peek_pebble_app_connection() screens_near()

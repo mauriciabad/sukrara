@@ -6178,6 +6178,7 @@ Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt`, not in the stor
   the range as a word and as a shape too (peaks over it, waves under it), and the picture says where it goes before any digit is read.
 - **Hills**: the last 3 hours are the land, with treatments as flags; the sun, at night the moon, stands at the newest reading, and what lies beyond leans with the trend. **Tilt**: the line between clock and glucose leans with the trend.
 - **The line under the number**: the range's word or *Falling fast*, a bell while an alert rings, a mute that covers this side with its time left, the reading's age from 2 minutes; when none of these is there, the pump's active insulin and state, else the last treatment.
+  Where a watch has no room for all of it the mute's time goes, then the age, never the range's word or the alert's bell (SPEC §5; `test/line.c`: every line on every watch, in both languages).
 - **An alert**: the watch vibrates and the face changes with it; it has no buttons, so the phone or the watch app answers.
 - **By itself**: dark while Quiet Time is on, the watch's language (English, Spanish), its 12 or 24 hours, the phone's unit. A new reading moves in, in under half a second, by day.
 - **No settings and no permissions**, and nothing of it can go online: it talks to Sukrara on the phone and to nobody else.

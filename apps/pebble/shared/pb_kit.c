@@ -18,6 +18,8 @@ int chord(int y) {
   return s;
 }
 
+int across(int y) { return 2 * chord(y + (BIG ? 6 : 4)); }
+
 // ---- colours ----
 
 // Each a step of its own on the watch's real screen, for eyes that can't tell red from green too (SPEC §8)
@@ -229,6 +231,18 @@ void markc(int kind, int x, int y, int s, GColor c) {
 }
 
 void mark(int kind, int x, int y, int s) { markc(kind, x, y, s, kcol(kind)); }
+
+void mark_edge(int kind, int x, int y, int s, GColor c) {
+  int h = s / 2, top = y - h * 85 / 100;
+  if (kind == CARBS) {
+    disc(x, y, h - (s > 14) + 2, c);
+    return;
+  }
+  // the triangle with a line of 5 px along it, whose corners are round: 2 px everywhere, past the tips too
+  GPoint p[3] = {{x - h, top}, {x + h, top}, {x, y + h}};
+  poly(p, 3, c);
+  poly_line(p, 3, 5, c);
+}
 
 // ---- icons ----
 // Each kind of them a function of its own, so that its points are on the stack only while it is drawn

@@ -32,7 +32,7 @@ sys.path[:0] = [HERE, os.path.join(PEBBLE, "tools")]
 import gen  # noqa: E402
 from scenes import KINDS, SCENES  # noqa: E402
 
-SMALL = {"basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack; the first Pebble's isn't where it can be measured
+SMALL = {"aplite", "basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack
 EVENTS = {"basalt", "diorite", "emery", "flint"}  # a timeline event can cover the face
 FREE = 256
 PAYLOAD, RING, SETUP, KEYS, SAID = 1, 4, 100, 101, 102
@@ -134,7 +134,7 @@ class Watch:
             except Exception as e:  # noqa: BLE001 the tool's own errors, whatever they are: asked again
                 self.say("again", repr(e))
                 time.sleep(1)
-        raise SystemExit("%s: no picture" % self.watch)
+        return None
 
     def stop(self):
         pebble("kill")
@@ -202,6 +202,9 @@ def run(app, watch, folder, only):
             else:
                 time.sleep(.12)  # the screen follows the drawing
                 rows = w.picture()
+            if rows is None:
+                wrong.append("%s: the watch gives no picture" % s.name)
+                return prints, wrong
             prints[s.name] = hashlib.sha256(b"".join(rows)).hexdigest()[:16]
             save(rows, os.path.join(folder, s.name + ".png"), watch in ("chalk", "gabbro"))
         names = {n: s.name for n, s in enumerate(scenes, 1)}
@@ -248,6 +251,7 @@ def main():
     if subprocess.run(["pgrep", "-x", "qemu-pebble"], capture_output=True).returncode == 0:
         sys.exit("screens.py: another Pebble emulator is running: wait until it has ended")
     left, going, results = a.watches.split(","), {}, {}
+    limit = 300 + 8 * len(SCENES[a.app](""))  # seconds: an emulator's start, then what a slow machine takes for a scene
     while left or going:
         while left and len(going) < a.jobs:
             w = left.pop(0)
@@ -256,11 +260,12 @@ def main():
             env = dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix="screens-"))
             going[w] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), "--one", a.app, w, folder, *a.scenes], env=env), folder, time.time())
         for w, (process, folder, began) in list(going.items()):
-            if process.poll() is None and time.time() - began < 900:
+            if process.poll() is None and time.time() - began < limit:
                 continue
+            ended = process.poll() is not None
             process.kill()
             path = os.path.join(folder, "result.json")
-            results[w] = json.load(open(path)) if os.path.exists(path) else {"prints": {}, "wrong": ["it didn't finish: %s/log.txt" % folder]}
+            results[w] = json.load(open(path)) if os.path.exists(path) else {"prints": {}, "wrong": ["it %s: %s/log.txt" % ("ended by itself" if ended else "didn't finish in %d s" % limit, folder)]}
             del going[w]
         time.sleep(.5)
     known = json.load(open(PICTURES)) if os.path.exists(PICTURES) else {}

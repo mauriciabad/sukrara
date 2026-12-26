@@ -65,11 +65,11 @@ class Scene:
             at = now - age * MIN
             reading = {"t": at, "v": v, "rate": None if deg is None else 0.0, "band": None if deg is None else (3 if deg > 0 else -3) if fast else 0,
                        "deg": None if deg is None else float(-deg), "old": at + 301}
-        history = [None if 5 * k in gap or k > slots else curve(points, 5 * k) for k in range(36, 0, -1)] if v is not None and slots else []
-        tx = [t for t in sorted(treatments, reverse=True) if t[0] < 180]
+        history = [None if 5 * k in gap or k > slots else curve(points, age + 5 * k) for k in range(36, 0, -1)] if v is not None and slots else []
+        tx = [t for t in sorted(treatments, key=lambda t: (-t[0], t[1] != CARBS)) if t[0] < 180]
         last = None
         if treatments:
-            newest = min(t[0] for t in treatments)
+            newest = min(t[0] for t in treatments if t[1] != LONG)
             last = {"t": now - newest * MIN, "until": -1, "next": None,
                     "items": [{"k": k, "a": float(a), "t": now - m * MIN, "m": -1} for m, k, a in sorted(treatments, key=lambda t: (t[1] != RAPID, t[0]))
                               if k != LONG and m - newest < 5]}
@@ -105,7 +105,7 @@ VERY_HIGH = dict(v=265, deg=40, kind="very-high")
 EXTREME = dict(v=400, deg=20, kind="extreme")
 TREATED = dict(v=186, deg=16, kind="treated", treatments=[(10, RAPID, 4.5)], st=TAKEN)
 OLD = dict(age=12)
-NONE = dict(v=104, age=90)
+NONE = dict(v=152, age=90)
 FALLING = dict(v=118, deg=-74, kind="falling", fast=True)
 RISING = dict(v=148, deg=72, kind="rising", fast=True)
 LO = dict(v=39, deg=None, kind="very-low", treatments=BEFORE)
@@ -123,13 +123,13 @@ def faces():
         Scene("fall", rings=["falling_fast"], **FALLING), Scene("rise", rings=["rising_fast"], **RISING),
         Scene("late", v=128, deg=-4, age=3), Scene("latelow", age=3, **LOW), Scene("lo", **LO), Scene("hi", **HI),
         Scene("allmuted", st=ALL_MUTED), Scene("allmuted-low", st=ALL_MUTED, **LOW), Scene("xh-muted-es", mmol=True, es=True, st=ALL_MUTED, **EXTREME),
-        Scene("warm", v=None, sensor=WARMING), Scene("warm-es", v=None, sensor=WARMING, es=True), Scene("ended", v=104, age=90, sensor=ENDED),
+        Scene("warm", v=None, sensor=WARMING), Scene("warm-es", v=None, sensor=WARMING, es=True), Scene("ended", sensor=ENDED, **NONE),
         Scene("pump", pump=PUMP), Scene("pumpold", pump=PUMP_OLD), Scene("meal", v=131, deg=24, kind="meal", treatments=[(35, RAPID, 4.5), (35, CARBS, 45)]),
         Scene("mmol", mmol=True, es=True, **EXTREME), Scene("mmol-in", mmol=True), Scene("verylow-es", es=True, **VERY_LOW), Scene("ver", version=0),
         # what the drawings hadn't
         Scene("ver-face", version=2), Scene("ver-none", version=0, age=30), Scene("setup", v=None, sensor={"s": "none"}, treatments=[]),
-        Scene("setup-es", v=None, sensor={"s": "none"}, treatments=[], es=True), Scene("ended-es", v=104, age=90, sensor=ENDED, es=True),
-        Scene("ended-unknown", v=104, age=90, sensor={"s": "ended"}), Scene("none-day", v=104, age=14 * 60, slots=0), Scene("twelve", twelve=True),
+        Scene("setup-es", v=None, sensor={"s": "none"}, treatments=[], es=True), Scene("ended-es", sensor=ENDED, es=True, **NONE),
+        Scene("ended-unknown", sensor={"s": "ended"}, **NONE), Scene("none-day", v=104, age=14 * 60, slots=0), Scene("twelve", twelve=True),
         Scene("twelve-none-es", twelve=True, es=True, v=104, age=95), Scene("gap", gap=(35, 40, 45, 90)), Scene("first", slots=0, deg=None),
         Scene("fallring-night", rings=["falling_fast"], night=True, **FALLING), Scene("xh-late-muted-ring-es", mmol=True, es=True, age=4, st=ALL_MUTED,
                                                                                       rings=["extremely_high"], **EXTREME),
@@ -137,6 +137,9 @@ def faces():
         # as many treatments as the list holds
         Scene("full", treatments=[(m, (RAPID, CARBS)[m % 2], 12.5) for m in range(4, 175, 3)][:64]),
         Scene("long", treatments=[(60, LONG, 14), (125, RAPID, 12.5)]), Scene("highs-muted-es", es=True, st=dict(TAKEN, until=125 * MIN)),
+        # the longest lines, where the Time Round has the least room
+        Scene("xh-ring", mmol=True, rings=["extremely_high"], **EXTREME), Scene("fall-es", mmol=True, es=True, rings=["falling_fast"], **FALLING),
+        Scene("ver-face-es", mmol=True, es=True, version=2),
     ]
     # a new reading moves in: the one before, then so many ms of the way
     before = dict(v=197, deg=-10, kind="high", treatments=LONG_AGO, age=5)
