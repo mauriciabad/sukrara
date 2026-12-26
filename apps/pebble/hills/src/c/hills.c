@@ -209,7 +209,7 @@ static __attribute__((noinline)) void flags(void) {
     }
     if (x < s / 2 || (ROUND && x < CX - chord(y - up) + s)) continue;
     line(x, y, x, y - up, 2, rim);
-    disc(x, y - up, s / 2 + 2, f->rings && COLOUR ? GColorWhite : sky);
+    mark_edge(kind, x, y - up, s, f->rings && COLOUR ? GColorWhite : sky);
     markc(kind, x, y - up, s, PBL_IF_COLOR_ELSE(f->rings ? (kind == CARBS ? GColorOrange : GColorBlueMoon) : kcol(kind), ink));
     last = x;
   }
@@ -262,19 +262,22 @@ SCREEN picture(int moved) {
 SCREEN texts(void) {
   if (l.date_y >= 0) txt(BIG ? G18B : G14B, f->date, CX, l.date_y, AT_MIDDLE, ink);
   num(l.clock, f->clock, CX, l.clock_y, ink, AT_MIDDLE);
-  if (any) {
-    valrow(CX, l.value_y, l.value, &f->value, f->value.old && kit.night ? COLR(0xAAAAAA, on_ground) : on_ground, ground);
-    return;
-  }
+  if (any) return;
   int y = (l.ground + kit.free) / 2 - (BIG ? 12 : 9) - (ROUND ? (BIG ? 10 : 8) : 0), y2 = y + (BIG ? 28 : 20), edge_w = BIG ? 8 : 6;
   txt(fitf(f->title, BIG ? G28B : G24B, 2 * chord(y + edge_w) - 8), f->title, CX, y - 2, AT_MIDDLE, on_ground);
   txt(fitf(f->detail, BIG ? G24 : G18, 2 * chord(y2 + edge_w) - 8), f->detail, CX, y2, AT_MIDDLE, on_ground);
 }
 
+// apart from the texts: a number is the deepest there is
+SCREEN value(void) {
+  valrow(CX, l.value_y, l.value, &f->value, f->value.old && kit.night ? COLR(0xAAAAAA, on_ground) : on_ground, ground);
+}
+
 SCREEN under(void) {
   static Part p[PARTS];
   memcpy(p, f->line, sizeof p);
-  int room = 2 * chord(l.line_y + (BIG ? 7 : 5)) - (ROUND ? 10 : 12), font = parts_fit(p, f->parts, f->says && BIG ? G24B : G18B, room);
+  int room = 2 * chord(l.line_y + (BIG ? 7 : 5)) - (ROUND ? 10 : 12);
+  int font = parts_fit(p, f->parts, f->says && BIG ? G24B : G18B, room, ROUND ? across(l.line_y) : room);
   parts_at(p, f->parts, CX, l.line_y, AT_MIDDLE, font, on_ground, ground, false);
 }
 
@@ -282,5 +285,7 @@ void face_draw(const Face *face, int moved) {
   f = face;
   picture(moved);
   texts();
-  if (any) under();
+  if (!any) return;
+  value();
+  under();
 }

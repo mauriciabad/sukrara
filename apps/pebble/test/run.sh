@@ -17,6 +17,8 @@ ${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-deprecated-declarations -
 "$out/link"
 "$here/test/watch.sh" "$out/say" "$here/test/say.c"
 "$out/say"
+"$here/test/watch.sh" "$out/line" "$here/test/line.c"
+"$out/line"
 # the watch that Android's PebbleMeetsWatchTest talks to: here only that it builds and asks for its payload
 "$here/test/watch.sh" "$out/watch" "$here/test/phone.c"
 [ "$(printf 'open 0\nasks\n' | "$out/watch" | tail -1)" = 010000 ] || { echo "test/phone.c doesn't answer"; exit 1; }
