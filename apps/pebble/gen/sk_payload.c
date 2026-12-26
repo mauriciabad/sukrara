@@ -97,6 +97,7 @@ static void rd_SkG(Rd *r, SkG *o) {
   if (rd_most(r, 1)) {
     o->deg = rd_int(r);
   }
+  o->old = rd_time(r);
 }
 static void rd_SkSt(Rd *r, SkSt *o) {
   o->k = rd_most(r, 4);
@@ -510,6 +511,7 @@ SkRead sk_read(const uint8_t *b, uint16_t n, uint8_t profile, SkPayload *p) {
     p->g.rate = SK_NIL;
     p->g.band = SK_NIL;
     p->g.deg = SK_NIL;
+    p->g.old = SK_NIL;
   }
   if (r->bad) {
     memset(p, 0, sizeof *p);

@@ -284,7 +284,7 @@ var WL = (function () {
     var age = Number.isFinite(c.age) ? c.age : 0.5;
     var rm = 20 * 60 + 41 - Math.floor(age), readAt = Math.floor(rm / 60) + ':' + String(rm % 60).padStart(2, '0');
     var out = {
-      scn: scn, g: c.glucose || g, rate: rate, age: age, hist: hist, tr: tr, pill: pill, unit: c.unit || 'mgdl',
+      scn: scn, g: c.glucose || g, rate: rate, age: age, old: c.old !== undefined ? c.old : age >= 5, hist: hist, tr: tr, pill: pill, unit: c.unit || 'mgdl',
       clock: '20:41', clockH: nowH, sensorDays: 11, readAt: readAt, sensorState: c.sensor || 'ok',
       tir1: { pct: 89, split: [0, 4, 58, 31, 7, 0, 0] },
       tir7: { pct: 85, split: [1, 3, 52, 33, 9, 2, 0] },
@@ -447,7 +447,7 @@ var WL = (function () {
   };
 
   function valColour(d, opts) {
-    if (d.age >= 5) return PAL.grey;
+    if (d.old) return PAL.grey;
     if (opts && opts.inverted) return '#FFFFFF';
     return PAL[bandOf(d.g)];
   }
@@ -466,9 +466,9 @@ var WL = (function () {
     var col = o.col || valColour(d, o);
     g.t(x0, y, str, { fs: fs, fw: 700, fill: col, anchor: 'start' });
     // struck when old: the line and the hollow ring take the value's own colour (grey, or the ink on an alert's block)
-    if (d.age >= 5) g.p('M' + r1(x0 - 4) + ' ' + r1(y - cap / 2) + 'H' + r1(x0 + vw + 4), { stroke: col, sw: Math.max(3, fs * 0.05) });
+    if (d.old) g.p('M' + r1(x0 - 4) + ' ' + r1(y - cap / 2) + 'H' + r1(x0 + vw + 4), { stroke: col, sw: Math.max(3, fs * 0.05) });
     if (showArrow) {
-      if (d.age >= 5) g.c(x0 + vw + gap + box / 2, y - cap / 2, box * 0.28, { stroke: col, sw: box * 0.1 });
+      if (d.old) g.c(x0 + vw + gap + box / 2, y - cap / 2, box * 0.28, { stroke: col, sw: box * 0.1 });
       else g.arrow(x0 + vw + gap + box / 2, y - cap / 2, box, d.rate, o.arrowCol || col);
     }
     return { x0: x0, x1: x0 + w, w: w, top: y - cap, bottom: y, cap: cap };
@@ -642,9 +642,9 @@ var WL = (function () {
       cur.d += 'L' + r1(X(b.m)) + ' ' + r1(Y(b.v));
     }
     var lw = o.lw || 3.4;
-    runs.forEach(function (rn) { g.p(rn.d, { stroke: d.age >= 5 ? PAL.grey : rn.col, sw: lw }); });
+    runs.forEach(function (rn) { g.p(rn.d, { stroke: d.old ? PAL.grey : rn.col, sw: lw }); });
     var last = pts[pts.length - 1];
-    if (o.bead !== false && last) g.c(X(last.m), Y(last.v), lw * 1.9, { fill: d.age >= 5 ? '#000000' : PAL[bandOf(last.v)], stroke: d.age >= 5 ? PAL.grey : '#000000', sw: d.age >= 5 ? 2 : 2.4 });
+    if (o.bead !== false && last) g.c(X(last.m), Y(last.v), lw * 1.9, { fill: d.old ? '#000000' : PAL[bandOf(last.v)], stroke: d.old ? PAL.grey : '#000000', sw: d.old ? 2 : 2.4 });
     // treatments
     var marks = [];
     if (o.marks !== false) {
@@ -755,7 +755,7 @@ var WL = (function () {
     g.p('M' + r1(x0) + ' ' + r1(yH) + 'H' + r1(xNow), { stroke: '#5C5C62', sw: 1.4 * sc, dash: r1(1.5 * sc) + ' ' + r1(4.5 * sc), op: OP(H) });
     g.p('M' + r1(x0) + ' ' + r1(yL) + 'H' + r1(xNow), { stroke: '#5C5C62', sw: 1.4 * sc, dash: r1(1.5 * sc) + ' ' + r1(4.5 * sc), op: OP(L) });
     // the line, a piece per pair so each fades by its height
-    var old = d.age >= 5, lcol = o.white ? (o.ink === '#000000' ? '#000000' : 'rgba(255,255,255,0.85)') : old ? PAL.dim : PAL.soft;
+    var old = d.old, lcol = o.white ? (o.ink === '#000000' ? '#000000' : 'rgba(255,255,255,0.85)') : old ? PAL.dim : PAL.soft;
     for (var k = 1; k < pts.length; k++) {
       var a = pts[k - 1], b = pts[k], op = Math.min(OP(a.v), OP(b.v));
       g.p('M' + r1(X(a.m + d.age)) + ' ' + r1(Y(a.v)) + 'L' + r1(X(b.m + d.age)) + ' ' + r1(Y(b.v)), { stroke: lcol, sw: 5.4 * sc, op: op });
@@ -779,9 +779,9 @@ var WL = (function () {
     g.r(bx.x0, Y(180), bx.x1 - bx.x0, Y(70) - Y(180), 3, { fill: PAL.tight, op: 0.12 });
     var dd = '';
     pts.forEach(function (p, i) { dd += (i ? 'L' : 'M') + r1(X(p.m)) + ' ' + r1(Y(p.v)); });
-    g.p(dd, { stroke: d.age >= 5 ? PAL.grey : (o.col || PAL.soft), sw: o.sw || 3 });
+    g.p(dd, { stroke: d.old ? PAL.grey : (o.col || PAL.soft), sw: o.sw || 3 });
     var l = pts[pts.length - 1];
-    g.c(X(l.m), Y(l.v), (o.sw || 3) * 1.8, { fill: d.age >= 5 ? '#000' : PAL[bandOf(l.v)], stroke: d.age >= 5 ? PAL.grey : '#000', sw: 2 });
+    g.c(X(l.m), Y(l.v), (o.sw || 3) * 1.8, { fill: d.old ? '#000' : PAL[bandOf(l.v)], stroke: d.old ? PAL.grey : '#000', sw: 2 });
   }
 
   function clock(g, d, y, o) { o = o || {}; g.t(o.x || 0, y, d.clock, { f: 'tiny', fill: o.fill || PAL.soft }); }
@@ -883,7 +883,7 @@ var WL = (function () {
   function chipRow(g, d, y, o) {
     o = o || {};
     var f = 'xtiny', late = d.age >= 1.5 && d.age < 20, ageS = late ? d.readAt : '', aw = late ? ww(ageS, f) : 0;
-    var pillOn = d.pill && d.age < 5, pw = pillOn ? pillWidth(d.pill, f) : 0;
+    var pillOn = d.pill && !d.old, pw = pillOn ? pillWidth(d.pill, f) : 0;
     var gap = late && pillOn ? 12 : 0, tot = aw + gap + pw, x0 = -tot / 2;
     if (late) g.t(x0, y + capOf(f) / 2, ageS, { f: f, fill: PAL.soft, anchor: 'start' });
     if (pillOn) pill(g, x0 + aw + gap, y, d.pill, { f: f, anchor: 'start' });
@@ -1078,7 +1078,7 @@ var WL = (function () {
         glanceLines(g, ww(u1, 'glance') <= X1 - X0 || ul.length < 2 ? [u1] : ul, X0, PAL.ink);
         return;
       }
-      var late = d.age >= 1.5, pl = d.pill && d.age < 5 ? d.pill : null, snd = c.sending;
+      var late = d.age >= 1.5, pl = d.pill && !d.old ? d.pill : null, snd = c.sending;
       var fs = pl || late || snd ? 54 : 58;
       if (d.age >= 20 || d.sensorState === 'warmup') {
         if (d.sensorState === 'warmup') {
@@ -1134,7 +1134,7 @@ var WL = (function () {
   function dfBlock(g, d, x0, y0, x1, y1) {
     // low / very low: the field's own block in the range's colour, the value white (Aura's very-low block)
     var b = bandOf(d.g);
-    if (d.age < 5 && (b === 'veryLow' || b === 'low')) { g.r(x0, y0, x1 - x0, y1 - y0, 0, { fill: PAL[b], op: b === 'veryLow' ? 1 : 0.85 }); return true; }
+    if (!d.old && (b === 'veryLow' || b === 'low')) { g.r(x0, y0, x1 - x0, y1 - y0, 0, { fill: PAL[b], op: b === 'veryLow' ? 1 : 0.85 }); return true; }
     return false;
   }
   S.df1 = function (g, d) {
@@ -1193,7 +1193,7 @@ var WL = (function () {
   S.faceCx = function (g, d, c) {
     // any face: the face draws each complication from what Sukrara publishes (a String, a fixed icon); here a plain
     // face with four slot styles
-    var old = d.age >= 5, v = old ? '---' : fmtG(d.g, d.unit);
+    var old = d.old, v = old ? '---' : fmtG(d.g, d.unit);
     g.t(0, 22, '10:09', { fs: 108, fw: 600, fill: PAL.ink, foreign: true });
     g.t(0, -64, 'MON 16', { fs: 22, fw: 600, fill: PAL.soft, ls: 2, foreign: true });
     // top: a round slot, icon above the value (Sukrara glucose)
@@ -1635,7 +1635,7 @@ var WL = (function () {
   function dfField(g, d, b, whole, c) {
     if (d.noPhone) return dfSetup(g, b, whole, c && c.setup);
     if (d.g === null || d.g === undefined || d.age >= 20) return dfNone(g, d, b, whole);
-    var band = bandOf(d.g), inv = d.age < 5 && (band === 'veryLow' || band === 'low');
+    var band = bandOf(d.g), inv = !d.old && (band === 'veryLow' || band === 'low');
     if (inv) g.r(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 0, { fill: PAL[band], op: band === 'veryLow' ? 1 : 0.85 });
     var W0 = inv ? inkOn(PAL[band]) : null, lab = inv ? W0 : PAL.soft, str = fmtG(d.g, d.unit), late = d.age >= 1.5;
     // a payload of another version: the label row names the app to update (c.label: the watch's words), the value is

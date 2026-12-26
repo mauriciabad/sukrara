@@ -35,6 +35,7 @@ internal object PebblePlan {
                     "rate" to Node.Milli(absent = true),
                     "band" to Node.Int(absent = true),
                     "deg" to Node.Milli(absent = true),
+                    "old" to Node.Time(),
                 ),
                 absent = true,
             )),

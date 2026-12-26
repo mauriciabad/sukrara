@@ -360,7 +360,7 @@ module AppCaseDump {
         }
         json({
             "screen" => scr, "days" => days, "sel" => sel, "sent" => d.sent, "update" => d.update, "g" => d.g, "rate" => d.rate,
-            "deg" => d.deg, "doubled" => d.doubled, "age" => d.age, "readAt" => d.readAt, "unit" => d.unit,
+            "deg" => d.deg, "doubled" => d.doubled, "age" => d.age, "old" => d.old, "readAt" => d.readAt, "unit" => d.unit,
             "bands" => d.bands, "hm" => d.hm, "hv" => d.hv, "trm" => d.trm, "trk" => d.trk, "tra" => d.tra,
             "pill" => d.pill, "clock" => d.clock, "clockH" => d.clockH, "sensorState" => d.sensorState,
             "sensorDays" => d.sensorDays, "readyAt" => d.readyAt, "warm" => d.warm, "slots" => d.slots,

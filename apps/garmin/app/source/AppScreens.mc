@@ -316,7 +316,7 @@ module AppScreens {
         // the line: one polyline per run of one colour; a gap breaks it. Up to 288 readings in the callback that lays
         // the page out (the watchdog counts it, #217): the scale from a table of whole mg/dL, each segment's band (of
         // its two readings' mean) by comparing their sum with the doubled limits
-        var old = d.age >= 5;
+        var old = d.old;
         var lw = 3.4;
         var run = [] as Array;
         var col = -1;

@@ -248,11 +248,7 @@ static void words(void) {
     p.g.t = t;
     p.g.v = f->v;
     p.g.deg = f->arrow ? 0 : SK_NIL;
-#ifdef SK_HAS_G_OLD
     p.g.old = f->stale == SK_NIL ? SK_NIL : t + f->stale + 1;
-#else
-    if (f->stale != SK_NIL && f->stale != SK_OLD_S) continue; // until the payload says when its glucose turns old
-#endif
     SkReading r;
     sk_reading(&r, &p, 0, p.g.on ? t + f->age : t);
     is("look", r.look, f->look);
@@ -272,11 +268,7 @@ static void words(void) {
     p.g.on = c->age != SK_NIL;
     p.g.t = t;
     p.g.v = 62;
-#ifdef SK_HAS_G_OLD
     p.g.old = c->old == SK_NIL ? SK_NIL : t + c->old;
-#else
-    if (c->old != SK_NIL) continue;
-#endif
     for (int k = 0; k < 16; k++) {
       if (c->ring >> k & 1) p.ring[p.ring_n++].k = k;
     }

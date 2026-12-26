@@ -43,7 +43,8 @@
       "of a 5-minute pump measure short: one off the grid, or one alone, gave 5:00 and 5:40 instead of 7:05).",
       "every: 'times' (s, any order, one source) [+ 'start'] -> the every of the newest. after: every (null = none) +",
       "delay -> stale_s.",
-      "steps: a reading at 0 with stale_s, then nothing: Freshness.nextChangeAt as 'steps' above."
+      "steps: a reading at 0 with stale_s, then nothing: Freshness.nextChangeAt as 'steps' above.",
+      "A watch can't measure this: the phone tells it the first struck second (contracts/watchface/payload 'g.old')."
     ],
     "floor_s": 300,
     "margin_s": 60,

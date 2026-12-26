@@ -20,8 +20,8 @@ tried on a real watch.** The first release is being built since 2026-12-26 ([dec
   phone's packer and the C tests are generated from them.
 - **The biggest unknown is the night.** A watch that lies still for 30 minutes turns Bluetooth and vibration off. Whether
   a sleeping arm counts as still has to be tried on a wrist.
-- **Today, before any watch software**, Sukrara's glucose alerts don't reach a Pebble unless *Separate alert
-  notifications* is on ([below](#sukraras-alerts-on-a-pebble-today)).
+- **Before #417 and without watch software**, Sukrara's glucose alerts don't reach a Pebble unless *Separate alert
+  notifications* is on ([below](#sukraras-alerts-on-a-pebble-without-our-apps)).
 
 ![The same payload on the seven watches: Time 2, Round 2, 2 Duo, Time; Time Round, Pebble 2, the first Pebble](img/pebble/bench-seven-watches.webp)
 
@@ -160,21 +160,23 @@ the answer doesn't come it is posted again without that mark and without a sound
 - **Not covered**: a watch that is out of reach while the Pebble app still thinks it is connected loses the notification, as any other app's; the
   next ring comes through. An alert that rings only once has no next one.
 
-### Sukrara's alerts on a Pebble today
+### Sukrara's alerts on a Pebble without our apps
 
 Checked in both sources. By default an alert rings inside the ongoing glucose notification (`alerts.separate` off,
 `LiveNotification` `setOngoing(true)`), and the Pebble app ignores every ongoing notification
 ([NotificationHandler.kt](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/notification/NotificationHandler.kt), "Don't even check (or persist) ongoing notifications"). So nothing reaches the wrist.
 
-What P3 changes:
-1. *Separate alert notifications* is suggested when a Pebble app is installed (Pebble, Gravel, Gadgetbridge), as it is for Wear OS and Samsung.
-2. Between rings the alert's title and text stay the same: the Pebble app takes each changed text as a new notification
-   and doesn't look at Android's *alert only once*, so a value that moves would buzz again.
+What P3 changed (#417, [36](36-glucose-notification.md) §15 has the how and the why):
+1. *Separate alert notifications* is suggested when a Pebble app is installed (Pebble, Gravel, microPebble, Gadgetbridge), as it is for Wear OS and Samsung.
+2. One buzz for each ring. The Pebble app takes each changed text as a new notification, whether Android sounded or not, and drops one that says
+   the same even when it rang. So a ring is a new notification (the last one is taken away first), and what goes without a sound is for the phone
+   only. Keeping the text still between rings, as this page asked for first, would have made every low a flat one: one buzz, then none.
 3. The watch gets buttons of its own, *Mute 30 min* and *Mute 1 h*: today's *Mute* takes a typed answer, and the watch
    offers "Ok, Yes, No, Call me" for it.
-4. The alert is posted again when the watch comes back into reach.
+4. The alert again when the watch comes back into reach: only over the link ([above](#one-ring-one-way), 8), which knows that the watch missed it.
+   Without the link the wait is at most one repeat.
 
-Points 2 to 4 are read in the source; how often it really buzzes has to be seen on a watch.
+How often it really buzzes has to be seen on a watch.
 
 ## The plugin
 
@@ -243,8 +245,8 @@ How the key gets from one app to the other **C** (read in the Pebble app's sourc
 - **Gaps in the contract** found by breaking rules on purpose: `cases.json` doesn't notice a wrong strike time (`freshness.json` does, so it is generated too), and has no case for the rounding of mmol/L.
 - **Pictures** **P**: two boots gave identical ones, so a fingerprint per case works. 20 to 25 s per watch. GitHub's Linux runner: **?**, another project does it.
 
-**Garmin has a fault that this found:** the watches strike every value at 300 s (`SukraraFace.STRUCK_S`), while `contracts/graph/freshness` gives 420 to 480 s for sources that send every 5 minutes
-(Dexcom, MiniMed, Nightscout). The watch can strike a good value there while the phone doesn't. A Libre 3, every minute, isn't affected. The payload should say when its glucose turns old, as it already does for the pump: a new payload version, for Garmin and Pebble together.
+**Garmin had a fault that this found** (#418, mended): the watches struck every value at 300 s, while `contracts/graph/freshness` gives 420 to 480 s for sources that
+send every 5 minutes (Dexcom, MiniMed, Nightscout). The payload now says when its glucose turns old (`g.old`), for Garmin and Pebble alike.
 
 ## The watches
 
@@ -282,7 +284,7 @@ small text would look foreign; the freshness steps, the person's limits, words b
 
 All of it is the first release; the steps say what waits for what.
 
-1. **Sukrara for Android** (#417): the four points above. On its own, in the next Android version.
+1. **Sukrara for Android** (#417): the points above. On its own, in the next Android version.
 2. **The time a glucose turns old** in the watch payload (#418), for Garmin and Pebble.
 3. **Ground**: the generator, the packer, the C rules with entries, undo and mutes, their tests and checks.
 4. **Link**: PebbleKit Android 2 in Sukrara, its settings page, alerts on the wrist.

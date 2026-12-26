@@ -23,10 +23,7 @@ int sk_level(const SkPayload *p, int32_t v) {
 
 // when the reading turns old: the phone says it (its source's pace, contracts/graph/freshness), else 5 minutes after it
 static int32_t old_after(const SkG *g) {
-#ifdef SK_HAS_G_OLD
   if (g->old != SK_NIL && g->old > g->t) return g->old - g->t;
-#endif
-  (void)g;
   return SK_OLD_S + 1;
 }
 

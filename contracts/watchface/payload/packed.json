@@ -2,7 +2,7 @@
   "about": "The watch payload and the watch's writes as bytes, for a watch whose messages can't nest (Pebble): README 'The packed form'. Everything a payload carries comes from schema.json, walked in its order; here is what the schema can't say. 'version' = the packed form's own version, its first byte: any change of the bytes raises it, one that JSON readers would ignore too (contracts/apps/formats.json 'watch-packed'). 'released' = an app that reads it is out: from then on apps/pebble/tools/gen.py refuses changed bytes ('layout' is their fingerprint) under the same version. 'also' = keys a profile has here beside schema.json's (a Pebble face can vibrate, so it gets 'ring'; a Connect IQ face can't). 'limits' = the most of each thing that the schema leaves open: a list's items, a chain's links, a text's UTF-8 bytes (the phone cuts a longer 'pump.m.w' at a whole character; anything else longer isn't sent). 'message' = the longest payload, answer and request a watch must take. 'requests' and 'answers' = the watch's messages and what the phone answers, field by field (README). The bytes themselves, for both sides' tests: packed-cases.json, written by the same generator.",
   "version": 1,
   "released": false,
-  "layout": "e42946f4620fd7cd",
+  "layout": "322088eabff5b43a",
   "also": {"face": ["ring"]},
   "limits": {
     "hist": 648,

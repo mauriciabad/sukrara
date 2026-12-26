@@ -114,6 +114,12 @@ enum class Freshness(
         /** The age a reading turns old at, given [staleS] ([GlucosePoint.staleS], null = 5 min): within 5–20 min. */
         private fun staleOf(staleS: Long?) = (staleS ?: STALE_S).coerceIn(STALE_S, OLD_S)
 
+        /**
+         * When (epoch s) the reading [p] turns old: the first second in which it is struck through. A place that counts the
+         * time by itself is told it (the watch, contracts/watchface/payload `g.old`; the car), so the rule stays here alone.
+         */
+        fun oldAt(p: GlucosePoint): Long = p.t + staleOf(p.staleS) + 1
+
         /** Every age at which the picture of a reading old from [staleS] changes: the steps, then the time's day and date. */
         private fun steps(staleS: Long?) = listOf(LATE_S, staleOf(staleS), OLD_S, GONE_S, DAY_S, DATE_S)
 

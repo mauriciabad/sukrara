@@ -35,8 +35,8 @@ concurrency:
 # apps/garmin/aura/manifest.xml (the Descent there runs every case).
 env:
   AURA_GATE_CASES: >-
-    glucose-in-range,glucose-lo,glucose-hi,glucose-no-readings,glucose-old,alerts-very-low,
-    alerts-extremely-high,alerts-muted-low,sensor-ended,sensor-phone-lost,modes-private,modes-spanish,
+    glucose-in-range,glucose-lo,glucose-hi,glucose-no-readings,glucose-late-slow-source,glucose-old,
+    alerts-very-low,alerts-extremely-high,alerts-muted-low,sensor-ended,sensor-phone-lost,modes-private,modes-spanish,
     dial-grain-ideal,dial-contours-ideal,dial-waterline-ideal,dial-lasers-ideal,dial-glow-ideal,
     dial-black-ideal,dial-map-ideal,aod-alerts-very-low,aod-glucose-hi
 
@@ -588,6 +588,7 @@ jobs:
         if: steps.sdk.outputs.ready == 'true'
         env:
           AURA_CASES: ${{ env.AURA_GATE_CASES }}
+          AURA_COMBOS: "1"
         run: |
           AURA_CASES="$(echo "$AURA_CASES" | tr -d ' ')"
           export AURA_CASES
@@ -631,6 +632,7 @@ jobs:
         env:
           CIQ_DEVICE: ${{ matrix.device }}
           AURA_CASES: ${{ matrix.device != 'descentmk343mm' && env.AURA_GATE_CASES || '' }}
+          AURA_COMBOS: "1"
         run: |
           AURA_CASES="$(echo "$AURA_CASES" | tr -d ' ')"
           if [ -n "$AURA_CASES" ]; then export AURA_CASES; else unset AURA_CASES; fi

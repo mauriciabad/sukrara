@@ -131,7 +131,7 @@
     {"id": "wrist.glance", "name": "Glucose, trend and what to do now, at a glance", "who": "both", "garmin": "yes", "applewatch": "todo: as a Smart Stack widget and the iPhone's Live Activity", "tiles": ["What to do now", "A glance and an app", "Within seconds", "The last hours"], "surfaces": ["garmin-app-glance"]},
     {"id": "wrist.app", "name": "The watch app: value, graph and numbers", "who": "both", "garmin": "yes", "docs": ["Sukrara on Garmin watches: the app and the data field (the watch"], "surfaces": ["garmin-app"]},
     {"id": "wrist.complications", "name": "Glucose on any watch face (complications)", "who": "both", "garmin": "yes", "tiles": ["On any watch face"]},
-    {"id": "wrist.fresh", "name": "Never an old value as current", "who": "both", "garmin": "part: old after 5 min whatever the source #296", "tiles": ["Never old as current"]},
+    {"id": "wrist.fresh", "name": "Never an old value as current", "who": "both", "garmin": "yes", "tiles": ["Never old as current"]},
     {"id": "wrist.sensor", "name": "The sensor's life", "who": "both", "garmin": "yes", "tiles": ["The sensor's life"]},
     {"id": "wrist.countdown", "name": "Waits and mutes, counting down", "who": "both", "garmin": "yes", "tiles": ["Waits and mutes, counting down"]},
     {"id": "wrist.log", "name": "Log from the wrist, with Undo, kept while the phone is away", "who": "both", "garmin": "yes", "applewatch": "todo: as the crown for the amount and a double tap to confirm", "tiles": ["Log from your wrist"], "settings": ["garmin.app.logSlot"]},

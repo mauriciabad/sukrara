@@ -13,7 +13,7 @@
         on a number that differs. Linux (CI): python3 with Pillow 9+, ImageMagick and Google Chrome, under Xvfb
         (xvfb-run); the simulator starts on $DISPLAY.
         CIQ_DEVICE=<product> runs it on another watch of manifest-cases.xml (default descentmk343mm); AURA_CASES=id,id…
-        only those cases.
+        only those cases, without the side labels against every row (4 to 15 min) unless AURA_COMBOS=1 (CI).
 
 Numbers: positions and sizes ±0.5 px, angles ±0.1°, opacities ±0.01, the dial's inputs ±0.01, colours and strings
 exact; an element's numbers only where it is drawn (its disp), its disp always. Paths compare number by number (a
@@ -423,14 +423,15 @@ def end(proc):
     proc.wait()
 
 
-def attempt(outdir, cases, todo, shots, log, simshot):
+def attempt(outdir, cases, todo, shots, log, simshot, combos):
     """One case loader run: the cases in todo (all when it is every case), screenshots into shots; returns when the
-    loader is through them and the combinations, or when monkeydo stops (it loses the simulator now and then: the run
+    loader is through them and, with [combos], the combinations, or when monkeydo stops (it loses the simulator now and then: the run
     goes on from the cases left)."""
     from PIL import Image, ImageChops
     e = env()
     if len(todo) < len(cases):
         e["AURA_CASES"] = ",".join(c["id"] for c in todo)
+    e["AURA_COMBOS"] = "1" if combos else "0"
     subprocess.run([os.path.join(GARMIN, "build.sh"), "aura", "cases"], check=True, env=e, stdout=subprocess.DEVNULL)
     if not simulator_running():
         start_simulator()
@@ -482,7 +483,7 @@ def attempt(outdir, cases, todo, shots, log, simshot):
             shots[cid] = path
         # then the side labels against every row (AuraCombos), a slice per frame
         deadline = time.time() + 900
-        while time.time() < deadline and proc.poll() is None:
+        while combos and time.time() < deadline and proc.poll() is None:
             if any(l.startswith("COMBOS|") for l in open(log, encoding="utf-8", errors="replace")):
                 break
             time.sleep(1)
@@ -502,19 +503,20 @@ def run(outdir, core=None):
     cases = case_list.all_cases()
     with_ref = {c["id"] for c in json.load(open(CASES, encoding="utf-8"))["cases"]}
     refs = [c["id"] for c in cases if c["id"] in with_ref]
+    wanted = case_list.combos()
     shots = {}
     logs = []
     for n in range(8):
         dumped = set(parse_logs(logs))
         todo = [c for c in cases if c["id"] not in shots or (c["id"] in with_ref and c["id"] not in dumped)]
-        combos_done = any(l.startswith("COMBOS|") for lg in logs for l in open(lg, encoding="utf-8", errors="replace"))
+        combos_done = not wanted or any(l.startswith("COMBOS|") for lg in logs for l in open(lg, encoding="utf-8", errors="replace"))
         if not todo and combos_done:
             break
         if not todo:
             todo = cases[:1]  # only the combinations are left: they run after the loader's cases
         log = os.path.join(outdir, "cases%d.log" % n)
         logs.append(log)
-        lost = attempt(outdir, cases, todo, shots, log, simshot)
+        lost = attempt(outdir, cases, todo, shots, log, simshot, wanted)
         if lost:
             print("monkeydo lost the simulator; restarting it for the %d cases left" % len(
                 [c for c in cases if c["id"] not in shots]))
@@ -530,7 +532,9 @@ def run(outdir, core=None):
             combos = line.strip().split("|")
     done, total, fails = numbers(merged, {c["id"] for c in cases})
     report = ["numbers: %d of %d cases, %d differences" % (done, total, len(fails))] + fails
-    if combos is None:
+    if not wanted:
+        report.append("combinations: left out (AURA_CASES; AURA_COMBOS=1 runs them)")
+    elif combos is None:
         report.append("combinations: no result (the case loader didn't finish them)")
         fails.append("combinations")
     else:

@@ -205,6 +205,7 @@ default is the reference's (every case starts from it):
 | glucose (mg/dL) | `glucose` | 112 | Sukrara · < 40 = LO, > 400 = HI |
 | rate (mg/dL/min), trend present | `rate`, `trend`: true/false | 0.4, true | Sukrara's trend (docs/34) · no rate → no trend |
 | **age** of the reading (min) | `age` | 0.5 | Sukrara's reading time + the watch clock: age = now − reading time, recomputed at every draw, never from when the watch received it |
+| old (struck) | `old`: true/false | `age` > 5 | the payload's `g.old`: Sukrara on the phone decides when (5 min with a source every minute; one every 5 minutes once its next reading is overdue, up to 8) |
 | history | `history`: the readings before the current one, oldest first (the rail trail takes the last 6); `spark`: the sparkline's series, current last | from the rate | Sukrara (the payload's `hist`: the 36 readings of the 3 hours before, 5 min apart) · `null` = a missed reading: its point is left out (§6.5, §6.8). Without either, the reference makes up 3 h (37 points, `madeUp()`: v(k) = g − 40·rate·(1 − e^(−k/40)) + 24·(1 − e^(−k/45))²·sin(k/28 + 0.6), k minutes ago, within 40–400) for the sparkline, and the trail from the rate (`g − 5·rate·k`) |
 | status | `status`: `auto` (needed when out of range), `quiet`, `muted`, `none`; `left`: minutes, or `"never"` (no end) | auto, 25 | Sukrara ([`contracts/graph/status.json`](../../graph/status.json)) · `quiet` = held after a treatment; `muted` = a side muted (out of range) or Mute all (in range); `none` = no pill: Sukrara says nothing, or a quiet or mute ran out on the watch's clock before the phone said what follows (the face never decides a need itself) |
 | last treatment(s) | `last`: `{items: [{k: rapid/carbs, a: amount}], ago: min}`, or `lastKind`, `lastAmount`, `lastAgo` | rapid 2u, 80 min | Sukrara · the card's slot beside the value (rapid insulin 4 h, carbs 3 min per gram from 30 min to 3 h, never long-acting; it ends on the watch's clock); a meal = insulin + carbs together; `items: []` = none; amounts exactly as dosed (1.725u); with a pump never rapid insulin (the pump card's rule) |
@@ -295,8 +296,8 @@ fields · edge hairline (r 194.5, 1 px `#121214`). The dial layers are masked by
 | Age | State | The face |
 |---|---|---|
 | ≤ 1.5 min | fresh | value, trend; nothing about time |
-| ≤ 5 min | late | value, trend; the **reading's time** on the chip row (soft) |
-| ≤ 20 min | stale ("old") | value **struck through and grey**; no trend (hollow ring); bead **hollow**; no trail; sweep and dials grey and still; reading's time shown; no status pill |
+| not `old` yet (≤ 5 min; up to 8 with a source every 5 minutes, `glucose-late-slow-source`) | late | value, trend; the **reading's time** on the chip row (soft) |
+| `old`, ≤ 20 min | stale ("old") | value **struck through and grey**; no trend (hollow ring); bead **hollow**; no trail; sweep and dials grey and still; reading's time shown; no status pill |
 | < 3 h | no readings | **no value at all**: "No reading since" + the time it was (large); no bead; no pill |
 | ≥ 3 h | long gap | as no readings (no history anywhere) |
 | > 12 h, or another day | | the reading's time gains the weekday ("Sun 19:09", `glucose-long-gap`; "Sun 23:40" an hour old just after midnight, `glucose-another-day`) |

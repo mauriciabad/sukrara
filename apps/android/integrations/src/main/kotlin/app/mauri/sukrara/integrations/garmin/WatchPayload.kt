@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.LastShown
 import app.mauri.sukrara.graph.LastTreatment
@@ -31,6 +32,7 @@ import app.mauri.sukrara.graph.stats.GlucoseMetrics
 import app.mauri.sukrara.graph.stats.Goal
 import app.mauri.sukrara.graph.stats.TimeInRange
 import app.mauri.sukrara.graph.stats.TirRange
+import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.integrations.CurrentSensor
 import java.time.Instant
 import kotlin.math.abs
@@ -365,6 +367,8 @@ object WatchPayload {
             "rate" to rate?.let { round2(it) },
             "band" to rate?.let { r.trend?.band },
             "deg" to rate?.let { round2(TrendAngle.deg(it).toDouble()) },
+            // when the card strikes it, by its source's pace and delay: the watch only counts to it (#418)
+            "old" to Freshness.oldAt(r.toPoint()).toInt(),
         )
     }
 

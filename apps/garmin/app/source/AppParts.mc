@@ -33,7 +33,7 @@ module AppParts {
         var c = col != null ? col : d.valColour();
         g.n(x0, y, str, fs, c, START);
         // old: struck through and a hollow ring for the arrow, in the value's own colour (grey, or the ink on a block)
-        var old = d.age >= 5;
+        var old = d.old;
         if (old) {
             g.line(x0 - 4, y - cap / 2, x0 + vw + 4, y - cap / 2, c, fs * 0.05 > 3 ? fs * 0.05 : 3);
         }

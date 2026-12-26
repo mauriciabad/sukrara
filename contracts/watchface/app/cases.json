@@ -273,7 +273,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -300,7 +301,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -345,7 +347,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -393,7 +396,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -421,7 +425,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -467,7 +472,8 @@
      "v": 141,
      "rate": null,
      "band": null,
-     "deg": null
+     "deg": null,
+     "old": 1794823477
     }
    }
   },
@@ -541,7 +547,8 @@
      "v": 120,
      "rate": 0.4,
      "band": 0,
-     "deg": -12.0
+     "deg": -12.0,
+     "old": 1794825047
     }
    },
    "screen": "glance"
@@ -556,7 +563,8 @@
      "v": 120,
      "rate": 0.4,
      "band": 0,
-     "deg": -12.0
+     "deg": -12.0,
+     "old": 1794825047
     }
    },
    "screen": "appA"

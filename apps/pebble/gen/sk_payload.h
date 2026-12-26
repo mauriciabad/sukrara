@@ -16,29 +16,6 @@ enum { SK_PROFILE_FACE = 0, SK_PROFILE_APP = 1, SK_PROFILE_FIELD = 2 };
 #ifndef SK_PROFILES
 #define SK_PROFILES 7 // which profiles this build reads, a bit each
 #endif
-// which keys this schema has: a rule that needs a newer one asks
-#define SK_HAS_G_RATE 1
-#define SK_HAS_G_BAND 1
-#define SK_HAS_G_DEG 1
-#define SK_HAS_PUMP_T 1
-#define SK_HAS_PUMP_OLD 1
-#define SK_HAS_PUMP_LOST 1
-#define SK_HAS_PUMP_IOB 1
-#define SK_HAS_PUMP_M 1
-#define SK_HAS_TIR_PCT 1
-#define SK_HAS_TIR_UNTIL 1
-#define SK_HAS_TX_T 1
-#define SK_HAS_TX_K 1
-#define SK_HAS_TX_A 1
-#define SK_HAS_TX_I 1
-#define SK_HAS_LOG_ORDER 1
-#define SK_HAS_LOG_RAPID 1
-#define SK_HAS_LOG_LONG 1
-#define SK_HAS_LOG_CARBS 1
-#define SK_HAS_DS_HOURS 1
-#define SK_HAS_DS_MARKS 1
-#define SK_HAS_DS_SIDE 1
-#define SK_HAS_DS_CROWN 1
 typedef struct {
   const char *s; // not ended by a 0
   uint16_t n;
@@ -64,6 +41,7 @@ typedef struct {
   int32_t rate;
   int32_t band;
   int32_t deg;
+  int32_t old;
 } SkG;
 typedef struct {
   uint8_t k; // SK_ST_…, 0 = none
