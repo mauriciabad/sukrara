@@ -40,7 +40,7 @@ struct SetView: View {
         Section {
             if let set = care.worn {
                 let left = care.left(set)
-                HStack(spacing: 14) {
+                Beside {
                     SetPicture(id: set.type, mine: care.sets, side: 52)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: SetTypeLook.name(set.type, mine: care.sets)).font(.headline)
@@ -457,7 +457,7 @@ private struct RemindersSection: View {
                         Text(Self.day(reminder.days)).foregroundStyle(Color.primary)
                     }
                 }
-                .greyed(rows)
+                .greyedWhole(rows)
             }
             .onDelete { gone in
                 set { $0.set(kept.reminders.enumerated().filter { !gone.contains($0.offset) }.map(\.element)) }
@@ -471,7 +471,7 @@ private struct RemindersSection: View {
                     Image(systemName: "plus")
                 }
             }
-            .greyed(
+            .greyedWhole(
                 rows
                     ?? .unless(
                         kept.reminders.count < SetReminders.most, .pump("\(SetReminders.most) reminders at most")))

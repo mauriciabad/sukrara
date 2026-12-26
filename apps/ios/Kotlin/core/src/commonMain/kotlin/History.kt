@@ -52,7 +52,7 @@ internal fun <K, V : Any> MutableMap<K, V>.merge(key: K, value: V, with: (V, V) 
     return new
 }
 
-/** CareLink's reports online: on an iPhone the Mac's Swift asks for them (`CareLinkSource`), so nobody makes one of these. */
+/** CareLink's reports online: an iPhone doesn't ask for them yet (`CareLinkSource` reads the last day alone), so nobody makes one of these. */
 class CareLinkOnline private constructor() {
     var totals = false
     var waiting: (OnlineWait) -> Unit = {}

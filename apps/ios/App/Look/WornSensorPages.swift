@@ -29,7 +29,7 @@ struct WornSensorSection: View {
     var body: some View {
         let worn = model.worn
         Section {
-            HStack(spacing: 16) {
+            Beside(spacing: 16) {
                 SensorDrawing(look: worn.look, side: 72)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name(worn)).font(.title3.weight(.semibold))
@@ -153,7 +153,7 @@ struct TheirSourceSections: View {
         }
         if model.worn.name != nil || model.sensor != nil {
             Section {
-                HStack(spacing: 14) {
+                Beside {
                     SensorDrawing(look: model.worn.look)
                     Text(verbatim: model.worn.name ?? L10n.t("Not said which one"))
                 }
@@ -172,7 +172,7 @@ struct TheirSourceSections: View {
 
     @ViewBuilder private func source(_ source: TheirSource?) -> some View {
         if let source {
-            HStack(spacing: 14) {
+            Beside {
                 if let kind = source.kind { ServiceLogo(kind: kind) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: source.name ?? L10n.t("An app this version doesn't know"))

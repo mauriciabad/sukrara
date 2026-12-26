@@ -70,14 +70,15 @@ struct SettingsSchemaTests {
     @Test func look() throws {
         var own = LookFacts()
         #expect(own.activity == nil)
-        own.place = PlaceOverrides(hours: 3, slots: 1, sensor: false)
+        own.place = PlaceOverrides(
+            hours: 3, slots: 1, sensor: false, set: false, reservoir: true, battery: false)
         let place = try #require(try object(try JSONEncoder().encode(own))["activity"] as? [String: Any])
         #expect(Set(try places("activity").map(\.key)) == Set(place.keys))
         let stored = try object(try JSONEncoder().encode(LookFacts()))
         let config = try #require(stored["config"] as? [String: Any])
         let bands = try #require(config["bands"] as? [String: Any])
         let rows = try places("look")
-        #expect(rows.count == 31)
+        #expect(rows.count == 51)
         for row in rows {
             // said once somebody chooses it, and then by whose glucose it is
             if row.id == "source.sensorLook" { continue }
@@ -85,6 +86,11 @@ struct SettingsSchemaTests {
             if let text = LookText.all.first(where: { $0.id == row.id }) {
                 #expect(row.preset == nil || text.read(GraphConfig()) == "\(row.preset ?? "")", "\(row.id)")
                 #expect(row.key == "slots" || config[row.key] != nil, "\(row.id)")
+                continue
+            }
+            if let one = LookPump.values(GraphConfig()).first(where: { $0.id == row.id }) {
+                #expect(one.value as? NSNumber == row.preset as? NSNumber && row.preset != nil, "\(row.id)")
+                #expect(config[row.key] != nil, "\(row.id)")
                 continue
             }
             if let hours = LookHours.all.first(where: { $0.id == row.id }) {
@@ -108,6 +114,9 @@ struct SettingsSchemaTests {
         (config.mainLeft, config.temporaryBefore, config.metricsSmaller) = (true, true, true)
         config.slots = GraphConfig.defaultSlots.reversed()
         config.pump.statuses = [.paused]
+        (config.pump.line, config.pump.bands) = ([.stopped, .paused, .holding], [.stopped, .sleep])
+        (config.pump.shape, config.pump.reservoir, config.pump.battery) = (.cookie, .time, .units)
+        config.pump.modeNames = [.less: "Gym"]
         config.ringOrder.reverse()
         (config.lines, config.marks) = (
             [80, 140], config.marks.setting("carbs", "amount", true).setting("note", "point", false)

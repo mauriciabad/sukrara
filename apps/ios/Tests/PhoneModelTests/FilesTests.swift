@@ -762,14 +762,14 @@ struct FilesTests {
         // what an iPhone writes is the contract's, read by Android's test too
         let iphone = try #require(contract["iphone"] as? [String: Any])
         let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
-        #expect(mine.count == 49)
+        #expect(mine.count == 72)
         #expect(mine.unused == 0)
         let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
         #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 49)
+        #expect(found.count == 72)
         #expect(found.stays == ["update.automaticChecks"] && found.unused == 1)
         #expect(found.settings.pump.sets.map(\.id) == ["minimed-mio-advance"] && !found.settings.pump.reminders.daily)
         #expect(found.settings.pens.offer == 12 && found.settings.libreViewEvery == 15)
@@ -781,7 +781,12 @@ struct FilesTests {
         #expect(
             found.settings.look.config.trend == .smooth && found.settings.look.config.arrows == .stacked)
         #expect(found.settings.look.config.lastShown.rapid == 3.5 * 3600)
-        #expect(found.settings.look.place == PlaceOverrides(hours: 3, slots: 1, sensor: false))
+        #expect(
+            found.settings.look.place
+                == PlaceOverrides(hours: 3, slots: 1, sensor: false, set: true, battery: false))
+        #expect(
+            found.settings.look.config.pump.shape == .cookie && found.settings.look.config.pump.scale.tipExtra == 0.25)
+        #expect(found.settings.look.config.pump.modeNames == [.less: "Gym"] && !found.settings.look.config.setTime)
         #expect(found.settings.alerts[.low].threshold == 80)
         #expect(!found.settings.alerts[.high].on)
         #expect(

@@ -14,6 +14,8 @@ struct NumberSection: View {
     var unit = GlucoseUnit.mgdl
     /// Between which others it must stay: what isn't can't be picked nor typed.
     var room = LevelRoom()
+    /// What narrows it are the alerts next to it.
+    var isBetweenAlerts = true
     /// "mg/dL", "minutes".
     let unitName: String
     /// The number with its unit, as a choice of the list.
@@ -75,7 +77,7 @@ struct NumberSection: View {
             } else if isWrong {
                 Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
                     .foregroundStyle(.low)
-            } else if entry.isNarrowed {
+            } else if entry.isNarrowed, isBetweenAlerts {
                 Text("In \(unitName), from \(limits.min) to \(limits.max). It can't pass the alerts next to it.")
             } else {
                 Text("In \(unitName), from \(limits.min) to \(limits.max).")

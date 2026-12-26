@@ -163,8 +163,9 @@ nonisolated extension NightscoutSnapshot {
         let isRead = NightscoutSite.parse(site).host == host
         return Account(
             login: NightscoutSite.parse(site).host, state: isRead ? state(at: now) : nil,
-            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil, isReadOnly: isRead && readOnly
-        )
+            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil,
+            isReadOnly: isRead && readOnly,
+            treatmentsRead: isRead ? treatmentsRead : nil)
     }
 
     private func state(at now: Date) -> Account.State {

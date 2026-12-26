@@ -39,7 +39,7 @@ let package = Package(
                 "Outside/SharingNotices.swift", "Outside/PumpNotices.swift", "Sharing/KotlinSharing.swift",
                 "Sharing/SharingPorts.swift",
                 "Outside/ActivityCard.swift", "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift",
-                "Outside/AtMost.swift",
+                "Outside/AtMost.swift", "Outside/Seats.swift",
                 "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",

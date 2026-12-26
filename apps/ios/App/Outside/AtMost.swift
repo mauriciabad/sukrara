@@ -36,3 +36,19 @@ func atMost<T>(_ seconds: Double, _ ask: @escaping () async -> T, heard: @escapi
         goOn(nil)
     }
 }
+
+/// Calls of iOS's that keep the thread waiting that makes them, by what they are about: on a thread of their own, one after another. One
+/// that never comes back holds up only what is behind it in the same line, so whoever waits for an answer asks with `atMost`.
+nonisolated final class IOSLine: Sendable {
+    private let queue: DispatchQueue
+
+    init(_ name: String, qos: DispatchQoS = .utility) {
+        queue = DispatchQueue(label: "app.mauri.sukrara.\(name)", qos: qos)
+    }
+
+    func ask<T: Sendable>(_ what: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { answer in queue.async { answer.resume(returning: what()) } }
+    }
+
+    func tell(_ what: @escaping @Sendable () -> Void) { queue.async(execute: what) }
+}

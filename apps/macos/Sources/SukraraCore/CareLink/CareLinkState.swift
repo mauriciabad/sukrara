@@ -23,6 +23,8 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var pumpVersions: [String: Int64]?
     /// Those CareLink no longer lists, as deleted entries.
     public var pumpGone: [String: Treatment]?
+    /// From when to when (epoch s) CareLink's answers spoke for `fromPump` without a hole; nil = not yet.
+    public var spokenFor: ClosedRange<Int>?
     /// Where earlier answers placed each stamp, and their offsets (docs/51 "Clocks": travel, a clock set by hand).
     public var clocks: CareLinkClocks?
     /// This Mac's treatment log, by id, tombstones included.
@@ -89,6 +91,19 @@ public struct CareLinkState: Codable, Equatable, Sendable {
             versions[id] = nil
         }
         (fromPump, pumpVersions, pumpGone) = (next.kept, versions, gone)
+    }
+
+    /// An answer spoke for `span` (`CareLinkDisplay.covers`; nil = for nothing): it goes on where the ones before end. CareLink
+    /// gives only the day before its last `upload`, so after longer without it what was before is no longer joined to now, whatever
+    /// the first answer then speaks for.
+    public mutating func spoke(for span: ClosedRange<Int>?, upload: Int) {
+        if let before = spokenFor, before.upperBound < upload - 86_400 + CareLink.edge { spokenFor = nil }
+        guard let span else { return }
+        if let before = spokenFor, before.overlaps(span) {
+            spokenFor = min(before.lowerBound, span.lowerBound)...max(before.upperBound, span.upperBound)
+        } else {
+            spokenFor = span
+        }
     }
 
     /// The id the readings and logs are kept under: the account and whose glucose it reads (its own: the account).

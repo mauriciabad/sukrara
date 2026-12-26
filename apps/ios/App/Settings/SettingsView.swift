@@ -112,7 +112,7 @@ private struct SettingsRowLabel: View {
 
     var body: some View {
         let row = found.row
-        HStack(spacing: 16) {
+        Beside(spacing: 16) {
             IconTile(mark: row.mark, colour: row.colour)
             VStack(alignment: .leading, spacing: 2) {
                 Text(found.inside ?? row.title)

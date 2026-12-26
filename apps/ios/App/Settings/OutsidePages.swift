@@ -25,7 +25,7 @@ struct LiveActivityView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
-    @State private var isOn = ActivityAuthorizationInfo().areActivitiesEnabled
+    @State private var isOn = OutsideTheApp.shared.areActivitiesAllowed
     @State private var away: Date?
     @State private var draft: LookDraft?
 
@@ -107,8 +107,8 @@ struct LiveActivityView: View {
             }
         )
         .task(id: phase) {
-            isOn = ActivityAuthorizationInfo().areActivitiesEnabled
             away = await OutsideTheApp.shared.activityStaysAway()
+            isOn = OutsideTheApp.shared.areActivitiesAllowed
         }
     }
 
@@ -126,6 +126,7 @@ struct LiveActivityView: View {
 /// What it shows otherwise than the app: this iPhone's own, also with the settings of who is followed.
 private struct ActivityChoices: View {
     @Binding var look: LookFacts
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let place = $look.place
@@ -159,6 +160,9 @@ private struct ActivityChoices: View {
             } currentValueLabel: {
                 Text(verbatim: word(look.place.sensor ?? look.config.sensorTime))
             }
+            part(.look("Set Time Left"), place.set, look.config.setTime).greyed(model.setNeeds)
+            part(.look("Reservoir"), place.reservoir, look.config.reservoir).greyed(model.pumpNeeds)
+            part(.look("Pump Battery"), place.battery, look.config.battery).greyed(model.pumpNeeds)
         } header: {
             Text(.widgets("What It Shows"))
         } footer: {
@@ -167,7 +171,22 @@ private struct ActivityChoices: View {
                     .widgets(
                         "The app shows \(Durations.text(look.config.hours * 60)). A Live Activity has room for \(Durations.text(ActivityCard.mostHours * 60)) at most."
                     ))
+            } else if let why = model.pumpNeeds {
+                Text(why.reason)
             }
+        }
+    }
+
+    /// One of the pump's times left beside the graph: the app's, or on or off here.
+    private func part(_ name: LocalizedStringResource, _ own: Binding<Bool?>, _ app: Bool) -> some View {
+        Picker(selection: own) {
+            same(word(app)).tag(Bool?.none)
+            Text(verbatim: word(true)).tag(Bool?.some(true))
+            Text(verbatim: word(false)).tag(Bool?.some(false))
+        } label: {
+            Text(name)
+        } currentValueLabel: {
+            Text(verbatim: word(own.wrappedValue ?? app))
         }
     }
 

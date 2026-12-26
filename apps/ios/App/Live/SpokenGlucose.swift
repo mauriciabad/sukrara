@@ -6,7 +6,10 @@ import SukraraGraph
 
 extension AppModel {
     /// THE glucose sentence with its age, and whose it is: what the control *Read Glucose Aloud* says.
-    var spokenGlucose: String {
+    var spokenGlucose: String { spokenGlucose(named: true) }
+
+    /// `named` false: a locked iPhone whose Lock Screen has no name says where another person's comes from instead.
+    func spokenGlucose(named: Bool) -> String {
         let data = card(at: now)
         var said = GlucoseCard.accessibilityLabel(
             data, unit: look.unit, surface: .menubarTitle, config: look.config)
@@ -15,6 +18,6 @@ extension AppModel {
             said += ". " + Words.title(trouble, source.kind) + ". " + Words.line(trouble, source.kind)
         }
         guard isFollowing, let name = glucose.name else { return said }
-        return "\(name): \(said)"
+        return "\(named ? name : Words.name(source.kind)): \(said)"
     }
 }
