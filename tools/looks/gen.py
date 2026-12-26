@@ -10,6 +10,7 @@
 A kind (KINDS: the sensors, the infusion sets, the pumps, the pens) has a contract (contracts/…: what exists, which drawing each has), a drawing
 module beside this file and:
   Mac      Resources/<Kind>Looks/<id>.svg: the drawings themselves, 320 x 320, clear background, no text
+  iPhone   App/Looks.xcassets: the same, as `Image("SensorLooks/libre3")`, `PenLooks/…`, `SetLooks/…`, `PumpLooks/…`
   Android  the same as vector drawables: :core:designsystem ds_look_sensor_<id>.xml and ds_look_pen_<id>.xml; :core:graph pump_look_<id>.xml, beside
            the card's own set mark, which stands for a set nobody can name, and pump_pic_<id>.xml for the pumps
   shared   a pump worn on the skin is drawn once, as its set (pumps.json 'setLooks')
@@ -342,6 +343,29 @@ def svg_path(kind, look):
     return "%s%sLooks/%s.svg" % (MAC_RES, camel(kind), look)
 
 
+IOS_LOOKS = "apps/ios/App/Looks.xcassets"
+IOS_INFO = '  "info": {\n    "author": "xcode",\n    "version": 1\n  }'
+
+
+def ios_looks(kind, looks, read):
+    """The same drawings for the iPhone, whose system opens an SVG only from a catalogue: `SensorLooks/libre3`. 64 points wide there
+    (iOS makes pictures of that size of them, and goes back to the drawing for a bigger one)."""
+    folder = "%s/%sLooks" % (IOS_LOOKS, camel(kind))
+    files = {
+        "%s/Contents.json" % IOS_LOOKS: "{\n%s\n}\n" % IOS_INFO,
+        "%s/Contents.json" % folder:
+            '{\n%s,\n  "properties": {\n    "provides-namespace": true\n  }\n}\n' % IOS_INFO,
+    }
+    for look in looks:
+        at = "%s/%s.imageset" % (folder, look)
+        files["%s/%s.svg" % (at, look)] = (read(svg_path(kind, look)) or "").replace(
+            'width="320" height="320"', 'width="64" height="64"', 1)
+        files["%s/Contents.json" % at] = (
+            '{\n  "images": [\n    {\n      "filename": "%s.svg",\n      "idiom": "universal"\n    }\n  ],\n%s,\n'
+            '  "properties": {\n    "preserves-vector-representation": true\n  }\n}\n' % (look, IOS_INFO))
+    return files
+
+
 def outputs(read):
     """Every generated file but the SVGs: path -> text. `read` gives a repo file's text (tools/check reads the index)."""
     files = {}
@@ -357,6 +381,7 @@ def outputs(read):
         for look in c["looks"]:
             src = svg_path(kind, look)
             files[RES % (k["res"] + (look.replace("-", "_"),))] = drawable(read(src), os.path.basename(src))
+        files.update(ios_looks(kind, c["looks"], read))
     return files
 
 
@@ -396,6 +421,7 @@ def main(argv):
             print("%s is stale: run python3 tools/looks/gen.py" % p)
         sys.exit(1 if stale else 0)
     for p, t in stale:
+        os.makedirs(os.path.dirname(os.path.join(ROOT, p)), exist_ok=True)
         with open(os.path.join(ROOT, p), "w", encoding="utf-8") as f:
             f.write(t)
         print("wrote", p)
