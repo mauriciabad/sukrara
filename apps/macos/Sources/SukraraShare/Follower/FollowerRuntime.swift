@@ -545,7 +545,7 @@ public actor FollowerRuntime: FollowerService {
         let joined: FollowerSession
         do {
             joined = try FollowerSession.join(
-                invite: invite, me: me, commit: commit, crypto: crypto, clock: clock, now: now)
+                invite: invite, me: me, commit: commit, crypto: crypto, clock: nil, now: now)
         } catch .expired {
             link = .notFollowing
             await publishSnapshot()

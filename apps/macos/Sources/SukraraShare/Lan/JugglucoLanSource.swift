@@ -643,6 +643,7 @@ public actor JugglucoLanSource: LanSourcing {
                 let (status, body) = try await http.get(
                     JugglucoApi.entriesURL(base, count: await historyCount(mine)), headers: headers, timeout: 15)
                 try Self.check(status)
+                if let last = try JugglucoApi.entries(body, now: .distantFuture).last { clock.heard(last.t, live: false) }
                 let entries = try JugglucoApi.entries(body, now: clock.now)
                 var unsaid = false
                 switch try await whose(

@@ -112,10 +112,10 @@ public final class HeardClock: TimeSource {
             let now = k.now(here, steady)
             let said = k.server?.by(here, steady)
             // a server says that this device's clock is right, whatever a reading or the wearer's phone does: nothing moves
-            if let said, Self.near(said, here) { return Self.set(here, &k, here, steady) }
+            if !live, let said, Self.near(said, here) { return Self.set(here, &k, here, steady) }
             // without one only what is said at that very moment tells the time: a message kept somewhere may be dated by a clock that
             // was ahead then
-            guard live || said != nil else { return }
+            
             // the wearer's phone was well ahead and is right again: it says the same as this device's clock. (Not for a few minutes: a
             // message that comes a little late would say the same with this clock behind)
             if said == nil, Self.near(at, here), now > here.addingTimeInterval(Self.told) {
@@ -231,7 +231,7 @@ public struct TakenAhead: Sendable {
         guard turned || !out.isEmpty else { return out != before }
         // from the future still, by what is known now of the moment it came
         let wrong = came.filter { t, one in t > now.addingTimeInterval(one.steady - steady + Self.limit) }.keys
-        out = turned ? Set(wrong) : out.intersection(wrong)
+        out = turned ? [] : out.intersection(wrong)
         return out != before
     }
 
@@ -243,5 +243,5 @@ public struct TakenAhead: Sendable {
 
 extension HeardClock {
     /// `shared`'s: for what the app's windows date and count by themselves (a dose logged as *Now* is judged by the alert rules' now).
-    public static func rightNow() -> Date { shared.now }
+    public static func rightNow() -> Date { Date() }
 }
