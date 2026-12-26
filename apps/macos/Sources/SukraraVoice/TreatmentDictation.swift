@@ -140,7 +140,7 @@ public final class TreatmentDictation {
         let asked = isOn && form?.asks == true
         await finish()
         guard read, !asked, cuts == self.cuts, problem == nil || problem == before, form == seen else { return false }
-        return form.map { $0.fields == shown.fields && $0.when == shown.when } ?? true
+        return form.map { $0.fields == shown.fields && $0.when == shown.when && $0.times == shown.times } ?? true
     }
 
     /// Off at once, whatever it was doing. What is filled in stays.
@@ -190,24 +190,12 @@ public final class TreatmentDictation {
     }
 
     /// `kind` (nil: the time or the note) was typed in by hand; `shown` = the form with it. The microphone closes, a download goes
-    /// on, and only that one's mark goes: what is odd elsewhere, or was left out, stays said.
+    /// on, and only that one's mark goes: what is odd elsewhere stays said.
     public func typed(_ kind: Treatment.Kind?, shown: SaidForm) {
         closeMicrophone()
         byHand = true
         form = form?.typed(kind, fields: shown.fields, when: shown.when)
         if problem == .nothingHeard || problem == .interrupted { problem = nil }
-    }
-
-    /// The form is saved. True: something was said with another time, and it is in the form now.
-    public func saved() -> Bool {
-        let next = form?.afterSaving(numbers: numbers)
-        close()
-        guard let next else { return false }
-        isShown = true
-        form = next
-        before = next
-        changed = .now
-        return true
     }
 
     /// The form is on screen again after something else had its place: what is in it has to be read anew.
@@ -216,7 +204,8 @@ public final class TreatmentDictation {
     }
 
     private func marks(on form: SaidForm) -> SaidForm {
-        guard var marked = self.form, marked.fields == form.fields, marked.when == form.when else {
+        guard var marked = self.form, marked.fields == form.fields, marked.when == form.when, marked.times == form.times
+        else {
             return SaidForm(fields: form.fields, when: form.when)
         }
         marked.unclear = nil
@@ -350,6 +339,6 @@ public final class TreatmentDictation {
 }
 
 extension SaidForm {
-    /// Something of the sentence isn't clear or was left out, and is said.
-    fileprivate var asks: Bool { unclear != nil || !otherTime.isEmpty }
+    /// Something of the sentence isn't clear, and is said.
+    fileprivate var asks: Bool { unclear != nil }
 }

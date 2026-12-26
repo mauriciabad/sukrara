@@ -81,18 +81,18 @@
         }
       }
     },
-    "%@ · %@: comes next, once this is saved" : {
+    "%@, for all of them" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · %@: comes next, once this is saved"
+            "value" : "%@, for all of them"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · %@: viene después, al guardar esto"
+            "value" : "%@, para todo"
           }
         }
       }
@@ -333,6 +333,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Idioma en el que hablas"
+          }
+        }
+      }
+    },
+    "Listening…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listening…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuchando…"
           }
         }
       }

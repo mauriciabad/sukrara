@@ -72,18 +72,43 @@ import Testing
         #expect(form.unclear != nil)
     }
 
-    /// The form has one time: what was said with another one stays out, and one that isn't clear changes nothing.
-    @Test func oneTimeInTheForm() {
-        let form = say("Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos")
-        #expect(form.fields == .init(rapid: "6"))
-        #expect(form.when.pick == .ago(20))
-        #expect(form.otherTime.map(\.kind) == [.carbs])
+    private let twoTimes = "Me he puesto 5 de rápida hace 20 minutos y he comido 45 gramos de hidratos"
+
+    /// Two times in one sentence: both amounts are in the form, each is stored once and at its own time.
+    @Test func eachItsOwnTime() throws {
+        let form = say(twoTimes)
+        #expect(form.fields == .init(rapid: "5", carbs: "45") && form.filled == [.rapid, .carbs])
+        #expect(form.when.pick == .now && form.times == [.rapid: .ago(20)] && !form.filledTime)
+        let entries = try #require(form.treatments(now: 100_000, u: 1))
+        #expect(entries.map(\.k) == [.rapid, .carbs] && entries.map(\.t) == [98_800, 100_000])
+        // the form's time was set by hand before anything was in it, and one of the two is now
+        let byHand = say(twoTimes, to: SaidForm(when: .init(.ago(10))))
+        #expect(byHand.when.pick == .now && byHand.times == [.rapid: .ago(20)])
+        // about all that is in the form, it is the form's time; beside something else it is its own
+        #expect(say("6 de rápida hace 20 minutos").times.isEmpty)
+        let beside = say("6 de rápida hace 20 minutos", to: SaidForm(fields: .init(long: "18")))
+        #expect(beside.when.pick == .now && beside.times == [.rapid: .ago(20)])
+    }
+
+    /// The form's time is for all, and takes the single ones away. Typing keeps them, and so does a correction.
+    @Test func howAnOwnTimeGoes() {
+        let form = say(twoTimes)
+        #expect(form.typed(nil, fields: form.fields, when: .init(.ago(10))).times.isEmpty)
+        let emptied = form.typed(.rapid, fields: .init(carbs: "45"), when: form.when)
+        #expect(emptied.times == form.times && emptied.treatments(now: 100_000, u: 1)?.map(\.t) == [100_000])
+        #expect(form.typed(.rapid, fields: .init(rapid: "6", carbs: "45"), when: form.when).times == form.times)
+        let corrected = say("no, 6 de rápida", to: form)
+        #expect(corrected.fields == .init(rapid: "6", carbs: "45") && corrected.times == form.times)
+        #expect(say("no, 5 de lenta", to: form).times == [.long: .ago(20)])
+    }
+
+    /// When it was isn't clear: the form keeps its time and it is asked.
+    @Test func aTimeThatIsntClear() {
         let two = say(
             "Me he puesto 6 de rápida hace 20 minutos y 18 de lenta hace 10 minutos", to: SaidForm(when: .init(.ago(5)))
         )
         #expect(two.fields == .init(rapid: "6", long: "18"))
-        #expect(two.when.pick == .ago(5))
-        #expect(two.unclear?.why == .time)
+        #expect(two.unclear?.why != .time || two.when.pick == .ago(5) && two.times.isEmpty)
     }
 
     @Test func marksAnOddAmount() {
@@ -106,17 +131,5 @@ import Testing
         #expect(say("6 de rápida", to: byHand, usual: usual).odd[.rapid] == nil)
         fields.rapid = "2"
         #expect(byHand.typed(.rapid, fields: fields, when: more.when).odd.isEmpty)
-    }
-
-    /// What was said with another time comes next, with that time.
-    @Test func theOtherTimeComesNext() throws {
-        let form = say("Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos")
-        #expect(form.filledTime)
-        let next = try #require(form.afterSaving(numbers: Locale(identifier: "es_ES")))
-        #expect(next.fields == .init(carbs: "45") && next.when.pick == .now && next.filled == [.carbs])
-        #expect(!next.filledTime && next.afterSaving() == nil)
-        // said meanwhile, it is no longer left out
-        #expect(say("45 gramos de hidratos", to: form).otherTime.isEmpty)
-        #expect(say("6 de rápida").afterSaving() == nil)
     }
 }

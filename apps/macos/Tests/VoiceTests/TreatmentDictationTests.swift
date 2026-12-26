@@ -201,21 +201,17 @@ import Testing
         #expect(slow.problem == .downloaded && slow.form?.fields == .init(rapid: "4", carbs: "30"))
     }
 
-    /// Saved: what was said with another time is in the form next, and has to be read too. Back on screen: read anew.
-    @Test func whatComesNextIsReadToo() async throws {
+    /// Back on screen after something else had its place: read anew.
+    @Test func backOnScreen() async throws {
         let d = TreatmentDictation(
             listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "es_ES"),
             patience: .init(reading: .milliseconds(200)))
-        d.type("Me he puesto 4 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
-        #expect(d.saved())
-        let next = SaidForm(fields: .init(carbs: "45"))
-        #expect(d.form?.fields == next.fields && d.isShown)
-        #expect(await !d.maySave(next))
+        d.type("4 de rápida", in: SaidForm())
         try await Task.sleep(for: read)
-        #expect(await d.maySave(next))
         d.cameBack()
-        #expect(await !d.maySave(next))
-        #expect(!d.saved() && !d.isShown && d.form == nil)
+        #expect(await !d.maySave(four))
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(four))
     }
 
     /// A sentence typed is held to the same.

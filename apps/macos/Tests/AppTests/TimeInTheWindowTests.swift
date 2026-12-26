@@ -642,4 +642,32 @@ import Testing
         #expect(try await host.becomes { got.saved.map { $0.map(\.a) } == [[4]] })
         #expect(sets == 1)
     }
+
+    /// One sentence with two times (#200): one *Save*, one write, each at its own time. The time button is for both.
+    @Test(arguments: [false, true]) func twoTimesInOneSentence(button: Bool) async throws {
+        let got = Got()
+        let voice = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "en_US"),
+            patience: .init(reading: .milliseconds(200)))
+        let host = try await Host(
+            AddTreatmentView(
+                focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
+                cancel: { got.cancelled += 1 }))
+        defer { host.close() }
+        voice.type("Me he puesto 5 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
+        #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "45" } })
+        if button {
+            try await host.clickTime()
+            #expect(try await host.becomes { host.rows.count == 2 })
+            try await host.pick(1, 1)
+            #expect(try await host.becomes { voice.form?.times.isEmpty == true })
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        try await host.clickSave()
+        try await host.clickSave()
+        #expect(try await host.becomes { !got.saved.isEmpty })
+        #expect(got.saved.count == 1 && got.saved.first?.map(\.k) == [.rapid, .carbs])
+        let now = Int64(Date().timeIntervalSince1970), ago = got.saved.first?.map { now - $0.t } ?? []
+        #expect(zip(ago, button ? [600, 600] : [1200, 0]).allSatisfy { abs($0 - Int64($1)) < 60 })
+    }
 }

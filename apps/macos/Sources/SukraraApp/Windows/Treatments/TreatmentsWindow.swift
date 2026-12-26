@@ -80,6 +80,8 @@ public struct AddTreatmentView: View {
     @State private var asked: Asked?
     /// What the question asks next, once its sheet has gone (`logAnyway`).
     @State private var next: Asked?
+    /// The amounts that were said with a time of their own.
+    @State private var times: [Treatment.Kind: TreatmentForm.When.Pick] = [:]
     /// *Save* waits for the last words said.
     @State private var saying = false
     /// The form is going: nothing more is told to VoiceOver.
@@ -122,6 +124,7 @@ public struct AddTreatmentView: View {
         _fields = State(initialValue: fields)
         _when = State(initialValue: when)
         _timeOpen = State(initialValue: timeOpen)
+        _times = State(initialValue: voice?.form?.times ?? [:])
         self.quick = quick
         self.pumpDuplicates = pumpDuplicates
         self.voice = voice
@@ -151,8 +154,18 @@ public struct AddTreatmentView: View {
                 return false
             }
         }
-        // a time later than now isn't saved: it quiets nothing
-        return when.resolve(now: Int64(now().timeIntervalSince1970)).flatMap { quiet(has(.rapid), has(.carbs), $0) }
+        // a time later than now isn't saved: it quiets nothing. Each counts from its own time
+        let nowS = Int64(now().timeIntervalSince1970)
+        func at(_ kind: Treatment.Kind) -> Int64? { (times[kind].map { .init($0) } ?? when).resolve(now: nowS) }
+        guard times[.rapid] != nil || times[.carbs] != nil else {
+            return when.resolve(now: nowS).flatMap { quiet(has(.rapid), has(.carbs), $0) }
+        }
+        let lines = [
+            has(.rapid) ? at(.rapid).flatMap { quiet(true, false, $0) } : nil,
+            has(.carbs) ? at(.carbs).flatMap { quiet(false, true, $0) } : nil,
+        ]
+        let text = lines.compactMap { $0 }.joined(separator: " · ")
+        return text.isEmpty ? nil : text
     }
 
     /// The set's side shows: the chip, the note and the buttons are about the set change.
@@ -166,14 +179,25 @@ public struct AddTreatmentView: View {
                 if let q = setShown {
                     q.when = $0
                 } else {
+                    let single = !times.isEmpty
                     when = $0
+                    times = [:]
                     voice?.typed(nil, shown: shown)
+                    // one time for all again: their own ones are seen to go, and said
+                    if single {
+                        let time = WhenButton.label($0, now: now())
+                        AccessibilityNotification.Announcement(L10n.t("\(time), for all of them")).post()
+                    }
                 }
             })
     }
 
     /// The form as it is on screen.
-    private var shown: SaidForm { SaidForm(fields: fields, when: when) }
+    private var shown: SaidForm {
+        var form = SaidForm(fields: fields, when: when)
+        form.times = times
+        return form
+    }
 
     /// A field typed in by hand: that is what counts from then on, and the microphone closes.
     private func typed(_ field: WritableKeyPath<TreatmentForm.Fields, String>, _ kind: Treatment.Kind? = nil)
@@ -229,12 +253,14 @@ public struct AddTreatmentView: View {
                 voice?.closeMicrophone()
             }
             .animation(reduceMotion ? nil : .snappy, value: checkFirst)
+            .animation(reduceMotion ? nil : .snappy, value: times)
             .onChange(of: ringing()) { old, new in if !new.isSubset(of: old) { voice?.interrupt() } }
 
             .onChange(of: voice?.form) { _, said in
                 guard let said else { return }
                 fields = said.fields
                 when = said.when
+                times = said.times
             }
             .onAppear { if setShown == nil, !timeOpen { focus = initialFocus } }
             .onChange(of: quick?.side) { _, side in
@@ -333,8 +359,10 @@ public struct AddTreatmentView: View {
                 DictateButton(voice: voice, greyed: voiceGreyed, press: dictate)
             }
             if timeOpen {
-                WhenPicker(when: shownWhen, now: now, done: fold, submit: commit)
-                    .transition(WhenPicker.transition(reduceMotion: reduceMotion))
+                WhenPicker(
+                    when: shownWhen, now: now, mixed: setShown == nil && !times.isEmpty, done: fold, submit: commit
+                )
+                .transition(WhenPicker.transition(reduceMotion: reduceMotion))
             }
             if strip, let voice {
                 SaidStrip(voice: voice, form: shown, silent: saying || leaving, submit: commit, escape: escape ?? leave)
@@ -479,19 +507,13 @@ public struct AddTreatmentView: View {
     private func finish(_ entries: [Treatment]) {
         asked = nil
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        // what was said with another time comes next
-        if let voice, voice.form?.otherTime.isEmpty == false {
-            save(entries, false)
-            _ = voice.saved()
-            fields.note = ""
-            return
-        }
         // the set side still holds something she typed or picked: it shows instead of closing
         if let quick, quick.touched {
             save(entries, false)
             voice?.close()
             fields = TreatmentForm.Fields()
             when = TreatmentForm.When()
+            times = [:]
             quick.side = .set
             return
         }
@@ -529,18 +551,31 @@ public struct AddTreatmentView: View {
     private func amount(_ k: Treatment.Kind, _ text: Binding<String>) -> some View {
         let invalid = TreatmentForm.parse(text.wrappedValue, grams: k == .carbs) == .invalid
         return VStack(alignment: .leading, spacing: 4) {
-            kindLabel(k)
+            HStack(spacing: 4) {
+                kindLabel(k)
+                if let own = times[k] {
+                    Text(verbatim: "· \(WhenButton.inside(own, now: now()))")
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        .transition(.opacity)
+                }
+            }
             AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(BySpeech(filled: voice?.form?.filled.contains(k) == true))
+        .modifier(
+            BySpeech(
+                filled: voice?.form?.filled.contains(k) == true,
+                time: times[k].map { WhenButton.inside($0, now: now()) }))
     }
 
     /// Why Save can't be pressed, said by a click on it: nothing typed, an amount over its limit, a logged change not
     /// changed yet, or a time later than now.
     private func greyed(_ now: Date) -> Greyed? {
         let time = Greyed.unless(
-            !shownWhen.wrappedValue.later(now: Int64(now.timeIntervalSince1970)), L10n.t("Can't be in the future"))
+            !shownWhen.wrappedValue.later(now: Int64(now.timeIntervalSince1970))
+                && (setShown != nil
+                    || times.values.allSatisfy { !TreatmentForm.When($0).later(now: Int64(now.timeIntervalSince1970)) }),
+            L10n.t("Can't be in the future"))
         if saying { return .during(true) }
         if let q = setShown {
             return .during(storing) ?? .unless(q.canSave, L10n.t("Nothing changed yet")) ?? time
@@ -583,9 +618,9 @@ public struct AddTreatmentView: View {
     private static var checkText: String { L10n.t("Check it, then save") }
 
     private func log(at d: Date) {
-        guard let t = when.resolve(now: Int64(d.timeIntervalSince1970)) else { return }
-        let entries = fields.treatments(at: t, u: TreatmentsModel.millis(d))
-        guard !entries.isEmpty, asked == nil else { return }
+        guard let entries = shown.treatments(now: Int64(d.timeIntervalSince1970), u: TreatmentsModel.millis(d)),
+            !entries.isEmpty, asked == nil
+        else { return }
         // near a pen's entry or a pump bolus: the same insulin never twice without asking
         let found = near(entries)
         guard found.isEmpty else {
@@ -599,10 +634,14 @@ public struct AddTreatmentView: View {
 /// What the voice filled in, to be looked at before *Save*: tinted, and VoiceOver says it.
 private struct BySpeech: ViewModifier {
     let filled: Bool
+    /// The amount's own time.
+    var time: String?
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHint(filled ? L10n.t("Filled in by your voice") : "")
+            .accessibilityHint(
+                [time, filled ? L10n.t("Filled in by your voice") : nil].compactMap { $0 }.joined(separator: ". ")
+            )
             .background {
                 if filled {
                     RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.14)).padding(-3).transition(.opacity)

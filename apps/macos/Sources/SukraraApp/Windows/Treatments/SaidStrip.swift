@@ -41,13 +41,17 @@ struct SaidStrip: View {
     /// Return and Escape in the sentence do what they do in the rest of the form: a field of several lines keeps them.
     let submit: () -> Void
     let escape: () -> Void
-    @FocusState private var typing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    language
+                }
                 sentence
-                language
             }
             if let progress {
                 VStack(alignment: .leading, spacing: 4) {
@@ -70,50 +74,28 @@ struct SaidStrip: View {
     }
 
     private var sentence: some View {
-        TextField(
+        SentenceInput(
+            label: L10n.t("What you said"),
             text: Binding(
                 get: { voice.sentence },
                 set: {
                     let text = $0.replacingOccurrences(of: "\n", with: " ")
                     if text != voice.sentence { voice.type(text, in: form) }
-                }), prompt: Text(prompt), axis: .vertical
-        ) {
-            EmptyView()
-        }
-        .lineLimit(1...4)
-        .focused($typing)
-        .onKeyPress(.return) {
-            submit()
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            escape()
-            return .handled
-        }
-        .accessibilityLabel(L10n.t("What you said"))
-        .padding(.trailing, voice.sentence.isEmpty ? 0 : 18)
-        .modifier(SentenceBox(focused: typing))
-        .overlay(alignment: .trailing) {
-            if !voice.sentence.isEmpty, !voice.isOn {
-                Button {
-                    voice.type("", in: form)
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .padding(.trailing, 6)
-                .help(L10n.t("Undo what you said"))
-                .accessibilityLabel(L10n.t("Undo what you said"))
-            }
-        }
+                }),
+            clear: voice.sentence.isEmpty || voice.isOn
+                ? nil : (L10n.t("Undo what you said"), { voice.type("", in: form) }),
+            submit: submit, escape: escape)
     }
 
-    private var prompt: String {
+    /// The field's name, and what is going on.
+    private var title: String {
         let example = SpokenLanguage.example(voice.language)
         return switch voice.state {
         case .starting: L10n.t("One moment…")
-        case .listening: L10n.t("Listening… \(example)")
-        default: L10n.t("Say or type: \(example)")
+        case .listening where voice.sentence.isEmpty: L10n.t("Listening… \(example)")
+        case .listening: L10n.t("Listening…")
+        case _ where voice.sentence.isEmpty: L10n.t("Say or type: \(example)")
+        default: L10n.t("What you said")
         }
     }
 
@@ -180,7 +162,6 @@ struct SaidStrip: View {
             if let unclear = voice.form?.unclear, unclear.why != .odd {
                 Notice(SaidText.why(unclear, language: voice.language))
             }
-            ForEach(voice.form?.otherTime ?? [], id: \.kind) { Notice(Self.otherTime($0)) }
         }
     }
 
@@ -196,11 +177,6 @@ struct SaidStrip: View {
         case .interrupted: L10n.t("Dictation was interrupted. Press the microphone to go on")
         case .downloaded: L10n.t("\(language) is on this Mac now. Press the microphone to speak")
         }
-    }
-
-    private static func otherTime(_ t: SaidTreatment, spoken: Bool = false) -> String {
-        let time = WhenButton.label(t.time.map { TreatmentForm.When($0) } ?? .init(), now: .now)
-        return L10n.t("\(SaidText.amount(t, spoken: spoken)) · \(time): comes next, once this is saved")
     }
 
     private var odd: [String] { Self.odd(voice, spoken: false) }
@@ -221,13 +197,13 @@ struct SaidStrip: View {
         guard let form = voice.form else { return "" }
         let amounts = form.fields.amounts.compactMap { kind, amount -> String? in
             guard case .value(let value) = amount, form.filled.contains(kind) else { return nil }
-            return SaidText.amount(.init(kind: kind, amount: value), spoken: true)
+            let text = SaidText.amount(.init(kind: kind, amount: value), spoken: true)
+            return form.times[kind].map { "\(text), \(WhenButton.inside($0, now: .now))" } ?? text
         }
         let time = form.when.pick == .now ? [] : [WhenButton.label(form.when, now: .now)]
         let odd = Self.odd(voice, spoken: true)
-        let left = form.otherTime.map { otherTime($0, spoken: true) }
         return
-            (amounts + time + odd + left
+            (amounts + time + odd
             + (form.unclear.map { $0.why == .odd ? [] : [SaidText.why($0, language: voice.language)] } ?? []))
             .joined(separator: ". ")
     }
@@ -236,27 +212,6 @@ struct SaidStrip: View {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
             NSWorkspace.shared.open(url)
         }
-    }
-}
-
-/// A text field's look around one that grows with its text, which the system's bordered one doesn't: all of what was heard
-/// has to be seen, to be compared with the form.
-private struct SentenceBox: ViewModifier {
-    let focused: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        content
-            .textFieldStyle(.plain)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(.white.opacity(scheme == .dark ? 0.12 : 1), in: .rect(cornerRadius: 6))
-            .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(
-                        Color(nsColor: focused ? .keyboardFocusIndicatorColor : .separatorColor),
-                        lineWidth: focused ? 3 : 1)
-            }
     }
 }
 

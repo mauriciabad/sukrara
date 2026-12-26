@@ -41,6 +41,12 @@ struct WhenButton: View {
         .accessibilityHint(later ? L10n.t("Can't be in the future") : "")
     }
 
+    /// Inside a line: "20 min ago", "hace 20 min", "yesterday 23:10".
+    static func inside(_ pick: TreatmentForm.When.Pick, now: Date) -> String {
+        let label = label(.init(pick), now: now)
+        return label.prefix(1).lowercased() + label.dropFirst()
+    }
+
     /// Minutes ago, and any time in the last hour, count from `now`.
     static func label(_ when: TreatmentForm.When, now: Date) -> String {
         if when.pick == .now { return L10n.t("Now") }
@@ -69,6 +75,8 @@ struct WhenButton: View {
 struct WhenPicker: View {
     @Binding var when: TreatmentForm.When
     let now: Date
+    /// Amounts have times of their own: nothing is chosen for all of them, so that every choice can be made, the present one too.
+    var mixed = false
     /// A choice with nothing more to set (*Now*, *min ago*): the window folds it.
     var done: () -> Void = {}
     /// Return in the day's field, which would open its calendar with it (the time's leaves it to the default button).
@@ -85,7 +93,7 @@ struct WhenPicker: View {
     var body: some View {
         let later = when.later(now: nowS)
         VStack(alignment: .leading, spacing: 8) {
-            Picker(L10n.t("When?"), selection: Binding(get: { choice }, set: { $0.map(pick) })) {
+            Picker(L10n.t("When?"), selection: Binding(get: { mixed ? nil : choice }, set: { $0.map(pick) })) {
                 Text(L10n.t("Now")).tag(TreatmentForm.DayChoice?.some(.now))
                 Text(L10n.t("Today")).tag(TreatmentForm.DayChoice?.some(.today))
                 Text(L10n.t("Yesterday")).tag(TreatmentForm.DayChoice?.some(.yesterday))
@@ -153,7 +161,7 @@ struct WhenPicker: View {
         let words = L10n.t("\("…") min ago").components(separatedBy: "…").map {
             $0.trimmingCharacters(in: .whitespaces)
         }
-        let chosen: Int? = if case .ago(let m) = when.pick { m } else { nil }
+        let chosen: Int? = if !mixed, case .ago(let m) = when.pick { m } else { nil }
         return HStack(spacing: 8) {
             word(words.first)
             Picker(

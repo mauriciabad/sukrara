@@ -764,7 +764,7 @@
                 scene("heard", ["18 de lenta y 4"], state: .listening),
                 scene("clear", ["Registra 18 de insulina lenta y 4 de rápida"]),
                 scene("time", ["Hace 20 minutos me he puesto 6 de rápida y he comido 45 gramos de hidratos"]),
-                scene("other-time", ["Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos"]),
+                scene("own-time", ["Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos"]),
                 scene("corrected", ["18 de lenta y 4 de rápida", "ay perdón, 9 de rápida"]),
                 scene("unclear", ["6 de rápida y 18 de Tokio"]), scene("question", ["¿Me pongo 6 de rápida?"]),
                 scene("odd", ["22 de rápida"], usual: .init(rapid: ten, long: Array(repeating: 22, count: 10))),
