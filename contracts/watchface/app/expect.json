@@ -4339,6 +4339,211 @@
    },
    "ref": "390x390:eNpjYBgFo2AUjIJRMMDAiMUQSDqJKAJJRRZDAWQ5JhUhAxAtwJHYqlSiESCIx5xgmaYdmomt0kUnNBKNeCctFw9Els3Y7Aai2JyMgBYwKloG4HUTR+ByBQZn6aZSycQT2k3BQC0ciUAREGCEuEEgXMVl5tTQ8qISIQEM7Uwu1Q/AytgcbyopMLAobtdMnCZV6Cy3iIFJoU0YZBBQ78xJSoJAwFpUXnOmo71czdAI1RTBiGWzlZ3Dwe5J/KWZmCIBMmS5qiPQgycUGIwg9rKlhUbOnDnnzKoFDBmGgkpKSkLKU9GcYxJS4T45HcJ2FnNMETUUZHNMERRgYDUsEYS5nlFw5hSXtPRyoEsYmBQzjR1FjKeKKKAaxNKZfbUr6wK2EBMJD5uaiY4mmQADSlnQiRFDuaBKhVmhMoTt4mySVuJibF4RGhrGwFo5+2tm+Mz94dPnVj2fU3VjXdi07soT67s/KhFOSUxKLq6hSiouaamh5QUMGSf3py/rApoGdIlrCth5LeFAk5UdCJskKKQUGmxsbBoKDE8GJpPun/tn/9xfeXxO5bEqEAIyjs/NOEBOahfEBAKjZcAoGAWjYBQMIAAAAMmFyQ=="
   },
+  "glance-not-logged": {
+   "budget": 2922,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "390x390:eNpjYBgFo2AUjIJRMMCAUUCQgdFIWAHIUhRRIN8cEeVtqoZOlsFT1R2dbIpKrBLIdpCiZlAwkFZzatEI3iasfJxRgIFRqAVIogAWw1KlEhEDbCYwuVQ/EAQzSlQNGESNtzEKtYoaT7UpEFQzStEIgKqqOBIOolgNWwUFGJiS1RzQnCEYsWyOsnM6hKfuFKzmclzN0UnEeJm68zJU60wgbgszUgoNcXFxakVzqklIhfvkdJixRkKCTqKGwcCgFlEKRlaZlmxcXgBiCLIWpWXONDZLUzU0QvVyZ/bVrqwL6PGHzmYvL6+cWV61qqOBIcPYOC0tDdNJgioVZoXKEPZyiUAjZoU2AYZSUUNFVkMjYcVgIYHlYPUzp5evWjlz5owOBuagMAVQKKk74I44jsCbGoGt4oEM3EXTpIpaJQKnSRct10jEiB1DN6VW7BEHA04ihkAULMDgLOboLF2UIpGYIqJYIkBpQldiEhAczfCjYBSMglEwuAAAKx9QRg=="
+  },
+  "glance-not-logged-low": {
+   "budget": 7422,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "390x390:eNpjYBgFo2AUjIJRMKCAkcFQWFBRgEFRWBBTUgkIFEHiApyJrUolGgGCeExylDIuUlVUlDQu0jACGiuAbI4CiBQUFGLgTDQCSjAqWgbgNohNabGlsSFQGYvgZAMGATYluIygINQBQBdPEzbuaC8PDUoREsAwgcml+gFIpSCzoKGUMQOz4GIjQaCTmk1g7mcEmiRobGwMYogbG1utSktLUzM0Qg0ZwYhlc5Sd00FsFsEiNaXJJopb3JSCgNaxKirCLWUUgvsx3VAA5ELmqWjOMQmpcJ+cDuWwCAYJMhiKKgaJoAcmMHyA2pUUGBmYFDONHU1Ei4UVUFWwdGZf7cq6ALFXoE0zeZolDFmAyFJFBiQPQp1oIuwoyIgeRoIqFWaFyhD2Dvuty32m/I4qmW475ZXPlFK7JSf9t043YFiuEWjErNgqpJAiaqjIamgkrOgsJLBcAHfE8S75HWJUZr91ut2S5e7BKzyS2yySf8e0MHAkntAIbBUPVOJMnCZd1CoR2CZdtF0jEU9aStHf+jt+6+/YKTt8Wnb4LVnuO2WH/1ZnAQYnUUNnEcVgQQEjMUdn6aIUicQUEcMSAXwJXIBJQBEVoStnFDBiEhAcLQpGwSgYBaNgYAAAxIRn1w=="
+  },
   "glance-waiting": {
    "budget": 2244,
    "input": {
@@ -5103,6 +5308,277 @@
     }
    },
    "ref": "390x390:eNrtVUtoU0EUfU2a+oFCJwvRnUyrblMn4kIExUkUcVG009adSp2ku9ZFxxSEgB/GZGV14SNbBRnUgBuLWVQrKpW3cKvyti4LBSPGTT0viaRN8+uzK81hCMl7d87ce+aeG8vqoot/Cz1ETW8T1Q7FT2wT1W5DBjoKpNGJsQcTNNI0gB1VHYgQTi4v5kreSr4JN4uy75F2PDRTqvJgZVZp47Aga6t56nONByv1qUncLrs1T/TiOpJ3KXxGR5ooub8lUWiuxrPEUpCrOOfvbj2piykwVHmg+WtfRH3ZSjLj81We3I+sv5Tid8t1vf3DU1qMp/25KZwtbbi47GrYpwV6k+t5ct+T/t0UmqrxFKf+ypiBaHIhn/uZT76IdriDHW7kgj5ZfdVDxChv8DbI6ofJTi0vWTwmyB4pzlM5ydkR77uD5ul3YSh2rAAqxpgVEgjjp5i8Qu15aj/UdfT6jsQWZ9k2+TUDPF9xvxjz1MFG54PC0QXgpdJpa+WbLCyWY565hVdGp+tT0jeZ+7Vgnui1X0ZnzFrJxnFISd1wzSPO4xJvvQT6XX7OqcTgidb1KfEzWkqprlEch0jzWIDZyxMqRbm8TPQtjhhoomYItiMjTLbKk4Yg+2xxgdn3WTsTydbGJ2HKmHfXGw4KerQY0fxkdSSyiEWHW47HAJUJJSa5VAp3J0YseVXw0ZgYk2L8OtmreWwMCdNDyurlqLHVzD8IDiVnJRa2owQ5m8AjfVugQ6RM4CfC5LQF/Vv8NaD36CDjnEMlAAXy0wo5QHAs1EjxJVIuNkDZMGnb6oTSTsdpZyCbMeCLhw5yISgwxOGdCsjWM0Qz8LPGeS/RjWZBQ3AICJdtOSsoP8ThOPjM+WjgLGfJy60TkRv053HX86AxcDEWPSBQow+hQLUZ/gTv4v/Ab15HWuk="
+  },
+  "log-not-logged": {
+   "budget": 7374,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "390x390:eNrtVk1rE0EY3ny0UvXgrB9V9NDM1ounkpmKeHKT2RzEQ7GdbA8eUkgmW0+1fiyJJ81lBREVK+zBSykeRgVBD8H1YEHw4P4FLyJ4y2/wnaRKkbCdNDmI5OFleXl35sm7z8wzE8MYY4z/Cynkr42I6oDPLo2I6qBER0bDRC4Eo5IqfII0R+aTm88QTc3zh+7nk0dMhVpEUyu3T60kD8EzGjyTdnHaLp6wh951Rvus/fy43c4NvSqZmXw3/iFPZUiffTinN/dwzK7E4EplAYSitwYYARKoqATiTKzZRfw1ir/4UTvofMfodCRfRfxa3PnpRx9k9DH270bxJ92WgkcducXka9UYzBXXZfAwDp8x+eZb8CAEWn0HAU/0ngUtgk4GwIPPyc4PBi35Tckuy/DxEPYMQ3JR8oUBppiwa9J091GDkIlyZu9gVAG+mFPFZB40/cJIWfVNy7ItTBxnfdZZp4Q3CDSTMr1tCET5Kq16tJJIlPUa2wjNuu6GRxdLlDfdLa/+sum05s0cNiZWVRip0j2r8Xl5j5aOuVbBcp9Sd5OqZMPz3pVorWl1j2hnzXBumMAPr+jCYDqb2BreFOgo6cn9xxc7ST/v/AVRMZjDWUkYWcY491tEVB0IWHpeFnyJAdSzJJhTTtoPkwJC3BFAyJcDzrmo+zCRnO/WAcDJy6wseki6ZeY5IVTdNWlM8pgQwq9iUsBwIZLfYAVVh5GistcXAonGcQE/tE+rZNk+lo8vKYWVtosE9IcrDBTzbympRRWKVJNJ1LgScwJmd5Wt8R21e/AC3X8RacyKBIQCYVV0c/8m2S34YN+Yxv3zMcboj18tdcGT"
+  },
+  "log-not-logged-more": {
+   "budget": 7783,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "390x390:eNrtVs9rE0EUXvtL6g/oRGsVPbSztIJ4qDvbVsRD405S8GTtTjb0ZK07TdSDWrODOZVWyApeqrVmwYP0oGVUEPFQXC+9qMj+BUIvInjr3+CbFsTUmm5pBJE8huHlMe/L2+/N+3Y1rW51+79sFxI3agS1W9DBGkHtkaitNkjktF8rqoJZFPOkUb34RhKTc2PvtFH9RGsQC6h1rHBkrPoR3BkDpyVpdSStQ8kd3zptqTs5355c6tpxVxo7jbX1T0xTI9nkBvbGy92/gk9GMI/q8iMUvtZgBMCBiHJgHYvUULQGwUMSfZZVkFa+yOiTHy75q18xOhrKFyG/Hq1+F+E7Gb6P+LUw+sCh3fS81JqZfPpnoH1R8CQK31L5UhUGuWxU+vejYI7KVyu+7wPs+lPLBUzORtVm5wGGLIDyZwg67POrEp+Qq98olCSKkpyRwWMBJeHjAuLbVaQgCACBXYh7HliF/0IHTPWjQf9dalAC/6qQasGAdKE2lKjo7FDezhW1prQ3Y5JzCTZpqnVLd28irdnBPY7rZW3u4D7H6FU4i8uJ8psESWe9ecetfEZvFvEpDQ/kS88cknJgLz0HP0tHzNJi0XbT9sQdr1x0Cw7Sda0lh3oc1IXscbP8MV8B1OwwkbNGTG+ur7SgUzvlPUpDenkZoY48gFhpxy2koWy2VoA9hugwsrJFelG3L21NHe7PbojwaRyX9ybKbPpTZypeFg14Y2Srdw0ZEKSfo4OUc87GCbNTAA53QNylLMMZYzTF4oyemCSMT/DLGFJEIcNdBoC8wLQWToeEKDBxm/IrNM7sY53gbobaGR0hxMDUWtsHNUKI8sFMircjVLimqqbEZDOBimXARioDfAIVQBFzBAW2GSNJxMdNCIIfE0n1K8Nh0hnLMEjkHEiG3qH2jHJy9/ypuGK7zuc6z4peQycWwaeQInxY7fXvu7r9TfsBhNTh9Q=="
   },
   "log-pen": {
    "budget": null,
@@ -16089,6 +16565,211 @@
    },
    "ref": "260x260:eNpjYBhegJnBgZFBSb08NMQFCMpLQ4EAn3omhkJJJQdGQRfX0NBgY2MTF5BGB3w6FNgYmlQYBIWNXZyNlZSUjA0IO8qAmUGAUTAtNdTFvTwtLU1QgAQPkaR4GABnFgNFNgdBZgVnJEEhJVcgWcrsyG4ggB44LAYnWBSmsTvc5EhgYHUwgmtRYDBhcQbGJpsCTIhRSCU5Q8iAYRpHgDNHQBt3wQ5GgWBGsIGsoeUVHeXFAaFuaaEBRXDz3RZXqQQwMLA5pDArpDAKAN0Gl3JxSwPGJgNrgapAMSPcUSzV7ptMgTQwISmpuLg4CkU+ro76Mjfq6/rIJ71Rn6twp1vjtBQXYNoQdt1vvnS/SVKYSpKbaVF45APCIaYc5AZUDEWJSgyjACW7MgNTDzBrA0sDYIwYm4YaAwGePKvAKlTAoqQaCsytaUlKoWFpQATUha8ESVRncBQExjgDoyBx2RZUSAHLqPKCkRABAEicUTM="
   },
+  "glance-not-logged": {
+   "budget": 4026,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "260x260:eNrtVD1PwzAQPcdJaYDBDgKJzTWhrKFuy5q2pnOV1mItASzGsoAEC4IF/gASK0UwM/PnuBRRhQ6BroUnSyfZ79n34TuAxQKFmICsWt1Rqq7tsUYU8R0425Qx4UjWbSlDjUIdFylECW5C4Gsq4yPEz05FFBjhxhjVtPbEcDZHQHORFwAEGGUVAru/ImfJeXZFshKPy1FKIP125Ig6a+XYQXh0GkTgibYfJX50uyRa9Cu9XB6gpo8/iCVTRXN8udVDW6Es9YTwcrVWSmFpuq6+OLel6b57tffUQDtwmKSCE5YtZ/KGq+/uH9/fRJfz9SiZjWT1+qHcGyyPXvzRqz/sfLo0AUZRzUcx++FFDf5R0K4UAmn6Cvsau1s1jKoV9qzwgpErt02GROr9zKKqaIIc7kCL4+VzDSm+Ye3wLxTgA3CWNp0="
+  },
+  "glance-not-logged-low": {
+   "budget": 4020,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "260x260:eNpjYBhegJnBgZFBSS3NxdnY2MQlLcUFCPCpZ2IolFRyYBQEKnZxUlJScQFqdHHAp0OBjaFJhUFQ2BikHggUCDvKgJlBgFEwNDTU2CwtLTVUUIAED5GkeBgAAxYGBhYGNE8LAoEAQwmzI7sCigwjkMfN0MDEEMDBoMCMGmiMgs7MhqHBxmzwCGIUUknOEDJgCOBkMOBiUGBkaEAYBLJBUETJGJgAHJLgwmaLq5QDwImKhSGBBdVNYC0MrAVuzImMcEexVJsvMgXSJ3xafsW03PRfCkQvg4AuUVBiElBiFBAEImYsKUaQf2mJ3tTllskp6kGl+kudJRK2cyU4cyZM4y7YzplQii2gjMScUtSgyBnuACYBI6YRlmLwA2CyEFICJgNgvgbmbmPTUGMjvHlWgVWogEVJNRQEgpRcXEE0UBe+EiRRncFREGg4SYWUoFhaWsJIiAAAxBhA0w=="
+  },
   "glance-waiting": {
    "budget": 3779,
    "input": {
@@ -16853,6 +17534,277 @@
     }
    },
    "ref": "260x260:eNrtVL9LAzEUjq0/BhGaFnGtad3VUApO/kht6yToQbFL8UeUuiiIwbq4iNFuLnqbUkQI0g4u4iF16WRHBx36V2h3X7hS6nlqBSfxEULu8r3L930v7xD6j9+OTvbTDL5IPtvCoVS0kMJB53ux4Y4Pr5TS9XK6Xgpn3m94KR12wfsjNr68UC/5HYAe4ZLgzdr4eCGbfsk62fpcMhKVcvSiGL9OQVbivh0Dc+l6MTQV1we95toxMBDTkm1igfG2PI/sl218ZK+9InXg0Hw++ZgPzSJ31d2cjSM6gtkkYROYEKLOEF8VqNfiS5QMYkopCTMWM8Q2b9R9mcm8VX2wINRVFRaoryb3kDw0lVJ0TNlbENyuZpehLoV1I2vPZu1JyiNlH8GzSuxa5jHh65Z1V5NSVitGK0M2o1jSdNflIcYHRUAVbgtoaWL0sC82zF7qTOgyBMSOydckHhDyQK/FJoZHPWeQ2HI2BfhDowKcAa/YNGdTFIYmM0f1972UBN3awacLQVujSfLzwpEhA05ptICHQC2+zgCYeSqtW+2/Osc44N47rR7ifsM8ESKnwHzAg7pvWHnIOxWj5I/+Dd8AY62pAA=="
+  },
+  "log-not-logged": {
+   "budget": 3422,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "260x260:eNpjYBgF1AYsLqTqSEtSIlVLeQFuOUYBLILMxsYGONQzCSzHqoW9HJcNJawOJdjEBQWwq1fkKpjOVaBEg8B2cVICWqqkKGhshGJ8aAAODdy7Z05LmzmjIzQ0NC1zZlrWKhDK6CivWoXLio6eM6tWzuxocQmNWjVz9u6ZM2euWrUKSM6cgEMDMKiNlEIDQU5SUg0Njb2blnsXyHBxwZEwBIAxJoiIPUElQSAQgMYklphhzhRUCldJCmNgClcpclMJCjebANSlrBKcIWRkqlJchWmD2SI35eAIjwOCqiU9Zosj3DdnAs1mFHJVTVQ2m+RmvgBvEDOa0CqnMCkB3Q0EwOhTUoKyBYWUcKUiIDA2cUlLcQkNSwMiYNRDGECAM22DAxTTQKA9eNwFjCygRcAUArUuNFRJgYBXIF4ApUNDsHcUBUcLQjAAAMbET/c="
+  },
+  "log-not-logged-more": {
+   "budget": 5680,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "260x260:eNrtVD1PAkEQ3RNRQ8Wg0RYW6I0Lvehy1orjURKDCyUm6EZpNJF4BZWGmCst/LpaC8O/MLHkvzhrDIHLXSIJJZPJZjM3b9/MvN1jbG6ztkU5LUId82khuhX9zUqGBGNCbEbkLyRfQiHLOoqhHd9uh8UhGZ6fSbQeEi0+2znHBKQ4swBWBU+PxeNIC+dc7gQJPc/TF57bRTKvj/6zIndv9eADqVk8Uu7VJGDF9X2fULKMtA4+Pf/tz4lRFFE13QCF2OI8j6YkzrEiht84/DIbciqV5+REqRaY+mloVmo8YpwF08zhBVs9ArZtWWPqxpb1Ml6nhLSlamLXEZUipJm6y8qDnLovYs0AZaMjdgvo9tjGpX5y9GsP8lX9bqPuqH4VT4HFHVgri72OPHFCLxNxjYyLQpQasK5kCag76pF0ATB7ksAEebjyeEiFuwTUZ6jPlRnmkpFDNXT4i6BZ0bEZwH0YUdDhFImiCI7xHzmkFM8KI25dku7UgihIYyWIbPzXlDIbg5KS7hI6ev4vZOwHNll1CA=="
   },
   "log-pen": {
    "budget": null,
@@ -27837,6 +28789,211 @@
    },
    "ref": "416x416:eNpjYBgFo2AUjDzAKEgpEGAcDcXhBBRZDVUNFbFKOUsEpggwCLI7tgorALkpEoFGAliUCalEGAeAWWyOO1QNRZSnagRgKGJWeKUe+FLNcZp0U5v8IkWOwJsagdMgpjGiGsq+VskA7DDxIIiAulMwVufdVA9kYFIolV8kyDtpu1YR0KlAo05oFaImeCEIHa5kWF7RERq1ilF4GRazuApvKgowsBqe0J0kyL9ouZrjL2UFBhbDaaKGUAVMSh2toeVVq8BZgCHDUHDV6t0unjMZmJFMY0kHqxQ4od0EDNBgYUUB/kXOsk0lggK/VAwZOBKRLUxLL2dgL+8AgvZyN2XH0PDytIwOYeWpcKM8JrmAGJyJv/QX/dJMBHrzpU6TAKvhK71F2xXQwtbYxaMjNNi4vMQFyBBkX6wEClFBq0So4xnF1kQsMkYNFgZBBmyBDwYujoJKCgxKioKCQkoMjIqZps1WycuE4ZYyuaoEQAsTYwMGFyclYOAYGwq6OIBCO2P73MrrcyuvdYNICLpWBRK81gOJVrDl2Ium0EBBQdVQJdVQF9dQJWUTBrae2V8zXdPnzv5WlbGsCmhO5Yn9lceqKo9WZuzcX/WAQMJ2CQB6RIiBNdTFSTk02ZiBY93s73NMIvcDTUtf1g00J33FuvRlVSC0cn/3BwKmAT0IDGElZWNg4IB8yhI+++f+7p/7gWZWHgf5EYSOzwGhk/vDJ5CcDZWd3UySsaEkk9EyarR2Hq2dR8EoGAX4AQAljbb0"
   },
+  "glance-not-logged": {
+   "budget": 2027,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "416x416:eNpjYBgFo2AUjDzAKEgpEGAcDcURk1qCgYSqUYqQAAMjY7CqgSAFRjlZpVxnYCqxDCqxKWCwSp6q4byNApcpqppcBxtr5Fuo6Nu8jFHkuLACyBZ1B5yOTJFIsggqwZp8hURApgkJH1c1NPQtNNII3i6i6KQZ1GqVgKJMyXyOawGYxVVUKggMFGerBCTrWDIQpjE62RQCQ08A6DwNlxvAAAQ5VgDVVrYqQbCIsYgRMGMCkYhSCcyo9IhJrgjTWG74llz3LRBUcz5uXVSCP2gyDBU7ula5eK1iYF4GEREUWxOxyBibWmyZmUkpLTW0vDRUSdnY2FAQaNqqVavSMmfCTWNgclUJgDAUBJgUoB5jVkA3mgkq4uKWFhrRATQwNLzcRDQJWIQoKSkhfIoIDccUMUcjNkcjjkAg21nUUZEVRKaIKKYIK6SIGkLdBgQZHWnJxsZmaQxszW4KGLEAM81ZMjFFgAFoJshkYcU2AYZSUcMUicAU8UBBVkOsQeeqWmyVhC2FsBgCDTFidQRpZDEEuQ3s2lYRwxCg24QVKMxngmCTjQRGS5zR2nm0dh4Fo2AUkAMAh65iqg=="
+  },
+  "glance-not-logged-low": {
+   "budget": 3440,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "416x416:eNrtld1u0zAUx71+wbQbO20DbDexO6aBduMEUU1oCDetENDCmjFtMHVIVQSMy3aIB2jhAVg27mkAaeKyk/wAvAR9ldxgJ+1gTSYhcYXmv3xxZDm//M85/gBASUnp4mkG/avgjKri/66wj+MYZ+l1aiYuc4rY0RBIo3YJnctKEUnTiATmGF+khdLh8np848Ef90mnhOi85SzYFAJ86uAPETz+ETGAudCJ4qXKxvS6NBqWSRuH8ZzNBE0nCTTjd75Heby59U4MkP4aSwEJYwdlSejdsOTMZZPBBBqxblXvSVqXAnLz+OWb4zO0zOswUyCyay9baNbqhAbwNcsxzveG0UaJVmubqFDV8ocT1Kvtj7WINli1hhbqrVSHd+w4Z5KgFp1ugUWXBhqUBV9tjtuK9O/bn61JI/7qliBCOGLivdsHe+UBOS1Iqra4Pu7ptzV/1PBHde/TmieDR/2fDTnDTQRSEKWMaBlI4zNuZQdjmcx2g5b39u6X4HlfBLzh8Yf7/LHP616w0wNZ+l5nOMvMq02xzUwR55hdpG7ecDXjqc6maXO94FmXrPQlbdfnD7q8LmNJa3mCZs93XAhc8WGOuRo8QlDE7pWmG/KnadlK8OJk9OQkaPnSUpgmb4TethyRC8pJb+IogQw2i9LbfpF9yGPprYDjBTb1iruUMEyY1FxBzlAbqntLvc7qdVZSUkrWL5zKj2Q="
+  },
   "glance-waiting": {
    "budget": 2096,
    "input": {
@@ -28601,6 +29758,277 @@
     }
    },
    "ref": "416x416:eNrtlr9Pk0EYx1tLSdTFe1UGJ3qNkZiYCFcwcQI9EDYUr13V4PG6ETU5iw5GHN4Ai0ElJ5ggosYbWB064OJg4mzi4GD8G1Dc/D5tkdr0peWliYN9crlcL8998vx+G4u1pCX/sezjzaS1azPZTJ6dF02ksWOuUdVEb+7NUv7DlBgN10kqfaUBVNzLf1lf/FVcP5+zzlBF94LVd6FrrYwqrplvXpimyuq6NP/jeiVt8cdcqOrBQr1CylSisgtL2NP9Uasu6W/TNnwxXGTej1yWU3ie/0x7djozW8ROLEelJYkz813knpQNw8pFprXliLC5JkTZMKzByE0U98qFsbmdix1Krq7k7N8VspHfUwd2zFXS/PfxPXZ0NiijZjf8JgyIOMuM+0PTQ+xQ4+mTYcOBIG0SOz9hagyK4sPq+/0WmxwO2FFlbgmVM6JXYaKauwXeGeOnvmLHJT+u6HlCBA9l8IBrP8AN7wrccg2aW+HBjJMXjH0szb1P1lrS74zZBYNdnDHurSXNdq2UMncCTCHo2EesmnbA8RRzq9JMOdjgXilYhSFj8hb3wWxBX+NqTIDGTzrQxFkHR9xLQbR5UU1rk3pcij4NTftUE3NMIBpaa4pbQrAjknVo0cOhhnHBDgsc3GuNA+5lf+hMRrhgXiOpC4WQeYOwEH7RIB2tLpKShZS+q1sTO5kVp2NywAv7LCL+Qgg9YfT1rOibAFMOIt5KSgoC5TTFzG2pLktzk8Nfog1pVfPrk8yiPFAYWOoik6CMkpElGjICMpmtFKJBhBJtwKtNgyMJwTmnYutmYCIsKCdYgozgIM8LqpMeri4RB+5TKaYYncMFbyt/7qz8bwSOpAVPZ3hJ0EFbsov2//Nd9jiqHZWP4HMk+oZFJIGiPcV2S8PDEq3wztjFAloMB3Q6DJbndv2HjYE2Ql2JUWCfOTFi3UoaZ5gqur0IntKoWaVC1caUmhdWobwjeErdxGtJyouQhZa0pCS/AYYqWo4="
+  },
+  "log-not-logged": {
+   "budget": 5431,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "416x416:eNrtlUFv0zAUxxOyAYNLHbqKcWqdDiRO7WxOXNbWLhcObCwNR4qK1XEqaJOBIzAUictgUpGvICHIjXO/AjfOfBf+TjUNJpW0IxKT6FPkOM7zL3+/vGc7ztzm9h/bGZon7azSgzx55oDlSCNXkjzFLYbqfp680VcyratXXstyCTtqWtqF7qdCls/F0ZSw3uWNvVIjn6xzC8NipbnSJbnEd6nbKzVwDQt50Bbqd5ft1Sr86xJ2bXjILzKIPzG8rJZFOx+jhM1+2j+n0dBremJ57mfTkg/UvCXJFyNufwvvWJrqx+MRrXX8ZkRWjHlHk8/xNDR6PTFDhVUYY8baMCt+rcJNqp8ZZ8mobWPe66Ml/JFGlsMf35neDSGJllPaAUs+sngvBI3dHIlbWjQpRrJpnt2pxLojZIj0RodcYuADG0ZaP6HqUeIsCESA3Qiz/8Jk009jUhRQOHWidmjN4VuRXz5WgwEyhac7mL+67XgSfbcYyYEjHwQTt9BqP1h3ZC+irA1PYPnDPlq5E/FeBAK+5SxE8JSPfb9G0LZf8Ek0udMHBMLaL1PaBpG7z3nXB00OrDa3cEjDseJJvxq1X0WTC8H3KaesQ6p2FbROrKReFDQx2IbsdNVWTNCA4z3wSWW24w/M03Jwu78poeXjhT/eEMh0uxMmIqloVbA1yhgTW7aPmmJNOy5ajPH0LW7NQDQygoDMp5SGm9YTxxBrcdZWtjRaHK/wKIRgQgoh6WqIL2ZWll3Xoq0aMjaoTQ1BGD864xGfqr85K9yTzvUYDTip+BCA5RAaYPkIFasTBNC2s9Q75tqAN4jqCRsfLhyPk5JC37ZXFZspCaGtQpAe+BfQht0MNCvSt30ruHaSQB3llXtqKmJuczu0nwmGq6c="
+  },
+  "log-not-logged-more": {
+   "budget": 6598,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "416x416:eNrtVr9PFEEUnoNDgjY3JxC0glkw0crbt5eoFdy+PW1MgLsBSpBjaBWEtUSNZrEykZBsZ2XidSZaXWVhx7/g/+I3t3iCHLDoqoW8TCZv3r753o95b2aFOKdz+o+pR2WJdsGED7PEi99QhmjyajNL5/q0WcwSr/VBplXtHXVPU9FzJi3axaV3hdN0LrVSgjVGZl4MT2VTdbnC7uBY5cqSzCS/A0uN4SmM3UIWaPlSbcgOv/DPelfCdO5AbnKSbh5XMNTR2d94hKIoEgNxwoePJM4o2jouk3GC2fqk0VPhZpdKi1416XaMr/EO733RFu2libatBIbCJ9HeZxnHsboeQ1PPWK840HDPmG5oz1TzfazrDNPR07Zv27HoD8MNLUei+LWIdw0UANsJYR9tNeyKxve/0q2I74bRc0rQ4C0keiHCndP6yOE6qRtNutNUY/u+wRAUjqJRSYo8Ixt6WqhxtqdQknpWQQjr6pppvm07A4UaWWUhlFKJ/hmoP0TgfC86267DVPi9WpUTVarOy8ueXnPkqOBZ5boOVRRNCuU4ynVW1j2qOIq89luwIIYXRNGpN8pc87p1UCD6qqKnWDfz/ozkepUbVa4HUPbn5nm2aPkGhtUR+bIYLIuCIN/Z3Kl2q3DH9QLlKl4ery/mXPL8moN5ZUtQUCXfw0aXHCC37x8nGTaQYuoXsMdRh/sLIae+Ltg8UDx5YK/62a4abdftZCo8nhZmQ6Pe0PJaaypr9gknYlbawpI0awoSXQ/IYzWhT4YFGrKN/gIaQFC9WOKAmL8LKwqsecx26fHJaNAnIriBiKw/SmHJU7IjtK4CBwTfxoOUISfIf4Ryv/rC9BKcR3KAgABtwmuEWQ6yUg68bTMKn+RlSs735D8KJEQOaTDMbM8ON0nNQ+ZBMEQob62BqedWT09a3mbY3jxgsJEDu0QjIOce49fFCtFiPpll4ulUKUoeDsxSSkg6D9APeaH743JO5/Q36Ru7B846"
   },
   "log-pen": {
    "budget": null,
@@ -39585,6 +41013,211 @@
    },
    "ref": "454x454:eNpjYBgFo2AUjIKRDQSpBARGg3KkAiaBYKFgYQUcsmyOJ3SaUgQYgqWbTmgEAgVCZJpOqBpiU8roWhLOAElI7IFANSLGUy0DsNt4U81xmvwiJZ6mVlHHX2qORvyLUsQDU7AmQraq8AVgBrNiK8SRTCnqDjhcyxH4S0mAgUmhVH6RkUTgK62i7SogpwpyJp5A9aCgoiCEUWkgUF7RkZa1SlB4G3YzWQ1/gT1eIjvppZIA0NklUkW/FAUYGAV2aCTCvC7Y0eKSll5ubADx/mIG7t1nDimtWihoGaiIFEJCygYwd6o7AmkjYMbjm9QqHvhSgcEZGCAMDNuVEKGgpGzc0cBQXuLS0Tmzo0mpylBgJhgoKSOcKqSSrhKcDgnzX7qTgJHlJDvphFbhLxVDRb5F24EiQI8zIoUso6CLRwcDR4eLa2hHs3FoSFA4NFSDNeCRxVLhMTkdwjRic0wRc0wRFBBkcywFpxJF9sAUjPJCSaMjLdkYCFzc0pRUXBhYmzKMDEWUWqwSECojt87ymIA7HTIqmQS74kJCUEcauiqViKBFJYyrpJbGwBqaligoKBrm4uISmijIwOw6+8f+rh/rZ/9YV3lz/+yfUJS+fC6I8WO/SQDh/BEawAA0EOgpJdXQ0GBjYBQDjUpfpBTWub/qWrdraUb60sqMHevSl1WlL80Mmz539ve5hA1lDWVgcQEapWRsHBqklFYoyMAOcpJLxv7Z39dmbOtKXz4nbFpV1dVKkLEr1mXs3F95gLCpSgYMoSEuxoaCLk5KwMQDFDGOgHq5CxgC1+dWXqvq+lZVeXwukN39Y133JxMyqx0lU+Ng7Eg5UGi0TB0Fo82VUTAKRsEooDEAAOAJ3m8="
   },
+  "glance-not-logged": {
+   "budget": 3466,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "454x454:eNrtlk1v0zAYx+0SAsc4L1snLk26tD3GSRGi68VJpXFoD61VXm60DemOaxaI4MRboeKEVBWJM9oO/QCDb7J+HJymKwxSJLRJHPDvYD22k8d/P378JABwOBzO/w1EV4PEQ8nJpkJsAL3a4ESzAMxFtX4EL5u07l60UAtSreeZ1QXMzeoju9YfX/oq2K2Ru7Ro61BqHX01MTOSAVWnf3jR1oiJ3Y3TwplaYD7tZugDYaEWT5lmtoUKnTVH+gUB2sH9l6vYvLv1mqLkmQuxgnLRWpmJVEib4YDZ9ZAqu2f1Q5CTEFvol/UfHD9f6cx3UqNkv13PyrvDKh3+kKrT1pvTu3Qmy4N6GKX+s+tGeuVvTKEYBH5j8grtPV5v+eDedLh+VrN0GVENU81i8twSyYqVGDiOE/SNtPfCAvP5HO18RsoMnteWR8cf9j/+3Yka5Th+Fjh34sn72Ch/QTcnCT9LBWBduzxF95YdjzUi+U3hagQpThwaRmXS2I8Ns3vbDM+jmpWBIhlvEXe7/XSnxw7bZ4aKkzbfo1uE5tuf0tVzRvCkyxw2PKfbMRwLPCxNq8ir0JPMy+LL0rcS0UXiL6X6Gh5LIGIOt9t+4p9sCklR6ZTJhly9VgACRteJLRdYDtkqprLEpHpMuUgMAftXVOSRSHQBU/7J4PDfFQ6Hw/lnfAchbHbq"
+  },
+  "glance-not-logged-low": {
+   "budget": 3011,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "454x454:eNrtVrtKA0EUvavrRoPFzOahosXOaETEwpmND7Ca7IpaxsVXZ8KSWIoPUthIQkCshFV/QGysLQTbfJizWRIMWQUxYOGcYpi53Dlz5ty7DwAFBQWF/w0NDwZIWakQh1HeWLcbDFCCPq3zwbSJBq1NupshSMcNip/WqIyRX1OTGfdsgYuIJ2mXLSne/u6p6ZzIszzHCvGZQzjI4/KSy2Rygr+yMLaboTFqhyglGJuUWuHqcbru4MKC96D1nGvOLkfJKDTBJWjMDtqcYNCWiNOJOhML/KlSFM7xZjfFnKvmvWok9XWLBhsOStqtHbuxGroKOu6/U6Qw0gzjdWxUapd7N9ewcdyJ6yfbQbXrQDlHpQqRIbJk7KsySSoNu64rBUv++2Wgiy+1q3ecejA7W46eb7fuflbTHqlJFydqtVOoHH+SCtCto5MiTnvhyMHoc7Mb6XV1JVfvd/XzrmZWFCaKl1MlAuDLSZqF42TJywpvsviI4hvgYD7Ip8Th3LkWdy/fRG/zghjCb0v1M6yJ4EISThT9kF981as0Xd6nLN6sYQt0hkcENy0uuzrNPBNJqY5UbgiqM39AL3lsCKIzT30yFNTvioKCgsKf4QOYRlqI"
+  },
   "glance-waiting": {
    "budget": 2249,
    "input": {
@@ -40349,6 +41982,277 @@
     }
    },
    "ref": "454x454:eNrtVktrVDEUvtZWq27MWHXhRqOCr0U1t/W58JEWRAVfmSmIUFtNEVwIUq5TXIgoBtuFD1zE1o2I4BUf4AMlgooiCnchogsX/Q+iYnXnd+4d2qnU6XRmRBdzCJfck5MvJyfnfInnVaUqVflfZRLj8yuPyuY5NrPysGJd+DdiYM6oCdlzP5M+neGN4wTW3SsascbPfnrW/5Na9r1fyHKK1u3FYda2JYC59q2tkPGM4s5rcusoTLSvrQXM9aFiAsvO5QP+oO+5z6xAYO358UH9w3mYQ1f56qvo+O3lJcqUnlGYTVnqfO8pM/2yb7HrOy3H8zCRBs/LdLUPIL1fW/zMwDBm//e+Ml1N22cJLF+cHQ5F+nx5oDV+gtM71DcS3i9+uVU9deD3XB0aKJ8rUkvujsL8cTdVCf5Mrb6d5+ftVGOFqK0hkxBL9kPGK5KQJzFRcPXgaFy0DSpHR51i7KqeRXq5meeoe42JCUSAZzCES4dzjr5YyegOWu5odJolzqzh7qHCKDqEk+JosMcsxpjaSVByY0JHwpz0vOlhcCLiKyLTF6l9zlobZG30UkRvDKHVStNL4HLHYHiNQ0PK6WF4Q4e3HJQ0d2k85ZXMdxVmQRAA3z02YhW3AxHszdkAVAmHBz+q6AWL4xDjz6AlgC/WWvdIY669rGy/86YGw66G16VY7+Q2JzZEcnukD1s0mCGA7oHEFDZbqf2DfKFQbQZLu/ti8B25ypeYoCfURyJMBD6mACoX5DlaH5RsLq2iuwK4FBw39gIj4q2VGErM5CYGA5XWcCPoVokGs9QeEb3WNLqJQT/GS6DeYC2+LMTWJpB19abQJd5IR5/kWC44o0fphoUndSP+IDJjGudfi9ivEEK2KByfOsDUXoljUkqJjZ7Y4vPFpEf+BKc4hmCH7KKbtE4hCAXur+CYQNz4IgqmaNYUxl1MHUp7dWkEHPgxSBpKDaVHfXzot72gq01KdyvZqqWUKt0FjcwEcExpjS9v7kJpqE5aWsU4KnYVx/3HS3RmUpUS6YRtYu+kQQTaPfxS0c33Ek2uxZWeTBz36mcs9RtFVPi5+Ccp4w1JObaKg38SUR18REplbMa53GpBVsKXBL7PITEElkDNdnBWGmwNB4i9yN0Ta/qfgojALURNCexuXvr2Y1ftJRHevIKXMwpc6y4uBCVYaa6CqDkPw9AYAyIC2YJmnXMUCmAuKDUrYtixZUGFM60qVflH8guoS7n9"
+  },
+  "log-not-logged": {
+   "budget": 6023,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "454x454:eNrtVs9PE0EUntJqFKLhbYsRvJRZSIwnYbYXT0BnGqMXQztdjqzgSm9UIE04CYZkEj34M3HjhRgJcU/ee/LO3+Lf4DesISZGsoVtQkJfJpO3b9588+Z7M2+WsYEMZCAXVXIk7mePSne6NJo9rHgQ94MDs6f7QWz3Rx9ivRqGy32AHen2lt8b7ymFW/isF2KvB6vjQRpio7epMfPlvfFgr1jOlq3DydEtGj3MFLUxEdQn2vWJoJHhxRkq18dmbMuagYsp5qW9IInOJ+mP5T/SaVMq0Ju/Ouss3mfh8w7KmgUcjrGK2SF+13RecPnQ4EpilOWFeZ227sVxjGqmtbYgG8JaDnT4lEdRRLeNLXQjXYzKWoilo3fpQh2OEWF82EFJT3pYwhWBHiCdTYmLA3v02chHMbtm0oa6z+TjLr8XRx+lXjLW8pXH3yPdDKMvXYRq3hxh1LwSxpijn3SGxJ1EAkXMcuxXL3Ksi8v+9+g5qjEPVyUSlDbpJy9OvYbe/+b/A+hQmamAEnB/n7lqDarX8L0nrLbDT9tsyVfrjKa31UYNOsvXoNR2Xf+g5S54zU/b2K+D+1qwi8LTnXdyJZ9X1vgpL3XBV1vboAueqk2Y5QWkNpcQv4e2UrGh5pwEMEFmhSU21mp+qJ3OgLfo2YDbrtr02VCFSk2164EQPuuqrVYuSU1eWc9l5laxlwobcqn3ekPFyiX678oLJIuXbZmyUpKJLqsCCjkcOuccCjmu9XF4GlQ5x2Rd6Lrg3JVK60VXSiWk5NPaLuF6UkqMWntD2jaXAvSKFphXFXKBs4KdDqjkU86TmCHuCiwBHzQOT9XDow+oVLc7LzL4Tc3ReWZTUVDRs8lyOHaNHuwJbL0KuwC31qHXSlWQoJdPSTwoQEPRQ4JghIBSuhXSmAZ+z6Ei15P2dCFBNk3Hh+r4VHCsZYem7Hk7Iw9EWVE6kIFcGvkN0u2/1A=="
+  },
+  "log-not-logged-more": {
+   "budget": 5816,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "454x454:eNrtVktrE1EUnqSNWEXoja3auJmcsb5WNXeC4Cptbkbctc3cRMRFUpPRpV2kA+4sVgZXogjGlShSmZXgRshWd934A9z4A/wNficTlWpqE5lIFzlcLsOd8/jueXwzhjGWsYzloEpCyIX4vYrTHTEdv1t5JRxFDoItPYrEdt6NAOshz6uNwO3RznD1PfZEDKDmNYdJ7FS9MVcfJLHtxwP7nDC35upbx814s7WdnW6J6e1YvbqZejmzXs7U3RgHJ2mWZy/xijsDB0rorGdMyB6PJYn786S/p/bhoEcml30oB0HQX21SfftKWms6H3hrtPNRofGC+8Lf4FjBQw+T6Lc0AmEeddUPX0syeTzDl4ZeEV5D9fWqrvrhG61vhDDEzlBPBcEmB4Jh573010X7eYCg6lpbZMIeix5hTX1zpz+pTioM2s4n9qAcBsBQH4XA6d8LYQvnxlQ7fBuA6Py7Bit0BQ/AzG/7QnU8tq14cEUX2nqZoQJV+IqA8Mtn0fkQtJ9pPAMndFRR9qCmdPtFSOY+U/xr/3ELuhiKWY0Uxdkb53y+Y8WL4aMWx2Bmz1bJdmTB2HhqE5GRcihnkbTFTB7+iytCLlnuLbu4auWk3WUwW61Scz0tSw7l2bA/e9QMtSKg3Gw5eHabTrSkysPQ27TILqnosMZFNyZLCM2Ga1bzQX4P8rSz81XKpd0GbKuMxC3Joi2d60DuNvKwVWUbJ653pzdTBUMupnOAKq1cYSimSheXf4+eG+rPZEIqYFvY1WN/NmFUxCH+eVIaSy0RneGJVkqJEx7MoxPkQRWYbcSMonkt0qik4k7ej24xTbwqt3VZwj9cqZJWi4KHMaW9lkYI0AhmEK3LJNNQrDkAVCy9SrgmTAAGVjKvORaoLCvwFoegC7Vk6TWLLKlr+7c9L9FNJqCa/Azm5D0hcGXWwdus+KnGgf77ZP3Nefej8O+/nXa30It8X+zoAXxxJCTH1ZfgPZwXJfcAEWfEHLCvKlEbcHE1V19F1Ud1HO4xrk73RLmIqQaByg6b3E5cKSLtKjBqr/q4Aig9SWhUdC8agw8HgZrgi/dyiD3BheYSR4dJiurOh6YRvR3LWMayW74DSYHnlA=="
   },
   "log-pen": {
    "budget": null,
@@ -51333,6 +53237,211 @@
    },
    "ref": "466x466:eNrtlk9s0lAcxx/MBWM09m1OYsw2eMDGmP9oATVepLTGo13t6nEsBPDmFhkpJ0OCqbCDkqyGdCSGJWA44MXIwWS9aMToecuOHvWsDnfyMdAtEwwxJh58n/wO37Tv/fJ93772FQACgUAg/GtM8K9BkTQJe4gj7GSQ7XU3NJr/NL1oN9sa50oNpxcM7ArUfQ9Bl3LtXnu7gvpUmIa0Wyybug49EtaG7TtuIXF6ER1NN2xgy7NAWwTYw0b8ldwW7ESwLSbYTC/P9uOlBAXgoHdrKox1ZTqtwc5axAPGTagjLGvgsBqNJatPwJW5Hm2P5bfsFMBRnC9FsHnPYmS8lMENLUIFJ/MD5FaZi0k13e5Mpbzw/buXyFMFAyumbrGFxvL1VluKBkAbzWPDIQo0PAtg0JvZP96MmEsqNsldVwuFArSuwVMFNVstPIL7DQ85+FsPOyHsnEk3JoX7YyVtLF+hQP1svjJewgkcCBme4JILMLkUxf0lkZGd852E6b2EA8l159XdeSYqcjKIi6WAaBVaeZpAxCrQvy5tgFEzkiRAjkXRCIds4LY/7YDsZVHb2xKW9UBC/93uNPt9It+9Znw/R/mGZyaD9P55jhA/ZOtoaR5xvMRcAJI0i1wtAa01vfks2zT0rzn9m9GpZi1eL7bEdrGvj6TZwXghcnKMX2ICUeSaBYdkvWkwLMp+NOQVRX68zC+lYpVivJyLP5dnHxj6Z7mfVxI5GDgitZzf5HB/6QbgFexqWS4Y+hcl9rQWK6dkLaVspOIvslhjz/yd/g4R3E1kMLgnfjT4CrbaXr7yZjW3XZS1nPJaUTaLyuaq8tZIfYB/fGD5IjJ/t3v55iD58BLIzw+BQCD8x3wH4w/i7Q=="
   },
+  "glance-not-logged": {
+   "budget": 3476,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "466x466:eNrtlj1v2kAYx8/GGCmTz5hAO5XjJXTDRkFyYMhhk6lIuFcqRhJOTscUbLnK1iRVGTqkal0VdaxEpH4AumXlIzQfpxcoNG0galWkLveTZT334v/zv1cZAA6Hw+H8bwS4NhSBTyfnTxG7W7sgnhk96oeCAvLWuLJP1iAbmTROw6k4rPa6WvYqYXQbL9P/LhzPhGZzemKkSc44q/RHQPqWL17X5PGd+pJO1G78wcr2ghVey0bCSkd5SMKtGq32PEH0TPK1sPvbaVWfvm//iDd6F1ldKzFXyooZPmOG1fjYbEIgejsdsEOvckWgKkC7bUZ+Uz+auUV0pid6N7OrmXr7/IZhadLoh+ZjomqTAhlVj+Cq0anzXMdFEPitVnsAIuNFazm4zDbn3woGm6WETtjDAlWl+SJcemW5B8jec+HUJ4x9hve/DN/C4TkwO/P+scuy/+lvlxghFLwYuNR2D4PgOTzW4eB1MPz4i+FMrb4Y0SsFEOZBAIYC6O1FkPHCMHOLsvbgBAWeXdo+2JspiLTQXOZjo1dLYj/pkJTDRMgmtlLOB02nScdPOazozXOVyq5dbzFNlGuVDATkd88MfMeWYApe0jGiOnNLNzGIOeztQ+Dd22dNPw0v2Uv6NqIr97CUhpJuMcEoZnFaxjCKL1SF5WKVrGgpa7s2niQwlLHB708O//nhcDgczhK+A3PweqU="
+  },
+  "glance-not-logged-low": {
+   "budget": 4856,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "466x466:eNrtVk1rE0EYnrT5aAuFnbXJVhTMTkJqjUh2N7a2PU02OTQicXdTLQq2iSHo0XRDrmKTUDyJqYp4TLHguYs99eTB/AT9Cf0LufhuPqzQifUg9NB5eFnemXnneZ9554NFiIODg4PjvOHB/w2Ch5fzop8lWcTCoGWF1DmaGhVbvKG1lzUzjCpxvZ2U/0Y7RtzTJRIShhTo63xBxep167NHYAVPaFsRrICKSU0OkoMEQuN4JK0wlC2ghmT0u2NqgxneXtK2Y6Q/oxjX4WvOsGW7Oocp0PRbFKiVy+Wdl2hlkxUdIJUoPlgk4CpX01Rw19jSMFMwWDqzBmqJjOoJpC193Hn9BY2/E1mlcK/jhNpKIDOu016AckWvhM8SPJUGwbUXuLwJgk94xUhm/U3Pm9Rai+Rbhpg30+072nbC7YNtP7PCD6Lm6Qov1I6i94dzfXIxgtEYNoMy2L8eCYSe336VvESfafbJAxQ4Wqh++t3SQ6lSjGH5iMx+D4frTgYrD4ny53gklRGH5erknO6Gaz+z9YH/yO73dNeLENAQkNWj0gVUOr1HAYO5OOua013Tya09l+3JXmf16fes3Vy2wXGzwKSpii7RkmRYswXkp1aI5iWjOaNUJcOeNaDZYF4NnwLC8io5zjn7OaeTtT+s1I9XtyDL4d06DEGILRmNEJV9CqgthSgoLAWVKhbsywVIN0owmt4drHrD2b+3C8w/cs5h1u4+roPThBPiVSC7CoQ+iryy7KeyV3kvCpBOh3R+qgtsYuxPVedMhsXMUVOAEPupyl9jDv7zw8HBwXER8Qug1LCO"
+  },
   "glance-waiting": {
    "budget": 2230,
    "input": {
@@ -52097,6 +54206,277 @@
     }
    },
    "ref": "466x466:eNrtVs1vTFEUf9MqikXvKKmwqDvaxsei7W1F1AK5Q4lFlTvTsEH1mqWP8FI7qcZjQoQ08rQWLKSudOojEtxFIxISeQsJG4v+CxJJae387rxmph/6Osx0Qebk5eZ93Ps7v3vO75z7LKtoRSta0WYa3cAXCFk/owuCW0L1k4VhvMSWx/5kfmk08TKVnEglnkeDJ5J1HqnIFTVcd6//58jkNX4vXB00WXQ4uSZ623AWFtfECK0PTN9TkgtsqCo1DdYgp0IBmy0T9ukccBfFp2H+SF7DOBYPWrJM5UK4+8sU2O/dtG4IN90f8xZP+QzYAf8+X9gQSctggLWmpsL2fyOFITwWZ82JLGz+hDMRHovR2mQGtgARXpTwoZLjUwpkLJE/YVI1PEvDw7kXbICxjhmwI6ytML0q0pqaWnGRnQXrgqHKuJ/B7s/xUO5BKKFBEQsRkd44WdmUTiXnu+c4HUqZmVaZPZXs88JHyIy+IzOGCGvR5mGpYw6FEuq9t/nOrNPMNNMq2+CduTez3d5QWqbcfo3+rB5rfsDTLx37osLJ5X1QBrCU4avJ4w7PvWXOHYzw5b2TWmtxVLsDHlmbXvjKnUY4RMzkO+ZA0a8Va+LO9VE1NOr0CrrZAHpvmfeGGP5NHK6tcpdWW85lTje6atDsBSDApJFZhFd41nKNtg+/QMMNcFizsM8xrCJVjnPjK2sgQgi6San7RD0whPleW3YJJ6nJGhcRgyO+L0tYHFHqocQItu5dhc4PSgAEE8zHLib3dYbI4wQT8M+gHrkIrGin8OL2GargiQl4/9szFGz1C8G2K/2c/YEWl+t5KrfCIrC0Hmj1b75mxJn96quCBPbPxRLnFPWtJoa1CKmRQaMROVQEYZDVEiDYMl1PSJjChXOJGGHvCkJGWu0ehnSIw1xKyaICchXtEdkVs8pieMOjQp42BFhTVJ6MGjGXCTjlnAf9nKQJQwaik3FAtFO+B29ieI9VArjnGNsqTa47GWuOiYPpijhoCNNaGdTB6i3aEKY1RmBQI1klEA2M8iwVhxgCYnxhyyhbEEjHx28FCAurnz/DIDu7/P8JQ9LnsnzODsCa4t3oTmJtUlncxjyQUQK10j5rOqQ76PD9avQTQ7Ua2ObYnN04h/8TAMhTNt3iubeZ6XUt2u4V9gVpkGslZPD3hGuE31vQN9y+GLqufdWF3kzhNNK8EodQ9DBA4bKv2LTOlicKkbsAq7CKVrT/2n4B5GTPmw=="
+  },
+  "log-not-logged": {
+   "budget": 5942,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "466x466:eNrtVk9P1EAUn7JLTPCyr4AmLCbLdIkSE0OYwagn2Z32vMsyW+JJZNPs3hDRKifFSOrBBCGYVC9GBbQn/xz7FfwKfgU/g2/YagADaRc2IaG/TF6mf97rb95785sSkiJFihQHQUdllyKH32lX4vbQ8Gt3GJ9znbtdCQzDPyHXlchy1kvqUovHJPwGicKWL62X40Tule5CkrjnFxv5xVhv9gVJal2tDd2vXayecD203E6BvMiRnZETrveb/Mr28Mp2fmX1pBspp+2OM6V6GnhPCVxwIg0sKIt3DoMzz+LK6bXfzhz4a0RKCflQVnbbMitQWPBzsgr0situE3bdAQD3ic/G44qe/zagY777UMq6468raQ0+CfcB81767KbPbgX0akiveOyGF3ygwcfYhMd8dPR9H/lgKCVTfQGGRRu8JzhBG2zJ4LMn7wSokAkIrxGnpbghGfeRSrUi9sVX/N+FyNN79QuGAndJuI+98AfrrJL/dBUnbIJiZkSJImcs8d6nx+wWpyFwRe5i4hONT3O09Q3rv5g6FAifg3Z86xnoxSZODWHzSuR1FKPBFqsQGF02yhbJWCRr84Zdf03tzRadMKzV5Wjh/SYUNHOBGCUD32l7HYVs01yyVd4GmujVHrzRZDWL45g3FeEexY1XdQyoXDIW5ZHXUWWinN/jenHWem6ZS03l29uqb0zaWy2jxOubfwlnkLD6KK7L3jCVV0cnMvRbZ/Fnrmd/f2aiPUUNdnC/aMkOd5QsIUxhShgQckaIGcEmJV6ixTs4EULIGsMhzDpexv2P6pW0KBRQGIsCdxkMShW/ROU0FVPAuNgLFNW4DQCAa9z3c6tBNIjWPvYwFSobePj1M1k5LRUEnbZ54qmEq1B2RMeEqOLuPu1E07KqXtgGmJAot6bEmwiGNR2VjJtK4pJDFWgK6DhRMctMNQbO0U5QfKSsEO3jtUN51+mh7Z0iRYpThD/JrsKt"
+  },
+  "log-not-logged-more": {
+   "budget": 7156,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "466x466:eNrtVstPE0EYnwrU56HTACaiCZ2FEPVCOq0YT0in1UQPQHd2Ofpgl+pJRXcTvCgIbvRiSFR6MxxA9+QjnnoyXnvxD/B/8fd1iwmGxq2hMcZ+2UxmZ7/H73vOMtalLnWpS7+SGNUd0lz7KDqi94Cove8M4oO+e60jivnJOk91RLOeC9oVKcdDUvvA21JbOLVeiKO5T/t32tF79N780L1YnEfCdnI9Uz5xt3x8Zp/zkUhtD7PVFNvO7HO+Xw0tb51c3hpaXtvvQkolGs//Me5UUbNeJYabkwSLPOe25D7UbC454bMED4KgZRcn3e/fuL8oxZivCrL+VbIe6V7n7ryCFVp7lS5LsOlpshhuCjlOUuEbBn5VaonBdd1w25cXQnG6ihUAIF5dF8ETBSW1TzJYkdWNQF3y1ZWaOFvjnP/sBXW13vR0L8AQAU4A0KbCSoBvh1j9pRDiWmt2uBq+DWCo+oIRQ4OwERlOAWkFGM4eq8vzQfAs5CdCuAnAbiUAWuCsf+HQWX2psYdHwfOazKkm4B4Zvquqyd+22K65RBlBQs+EGCzqcrAnz59fjmM+Aqgtt43p3ZMzrzHTtSGiLFuMR9G2W9xlBjdyv5yZ83k+SIJYoSoz2pRNDdrgV7OCJef0XU5sw8y5X3RWRrzXFT5W8dYF6yt5j9Pu2pyzWnIelPAVSNR0FJM0tMmCIacMaAYkZ2cOY0MnCGYmrT3bvJ6Ovjqenc3bBbOozHzBsvX9PO/Pi4lK9IkPlOAsSTU22XHyvWDmHX9pp8ZsdvihecOQRVsv5ryNJQL8oAQ9zqJRsG893TRYsuI9yXtrMFTCSnY98jpKYgQ4O2W8/lziIu09ipUBc+HWHvnqyTkrRjuTHJ3Ed7UPTlqUQVuXuzy3IEYtaOZpmj8CNKIQGbQVTppGky7t+xWBANsBEccEZot7k4aJnuE0asoSpSulRC/jN0/PKzQjPoFBFS0+SAzgj3Nlsz6L9RbBDBi6nMPIwtDgAxoWyUQWhafxit53bwiwCUPq6Rj9heEwjggY1PXJBXWx4SzaWZDLFJYUxUcpTOyEzBpggOm2u3j4H7iYyPFEs96wUlWMWggHxadRG3SeSVMlRBSz5PosSn1ZIsJIGdXGrGjWQ+MV53zA0jelzGuFE6Xi/nki9VqjRFFpKADK0UjxZz3QrZrguG2RMqpDrX8/2Hd+76PUk78ogLSA72qq0QJ47VdykmKFmESHUWS61KUu/W36ASKyB7I="
   },
   "log-pen": {
    "budget": null,
@@ -63081,6 +65461,211 @@
    },
    "ref": "218x218:eNpjYBgFwwEoMRiiC7E7hLA7lDIrtMIEVAqFGFgNnRmc2BSgIkKKSpEPGBiYFaYxK2znKpjGyFDKbMDAbOwSwMDAmlBelgZVySjkvrmKUYCBgachhSNgGrvDNEYBRaA458y07N0drQUmxi7sBlCVHkfmCgqAmEBSUFBQyDjTbFKG2ZQq88kZ7otcTRmSGOEuFAAzWUOBIC011HxxlceRatPmDLWmDNPWdVg8yShobKSkpAg0s8p8caZqUbhqUrhqkdto7A8/AAD5pitP"
   },
+  "glance-not-logged": {
+   "budget": 2050,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "218x218:eNpjYBgFwxUUMQs0sys4choo4lIhpCjk+YCRgaGYWUCRy2AJu0Ezi0AzUFzYUYiBWSEYZAJYHaOQ+eIqRhA7iE3hKodBEZeBI9QEBQYGlgAXZ2N2BahKjyNzBYEqwaohuhmANrCllZeGGpsUuLi4QFXCAU9DKltACLtDCXtAKUcCA4uLi2uosZGBG9x2OGBWMGISEGRWSGEPMGJWGI3gYQwAbzIZ8w=="
+  },
+  "glance-not-logged-low": {
+   "budget": 1624,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "218x218:eNpjYBgFwxRwMDQwMUxgYRDArURIUcjzASMDJ0MDA4MDO4MBC1iUURAIGJgVghmSmCGaGYXMF1cxAtnsDAvYGC4AzWSGqgQSgmIOxiYubApQlR5H5goCVYJUw6xmhJopKOpobGwMVQkHPA2pbAEh7A4l7AGlHAlQ25kM3FkLmNCczqxgxCQgyKyQwh5gxKwwGsPDGAAAY8ITDA=="
+  },
   "glance-waiting": {
    "budget": 1487,
    "input": {
@@ -63845,6 +66430,277 @@
     }
    },
    "ref": "218x218:eNpjYBiJIDRQkEiVghId2IQZTVt6PS5HMAggibG4uDhgKBTpif66H4g8DjAiC5cXoCtUSQUpi/pSHf3JDVlcSQFdpfnS/R5b15u2ro/+XIXf8Wat+z0fuUYBHfA5A79KIdP1EHdGfVQmECKMppFPgSrnCQdgkUxLQOKwlzOIdwq5hobCVTIpKamlQZi7t4bu3jlzNxDse7dq9W4lvXcMbGkdXavKK2fOnA0S3r3nDETlmRMdu3d0AAVWrVrV0TlTSWtVaFjazFmr0tLLy6tWAQ0BqkeJBbc0zEADAvTYYUsrLzZOS3FRUjZ2cQ0FIqDbXJyUgK5Fjx0WlzQgSA01Ng0tL0sLDQ0VFA0FJiFjA1T/wvwIijWgmc7GEIAvMJmNgaaBEiQwiBgFsaQfJJXlFeBAWHNGUNgYaDUelcZmacAgCg0vB7EN8NlvjAQGVQ4FAOuJfOc="
+  },
+  "log-not-logged": {
+   "budget": 3436,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "218x218:eNpjYBiJIDRQkEiVguLlxBrK4mJsgE2cWcEIQywtAZtK9oBSDDElBSwKnYEqWQyoEhSCYmmhAQzGhoJAEg5cHLGEj6Ds3Zmzd69abFxe0QFigMGZQ0pYzezo6EhLNk4DguzdHV2r0lJDZ07EYiajgCCjAFSToGiYkkooWJABJghXZ6IS5GrWqKISFK6SFG42UUhQyV3Y0UQlyU0VLSQZlVUCVVSSTISMwk2b3FQKGIEijIpAQWVlB1RHCgoiQlgI7AtGkIigALojjY2Ny8vSlDQ6gGR5aWhaiktoeDnQR2kZID+imCmkpKTiAiRBDEVBIAIxlEBcFycl/BGBNaKhgC0NaBHQ6vLyckGJDmCggpyBNQkxKQH9ZWwEshGYIKHOUBh6ORQAV9RG4g=="
+  },
+  "log-not-logged-more": {
+   "budget": 4048,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "218x218:eNrlUr1OwzAQvpYCHeNIwBqOVqylDi8Ap8xFYJoRKDUw8msQC4gORmIDhmzMeQR4BR6AhXfh3IgS1ACVWJD4Bst3/nTf3ecD+I9QK2JEppgxoxatkGwU5ceC5lBObxQxJ1vHQzkMCojLzKw0fu+D7irhgWxivnPVAqwrtUZ5pr15ttYmtzJNU3udPD2mry/WXkmoWpz/ZJGKrWZsoTm15ixhuLAjYUKz3AevJKDkO4c9F0kp+VOyO78N8kwjvQvTe+pgTt23qRtjnc+2vovUpQ9TMW36uhdl/WMYiVqk9n3ajmT7HMZjWg3V4aJ5ACjXcMGnToi5SWkJ+x8kBy3hbPFisBvmiPSO4VGMMbwV5kRzWLAwwhXhysJHBpSRQ3f5Zse892G/QtWynyyn1p2XRMSnvShislwATrgvmjXzQ/E/iTcH4lKh"
   },
   "log-pen": {
    "budget": null,
@@ -74829,6 +77685,211 @@
    },
    "ref": "360x360:eNpjYBgFo2AUjILBAVgUFRkYBFkUBRgYBFgUBZGlmF2VDEC0EldRqPJUUQMcJnAXLZeb5CQ7aZrsJAbepmlSiciSGZtMQBRHEMhkphIRBRyGMAq8VFIQ5Eg8oaL4UrupFega9sDtUMWMYMc4moiXp2XOVFJqRdfLZCIIVM8kcEIjEGhOqdykYNlJinyLFJkE2oQUGFhDO1pcZk42NjZxcVUyXLVq1ZlDShYBKAaoBCpHbjIG6n2lO2maqOFNjcCXigI3NRKBpBJYgaDkTAb28vKKjrRk5wxwOIgaBaOY4Do7YqEQODwNnUUMBZkUgoFuYhIAkRDAllZebKykGhoabKyk7JhhHKQRVIIaEZUR088pO4CtU2AwNhRkYDYWFDYGGqDs1p1xrCfjWBWYBKHwZVUZx+eENwiihYSgkKsJxGusYYJCSi7OxsamoUCPM3Cs7/oSlr5yf8a27oztcyqPz628BjSzqvLmfoiNWIGxo6CLo6CSsrELEDgIzv65P6x83exv3SBDIGhrZeWx7tmf3XAawSjIwOKipKQE9I4xMNxYIoCGAFHXi3Vdz+dWXp9TeWNd1Y31Xc96GASIT7KMgphAQHA0K4+CUTAKBhQAAJ1mhrU="
   },
+  "glance-not-logged": {
+   "budget": 2584,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "360x360:eNpjYBgFo2AUjIJBAgSBWEiAAU4iALOrkgGIVuJKClWeKmqAwwCmEp8CBqukFusEBmsQiWJKxiYTEMURJAhWKaKA3QxhleNAklH4uIjyNjXnqUBljEKtMPcwgh3jaCKW5uJerqTUiuEAF0awSpsCBibhZSKKTpZBJdaJTiJKKeoOAgwsLmmpoaFBSsbGxq5KhjNndKxaKKgRgGKASqBy5CZjsC3HhUSOA7UzCgOdcZwR5hVBiQ5j8/K0tLTQYKMMcDiIGAWjmOA6O2KiENQvCgLCikbCQC8IOsFNADkjBYRcnJSUlB0zjIPUnUpQHMFSGbH8nLIDiKkI1gbEimhRxYjCFRIQRAsJRiFX0wQwi6soRFghRMxRidXQiNXRiM3RSBSM2AMFiU4ZKVIgQ0oEBYLFHI04Ap3EA40kAoPFHZ0FBYg1gknAiFEAqF6RSUCQxdCIM9FJMlGJxVCR1VCAgvQqOJprR8EoGAWDDgAAdL1DVQ=="
+  },
+  "glance-not-logged-low": {
+   "budget": 2226,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "360x360:eNrtkj1PAjEYgHsF5MOlL5/qRHvK4GRbSWCzILsnEHATNep8kBBnfoExTC4mDCaOht/hb7K9eMTjIzFODH3S3L25tk/7vvciZLFYLFsBwYTqFwayMsU0FHQgMn5XTgsnGxRpOakJmpL+sdQS+kvEyuYJml3fiPAoX17vmNWkr6ccNOcIJdniu976ozrizUL3/mEMuenyZnzu6ENjgFJCAXqpmoSGlVDimPOlcBFmly50e+OPN1S/iAgOPffqU+pgUmEzCfO69KmpCV/kglmoIr0ghby4jRhar/3nbLAGcTCX4bnlkkKWmavo7TH1eHrTcyMGFH/qv3+5ZyakJh9kirlkcIIDQtyVn+ZkW9XrIMr4nVy5U1QswUVCiR0lCsFIevDn3rg7MJIRkHZRiZTXKHliz2uXVHNNs2wAE+EQvZ5iAnEu0oPG/oDFOU1w8t+OhWBYLBbLlvENUlczHw=="
+  },
   "glance-waiting": {
    "budget": 2145,
    "input": {
@@ -75593,6 +78654,277 @@
     }
    },
    "ref": "360x360:eNrtVEtrU0EUvmlVrCsnvnftSavWVXVui+5EJsHutDItuhIfk3Ynit5mKxTGpgutDxy6UYRKB4kgomgWEUREyM9w40581e78TpoQiLep124Uehgu58458533CYJ1Wqd/kjbqtWNEV+TqSh2Z7NRE9npmJbm7uQqA2Dszt1Th82NGdMfHok+0RdhVqiPgLJbE1jilLtc2XYUmws/K3PdCrJY53yYhothAKH7Ljb+qFD+LGK2UiC6tCJEZhvWnxRrCqGOozNGENesI8WryrZr+WEeY+xImrbvo54fjz6iOsFSJr0tbKnzgh9Of6giFN8n7rxZL8yQPhKkz16zL19xfTkKKxh6XioulsYfUXpF6Vbxgs2Xpvghfe8PJgVa5lDLYoBTK3SnN2YD6HabPOSePOHdbunvGjFv/gNuYB2qL1yeFuaCoO/DzBmpq2Lk7Csrl5+yAHDKwKPY4d0tAysx96xccT8EmY4tlzIjKmWjSckt3ObHbVt9pddxG10x0VS+7AWQ2Om/sTNXko+r7CFJ4AjdkqGCIDng7pcuvPcKBk/5J1Uy48gujz3g4U6sgwUPqEfKw9Y+knfa4gWncLM8CeJGmZTX8MtOnERpTmpqDnOILPULwqiV11OhM1ZgUVt0WM6eUQY4l9WblUF4dy0Cf+UNEuA2VOUdiZ55CxRWsFUJr3bpJOsgYg7yJHRBqOaixmsCrrNajeXORVy7fDxmOa7uCFEZb3QDBk0GtT4VKKWw28IxQ+4U/QWeIX3lQIGoEC4Zipy8l1EizGzmNa6Fahlso2dJIU3SZD9N+Sw2K38bx805oexzvPVqo/DJydzXKoUcShAaLbpbcgkMr6tOO+Vk01Sj9+QZLpTGn6HMMAiNgvuBGHyqSTpbPnvRvRwTr9N/QL+1DINQ="
+  },
+  "log-not-logged": {
+   "budget": 3574,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "360x360:eNrtVj1vE0EQXdtASOc5A6G0d0MfZ/aoY3nvRGkr3lygyhcHdKBgHaQKoERXQgHo/kJ+CBUNP4D/wpvYoYissxNLgISfRqu9vdk3H35zslILLPBP4lY6P0d2yPOTFB/nprjpfW8Gt6VO2dvlYoZA7S932yXv0/1pDamo05X+KZU4UPZyCscwqB8E9WF9jo7d7p/cF/vTqquQ2AUo0BN8alN6+PMH5ceK17V7lMPZ94nXlDYMNm6T1hqHU0S1XOR57uI0/8DoNoe++Oz94yJ96ouvmX9yhsfs6Kw8jfzEf/+W8kMxSSPJaCXDRKTPMjCDAWJAnuW6VUtyK91RSAMlCMm987svCpBkryh7k1+jzenzHLT5O5rqGawbVbV259KvFKhaKLuq4R5FEGQt4p665DbGjS3bU+F+bHfJdCh+b6PD2O5ZHiTRsaIm7sZiVUMmDh4cTWComuhgG6sdbJMJqRFGw7dgi14nxiWQCVwQWqLXwsDEyadgYi3U0oG21IioWSF0c7DFfSId6rVRVXpkdjOSzWyQ/P8GRNItgp4B1xVtY9VNxcx6DCNLSXqYI8hyT4uuvMdFYTByCMFzl9k6v4njsnGTEC1Kd2mE0SOCjvfnoAa7jWt9Cq7oz13LGwppY/b1qqM7zg+cRgFddp2Z2GhVSsbcCYlzaK+76AzGja7yRf3debRi8W/iv8QvTJ1//w=="
+  },
+  "log-not-logged-more": {
+   "budget": 7974,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "360x360:eNrtVEFrU0EQ3jatrbfMFqnHZLcoeDLZTfVo8iZRb415S3vV1FdzU2qyohdRjHsUETF3QchJz/lzftsoSCpJakQKZhiWeTsz3347O/OEWMpSzqVcyBbH8MdmcZDBu4Uh1p3bmyNsozrNe3Ewx0Glj5dKU/xZe1ZBVkR/u9mnKQHkH8/A6Mr8ocx38wtUbLP55nLUf9dvKxT1p5jrv4vJ/age5QURnfaOvorwUpgS+acsNjxJpQrCGAMXALEPI7xS8SE6A7EZxvavYm6G7FFAenjrkQLDPwt82w8/s38+5Dth+MXz3cGYHs5S14aUn6ThDsLgUwB+9kCBhkvZ7XuA4PVDP/Ndh0ToSZ0DbRlmnqChtKFtr656rim0LlfJ9zJAjb6RfzGCC8jY4VsxGAHZkZ+zyN57pM9sob/3rJJblsHwtaaCSFpWaVvUVuR2SFtu63JNmqpE4MMnlN6XhusmsZMgaxWltMjZ3oeKWG+Ub3SStJHc03zUKe7Uk7SStm0EWatEXdVqd59PzTtprUrS1GSyB9uqojSNA2CCj1KKirL3XsewgoBdrmkwP+d/aE6MaxJaEfyjUVbxIlsGK1odiuafIasxPjtkrBA0VcRsRds5Z2wdnzNpjIcRNNClmDicixU7sYfphFXhbPeKgH/w78pF2qpE4GwsY3DQSJEVPqFlNQ8GEBCvrmRIiYm7mam4ONEpY0rPepGl/N/yHb9mh4g="
   },
   "log-pen": {
    "budget": null,
@@ -86577,6 +89909,211 @@
    },
    "ref": "320x360:eNrtVs1vEkEU3y20mhqTnaUf6ccBZrcfJh6AWfRodxnwjLhgjyguXNvYINxEWxvoyViSCh48WExjmniw7a03g/+Af4KJZxOtnnxvl9puQ7H0al9ehllmfu9jZt6HIBwRkZCPqI9Sv/APEtu/LCiwMHWIaVzwMPh0uLOQPqIPEZ3Y2CjjPMYNhUcZAAUv53cofNIpk891gEpeok9R3UfaepkGbCYRiHpBvaHA0FFvYIg8vWXeV12OnpFQ7ywDs2FONc4iKXQ2KBCHukts+4tY86FJfAywMLGWUpZlofHdVYuiIx52sogJVwMj0l0Oos5oPxniVOU0QLhOrEW8KWLb0yud5+x6IxEcPg9f0OlEtbTsRMSlhEmXfe7oIIOZXTVkTCw2qUQGF3YV1zIZbTiTmhqCxzibCLskD+jZiXLSF2iOJmpjmSy8D1E6psC+F4/Ohk12s8DYuvuqpda0LlxO/FZDrevl1kxC8Pg3fQF44avPeKFQwD3e+/L41upzwC475jjQ8NUXy0RKyv6VsUxzWl8aXwDXbJkEIoOMWBuvtjbWH2gjlpm29YpUidQd7NJkuXUtk5ws7yn+8BUc/yY9MNLKEFDNeTQfDoC/M7ohDlfuvaGnR7eiGJrCY1sfU4Wyllt5HMumlHht/tGeGhTEkffzHw6xEK3eGJwQNyikKrC1+Hm//gu59K09AS62tmGsfo+7znnKhOCFDMBjGPqCN10/2GdRDSTkmo3cu+1c83XlZwPnzQYsuSzsh/0c4h3yBr9dEPrzID/9Mg5jbrNU/FJN16qVr6Xc22LxUwn+dGG9nE5bkMnNLCYQcLYKth2ghfmdasnGpmuV/A7Kqf9Y6/4OlXgJUB05/oRcxOn/kyep0q5cTqWmVHGc6lZfJCLYq9hXKAwY4gjgEEr4qWLngF1HiJys/qIs66psNxzQb8AG5lBQ4JwDltmNAzQi+NrdWJGoshEHOGIZasEWx9ELWO0QzuwO5EStDKhKag2xx53ydCjZHeo46o3IOh4L9lQDVg+V1/F3zu43LIvdsHqs2u1IhAaDxy04pfP0CTKFszv7/j8haPeY"
   },
+  "glance-not-logged": {
+   "budget": 7902,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "320x360:eNrtVr9v00AUvksaWP3s/KBbfE5JxjqXIrVUgnNcmCo1uNfCVlI3YqQlUdhRKoQYaaUKFhYmFpb+fXxnu2qShoZ07tNJ9tn3vV/2e+9j7FrIMutaOE1sZwrPrnKVyaYQri0gXovlpfQJT7BmK8mRKpJPCbbpyVYoAxG2JYBsKQyVbbTVQqi9KdYSqRWhHMrsSik8mWHz5t7YxcPqDCwV6dMz3a3Nj2y23YqE27iHFbgnXIIDJm80L1dJvIoMVmtNyJNLejfUR9jpMBBzTHOeqkeYsItPg4ylQo78T/9xMvPZJ90VcBl6Fk8Du0vuFhOOgO+y7uXfIlr7lFSE9bCjxciZrA5uH9afW+vRZWOH1duXGwcTPwZVfqQ3554LBY1OMP626P1q7FhQuH3sbh9H9aCPh0518tfKK1kM5ZOe8M4mDUewyHL99U6w0R3VgxG3+43oDH9mryt6cWjOFLr28sVwoKUcpX1pDGutvxox7m6+p80TY5dbFg6EW/riWzj8+HnYP2yVtN4fGrtcOGvfr7BBPYg2P1w+PaCJeHNCPO5hQdBD3jURL6urgJe+vP5pz0lxTsBnFDUEXZAKJy+bJs+8/PvNn6zAoY6u2uZ0zeert6uPSyp2qlFZBcSiki+W/MipxrYVkxWX1RxsWfUBLCuXs4HjYovVftSJl9/Sg3lYYuclNSj6bWJxpbNb6ZyW1SmcKfpz7U5LwY8dd2Ddl+N9n2QksgpIJ7VIt7ezDotY8hYjDCMYYxSjE3BDMzDdvFaoDOsQeDtVTNy2Vc1WCWeQCTlJRIA/tA1nEIY3QFqgH9MOUM0OXgCeYs3hhGMYu2Nb0Bhgp2Okmrf31WDHdea8md3jRoJgd81WXso3WGFvgcmbxrua8Q2xohec2lk/RCuTW3uieqcPjIgWIRh/AW2UkEI="
+  },
+  "glance-not-logged-low": {
+   "budget": 7198,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "320x360:eNrtVk1v00AQXeeDCLh47Dht4BKPU4Tg0s2mkeCCNjbc08QRHIkMoldEfkHUChDXIiFOKAcuXPiHvLXd5qMhaXLOaLXetf3mzaw9u0+ImZFt2swsWpiuNCu/qmOhWsy+w7CgLYpKScIdtNVOCqSrJCnFtgLVjlSXo1ABKEpRpB3jrRnB7U2zS6SPWLuU8yrFgcqxRTM2vLjZWIGlKk1exKPm5sxW8x4ohI0xWBAe+4QAzLrRprVK89VksHEcE9bJp3gQxe8wi6Mub6C2rMw90gQvPg1WLDNy1S3jx5t5zJLiESNk+Nl+GcQua7edWUh4l7a3NV/NySvRrvQGfO4uVof/IJw+U6LCpl/+dfm6/9304eBxrzv/XNaVxn9UJHFP+bb4OOeZrsbk6b4Xq857ci8XsIet0dMQg9Mnhld7s0JA/ZoqQ/+o5Rf485cfUfc825fyogDj/dCv8ESa6WldreCtsgJvOxLFS2Gxe/Izx95V0w7Lh+H0uZL2f/M9ayFf0ZGh5X19/cu51TozZ+xUHn3oTAJbWLU/b/7mecEdXW2byzVfbKz3nHg6cRv9mu6S6HuSS7LvNhLHTshOanoDtqY/AVjTviXGro8pWnjYS+pv6c4mLInvnh5XZUgiOegNDnoXNX2BYKpyI++ylWXi+mN7X477fdJUynWlmz6brlcdNon0KY4wbA7Y03B0Am5kBk63oB1pozoYT5eKyXIc3XR0qhlUKk5SY+iH0GgGNroB1ob8WA6Amk73FeAZ1rycagzDOzeFjAF2OUdqBsNvBjvvsxCsUgg3NIDhPXF0kOkNUR5ucfJm+R7neoOP4i1P7XyPhcBQL4fc2OkDI6NtBMY/WL94aw=="
+  },
   "glance-waiting": {
    "budget": 7036,
    "input": {
@@ -87341,6 +90878,277 @@
     }
    },
    "ref": "320x360:eNrtlD9vEzEYxi+l/BuQ4qpCHSsnkcqW4FSCrRQbWIE4DWzQYNoNCSo3ZSkKVFayFLHURN0AqTfkC2TI14CBgYGBmaKWjce5C0naA7kgMaC+sk539vO75/y+ry8IjuM4/mWkiqWKqIsgfWRSrHZb391o7i4kK8Z58vzJ5QiMRnkzSXPWJqLFO91htvVV+LO1D0Ompt3a2/ZlUxMDx92yWHY3ZNqPHStC3Pi8hKuolqOXZOY82UzsWI1NMWjet7LNnv6naWu/61/lhZ3RPH9b828MMtUeZhufyBG6aizT+NJn99vem+3vebJSe99t7m2L9V+bnmCJ03zOLZF0wGYlnU5AnOCMgYBzHpxSfJ7KWxT35Lyy6OFzH0GZ55xSyvIBzUn3npwbsQAsIXbL6BVpreXXdafTMXWGJb1qwOq1UCll1gNV5fppx8m2TCSIWLOh7CsGll0y4TtlXxIsmWZH3SPyNnOrm4G6T8Mdqx8zxz5zAhxD80Kqh5pMmfANB4igMybe7yTnNwyW9KOAFQhkumaxqVgwqKnBJF74+/yzi/TgTIEgIe5muJQpgjTiim8j6TjDyAAbLbdcZPwqkyWun3CX83GuFosky+ms5EIGpzUyjAEWoHogh1nkkF9TNCtkSfRYAQS1gCx6lDcJcoVvAAuLkU64QhhjUkpceUnAF/mExhU0K5wdfAsErPtmdqidUgSNMchA/s9+zCQh/M5v1HW0F66U/fAwnaAXLLtsZcVIWQ7flvWGAojuSvjdHTy5NGJxBOzrUC0ZNJJzzR06TYm+M0beDU29CBbHwTRCmuVevtgvpTgsfD7DpUSlUGLf/f5dnv/v+AE4yy9J"
+  },
+  "log-not-logged": {
+   "budget": 7079,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "320x360:eNrtVM9vElEQfgtYW0/MFtOaeIBZG/UmfW/1WuAt8VgoL+ANLG7srb9wjSds0ubFU0813IxHjl79F/yjnAErUBdKSbxoJy8v3868b97ON7MrxK3d2r9iKT0rmkjnZkRXerO4K62L9ILc0nrrLJNfjHuxmtt80FqEe7dyulbprFc66ZtzE+nNZJZW7m/3644RCcQsQ96XwthTYTPOe68fHWuzI6ND/P4NxbKFtUjmIXoXEiBKdCTxcdQ7j+MuW3tqTIMptsuP0QH0Pkf4tEfZCJhXPfsRpnHh4Q/icpIBl3Zr7W+gtWbQjeNSgUuhfB7aEwx3JWF8Yk0V7ac+gf5XtGehfmmj/bkFTMrovZUvovjrLg2yAlBNuBwQDkKaAUcZIIPslfy+3xT+a4V5F3Lo7QQoA6+o0N8bUNxy16mfC5Tl4ADqXyZvyNSDfeGqenDoofTBKwdHZbVLKwDw6IBq8qIkqsYnJ7iuCk48VWuodoO5G2+Dzh7T3wzuveSi/0FVvXIXrlOpPJeYztU8w7v+9Mf/eRyQzwRNIJuLpgKI3GXaacilZDA8QJgOYHaMm9K4YSCj4b7RQwuM3hI03hTSRdQ1HnVauiQ5ujX6gvARO6TSNE40SwSMMboA0jfMLQCzhkZ5AmO2R/VSgfSylHPkAZiIjq9VpbdFvEQ313aGkUrXWAJ10TNtLZJK6oDen6omeanSsM3aUZkkC2andCrFYvBe+qUM/4UGMrKniKY2heuALrjc0JQmNaiPusrNJdm5uVJhDijPNZok5XjCeQX8D+wnlJGhMw=="
+  },
+  "log-not-logged-more": {
+   "budget": 7684,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "320x360:eNrtVc9PU0EQ3pbKj4t5W7DgjU5r4rHt0nitdF69QnxLuZhQaTf1hmD7rojBrJ4kJsTePHPy7t/iv+Df4Dctglh4YhMvppPJe7Mz8+3bb3YmT6mpTOV/kQwnRdNBPiG6MEjCLrROgwmx9ZXW26XyZNjTxXzlfmsS7Nzm8fJmb2WzF/w9Nh1UZlah+X93U3fsxWXRqtI5d01OStsNeZsKqVk3skXufqeHXjxPzdcvSi/H5lGsF038imHwOsUvNT+JXZuxgz+2xhh/eMl68Mkzc7xPcALrX2v/bqBX/OBEDAAHH41rafluVQ559vkndt7bZ9/wUeg59lB57+EX4/0Z140/IrejRljKa2x+jp11UvB5H+8pweac3fbIARwGDunfGNf11lrBGoPzIDO5gEABe1mWP0nwSyfoQMqblD3X1feapqb6RwWtNW+kQIfKmkpKZ7NQe1CkcpbyWdktty26uNbZS/U/YAxDNVOgUipyTTJrHDW404w6DXuwVt/qRrsFbodRrwGPSpMkZ0Kch3eLdk+wevkFVQqIdg6Ardpeg6Owf6gitx21q1E7xLLTaw7nfYgtVpHZP7mBTroQ7VydR67eyDqlRYLL5XgK4jdgs/Y5QSHgBd6mpExZo3vFM+vQolQhPEXHppJrCm3pnEPLcWjpgdVLfOHBkrccGgaCebkWi7ZEV9iIqchGoENPZmhYiyf8yPydTiCUhGmGdZC64hkVJBhSTu6W5OhtBJ1w+00yIajxYy0lCi03HFhLwTF0RIxQJDbqf+0/AoIrkBKtkyzqZgSXeyqKweHWeKFGh5T9awrfxc1SwYwgUGmbLJm6kRlZnf6JJ5EfZcux+Q=="
   },
   "log-pen": {
    "budget": null,
@@ -98325,6 +102133,211 @@
    },
    "ref": "448x486:eNrtWM9PE0EUnsUiqCTubIs/CIHd2QaMRsPurL/ChbZT8CZVF/Rma9miJ0MkTYkXa9CmeKqmiSlc0EA0AeIFYjig8SAHY6IXwp+AV4wgJ9/sViQgpmg1HvblS/tmOv3mm+nOvPeKkGt/xwSkebGCuUsUDEACB5ERUSlvVpCdUooeHPBxiAixEKVGmBoMwNoQpZT4bZ+xHXFqPnyhiQT9WBMR1TAwEOAMEtoiOE2YBubaEScofHrefGhwznIZ13mMOTpZkLCwiTwMNoID49/jVHzf91NE1i2Gak1UaZpmF2u3GLx3/hZpBQapmsQlAYcVZ5yzB1yTqAbrLN8DtstwD5lrrrm2ybCgCGUl1OvTeTXeGov/6i7dl148GkVVgcXjubiIQvXpxabA5kGV11Mf7LtawDMQCPltOdjcti1n6FBE2T8aOhzVD0aWZLTUFAh5+beU6sil9cgiSOGbDnmM+Jh1jWbuKK1XtwYejL/3XWwcVRDqb8jlvfLaidzakQj/uCbd7wyww3RxcNUTtPf5u9c4c5ceiehbllO48cp2dgfW7MXqe6JLqrymyjAFEsQZIjqRiZ3LmF1Wst80LzFU9RDvm519+fjdG3o2omzkO5l835EzVHtD8o2j+QMBvSYdPxT5pKCl5si9hhxw/kgaqjP0dJKeNDP3k8gTa5eLy2y9ujEJIe2D2VN9xUgxWBcdq4vqtdrM0b6giPS6vnFV3iiAdSRJk4V9PPpBM2XEQL9XnfZuHFVh3F5OALZNfDCRNHUrilvqifXSsU0LB9kdj3qvvJCcBgEzGCRILIABMOPQ6hygsDJS+DrnIDU/Ca9Dy+FSD4WPAYg/DAuEQIyqhgufu8mZycKXbFd+KDE+3Ds9BOjOD8AspR4MD8+4gBbyJStG0O4HhdWpxLM54ASqxNgAgNOOZQsrwyXnjdjJD3miCNsuqKn5qezqVHZlYmBhIrUwkno7Ag73P6ruXeeaa6790+ziD2s6QZI0v6Txqx5qVSwRVKHSNoS9lNewCnY6OUou67DilwIcgsg5qc4DB7+Zbc5149EkWGrRzUWyy5y2xS6uVRt+HpWAn9PphPe0INZW6tKBzUiMqDbnD/HSTyQRGe1AZ6jd0WleIPhAogx/XeDifiKoi3tMy7LK8uBgyAFkofi7+5h7lP4T+waiavQj"
   },
+  "glance-not-logged": {
+   "budget": 8028,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "v": 82
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "v": 78
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "448x486:eNrtlzFv00AUx89JWtTNlzgpiMU+p0kQS87nCpoyxPalXYhomxrB1hArKUwopERCHVCrQMXY0qFCDAgpAxsS6szWjbUd+Q7wAXjnJGoKqZSmATH4r8vprDg//9+7+O4eQoH+jiREY1jDYkg0DEKSaERFhBBxGSIXRcoRbCmiyQhxhzGTw4eBsgg6oosx5/xCTKrglRRZSWIqI0axz2HMIILpXwoZF7MKDr/cc/dMwRyXhM+b3O74BHsmR2EGiRAN49GYmnKaT9fjKAKtwF2XF1w26/L8SNAQBqvUtwRz4a4KprtaACaOsRGZAxVmwUsWKFCgEaSosENpM9T2typbyeJLAmOkVXwpK8njtHOUzqNc5XCudCRdbv2Ps31ggk8Uas0tG8XtNgofpvM9/wPWXnU1WlKyA2EYd8xIhmCCYeU4bpTu1Bsptn9jCfxX5ivt3t6tk15CNq5vlbCRcdoDYpl49+RrH1Oy79Y9JJWKT0X4mSWUovYM1bo3R9ZffO9uEK2OecmeWzrDm619W9w19fwpM8VPMpYdU3GxXoqbJ39ELXVvntyOxt3mM7azRXJlre97stB6s1DvHQkkLbcmQyy5ShvsKfrh/CPvTI7iLpqsks5TrnxEUwefPmBgZpaNviSbmz9qmz9rQ04iSVXZ7R12q9l8XkWTe2S6ufO6ebB71ifCi2/XH37uHjPgYeI7yHj494A7PkiScws3G7xaraKw9TjbzWdu7VwbLUXzEpZztYwmLSdh2QnRl/zek3uxT7jEF1zeT++Zmp0eOO89AbARp17cAqan0I2Y2sLyq2nLi6newF+FtAJpnPP/7J1JILqIpkHgIVmLUGOqbFwrOwrFMB7b0VRGkhysgYECBfrndXE0SpNR6tdHDsNRAoUwFJswENJEyQlj0YYu67CWjFqiwarGHRPqVtgdoEIEiCgVoaQ1dFHG5hGzhmUKk/yBwHaLa3ClQw9uQYAlhm9YRSw7bOhAM2vvdZ/Zdy4ZYAkPvTwLn84CkHEWcZvgRHUMU4S7+UQyggLWdd1xTDzGVMeqBCMxxQoPXoX/RL8AzUCoAg=="
+  },
+  "glance-not-logged-low": {
+   "budget": 7959,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "outbox": "lost"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": 69.0,
+    "doubled": false,
+    "g": 52,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     52
+    ],
+    "order": [
+     "rapid",
+     "long",
+     "carbs"
+    ],
+    "pill": [
+     "carbs",
+     "Carbs",
+     true,
+     "carbs"
+    ],
+    "rate": -2.3,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "glance",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        5,
+        65,
+        390,
+        300,
+        215,
+        25
+       ],
+       "k": "tir",
+       "v": 39
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "avg"
+      }
+     ]
+    ],
+    "tra": [],
+    "trk": [],
+    "trm": [],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "sending": {
+      "ask": false,
+      "lost": true,
+      "text": "Not logged"
+     }
+    }
+   },
+   "ref": "448x486:eNrtVztv01AUvk5CH4LB13HTCnXwowJEkRr7ukKhSx3fpuJRooRYPAYoUdRUTKgUIVAnmqKKkUZdEANKWJhAaqRIXRgYYGEPP4EVJlg4xzE0TUObVq3E4E8n1nXifP7OPdf38yEkwNFAIEaUqhSHmkoBRMDQFKJpGp6GtP1SihFqyxgiIdxhzOLwYYA4gYOm45hzvi9OQ6bZU1p2hBoiYQb1eBgzNeT0ThHm/qSCwo20u2Yh52EBdY7yZFMnyLM4CTOYCAxKD8apylvz6RY4iUBMcdflUy4bd/nkgUhDFKQaniSohZtDTjc3BZw0yg7I2RFhFjxkAQIE8LyhZVujqtCFj+DmHKFZ2mmPBp/y0PzRHH66rhcm8ou77c/DfC3BFhRSSbDlUacD6R+/Q1MMiQ0wQvyydPrfW2L2JAMPRcECEU9wEGzEtjmR769N8v67jszn8tqj++LE7E5HoM1c8uc4yFvwbr581ttC+1mrWtQV0sCyiSDRoSyMN+urq8vsTMZspzz28t4H3+thJj9OErHPrJie4H62Ft/OGWbICTqPc7Fn7u1ruvmOJLZzjhe/TL+wdG9C7CFTHdQ2DFK54CQ9hyJhmhVb82nJPZxMKf7XE7OtddRSK89TC/4rAcirJpgqUagURAd3DnkVh+p7E/vYykNmulyKKq3XWEvfi0s/ilvLSdgRbVMv4VryTyL5J+cr86badsl0ef7me/+a3NjGrzs1iMbVKg5uV5unn2yRhBVYPPgHWJbthqjssj5/pmsPxx2gasyUG5dL9Uul+ky5DvzXs6Q3cy1mXxswVijJyWohqhYGDAzZKAxmuuOs1i8+qF8pf7u1CLTI2WPnYnYhZudEAgOzL6NC9GZWBgy41y6cubHa39y/AmH6zed0DQJzD2H6JoQgqoLoSMq6bDwbMBxJdKLKHtvDXjXaqoQXAQIECHAEfbEkGSOS4fVHDgNrANOBZrPpEeA70G7CGKPrto6qI5KNIYjAaUHfym0KHSKQYKsILa2pYxs7SZjdLSeK5DeQ1m+uQZUOR3w30JBWMz3BCmHxblMHNqv4Svc4O/h4a0ZdN86o00kBM40TntRobO4QSkT9+QSTgAbWdd3DKDylhk4VfDPFEss8eBT+E/wGImXMug=="
+  },
   "glance-waiting": {
    "budget": 7656,
    "input": {
@@ -99089,6 +103102,277 @@
     }
    },
    "ref": "448x486:eNrtl09IVEEcx9/6Jy0vzmZdEtJZK6IO1ayhdLGatyldKh31EkjpaLcKa9rs1B967XaILGhQoT9YNIGEBSEvCOrQH94h6Cx0qk4eTLJO9Zv31v2D7Vr7lpDYH8Pj7byZz/zm+/u937w1jKIVrWhFy9cCqPDMKvt/YqKaroE3E7FPV80TqDDM0kj8x4sRr31/Ee4pANO8sgD02ly3X2ZJOAPotlBLzikVYglmxVg6LT4/Ctfoe18xxM1pHoKYHRF9MxvywzSjaU5+NcPdnqRdfpgRN0BhFtVOtpuJBJgb8O9n9CXuHF5w0refoTYXMj+KQ2YqS2fDvoJUOeFxYl9SwsY++nt5SzsX52djj9+S0D+Vyfw2VIA6Ux5NZ3ZdK0z1CkXicTfnByb/NDq4LtdTuge7whIEw0ow3UuyKO/2lzPvl7yOk+cIqjYyrgFkXdCD0fqfZJthrFJCiIyjxzt94OrS0Do7xQwg552yLlLHcURUqokZvMVWD4Q4q6Y/aKZSSjOrbHmTsU5OmizweeazsKekdVnYzx2630a1jnqUxixn4rjhvJW4gYohG/xhh6dhgP3Y0H6WMyklbXEVqHWSTHXbAAec1wIEkSM29CeLpxwmOETUXWw/E5xzYOKt7ro11H5C1D3NFOcc6zw2VkrN7LagaeYd5LwiwPRmkWZJdiWYMACc4cckrkdWTIlBKsem0Rqm19osxUlX7TIKPWg1kTeoUWmBSiAXO2CIMxbvF/KWhdZyqMbWJbY4drBfvEmoh/IvUm0F11JnTyqMcSoxMr8uvGRwj1GaOlKRDn2ObOQ9Bj9KYAppZJCWEC+9UAPFrsHGyU4OkeK9VD8CNar1PTBhVjYmqCFOMQgi72N4I4fx3iww1kHpPgFSg0v0YBAgNMK9FbWwnOfysy/BBM2pyUAozTSZvkY4wDVzt3YMOpNMylhSmd/qCfHVsS5Z2PsGRkgYOHrv2xGsgusC+lEJdvUM6jFeFHJYGc3QPC06y9NQEGe1ukCeHwwYw/vIek0PQ1qtBDBElhYwyyc0TLQnsTjNdVFqsuDlgjLFDgEzzI/gfEROMoVQ9znUAdom4Sc0MD9MNc7UeCfUTCg7UGTspxTKFyQqeJtfMmgNmyxwibXrDBeDJm21yA5X0vpg3v9KstryztiiFe0f2y9TI7/O"
+  },
+  "log-not-logged": {
+   "budget": 7964,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 4.5,
+     "kind": "rapid"
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24"
+    }
+   },
+   "ref": "448x486:eNrtVs9PE0EUntIqETXprCUqXugsGOOp7cxGwwnoTL14AJahxHgovxY8mLQFXBM9kEh0401MNL3hjwTdkzcP/gv9Bzz4v/hNC5IgkG1pYmL2ZTKZvs775r33vfdaQmKJJZZYupUE7T3mxR8x5r/B7Etne445UNtLR7vZ70eEdK8vvBvM9zZJ30fz7o16LxH7p4uZPNZmumeQ9PLOy6Ha3rWFn9negYL09vrfZ5VUmqQkG25HzbDpWXnSZXbTi4LpPf5Fr/qc82BbyvtNgAOT3QrkOPFWfT1Ng1c+LzB8i/LGORKm5zXe+3wsJBcadChs+xnuksZb3nhDwz2fO1o/CMlA6K1oeS8a5rL0nzcNZr/Pbh9i+k88r0LCrw2akfphMwgCv874naiY5FKT3w2C1yEGAs8ZTP9pEH6g4Zcg/CzDMNTzgcnAWIiIOiv19NFfGe3yxo7xDbmlPSp/WfIopUhjR1alrQRJOqpu/9VKI9hUtXVOKjFFVF3Ae7VRJgmmKqf0oCjvUpIqq5rlLAqWI+UdR62X1MaccM0qbbVDTgCccWUxm2bK5n71ZMzzz8ofhUldah5uAFPVmFh5BBP4Y/YqsXKk7bBlKxzsSSGW11a/nRa7qFC7qACoNteA6Szaanut9MI4yWcP/XEqhDJhFezypxI8dyodU6Mq3ZJ63H+S/a4/aPyO5ZypEJalMEc4ZlGqZxjegtJbEtQysIwx6NEIUEJDLRsamBy+fgQzybkzJycZelAWuZ5VwJSu8BaZniIGNo0uUxhcesaWLtdLnI1IaDABvMoJmClJBzXMsTCapJTmrM0rOMDQzCiXs1GN6YSPZgkJjXFg6jjMlJITFOYYEebRJKdZChBmc6MfJzBvJcdCyAgcN+Fk62zBxK+e2uYZeXxyTpGU5Lkz9HySd2eFiHi+VQCguGA4BbmtPAhy3oNLUNIrnA0n+Hi04TNBtdYgC6yBJubofU2agBqMJlkUYEdO2lBypaNjmjLoY966Ydnwro2twVSGa37wkCnOyLGbxkm06C4wkhRtW+2KPwnBbtifoGeko+N6iCWWWLqV3+vL3XE="
+  },
+  "log-not-logged-more": {
+   "budget": 7474,
+   "input": {
+    "age": 0.5,
+    "bands": [
+     55,
+     70,
+     140,
+     180,
+     250,
+     300
+    ],
+    "cfg": {
+     "amount": 12.5,
+     "kind": "long",
+     "n": 13,
+     "off": true
+    },
+    "clock": "12:09",
+    "clockH": 12.16,
+    "days": 14,
+    "deg": -12.0,
+    "doubled": false,
+    "g": 120,
+    "hm": [
+     0.5
+    ],
+    "hours": 12,
+    "hv": [
+     120
+    ],
+    "order": [
+     "long",
+     "rapid",
+     "carbs"
+    ],
+    "pill": null,
+    "rate": 0.4,
+    "readAt": "12:09",
+    "readyAt": "",
+    "rep": null,
+    "ro": [
+     2,
+     3,
+     1,
+     0,
+     4,
+     5
+    ],
+    "rows": [],
+    "screen": "logLost",
+    "sel": 0,
+    "sensorDays": 5,
+    "sensorState": "ok",
+    "sent": true,
+    "side": true,
+    "slots": [
+     [
+      "ring",
+      {
+       "b": [
+        0,
+        21,
+        512,
+        310,
+        142,
+        15
+       ],
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 82,
+       "w": 86400
+      }
+     ],
+     [
+      "last",
+      "rapid",
+      35
+     ],
+     [
+      "ring",
+      {
+       "b": [
+        4,
+        30,
+        480,
+        300,
+        160,
+        26
+       ],
+       "dim": true,
+       "k": "tir",
+       "mark": "none",
+       "r": "in",
+       "v": 78,
+       "w": 604800
+      }
+     ],
+     [
+      "ring",
+      {
+       "dim": true,
+       "k": "gmi",
+       "v": 6.7,
+       "w": 1209600
+      }
+     ]
+    ],
+    "tra": [
+     14.0,
+     2.0,
+     45.0,
+     4.5
+    ],
+    "trk": [
+     "long",
+     "rapid",
+     "carbs",
+     "rapid"
+    ],
+    "trm": [
+     833.333,
+     333.333,
+     35.0,
+     35.0
+    ],
+    "unit": "mgdl",
+    "update": null,
+    "warm": 0.0,
+    "x": {
+     "at": "11:24",
+     "why": "The phone takes no entries now"
+    }
+   },
+   "ref": "448x486:eNrtVs1PE0EUH4SCHzHp1IKKFzqF+HGifQsknpBOV72B7bA9SnTX4kkEuurJRAMbT6iJZuPFjxjM3jh54KYXD/wD3vwL/Bv8vS4QP4pULDExfZk0b17f/Ob35r15s0K0pS1tactepUO2HvPIehvz32AeSGZajnl4bjXZnGeP3yRk6eTMs95caw/p/VCudOp2KxF7pgrpHMZismWQ8uiTpf651RMznzOtA0XS4/G/9qhuTw0I7+pmv4IuDgY7OicMDdeP+rgPT/9uGE9/qeooeikwTCVQp/31NSkOhTKtgweEMvYXtDoT+HNSXwpURgaPIhr1sEhfDiknzSQvbIhppr3otQpXRPSG/FsCmOpsCLvnGn3Rj17J8CmFj2UYhtgUUPGtAUN1LgJsQ0yMjY+Mto1JYz6M/m0FBUyCh3rjU+DdjHBQm8H2MLhM7sgTx/j1i4jeBQDZjL0/CoKAzkfhc9+/E2x8UNGqb4wJX6zHsceYvOTW7g+K3KpuKGpQc/gTisn8+O/e36CEwXHxGQ43599V1JMd7qID1a05MYE8WY2dO61MRv5kKV8VulyEamoOCLv3mbc7J2UfYy6/tfP5LHzyBctdquRHq+4Dy9Qq7LloF4yjq/cKJav2rKpGHe++SCY7eDlOss+RqawasmWvU8cUMFKBicn0iJkfxDRftHXJMvMWmItuB3r5xizsyT6nULbKngMdQ9Y5M2Y3U1Ijdn5sdnmNjeUZyQxzKbdWUaPV2opQNMg8ySpfs1x/VhzIuktV8CS7AvyCscHTX9mMHnGJhA2eAJED9ekuHUmZhWKD7jfk7L522xmSUt9b+OLvsF2Tnzra9tSQAQ4uNXeSjDRXVNxSlFLAQWGQpXnfhOHSHRA/cWjAM61x78w10mZadGkaMcDUxhARyh5TNC6VJShqzNdFQ7roXde7Y3ZplgJBkb1c7biMsJsym7ljZMmUiGLMvKKRafn7JyXFASIiPZFl8AkVR63H+RfIfJU6LYSPKW66viCh/8kzpPb3Ffi7L1WkQ3QSlxAOoR4g908ieYxQBjTO9vhUUXcq09ReyCMQzBSagOctGk7TlESCOOkuJ0UkptH9OE1a401pBpOdY8xeLh5udFOSM27xXpyRRL0MSsTdDw5NCMLhMLdi5zpPKY6xk2NHojl3uAVZYmW/89iWtrSldfINDIsBQA=="
   },
   "log-pen": {
    "budget": null,
