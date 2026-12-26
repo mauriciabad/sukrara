@@ -67,6 +67,8 @@ enum SettingsPlaces: Places {
                 "cover": AnyView(ReportPartPicture(part: .cover)),
                 "finishSetUp": AnyView(NavigationStack { FinishSetUpView() }),
                 "recentActivity": AnyView(NavigationStack { RecentActivityPage() }),
+                "graphLines": AnyView(NavigationStack { GraphLinesView() }),
+                "graphTreatments": AnyView(NavigationStack { GraphTreatmentsView() }),
                 "about": AnyView(NavigationStack { AboutView() }),
                 "search": AnyView(NavigationStack { SettingsView(search: String(localized: .settings("night"))) }),
                 "recentSearches": AnyView(NavigationStack { SettingsView(isSearching: true) }),

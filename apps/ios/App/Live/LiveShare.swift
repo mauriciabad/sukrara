@@ -522,7 +522,7 @@ extension GraphConfig {
             "veryLow": bands.veryLow, "low": bands.low, "tight": bands.tight, "high": bands.high,
             "veryHigh": bands.veryHigh, "extremelyHigh": bands.extremelyHigh, "defaultHours": hours,
             "ringMarks": ringMarks, "side": side, "gridHours": gridHours, "last": lastOn,
-            "columnCrown": columnCrown,
+            "columnCrown": columnCrown, "countdownHours": countdownHours,
         ]
         func put(_ id: String, _ value: Any) {
             // one that is each device's own has no name there

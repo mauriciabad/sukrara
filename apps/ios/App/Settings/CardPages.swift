@@ -146,6 +146,7 @@ struct GraphView: View {
                 .greyed(theirs ?? .bySwitch(config.wrappedValue.side))
                 Toggle("Sensor Time Left", isOn: config.sensorTime).greyed(theirs)
             }
+            GraphMore()
             Section { NavigationLink(destination: GuidePage()) { Text(verbatim: GuideText.title) } }
         }
     }
