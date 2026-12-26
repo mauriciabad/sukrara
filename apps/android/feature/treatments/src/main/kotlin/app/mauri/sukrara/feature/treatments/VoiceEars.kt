@@ -95,9 +95,13 @@ sealed interface Heard {
     /** The person stopped talking; the words are still coming. */
     data object Ended : Heard
 
-    /** What was said, the likeliest reading first. */
+    /**
+     * What was said, the likeliest reading first. [isFinal]: the recogniser gave these as its last words, after [Ears.stop] if it was told
+     * to; else they are only the latest it had, and more may have been on its way.
+     */
     data class Said(
         val readings: List<String>,
+        val isFinal: Boolean = true,
     ) : Heard
 
     data class Failed(

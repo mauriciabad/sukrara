@@ -71,6 +71,15 @@ class VoiceGallery {
             ears.say(*words)
         }
 
+    /** The app ends it, and nobody says whether it was silent. */
+    private fun cut(words: String): VoiceInput.(TestEars) -> Unit =
+        { ears ->
+            tap()
+            ears.hear(Heard.Ready, Heard.Words(words))
+            Thread.sleep(2_800)
+            ears.hear(Heard.Said(listOf(words)))
+        }
+
     private val hearing: VoiceInput.(TestEars) -> Unit = { ears ->
         tap()
         ears.hear(Heard.Ready, Heard.Level(0.7f), Heard.Words("6 de rápida y 18"))
@@ -106,6 +115,9 @@ class VoiceGallery {
                 ears.hear(Heard.Ready, Heard.Words("6 de rápida y 18 lenta"), Heard.Ended)
             },
             Shot("4-filled", go = said("6 de rápida y 18 lenta hace 20 minutos")),
+            Shot("4-one-amount", go = said("6 de rápida")),
+            Shot("8-large-one-amount", scale = 1.5f, go = said("6 de rápida")),
+            Shot("4-cut", go = cut("6 de rápida y lenta 20")),
             Shot("4-not-understood", go = said("100 gramos de pasta y 6 de rápida")),
             Shot("4-not-a-treatment", go = said("qué tiempo hace")),
             Shot("4-of-what", go = said("6 de rápida y 18")),

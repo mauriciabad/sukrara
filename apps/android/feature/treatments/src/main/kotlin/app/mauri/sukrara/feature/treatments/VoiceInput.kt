@@ -27,6 +27,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
@@ -71,6 +72,10 @@ data class VoiceResult(
     val language: VoiceLanguage = VoiceLanguage.English,
     /** The amounts in the form that deserve a second look: this sentence's, and an earlier one's while they stand. */
     val odd: List<SaidTreatment> = emptyList(),
+    /** The last amount of a sentence that may have been cut off, while it stands in the form: *lenta 20* may be half of a 22. */
+    val cut: List<SaidTreatment> = emptyList(),
+    /** One amount and no more, here or in the form: somebody who only paused is told that the rest can still be said. */
+    val more: Boolean = false,
     /** It moved the form's time. */
     val moved: Boolean = false,
     /** Nothing came of it, and there is something in the form: that stands as it was. */
@@ -281,6 +286,9 @@ class VoiceInput(
     /** The sentence is whole, only its reading is left: it goes in whatever comes. */
     private var whole = false
 
+    /** The person has said that it is over ([tap]). */
+    private var asked = false
+
     private var job: Job? = null
     private var asking: Job? = null
 
@@ -303,6 +311,7 @@ class VoiceInput(
             if (!ready) {
                 cancel()
             } else if (!ended) {
+                asked = true
                 ears.stop()
             }
             return
@@ -338,12 +347,19 @@ class VoiceInput(
     fun typed() {
         val old = result ?: return
         if (listening || form().amounts() == filledIn) return
-        val odd = old.odd.filter { it.stands() }
-        result = if (odd.isEmpty()) null else VoiceResult(service = old.service, language = old.language, odd = odd)
+        val odd = old.odd.standing()
+        val cut = old.cut.standing()
+        result =
+            if (odd.isEmpty() && cut.isEmpty()) {
+                null
+            } else {
+                VoiceResult(service = old.service, language = old.language, odd = odd, cut = cut)
+            }
         filledIn = form().amounts()
     }
 
-    private fun SaidTreatment.stands() = form().amounts()[kind] == amount
+    /** The warnings whose amount is still the one in the form. */
+    private fun List<SaidTreatment>?.standing(): List<SaidTreatment> = orEmpty().filter { form().amounts()[it.kind] == it.amount }
 
     fun pick(to: VoiceLanguage) {
         if (to == language) return
@@ -426,15 +442,18 @@ class VoiceInput(
     private fun failed(
         why: VoiceFail,
         heard: String = "",
-    ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd(), kept = holds()).also {
-        filledIn =
-            form().amounts()
-    }
+    ) = VoiceResult(
+        heard,
+        fail = why,
+        service = service(),
+        language = language,
+        // the warnings of earlier sentences
+        odd = before?.odd.standing(),
+        cut = before?.cut.standing(),
+        kept = holds(),
+    ).also { filledIn = form().amounts() }
 
     private fun holds() = form().entries?.isNotEmpty() == true
-
-    /** The warnings of earlier sentences, while the amount they are about stands. */
-    private fun stillOdd(): List<SaidTreatment> = before?.odd.orEmpty().filter { it.stands() }
 
     private suspend fun offered(): VoiceOffer =
         ears.offer(tag()).also {
@@ -477,6 +496,7 @@ class VoiceInput(
         result = null
         words = ""
         whole = false
+        asked = false
         level = 0f
         ready = false
         ended = false
@@ -511,9 +531,13 @@ class VoiceInput(
                     delay(START_MS + SENTENCE_MS + ANSWER_MS)
                     fail(VoiceFail.Again)
                 }
-            var limit = launch { limit() }
+            val silence = Silence()
+            var limit = launch { limit(silence) }
             var quiet: Job? = null
             var last: Heard = Heard.Failed(VoiceFail.Again)
+            // this clock has said that it is over, once; and it ended somebody's sentence that way
+            var isOver = false
+            var isCut = false
             ears.listen(tag(), hears).collect { heard ->
                 when (heard) {
                     Heard.Ready -> {
@@ -523,16 +547,20 @@ class VoiceInput(
 
                     is Heard.Level -> {
                         level = heard.of
+                        silence.heard(heard.of, this)
                     }
 
                     is Heard.Words -> {
-                        // Google's doesn't notice the end of a Catalan sentence: no new word for a while is one, as a tap on *stop*
-                        if (heard.text != words) {
+                        // Google's doesn't notice the end of a Catalan sentence: a silence is one, as a tap on *stop*
+                        if (heard.text != words && !isOver) {
                             quiet?.cancel()
                             quiet =
                                 launch {
-                                    delay(QUIET_MS)
+                                    val isSilent = silence.await()
                                     if (ended) return@launch
+                                    isOver = true
+                                    isCut = !asked && !isSilent
+                                    limit.cancel()
                                     ears.stop()
                                     answer()
                                 }
@@ -551,22 +579,79 @@ class VoiceInput(
                 // the time to begin counts from when it listens, the wait for the last words from the last ones
                 if (heard == Heard.Ready || (ended && heard !is Heard.Level)) {
                     limit.cancel()
-                    limit = launch { if (ended) answer() else limit() }
+                    limit = launch { if (ended) answer() else limit(silence) }
                 }
                 whole = heard is Heard.Said
             }
             limit.cancel()
             most.cancel()
             quiet?.cancel()
-            done(last)
+            silence.over()
+            // whoever ended it: without the recogniser's last words more may have been on its way
+            done(last, isCut || (last as? Heard.Said)?.isFinal == false)
         }
 
-    /** Silence, or no end: it stops by itself, and says so. The words so far fill in nothing: cut off, a 2 may be a 22. */
-    private suspend fun limit() {
+    /**
+     * The end of a sentence that the recogniser doesn't notice: no new word for a while, and no voice. While one is still heard only the
+     * words are slow (a connection), and *lenta 20* may be half of a 22. How loud a voice is differs from phone to phone and from room to
+     * room, so it is measured against the quietest and the loudest of the same sentence.
+     */
+    private class Silence {
+        private var low = 1f
+        private var high = 0f
+
+        /** Runs for as long as a voice was heard just now. */
+        private var voice: Job? = null
+        private var wait: Job? = null
+
+        /** Some recognisers don't say how loud it is. */
+        private val isKnown get() = high - low >= VOICE_LEVEL
+
+        fun heard(
+            level: Float,
+            scope: CoroutineScope,
+        ) {
+            low = minOf(low, level)
+            high = maxOf(high, level)
+            // nearer to the silence: after a shout an ordinary voice is still one
+            if (!isKnown || level < low + (high - low) / 3) return
+            voice?.cancel()
+            voice = scope.launch { delay(QUIET_MS) }
+        }
+
+        /** Until it is over. False: a voice was heard to the last, or nobody knows. */
+        suspend fun await(): Boolean {
+            delay(QUIET_MS)
+            var isSilent = false
+            coroutineScope {
+                wait =
+                    launch {
+                        withTimeoutOrNull(VOICE_MS - QUIET_MS) {
+                            while (voice?.isActive == true) voice?.join()
+                            isSilent = isKnown
+                        }
+                    }
+            }
+            return isSilent
+        }
+
+        /** Waits no longer for a voice to end; false = nothing did. */
+        fun giveUp(): Boolean = wait?.takeIf { it.isActive }?.cancel() != null
+
+        fun over() {
+            voice?.cancel()
+        }
+    }
+
+    /**
+     * Nothing heard, or no end: it stops by itself, and says so. The words so far fill in nothing: cut off, a 2 may be a 22. Where only a
+     * voice in the room kept it open the sentence is taken, and its last amount marked.
+     */
+    private suspend fun limit(silence: Silence) {
         delay(START_MS)
         if (words.isEmpty()) return fail(if (ready) VoiceFail.Silence else VoiceFail.Again)
         delay(SENTENCE_MS - START_MS)
-        fail(VoiceFail.Again)
+        if (!silence.giveUp()) fail(VoiceFail.Again)
     }
 
     /** The person is done, and the last words never come. */
@@ -581,7 +666,10 @@ class VoiceInput(
         stopped(filled = false)
     }
 
-    private suspend fun done(last: Heard) {
+    private suspend fun done(
+        last: Heard,
+        isCut: Boolean,
+    ) {
         when (last) {
             is Heard.Said -> {
                 val read = read(last.readings)
@@ -589,16 +677,21 @@ class VoiceInput(
                 form().take(read.said, app)
                 filledIn = form().amounts()
                 val fresh = read.said?.treatments.orEmpty()
+                // *no, hace una hora* gives the same amount again, which is no less unusual
+                val odd =
+                    before?.odd.standing().filter { old ->
+                        fresh.none { it.kind == old.kind && (it.odd != null || read.said?.corrects != true) }
+                    } + fresh.filter { it.odd != null }
+                val cut = (before?.cut.standing() + listOfNotNull(fresh.lastOrNull().takeIf { isCut })).distinctBy { it.kind }
+                val unsaved = holds() && SaveOrder.isIn(read)
                 result =
                     read.copy(
-                        // *no, hace una hora* gives the same amount again, which is no less unusual
-                        odd =
-                            stillOdd().filter { old ->
-                                fresh.none { it.kind == old.kind && (it.odd != null || read.said?.corrects != true) }
-                            } + fresh.filter { it.odd != null },
+                        odd = odd,
+                        cut = cut,
+                        more = isFirst(read) && odd.isEmpty() && cut.isEmpty() && !unsaved,
                         moved = form().moment != time,
                         kept = !read.changed && holds(),
-                        unsaved = holds() && SaveOrder.isIn(read),
+                        unsaved = unsaved,
                     )
                 if (read.changed) filled(read.put)
                 told.tryEmit(if (read.changed) VoiceMoment.Filled else VoiceMoment.Nothing)
@@ -622,6 +715,9 @@ class VoiceInput(
             }
         }
     }
+
+    /** One amount, and nothing before it: with a second one the person knows that they can go on. */
+    private fun isFirst(read: VoiceResult) = read.filledIn.size == 1 && read.said?.corrects == false && form().amounts().size == 1
 
     private fun stopped(filled: Boolean) {
         if (!listening) return
@@ -681,8 +777,14 @@ class VoiceInput(
         /** Nothing heard in this time: it stops. */
         const val START_MS = 8_000L
 
-        /** No new word in this time: the sentence is over, whether the recogniser noticed or not. */
+        /** No new word and no voice in this time: the sentence is over, whether the recogniser noticed or not. */
         const val QUIET_MS = 2_500L
+
+        /** No new word in this time: it is over though a voice is heard, which may be somebody else's. */
+        const val VOICE_MS = 6_000L
+
+        /** Between silence and a voice there is at least this much ([Heard.Level]). */
+        const val VOICE_LEVEL = 0.2f
 
         /** The longest sentence. */
         const val SENTENCE_MS = 20_000L

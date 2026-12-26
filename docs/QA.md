@@ -1315,6 +1315,8 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] **Real voices** (docs/69, proof 1): three people, 60 sentences each in Spanish and in Catalan, half in a quiet room, half in a kitchen with the extractor on; Spanish on the
       phone and through Google, Catalan through Google. Count the wrong **amounts** and the wrong **kinds** apart, and how many of those the form marked. *Rápida* and *lenta*, *dos* and
       *doce*, *seis* and *dieciséis*, *cuatro y media*.
+- [ ] **A pause**: *6 de rápida*, two seconds, *y 18 de lenta*. If only the 6 is there the form asks *¿Algo más?*; tap, say the rest: both stand. In Catalan, in the kitchen with the extractor on and plates about: right
+      sentences end in 3 to 4 s and without a mark. With the radio on it may take 6 s and mark the last amount.
 - [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Speak*: Android asks. Refuse: *Sukrara isn't allowed to use the
       microphone*. *Android settings* ends the form; allow it, open the form again: what was typed is there as a kept draft, and a tap listens. Take the permission away in Android's settings: the next tap opens the options.
 - [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *only on Wi-Fi*. On Wi-Fi *Download* turns into *Speak*

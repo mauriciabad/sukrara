@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.assistants.OddAmount
+import app.mauri.sukrara.core.model.assistants.SaidTreatment
 import app.mauri.sukrara.core.model.assistants.UsualAmounts
 import app.mauri.sukrara.core.model.assistants.Why
 import app.mauri.sukrara.designsystem.form.Moment
@@ -802,6 +803,335 @@ class VoiceInputTest {
             assertTrue(v.listening)
             advanceTimeBy(1_100)
             assertEquals(VoiceFail.Silence, v.result?.fail)
+        }
+
+    /** It hears for so long, ten times a second as Android says it: a [voice], or the room. */
+    private fun TestScope.sound(
+        voice: Boolean,
+        ms: Int,
+    ) = repeat(ms / 100) {
+        ears.hear(Heard.Level(if (voice) 0.8f else 0.1f))
+        advanceTimeBy(100)
+    }
+
+    /** Somebody has said [words], half a second ago. */
+    private fun TestScope.begin(
+        v: VoiceInput,
+        words: String,
+    ) {
+        form.fill(TreatmentFormState())
+        v.typed()
+        ears.stops = 0
+        v.tap()
+        runCurrent()
+        ears.hear(Heard.Ready)
+        sound(voice = false, ms = 500)
+        ears.hear(Heard.Words(words))
+        sound(voice = true, ms = 500)
+    }
+
+    /** Sentences cut in the middle of their last amount, the amount they leave, and what was said. */
+    private val halves =
+        listOf(
+            Triple("lenta 20", SaidTreatment(TreatmentKind.LongInsulin, 20.0), "lenta 22"),
+            Triple("hidratos treinta", SaidTreatment(TreatmentKind.Carbs, 30.0), "hidratos treinta y dos"),
+            Triple("rápida 4", SaidTreatment(TreatmentKind.RapidInsulin, 4.0), "rápida 4 y media"),
+        )
+
+    /** The words are slower than the voice: 2.5 s without a new one is no end while somebody still speaks. */
+    @Test fun whileAVoiceIsHeardTheSentenceIsNotOver() =
+        runTest {
+            val v = voice()
+            for ((half, _, whole) in halves) {
+                begin(v, half)
+                sound(voice = true, ms = 4_000)
+                assertEquals(half, 0, ears.stops)
+                ears.hear(Heard.Words(whole))
+                sound(voice = false, ms = 2_400)
+                assertEquals(whole, 0, ears.stops)
+                sound(voice = false, ms = 300)
+                assertEquals(whole, 1, ears.stops)
+                ears.hear(Heard.Said(listOf(whole)))
+                runCurrent()
+                assertEquals(whole, 1, amounts.count { it.isNotEmpty() })
+                assertEquals(whole, emptyList<SaidTreatment>(), v.result!!.cut)
+            }
+            assertEquals("4,5", form.rapid)
+        }
+
+    /** A room that is never silent: after 6 s without a new word it is over, and its last amount may be half of what was said. */
+    @Test fun endedWhileAVoiceIsHeardItsLastAmountIsMarked() =
+        runTest {
+            val v = voice()
+            for ((half, amount) in halves) {
+                begin(v, half)
+                sound(voice = true, ms = 5_400)
+                assertEquals(half, 0, ears.stops)
+                sound(voice = true, ms = 300)
+                assertEquals(half, 1, ears.stops)
+                ears.hear(Heard.Said(listOf(half)))
+                runCurrent()
+                assertEquals(half, mapOf(amount.kind to amount.amount), form.amounts())
+                assertEquals(half, listOf(amount), v.result!!.cut)
+                assertTrue(half, v.doubts(amount.kind))
+                assertFalse(half, v.result!!.more)
+            }
+            // of two amounts only the last one was cut into
+            begin(v, "6 de rápida y lenta 20")
+            sound(voice = true, ms = 6_000)
+            ears.hear(Heard.Said(listOf("6 de rápida y lenta 20")))
+            runCurrent()
+            assertEquals(listOf(TreatmentKind.LongInsulin), v.result!!.cut.map { it.kind })
+            assertFalse(v.doubts(TreatmentKind.RapidInsulin))
+        }
+
+    /** Nobody knows whether it was silent, or whether these were the last words: marked. Silent and confirmed: not. */
+    @Test fun onlyASilenceAndTheLastWordsLeaveAnAmountUnmarked() =
+        runTest {
+            val v = voice()
+            for ((half, amount) in halves) {
+                // no level is ever reported
+                form.fill(TreatmentFormState())
+                v.typed()
+                v.tap()
+                runCurrent()
+                ears.hear(Heard.Ready, Heard.Words(half))
+                advanceTimeBy(2_600)
+                ears.hear(Heard.Said(listOf(half)))
+                runCurrent()
+                assertEquals(half, listOf(amount), v.result!!.cut)
+                // the recogniser never gives its last words, only the latest it had
+                begin(v, half)
+                sound(voice = false, ms = 2_700)
+                assertEquals(half, 1, ears.stops)
+                ears.hear(Heard.Said(listOf(half), isFinal = false))
+                runCurrent()
+                assertEquals(half, listOf(amount), v.result!!.cut)
+                begin(v, half)
+                sound(voice = false, ms = 2_700)
+                assertEquals(half, 1, ears.stops)
+                ears.hear(Heard.Said(listOf(half)))
+                runCurrent()
+                assertEquals(half, mapOf(amount.kind to amount.amount), form.amounts())
+                assertEquals(half, emptyList<SaidTreatment>(), v.result!!.cut)
+            }
+        }
+
+    /** Whoever ended it: the latest words before the last ones may be half of an amount, and *Anything else?* would make it look finished. */
+    @Test fun withoutTheLastWordsTheAmountIsMarkedWhoeverEndedIt() =
+        runTest {
+            val v = voice()
+            val ends = listOf<() -> Unit>({ v.tap() }, { ears.hear(Heard.Ended) })
+            for (end in ends) {
+                begin(v, "lenta 20")
+                end()
+                runCurrent()
+                ears.hear(Heard.Said(listOf("lenta 20"), isFinal = false))
+                runCurrent()
+                assertEquals("20", form.long)
+                assertEquals(listOf(TreatmentKind.LongInsulin), v.result!!.cut.map { it.kind })
+                assertFalse(v.result!!.more)
+            }
+        }
+
+    /** The first word shouted, or the recogniser's own beep: whoever speaks as usual after it is still a voice. */
+    @Test fun aLoudStartHidesNoVoice() =
+        runTest {
+            val v = voice()
+            begin(v, "lenta 20")
+            repeat(3) {
+                ears.hear(Heard.Level(1f))
+                advanceTimeBy(100)
+            }
+            repeat(40) {
+                ears.hear(Heard.Level(0.48f))
+                advanceTimeBy(100)
+            }
+            assertEquals(0, ears.stops)
+        }
+
+    /** Told to stop, a recogniser that goes on giving words is left 6 s later: nothing of it goes in. */
+    @Test fun wordsAfterTheEndBeginNoNewWait() =
+        runTest {
+            val v = voice()
+            begin(v, "lenta 20")
+            sound(voice = false, ms = 2_700)
+            assertEquals(1, ears.stops)
+            for (n in 1..6) {
+                assertTrue("$n", v.listening)
+                ears.hear(Heard.Words("lenta 20 " + "y ".repeat(n)))
+                advanceTimeBy(1_000)
+            }
+            assertEquals(1, ears.stops)
+            assertFalse(v.listening || form.hasInput)
+            assertEquals(VoiceFail.Again, v.result?.fail)
+        }
+
+    /** A noise that never changes is no voice, however loud: an extractor. */
+    @Test fun aLoudRoomIsNoVoice() =
+        runTest {
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready)
+            for (level in listOf(0.4f, 0.9f, 0.7f)) {
+                ears.hear(Heard.Level(level))
+                advanceTimeBy(100)
+            }
+            ears.hear(Heard.Words("lenta 22"))
+            repeat(27) {
+                ears.hear(Heard.Level(0.45f))
+                advanceTimeBy(100)
+            }
+            assertEquals(1, ears.stops)
+            ears.hear(Heard.Said(listOf("lenta 22")))
+            runCurrent()
+            assertEquals(emptyList<SaidTreatment>(), v.result!!.cut)
+        }
+
+    /** The person's own *stop* is an end, though somebody else speaks and the last words take their time. */
+    @Test fun whatThePersonEndedIsNotMarked() =
+        runTest {
+            val v = voice()
+            begin(v, "lenta 22")
+            v.tap()
+            sound(voice = true, ms = 6_500)
+            ears.hear(Heard.Said(listOf("lenta 22")))
+            runCurrent()
+            assertEquals("22", form.long)
+            assertEquals(emptyList<SaidTreatment>(), v.result!!.cut)
+        }
+
+    /** The microphone closes after 20 s all the same: a sentence that only a voice in the room kept open is taken then, marked. */
+    @Test fun aVoiceKeepsNoMicrophoneOpenBeyondTheLimit() =
+        runTest {
+            val v = voice()
+            begin(v, "6 de")
+            // 15.5 s of it
+            for (n in 1..15) {
+                ears.hear(Heard.Words("6 de rápida " + "y ".repeat(n)))
+                sound(voice = true, ms = 1_000)
+            }
+            sound(voice = true, ms = 3_900)
+            assertEquals(0, ears.stops)
+            sound(voice = true, ms = 300)
+            assertEquals(1, ears.stops)
+            assertTrue(v.listening)
+            ears.hear(Heard.Said(listOf("6 de rápida y lenta 20")))
+            runCurrent()
+            assertEquals(listOf("6", "20", ""), amounts)
+            assertEquals(listOf(TreatmentKind.LongInsulin), v.result!!.cut.map { it.kind })
+        }
+
+    /** The mark is about an amount: it stays with it through what is said and typed next, and goes with it. */
+    @Test fun theMarkOfACutAmountStaysWhileTheAmountDoes() =
+        runTest {
+            val v = voice()
+            val mark = listOf(SaidTreatment(TreatmentKind.LongInsulin, 20.0))
+            begin(v, "lenta 20")
+            sound(voice = true, ms = 6_000)
+            ears.hear(Heard.Said(listOf("lenta 20")))
+            runCurrent()
+            say(v, "qué tiempo hace")
+            assertEquals(mark, v.result!!.cut)
+            say(v, "6 de rápida")
+            assertEquals(mark, v.result!!.cut)
+            form.carbs = "30"
+            v.typed()
+            assertEquals(mark, v.result!!.cut)
+            v.tap()
+            runCurrent()
+            v.cancel()
+            assertEquals(mark, v.result!!.cut)
+            say(v, "no, 22 de lenta")
+            assertEquals("22", form.long)
+            assertEquals(emptyList<SaidTreatment>(), v.result!!.cut)
+        }
+
+    /**
+     * *Cancel* and an alert, before the end of the sentence, while a voice holds it open, and between that end and the last words: nothing
+     * goes in, the microphone is let go, and that clock doesn't end the next sentence.
+     */
+    @Test fun cancelledOrCutOffByAnAlertAroundItsEndNothingGoesIn() =
+        runTest {
+            val v = voice()
+            val until =
+                mapOf<String, () -> Unit>(
+                    "just before" to { sound(voice = false, ms = 2_200) },
+                    "while a voice is heard" to { sound(voice = true, ms = 4_000) },
+                    "after it" to {
+                        sound(voice = false, ms = 2_700)
+                        assertEquals(1, ears.stops)
+                    },
+                )
+            val ends =
+                mapOf<String, () -> Unit>(
+                    "cancel" to { v.cancel() },
+                    "alert" to {
+                        v.alertAhead(true)
+                        v.alertAhead(false)
+                    },
+                )
+            for ((moment, wait) in until) {
+                for ((end, stop) in ends) {
+                    val what = "$end, $moment"
+                    begin(v, "lenta 20")
+                    val alerts = ears.gaveWay
+                    wait()
+                    stop()
+                    assertFalse(what, v.listening)
+                    assertEquals(what, if (end == "alert") alerts + 1 else alerts, ears.gaveWay)
+                    ears.hear(Heard.Said(listOf("lenta 20")))
+                    advanceTimeBy(10_000)
+                    assertFalse(what, form.hasInput)
+                    assertEquals(what, if (end == "alert") VoiceFail.Alert else null, v.result?.fail)
+                    // the next one has all its time
+                    begin(v, "lenta 22")
+                    sound(voice = false, ms = 2_300)
+                    assertEquals(what, 0, ears.stops)
+                    ears.hear(Heard.Ended, Heard.Said(listOf("lenta 22")))
+                    runCurrent()
+                    assertEquals(what, "22", form.long)
+                    assertEquals(what, emptyList<SaidTreatment>(), v.result!!.cut)
+                    form.fill(TreatmentFormState())
+                    v.typed()
+                }
+            }
+        }
+
+    /** *6 de rápida …* and a pause: the form looks done. Whoever knows how to go on isn't told, nor who has something else to read. */
+    @Test fun afterOneAmountTheRestCanStillBeSaid() =
+        runTest {
+            val v = voice()
+            say(v, "6 de rápida")
+            assertTrue(v.result!!.more)
+            say(v, "18 de lenta")
+            assertEquals(listOf("6", "18", ""), amounts)
+            assertFalse(v.result!!.more)
+            val others =
+                listOf(
+                    "6 de rápida y 18 de lenta",
+                    // it is marked: that is what there is to read
+                    "9 unidades",
+                    "6 de rápida, guárdalo",
+                    "qué tiempo hace",
+                )
+            for (sentence in others) {
+                form.fill(TreatmentFormState())
+                v.typed()
+                say(v, sentence)
+                assertFalse(sentence, v.result!!.more)
+            }
+            form.fill(TreatmentFormState())
+            say(v, "6 de rápida")
+            say(v, "no, 9 de rápida")
+            assertEquals("9", form.rapid)
+            assertFalse(v.result!!.more)
+            // over what was typed
+            form.fill(TreatmentFormState())
+            form.carbs = "30"
+            say(v, "6 de rápida")
+            assertFalse(v.result!!.more)
         }
 
     /** Google's hears a Catalan sentence and never says that it is over: no new word for a while ends it, and what it has then goes in. */

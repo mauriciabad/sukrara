@@ -186,6 +186,33 @@ class VoiceDialogTest {
             compose.onNodeWithContentDescription("Comprueba la cantidad", useUnmergedTree = true).assertDoesNotExist()
         }
 
+    /** *Lenta 20* may be half of a 22 where the app ended it and nobody knows whether it was silent: marked at its field and in the box. */
+    @Test fun anAmountThatMayBeCutOffIsMarked() =
+        open {
+            listen()
+            ears.hear(Heard.Ready, Heard.Words("lenta 20"))
+            compose.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idleFor(2_600, TimeUnit.MILLISECONDS)
+            assertEquals(1, ears.stops)
+            ears.hear(Heard.Said(listOf("lenta 20")))
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-heard").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("¿20u de lenta? Puede que la frase se haya cortado").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Comprueba la cantidad", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithText("20").assertIsDisplayed()
+        }
+
+    /** *6 de rápida …*, a pause, and the form looks done: it says that the rest can still be said, until there is a second amount. */
+    @Test fun afterOneAmountTheFormAsksForMore() =
+        open {
+            say("6 de rápida")
+            compose.onNodeWithText("¿Algo más? Toca el micrófono.").assertIsDisplayed()
+            compose.onNodeWithTag("treatment-voice").assertIsDisplayed()
+            say("18 de lenta")
+            compose.onNodeWithText("¿Algo más? Toca el micrófono.").assertDoesNotExist()
+            compose.onNodeWithText("6").assertIsDisplayed()
+            compose.onNodeWithText("18").assertIsDisplayed()
+        }
+
     /** *Guárdalo* is answered: whoever says it and looks away would think it logged. */
     @Test fun anOrderToSaveSaysThatNothingIsSavedYet() =
         open {
