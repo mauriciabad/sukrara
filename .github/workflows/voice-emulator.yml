@@ -13,16 +13,19 @@ permissions:
   actions: read
 jobs:
   ring:
-    name: ${{ matrix.build }} ${{ matrix.api }}
+    name: ${{ matrix.build }} ${{ matrix.api }} ${{ matrix.image }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         build: [without, with]
-        api: ['36.1']
+        api: ['34', '36.1']
+        image: [google_apis]
+        include:
+          - {build: without, api: '36.1', image: google_apis_playstore}
     env:
-      IMAGE: system-images;android-${{ matrix.api }};google_apis_playstore;x86_64
+      IMAGE: system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The debug app
@@ -55,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulator-${{ matrix.build }}-${{ matrix.api }}
+          name: emulator-${{ matrix.build }}-${{ matrix.api }}-${{ matrix.image }}
           path: |
             measured
             emulator.log

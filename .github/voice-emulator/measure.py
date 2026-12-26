@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 ADB = [os.path.join(os.environ["ANDROID_HOME"], "platform-tools", "adb"), "-s", "emulator-5560"]
 APP = "app.mauri.sukrara"
-TILE = f"{APP}/{APP}.feature.treatments.TreatmentTileService"
+FORM = f"{APP}/{APP}.feature.treatments.QuickTreatmentActivity"
 OUT = "measured"
 os.makedirs(OUT, exist_ok=True)
 
@@ -103,15 +103,39 @@ def debug(what):
 MIC = {}
 
 
+ROOT = False
+ICON = {}
+
+
 def open_form():
-    """The treatment form, from its Quick Settings tile."""
-    sh(f"cmd statusbar click-tile {TILE}")
+    """The treatment form. It isn't exported: as root, or by the icon's *Say treatment*, which listens at once (and then hears nothing)."""
+    if ROOT:
+        sh(f"am start --user 0 -n {FORM}")
+        time.sleep(2.5)
+        return
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(1.5)
+    if "icon" not in ICON:
+        ICON["icon"] = next(((x, y - 60) for t, x, y, _ in nodes() if t == "Sukrara"), None)
+    if not ICON["icon"]:
+        return say("no icon")
+    x, y = ICON["icon"]
+    sh(f"input swipe {x} {y} {x} {y} 900")
+    time.sleep(1.5)
+    if "say" not in ICON:
+        ICON["say"] = next(((x, y) for t, x, y, _ in nodes() if t == "Say treatment"), None)
+    if not ICON["say"]:
+        return say("no Say treatment")
+    x, y = ICON["say"]
+    sh(f"input tap {x} {y}")
+    # it has listened and heard nothing by then
+    time.sleep(12)
 
 
 def mic(where):
     """Where the microphone is, asked once: a screen that moves can't be read."""
     if where not in MIC:
-        for _ in range(4):
+        for _ in range(3):
             seen = nodes()
             at = next(((x, y) for t, x, y, _ in seen if t == "Say treatment"), None)
             if at:
@@ -213,13 +237,19 @@ def uid_of(package):
 rows = []
 
 
+RINGS = re.compile(r"notification_enqueue.*sukrara.*channel=(alarm|alert|status|sensor)(?!\S*countdown)", re.I)
+
+
+def rung(since, end=None):
+    return [(t, x) for t, x in lines(since, end) if RINGS.search(x) and "GROUP_SUMMARY" not in x]
+
+
 def measure(name, since, seconds=12, channel=r"\S+", raw=True):
     """What came of the first post that rings after [since]."""
     time.sleep(seconds)
     end = now()
     seen = lines(since, end)
-    rings = re.compile(r"notification_enqueue.*sukrara.*channel=(alarm|alert|status|sensor)(?!\S*countdown)", re.I)
-    posts = [(t, x) for t, x in seen if rings.search(x) and "GROUP_SUMMARY" not in x]
+    posts = rung(since, end)
     post = next(((t, x) for t, x in posts if re.search(rf"channel={channel}", x)), None)
     dropped = next((t for t, x in seen if "shouldNotificationSoundPlay false" in x), None)
     plays = [p for p in players(since, end) if re.search("ALARM|NOTIFICATION", p[2])]
@@ -278,14 +308,29 @@ def listen(at, where="form", before=3.2):
     say(f"tapped {since - at:.2f}; exclusive focus: {f'{got[2]} at {got[0] - at:.2f}' if got else 'none, ' + str(focus(since))}")
 
 
+def keep_listening(name, since, limit, where="form", seconds=12):
+    """Listens again and again until Sukrara posts something that rings, and says what came of that."""
+    begun = now()
+    while now() - begun < limit:
+        t = now()
+        tap_mic(where)
+        if not wait_for(exclusive, t, 4):
+            say("no exclusive focus:", focus(t))
+        got = wait_for(lambda s: rung(t) or (holder(now()) == "nobody" and [(0, "")]), t, 12)
+        if got and got[0][0]:
+            say(f"it rang after {got[0][0] - since:.1f} s")
+            return measure(name, got[0][0] - 4, seconds)
+        time.sleep(0.8)
+    say(name, "never came in", limit, "s")
+
+
 def case(name, cycle, mic_on, where="form"):
     """The curve that crosses a limit with its next reading, on the full minute; [mic_on]: the form listens then."""
-    at = boundary(30 if mic_on else 15)
+    at = boundary(35 if mic_on else 15)
     debug(f"SYNTHETIC --ez on true --ei cycle {cycle}")
     if mic_on:
-        time.sleep(5)
-        open_form()
         time.sleep(3)
+        open_form()
         mic(where)
         listen(at)
     until(at - 0.3)
@@ -297,7 +342,6 @@ def case(name, cycle, mic_on, where="form"):
 def choose(who):
     """Says yes to [who] in the form's options; true once it has listened."""
     open_form()
-    time.sleep(4)
     if not mic("form"):
         picture("no-microphone")
         return False
@@ -339,7 +383,13 @@ def choose(who):
 
 
 def main():
-    global uid_app, uid_ui
+    global uid_app, uid_ui, ROOT
+    if "google_apis;" in os.environ["IMAGE"]:
+        say(adb("root").strip())
+        adb("wait-for-device")
+        time.sleep(3)
+        ROOT = sh("id -u").strip() == "0"
+    say("root:", ROOT)
     tail = follow()
     sh("svc wifi enable; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; "
        "settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed; svc power stayon true; wm dismiss-keyguard")
@@ -348,7 +398,7 @@ def main():
     say(adb("install", "-g", "-r", sys.argv[1], timeout=300).strip()[-200:])
     for p in ("POST_NOTIFICATIONS", "RECORD_AUDIO", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN"):
         sh(f"pm grant {APP} android.permission.{p}")
-    sh(f"appops set {APP} USE_FULL_SCREEN_INTENT allow; dumpsys deviceidle whitelist +{APP}; cmd statusbar add-tile {TILE}")
+    sh(f"appops set {APP} USE_FULL_SCREEN_INTENT allow; dumpsys deviceidle whitelist +{APP}")
     uid_app, uid_ui = uid_of(APP), uid_of("com.android.systemui")
     say("uids: app", uid_app, "system ui", uid_ui)
     sh(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
@@ -371,48 +421,45 @@ def main():
         at = case(f"very low, {who} listens", 120, True)
         if who == "Google":
             # its repeat, 5 min after it rang, with the alert still up
-            for minute in (5, 6):
-                until(at + minute * 60 - 12)
-                sh("input keyevent KEYCODE_BACK; input keyevent KEYCODE_HOME")
-                open_form()
-                time.sleep(3)
-                listen(at + minute * 60)
-                measure(f"its repeat after {minute} min, {who} listens", at + minute * 60 - 4)
-                if "no post" not in rows[-1]:
-                    break
+            until(at + 5 * 60 - (30 if not ROOT else 12))
+            sh("input keyevent KEYCODE_BACK; input keyevent KEYCODE_HOME")
+            open_form()
+            until(at + 5 * 60 - 4)
+            keep_listening(f"very low again, 5 min later, {who} listens", at, 100)
             quiet()
+        if ROOT:
             # over the lock screen, where the alarm's page comes over the form
             sh("input keyevent KEYCODE_SLEEP")
             time.sleep(3)
             sh("input keyevent KEYCODE_WAKEUP")
             time.sleep(2)
             open_form()
-            time.sleep(3)
             picture("locked")
             mic("locked")
             t = boundary(30)
             debug("SYNTHETIC --ez on true --ei cycle 120")
-            until(t - 7)
+            until(t - 8)
             open_form()
             listen(t, "locked")
-            say("locked:", sh("dumpsys window | grep -m1 -E 'isKeyguardShowing|mDreamingLockscreen'").strip()[:120])
+            say("locked:", sh("dumpsys window | grep -m1 -E 'isKeyguardShowing|mDreamingLockscreen|KeyguardShowing'").strip()[:120])
             measure(f"very low over the lock screen, {who} listens", t - 4)
             picture("over-the-lock-screen")
             sh("wm dismiss-keyguard")
         quiet()
-        # a notice that isn't an alert: the sensor's end, which nobody plays when Android doesn't
-        t = now() + 60
-        debug("SYNTHETIC --ez on true --ei level 110 --ei endsInMin 1")
-        time.sleep(20)
+    # a notice that isn't an alert: *Sensor ended*, 15 min after the last reading. Nobody plays it when Android doesn't
+    t = now()
+    debug("SYNTHETIC --ez on true --ei level 110 --ez frozen true --ei endsInMin 1")
+    last = int(t) // 60 * 60
+    if MIC.get("form"):
+        until(last + 900 - 40)
         open_form()
-        time.sleep(3)
-        listen(t)
-        measure(f"Sensor ended, {who} listens", t - 4, seconds=14)
-        quiet()
-    t = now() + 60
-    debug("SYNTHETIC --ez on true --ei level 110 --ei endsInMin 1")
-    until(t)
-    measure("Sensor ended, no microphone", t - 4, seconds=14)
+        until(last + 900 - 3)
+        keep_listening("Sensor ended, it listens", last, 100)
+    else:
+        until(last + 960)
+        got = rung(last + 890)
+        if got:
+            measure("Sensor ended, no microphone", got[0][0] - 4, 2)
     say("\n\n==== TABLE")
     for r in rows:
         say(r)
