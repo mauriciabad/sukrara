@@ -55,12 +55,16 @@ public struct SaidForm: Equatable, Sendable {
         guard whole.unclear != nil, parts.count > 1 else { return marked(whole) }
         var form = SaidForm(fields: fields, when: when), filled: Set<Treatment.Kind> = [], removed = filled
         form.times = times
+        form.filledTime = filledTime
         var odd: [Treatment.Kind: OddAmount] = [:]
         for (i, part) in parts.enumerated() {
             let (next, corrects) = read(part, into: form)
             guard next.isUnderstood, i == 0 || corrects else { return marked(whole) }
             removed.formUnion(next.removed)
+            // a time that was said stays one through a correction
+            let isSaid = next.filledTime || form.filledTime && next.when == form.when
             form = next
+            form.filledTime = isSaid
             filled.formUnion(next.filled)
             for kind in next.filled { odd[kind] = next.odd[kind] }
         }
@@ -76,7 +80,7 @@ public struct SaidForm: Equatable, Sendable {
     public func typed(_ kind: Treatment.Kind?, shown: SaidForm) -> SaidForm {
         var form = self
         form.fields = shown.fields
-        if form.when != shown.when { form.filledTime = false }
+        if form.when != shown.when || form.times != shown.times { form.filledTime = false }
         form.when = shown.when
         form.times = shown.times
         guard let kind else { return form }
@@ -120,10 +124,10 @@ public struct SaidForm: Equatable, Sendable {
             // *hace una hora* was said of something else: what comes now without a time is of now. A time set by hand is for all
             if treatment.time == nil, filledTime, amount(treatment.kind) == nil { treatments[i].time = .now }
         }
-        // the form's own time is for all: a sentence with a time sets it when it is about all that is in the form
-        let kinds = Set(treatments.map(\.kind)), timed = treatments.filter { $0.time != nil }
+        // the form's own time is for all: a sentence sets it when it says one for all that is in the form
+        let timed = treatments.filter { $0.time != nil }, kinds = Set(timed.map(\.kind))
         if let first = timed.first?.time, form.treatments.allSatisfy({ kinds.contains($0.kind) }) {
-            form.when.pick = timed.count == treatments.count ? first : .now
+            form.when.pick = first
         }
         for treatment in timed { form.times[treatment.kind] = treatment.time }
         // and it goes with the last amount it was said of, or what is typed next would get it

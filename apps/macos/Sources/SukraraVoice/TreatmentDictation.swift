@@ -397,6 +397,6 @@ public final class TreatmentDictation {
 }
 
 extension SaidForm {
-    /// Something about the sentence is to be read: why it isn't understood, or a mark.
-    fileprivate var asks: Bool { unclear != nil }
+    /// Something is to be read: why the sentence isn't understood, or a mark, also one of an earlier sentence.
+    fileprivate var asks: Bool { unclear != nil || !odd.isEmpty }
 }

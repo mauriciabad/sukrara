@@ -698,7 +698,8 @@ import Testing
         voice?.start(SaidForm())
         #expect(voice?.isOn == true)
         app.windows.close(.addTreatment)
-        for _ in 0..<500 where voice?.state != .off { try await Task.sleep(for: .milliseconds(10)) }
+        // not by its own pause, which takes 3 s
+        for _ in 0..<100 where voice?.state != .off { try await Task.sleep(for: .milliseconds(10)) }
         #expect(voice?.state == .off && listeners.first?.isListening == false)
         voice = nil
         app.openAddTreatment()

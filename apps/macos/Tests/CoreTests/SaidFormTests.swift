@@ -153,6 +153,17 @@ import Testing
         let rapid = say("quita la lenta", to: say("5 de rápida ahora", to: hour))
         #expect(rapid.fields == .init(rapid: "5") && rapid.when.pick == .now && rapid.times.isEmpty)
         #expect(rapid.removed == [.long])
+        // the same with a correction after a pause, and one that adds an amount moves none that was there
+        #expect(say("5 de rápida", "no, 6 de rápida", to: hour).times == [.rapid: .now])
+        #expect(say("5 de rápida", "quita la lenta", to: hour).when.pick == .now)
+        let more = say("no, 20 de lenta y 5 de rápida", to: hour)
+        #expect(more.fields == .init(rapid: "5", long: "20"))
+        #expect(more.when.pick == .ago(60) && more.times == [.rapid: .now])
+        #expect(say("5 de rápida hace una hora", "no, 6 de rápida y 30 gramos").times == [.carbs: .now])
+        // the same time chosen by hand for all is no longer the sentence's
+        let two = say("5 de rápida hace 20 minutos y 45 gramos ahora")
+        let chosen = two.typed(nil, shown: SaidForm(fields: two.fields, when: two.when))
+        #expect(say("18 de lenta", to: chosen).times.isEmpty && chosen.when.pick == .ago(20))
         // one set by hand stays
         #expect(say("bórralo", to: SaidForm(fields: .init(long: "18"), when: .init(.ago(60)))).when.pick == .ago(60))
         // the amount was heard as the wrong kind: it keeps its time

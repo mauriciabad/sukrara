@@ -183,6 +183,26 @@ import Testing
         }
     }
 
+    /// Nor by listening again at once: it hides the warning of the sentence before.
+    @Test func anEarlierWarningIsReadToo() async throws {
+        let listener = SyntheticListener()
+        let d = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            usual: { .init(rapid: [4, 5, 6]) },
+            patience: .init(first: .seconds(60), last: .seconds(60), reading: .milliseconds(200)))
+        d.type("22 de rápida", in: SaidForm())
+        d.start(try #require(d.form))
+        try await until { d.state == .listening }
+        listener.hear(["40 gramos"])
+        try await until { d.form?.fields.carbs == "40" }
+        try await Task.sleep(for: read)
+        let shown = try #require(d.form)
+        #expect(shown.odd[.rapid] == .far)
+        #expect(await !d.maySave(shown))
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(shown))
+    }
+
     /// A press that hears nothing takes no warning and no time of its own away.
     @Test func marksOutliveSilence() async throws {
         let d = TreatmentDictation(
