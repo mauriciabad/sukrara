@@ -274,7 +274,7 @@ import Testing
         let histories = try #require(p.engine.histories)
         #expect(p.engine.history == "me")
         let amounts = await histories.entries(in: "me", since: .distantPast).map(\.entry.treatment.a)
-        #expect(amounts == [4, 6])
+        #expect(amounts.sorted() == [4, 6], "of one moment, so in no order")
         #expect(await histories.entries(in: "somebody", since: .distantPast).isEmpty)
         await p.world.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
         await p.world.tell(.history("theirs"))
