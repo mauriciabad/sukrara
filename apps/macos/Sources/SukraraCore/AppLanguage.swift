@@ -23,6 +23,28 @@ public enum AppLanguage: String, Sendable {
         mac.language.languageCode?.identifier == rawValue ? mac : Locale(identifier: rawValue)
     }
 
+    /// The locale of what a voice says (an assistant's answer, *Read Glucose Aloud*): never this device's formats. "1,125" is one
+    /// thousand one hundred and twenty-five to an English voice and to a Mexican one, "1.125" is to a Spanish one. So English has its
+    /// point everywhere, and Spanish is written as in its own country, where Spanish is spoken there.
+    public var spoken: Locale {
+        #if DEBUG
+            if Self.forced != nil { return Locale(identifier: rawValue) }
+        #endif
+        return spoken(on: .current)
+    }
+
+    /// `spoken` on a device whose own locale is `device`.
+    public func spoken(on device: Locale) -> Locale {
+        let plain = Locale(identifier: rawValue)
+        guard device.language.languageCode?.identifier == rawValue, let country = device.language.region?.identifier
+        else { return plain }
+        let there = Locale(identifier: "\(rawValue)_\(country)")
+        return switch self {
+        case .en: there.decimalSeparator == plain.decimalSeparator ? there : plain
+        case .es: Locale.availableIdentifiers.contains(there.identifier) ? there : plain
+        }
+    }
+
     public static var current: AppLanguage {
         #if DEBUG
             if let forced { return forced }

@@ -60,8 +60,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -132,6 +135,11 @@ class OwnerEngine(
     private val pumpEvents = PublishPump(ctx)
     private val _state = MutableStateFlow<OwnerShareState>(OwnerShareState.Loading)
     val state: StateFlow<OwnerShareState> = _state.asStateFlow()
+
+    private val _added = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+    /** A relay, each time it has given all it keeps of what the writers logged: that is in the log by then ([askAdded]). */
+    val added: SharedFlow<String> = _added.asSharedFlow()
 
     private val _sent = MutableStateFlow(SentCounts())
 
@@ -526,11 +534,18 @@ class OwnerEngine(
                 }
             }
 
+            is RelayInbound.EndOfStored -> {
+                if (m.subscription == WRITERS) _added.tryEmit(m.relay)
+            }
+
             else -> {
                 Unit
             }
         }
     }
+
+    /** The relays are asked again for all that the writers logged. */
+    fun askAdded() = transport.check(WRITERS)
 
     /**
      * A gift wrap to the identity, handled once across relays, Bluetooth and restarts (the relays send every one they

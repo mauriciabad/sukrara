@@ -14,6 +14,8 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var whose: String
     /// Their name as CareLink says it ("" = not known yet, or the account's own glucose).
     public var name: String
+    /// The first name alone, for what is said aloud; nil = not known.
+    public var firstName: String?
     public var sensor: CareLinkSensor?
     public var pumpMemory: CareLinkPumpMemory?
     /// The pump's manual boluses and meals by id (a moving 24-hour window: never deleted when it leaves it; one an

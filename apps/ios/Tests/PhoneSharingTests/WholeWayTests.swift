@@ -112,10 +112,12 @@ struct WholeWayTests {
         let carbs = treatment("22222222-2222-4222-8222-222222222222", 20, .carbs, by: .follower)
         #expect(await berta.runtime.send(carbs) != .notAllowed)
         try await until("their carbs") { phone.world.seen.log.entries.contains { $0.id == carbs.id && $0.a == 20 } }
+        #expect(await phone.world.logic.followersLog(within: 10), "the relay gave all that she logged")
 
         // a pause: not a word leaves; an end chosen meanwhile is told once it is over
         _ = await phone.sharing.set(on: false)
         try await until("off") { phone.facts.reach == .off }
+        #expect(await phone.world.logic.followersLog(within: 1) == false, "what she logs now doesn't come")
         let before = spy.glucose
         await phone.world.reading(70)
         try await Task.sleep(for: .seconds(1.5))
