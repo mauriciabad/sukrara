@@ -184,7 +184,7 @@ final class Seen {
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
         case .olderReadings: olderTold += 1
-        case .pump, .pumpUse, .look, .sensorEnd, .accounts: break
+        case .pump, .pumpUse, .look, .sensorEnd, .accounts, .theirLog: break
         case .sharing(let it): sharing = it
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it

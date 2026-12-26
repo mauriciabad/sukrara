@@ -98,7 +98,8 @@ import Testing
             #expect(!told.isEmpty && !told.contains(address), "\(reason): \(told)")
             // and the answer has it as it is: what the answers themselves hold back is none of these
             let facts = AssistantFacts(
-                whose: nil, card: CardData(readings: [], now: 60), readings: [], treatments: [], config: GraphConfig(),
+                whose: nil, card: CardData(readings: [], now: 60), readings: [], treatments: [], log: .own,
+                config: GraphConfig(),
                 unit: .mgdl, night: (1320, 420), reason: told, words: .en)
             let answer = AssistantAnswer.of(.now, facts)
             #expect(answer.error && answer.text.localizedCaseInsensitiveContains(told), "\(reason): \(answer.text)")
