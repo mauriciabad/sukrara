@@ -202,7 +202,10 @@ static __attribute__((noinline)) void flags(void) {
     int v = face_past(f, f->mark[i].ago), kind = f->mark[i].kind;
     if (!v || f->mark[i].ago >= FACE_HOURS * 60 - 10) continue;
     int x = l.now - f->mark[i].ago * l.now / (FACE_HOURS * 60), y = height(v);
-    if (x > last - s - 3) x = last - s - 3;
+    if (x > last - s - 3) {
+      x = last - s - 3;
+      if ((v = face_past(f, (l.now - x) * FACE_HOURS * 60 / l.now))) y = height(v); // it stands on the land there
+    }
     if (x < s / 2 || (ROUND && x < CX - chord(y - up) + s)) continue;
     line(x, y, x, y - up, 2, rim);
     mark_edge(kind, x, y - up, s, f->rings && COLOUR ? GColorWhite : sky);
