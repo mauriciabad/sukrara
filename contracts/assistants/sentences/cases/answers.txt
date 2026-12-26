@@ -226,6 +226,7 @@ es me he puesto rápida 9 y lenta 16 → rapid 9.0, long 16.0
 es me he puesto la lenta 16 y la rápida 9 → long 16.0, rapid 9.0
 es me he puesto de lenta 16 y de rápida 9 → long 16.0, rapid 9.0
 es me he puesto de rápida 9 y 16 de lenta → rapid 9.0, long 16.0
+es me he puesto una y media de rápida y 18 y media de lenta → rapid 1.5, long 18.5
 es me he puesto 4:30 de rápida → rapid 4.5 !half
 es me he puesto treinta y dos de lenta → long 32.0
 es me he puesto veintidós de lenta → long 22.0
@@ -260,7 +261,6 @@ en novolog 6 lantus 18 → rapid 6.0, long 18.0
 en lantus 18 units novolog 6 units → long 18.0, rapid 6.0
 en twenty two of long → long 22.0
 en I took 4:30 units → rapid 4.5 !half
-en 2 unit correction → rapid 2.0
 es me he puesto 5 de lenta y 18 de rápida → long 5.0 !other_insulin, rapid 18.0 !other_insulin
 es me he puesto 5 de lenta → long 5.0 !other_insulin
 es me he puesto 18 de rápida → rapid 18.0 !other_insulin
@@ -322,6 +322,7 @@ ca no han estat 6 [rapid 4.0] → rapid 6.0 !kind
 es 0,1 unidades → rapid 0.1 !kind
 es 0,5 de rápida → rapid 0.5
 en I took 0.5 units → rapid 0.5 !kind
+es uno coma cinco de rápida → rapid 1.5
 en 6 rapid 15 carbs → rapid 6.0, carbs 15.0
 en I took 6 rapid and carbs 45 → rapid 6.0, carbs 45.0
 en I took 6 rapid with carbs 45 → rapid 6.0, carbs 45.0
@@ -941,6 +942,7 @@ en long acting 18 rapid 6 carbs 45 → long 18.0, rapid 6.0, carbs 45.0
 en novolog six tresiba 22 → rapid 6.0, long 22.0
 en fiasp four and a half and toujeo 26 → rapid 4.5, long 26.0
 en 4 1/2 units of rapid and 40 carbs → rapid 4.5, carbs 40.0
+en one and a half of rapid an hour and a half ago → rapid 1.5 -90
 en half a unit half an hour ago → rapid 0.5 -30 !kind
 en two units at two in the afternoon → rapid 2.0 14:00 !kind
 en half eight this morning 5 rapid → rapid 5.0 08:30
@@ -1164,6 +1166,7 @@ ca 4:30 de ràpida → rapid 4.5 !half
 ca tres unitats i mitja → rapid 3.5 !kind
 en 4:30 units of rapid → rapid 4.5 !half
 en two and a half units → rapid 2.5 !kind
+en one point five units → rapid 1.5 !kind
 es 9 unidades → rapid 9.0 !kind
 es 8 de rápida → rapid 8.0
 es 10 de rápida → rapid 10.0 !far
@@ -1313,11 +1316,11 @@ es perdona los hidratos eran 45 [carbs 3.0] → carbs 45.0
 en put down 22 toujeo → long 22.0
 es me he puesto 18 de lenta esta mañana a las 9 → long 18.0 09:00
 refused, correction: 130
-refused, kind: 741
+refused, kind: 743
 refused, limit: 19
 refused, no_amount: 61
 refused, nothing: 1
 refused, same_amount: 8
 refused, time: 52
 refused, twice: 43
-refused, unknown: 4456
+refused, unknown: 4451

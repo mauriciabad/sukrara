@@ -21,8 +21,8 @@
   "some": "les | unes | una dosi de | una injecció de",
   "for-meal": "per (dinar | al dinar) {12to18} | per (sopar | al sopar) {17to27} | per (esmorzar | a l'esmorzar) {5to13} | per (berenar | al berenar) {15to21}",
   "to-correct": "[una] correcció de | (he | m'he) corregit amb",
-  "unit": "unitats | unitat | uts | ut",
-  "counted": "(<amount> | una {1}) (unitats | unitat) i mitja {0.5} | una {1} unitat | mitja {0.5} unitat | un parell d' {2} unitats",
+  "unit": "unitats | uts | ut",
+  "counted": "(una {1} | 1 {1}) unitat | (<amount> unitats | una {1} unitat | 1 {1} unitat) i mitja {0.5} | mitja {0.5} unitat | un parell d' {2} unitats",
   "carbs": "hidrats [de carboni] | carbohidrats | hc",
   "few": "{few}",
   "about": "uns | gairebé | quasi | més o menys | al voltant de | aproximadament",
@@ -33,6 +33,7 @@
   "one-to-nine": "u {1} | un {1} | una {1} | dos {2} | dues {2} | tres {3} | quatre {4} | cinc {5} | sis {6} | set {7} | vuit {8} | huit {8} | nou {9}",
   "teen": "dos {2} | dues {2} | tres {3} | quatre {4} | cinc {5} | sis {6} | set {7} | vuit {8} | huit {8} | nou {9} | deu {10} | onze {11} | dotze {12} | tretze {13} | catorze {14} | quinze {15} | setze {16} | disset {17} | desset {17} | dèsset {17} | divuit {18} | dihuit {18} | devuit {18} | dinou {19} | denou {19} | vint {20}",
   "ten": "trenta {30} | quaranta {40} | cinquanta {50} | seixanta {60} | setanta {70} | vuitanta {80} | huitanta {80} | noranta {90}",
+  "one-alone": "una {1} | un {1}",
   "and-half": "i (mitja | mig) {0.5} | 1/2 {0.5} | (coma | punt) (cinc | 5) {0.5}",
 
   "now": "ara | ara mateix | just ara",

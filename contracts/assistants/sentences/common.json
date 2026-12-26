@@ -28,7 +28,7 @@
   "insulin": "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
   "food": "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
   "food-last": "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
-  "amount": "<number> [<and-half>] | <digits> h 30 {0.5} {half}",
+  "amount": "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
   "when": "<past> | <now> {0} {ago}",
   "past": "<ago> {ago} | <clock> {clock}",
 

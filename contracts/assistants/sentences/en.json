@@ -21,8 +21,8 @@
   "some": "my | a dose of | a shot of",
   "for-meal": "for (the meal | my meal | food) | (for | with) lunch {11to17} | (for | with) dinner {17to26} | (for | with) breakfast {5to12}",
   "to-correct": "[a] correction of | I corrected with | I've corrected with",
-  "unit": "units | unit | u",
-  "counted": "(one {1} | a {1}) unit | one {1} and a half {0.5} units | half {0.5} a unit | a half {0.5} unit | (one {1} | <number>) (units | unit) and a half {0.5} | a couple of {2} units",
+  "unit": "units | u",
+  "counted": "(one {1} | a {1} | 1 {1}) unit | (<number> units | one {1} unit | 1 {1} unit) and a half {0.5} | half {0.5} a unit | a half {0.5} unit | a couple of {2} units",
   "carbs": "[net] (carbs | carb | carbohydrates | carbohydrate)",
   "few": "",
   "about": "about | around | roughly | almost | approximately | more or less",
@@ -33,6 +33,7 @@
   "one-to-nine": "one {1} | two {2} | three {3} | four {4} | five {5} | six {6} | seven {7} | eight {8} | nine {9}",
   "teen": "two {2} | three {3} | four {4} | five {5} | six {6} | seven {7} | eight {8} | nine {9} | ten {10} | eleven {11} | twelve {12} | thirteen {13} | fourteen {14} | fifteen {15} | sixteen {16} | seventeen {17} | eighteen {18} | nineteen {19}",
   "ten": "twenty {20} | thirty {30} | forty {40} | fifty {50} | sixty {60} | seventy {70} | eighty {80} | ninety {90}",
+  "one-alone": "one {1}",
   "and-half": "and a half {0.5} | 1/2 {0.5} | point (five | 5) {0.5}",
 
   "now": "now | just now | right now",

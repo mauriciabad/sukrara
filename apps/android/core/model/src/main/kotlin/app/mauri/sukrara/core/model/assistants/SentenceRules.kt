@@ -66,7 +66,7 @@ internal object SentenceRules {
             "food-last" to
                 "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
             "amount" to
-                "<number> [<and-half>] | <digits> h 30 {0.5} {half}",
+                "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
                 "<past> | <now> {0} {ago}",
             "past" to
@@ -114,9 +114,9 @@ internal object SentenceRules {
             "to-correct" to
                 "[una] corrección de | [me] he corregido con",
             "unit" to
-                "unidades | unidad | uds | ud | u",
+                "unidades | uds | ud | u",
             "counted" to
-                "(<amount> | una {1}) (unidades | unidad) y media {0.5} | (una {1} | un {1}) (unidad | u) | media {0.5} unidad | un par de {2} unidades",
+                "(una {1} | un {1} | 1 {1}) (unidad | u) | (<amount> unidades | una {1} unidad | 1 {1} unidad) y media {0.5} | media {0.5} unidad | un par de {2} unidades",
             "carbs" to
                 "hidratos [de carbono] | carbohidratos | carbos | hc",
             "few" to
@@ -135,6 +135,8 @@ internal object SentenceRules {
                 "dos {2} | tres {3} | cuatro {4} | cinco {5} | seis {6} | siete {7} | ocho {8} | nueve {9} | diez {10} | once {11} | doce {12} | trece {13} | catorce {14} | quince {15} | dieciséis {16} | diecisiete {17} | dieciocho {18} | diecinueve {19} | veinte {20} | veintiuno {21} | veintiuna {21} | veintiún {21} | veintidós {22} | veintitrés {23} | veinticuatro {24} | veinticinco {25} | veintiséis {26} | veintisiete {27} | veintiocho {28} | veintinueve {29}",
             "ten" to
                 "treinta {30} | cuarenta {40} | cincuenta {50} | sesenta {60} | setenta {70} | ochenta {80} | noventa {90}",
+            "one-alone" to
+                "una {1} | uno {1}",
             "and-half" to
                 "y (media | medio) {0.5} | 1/2 {0.5} | (coma | punto) (cinco | 5) {0.5}",
             "now" to
@@ -203,7 +205,7 @@ internal object SentenceRules {
             "food-last" to
                 "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
             "amount" to
-                "<number> [<and-half>] | <digits> h 30 {0.5} {half}",
+                "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
                 "<past> | <now> {0} {ago}",
             "past" to
@@ -251,9 +253,9 @@ internal object SentenceRules {
             "to-correct" to
                 "[una] correcció de | (he | m'he) corregit amb",
             "unit" to
-                "unitats | unitat | uts | ut",
+                "unitats | uts | ut",
             "counted" to
-                "(<amount> | una {1}) (unitats | unitat) i mitja {0.5} | una {1} unitat | mitja {0.5} unitat | un parell d' {2} unitats",
+                "(una {1} | 1 {1}) unitat | (<amount> unitats | una {1} unitat | 1 {1} unitat) i mitja {0.5} | mitja {0.5} unitat | un parell d' {2} unitats",
             "carbs" to
                 "hidrats [de carboni] | carbohidrats | hc",
             "few" to
@@ -272,6 +274,8 @@ internal object SentenceRules {
                 "dos {2} | dues {2} | tres {3} | quatre {4} | cinc {5} | sis {6} | set {7} | vuit {8} | huit {8} | nou {9} | deu {10} | onze {11} | dotze {12} | tretze {13} | catorze {14} | quinze {15} | setze {16} | disset {17} | desset {17} | dèsset {17} | divuit {18} | dihuit {18} | devuit {18} | dinou {19} | denou {19} | vint {20}",
             "ten" to
                 "trenta {30} | quaranta {40} | cinquanta {50} | seixanta {60} | setanta {70} | vuitanta {80} | huitanta {80} | noranta {90}",
+            "one-alone" to
+                "una {1} | un {1}",
             "and-half" to
                 "i (mitja | mig) {0.5} | 1/2 {0.5} | (coma | punt) (cinc | 5) {0.5}",
             "now" to
@@ -342,7 +346,7 @@ internal object SentenceRules {
             "food-last" to
                 "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
             "amount" to
-                "<number> [<and-half>] | <digits> h 30 {0.5} {half}",
+                "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
                 "<past> | <now> {0} {ago}",
             "past" to
@@ -390,9 +394,9 @@ internal object SentenceRules {
             "to-correct" to
                 "[a] correction of | I corrected with | I've corrected with",
             "unit" to
-                "units | unit | u",
+                "units | u",
             "counted" to
-                "(one {1} | a {1}) unit | one {1} and a half {0.5} units | half {0.5} a unit | a half {0.5} unit | (one {1} | <number>) (units | unit) and a half {0.5} | a couple of {2} units",
+                "(one {1} | a {1} | 1 {1}) unit | (<number> units | one {1} unit | 1 {1} unit) and a half {0.5} | half {0.5} a unit | a half {0.5} unit | a couple of {2} units",
             "carbs" to
                 "[net] (carbs | carb | carbohydrates | carbohydrate)",
             "few" to
@@ -409,6 +413,8 @@ internal object SentenceRules {
                 "two {2} | three {3} | four {4} | five {5} | six {6} | seven {7} | eight {8} | nine {9} | ten {10} | eleven {11} | twelve {12} | thirteen {13} | fourteen {14} | fifteen {15} | sixteen {16} | seventeen {17} | eighteen {18} | nineteen {19}",
             "ten" to
                 "twenty {20} | thirty {30} | forty {40} | fifty {50} | sixty {60} | seventy {70} | eighty {80} | ninety {90}",
+            "one-alone" to
+                "one {1}",
             "and-half" to
                 "and a half {0.5} | 1/2 {0.5} | point (five | 5) {0.5}",
             "now" to
