@@ -10,7 +10,7 @@ import SukraraGraph
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
-        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing, uploading, takeOver
+        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing, uploading, takeOver, connectSite, tidepool
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -71,6 +71,7 @@ final class AppModel {
     private(set) var sharing: SharingFacts?
     /// nil = this build can't send to LibreView.
     private(set) var libreView: LibreViewFacts?
+    private(set) var uploads = UploadsFacts()
     /// The links of the invites that wait, to show one again.
     var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
@@ -169,6 +170,7 @@ final class AppModel {
             look = it
         case .sensorEnd(let it): sensorEnd = it
         case .libreView(let it): libreView = it
+        case .uploads(let it): uploads = it
         case .sharing(let it):
             sharing = it
             tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))
@@ -445,6 +447,8 @@ final class AppModel {
     func set(uploadMinutes minutes: Double) async -> Problem? {
         problem(.uploading, await logic.libreView.set(minutes: minutes))
     }
+    /// What the Nightscout and Tidepool pages ask (`AppModel+Uploads`).
+    var uploadsLogic: any Uploads { logic.uploads }
     /// Off first: without an account it would stay on and ask for one.
     func signOutOfUpload() async -> Problem? {
         if let problem = await set(uploading: false) { return problem }

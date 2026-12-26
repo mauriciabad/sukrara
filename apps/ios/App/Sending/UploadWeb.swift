@@ -28,23 +28,28 @@ nonisolated final class UploadWeb: NSObject, URLSessionTaskDelegate, Sendable {
         session = URLSession(configuration: how)
     }
 
-    func ask(_ method: String, _ url: String, headers: [String: String], body: String?) async -> Result<
-        (code: Int, body: String), Failure
-    > {
+    /// `headers`: their names in lower case.
+    typealias Said = (code: Int, body: String, headers: [String: String])
+
+    func ask(_ method: String, _ url: String, headers: [String: String], body: String?) async -> Result<Said, Failure> {
         guard let url = URL(string: url), place.allows(url) else { return .failure(.other) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
         if let body {
             request.httpBody = Data(body.utf8)
-            if headers.keys.allSatisfy({ $0.lowercased() != "content-type" }) {
+            if !body.isEmpty, headers.keys.allSatisfy({ $0.lowercased() != "content-type" }) {
                 request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
             }
         }
         do {
             let (data, answer) = try await session.data(for: request, delegate: self)
             guard let answer = answer as? HTTPURLResponse else { return .failure(.other) }
-            return .success((answer.statusCode, String(decoding: data, as: UTF8.self)))
+            var said: [String: String] = [:]
+            for case (let name as String, let value as String) in answer.allHeaderFields {
+                said[name.lowercased()] = value
+            }
+            return .success((answer.statusCode, String(decoding: data, as: UTF8.self), said))
         } catch {
             return .failure(Self.failure(error))
         }

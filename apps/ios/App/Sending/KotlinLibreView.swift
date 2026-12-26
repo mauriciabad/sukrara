@@ -30,16 +30,9 @@
             let news = news
             let (told, telling) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
             let (minutes, lacking) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .bufferingNewest(1))
-            let server: String? =
-                switch place {
-                case .real: nil
-                case .only(let url): url.absoluteString
-                // asked by nobody: an address that isn't one, never the real one
-                case .none: "http://127.0.0.1:9"
-                }
             engine = LibreViewSending(
                 web: LibreViewWeb(UploadWeb(place, version: version)), files: LibreViewFiles(folder),
-                secrets: SharingSecrets(secrets), server: server, failed: { @Sendable what in log(what) },
+                secrets: SharingSecrets(secrets), server: place.server, failed: { @Sendable what in log(what) },
                 tell: { @Sendable now in
                     let facts = Self.facts(now)
                     news.facts.withLock { $0 = facts }
@@ -149,7 +142,7 @@
             }
         }
 
-        private nonisolated static func trouble(_ t: UploadTrouble) -> LibreViewFacts.Trouble {
+        nonisolated static func trouble(_ t: UploadTrouble) -> LibreViewFacts.Trouble {
             switch t {
             case .offline: .offline
             case .busy: .busy
@@ -157,6 +150,18 @@
             case .password: .password
             case .refused: .refused
             default: .noAnswer
+            }
+        }
+    }
+
+    extension LibreViewPlace {
+        /// For the engines: a made-up service's address; nil = the real one.
+        nonisolated var server: String? {
+            switch self {
+            case .real: nil
+            case .only(let url): url.absoluteString
+            // asked by nobody: an address that isn't one, never the real one
+            case .none: "http://127.0.0.1:9"
             }
         }
     }
@@ -174,8 +179,9 @@
             nonisolated(unsafe) let answer = answer
             Task { [web] in
                 switch await web.ask(method, url, headers: headers, body: body) {
-                case .success(let said): answer(Answered(code: Int32(said.code), body: said.body, failure: nil))
-                case .failure(let why): answer(Answered(code: 0, body: "", failure: Self.failure(why)))
+                case .success(let said):
+                    answer(Answered(code: Int32(said.code), body: said.body, headers: said.headers, failure: nil))
+                case .failure(let why): answer(Answered(code: 0, body: "", headers: [:], failure: Self.failure(why)))
                 }
             }
         }

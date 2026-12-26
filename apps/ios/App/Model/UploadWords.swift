@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// How home words an upload (App/Texts/Sending.xcstrings).
+/// How home and the pages of the uploads word them (App/Texts/Sending.xcstrings).
 extension Words {
     static func title(_ note: UploadNote) -> String {
         switch note.what {

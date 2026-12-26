@@ -625,6 +625,7 @@ nonisolated enum Words {
         case .stopSharing: String(localized: "Still Shared")
         case .sharing, .uploading: String(localized: "Not Changed")
         case .takeOver: String(localized: "Not Taken Over")
+        case .connectSite, .tidepool: title(upload: problem)
         }
     }
 
@@ -632,6 +633,7 @@ nonisolated enum Words {
     static func text(_ problem: Problem) -> String {
         switch (problem.doing, problem.why) {
         case (_, .noLogic): String(localized: "This version of Sukrara can't do it yet.")
+        case (.connectSite, let why), (.tidepool, let why): text(upload: problem.doing, why)
         case (.inviteSomeone, .offline), (.allow, .offline), (.dontAllow, .offline), (.stopSharing, .offline):
             String(localized: "Sharing is off, and this has to reach the other phone. Turn sharing on first.")
         case (.inviteSomeone, .notStored):
