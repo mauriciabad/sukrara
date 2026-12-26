@@ -187,5 +187,11 @@ class SurvivalTest {
         override fun nsec(secret: String) = secret
 
         override fun secret(nsec: String) = nsec
+
+        override fun secret(ncryptsec: String, password: String) = ncryptsec
+
+        override fun npub(key: String) = key
+
+        override fun ncryptsec(secret: String, password: String, logN: Int, security: Int) = secret
     }
 }

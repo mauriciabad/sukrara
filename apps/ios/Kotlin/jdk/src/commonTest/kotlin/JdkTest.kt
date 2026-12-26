@@ -22,6 +22,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import java.util.Locale
 import java.util.TreeMap
@@ -200,7 +201,7 @@ class JdkTest {
     fun timesWithTheirOffset() {
         fun at(s: String) = java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
         assertEquals(listOf(1_798_200_000_000, 1_798_200_000_678, 1_798_196_400_000, 1_798_219_800_000), listOf("2026-12-25T12:00:00Z", "2026-12-25T12:00:00.678Z", "2026-12-25T12:00:00.000+01:00", "2026-12-25T12:00:00-05:30").map(::at))
-        assertFailsWith<IllegalArgumentException> { at("2026-12-25 12:00:00") }
+        assertFailsWith<DateTimeParseException> { at("2026-12-25 12:00:00") }
         val z = ZoneId.of("Europe/Madrid")
         val t = Instant.ofEpochMilli(1_798_200_000_678)
         assertEquals("2026-12-25T13:00:00.678+01:00", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(t.atZone(z)))
