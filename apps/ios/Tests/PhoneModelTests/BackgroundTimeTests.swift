@@ -88,6 +88,29 @@ private nonisolated final class Names: @unchecked Sendable {
         #expect(ios.ended == [1])
     }
 
+    /// The link to the sensor took most of the time, and something of it is still held when the reading comes: that has all of it again,
+    /// and what the older ones held of iOS goes back.
+    @Test func aReadingHasItsOwnTime() {
+        let time = time(1)
+        let outside = time.take("outside")
+        // not a sleeping task: the other tests keep the main thread for longer than that
+        Thread.sleep(forTimeInterval: 0.6)
+        let reading = time.take("reading", anew: true)
+        #expect(ios.out == 1 && ios.ended == [1])
+        Thread.sleep(forTimeInterval: 0.6)
+        #expect(ios.out == 1 && late.all.isEmpty)
+        outside()
+        #expect(ios.out == 1)
+        reading()
+        #expect(ios.ended == [1, 2])
+        // and no longer than that
+        let late = time.take("outside")
+        _ = time.take("reading", anew: true)
+        Thread.sleep(forTimeInterval: 1.3)
+        #expect(ios.out == 0 && self.late.all == [["outside", "reading"]])
+        late()
+    }
+
     /// Pieces that follow each other without a gap don't add up to more than one stretch.
     @Test func overlappingPiecesDoNotAddUp() async throws {
         let time = time(0.3)

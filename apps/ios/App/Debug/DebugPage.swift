@@ -13,7 +13,7 @@
         case sharing, follower, invite, inviteCode, request, sharedName
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
-        case files, imported, importing, importingSettings, importingOther, export, report, pastAlerts
+        case files, imported, importing, importingSettings, importingOther, export, report
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -39,8 +39,24 @@
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
-                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report, .pastAlerts:
+                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
+            }
+        }
+    }
+
+    /// `-page` with a name of a package's: its row of Settings, or one of its pictures.
+    struct PlacePicture: View {
+        let name: String
+        @Environment(AppModel.self) private var model
+
+        static var atLaunch: String? { DebugPage.atLaunch == nil ? UserDefaults.standard.string(forKey: "page") : nil }
+
+        var body: some View {
+            if let picture = AllPlaces.picture(name, model) {
+                picture
+            } else {
+                NavigationStack { PlacePageView(page: PlacePage(id: name)) }
             }
         }
     }
@@ -92,7 +108,6 @@
                 case .files, .imported, .importing, .importingSettings, .importingOther: ExampleFiles(page: page)
                 case .export: NavigationStack { if let desk = model.fileDesk { ExportView(desk: desk) } }
                 case .report: NavigationStack { ReportPage() }
-                case .pastAlerts: NavigationStack { if let past = model.pastAlerts { PastAlertsView(past: past) } }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }

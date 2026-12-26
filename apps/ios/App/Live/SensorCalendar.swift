@@ -114,11 +114,11 @@ final class SensorCalendar {
         do {
             try calendar.add(
                 SensorEndEvent(
-                    title: String(localized: "Sensor ends", table: "History"),
+                    title: String(localized: .history("Sensor ends")),
                     notes: String(
-                        localized:
-                            "Started on \(started.formatted(.dateTime.day().month(.wide))). Added by Sukrara, which can't change it afterwards: delete it if you change the sensor before.",
-                        table: "History"),
+                        localized: .history(
+                            "Started on \(started.formatted(.dateTime.day().month(.wide))). Added by Sukrara, which can't change it afterwards: delete it if you change the sensor before."
+                        )),
                     start: end, end: end.addingTimeInterval(30 * 60)))
         } catch {
             // taken away meanwhile
@@ -137,6 +137,16 @@ final class SensorCalendar {
         kept = new
         if let data = try? JSONEncoder().encode(new) { try? StoreFiles.write(data, to: file) }
     }
+}
+
+/// Takes everything and keeps nothing: for made-up glucose.
+final class NoCalendar: CalendarAdding {
+    private(set) var access = CalendarAccess.notAsked
+    func ask() async -> CalendarAccess {
+        access = .allowed
+        return access
+    }
+    func add(_ event: SensorEndEvent) throws {}
 }
 
 /// iOS's calendar, by write-only access: the event goes into the calendar the person chose for new ones in iOS's Settings.

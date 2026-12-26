@@ -13,14 +13,15 @@ struct SensorCalendarSection: View {
     @State private var hasFailed = false
 
     var body: some View {
-        if let calendar = model.sensorCalendar {
+        if let calendar = model.doors.history.sensorCalendar {
             Section {
                 Toggle(isOn: Binding(get: { calendar.isOn || isAsking }, set: { turn(calendar, on: $0) })) {
-                    Text("Add Sensor End to Calendar", tableName: "History")
+                    Text(.history("Add Sensor End to Calendar"))
                     if let event = calendar.event {
                         Text(
-                            "In your calendar: \(event.formatted(.dateTime.weekday().day().month().hour().minute()))",
-                            tableName: "History")
+                            .history(
+                                "In your calendar: \(event.formatted(.dateTime.weekday().day().month().hour().minute()))"
+                            ))
                     }
                 }
                 .greyed(why(calendar))
@@ -29,10 +30,10 @@ struct SensorCalendarSection: View {
                     calendar.look()
                 }
                 .sensoryFeedback(.success, trigger: calendar.event) { $0 == nil && $1 != nil }
-                .alert(Text("Couldn't add the event", tableName: "History"), isPresented: $hasFailed) {
+                .alert(Text(.history("Couldn't add the event")), isPresented: $hasFailed) {
                     Button("OK") {}
                 } message: {
-                    Text("Is there a calendar on this iPhone? Turn it on again to try once more.", tableName: "History")
+                    Text(.history("Is there a calendar on this iPhone? Turn it on again to try once more."))
                 }
                 // Sukrara can't take it out again: the way to it
                 if let event = calendar.event,
@@ -41,26 +42,27 @@ struct SensorCalendarSection: View {
                     Button {
                         openURL(day)
                     } label: {
-                        Text("Show in Calendar", tableName: "History")
+                        Text(.history("Show in Calendar"))
                     }
                 }
             } header: {
-                Text("Calendar", tableName: "History")
+                Text(.history("Calendar"))
             } footer: {
                 Text(
-                    "One event for each sensor of yours, in the calendar iPhone uses for new events. Sukrara can only add: it doesn't see your calendar and can't delete there. If you change a sensor before its time, delete its event yourself.",
-                    tableName: "History")
+                    .history(
+                        "One event for each sensor of yours, in the calendar iPhone uses for new events. Sukrara can only add: it doesn't see your calendar and can't delete there. If you change a sensor before its time, delete its event yourself."
+                    ))
             }
         }
     }
 
     private func why(_ calendar: SensorCalendar) -> Greyed? {
         if model.isFollowing {
-            return .unless(false, LocalizedStringResource("Only for a sensor of your own", table: "History"))
+            return .unless(false, .history("Only for a sensor of your own"))
         }
         return .unless(
             calendar.access != .refused,
-            LocalizedStringResource("Needs the calendar allowed for Sukrara", table: "History"),
+            .history("Needs the calendar allowed for Sukrara"),
             fix: .init(label: "Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             })

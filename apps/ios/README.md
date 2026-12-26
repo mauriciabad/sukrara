@@ -19,6 +19,7 @@ widgets and the Live Activity.
 | Folder | What |
 |---|---|
 | `App/` | The app: screens (`Home`, `Settings`, `Start`, …), the hub (`Live`), sources, the way out to iOS (`Outside`), debug scenes (`Debug`) |
+| `App/Places/`, `App/Texts/` | What each part of the app has on Settings, home and the first start, and its words: one file a part ([how](../../docs/ARCHITECTURE.md#iphone-appsios)) |
 | `App/Mac/` | Links to files of the Mac app that decide something. Never copies |
 | `Sensor/` | A package of its own: the Libre 3, from the scan to the readings |
 | `Kotlin/` | Android's engine for sharing one's own glucose, compiled for Apple |

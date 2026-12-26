@@ -9,7 +9,7 @@ struct PastAlertsRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let past = model.pastAlerts {
+        if let past = model.doors.history.pastAlerts {
             Section {
                 NavigationLink {
                     PastAlertsView(past: past)
@@ -18,7 +18,7 @@ struct PastAlertsRow: View {
                         Text(verbatim: PastAlertWords.summary(past.lately(at: model.now)))
                     } label: {
                         Label {
-                            Text("Last 24 Hours", tableName: "History")
+                            Text(.history("Last 24 Hours"))
                         } icon: {
                             IconTile(mark: .symbol("clock.arrow.circlepath"), colour: .tileGrey)
                         }
@@ -52,17 +52,17 @@ struct PastAlertsView: View {
                 if days.isEmpty {
                     ContentUnavailableView {
                         Label {
-                            Text("No Alerts", tableName: "History")
+                            Text(.history("No Alerts"))
                         } icon: {
                             Image(systemName: "bell")
                         }
                     } description: {
-                        Text("Nothing alerted on this iPhone in the last 24 hours.", tableName: "History")
+                        Text(.history("Nothing alerted on this iPhone in the last 24 hours."))
                     }
                 }
             }
         }
-        .navigationTitle(Text("Last 24 Hours", tableName: "History"))
+        .navigationTitle(Text(.history("Last 24 Hours")))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

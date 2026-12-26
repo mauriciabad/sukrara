@@ -41,7 +41,9 @@ struct HistoryCalendarTests {
         let file = world.home.appending(path: "sensor-calendar.json")
         try FileManager.default.createDirectory(at: world.home, withIntermediateDirectories: true)
         var book = SensorCalendar(file, calendar: calendar, clock: world.clock)
-        world.logic.sensorCalendar = book
+        // the hub makes one of its own first
+        _ = world.logic.parts
+        world.logic.doors.history.sensorCalendar = book
         await world.start()
         let first = sensor(world, days: 13)
         await world.tell(.sensor(first))
@@ -72,7 +74,9 @@ struct HistoryCalendarTests {
         calendar.answers = .refused
         let world = LiveWorld()
         let book = SensorCalendar(world.home.appending(path: "c.json"), calendar: calendar, clock: world.clock)
-        world.logic.sensorCalendar = book
+        // the hub makes one of its own first
+        _ = world.logic.parts
+        world.logic.doors.history.sensorCalendar = book
         await world.start(SourceFacts(person: .theirs, kind: .libreLinkUp), "ana")
         #expect(await book.turn(on: true) == false)
         #expect(!book.isOn && book.access == .refused)

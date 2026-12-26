@@ -14,11 +14,13 @@
         private var facts: DebugFacts
         private var tell: (Fact) -> Void = { _ in }
         private let who: SharingScene
+        let doors = Doors()
 
         init(_ scene: DebugScene, sharing: SharingScene = .nobody) {
             self.scene = scene
             who = sharing
             facts = DebugFacts(scene, now: .now)
+            doors.show(scene)
         }
 
         private lazy var scripted: ScriptedSharing? = {
@@ -27,41 +29,6 @@
             return ScriptedSharing(who.facts(isYours: isYours, now: .now)) { [weak self] in self?.tell($0) }
         }()
         var sharing: any Sharing { scripted ?? NoSharing() }
-
-        private(set) lazy var sensorCalendar: SensorCalendar? = {
-            let book = SensorCalendar(
-                .temporaryDirectory.appending(path: "calendar-\(UUID().uuidString).json"), calendar: NoCalendar(),
-                clock: SystemClock())
-            book.sensor(facts.source.person == .yours ? facts.sensor : nil)
-            return book
-        }()
-
-        /// Takes everything and keeps nothing.
-        private final class NoCalendar: CalendarAdding {
-            var access = CalendarAccess.notAsked
-            func ask() async -> CalendarAccess {
-                access = .allowed
-                return access
-            }
-            func add(_ event: SensorEndEvent) throws {}
-        }
-
-        /// A night and a morning of alerts.
-        private(set) lazy var pastAlerts: PastAlerts? = {
-            let past = PastAlerts(
-                .temporaryDirectory.appending(path: "past-\(UUID().uuidString).json"), clock: SystemClock())
-            func ago(_ minutes: Double) -> Date { .now.addingTimeInterval(-minutes * 60) }
-            for note in [
-                AlertNote(.fired, .high, at: ago(1290), mgdl: 214),
-                AlertNote(.muted, .high, at: ago(1288), minutes: 60),
-                AlertNote(.back, .high, at: ago(1170)), AlertNote(.fired, .low, at: ago(520), mgdl: 66),
-                AlertNote(.fired, .veryLow, at: ago(511), mgdl: 52), AlertNote(.remindLess, .low, at: ago(509)),
-                AlertNote(.cleared, .veryLow, at: ago(494)), AlertNote(.fired, .noData, at: ago(300)),
-                AlertNote(.allMuted, at: ago(298), minutes: 120), AlertNote(.allBack, at: ago(178)),
-                AlertNote(.fired, .risingFast, at: ago(95), mgdl: 162),
-            ] { past.add(note) }
-            return past
-        }()
 
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell

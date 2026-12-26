@@ -13,7 +13,7 @@ import Testing
 /// Settings › Alerts › Last 24 Hours: Android's *Lately*, with what iOS rang while Sukrara was closed.
 struct HistoryPastAlertsTests {
     private func lines(_ world: LiveWorld) -> [String] {
-        (world.logic.pastAlerts?.lately(at: world.clock.now) ?? []).map { note in
+        (world.logic.doors.history.pastAlerts?.lately(at: world.clock.now) ?? []).map { note in
             [note.what.rawValue, note.kind?.rawValue, note.mgdl.map { "\(Int($0))" }, note.minutes.map { "\($0) min" }]
                 .compactMap(\.self).joined(separator: " ")
         }
@@ -82,7 +82,7 @@ struct HistoryPastAlertsTests {
             world.endAndMakeAgain()
             world.logic.alerts.plansAhead = true
             await world.start()
-            let notes = try #require(world.logic.pastAlerts).lately(at: world.clock.now)
+            let notes = try #require(world.logic.doors.history.pastAlerts).lately(at: world.clock.now)
             #expect(notes.filter { $0.what == .allBack }.map(\.at) == [last.addingTimeInterval(10 * 60)])
             let silent = notes.filter { $0.kind == .noData && $0.what == .fired }
             #expect(silent.map { $0.at.timeIntervalSince(last) / 60 } == [20])

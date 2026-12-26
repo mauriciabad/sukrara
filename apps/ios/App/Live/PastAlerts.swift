@@ -10,8 +10,14 @@ import SukraraCore
 /// (`AlertController.noted`). It is written down after the alert has rung, and no rule reads it.
 @Observable
 final class PastAlerts {
-    /// Oldest first, as they happened.
-    private(set) var notes: [AlertNote] = []
+    nonisolated struct Kept: Codable, Equatable, Sendable {
+        /// Whose glucose they were about (`SourceNews.history`).
+        var of: String?
+        /// Oldest first, as they happened.
+        var notes: [AlertNote] = []
+    }
+
+    private var kept: Kept
 
     static let window: TimeInterval = 24 * 3600
     /// A night at the edge of a level brings many.
@@ -23,32 +29,33 @@ final class PastAlerts {
     init(_ file: URL, clock: any TimeSource) {
         self.file = file
         self.clock = clock
-        notes = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([AlertNote].self, from: $0) } ?? []
+        kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
     }
 
     /// Those of the last 24 hours, the newest first.
     func lately(at now: Date) -> [AlertNote] {
-        notes.filter { $0.at > now.addingTimeInterval(-Self.window) }.reversed()
+        kept.notes.filter { $0.at > now.addingTimeInterval(-Self.window) }.reversed()
     }
 
     func add(_ note: AlertNote) {
         let from = clock.now.addingTimeInterval(-Self.window)
         // what iOS rang while Sukrara was closed is heard later than it was
-        let at = notes.lastIndex { $0.at <= note.at }.map { $0 + 1 } ?? 0
-        notes.insert(note, at: at)
-        notes = Array(notes.filter { $0.at > from }.suffix(Self.most))
+        let at = kept.notes.lastIndex { $0.at <= note.at }.map { $0 + 1 } ?? 0
+        kept.notes.insert(note, at: at)
+        kept.notes = Array(kept.notes.filter { $0.at > from }.suffix(Self.most))
         keep()
     }
 
-    /// Somebody else's glucose is read from here on: what alerted before was about another person.
-    func forget() {
-        guard !notes.isEmpty else { return }
-        notes = []
+    /// This glucose is read from here on (nil = nobody's: a sensor that was forgotten may be scanned again). What alerted
+    /// before was about somebody else.
+    func isAbout(_ history: String?) {
+        guard let history, history != kept.of else { return }
+        kept = Kept(of: history, notes: kept.of == nil ? kept.notes : [])
         keep()
     }
 
     // a disk that refuses costs a line after a restart, never an alert
     private func keep() {
-        if let data = try? JSONEncoder().encode(notes) { try? StoreFiles.write(data, to: file) }
+        if let data = try? JSONEncoder().encode(kept) { try? StoreFiles.write(data, to: file) }
     }
 }
