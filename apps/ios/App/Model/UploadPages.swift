@@ -63,7 +63,7 @@ nonisolated extension TidepoolFacts {
         case .dexcomShare: .dexcom
         case .nightscout: .nightscout
         case .careLink: .careLink
-        case .sensor, .sukrara, nil: sends.fromSource ? .nightscout : nil
+        case .sensor, .lanJuggluco, .sukrara, nil: sends.fromSource ? .nightscout : nil
         }
     }
 

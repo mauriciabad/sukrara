@@ -87,6 +87,7 @@
             case .dexcomShare: "dexcom-share"
             case .careLink: "carelink"
             case .nightscout: "nightscout"
+            case .lanJuggluco: "juggluco"
             case .sukrara: "relay"
             }
         }
