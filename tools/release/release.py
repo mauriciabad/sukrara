@@ -996,9 +996,12 @@ class Release:
         for i in self.v:
             for rel in self.files(i).values():
                 self.ok(self.dry or os.path.exists(self.path(rel)), "no %s: run the gate" % rel)
-        # main: fast-forward to the release commit, once for every app
+        # main: fast-forward to the release commit, once for every app. It may have it already, and another app's feed commit on top
+        # (the commit's jobs for that app were green first): then `sparkle` goes on from main's own tip
         self.sh(["git", "fetch", "--quiet", "--tags", "origin"], mutate=False)
-        if self.sh(["git", "rev-parse", "origin/main"], mutate=False) != sha:
+        if self.git_ok(["merge-base", "--is-ancestor", sha, "origin/main"]):
+            print("  main has %s" % sha[:8])
+        else:
             self.sh(["git", "push", "origin", "HEAD:main"])
         cert = self.read("tools/release/android-cert.sha256").strip()
         for i in self.v:
