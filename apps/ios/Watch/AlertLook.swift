@@ -33,15 +33,14 @@ nonisolated extension WristNote {
 }
 
 extension WristNote.Answer {
-    /// Each opens Sukrara on the watch, which says what became of it. By the iPhone's own names: should watchOS bring one to the iPhone
-    /// after all, it does there what it always did.
+    /// Each opens Sukrara on the watch, which says what became of it.
     var action: UNNotificationAction {
-        let (id, title, symbol) =
+        let (title, symbol) =
             switch self {
-            case .treatment: (WristNote.Name.treatment, String(localized: "Treatment"), "plus")
-            case .less: (WristNote.Name.less, String(localized: "Repeat Less"), "repeat")
-            case .usual: (WristNote.Name.usual, String(localized: "Repeat as Usual"), "repeat")
-            case .mute: (WristNote.Name.mute, String(localized: "Mute"), "bell.slash")
+            case .treatment: (String(localized: "Treatment"), "plus")
+            case .less: (String(localized: "Repeat Less"), "repeat")
+            case .usual: (String(localized: "Repeat as Usual"), "repeat")
+            case .mute: (String(localized: "Mute"), "bell.slash")
             }
         return UNNotificationAction(
             identifier: id, title: title, options: [.foreground],
@@ -102,9 +101,9 @@ struct AlertLook: View {
                     .accessibilityHint("Opens Sukrara")
                 // only in the log that the watch knows
                 if note.offersCarbs, let whose = note.alert?.whose, whose == model.whose {
-                    LowCarbs(model: model, isLow: { _ in true }, isWide: true) { grams in
-                        // a question, or that it couldn't be kept: Sukrara opens for it
-                        if let sheet = model.oneTap(grams) {
+                    LowCarbs(model: model, isLow: { _ in true }, isInAlert: true) { grams in
+                        // one touch logs nothing: Sukrara opens and asks
+                        if let sheet = model.oneTap(grams, inAlert: true) {
                             model.asked = sheet
                             open()
                         }

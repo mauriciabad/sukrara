@@ -123,6 +123,23 @@
       },
       "extractionState": "manual"
     },
+    "%@'s log": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@'s log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registro de %@"
+          }
+        }
+      }
+    },
     "%lld days": {
       "extractionState": "manual",
       "localizations": {
@@ -411,6 +428,23 @@
         }
       },
       "extractionState": "manual"
+    },
+    "As of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As of %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A las %@"
+          }
+        }
+      }
     },
     "Below range": {
       "extractionState": "manual",
@@ -871,6 +905,23 @@
       },
       "extractionState": "manual"
     },
+    "If your iPhone did it, it takes it back once it is near": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If your iPhone did it, it takes it back once it is near"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si tu iPhone lo hizo, lo deshará cuando esté cerca"
+          }
+        }
+      }
+    },
     "In range": {
       "extractionState": "manual",
       "localizations": {
@@ -1160,6 +1211,23 @@
       },
       "extractionState": "manual"
     },
+    "Look at your log": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look at your log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira tu registro"
+          }
+        }
+      }
+    },
     "Low": {
       "extractionState": "manual",
       "localizations": {
@@ -1377,6 +1445,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alertas de noche hasta las %@"
+          }
+        }
+      }
+    },
+    "No answer from your iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No answer from your iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu iPhone no responde"
           }
         }
       }
@@ -1601,6 +1686,23 @@
         }
       },
       "extractionState": "manual"
+    },
+    "Not saved on your iPhone yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved on your iPhone yet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún sin guardar en tu iPhone"
+          }
+        }
+      }
     },
     "Not saved: %@": {
       "localizations": {
@@ -2010,6 +2112,23 @@
       },
       "extractionState": "manual"
     },
+    "Saved on your watch. Your iPhone couldn't save it yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on your watch. Your iPhone couldn't save it yet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en tu reloj. Tu iPhone aún no ha podido guardarlo"
+          }
+        }
+      }
+    },
     "Says why you can't log here": {
       "localizations": {
         "en": {
@@ -2111,6 +2230,23 @@
         }
       },
       "extractionState": "manual"
+    },
+    "Something you logged on this watch couldn't be read any more. Check on your iPhone whether it is there": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something you logged on this watch couldn't be read any more. Check on your iPhone whether it is there"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo que registraste en este reloj ya no se puede leer. Comprueba en tu iPhone si está"
+          }
+        }
+      }
     },
     "Still muted": {
       "extractionState": "manual",

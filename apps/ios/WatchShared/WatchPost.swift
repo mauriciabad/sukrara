@@ -110,6 +110,7 @@ final class WatchPost {
     func logAnyway(_ id: String) { _ = change { $0.logAnyway(id) } }
     func again(_ id: String) { _ = change { $0.again(id) } }
     func seen(_ id: String) { _ = change(sends: false) { $0.seen(id) } }
+    func sawUnread() { _ = change(sends: false) { $0.sawUnread() } }
 
     private func change(sends: Bool = true, _ change: (inout WatchOutbox) -> Void) -> Bool {
         open()
@@ -151,31 +152,45 @@ final class WatchPost {
             let parcel = new.send(now: now())
             // also when nothing goes: what is too late by now is known as that
             guard keep(new), let parcel, let bytes = try? parcel.packed() else { break }
-            if parcel.acts != left {
-                line.leave(bytes)
-                left = parcel.acts
-            }
-            // not heard: what was pressed meanwhile is still left with iOS
             isAsking = true
+            let asked = now()
             let answer = await line.ask(bytes)
             isAsking = false
-            guard let answer else { continue }
-            if hear(answer, atOnce: true), tries == 0 {
+            // not heard: what was pressed meanwhile is still left with iOS
+            let isOtherTime = answer.map { hear($0, asked: asked) } ?? false
+            if isOtherTime, tries == 0 {
                 tries += 1
                 isAgain = true
             }
+            leave(isOtherTime: isOtherTime)
         } while isAgain
-        if box.waiting.isEmpty, !left.isEmpty {
-            line.leave(nil)
-            left = []
-        }
+        leave(isOtherTime: false, onlyNothing: true)
+    }
+
+    /// What still waits lies with iOS too, only once the iPhone was asked straight: nobody there can tell that the clock of a copy goes
+    /// otherwise, so one that was found to does it with the right time or not at all.
+    private func leave(isOtherTime: Bool, onlyNothing: Bool = false) {
+        let acts = isOtherTime ? [] : box.waiting.filter(\.isTried).map(\.act)
+        guard acts != left, acts.isEmpty || !onlyNothing else { return }
+        let parcel = acts.isEmpty ? nil : try? WatchParcel(sent: box.theirs(now()), acts: acts).packed()
+        line?.leave(parcel)
+        left = parcel == nil ? [] : acts
     }
 
     // MARK: heard
 
-    /// The iPhone's answer. `atOnce`: not through iOS's queue, so its clock is right. true = its clock goes otherwise: it wants all again.
+    /// An answer that took longer (s) may have waited for this app to wake: its clock says nothing about this one's.
+    static let fresh: TimeInterval = 5
+
+    /// The iPhone's clock, if it was `asked` just now.
+    private func hear(clock: TimeInterval, asked: Date?, in box: inout WatchOutbox) {
+        let now = now()
+        if let asked, (0...Self.fresh).contains(now.timeIntervalSince(asked)) { box.hear(clock: clock, now: now) }
+    }
+
+    /// The iPhone's answer. `asked`: when; nil = iOS's queue brought it. true = its clock goes otherwise: it wants all again.
     @discardableResult
-    func hear(_ data: Data, atOnce: Bool) -> Bool {
+    func hear(_ data: Data, asked: Date?) -> Bool {
         switch WatchBytes.read(data, as: WatchSaid.self) {
         case .other(let version):
             other = version
@@ -185,7 +200,7 @@ final class WatchPost {
             other = nil
             open()
             var new = box
-            if atOnce { new.hear(clock: answer.now, now: now()) }
+            hear(clock: answer.now, asked: asked, in: &new)
             for word in answer.words {
                 // an older answer says nothing of what was taken back since
                 if new[word.id] != nil { said[word.id] = word.outcome }
@@ -193,7 +208,7 @@ final class WatchPost {
                 new.hear(word, at: answer.now)
             }
             _ = keep(new)
-            return atOnce && answer.isOtherTime
+            return asked != nil && answer.isOtherTime
         }
     }
 
@@ -207,15 +222,17 @@ final class WatchPost {
         bell = stands
     }
 
-    /// The iPhone's message. `atOnce`: not through iOS's queue, so its clock is right.
-    func hear(_ message: WatchMessage, atOnce: Bool) {
+    /// The iPhone's message. `asked`: when this watch asked for it; nil = nobody did.
+    func hear(_ message: WatchMessage, asked: Date?) {
         open()
         var new = box
-        if atOnce { new.hear(clock: message.sent, now: now()) }
+        hear(clock: message.sent, asked: asked, in: &new)
         hear(message.bell, isMessage: true)
         let ids = Set((message.card?.data.marks ?? []).map(\.id))
         for id in new.hear(log: ids, whose: message.log?.whose, written: message.card?.writtenAt ?? message.sent) {
-            said[id] = said[id] ?? .done
+            // what it said before (*later*, a pen's question, no) is over: it is there
+            if case .saved? = said[id] { continue }
+            said[id] = .done
         }
         _ = keep(new)
     }

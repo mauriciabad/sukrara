@@ -65,6 +65,8 @@ final class MadeUpIOS: SystemRings {
     }
     var refusesAlarms = false
     var refusesNotifications = false
+    /// It takes nothing that carries this.
+    var refusesKey: String?
     var mostAlarms = 100
     /// How long iOS takes for each thing it is given: its own clock goes on meanwhile.
     var takes: TimeInterval = 0
@@ -221,7 +223,7 @@ final class MadeUpIOS: SystemRings {
         return answers
     }
     private func take(_ request: UNNotificationRequest) -> (any Error)? {
-        if refusesNotifications { return Refused() }
+        if refusesNotifications || refusesKey.map({ request.content.userInfo[$0] != nil }) ?? false { return Refused() }
         let isEmpty = Self.whose(request.identifier, request.content) == nil
         if !isEmpty { work() }
         if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {

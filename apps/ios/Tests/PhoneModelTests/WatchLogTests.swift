@@ -105,8 +105,10 @@ private final class Air: WatchCarrying {
     /// iOS brings what lies with it.
     func deliver(_ parcel: Data? = nil) async {
         guard let parcel = parcel ?? air.lies else { return }
-        if let answer = await desk.take(parcel, atOnce: false) { post.hear(answer, atOnce: false) }
+        if let answer = await desk.take(parcel, atOnce: false) { post.hear(answer, asked: nil) }
     }
+    func forgetNotes() { notes = [:] }
+    func keepNote(_ id: String) { notes[WatchDesk.id + "." + id] = UNMutableNotificationContent() }
     func undo(_ id: String) async {
         #expect(post.undo(id, whose: whose))
         await post.send()
@@ -114,6 +116,140 @@ private final class Air: WatchCarrying {
 }
 
 @MainActor @Suite struct WatchLogTests {
+    /// How the page after the press has it.
+    private func after(_ id: String, _ w: WristWorld) -> WatchAfter {
+        .of(id, box: w.post.box, said: w.post.said[id], isAsking: false, since: 9)
+    }
+
+    /// The iPhone's card says that it is there before its answer does, or in its place: whatever it said before is over.
+    @Test(arguments: ["later", "pens", "refused"]) func aSavedDoseIsNeverSaidToBeGone(before: String) async {
+        let w = WristWorld()
+        await w.start()
+        switch before {
+        case "later": w.world.desk.takes = .failure(.offline)
+        case "pens":
+            var pen = w.world.entry(.rapid, 4, minutesAgo: 10)
+            pen.pen = "ABC123"
+            pen.pd = [Treatment.PenDose(t: pen.t, a: 4)]
+            _ = await w.world.logic.log([pen])
+        default: w.world.desk.takes = .failure(.notAllowed)
+        }
+        let id = await w.press(.rapid, 4)
+        #expect(w.post.box[id] != nil)
+        w.world.desk.takes = nil
+        w.air.losesAnswer = true
+        if before == "pens" { w.post.logAnyway(id) }
+        if before == "refused" { w.post.again(id) }
+        await w.post.send()
+        #expect(w.model.treatments.contains { $0.id == id })
+        w.post.hear(w.message([id]), asked: nil)
+        #expect(w.post.box.items.isEmpty)
+        #expect(after(id, w) == .saved(isSent: false, quiet: nil))
+    }
+
+    /// The wrist was lowered with the answer on its way, and the app woke five minutes later: that is no other clock.
+    @Test func aLateAnswerDoesNotMoveTheClock() async {
+        let w = WristWorld()
+        await w.start()
+        w.air.during = { [world = w.world] in world.clock.advance(by: 300) }
+        await w.press(.carbs, 20)
+        #expect(w.post.box.lead == 0)
+        w.air.during = {}
+        // nor a message that nobody asked for, or that waited
+        let old = w.message([])
+        w.world.clock.advance(by: 300)
+        w.post.hear(old, asked: nil)
+        w.post.hear(old, asked: w.world.clock.now.addingTimeInterval(-300))
+        #expect(w.post.box.lead == 0)
+        await w.press(.rapid, 2)
+        #expect(w.model.treatments.first { $0.k == .rapid }?.t == Int64(w.world.clock.now.timeIntervalSince1970))
+        // one that it asked for just now does
+        w.skew = 60
+        w.post.hear(w.message([]), asked: w.world.clock.now.addingTimeInterval(58))
+        #expect(w.post.box.lead == -60)
+    }
+
+    /// iOS's copy overtakes the straight answer: nobody could tell that its clock goes otherwise.
+    @Test(arguments: [-900.0, 900]) func iOSsCopyIsNeverSavedAtAWrongTime(skew: TimeInterval) async {
+        let w = WristWorld()
+        await w.start()
+        w.skew = skew
+        let straight = w.air.phone
+        w.air.phone = { [weak w] data, atOnce in
+            await w?.deliver()
+            return await straight(data, atOnce)
+        }
+        await w.press(.rapid, 2)
+        await w.deliver()
+        #expect(w.model.treatments.map(\.t) == [Int64(w.world.clock.now.timeIntervalSince1970)])
+        #expect(w.post.box.items.isEmpty && w.air.lies == nil)
+    }
+
+    /// Its log can't be reached, though the iPhone is near and answers.
+    @Test func whatIsNotSavedSaysSoWithTheIPhoneNear() async {
+        let w = WristWorld()
+        await w.start()
+        func late(isNear: Bool = true) -> [String] {
+            w.post.box.late(now: w.world.clock.now, isNear: isNear).map(\.id)
+        }
+        w.world.desk.takes = .failure(.offline)
+        let id = await w.press(.rapid, 3)
+        #expect(late().isEmpty && late(isNear: false) == [id])
+        w.world.clock.advance(by: 30)
+        #expect(late() == [id])
+        #expect(WatchOutbox.pending(w.post.box.late(now: w.world.clock.now)) == [id])
+        // on the iPhone after a while, once, and without the watch asking again
+        await w.desk.remind()
+        #expect(w.notes.isEmpty)
+        w.world.clock.advance(by: 600)
+        await w.desk.remind()
+        let note = w.notes[WatchDesk.id + "." + id]
+        #expect(note?.title == "Not saved: 3u rapid insulin" && note?.sound == nil)
+        #expect(note?.body.contains("waits") == true)
+        w.forgetNotes()
+        await w.post.send()
+        await w.desk.remind()
+        #expect(w.notes.isEmpty)
+        w.keepNote(id)
+        w.world.desk.takes = nil
+        await w.post.send()
+        #expect(w.notes.isEmpty && late().isEmpty && late(isNear: false).isEmpty)
+    }
+
+    /// One act that this version can't read takes no other with it, and it is said until somebody has seen it.
+    @Test func anOutboxThatCantBeReadIsKeptAsideAndSaid() async throws {
+        let w = WristWorld()
+        await w.start()
+        w.air.isNear = false
+        let first = await w.press(.rapid, 4)
+        let other = await w.press(.carbs, 30)
+        #expect(!w.post.box.hasUnread)
+        let file = w.world.home.appending(path: "watch.outbox")
+        func aside() throws -> [URL] {
+            try FileManager.default.contentsOfDirectory(at: w.world.home, includingPropertiesForKeys: nil)
+                .filter { $0.lastPathComponent.hasPrefix("watch.outbox.") }
+        }
+        let good = try String(contentsOf: file, encoding: .utf8)
+        try good.replacing("\"k\":\"rapid\"", with: "\"k\":\"nasal\"").write(
+            to: file, atomically: true, encoding: .utf8)
+        w.startWatch()
+        #expect(w.post.box.items.map(\.id) == [other] && w.post.box.hasUnread)
+        #expect(try aside().count == 1)
+        #expect(try String(contentsOf: #require(aside().first), encoding: .utf8).contains(first))
+        w.startWatch()
+        #expect(w.post.box.items.map(\.id) == [other] && w.post.box.hasUnread)
+        #expect(try aside().count == 1)
+        w.post.sawUnread()
+        w.startWatch()
+        #expect(w.post.box.items.map(\.id) == [other] && !w.post.box.hasUnread)
+        // nothing of it
+        for one in try aside() { try FileManager.default.removeItem(at: one) }
+        try Data("}".utf8).write(to: file)
+        w.startWatch()
+        #expect(w.post.box.items.isEmpty && w.post.box.hasUnread)
+        #expect(try aside().count == 1)
+    }
+
     @Test func aDoseIsInTheLogOnceAndQuietsItsAlert() async {
         let w = WristWorld()
         await w.start()
@@ -157,9 +293,9 @@ private final class Air: WatchCarrying {
         await w.start()
         w.air.losesAnswer = true
         let id = await w.press(.long, 18)
-        w.post.hear(w.message(["another"]), atOnce: false)
+        w.post.hear(w.message(["another"]), asked: nil)
         #expect(w.post.box.waiting.count == 1)
-        w.post.hear(w.message([id]), atOnce: false)
+        w.post.hear(w.message([id]), asked: nil)
         #expect(w.post.box.items.isEmpty)
     }
 
@@ -171,17 +307,17 @@ private final class Air: WatchCarrying {
         #expect(w.post.box.items.isEmpty)
         #expect(shown() == [id])
         // a card made before the dose, on its way for a while
-        w.post.hear(w.message([]), atOnce: false)
+        w.post.hear(w.message([]), asked: nil)
         #expect(shown() == [id])
         w.startWatch()
         #expect(shown() == [id])
-        w.post.hear(w.message([id]), atOnce: false)
+        w.post.hear(w.message([id]), asked: nil)
         #expect(shown().isEmpty)
         // one that was deleted there meanwhile goes with the next card
         let other = await w.press(.rapid, 2)
         #expect(shown() == [other])
         w.world.clock.advance(by: 120)
-        w.post.hear(w.message([id]), atOnce: false)
+        w.post.hear(w.message([id]), asked: nil)
         #expect(shown().isEmpty)
         // what was taken back is gone at once
         let third = await w.press(.rapid, 3)
@@ -198,7 +334,7 @@ private final class Air: WatchCarrying {
         w.air.isNear = true
         await w.post.send()
         #expect(w.post.box.shown(on: [], whose: "somebody else").isEmpty)
-        w.post.hear(w.message([], whose: "somebody else"), atOnce: false)
+        w.post.hear(w.message([], whose: "somebody else"), asked: nil)
         #expect(w.post.box.settled.isEmpty)
     }
 
@@ -452,6 +588,57 @@ private final class Air: WatchCarrying {
 
 /// What the watch's pages decide.
 @MainActor @Suite struct WatchFormTests {
+    /// All of what its button saves stands on the last page before that.
+    @Test func theLastQuestionSaysAmountKindAndTime() {
+        let now: TimeInterval = 1_800_000_000
+        let near = GraphMark(t: now - 360, k: "long", a: 3.5, id: "1")
+        let new = WatchAct.Entry(k: .long, a: 18, t: Int64(now) - 1800)
+        let sure = WatchWords.sure(new, isNow: false, near: near, name: "Ana", now: now)
+        #expect(sure.before == "Already logged: 3.5u, 6m ago")
+        #expect(sure.what == "18u long-acting insulin")
+        #expect(sure.when == GlucoseCard.spokenTime(now - 1800, now: now) && sure.when != "Now")
+        #expect(sure.log == "Ana's log")
+        #expect(sure.button == "Log Another 18u")
+        // under an alert, with nothing before it, in one's own log
+        let carbs = WatchWords.sure(.init(k: .carbs, a: 15, t: Int64(now)), isNow: true, near: nil, name: nil, now: now)
+        #expect(carbs == .init(before: nil, what: "15g carbs", when: "Now", log: nil, button: "Log 15g"))
+    }
+
+    /// The wrist's own texts, for they are in no other test: each in Spanish too.
+    @Test func whatIsNewIsInSpanishToo() throws {
+        let file = URL(filePath: #filePath).appending(path: "../../../WatchShared/Localizable.xcstrings").standardized
+        let all = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let strings = try #require(all["strings"] as? [String: [String: Any]])
+        for (key, it) in strings {
+            #expect((it["localizations"] as? [String: Any])?["es"] != nil, "\(key)")
+        }
+        #expect(strings["%@'s log"] != nil && strings["Not saved on your iPhone yet"] != nil)
+    }
+
+    /// The iPhone's question comes up under a finger on its way to *Undo*.
+    @Test func whatJustCameUpWasNotMeant() {
+        let shown = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(
+            !WatchForm.isMeant(shown, shown: shown) && !WatchForm.isMeant(shown.addingTimeInterval(0.7), shown: shown))
+        #expect(WatchForm.isMeant(shown.addingTimeInterval(0.9), shown: shown))
+    }
+
+    /// Under an alert one touch may be a sleeve's: it only asks. On the app's own page it logs, but not on top of other carbs.
+    @Test func underAnAlertCarbsAskFirst() {
+        let now: TimeInterval = 1_800_000_000
+        let carbs = [GraphMark(t: now - 300, k: "carbs", a: 15, id: "1")]
+        #expect(WatchOneTap.asks(inAlert: true, marks: [], now: now))
+        #expect(!WatchOneTap.asks(inAlert: false, marks: [], now: now))
+        #expect(WatchOneTap.asks(inAlert: false, marks: carbs, now: now))
+    }
+
+    /// As long as a value has a number: then a newer dose may be on the iPhone.
+    @Test func anOldCardKnowsNoLastDose() {
+        let now: TimeInterval = 1_800_000_000
+        #expect(!WatchForm.isOld(written: now - 1199, now: now) && !WatchForm.isOld(written: now + 60, now: now))
+        #expect(WatchForm.isOld(written: now - 1200, now: now) && WatchForm.isOld(written: now - 6 * 3600, now: now))
+    }
+
     @Test func beginsAtTheLastOneOrAtNothing() {
         #expect(WatchForm(.rapid, last: 3.5).amount == 3.5)
         // a pen's exact dose, as the form keeps it

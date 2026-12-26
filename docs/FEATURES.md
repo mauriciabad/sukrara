@@ -7319,8 +7319,9 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
 - **An alert on the wrist** (`AlertLook`; iOS brings the iPhone's notification there while the iPhone is locked): its name, the value and
   arrow with the reading's time, and the last three hours, very low on red. All of it comes in the notification (`WristAlert`), so nothing
   is asked or waited for; without it, or without a graph to show (no readings), the notification's own words. A followed person's name
-  stands in front. Under it, at your own low, *15g* and *20g*, as on the first page: they log at once and *Undo* takes their place; with
-  carbs logged a quarter of an hour ago or less, Sukrara opens and asks. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*,
+  stands in front. Only while iOS says that Sukrara is on a paired watch does an alert carry it; should iOS refuse one for it, that alert
+  is handed over once more without. Under it, at your own low, *15g* and *20g*: **a touch there logs nothing**, it opens Sukrara with
+  *15g carbs · Now* over *Log 15g*. An alert comes up by itself, a sleeve or a sleeping hand can touch it, and carbs mute lows. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*,
   in this order, for a double tap takes the first: each opens Sukrara on the watch, which says what became of it. *Treatment* opens the
   form at carbs or rapid insulin and logs nothing by itself; an alert about somebody whose log the watch doesn't show opens no form.
   *Forget This Sensor* and *Update* are on the iPhone only.
@@ -7328,17 +7329,23 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
   doesn't say otherwise.
 - **The bell** at the first page's foot, struck through while anything is muted, opens the alerts (`BellPage`): what is up, how often it
   repeats, what is muted and until when, each with its way out; *Mute Alerts* for all of them; the night's rules. For whoever follows
-  somebody it is about that person's alerts, with their name on top: an iPhone alerts about one person at a time.
+  somebody it is about that person's alerts, with their name on top: an iPhone alerts about one person at a time. It asks the iPhone when it
+  opens; with the iPhone away it says since when it stands like that (*As of 10:42 AM*).
 - ***Mute*, *Unmute*, *Repeat Less*, *Repeat as Usual*** are the iPhone's own functions and rules (`WatchDesk`, `WristAnswer`): a mute
   from the wrist is the same mute, with the lengths that the iPhone offers. What was pressed is on the watch's disk until the iPhone has
   answered, and is done once however often it comes. *Lows muted* is said only once the iPhone says so. The iPhone's alarm falls silent
   with *Mute* and *Repeat Less*, with *Treatment* and carbs in one tap, and when an alert is opened on the wrist, as with its own
-  notification; the alert goes on. Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
+  notification; the alert goes on. *Mute* under an alert is for the person whose alert it was, whoever the iPhone shows by now, and so is its
+  *Try Again*; one about somebody else can't be tried again. What the page says holds is how the alerts stand when the answer comes.
+  Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
 - **Late**: an answer is good for 10 minutes. A mute that arrives in that time ends when it would have; later it changes nothing, and
-  the watch says *Not muted*. One about another person's alerts, or older than what was answered on the iPhone since, changes nothing
+  the watch says *Not muted*. If the iPhone may have done it and only its answer was lost, the page says *No answer from your iPhone*, and a
+  *Mute* or *Repeat Less* is taken back there as soon as it is near; *Unmute* and *Repeat as Usual* never are. One from a watch whose clock
+  is ahead, about another person's alerts, or older than what was answered on the iPhone since, changes nothing
   either.
 - **On the watch face**: *Glucose and graph* (large, round, corner, one line), *Graph* and *Glucose* (large), *Log* (round: the
-  last rapid insulin and how long ago, one that is still only on the watch too; a tap opens the form). Each has its reading's time from the start, and turns old by itself (`WidgetTimeline`): struck through from
+  last rapid insulin and how long ago, one that is still only on the watch too; a tap opens the form. 20 minutes after the iPhone's last word a newer dose may be missing, so
+  neither *Log* nor *Glucose* shows one from then on). Each has its reading's time from the start, and turns old by itself (`WidgetTimeline`): struck through from
   5 minutes (or the source's own limit), no number from 20.
 - **With the wrist down** the value stays with its time, without the metric and what was logged, the graph darker. Who hides Sukrara in
   the watch's *Always On* settings sees *Glucose hidden* there.
@@ -7349,22 +7356,28 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
   tap at each step; − and + by 0.5u and 5g; up to three usual amounts take one tap. *When* goes back by 5 minutes, or a quarter of an
   hour in a quick turn, and never ahead. **What stands on the button is what is saved**; the crown alone and leaving the page save
   nothing, and double tap doesn't press *Log*. The same kind within 15 minutes, read from a pen or still waiting on the watch too, is
-  asked about first: *Already logged: 3.5u, 6m ago* → *Log Another 3.5u* or *Cancel*.
+  asked about first: *Already logged: 3.5u, 6m ago*, under it all of the new one (*3.5u rapid insulin · Now*) → *Log Another 3.5u* or *Cancel*.
+  While following somebody each page says *Ana's log*. 20 minutes after the iPhone's last word *As of 2:09 PM* stands over the kinds.
 - **After the press** (`WatchAfter`): *Logged* only once the iPhone has said so, with what it mutes by the iPhone's rules; *Saved on your
   watch* while the iPhone is away or doesn't answer within 4 seconds. *Undo* for 10 seconds, begun again with each news, and with
   VoiceOver until the page is left. Then the page closes by itself; one that waits for an answer never does.
-  A finger that taps twice doesn't undo what it logged, or log it again: for most of a second what came under it does nothing.
+  A finger that taps twice doesn't undo what it logged, or log it again: for most of a second what came under it does nothing. The same
+  for *Log Anyway* and *Try Again*, which come up by themselves where *Undo* was.
 - **Carbs in one tap**: at your own low the first page has *15g* and *20g*. After the tap *Undo 15g* stands in their place for a quarter
   of an hour, or as long as your carbs mute lows, if that is less. Never while following somebody, nor
   while the glucose is hidden.
 - **Nothing is lost and nothing is saved twice** (`WatchPost`, `WatchOutbox`; on the iPhone `WatchDesk`): what is pressed is on the watch's disk
-  before the page says anything, and stays until the iPhone has answered. It goes straight there and through iOS's queue at once; each
+  before the page says anything, and stays until the iPhone has answered. It goes straight there, and what wasn't answered then lies in iOS's
+  queue too; each
   entry has its number from the press on, so any copy of it is the same entry. One that was undone before it came is never saved. The
   iPhone puts it into the log by the same door as its own form: limits, the pen's question, who may add, alerts, uploads, followers. A
-  dose that waited keeps the time of its press, whatever the watch's clock says. A saved dose stays on the watch's card until the
+  dose that waited keeps the time of its press, whatever the watch's clock says: the iPhone's clock is taken over only from an answer that
+  comes within 5 seconds of the question. What can't be read any more on the watch's disk takes nothing else with it, is kept aside, and
+  *Look at your log* stands on the first page until it was seen. A saved dose stays on the watch's card until the
   iPhone's next card has it.
 - **The day's treatments can be changed**: a tap opens an entry, a swipe to the left has *Edit* and *Delete*, each with *Undo*. One that
-  is still only on the watch says so. One that somebody else, a pump or Nightscout logged says why it can't be changed here.
+  isn't on the iPhone 10 seconds after the press says so, there and on the first page (*Not saved on your iPhone yet*), at once while the
+  iPhone is away. One that somebody else, a pump or Nightscout logged says why it can't be changed here.
 - **How it gets there** (`WatchLink`, `WatchFeed`, `WatchPace`): one message with the last day. The open app gets each reading, and asks
   when it is opened, which starts Sukrara on an iPhone near it. The face gets it at once when an alert begins or ends, another range is
   reached, something is logged or muted, and otherwise evenly over the day: iOS lets 50 a day through for sure, 8 of them stay for the
@@ -7383,7 +7396,8 @@ nothing. *Logged* or *Saved on your watch*: *Undo*, else closed after 10 seconds
 the first page's buttons and in + until it is answered: *Already logged by your pen?* → *Log Anyway* / *Don't Log*; refused (another
 person's log, not allowed, no source, couldn't be stored) → why, *Try Again* / *Don't Log*; an amount that can't be → *Don't Log*. A
 change, deletion or *Undo* that wasn't done: why, *Try Again* where that can help, *OK*. The watch's disk is full: *Not saved*, nothing is
-pressed. A dose that isn't saved a minute after the press is said on the iPhone too, silently. May they not log: + is grey, and a tap says
+pressed. A dose that is refused or asked about a minute after the press is said on the iPhone too, silently, and one that only waits after 10
+minutes. *Look at your log* → what happened, *OK*. May they not log: + is grey, and a tap says
 why. Another version: what was pressed waits, and the page says what to update. The iPhone shows another person now: what waits for the
 first one's log is on nobody else's card. Back in time: *Now*, the back button, by itself after a minute without a
 touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence, *Go Back in Time* as its action, the graph's page

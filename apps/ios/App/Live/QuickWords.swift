@@ -20,6 +20,7 @@ nonisolated enum QuickWords {
     static var notSaved: String { t(.siri("Not Saved")) }
     /// A dose from the watch that waits for an answer there.
     static func notSaved(_ entry: Treatment) -> String { t(.siri("Not saved: \(Words.treatment(entry))")) }
+    static var waitsOnWatch: String { t(.siri("It waits on your Apple Watch. Open Sukrara there to try again.")) }
     static var answerOnWatch: String { t(.siri("Open Sukrara on your Apple Watch to see why.")) }
     /// A yes that waits until Sukrara has begun.
     static func waits(_ entries: [Treatment]) -> String { t(.siri("Not saved yet: \(list(entries))")) }

@@ -49,8 +49,8 @@ struct RootView: View {
         }
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
-            case .lengths(let side): MuteLengths(side: side).asPictured()
-            case .answer(let id, let what): AnswerPage(id: id, what: what).asPictured()
+            case .lengths(let side, let whose): MuteLengths(side: side, whose: whose).asPictured()
+            case .answer(let id, let what, let whose): AnswerPage(id: id, what: what, whose: whose).asPictured()
             default: LogSheet(sheet: sheet).asPictured()
             }
         }

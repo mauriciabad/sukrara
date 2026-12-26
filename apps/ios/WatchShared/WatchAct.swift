@@ -62,6 +62,13 @@ nonisolated struct WatchAct: Codable, Equatable, Identifiable, Sendable {
             case .heard: 2
             }
         }
+        /// The alerts ring less with it.
+        var isQuieter: Bool {
+            switch self {
+            case .mute, .repeatLess: true
+            default: false
+            }
+        }
         func replaces(_ old: What) -> Bool { topic != nil && topic == old.topic && side == old.side }
     }
 
@@ -155,6 +162,9 @@ nonisolated struct WatchSaid: Codable, Equatable, Sendable {
         case tooLate
         /// The place that keeps the log said no.
         case failed
+
+        /// Of an answer to an alert: whether pressing it once more can help. Another person's alerts are never answered in its place.
+        var canTryAgain: Bool { self != .otherLog }
     }
 
     /// Until when a treatment mutes each side, by the iPhone's rules.

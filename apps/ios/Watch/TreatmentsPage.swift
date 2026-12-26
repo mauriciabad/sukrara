@@ -12,8 +12,10 @@ struct TreatmentsPage: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        TimelineView(.everyMinute) { time in
+        // what waits is said a few seconds later
+        TimelineView(.periodic(from: PageClock.began, by: 10)) { time in
             let now = time.date.timeIntervalSince1970
+            let late = WatchOutbox.pending(model.late(time.date))
             let marks = card.data.marks.filter { $0.t > now - 86_400 && $0.t <= now + 60 }.sorted { $0.t > $1.t }
             List {
                 ForEach(marks, id: \.id) { mark in
@@ -21,14 +23,14 @@ struct TreatmentsPage: View {
                         Button {
                             model.sheet = .entry(mark.id)
                         } label: {
-                            row(mark, now)
+                            row(mark, now, late.contains(mark.id))
                         }
                         .swipeActions(edge: .trailing) {
                             Button("Delete", systemImage: "trash", role: .destructive) { delete(mark.id, entry) }
                             Button("Edit", systemImage: "pencil") { model.sheet = .entry(mark.id) }
                         }
                     } else {
-                        row(mark, now)
+                        row(mark, now, false)
                     }
                 }
                 if marks.isEmpty { Text("Nothing logged").foregroundStyle(.secondary) }
@@ -44,16 +46,14 @@ struct TreatmentsPage: View {
         model.sheet = model.delete(id, entry).map(WatchSheet.after) ?? .notKept
     }
 
-    private func row(_ mark: GraphMark, _ now: TimeInterval) -> some View {
+    private func row(_ mark: GraphMark, _ now: TimeInterval, _ isLate: Bool) -> some View {
         HStack(spacing: 10) {
             KindBadge(kind: mark.k)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: Self.name(mark)).lineLimit(3)
                 Group {
                     Text(verbatim: GlucoseCard.spokenTime(mark.t, now: now))
-                    if model.phone != .fine, model.post.box.pending.contains(mark.id) {
-                        Text("Not on your iPhone yet")
-                    }
+                    if isLate { Text("Not saved on your iPhone yet") }
                 }
                 .font(.footnote).foregroundStyle(.secondary)
             }

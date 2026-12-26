@@ -15,6 +15,8 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         var isTried = false
         /// Not done, and it doesn't go again before the person has said what to do.
         var trouble: Trouble?
+        /// It takes back an answer to an alert, and is none of the log.
+        var isOfAlert = false
 
         var id: String { act.id }
         func isOver(at now: TimeInterval) -> Bool { act.lasts.map { now - act.at > $0 } ?? false }
@@ -39,12 +41,52 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
     private(set) var settled: [Settled] = []
     /// The iPhone's clock minus this watch's (s).
     private(set) var lead: TimeInterval = 0
+    /// Something that was kept here couldn't be read any more, and nobody has seen that yet.
+    private(set) var hasUnread = false
+    /// false = something was just found that can't be read: not on the disk any more once this is written over it.
+    fileprivate(set) var isWhole = true
+
+    private enum CodingKeys: CodingKey { case items, settled, lead, hasUnread }
+
+    init() {}
+
+    /// Act by act: one that can't be read takes no other with it.
+    init(from decoder: any Decoder) throws {
+        struct One<Value: Decodable>: Decodable {
+            var it: Value?
+            init(from decoder: any Decoder) throws { it = try? Value(from: decoder) }
+        }
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        let items = try box.decode([One<Item>].self, forKey: .items)
+        let settled = (try? box.decode([One<Settled>].self, forKey: .settled)) ?? []
+        self.items = items.compactMap(\.it)
+        // the iPhone has these, and its next card says so
+        self.settled = settled.compactMap(\.it)
+        lead = (try? box.decode(TimeInterval.self, forKey: .lead)) ?? 0
+        isWhole = self.items.count == items.count
+        hasUnread = !isWhole || (try? box.decode(Bool.self, forKey: .hasUnread)) ?? false
+    }
+
+    /// In the place of one of which nothing can be read.
+    fileprivate static var unread: WatchOutbox {
+        var box = WatchOutbox()
+        (box.hasUnread, box.isWhole) = (true, false)
+        return box
+    }
+    mutating func sawUnread() { hasUnread = false }
 
     var waiting: [Item] { items.filter { $0.trouble == nil } }
     var troubles: [Item] { items.filter { $0.trouble != nil } }
     /// Of the log alone: an answer to an alert has its own page, and the bell says it (`answers`).
-    var logWaiting: [Item] { waiting.filter { $0.act.what.side == nil } }
+    var logWaiting: [Item] { waiting.filter { $0.act.what.side == nil && !$0.isOfAlert } }
     var logTroubles: [Item] { troubles.filter { $0.act.what.side == nil } }
+
+    /// Of the log, and not on the iPhone though that had time to answer: it may be near, and unable to save. `isNear` false = it is known
+    /// to be away, so there is nothing to wait for.
+    func late(now: Date, isNear: Bool = true) -> [Item] {
+        logWaiting.filter { !isNear || theirs(now) - $0.act.at > Self.patience }
+    }
+    static let patience: TimeInterval = 10
 
     /// `now` by the iPhone's clock.
     func theirs(_ now: Date) -> TimeInterval { now.timeIntervalSince1970 + lead }
@@ -66,10 +108,20 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         items.removeAll {
             if case .heard = $0.act.what { $0.isOver(at: now) } else { false }
         }
+        var back: [Item] = []
         for i in items.indices where items[i].trouble == nil && items[i].isOver(at: now) {
             items[i].trouble = .refused(.tooLate)
+            // the iPhone may have done it, and its answer was lost: then it takes it back, so that what is said here is true. Not what
+            // makes the alerts ring as ever: that is never taken back unasked
+            guard items[i].isTried, items[i].act.what.isQuieter else { continue }
+            let undo = WatchAct(at: now, whose: items[i].act.whose, what: .undo(items[i].id))
+            back.append(Item(act: undo, isOfAlert: true))
         }
+        items += back.filter { new in !items.contains { $0.act.what == new.act.what } }
     }
+
+    /// The iPhone never said what became of `id`, and is still to hear that it isn't wanted.
+    func isBeingTakenBack(_ id: String) -> Bool { waiting.contains { $0.act.what == .undo(id) } }
 
     /// The answers to alerts that the iPhone hasn't confirmed, or that came to nothing.
     var answers: [Item] {
@@ -86,7 +138,10 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         settled.removeAll { $0.act.id == id }
         if let old, !old.isTried { return }
         guard !items.contains(where: { $0.act.what == .undo(id) }) else { return }
-        items.append(Item(act: WatchAct(at: theirs(now), whose: old?.act.whose ?? whose, what: .undo(id))))
+        items.append(
+            Item(
+                act: WatchAct(at: theirs(now), whose: old?.act.whose ?? whose, what: .undo(id)),
+                isOfAlert: old?.act.what.side != nil))
     }
 
     /// A dose that goes to the iPhone by itself.
@@ -175,7 +230,14 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
             }
             items[i].trouble = .pens(doses)
         case .refused(let why):
-            if case .heard = items[i].act.what { items.remove(at: i) } else { items[i].trouble = .refused(why) }
+            // how the alerts stand after all is at the bell
+            if case .heard = items[i].act.what {
+                items.remove(at: i)
+            } else if items[i].isOfAlert {
+                items.remove(at: i)
+            } else {
+                items[i].trouble = .refused(why)
+            }
         case .later: break
         }
     }
@@ -221,10 +283,10 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         return all.sorted { $0.t < $1.t }
     }
 
-    /// The entries of `shown` that the iPhone doesn't have yet.
-    var pending: Set<String> {
+    /// The entries of `shown` that these are about.
+    static func pending(_ items: [Item]) -> Set<String> {
         Set(
-            waiting.compactMap {
+            items.compactMap {
                 switch $0.act.what {
                 case .log: $0.id
                 case .edit(let id, _, _): id
@@ -249,9 +311,12 @@ nonisolated struct WatchOutboxFile: Sendable {
     func read() -> WatchOutbox? {
         guard let file, FileManager.default.fileExists(atPath: file.path) else { return WatchOutbox() }
         guard let data = try? Data(contentsOf: file) else { return nil }
-        if let box = try? JSONDecoder().decode(WatchOutbox.self, from: data) { return box }
+        var box = (try? JSONDecoder().decode(WatchOutbox.self, from: data)) ?? .unread
+        if box.isWhole { return box }
         _ = StoreFiles.quarantine(file, now: .now)
-        return WatchOutbox()
+        box.isWhole = true
+        _ = keep(box)
+        return box
     }
 
     /// false = it isn't on the disk, and nobody may say that it is kept.

@@ -2715,10 +2715,15 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       files `ages-app.txt` and `ages-face.txt` of the watch's App Group say how old the readings were.
 - [ ] ☐ Logging on the Apple Watch, beside the iPhone's log, with a made-up amount deleted afterwards: + → *Rapid*, the crown to an amount,
       *Log*: *Logged* comes with what it mutes, the iPhone has it once. *Undo* there takes it out of both. The crown slowly and quickly
-      with carbs: 1g and 5g. Double tap on the form logs nothing.
+      with carbs: 1g and 5g. Double tap on the form logs nothing. One more with the wrist lowered at once, raised after 3 minutes, and then
+      another: each has the minute of its press.
+- [ ] ☐ An alert on the Apple Watch: *15g* touched once logs nothing and opens the question; *Mute* opens the lengths, and the iPhone isn't muted
+      before one is chosen.
 - [ ] ☐ The same with the iPhone switched off, then five entries, one undone, one changed; the watch restarted; the iPhone on again: each is
       there once, with the time of its press, none that was undone. The *Log* complication never tells an older dose meanwhile.
 - [ ] ☐ At a low: *15g* in one tap, *Undo 15g* in its place for a quarter of an hour; with VoiceOver, with a wet finger, with the largest text.
+- [ ] ☐ The iPhone near, its log out of reach (a Nightscout site that is off): after 10 seconds the first page and the treatments say *Not saved
+      on your iPhone yet*, after 10 minutes the iPhone does, silently; both go once it is saved.
 - [ ] ☐ A pen read on the iPhone, the same dose logged on the watch: the question comes, *Don't Log* leaves one. A follower who may not add:
       + is grey and says why.
 

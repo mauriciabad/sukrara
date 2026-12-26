@@ -33,6 +33,13 @@ private final class WristAir: WatchCarrying {
     private(set) var desk: WatchDesk
     let post: WatchPost
     private let wrist: WristNotes
+    /// Sukrara is on a paired watch, as iOS says.
+    private final class There { var isIt = true }
+    private let there = There()
+    var hasWatch: Bool {
+        get { there.isIt }
+        set { there.isIt = newValue }
+    }
 
     var ios: MadeUpIOS { evening.ios }
     var model: AppModel { evening.model! }
@@ -46,7 +53,7 @@ private final class WristAir: WatchCarrying {
         let evening = if let source { await Evening(source, hasModel: true) } else { await Evening(hasModel: true) }
         self.evening = evening
         let (logic, model) = (evening.logic!, evening.model!)
-        wrist = WristNotes { [weak logic, weak model] in
+        wrist = WristNotes(isThere: { [there] in there.isIt }) { [weak logic, weak model] in
             guard let logic, let model else { return nil }
             return logic.wristAlert(model.glucose, inOneTap: model.logsInOneTap)
         }
@@ -77,7 +84,7 @@ private final class WristAir: WatchCarrying {
     /// iOS brings what lies with it.
     func deliver(_ parcel: Data? = nil) async {
         guard let parcel = parcel ?? air.lies else { return }
-        if let answer = await desk.take(parcel, atOnce: false) { post.hear(answer, atOnce: false) }
+        if let answer = await desk.take(parcel, atOnce: false) { post.hear(answer, asked: nil) }
         await evening.settled()
     }
     func pass(_ minutes: Double, reading: Int) async {
@@ -258,8 +265,105 @@ private final class WristAir: WatchCarrying {
         await w.deliver(copy)
         #expect(w.bell.side(.low)?.quiet == nil)
         #expect(w.trouble == .refused(.tooLate))
+        // the iPhone hears that it isn't wanted, for all this watch knows
+        await w.post.send()
+        #expect(w.bell.side(.low)?.quiet == nil)
         w.post.seen(w.post.box.answers[0].id)
         #expect(w.post.box.items.isEmpty)
+    }
+
+    /// It was done, both answers were lost, and the watch was away for ten minutes: it says *Not muted*, and that becomes true.
+    @Test func doneButNeverHeardOfItIsTakenBack() async {
+        let w = await WristEvening()
+        await w.low()
+        w.air.losesAnswer = true
+        let id = await w.press(.mute(.low, minutes: 120))
+        #expect(w.bell.side(.low)?.quiet != nil)
+        w.air.isNear = false
+        await w.pass(11, reading: 64)
+        await w.post.send()
+        #expect(w.trouble == .refused(.tooLate) && w.post.box.isBeingTakenBack(id))
+        // it is about an alert, and none of the log
+        #expect(w.post.box.logWaiting.isEmpty && w.post.box.late(now: w.clock.now, isNear: false).isEmpty)
+        (w.air.isNear, w.air.losesAnswer) = (true, false)
+        await w.post.send()
+        #expect(w.bell.side(.low)?.quiet == nil)
+        #expect(!w.post.box.isBeingTakenBack(id) && w.post.box.waiting.isEmpty)
+    }
+
+    /// What makes the alerts ring as ever is never taken back unasked.
+    @Test func whatRingsMoreIsNotTakenBackByItself() async {
+        let w = await WristEvening()
+        await w.low()
+        await w.press(.repeatLess(.low))
+        w.air.losesAnswer = true
+        await w.press(.repeatAsUsual(.low))
+        w.air.isNear = false
+        await w.pass(11, reading: 64)
+        await w.post.send()
+        (w.air.isNear, w.air.losesAnswer) = (true, false)
+        await w.post.send()
+        #expect(w.bell.side(.low)?.isLess == false)
+    }
+
+    /// The same act once more, after the iPhone was told otherwise: how it stands now, and the page goes by that.
+    @Test func aRepeatedAnswerSaysHowItStandsNow() async {
+        let w = await WristEvening()
+        await w.low()
+        w.air.losesAnswer = true
+        await w.press(.mute(.low, minutes: 30))
+        let unmute = await w.press(.unmute(.low))
+        #expect(w.bell.side(.low)?.quiet == nil)
+        await w.pass(1, reading: 64)
+        #expect(await w.model.mute(.low, minutes: 60) == nil)
+        w.air.losesAnswer = false
+        await w.post.send()
+        guard case .alerts(let bell)? = w.post.said[unmute] else {
+            Issue.record("no answer")
+            return
+        }
+        #expect(bell == w.bell && bell.isMuted(.low, at: w.now) && !bell.isMuted(.all, at: w.now))
+        #expect(!bell.isMuted(.high, at: w.now))
+    }
+
+    @Test func anOldStateSaysSinceWhen() {
+        let bell = WatchBell(at: 1000, whose: "me")
+        #expect(bell.asOf(isNear: true) == nil && bell.asOf(isNear: false) == 1000)
+    }
+
+    /// By iOS's queue, from a watch whose clock goes ahead: hours later it would pass for one of now.
+    @Test func oneFromTheFutureIsRefused() async throws {
+        let w = await WristEvening()
+        await w.low()
+        func late(by seconds: TimeInterval) async throws -> [WatchSaid.Outcome] {
+            let act = WatchAct(at: w.now + seconds, whose: w.whose, what: .mute(.low, minutes: 30))
+            let answer = await w.desk.take(try WatchParcel(sent: w.now, acts: [act]).packed(), atOnce: false)
+            guard case .value(let said) = WatchBytes.read(answer ?? Data(), as: WatchSaid.self) else { return [] }
+            return said.words.map(\.outcome)
+        }
+        #expect(try await late(by: 3600) == [.refused(.tooLate)])
+        #expect(w.bell.side(.low)?.quiet == nil)
+        // some seconds are no other clock
+        #expect(try await late(by: 30) != [.refused(.tooLate)])
+        #expect(w.bell.side(.low)?.quiet != nil)
+    }
+
+    /// The child's alert is up on the wrist, and the iPhone shows one's own glucose by now.
+    @Test func muteUnderAnAlertIsForThePersonWhoseItWas() async throws {
+        let w = await WristEvening()
+        await w.low()
+        let content = try #require(w.ios.delivered.values.first { $0.title == "Low" })
+        let note = WristNote(title: content.title, body: content.body, info: content.userInfo, at: w.clock.now)
+        let other = WatchBell(at: w.now, whose: "somebody else")
+        #expect(note.whose(other) == w.whose)
+        #expect(note.whose(nil) == w.whose)
+        #expect(WristNote(title: "Low", body: "", info: [:], at: w.clock.now).whose(other) == "somebody else")
+        // the way round: refused, and never pressed again for the one who is shown now
+        let id = w.post.press(.mute(.low, minutes: 30), whose: note.whose(other).map { $0 + " of before" })
+        await w.post.send()
+        #expect(w.post.box[id ?? ""]?.trouble == .refused(.otherLog))
+        #expect(!WatchSaid.Refusal.otherLog.canTryAgain && WatchSaid.Refusal.tooLate.canTryAgain)
+        #expect(w.bell.side(.low)?.quiet == nil)
     }
 
     @Test func takenBackOnItsWayItNeverHolds() async {
@@ -440,6 +544,37 @@ private final class WristAir: WatchCarrying {
         }
     }
 
+    /// Nobody here has a watch: an alert is what it was before there was one.
+    @Test func withoutAWatchAnAlertCarriesNothing() async {
+        let w = await WristEvening()
+        w.hasWatch = false
+        await w.pass(1, reading: 110)
+        await w.low()
+        let all = w.ios.delivered.values.map(\.userInfo) + w.ios.toCome.values.map(\.request.content.userInfo)
+        #expect(all.count > 3)
+        #expect(!all.contains { $0[WristAlert.key] != nil || $0[WristAlert.kindKey] != nil })
+        w.hasWatch = true
+        await w.pass(1, reading: 63)
+        #expect(w.ios.delivered.values.contains { $0.userInfo[WristAlert.key] != nil })
+    }
+
+    /// Should iOS take nothing that carries so much: each ring is there all the same, now and later.
+    @Test func whatIOSRefusesRingsWithoutIt() async {
+        let (w, plain) = (await WristEvening(), await WristEvening())
+        w.ios.refusesKey = WristAlert.key
+        plain.hasWatch = false
+        for one in [w, plain] {
+            await one.pass(1, reading: 110)
+            await one.low()
+        }
+        #expect(!w.ios.toCome.isEmpty && w.stands == plain.stands)
+        for _ in 1...12 {
+            await w.pass(1, reading: 63)
+            await plain.pass(1, reading: 63)
+        }
+        #expect(w.stands == plain.stands)
+    }
+
     @Test func withoutItTheWordsStand() {
         var note = WristNote(title: "Low", body: "64 mg/dL ↘", info: ["side": "low"], at: .now)
         #expect(note.card == nil && !note.offersCarbs && note.side == .low)
@@ -457,6 +592,12 @@ private final class WristAir: WatchCarrying {
             Name.less == AlertNotificationIDs.remindLessAction && Name.usual == AlertNotificationIDs.remindAsUsualAction
         )
         #expect(Name.mute == AlertNotificationIDs.muteAction)
+        // the wrist's own *Mute* and *Repeat*: should one come to the iPhone, it does nothing there
+        for own in [WristNote.Answer.less, .usual, .mute] {
+            let does = Notifier.action(actionID: own.id, side: "low", typed: nil, settings: AlertSettings())
+            #expect(does == nil, "\(own)")
+        }
+        #expect(Set(WristNote.Answer.allCases.map(\.id)).count == 4)
         let all = QuickLog.categories(with: Notifier.categories(AlertText(language: .en)))
         let alerts = all.filter {
             $0.identifier == Name.category || $0.identifier.hasPrefix(Name.category + ".")

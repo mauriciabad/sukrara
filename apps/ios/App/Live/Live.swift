@@ -175,7 +175,7 @@ final class Live {
             PenControlDoor.read = { [weak model] in model?.doors.pens.readIfPossible() }
         #endif
         #if WATCH
-            let wrist = WristNotes { [weak logic, weak model] in
+            let wrist = WristNotes(isThere: { WatchLine.hasSukrara }) { [weak logic, weak model] in
                 guard let logic, let model else { return nil }
                 return logic.wristAlert(model.glucose, inOneTap: model.logsInOneTap)
             }

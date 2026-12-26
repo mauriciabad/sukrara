@@ -34,12 +34,14 @@ final class WatchLink {
         static let isInThisBuild = false
         private let line: WatchLine? = nil
     #endif
+    private weak var desk: WatchDesk?
     private var counted: (at: Date, whose: String, report: [GlucoseReport.Counted])?
     private var newest = 0
 
     /// Who does what is pressed on the watch.
     func connect(_ desk: WatchDesk) {
         guard let line else { return }
+        self.desk = desk
         Task { await line.take(acts: { await desk.take($0, atOnce: $1) }) }
     }
 
@@ -54,6 +56,7 @@ final class WatchLink {
         let release = ThisApp.time.take("watch")
         Task {
             defer { release() }
+            await desk?.remind()
             guard await line.hasWatch(), mine == newest else { return }
             let whose = facts.glucose.history ?? ""
             let log = offers()
@@ -109,7 +112,6 @@ actor WatchLine {
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "watch")
 
     private init() {
-        guard WCSession.isSupported() else { return }
         ears.asked = { [weak self] opensOn, answer in
             Task { [weak self] in if let self { await self.answer(opensOn, answer) } else { answer(nil) } }
         }
@@ -118,9 +120,13 @@ actor WatchLine {
         }
         ears.got = { [weak self] in Task { [weak self] in await self?.got() } }
         ears.changed = { [weak self] in Task { [weak self] in await self?.again() } }
-        // its answer comes on a thread of iOS's
-        WCSession.default.delegate = ears
-        queue.async { WCSession.default.activate() }
+        // its answer comes on a thread of iOS's. The first who needs the line is the start of the app, on the main thread: iOS is asked
+        // nothing there
+        queue.async { [ears] in
+            guard WCSession.isSupported() else { return }
+            WCSession.default.delegate = ears
+            WCSession.default.activate()
+        }
     }
 
     private var session: WCSession? {
@@ -239,11 +245,16 @@ actor WatchLine {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         let s = WCSession.default
         let got = UserDefaults.standard.double(forKey: Self.gotKey)
-        tells?(
-            WatchState(
-                isPaired: s.isPaired, hasSukrara: s.isPaired && s.isWatchAppInstalled,
-                got: got > 0 ? Date(timeIntervalSince1970: got) : nil))
+        let state = WatchState(
+            isPaired: s.isPaired, hasSukrara: s.isPaired && s.isWatchAppInstalled,
+            got: got > 0 ? Date(timeIntervalSince1970: got) : nil)
+        UserDefaults.standard.set(state.hasSukrara, forKey: Self.thereKey)
+        tells?(state)
     }
+
+    /// Sukrara is on a paired watch, as iOS said last, also before it says so anew after a start; it never said = no.
+    nonisolated static var hasSukrara: Bool { UserDefaults.standard.bool(forKey: thereKey) }
+    private static let thereKey = "watch.there"
 
     private func message(_ told: Told) -> Data? {
         let defaults = UserDefaults.standard

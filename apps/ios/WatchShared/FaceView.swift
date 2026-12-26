@@ -170,7 +170,7 @@ private struct Value: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             FacePicture(card: card, data: data, part: .value, isTinted: isTinted)
-            if let dose, !text.isGone {
+            if let dose {
                 VStack(alignment: .trailing, spacing: 0) {
                     HStack(spacing: 3) {
                         Image(systemName: "arrowtriangle.down.fill").imageScale(.small)
@@ -231,7 +231,9 @@ struct Dose {
 
     init?(_ card: WidgetSnapshot, now: Date) {
         let t = now.timeIntervalSince1970
-        guard let last = card.data.marks.filter({ $0.k == "rapid" && $0.t <= t }).max(by: { $0.t < $1.t }),
+        // a newer one may be on the iPhone by now: none is better than one that isn't the last
+        guard !WatchForm.isOld(written: card.writtenAt, now: t),
+            let last = card.data.marks.filter({ $0.k == "rapid" && $0.t <= t }).max(by: { $0.t < $1.t }),
             t - last.t < 86_400, let amount = GlucoseCard.amount(last)
         else { return nil }
         let minutes = Int64((t - last.t) / 60)

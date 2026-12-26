@@ -9,6 +9,8 @@ import WatchKit
 struct AnswerPage: View {
     let id: String?
     let what: WatchAct.What
+    /// Whose alerts it was about.
+    let whose: String?
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var isLate = false
@@ -20,13 +22,18 @@ struct AnswerPage: View {
     private enum Stand: Equatable {
         case waits
         case done(WatchBell)
-        case trouble(String)
+        case trouble(String, canTryAgain: Bool = true)
+        /// Whether it was done isn't known: it is taken back.
+        case unknown
     }
 
     private var stand: Stand {
         guard let id else { return .trouble(String(localized: "Your watch couldn't keep it. Try again")) }
         if case .alerts(let bell)? = model.post.said[id] { return .done(bell) }
-        if case .refused(let why)? = model.post.box[id]?.trouble { return .trouble(BellWords.refused(why)) }
+        if case .refused(let why)? = model.post.box[id]?.trouble {
+            return model.post.box.isBeingTakenBack(id)
+                ? .unknown : .trouble(BellWords.refused(why), canTryAgain: why.canTryAgain)
+        }
         return model.post.box[id] == nil ? .trouble(BellWords.refused(.tooLate)) : .waits
     }
 
@@ -36,14 +43,17 @@ struct AnswerPage: View {
                 switch stand {
                 case .waits: waits
                 case .done(let bell): Done(what: what, bell: bell) { model.answer($0, whose: bell.whose) }
-                case .trouble(let why):
+                case .trouble(let why, let canTryAgain):
                     Mark(symbol: "exclamationmark.circle", tint: .orange)
                     Text(nothing).font(.headline)
                     Text(verbatim: why).font(.footnote).foregroundStyle(.secondary)
-                    Button("Try Again") {
-                        if let id { model.post.seen(id) }
-                        model.answer(what, whose: model.alertsOf)
-                    }
+                    if canTryAgain { tryAgain }
+                case .unknown:
+                    Mark(symbol: "iphone.slash", tint: .secondary)
+                    Text("No answer from your iPhone").font(.headline)
+                    Text("If your iPhone did it, it takes it back once it is near").font(.footnote)
+                        .foregroundStyle(.secondary)
+                    tryAgain
                 }
             }
             .multilineTextAlignment(.center)
@@ -60,7 +70,7 @@ struct AnswerPage: View {
                 WKInterfaceDevice.current().play(.success)
                 try? await Task.sleep(for: Self.staysDone)
                 if !Task.isCancelled, !model.isPicture { dismiss() }
-            case .trouble: WKInterfaceDevice.current().play(.failure)
+            case .trouble, .unknown: WKInterfaceDevice.current().play(.failure)
             }
         }
         .onDisappear {
@@ -75,12 +85,20 @@ struct AnswerPage: View {
             Text(nothingYet).font(.headline)
             Text("It goes when your iPhone is near within 10 min").font(.footnote).foregroundStyle(.secondary)
             Button("Cancel", role: .cancel) {
-                if let id { _ = model.post.undo(id, whose: model.alertsOf) }
+                if let id { _ = model.post.undo(id, whose: whose) }
                 dismiss()
             }
         } else {
             ProgressView().controlSize(.large).padding(.bottom, 4)
             Text("Telling your iPhone").font(.headline)
+        }
+    }
+
+    /// For the same person as before, whoever the iPhone shows by now.
+    private var tryAgain: some View {
+        Button("Try Again") {
+            if let id { model.post.seen(id) }
+            model.answer(what, whose: whose)
         }
     }
 
@@ -119,8 +137,10 @@ private struct Done: View {
     var body: some View {
         let side = what.side ?? .all
         let one = bell.side(side)
+        // by the bell and not by what was pressed: the answer may be late
+        let isMuted = bell.isMuted(side, at: bell.at)
         switch what {
-        case .mute:
+        case .mute where isMuted, .unmute where isMuted:
             Mark(symbol: "bell.slash.fill")
             Text(verbatim: BellWords.muted(side)).font(.headline)
             if side == .all, let all = bell.all {
@@ -129,7 +149,7 @@ private struct Done: View {
                 Text(verbatim: BellWords.quiet(quiet)).foregroundStyle(.secondary)
             }
             Button("Unmute") { answer(.unmute(side)) }
-        case .unmute:
+        case .mute, .unmute:
             Mark(symbol: "bell.fill")
             Text(side == .all ? "Alerts on" : "Unmuted").font(.headline)
             if side != .all, bell.all != nil {

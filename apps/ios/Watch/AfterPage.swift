@@ -28,7 +28,7 @@ struct AfterPage: View {
                 if isUndone {
                     Outcome(symbol: "arrow.uturn.backward", tint: .gray, title: title, text: undoneText)
                 } else if let id = step.act, after.needsAnswer {
-                    NavigationStack { TroublePage(id: id) { pressed = .now } }
+                    NavigationStack { TroublePage(id: id) { (pressed, shown) = (.now, .now) } }
                 } else {
                     page(after)
                 }
@@ -86,7 +86,7 @@ struct AfterPage: View {
 
     private var undo: some View {
         Button {
-            guard Date.now.timeIntervalSince(shown) > WatchForm.secondTap else { return }
+            guard WatchForm.isMeant(shown: shown) else { return }
             guard model.post.takeBack(step.back, whose: model.whose) else { return isNotKept = true }
             isUndone = true
             WKInterfaceDevice.current().play(.click)
@@ -107,6 +107,10 @@ struct AfterPage: View {
     private var kept: String {
         if model.post.other != nil {
             return String(localized: "Saved on your watch. Update Sukrara on your iPhone and watch: it goes there then")
+        }
+        // near, and it had its time
+        if step.did == .logged, model.phone == .fine, let id = step.act, case .later? = model.post.said[id] {
+            return String(localized: "Saved on your watch. Your iPhone couldn't save it yet")
         }
         return step.did == .deleted
             ? String(localized: "Deleted here. Your iPhone hears of it when it is near")
@@ -195,6 +199,8 @@ struct TroublePage: View {
     var again: () -> Void = {}
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// It comes up by itself, under a finger that may be on its way to *Undo*.
+    @State private var shown = Date.now
 
     var body: some View {
         ScrollView {
@@ -230,6 +236,7 @@ struct TroublePage: View {
             }
             .scenePadding(.horizontal)
         }
+        .onChange(of: model.post.box[id]?.trouble) { shown = .now }
     }
 
     /// The iPhone hears that it isn't wanted, should it have come there after all.
@@ -240,6 +247,7 @@ struct TroublePage: View {
     }
 
     private func answer(_ act: () -> Void) {
+        guard WatchForm.isMeant(shown: shown) else { return }
         act()
         again()
     }

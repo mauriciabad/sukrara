@@ -30,7 +30,7 @@ struct OverviewPage: View {
                         Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(
                             horizontal: false, vertical: true)
                     }
-                    if !isDimmed { WaitsHere(model: model) }
+                    if !isDimmed { WaitsHere(model: model, now: time.date) }
                 }
                 Foot(card: card)
             }

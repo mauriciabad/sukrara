@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+@preconcurrency import UserNotifications
 
 /// An answer to an alert, from the watch, as Sukrara's own functions take it.
 nonisolated enum WristAnswer: Equatable, Sendable {
@@ -159,12 +160,17 @@ extension PhoneCenter {
 /// What the alerts' notifications carry for the watch (`WristAlert`), made once for each reading: a plan has dozens of them, and an alert
 /// waits for nothing here. `card` = what stands now; nil = nobody's glucose.
 final class WristNotes {
+    private let isThere: () -> Bool
     private let card: () -> WristAlert?
     private var made: (of: WristAlert, bytes: Data?)?
 
-    init(card: @escaping () -> WristAlert?) { self.card = card }
+    /// `isThere`: Sukrara is on a watch that is paired with this iPhone, by iOS's last word. Without one an alert carries nothing.
+    init(isThere: @escaping () -> Bool, card: @escaping () -> WristAlert?) {
+        (self.isThere, self.card) = (isThere, card)
+    }
 
     func info(for firing: AlertFiring) -> [String: Any] {
+        guard isThere() else { return [:] }
         var info: [String: Any] = [WristAlert.kindKey: firing.kind.rawValue]
         if let bytes = bytes() { info[WristAlert.key] = bytes }
         return info
@@ -179,6 +185,17 @@ final class WristNotes {
         let bytes = try? card.packed()
         made = (key, bytes)
         return bytes
+    }
+}
+
+extension UNNotificationRequest {
+    /// The same without what it carries for the watch; nil = it carries nothing.
+    var withoutWrist: UNNotificationRequest? {
+        guard content.userInfo[WristAlert.key] != nil,
+            let plain = content.mutableCopy() as? UNMutableNotificationContent
+        else { return nil }
+        plain.userInfo[WristAlert.key] = nil
+        return UNNotificationRequest(identifier: identifier, content: plain, trigger: trigger)
     }
 }
 

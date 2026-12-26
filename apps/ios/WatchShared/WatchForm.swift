@@ -19,6 +19,8 @@ nonisolated struct WatchForm: Equatable, Sendable {
     /// A finger that taps twice presses what has come under it meanwhile: *Undo* where *Log* was, *Log Another* where *Log* was. Until
     /// then (s) a tap there does nothing.
     static let secondTap: TimeInterval = 0.8
+    /// A tap at `now` on what is there since `shown` was meant for it.
+    static func isMeant(_ now: Date = .now, shown: Date) -> Bool { now.timeIntervalSince(shown) > secondTap }
 
     /// Begins at the last one; without one at 0, and 0 can't be logged: nothing is suggested that nobody ever took.
     init(_ kind: Treatment.Kind, last: Double?, usual: [Double] = []) {
@@ -63,6 +65,11 @@ nonisolated struct WatchForm: Equatable, Sendable {
         // one of today that isn't among them was deleted
         return kind.last.flatMap { TimeInterval($0.t) <= now - 86_400 ? $0 : nil }
     }
+
+    /// What the iPhone wrote longer ago (s) may lack a dose by now, a pen's or one that was logged there: as long as a value of the glucose
+    /// has a number.
+    static let knows: TimeInterval = 20 * 60
+    static func isOld(written: TimeInterval, now: TimeInterval) -> Bool { now - written >= knows }
 
     /// One of the same kind within a quarter of an hour of `at`, a pen's or one that still waits here too: is it the same dose?
     static func near(_ kind: Treatment.Kind, at: TimeInterval, marks: [GraphMark]) -> GraphMark? {
@@ -148,6 +155,12 @@ nonisolated struct WatchOneTap: Codable, Equatable, Sendable {
     var at: TimeInterval
 
     enum Offer: Equatable, Sendable { case none, amounts, undo(WatchOneTap) }
+
+    /// Whether *15g* asks before it logs: with other carbs a short while before, and always under an alert, which comes up by itself. There
+    /// a sleeve or a sleeping hand can touch it, and carbs keep lows quiet.
+    static func asks(inAlert: Bool, marks: [GraphMark], now: TimeInterval) -> Bool {
+        inAlert || WatchForm.near(.carbs, at: now, marks: marks) != nil
+    }
 
     /// `marks`: with what waits here. One that was deleted meanwhile has nothing to undo.
     static func offer(_ last: WatchOneTap?, log: WatchLogging?, isLow: Bool, marks: [GraphMark], now: TimeInterval)

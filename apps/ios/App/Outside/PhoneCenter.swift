@@ -196,9 +196,16 @@ final class PhoneCenter: NotificationPosting {
     private func hand(_ requests: [UNNotificationRequest], inPlaceOf old: [String] = []) async -> [(any Error)?] {
         let requests = requests.map(QuickLog.withField)
         let answers = await atMost(patience) { [system] in await system.add(requests, inPlaceOf: old) }
-        guard let answers else {
+        guard var answers else {
             AppLog.alerts.error("notification: no answer from iOS")
             return requests.map { _ in NoAnswer() }
+        }
+        // what an alert carries for the watch is never why it doesn't ring: once more without it
+        let plain = requests.indices.compactMap { i in
+            answers[i] == nil || answers[i] is NoAnswer ? nil : requests[i].withoutWrist.map { (i, $0) }
+        }
+        if !plain.isEmpty {
+            for (i, answer) in zip(plain.map(\.0), await hand(plain.map(\.1), inPlaceOf: old)) { answers[i] = answer }
         }
         return answers
     }
