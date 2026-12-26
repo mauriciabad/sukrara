@@ -165,6 +165,13 @@ data class PumpCard(
 
     companion object {
         /**
+         * How far back (s) the treatments given to a card reach on every surface, however few hours its chart shows: the set she
+         * wears was logged days ago, and insulin's time left counts a week of boluses (contracts/pump/README.md "The log a card
+         * is given"). A shorter log gives another set and another time than home's (#443).
+         */
+        const val LOG_S = 31 * 86_400L
+
+        /**
          * The card's pump input from the pump hub's [state] at [now] ([PumpState.now]: the rate and flow, her usual, her
          * typical peak, the overrides, the bolus now, the source's freshness, the parts); null = no pump source, or
          * nothing heard. [boluses] = her boluses (time, units) of the last 7 days: insulin's time left counts them in her
@@ -353,7 +360,7 @@ data class PumpCard(
          * THE pump card every card surface draws (docs/54 G7: the app panel, the widgets, the notification card, the
          * lock-screen widget): [of] with her boluses taken from the [treatments] the surface already has (the pump's
          * boluses when it sends their details, else the rapid insulin she logged; deleted ones never count:
-         * [PumpList.given]), at the surface's own [now], so a picture drawn long after the data strikes it by its own age.
+         * [PumpList.given]; those of the last [LOG_S]), at the surface's own [now], so a picture drawn long after the data strikes it by its own age.
          * Pump data this can't work out (a source's or a stored row's) leaves the card without its pump's numbers and states
          * ([unread]), never the person without their glucose: it is asked at every start, for every surface (#315).
          */
