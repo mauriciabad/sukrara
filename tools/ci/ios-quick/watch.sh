@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # watch.sh <folder>: the Apple Watch app for the simulator and pictures of $PAGES on two watches. A page is
 # [scene:]page[:looks][?argument=value&…]; looks are en, es and ax (the largest text), all three when none is named. "build": only built;
-# "embedded": the iPhone's app with the watch's in it; "alone": that the iPhone's app without it builds and carries nothing of the watch.
+# "graph": the Mac's tests of the card on the watch; "embedded": the iPhone's app with the watch's in it; "alone": that the iPhone's app without it builds and carries nothing of the watch.
 # The workflow ios-quick.yml runs it, in the checkout it looks at.
 set -uo pipefail
 out=$1; here=$(cd "$(dirname "$0")" && pwd); mkdir -p "$out/full"; log="$out/log.txt"; : > "$log"
@@ -26,6 +26,12 @@ case $PAGES in
     plutil -p "$products"/Debug-iphonesimulator/Sukrara.app/Watch/SukraraWatch.app/Info.plist 2>/dev/null | grep -E "WK|Identifier|MinimumOS|Version" | tee -a "$out/result.txt"
     exit 0 ;;
 esac
+if [ "$PAGES" = graph ]; then
+  cd apps/macos && swift build --build-tests --disable-index-store >> "$log" 2>&1 || fail "the Mac's package doesn't compile"
+  swift test --skip-build --filter '(WatchCardTests|LayoutTests|TimelineTests|TintedWidgetTests|PublicAPITests|MomentTests)' > "$out/tests.txt" 2>&1; ran=$?
+  [ "$ran" = 0 ] && say "PASS ($((SECONDS / 60)) min)" || say "FAIL (exit $ran)"
+  python3 "$here/short.py" tests "$out/tests.txt" | tee -a "$out/result.txt"; exit "$ran"
+fi
 build Watch watchOS || fail "the watch app doesn't build ($((SECONDS / 60)) min)"
 [ "$PAGES" = build ] && { say "PASS the watch app builds ($((SECONDS / 60)) min)"; exit 0; }
 b=$SECONDS
