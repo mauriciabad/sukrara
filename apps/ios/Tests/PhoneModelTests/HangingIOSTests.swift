@@ -46,7 +46,11 @@ import Testing
         // and the next ones, with iOS as it is
         p.sleep(56)
         await p.read(44)
-        if restarted { await p.launch() }
+        if restarted {
+            // as every start does, it goes on from the last reading
+            await p.launch()
+            await p.read(44)
+        }
         await p.ios.answers()
         await p.wake { $0.tick() }
         #expect(
@@ -78,7 +82,8 @@ import Testing
             p.sleep(60)
         }
         await p.ios.answers()
-        await p.wake { $0.tick() }
+        // a repeat that rang in the hang goes with the removals from before it was given again: the next reading shows the low
+        await p.read(45)
         #expect(p.shown == ["Very low"], "\(p.ios.shown) \(p.ios.sounded)")
         #expect(planned(p).isSuperset(of: ["Very low", "No data"]))
         if byAlarm { #expect(p.ios.ringing.values.map(\.title) == ["Very low"]) }
