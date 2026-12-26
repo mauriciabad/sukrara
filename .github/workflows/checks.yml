@@ -665,6 +665,8 @@ jobs:
       - name: The generated files, the contracts' cases and damaged messages over the C and the plugin
         run: apps/pebble/test/run.sh
       - uses: ./.github/actions/pebble
+        id: tool
+        if: success() || failure() # the pictures say something also when a contract's case is wrong
       - name: The app, the faces and the plugin
         run: |
           for app in app hills tilt plugin; do apps/pebble/build.sh "$app"; done
@@ -675,10 +677,10 @@ jobs:
           if-no-files-found: error
           retention-days: 90
       - name: What the emulators need
-        if: success() || failure()
+        if: (success() || failure()) && steps.tool.outcome == 'success'
         run: sudo apt-get update -q >/dev/null; sudo apt-get install -yq libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0 >/dev/null
       - name: The faces' screens on every watch
-        if: success() || failure()
+        if: (success() || failure()) && steps.tool.outcome == 'success'
         run: |
           python="$(uv tool dir)/pebble-tool/bin/python" bad=0
           for app in hills tilt; do

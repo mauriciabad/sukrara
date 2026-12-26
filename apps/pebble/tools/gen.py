@@ -12,7 +12,7 @@ decoder together.
 
   apps/pebble/gen/sk_payload.{h,c}   the payload as C structs and the decoder
   apps/pebble/gen/sk_contract.h      the freshness steps, the message keys, the watch's requests and the phone's answers
-  apps/pebble/gen/sk_words.h, .c     apps/pebble/words.json, English and Spanish
+  apps/pebble/gen/sk_words.[hc]      apps/pebble/words.json, English and Spanish
   apps/pebble/gen/sk_cases.{h,c}     the contracts' cases as C data (test/check.c runs them)
   apps/pebble/plugin/gen/contract.js what the plugin's rules need
   …/integrations/pebble/PebblePlan.kt   what the phone's packer walks
@@ -1288,18 +1288,31 @@ def c_words(read):
     of it in Spanish; what stands in brackets is in the name only"""
     w = load(read, WORDS)
     names = ["SK_W_" + re.sub(r"[^A-Z0-9]+", "_", k.upper()).strip("_") for k in w]
-    h = c_header([
-        "// words.json, in the watch's language: Spanish when it is set to it, else English",
-        "#include <pebble.h>",
-        "enum { " + ", ".join(names) + " };",
-        "extern const char *const sk_words_en[], *const sk_words_es[];",
-        "static inline bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), \"es\", 2); }",
-        "static inline const char *sk_word(int w) { return (sk_spanish() ? sk_words_es : sk_words_en)[w]; }",
-    ])
-    c = "".join("// %s\n" % l for l in HEADER) + "// " + NOTE + "\n" + "".join(
-        "extern const char *const %s[];\nconst char *const %s[] = {%s};\n" % (n, n, ", ".join(cstr(x) for x in v))
-        for n, v in (("sk_words_en", [re.sub(r" \([^()]*\)$", "", k) for k in w]), ("sk_words_es", w.values())))
-    return h, c
+    twice = {n for n in names if names.count(n) > 1}
+    if twice:
+        raise SystemExit("words.json: %s twice, once letters and digits alone are left" % ", ".join(sorted(twice)))
+    return c_header(["// words.json, in the watch's language: Spanish when it is set to it, else English"]
+                    + wrap("enum { ", names, " };") + ["const char *sk_word(int w);", "// whether that is Spanish", "bool sk_spanish(void);"]) \
+        .replace("#pragma once\n", "#pragma once\n#include <stdbool.h>\n"), \
+        "".join("// %s\n" % h for h in HEADER) + "// " + NOTE + "\n" + "\n".join([
+            '#include "sk_words.h"', "", "#include <pebble.h>", "",
+            "static const char *const s_words[][2] = {",
+            *("    {%s, %s}," % (cstr(re.sub(r" \([^()]*\)$", "", k)), cstr(v)) for k, v in w.items()),
+            "};",
+            'bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), "es", 2); }',
+            "const char *sk_word(int w) { return s_words[w][sk_spanish()]; }", ""])
+
+
+def wrap(start, words, end):
+    """[words] between commas, in lines of at most 140 characters"""
+    out, line = [], start
+    for i, w in enumerate(words):
+        w += "," if i < len(words) - 1 else end
+        if len(line) + len(w) > 138:
+            out.append(line.rstrip())
+            line = "  "
+        line += w + " "
+    return out + [line.rstrip()]
 
 
 def plugin(read, m):

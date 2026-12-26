@@ -27,8 +27,9 @@ def build(ctx):
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
         ctx.env.append_value('CFLAGS', ['-Wextra', '-Wno-unused-parameter', '-Wno-error=format-truncation',
-                                        '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS),
-                                        '-I' + ctx.path.find_dir('src/c/shared').abspath(), '-I' + ctx.path.find_dir('src/c/gen').abspath()])
+                                        '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS)])
+        # here and not as flags: waf follows the headers to pebble.h, which waits for the generated resource header
+        ctx.env.append_value('INCLUDES', [ctx.path.find_dir(d).abspath() for d in ('src/c/shared', 'src/c/gen')])
         if os.environ.get('SK_SCREENS'):  # apps/pebble/test/screens
             ctx.env.append_value('CFLAGS', ['-include', ctx.path.find_node('src/c/screens.h').abspath()])
         elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)

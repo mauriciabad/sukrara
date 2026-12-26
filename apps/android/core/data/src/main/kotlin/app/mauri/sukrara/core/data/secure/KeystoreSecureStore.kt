@@ -66,8 +66,11 @@ object SecretName {
     /** The Medtrum pump source's EasyView follower account (schema `pump.easyViewSecret`): email, password, cookie. */
     const val EASY_VIEW_PUMP = "easyViewPump"
 
-    /** What Sukrara on a watch signs its entries and mutes with, a Garmin or a Pebble (`:integrations` WatchKey). */
+    /** What Sukrara on a Garmin watch signs its entries and mutes with (`:integrations` WatchKey). */
     const val WATCH_KEY = "garmin-watch-key"
+
+    /** The same on a Pebble: a key of its own, so that neither kind of watch gets one by the other's. */
+    const val PEBBLE_WATCH = "pebble-watch-key"
 
     /** The key that the plugin in the Pebble app reads the glucose with, once the person allowed it (docs/68). */
     const val PEBBLE_PLUGIN = "pebble.plugin"
@@ -92,6 +95,7 @@ object SecretName {
             SENSOR,
             JUGGLUCO,
             WATCH_KEY,
+            PEBBLE_WATCH,
             PEBBLE_PLUGIN,
         )
 

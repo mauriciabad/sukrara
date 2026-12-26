@@ -7,10 +7,11 @@
 set -e
 here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 "$here/tools/gen.py" --check
+python3 "$here/tools/verify_pbw.py" --icons
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 ${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-deprecated-declarations -fsanitize=address,undefined -fno-sanitize-recover=all \
-  -I"$here/gen" -I"$here/shared" "$here"/gen/*.c "$here"/shared/sk_*.c "$here/test/check.c" -lm -o "$out/check"
+  -I"$here/gen" -I"$here/shared" "$here/gen/sk_payload.c" "$here/gen/sk_cases.c" "$here"/shared/sk_*.c "$here/test/check.c" -lm -o "$out/check"
 "$out/check"
 "$here/test/watch.sh" "$out/link" "$here"/gen/sk_cases.c "$here/test/link.c"
 "$out/link"

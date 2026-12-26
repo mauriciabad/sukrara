@@ -22,8 +22,10 @@ typedef struct {
 static Layout layout(bool mmol) {
 #if BIG
   Layout l = {.clock = N_F70, .value = mmol ? N_A60 : N_A72, .sun = 11};
+#elif defined(PBL_ROUND)
+  Layout l = {.clock = N_F54, .value = N_A48, .sun = 7};
 #else
-  Layout l = {.clock = N_F54, .value = mmol || ROUND ? N_A48 : N_A54, .sun = 7};
+  Layout l = {.clock = N_F54, .value = mmol ? N_A48 : N_A54, .sun = 7};
 #endif
   if (ROUND) {
     l.date_y = BIG ? 29 : -1;

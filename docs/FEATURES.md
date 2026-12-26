@@ -5915,7 +5915,8 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   whole grams, never rounded), a time the dialog could pick, *Already logged by your pen?* (the watch asks, then *Log
   anyway*), then the log, sync, uploads and the alert runtime's quiet rules like any entry. The next push shows it. A phone
   that couldn't store it (full, failing) gives no answer, so the dose stays on the watch and comes again.
-- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429): made once by the phone, kept with
+- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429). **Not given yet**: `IntegrationsModule` opens it once
+  Connect IQ has the watch app that says what waited for it; a Pebble has a key of its own, `pebble-watch-key`. Made once by the phone, kept with
   the time it was made, in every push to the watch app. While it can't be made or read the push still goes (the glucose never
   waits for it), what the watch sends gets no answer and stays on it to come again, the log says why, and the app's row on the Garmin page says *Nothing you log or mute on it reaches this phone ·
   tap Send to try again, or restart the phone*, as a problem; each push asks again by itself. A key damaged for good is made
@@ -6125,6 +6126,8 @@ would do nothing. The page comes to everybody with the version in which `pebble.
   them, *Separate alert notifications* (and Status bar's *Alerts in the notification*) is on by itself, greyed with why; the person's own choice comes back after it.
 - **Other makers' watch faces**: Sukrara's plugin in the Pebble app. It is connected from the plugin's own settings: *Connect* there opens Sukrara, which asks with a number of four digits that both show; *Not now* is the easy answer, Back and a tap
   outside are the same. Only a link that the Pebble app opened is asked about, once, for five minutes. The page ends with what a face can't promise: look at the time, and which faces ask first.
+  It gives the value, alone, with its time or with its trend; the trend as a sign, words, a number or an arrow's picture; the change in 5 minutes; the range as a word and a number; the person's limits; and 3 h for a graph
+  ([PEBBLE-FACES.md](PEBBLE-FACES.md), for who makes faces). From the moment Sukrara would strike a value through it gives none, says so, and empties the arrow. The plugin's page says where to choose, once it is connected.
 - **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
 
 **States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's

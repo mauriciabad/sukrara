@@ -40,34 +40,54 @@
             "ReadGlucose"
           ],
           "properties": {
-            "name": [
-              "shortText"
+            "glucose_with_time": [
+              "shortText",
+              "longText"
             ],
             "glucose": [
               "shortText",
               "longText",
               "numericValue"
             ],
-            "reading": [
-              "shortText"
+            "summary": [
+              "shortText",
+              "longText"
             ],
             "trend": [
-              "shortText"
+              "shortText",
+              "longText",
+              "numericValue",
+              "icon",
+              "image"
+            ],
+            "delta": [
+              "shortText",
+              "numericValue"
             ],
             "level": [
-              "shortText"
+              "shortText",
+              "numericValue"
             ],
             "time": [
-              "timestamp"
-            ],
-            "reading_time": [
-              "timestamp"
+              "timestamp",
+              "shortText"
             ],
             "status": [
               "shortText"
             ],
             "history": [
               "series.numericValue"
+            ],
+            "limits": [
+              "series.numericValue",
+              "series.shortText"
+            ],
+            "reading_time": [
+              "timestamp",
+              "shortText"
+            ],
+            "name": [
+              "shortText"
             ]
           },
           "suggestedRefreshIntervalSec": 60

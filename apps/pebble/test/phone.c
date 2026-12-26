@@ -10,19 +10,18 @@
 //   asks                                            → <what it last asked the phone, or ->
 //   entry <kind> <tenths> · mute <act> <side> <min> → <the request it sends, or ->
 //   waiting                                         → <how many writes wait> <what the phone said last, SK_SAID_…, or ->
-// The screens that log and mute don't exist yet, so nothing in shared/ takes a write from the outbox to the message box or an answer
-// back: here this file does it, with the outbox's own functions. Whoever writes that part moves it out of here.
+// Nothing of the watch's own way is written here: a ring, a write and its answer go through shared/ as on a wrist (pb_link, pb_ring,
+// pb_send).
 #include <stdio.h>
 
 #include "pb_link.h"
-#include "sk_outbox.h"
+#include "pb_send.h"
 #include "watch/watch.h"
 
-static SkOutbox s_out;
-static SkNote s_note = {.said = SK_NOTHING};
-static uint32_t s_seed;
+static uint8_t s_said = SK_NOTHING;
 
 static void changed(void) {}
+static void told(const SkNote *note) { s_said = note->said; }
 
 static void hex(const uint8_t *b, int n) {
   for (int i = 0; i < n; i++) printf("%02x", b[i]);
@@ -44,24 +43,15 @@ static void gets_(char *line) {
     parts[n] = (WatchPart){.key = atoi(w), .b = room[n], .n = bytes(h, room[n])};
     n++;
   }
-  if (!watch_gets(parts, n)) {
-    puts("refused");
-    return;
-  }
-  for (int i = 0; i < n; i++) {
-    uint8_t other;
-    SkNote note = {.said = SK_NOTHING};
-    if (parts[i].key == SK_KEY_PAYLOAD) sk_outbox_received(&s_out, &pb_data()->payload, SK_OK, watch_clock);
-    if (parts[i].key == SK_KEY_ANSWER) sk_outbox_answer(&s_out, parts[i].b, parts[i].n, watch_clock, &note, &other);
-    if (note.said != SK_NOTHING) s_note = note;
-  }
-  puts("taken");
+  puts(watch_gets(parts, n) ? "taken" : "refused");
+  watch_runs(5); // what it does about it, once the message is answered
 }
 
-static void next(bool taken) {
-  uint8_t b[SK_REQUEST_MOST];
-  const SkItem *it = taken ? sk_outbox_next(&s_out) : NULL;
-  hex(b, it ? sk_outbox_request(&s_out, it, watch_clock, b) : 0);
+// what goes to the phone for a write that was [kept]
+static void sends(bool kept) {
+  watch_out_n = 0;
+  watch_runs(5);
+  hex(watch_out, kept ? watch_out_n : 0);
 }
 
 int main(void) {
@@ -76,7 +66,9 @@ int main(void) {
       watch_quiet = a;
       puts("ok");
     } else if (sscanf(line, "open %d", &a) == 1) {
+      if (a == SK_PROFILE_APP) pb_send_open(told);
       pb_link_open(a, changed);
+      watch_runs(5);
       puts("ok");
     } else if (!strncmp(line, "gets ", 5)) {
       gets_(line + 5);
@@ -92,14 +84,14 @@ int main(void) {
       hex(watch_out, watch_out_n);
       watch_out_n = 0;
     } else if (sscanf(line, "entry %d %d", &a, &b) == 2) {
-      next(sk_outbox_entry(&s_out, a, b, watch_clock, ++s_seed));
+      sends(pb_send_entry(a, b, watch_clock));
     } else if (sscanf(line, "mute %d %d %d", &a, &b, &c) == 3) {
-      next(sk_outbox_mute(&s_out, a, b, c, ++s_seed));
+      sends(pb_send_mute(a, b, c));
     } else if (!strncmp(line, "waiting", 7)) {
-      if (s_note.said == SK_NOTHING) {
-        printf("%d -\n", s_out.n);
+      if (s_said == SK_NOTHING) {
+        printf("%d -\n", pb_outbox()->n);
       } else {
-        printf("%d %d\n", s_out.n, s_note.said);
+        printf("%d %d\n", pb_outbox()->n, s_said);
       }
     } else {
       puts("?");

@@ -8,7 +8,7 @@
 
 #include "sk_sign.h"
 
-#define SIGNED_MOST 100
+#define SIGNED_MOST 112
 
 static void hex(char *out, const uint8_t *b, int n) {
   static const char digit[] = "0123456789abcdef";
@@ -40,6 +40,28 @@ static int find(const SkOutbox *o, const uint8_t id[16]) {
   return -1;
 }
 
+const SkItem *sk_outbox_find(const SkOutbox *o, const uint8_t id[16]) {
+  int i = find(o, id);
+  return i < 0 ? NULL : &o->items[i];
+}
+
+void sk_outbox_seen(SkOutbox *o, int i) {
+  if (i < 0 || i >= o->lost_n) return;
+  o->lost_n--;
+  memmove(&o->lost[i], &o->lost[i + 1], (o->lost_n - i) * sizeof o->lost[0]);
+}
+
+// [it] leaves without being in the log
+static void lose(SkOutbox *o, const SkItem *it, uint8_t why) {
+  if (o->lost_n >= SK_LOST_MOST) sk_outbox_seen(o, 0);
+  SkLost *l = &o->lost[o->lost_n++];
+  l->k = it->k;
+  l->why = why;
+  l->at = it->at;
+  memcpy(l->id, it->id, sizeof l->id);
+  memcpy(l->amount, it->amount, sizeof l->amount);
+}
+
 static bool again(SkOutbox *o, uint8_t wait) {
   bool any = false;
   for (int i = 0; i < o->n; i++) {
@@ -49,6 +71,18 @@ static bool again(SkOutbox *o, uint8_t wait) {
   }
   return any;
 }
+
+#if SK_PROFILES & 2
+// whether the phone's list has the entry whose id begins with these 4 bytes
+static bool logged(const SkPayload *p, const uint8_t id[4]) {
+  char h[8];
+  hex(h, id, 4);
+  for (int i = 0; i < p->tx.i_n; i++) {
+    if (!memcmp(p->tx.i[i], h, 8)) return true;
+  }
+  return false;
+}
+#endif
 
 bool sk_outbox_received(SkOutbox *o, const SkPayload *p, SkRead how, int32_t now) {
   if (how == SK_BAD) return false;
@@ -61,19 +95,23 @@ bool sk_outbox_received(SkOutbox *o, const SkPayload *p, SkRead how, int32_t now
   if (p->key_on && (!o->has_key || memcmp(o->key, p->key, 32))) {
     memcpy(o->key, p->key, 32);
     o->has_key = 1;
+    // What a new key finds here waited for it, not for the phone to be near: the person may have logged it there meanwhile, so
+    // the entry says so and the phone asks (README "What waited for a key"). Not one with the phone's question: they answer it now.
+    for (int i = 0; i < o->n; i++) {
+      if (o->items[i].what == SK_ASK_ENTRY && o->items[i].wait != SK_WAIT_PERSON) o->items[i].late = 1;
+    }
     again(o, SK_WAIT_KEY);
     changed = true;
   }
   for (int i = o->n - 1; i >= 0; i--) {
-    if (o->items[i].what != SK_ASK_ENTRY) continue;
-    char id[8];
-    hex(id, o->items[i].id, 4);
-    for (int j = 0; j < p->tx.i_n; j++) {
-      if (memcmp(p->tx.i[j], id, 8)) continue;
-      drop(o, i);
-      changed = true;
-      break;
-    }
+    if (o->items[i].what != SK_ASK_ENTRY || !logged(p, o->items[i].id)) continue;
+    drop(o, i);
+    changed = true;
+  }
+  for (int i = o->lost_n - 1; i >= 0; i--) { // logged after all, on the phone
+    if (!logged(p, o->lost[i].id)) continue;
+    sk_outbox_seen(o, i);
+    changed = true;
   }
 #endif
   return changed;
@@ -104,37 +142,91 @@ static void new_id(SkOutbox *o, uint8_t id[16], uint32_t seed) {
   id[8] = (id[8] & 0x3f) | 0x80;
 }
 
-bool sk_outbox_entry(SkOutbox *o, uint8_t kind, int32_t tenths, int32_t at, uint32_t seed) {
-  if (tenths <= 0 || tenths > 99999) return false;
+const SkItem *sk_outbox_entry(SkOutbox *o, uint8_t kind, int32_t tenths, int32_t at, int32_t now, uint32_t seed) {
+  if (tenths <= 0 || tenths > 99999) return NULL;
   SkItem *it = add(o, SK_ASK_ENTRY);
-  if (!it) return false;
+  if (!it) return NULL;
   new_id(o, it->id, seed);
   it->k = kind;
-  it->t = at + o->lead;
+  it->at = at;
+  it->pressed = now;
   // as the phone stores it: carbs in whole grams, insulin with one decimal at most
   if (kind == SK_ENTRY_K_CARBS || tenths % 10 == 0) {
     snprintf(it->amount, sizeof it->amount, "%d", (int)(tenths / 10));
   } else {
     snprintf(it->amount, sizeof it->amount, "%d.%d", (int)(tenths / 10), (int)(tenths % 10));
   }
-  return true;
+  return it;
 }
 
-bool sk_outbox_mute(SkOutbox *o, uint8_t act, uint8_t side, uint8_t min, uint32_t seed) {
+static bool silences(const SkItem *it) { return it->what == SK_ASK_MUTE && (it->act == SK_MUTE_DO_MUTE || it->act == SK_MUTE_DO_LESS); }
+
+// muting and how often it repeats are two things: a word on one leaves the other
+static bool same_word(const SkItem *it, uint8_t act, uint8_t side) {
+  return it->what == SK_ASK_MUTE && it->side == side && (it->act <= SK_MUTE_DO_UNMUTE) == (act <= SK_MUTE_DO_UNMUTE);
+}
+
+const SkItem *sk_outbox_mute(SkOutbox *o, uint8_t act, uint8_t side, uint8_t min, int32_t now, uint32_t seed) {
+  for (int i = o->n - 1; i >= 0; i--) {
+    if (!o->items[i].sent && same_word(&o->items[i], act, side)) drop(o, i);
+  }
   SkItem *it = add(o, SK_ASK_MUTE);
-  if (!it) return false;
+  if (!it) return NULL;
   new_id(o, it->id, seed);
   it->act = act;
   it->side = side;
   it->min = min;
-  return true;
+  it->at = it->pressed = now;
+  return it;
 }
 
-bool sk_outbox_undo(SkOutbox *o, const uint8_t id[16]) {
+const SkItem *sk_outbox_undo(SkOutbox *o, const SkItem *entry, int32_t now) {
+  SkItem of = *entry; // it may be one of these
   SkItem *it = add(o, SK_ASK_UNDO);
-  if (!it) return false;
-  memcpy(it->id, id, 16);
-  return true;
+  if (!it) return NULL;
+  *it = of;
+  it->what = SK_ASK_UNDO;
+  it->wait = SK_WAIT_SEND;
+  it->sent = 0;
+  it->pressed = now;
+  return it;
+}
+
+bool sk_outbox_cancel(SkOutbox *o, const uint8_t id[16], int32_t now, uint32_t seed) {
+  int i = find(o, id);
+  if (i < 0) return true;
+  SkItem *it = &o->items[i];
+  if (!it->sent) {
+    drop(o, i);
+    return true;
+  }
+  if (it->what == SK_ASK_ENTRY) {
+    it->what = SK_ASK_UNDO;
+    if (it->wait == SK_WAIT_PERSON) it->wait = SK_WAIT_SEND;
+  } else if (silences(it)) {
+    it->act = it->act == SK_MUTE_DO_MUTE ? SK_MUTE_DO_UNMUTE : SK_MUTE_DO_USUAL;
+    it->min = 0;
+    it->sent = 0;
+    new_id(o, it->id, seed);
+  }
+  it->pressed = now;
+  return false;
+}
+
+bool sk_outbox_expire(SkOutbox *o, int32_t now, SkNote *note) {
+  for (int i = 0; i < o->n; i++) {
+    if (!silences(&o->items[i]) || now - o->items[i].pressed <= SK_MUTE_LATE_S) continue;
+    note->said = SK_SAID_WHEN;
+    note->it = o->items[i];
+    drop(o, i);
+    return true;
+  }
+  return false;
+}
+
+void sk_outbox_went(SkOutbox *o, const uint8_t id[16]) {
+  int i = find(o, id);
+  if (i >= 0) o->items[i].sent = 1;
 }
 
 void sk_outbox_pen(SkOutbox *o, const uint8_t id[16], bool anyway) {
@@ -159,17 +251,19 @@ const SkItem *sk_outbox_next(const SkOutbox *o) {
   return NULL;
 }
 
-uint16_t sk_signed(const SkItem *it, int32_t s, char *out) {
+uint16_t sk_signed(const SkItem *it, int32_t lead, int32_t s, char *out) {
   static const char *const kinds[] = {"rapid", "long", "carbs"};
   static const char *const acts[] = {"mute", "unmute", "less", "usual"};
   static const char *const sides[] = {"all", "low", "high"};
   char id[37];
   uuid(id, it->id);
   if (it->what == SK_ASK_ENTRY) {
-    return snprintf(out, SIGNED_MOST, "%s|%s|%s|%d|%d|%d", id, kinds[it->k], it->amount, (int)it->t, (int)s, it->f);
+    return snprintf(out, SIGNED_MOST, "%s|%s|%s|%d|%d|%d|%d", id, kinds[it->k], it->amount, (int)(it->at + lead), (int)s,
+                    it->f, it->late);
   }
   if (it->what == SK_ASK_MUTE) {
-    return snprintf(out, SIGNED_MOST, "%s|%s|%s|%d|%d", id, acts[it->act], sides[it->side], it->min, (int)s);
+    return snprintf(out, SIGNED_MOST, "%s|%s|%s|%d|%d|%d", id, acts[it->act], sides[it->side], it->min, (int)s,
+                    (int)(it->pressed + lead));
   }
   return snprintf(out, SIGNED_MOST, "%s|%d", id, (int)s);
 }
@@ -199,8 +293,9 @@ uint16_t sk_outbox_request(const SkOutbox *o, const SkItem *it, int32_t now, uin
   b = put32(b + 16, s);
   if (it->what == SK_ASK_ENTRY) {
     *b++ = it->k;
-    b = put32(b, it->t);
+    b = put32(b, it->at + o->lead);
     *b++ = it->f;
+    *b++ = it->late;
     uint8_t n = strlen(it->amount);
     *b++ = n;
     memcpy(b, it->amount, n);
@@ -209,9 +304,10 @@ uint16_t sk_outbox_request(const SkOutbox *o, const SkItem *it, int32_t now, uin
     *b++ = it->act;
     *b++ = it->side;
     *b++ = it->min;
+    b = put32(b, it->pressed + o->lead);
   }
   char text[SIGNED_MOST];
-  uint16_t n = sk_signed(it, s, text);
+  uint16_t n = sk_signed(it, o->lead, s, text);
   sk_sign(o->key, text, n, b);
   return (uint16_t)(b + 32 - out);
 }
@@ -222,10 +318,10 @@ static bool about(const SkItem *it, uint8_t said) {
     case SK_SAID_STORED:
     case SK_SAID_PEN:
     case SK_SAID_AMOUNT:
-    case SK_SAID_WHEN:
     case SK_SAID_KIND:
       return it->what == SK_ASK_ENTRY;
     case SK_SAID_KNOWN:
+    case SK_SAID_WHEN:
       return it->what != SK_ASK_UNDO;
     case SK_SAID_UNKNOWN:
     case SK_SAID_FOREIGN:
@@ -264,32 +360,20 @@ bool sk_outbox_answer(SkOutbox *o, const uint8_t *b, uint16_t n, int32_t now, Sk
     o->lead = get32(b + 18) - now;
     return true;
   }
-  note->what = it->what;
-  note->k = it->k;
-  note->act = it->act;
-  note->at = now;
-  memcpy(note->id, it->id, 16);
   if (said == SK_SAID_PEN) {
     if (n < 26) return false;
     it->wait = SK_WAIT_PERSON;
-    it->pen_t = get32(b + 18);
+    it->pen_t = get32(b + 18) - o->lead; // the watch's clock, as `at`
     it->pen_a = get32(b + 22);
     note->said = said;
+    note->it = *it;
     return true;
   }
+  note->it = *it;
   drop(o, i);
-  if (said == SK_SAID_STORED) o->sent_at = now;
-  // an undo of what is deleted already is done; what can only be a fault of the watch says nothing
-  if (said == SK_SAID_GONE) said = SK_SAID_DONE;
-  if (said == SK_SAID_STORED || said == SK_SAID_KNOWN || said == SK_SAID_DONE || said == SK_SAID_WHEN || said == SK_SAID_OFF) note->said = said;
+  // an undo of what is deleted already, or never arrived, is done
+  if (said == SK_SAID_GONE || said == SK_SAID_UNKNOWN) said = SK_SAID_DONE;
+  if (note->it.what == SK_ASK_ENTRY && said != SK_SAID_STORED && said != SK_SAID_KNOWN) lose(o, &note->it, said);
+  note->said = said;
   return true;
-}
-
-uint8_t sk_outbox_state(const SkOutbox *o, int32_t now) {
-  uint8_t out = o->n ? SK_SENDING_WAIT : o->sent_at && now - o->sent_at < SK_SENT_SHOWN_S ? SK_SENDING_SENT : SK_SENDING_NONE;
-  for (int i = 0; i < o->n; i++) {
-    if (o->items[i].wait == SK_WAIT_PERSON) return SK_SENDING_ASK;
-    if (o->items[i].wait == SK_WAIT_UPDATE) out = SK_SENDING_UPDATE;
-  }
-  return out;
 }

@@ -148,6 +148,11 @@ data class WatchQuiet(
 class WatchKey(
     private val secure: SecureStore,
     private val clock: Clock,
+    /**
+     * Garmin's and Pebble's are two: [since] judges what a watch kept from before, so one kind's key must never be made by the other
+     * kind's link, nor reach its watches by it.
+     */
+    private val name: String = NAME,
 ) {
     private class Kept(
         val key: ByteArray,
@@ -188,7 +193,7 @@ class WatchKey(
 
                         else -> had
                     }
-                if (k !== had) secure.write(NAME, k.bytes())
+                if (k !== had) secure.write(name, k.bytes())
                 kept = k
                 error = null
                 k
@@ -205,7 +210,7 @@ class WatchKey(
     private suspend fun read(): Kept? {
         val b =
             try {
-                secure.read(NAME)
+                secure.read(name)
             } catch (e: SecretUnreadableException) {
                 if (e.transient) throw e
                 null
@@ -215,6 +220,7 @@ class WatchKey(
     }
 
     companion object {
+        /** Garmin's. */
         const val NAME = SecretName.WATCH_KEY
         const val SIZE = 32
 
