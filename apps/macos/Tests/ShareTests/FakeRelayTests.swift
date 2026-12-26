@@ -65,7 +65,7 @@ import Testing
             identity: v.pub("I"), token: "tok", expiry: v.now + 3600, relays: [], profile: nil)
         var session = try FollowerSession.join(
             invite: invite, me: Profile(name: "Mac", avatar: Avatar.random()), commit: nil, crypto: crypto,
-            now: v.now)
+            clock: nil, now: v.now)
         #expect(session.state.status == .new)
         #expect(session.state.relays == Wire.defaultRelays)
         await relay.publish(try session.requestAccess(now: v.now))
