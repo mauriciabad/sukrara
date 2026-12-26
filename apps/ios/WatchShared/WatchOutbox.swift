@@ -1,0 +1,198 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraGraph
+
+/// What was pressed on the watch and isn't done yet, as the iPhone has said it. Pure: `WatchPost` keeps it on the disk and sends it.
+///
+/// An act leaves only with the iPhone's word on it, or taken back before it ever went out. iOS's own queue only carries copies.
+nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
+    struct Item: Codable, Equatable, Identifiable, Sendable {
+        var act: WatchAct
+        /// It may have reached the iPhone, whatever came back.
+        var isTried = false
+        /// Not done, and it doesn't go again before the person has said what to do.
+        var trouble: Trouble?
+
+        var id: String { act.id }
+    }
+
+    enum Trouble: Codable, Equatable, Sendable {
+        case pens([WatchAct.PenDose])
+        case refused(WatchSaid.Refusal)
+    }
+
+    private(set) var items: [Item] = []
+    /// The iPhone's clock minus this watch's (s).
+    private(set) var lead: TimeInterval = 0
+
+    var waiting: [Item] { items.filter { $0.trouble == nil } }
+    var troubles: [Item] { items.filter { $0.trouble != nil } }
+
+    /// `now` by the iPhone's clock.
+    func theirs(_ now: Date) -> TimeInterval { now.timeIntervalSince1970 + lead }
+
+    subscript(id: String) -> Item? { items.first { $0.id == id } }
+
+    // MARK: pressed
+
+    mutating func add(_ act: WatchAct) {
+        guard self[act.id] == nil else { return }
+        items.append(Item(act: act))
+    }
+
+    /// Takes back the act `id`, done or not. One that never went out is only forgotten; of any other the iPhone hears that it isn't
+    /// wanted, and never does it should it still come.
+    mutating func undo(_ id: String, whose: String?, now: Date) {
+        let old = self[id]
+        items.removeAll { $0.id == id }
+        if let old, !old.isTried { return }
+        guard !items.contains(where: { $0.act.what == .undo(id) }) else { return }
+        items.append(Item(act: WatchAct(at: theirs(now), whose: old?.act.whose ?? whose, what: .undo(id))))
+    }
+
+    /// A dose that the iPhone doesn't have yet is corrected: the old one is taken back, and the new one is another act.
+    mutating func replace(_ id: String, with entry: WatchAct.Entry, now: Date) -> String? {
+        guard let old = self[id], case .log = old.act.what else { return nil }
+        undo(id, whose: old.act.whose, now: now)
+        let new = WatchAct(at: theirs(now), whose: old.act.whose, what: .log(entry))
+        items.append(Item(act: new))
+        return new.id
+    }
+
+    /// The person was asked about the pen's doses, and it is another one: the same act again, which knows of them.
+    mutating func logAnyway(_ id: String) {
+        guard let i = items.firstIndex(where: { $0.id == id }), case .pens(let doses)? = items[i].trouble,
+            case .log(let entry, _) = items[i].act.what
+        else { return }
+        items[i].act.what = .log(entry, pens: doses)
+        items[i].trouble = nil
+    }
+
+    /// Asks once more for what was refused.
+    mutating func again(_ id: String) {
+        if let i = items.firstIndex(where: { $0.id == id }) { items[i].trouble = nil }
+    }
+
+    /// What couldn't be taken back, changed or deleted is seen: it goes. A dose never goes this way.
+    mutating func seen(_ id: String) {
+        items.removeAll {
+            guard $0.id == id, $0.trouble != nil else { return false }
+            if case .log = $0.act.what { return false }
+            return true
+        }
+    }
+
+    // MARK: sent and answered
+
+    /// What goes to the iPhone now, as tried from here on; nil = nothing waits.
+    mutating func send(now: Date) -> WatchParcel? {
+        for i in items.indices where items[i].trouble == nil { items[i].isTried = true }
+        let acts = waiting.map(\.act)
+        return acts.isEmpty ? nil : WatchParcel(sent: theirs(now), acts: acts)
+    }
+
+    /// The iPhone's clock, heard at once and not through a queue. What waits was pressed by the clock as it was known then, and
+    /// moves along; a time that the person picked for an entry of the log stays.
+    mutating func hear(clock theirs: TimeInterval, now: Date) {
+        let new = (theirs - now.timeIntervalSince1970).rounded()
+        // some seconds are the way here
+        let lead = abs(new) <= Self.sameClock ? 0 : new
+        guard abs(lead - self.lead) > Self.sameClock else { return }
+        let by = lead - self.lead
+        self.lead = lead
+        for i in items.indices {
+            items[i].act.at += by
+            if case .log(var entry, let pens) = items[i].act.what {
+                entry.t += Int64(by)
+                items[i].act.what = .log(entry, pens: pens)
+            }
+        }
+    }
+    static let sameClock: TimeInterval = 10
+
+    /// The iPhone's word on an act. Of one that isn't here any more there is nothing to do.
+    mutating func hear(_ word: WatchSaid.Word) {
+        guard let i = items.firstIndex(where: { $0.id == word.id }) else { return }
+        switch word.outcome {
+        case .saved, .done, .gone: items.remove(at: i)
+        case .pens(let doses):
+            // of an older try, which didn't know them yet
+            if case .log(_, let known) = items[i].act.what, !known.isEmpty, Set(doses).isSubset(of: Set(known)) {
+                return
+            }
+            items[i].trouble = .pens(doses)
+        case .refused(let why): items[i].trouble = .refused(why)
+        case .later: break
+        }
+    }
+
+    /// The iPhone's log as its message has it: what is there was saved, though its answer never came.
+    mutating func hear(log ids: Set<String>) -> [String] {
+        let there = items.filter {
+            guard case .log = $0.act.what else { return false }
+            return $0.isTried && ids.contains($0.id)
+        }.map(\.id)
+        items.removeAll { there.contains($0.id) }
+        return there
+    }
+
+    // MARK: shown
+
+    /// The day's entries with what waits here already in them. What isn't saved isn't among them.
+    func shown(on marks: [GraphMark]) -> [GraphMark] {
+        var all = marks
+        for item in waiting {
+            switch item.act.what {
+            case .log(let entry, _):
+                if !all.contains(where: { $0.id == item.id }) {
+                    all.append(GraphMark(t: TimeInterval(entry.t), k: entry.k.rawValue, a: entry.a, id: item.id))
+                }
+            case .edit(let id, _, let to):
+                for i in all.indices where all[i].id == id { (all[i].t, all[i].a) = (TimeInterval(to.t), to.a) }
+            case .delete(let id, _), .undo(let id): all.removeAll { $0.id == id }
+            }
+        }
+        return all.sorted { $0.t < $1.t }
+    }
+
+    /// The entries of `shown` that the iPhone doesn't have yet.
+    var pending: Set<String> {
+        Set(
+            waiting.compactMap {
+                switch $0.act.what {
+                case .log: $0.id
+                case .edit(let id, _, _): id
+                case .delete, .undo: nil
+                }
+            })
+    }
+}
+
+/// The outbox in the App Group's folder of this watch: the app writes it, the complications read it.
+nonisolated struct WatchOutboxFile: Sendable {
+    let folder: URL?
+
+    private var file: URL? { folder?.appending(path: "watch.outbox", directoryHint: .notDirectory) }
+
+    /// nil = there is one that can't be read now (this watch wasn't unlocked yet): nothing may be written over it.
+    func read() -> WatchOutbox? {
+        guard let file, FileManager.default.fileExists(atPath: file.path) else { return WatchOutbox() }
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        if let box = try? JSONDecoder().decode(WatchOutbox.self, from: data) { return box }
+        _ = StoreFiles.quarantine(file, now: .now)
+        return WatchOutbox()
+    }
+
+    /// false = it isn't on the disk, and nobody may say that it is kept.
+    func keep(_ box: WatchOutbox) -> Bool {
+        guard let file else { return false }
+        do {
+            try JSONEncoder().encode(box).write(
+                to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch { return false }
+    }
+}

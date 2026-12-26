@@ -23,6 +23,8 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
     var card: WidgetSnapshot?
     /// The report's periods, in days, counted over all that is kept on the iPhone.
     var report: [GlucoseReport.Counted] = []
+    /// What can be logged from the watch, and whose log it is; nil = nobody's.
+    var log: WatchLogging?
 
     /// The report's periods on the wrist.
     static let periods = [1, 7, 14, 90]
