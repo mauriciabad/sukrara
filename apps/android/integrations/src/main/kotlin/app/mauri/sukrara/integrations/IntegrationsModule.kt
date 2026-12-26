@@ -192,7 +192,7 @@ data class AppsSummary(
 class IntegrationsModule(
     private val context: Context,
     private val settings: SettingsRepository,
-    secure: SecureStore,
+    private val secure: SecureStore,
     nightscoutState: StateStore<NsState>,
     libreViewState: StateStore<LvState>,
     /** Libre 3 history LibreView hasn't got yet, kept through a restart. */
