@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.core.model.AmountText
@@ -121,7 +122,7 @@ private fun PenQuestion(
     logAnyway: (NotLogged) -> Unit,
     cancel: () -> Unit,
 ) {
-    val units = AmountText.units(p.pen.units, LocalContext.current.resources.configuration.locales[0])
+    val units = AmountText.units(p.pen.units, LocalConfiguration.current.locales[0])
     Question(
         stringResource(R.string.in_garmin_late_pen),
         stringResource(R.string.in_garmin_late_pen_text, units, ClockText.time(p.pen.at)),
