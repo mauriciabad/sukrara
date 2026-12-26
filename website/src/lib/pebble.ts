@@ -67,8 +67,6 @@ export const store = (app: PebbleApp): string | undefined => {
 
 /** What the pages say only once it is so. */
 export const IS = {
-	/** Everything of ours is in Pebble's store. */
-	store: () => (['app', 'hills', 'tilt', 'plugin'] as const).every(store),
 	/** Sukrara talks to Pebble's own phone app: its certificate is known (docs/68 "The Pebble app's certificate"). */
 	pebbleApp: () => registry.phoneApps.some((a) => a.app === 'pebble' && a.cert !== null),
 };

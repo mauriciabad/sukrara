@@ -129,11 +129,13 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 	{
 		watch ? (
 			<div class="sk-download__more">
-				<ul class="sk-badges" role="list">
-					<li>
-						<ConnectIqBadge />
-					</li>
-				</ul>
+				{watch === 'garmin' && (
+					<ul class="sk-badges" role="list">
+						<li>
+							<ConnectIqBadge />
+						</li>
+					</ul>
+				)}
 				<ol class="sk-download__steps">
 					<li>{t(`site.${watch}.step1`)}</li>
 					<li>{t(`site.${watch}.step2`)}</li>
