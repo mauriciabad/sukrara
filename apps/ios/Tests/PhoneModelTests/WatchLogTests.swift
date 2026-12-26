@@ -609,7 +609,7 @@ private final class Air: WatchCarrying {
         let file = URL(filePath: #filePath).appending(path: "../../../WatchShared/Localizable.xcstrings").standardized
         let all = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         let strings = try #require(all["strings"] as? [String: [String: Any]])
-        for (key, it) in strings {
+        for (key, it) in strings where it["shouldTranslate"] as? Bool != false {
             #expect((it["localizations"] as? [String: Any])?["es"] != nil, "\(key)")
         }
         #expect(strings["%@'s log"] != nil && strings["Not saved on your iPhone yet"] != nil)
