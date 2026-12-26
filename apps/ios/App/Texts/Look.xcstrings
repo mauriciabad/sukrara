@@ -6019,6 +6019,40 @@
         }
       }
     },
+    "Added on top. With the multiplier at 0, it's all that counts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added on top. With the multiplier at 0, it's all that counts"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se suma al resultado. Con el multiplicador a 0, solo cuenta esto"
+          }
+        }
+      }
+    },
+    "With more days it changes more slowly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With more days it changes more slowly"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con más días cambia más despacio"
+          }
+        }
+      }
+    },
     "Not used with the multiplier at 0": {
       "extractionState": "manual",
       "localizations": {

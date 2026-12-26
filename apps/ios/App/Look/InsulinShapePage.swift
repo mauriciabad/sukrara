@@ -311,7 +311,11 @@ private struct TopPage: View {
                 // what is above none but would be no scale can't be chosen
                 room: LevelRoom(over: (least - extra.wrappedValue) / typical - 1e-9), isBetweenAlerts: false,
                 unitName: "×",
-                shown: PumpGraphWords.times, level: times, greyed: greyed)
+                shown: PumpGraphWords.times, level: times,
+                about: String(
+                    localized: isColour
+                        ? .look("The multiplier counts from your typical daily peak of active insulin.")
+                        : .look("The multiplier counts from your average insulin rate.")), greyed: greyed)
             NumberSection(
                 title: "Days Counted", table: "Look", spec: SettingsSpec.scaleDays, unitName: L10n.t("days"),
                 shown: PumpGraphWords.days,
@@ -320,6 +324,7 @@ private struct TopPage: View {
                 } set: {
                     days.wrappedValue = Int($0.rounded())
                 },
+                about: L10n.t("With more days it changes more slowly"),
                 greyed: greyed
                     ?? .unless(times.wrappedValue > 0, "\(L10n.t("Not used with the multiplier at 0"))"),
                 saysWhy: greyed == nil)
@@ -327,14 +332,13 @@ private struct TopPage: View {
                 title: "Extra", table: "Look", spec: isColour ? SettingsSpec.colourExtra : SettingsSpec.tipExtra,
                 room: LevelRoom(over: least - times.wrappedValue * typical - 1e-9), isBetweenAlerts: false,
                 unitName: isColour ? "u" : "u/h",
-                shown: isColour ? PumpGraphWords.units : PumpGraphWords.rate, level: extra, greyed: greyed)
-            Section {
-            } footer: {
-                Text(
-                    greyed?.reason
-                        ?? (isColour
-                            ? .look("The multiplier counts from your typical daily peak of active insulin.")
-                            : .look("The multiplier counts from your average insulin rate.")))
+                shown: isColour ? PumpGraphWords.units : PumpGraphWords.rate, level: extra,
+                about: L10n.t("Added on top. With the multiplier at 0, it's all that counts"), greyed: greyed)
+            if let greyed {
+                Section {
+                } footer: {
+                    Text(greyed.reason)
+                }
             }
         }
     }

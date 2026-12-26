@@ -41,7 +41,11 @@ enum PumpGraphWords {
         .replacing(".", with: L10n.numbers.decimalSeparator ?? ".")
     }
 
-    static func days(_ count: Double) -> String { Durations.text(Int(count.rounded()) * 1440) }
+    /// Days, never "168 h".
+    static func days(_ count: Double) -> String {
+        let count = Int(count.rounded())
+        return String(localized: count == 1 ? .look("1 day") : .look("\(count) days"))
+    }
 
     /// A number of the shape's scale or of its rate (`LookPump`) as its page shows it.
     static func number(_ id: String, _ config: GraphConfig) -> String {

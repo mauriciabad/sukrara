@@ -90,6 +90,8 @@
 
         var body: some View {
             NavigationStack { if isThere { page } }
+                // what is fetched is asked about over it, as over the app's own pages
+                .takesFiles()
                 .task {
                     while !model.isReady { try? await Task.sleep(for: .milliseconds(50)) }
                     // also in place of Android's own, which asks no real account in a debug build
