@@ -59,6 +59,12 @@
             </intent-filter>
         </service>
 
+        <!-- outlives the app by a moment, to wipe an old number off the car's displays -->
+        <service
+            android:name=".Wiper"
+            android:exported="false"
+            android:process=":wiper" />
+
         <!-- only adb may -->
         <receiver
             android:name=".CommandReceiver"

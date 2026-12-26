@@ -104,7 +104,7 @@ class Pictures(
 
 /** A picture on the car's [surface], drawn anew at each reading, at each step of an old one's age, and by the car's day and night. */
 class Painted(
-    context: Context,
+    private val context: Context,
     private val surface: Surface,
     private val width: Int,
     private val height: Int,
@@ -116,6 +116,7 @@ class Painted(
     private val redraw = Runnable(::paint)
     private val changed: () -> Unit = ::paint
     private var dark = true
+    private var watchedDark: Boolean? = null
     private var area: Rect? = null
     private var open = true
 
@@ -128,6 +129,10 @@ class Painted(
         dark: Boolean,
         area: Rect?,
     ) {
+        if (watchedDark != dark) {
+            watchedDark = dark
+            Wiper.watch(context, place.key + width, surface, dark)
+        }
         this.dark = dark
         this.area = area
         paint()
@@ -173,6 +178,7 @@ class Painted(
         main.removeCallbacks(redraw)
         Readings.forget(changed)
         Choices.forget(changed)
+        Wiper.forget(place.key + width)
         val wiped = onto { it.drawColor(if (dark) Color.BLACK else Color.WHITE) } != null
         Log.i(TAG, "$place: closed, wiped: $wiped")
     }
