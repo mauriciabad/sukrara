@@ -3063,7 +3063,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   another person's, however that came (chosen, with the glucose's source, with whose glucose shows, an EasyView account that
   follows someone else, an update from before it was stored, an imported settings file), it is gone, every alert rings as set
   and the tip asks again, also when it was closed for the pump before. While that pump's data is old or missing, every alert
-  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop.
+  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop. With a
+  sensor this phone reads itself no pump gets the glucose (`PumpRings.hears`; only AAPS does, from Sukrara), so none can ring for
+  it: Android greys the row and its page, *Your pump doesn't get this sensor's glucose*, asks nothing and forgets an earlier answer.
 
 - **The infusion set: *Set changed*, *Log change*, *My infusion sets* and their pages** (#315; THE catalogue
   contracts/pump/sets.json and the rules cases/sets.json; `tools/looks` draws the sets and makes both apps' code and
@@ -6383,7 +6385,8 @@ use the made-up servers of `tools/`; no real account was tried.
   glucose?*. The glucose comes about 2 min late, with the pump's boluses and meals in the log (only the pump changes them) and the
   pump's arrow (*Same as your pump*).
 - **iOS and the session**: each answer brings a new key and the old one used again ends the session, so the app is kept awake from the
-  question until the key is in the Keychain (`AwakeCareLinkHTTP`). Opening the app doesn't ask CareLink more than every 2 min.
+  question until the key is in the Keychain (`AwakeCareLinkHTTP`): the question has iOS's time from its own beginning, isn't begun in
+  the background with under 10 s left, and gives up after 15 s. A network slower than that can still lose the answer. Opening the app doesn't ask CareLink more than every 2 min.
 - **Settings › Source › Insulin Pump** (`PumpSection`): the pump in use with its drawing, how old its data is, or *Not shown* and why.
 - **Choose Pump** (`ChoosePumpView`): *No pump*, then by what the pump does to the glucose, as on [Android](#source-whose-glucose-and-where-it-comes-from-both-apps): *It Brings the
   Glucose Too* (MiniMed 780G; Loop, Trio), *The Glucose Comes Separately* (Medtrum Nano; Omnipod 5 and AAPS greyed, *Only on an Android
@@ -6879,10 +6882,18 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
   (only CareLink tells it).
 - **Where Alerts Ring** and **High That Won't Come Down**: contracts/alerts/SPEC.md §2 "Alert sources" and §9, by the same
   timelines as every app. Home asks the first one once a pump shows beside one's own glucose. Until somebody answers, Sukrara's
-  switch is on. **A low without a sound here is asked first** (*No sound for lows and highs?*, `Quieter.silencesLows`), also when a
-  settings file brings it. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
+  switch is on. **A low that gets quieter by it is asked first** (`Quieter.lowsByPump`): *No sound for lows and highs?*, and *No alarm for a
+  low?* where one that rang like an alarm would come as a notification beside the pump; also when a settings file brings it. The
+  question and the page say who rings then, by this pump and these alerts. With a sensor this iPhone reads itself **no pump gets
+  the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, and an earlier answer is gone. While
+  only the pump rings for a low, its own page, *Sound* and *Try It* say so, and *Only on Your Watch* leaves it out. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
   while that one is heard; after a start not before it has spoken. What iOS is given to ring by itself is judged for the time it rings
   (`AlertController.ringSettings(at:)`): once the pump's data would be old, the low repeats aloud. A very low rings whatever is answered.
+- **Their Pump** (`TheirPumpView`, SPEC §8), in Settings › Alerts and on the pump's page while another Sukrara is followed: a switch for
+  each of their pump's alarms that rings here, once each. On from the start: *Insulin stopped*, *Insulin flow blocked*, *No insulin
+  left*, as on Android.
+- **An answer on a notification that couldn't be kept is said** (`PumpNotices.take`): *Not Saved: Set Change* with why and the same
+  buttons, without a sound.
 - **+** (`TreatmentEditor`): for who has a pump, or had a set changed in the last month, *Treatment* | *Set* (*Pod*, *Patch*) stands
   in the title's place. What was typed on one side stays while the other shows, and ✓ goes there next. *Set* starts at now, or at the
   time of a new reservoir nobody answered about (then **+** opens on it, unless a low or an alert is there); a change logged under 6
@@ -6898,10 +6909,11 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 *Reminders off* → their switch. *Snoozed* → comes back in an hour, or goes with a change. *A new reservoir asked about* →
 either answer, a set change logged, or 12 h. *The clocks differ* → set the pump's; swiped away it stays on the pump's page; *Turn Off* →
 *Tell Me When It Differs*. *The rings chosen* → the same three switches; another pump, or its data old, and every alert rings as set.
-*No sound for lows and highs?* → *No Sound*, or *Cancel* and all is as it was. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
+*No sound for lows and highs?*, *No alarm for a low?* → yes, or *Cancel* and all is as it was. *One's own sensor* → the row greyed;
+another source, and it is asked again. *Their pump's alarm* → its switch in *Their Pump*, a swipe, or it goes with the alarm. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
 their phone, greyed with that reason; *Log Change…* where they let you add treatments. *A build without Android's Kotlin* → reminders and clock greyed.
 
-Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
+Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `TheirPumpTests`, `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
 follower's device), `TimelineTests` (prompts, sources, pump).
 
 ## Import, export and report (iPhone)
