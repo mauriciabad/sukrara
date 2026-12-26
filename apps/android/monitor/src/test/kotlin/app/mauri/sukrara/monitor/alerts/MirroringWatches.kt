@@ -5,6 +5,11 @@ package app.mauri.sukrara.monitor.alerts
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Context
+import android.provider.Settings
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertReading
+import app.mauri.sukrara.alerts.Firing
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNotificationManager
@@ -165,3 +170,22 @@ class ToldNotifications : ShadowNotificationManager() {
         }
     }
 }
+
+/** Pebble's own app. */
+internal const val PEBBLE_APP = "coredevices.coreapp"
+
+/** The apps with *notification access* on this phone. */
+internal fun readersOn(ctx: Context, vararg packages: String) =
+    Settings.Secure.putString(
+        ctx.contentResolver,
+        "enabled_notification_listeners",
+        packages.joinToString(":") { "$it/$it.Listener" },
+    )
+
+/** An alert of [kind] on a reading of [t], ringing [at] (epoch s). */
+internal fun firingOf(
+    kind: AlertKind,
+    mgdl: Int,
+    t: Long,
+    at: Long = t,
+) = Firing(kind, "e-${kind.wire}-$at", 1, AlertReading(t = t, mgdl = mgdl, rate = -2.5), threshold = 70.0, at = at)

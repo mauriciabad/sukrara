@@ -646,7 +646,8 @@ the phone. A follower or synthetic data, never a made-up low on a phone somebody
       leaves it without another buzz, and *Lows muted* with **Unmute** is on the phone. *Dismiss*: gone on the phone too, back at the next ring.
 - [ ] Back in range, muted on the phone, swiped away on the phone: each takes it off the watch.
 - [ ] Out of reach over a ring, then back: the next ring arrives.
-- [ ] The same with Gadgetbridge (any watch): one buzz for each ring.
+- [ ] The same with Gadgetbridge (any watch), the phone's screen off (with it on Gadgetbridge sends nothing, unless told to): one buzz for each ring.
+- [ ] Two alerts on one reading (*Low* and *Falling fast*), a few times: both are up on the phone and on the watch.
 - [ ] A Wear OS watch, when one is paired: does an alert posted again with `FLAG_LOCAL_ONLY` stay on it? (docs/36 §15.3)
 
 ## Q9 Translations

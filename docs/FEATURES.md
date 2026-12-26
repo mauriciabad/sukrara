@@ -410,7 +410,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     Android 16 never for an update of the glucose notification, which is always there), the glucose notification shows
     the alert silently and carries it on once that one goes (a Mute or a swipe takes it at once). Two groups: the ring
     that is due in front, the other a line (*Also: Falling fast*); two rings on one reading keep the one that must be
-    heard in front, on its channel (the other would be muted by Android anyway). **Separate alert notifications** (Settings ›
+    heard in front, on its channel (the other would be muted by Android anyway); where they are notifications of their own both stay
+    (`NotificationGroups.tidy`: a group's summary never goes while an alert may still be on its way into Android). **Separate alert notifications** (Settings ›
     Alerts, off by default; its icon Material Symbols `notification_add`, a notification of its own added: docs/36
     §11; its summary suggests it when a watch's app is on the phone: Wear OS, Pixel Watch, Galaxy Wearable, Pebble, Gravel, microPebble or
     Gadgetbridge (`WatchApps`); also on Settings › Status bar as *Alerts in the notification*, the other way round): none of these
@@ -506,7 +507,8 @@ Read in their source; **not tried on a watch yet**.
   phone), back in range, or a swipe on the phone; each takes it off the watch, but *Remind less*, which leaves it. *Muted* → the note *Lows muted*
   with **Unmute** is on the phone, in the app and never on the watch, where it would buzz. *Not wanted on the watch* → *Separate alert
   notifications* off (the alert is in the glucose notification again), or Sukrara off in the watch's app. **On Gadgetbridge** *Dismiss* takes it off the watch
-  only, once the value has moved; and the alert may leave the watch early, when another notification goes from the phone: it knows a notification by when it was last posted. A pump alarm that began before the last alert doesn't reach it, by its own rule for old times.
+  only, once the value has moved; and the alert may leave the watch early, when another notification goes from the phone: it knows a notification by when it was last posted. It sends nothing while the phone's
+  screen is on, a test alert neither, unless its own setting for that is on.
 
 ## Treatments
 

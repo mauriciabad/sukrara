@@ -1015,6 +1015,7 @@ A Pebble got hardly any of Sukrara's alerts, and with *Separate alert notificati
 | Posted again, changed | A new one: it buzzes, the old one stays beside it | A new one if its time (`when`) is later than the last one's of the app |
 | Posted again, the same title and text | **Dropped, also when it rang on the phone** | As above: the text isn't looked at |
 | *Alert only once*, the group's silence | Not looked at | Not looked at |
+| The phone's screen is on | Sent (`alwaysSendNotifications`, on) | **Not sent** (`notifications_generic_whenscreenon`, off; a switch in the app and per app) |
 | For this phone only (`FLAG_LOCAL_ONLY`) | Left out (a switch in the app sends them, off) | Left out (a switch per app, off) |
 | Buttons | Those made for a watch (`WearableExtender`), else the phone's; one that takes text gets "Ok, Yes, No, Call me, Call you later" | The same choice |
 | Removed on the phone | Every copy goes from the watch | Goes, unless the last post was for this phone only; then with the next removal of any other, such as the group's summary |
@@ -1033,6 +1034,7 @@ One thing in #417 is too strong: an alarm that may open full screen is its own n
 | Posts without sound stay on the phone | `FLAG_LOCAL_ONLY` | Android's own word for it, and the one thing both apps look at. The phone's notification keeps following the glucose |
 | A ring is a new notification | The last one is removed right before | A repeat that says the same reaches the watch, and there is never a second copy. Android takes a removal and the post after it in order, on one thread (13, 16 and main: `NotificationManagerService.scheduleCancelNotification`), and tells the apps that read them so |
 | Two rings on one reading | The second says it 1 ms later | Gadgetbridge drops one that isn't later; the header's age doesn't show it |
+| A ring with an older time than the last one's (a pump alarm says when it began; the reading that ends *No data* is a minute or two old over the internet) | It says the last one's time and 1 ms, and the phone shows no time for it until the next post without sound | Gadgetbridge would drop it, that low too. A wrong age on the phone would be worse than none |
 | Buttons for the watch | `WearableExtender`: *Mute 30 min*, *Mute 1 h* (the person's length and the next longer), *Remind less* | One press each. Marked as a mute, so a Pebble answers "Muted" |
 | A mute | The alert is removed, its note is for the phone only | The note would buzz the watch that was just told to be quiet. A length picked on the phone's own notification: Android (15 on) [doesn't let an app remove it](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/notification/NotificationManagerService.java) until it is posted again, so the alert leaves the watch a second later |
 | Settings' search | *Pebble*, *watch*, *Gadgetbridge*… find the row | Its title says nothing of a watch |

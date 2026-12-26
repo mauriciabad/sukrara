@@ -377,6 +377,7 @@ class AlertNotifier(
                 .build()
         // Monitoring problems' own sound: Sukrara plays it where Android doesn't
         if (!silent) expect(group.wire, Channels.STATUS, kind, alarm = false)
+        holding.remove(idOf(group))
         forWatch(idOf(group), n, silent)
         nm.notify(idOf(group), n)
     }
@@ -608,7 +609,9 @@ class AlertNotifier(
      *   the watch never has two of the same alert.
      *
      * Gadgetbridge takes only a notification whose time is later than the last one's: a repeat on the same reading, or a second
-     * alert on it, says it a millisecond later. Nothing that fails here stops the post itself.
+     * alert on it, says it a millisecond later. One of an older time, as a pump alarm that began before the last alert or the reading that
+     * ends no data, does too, and then the phone shows no time for it rather than a wrong one; the next post without sound has its own
+     * again. One that shows none anyway says an old one on purpose ([quietForTheEye]). Nothing that fails here stops the post itself.
      */
     private fun forWatch(
         id: Int,
@@ -621,7 +624,11 @@ class AlertNotifier(
             return
         }
         runCatching { NotificationGroups.cancel(ctx, id, NotificationGroups.Group.ALERTS) }
-        if (n.`when` / 1000 == saidWhen / 1000) n.`when` = saidWhen + 1
+        val same = n.`when` / 1000 == saidWhen / 1000
+        if (same || (n.`when` < saidWhen && n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))) {
+            if (!same) n.extras.putBoolean(Notification.EXTRA_SHOW_WHEN, false)
+            n.`when` = saidWhen + 1
+        }
         saidWhen = maxOf(saidWhen, n.`when`)
     }
 
