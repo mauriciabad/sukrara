@@ -33,7 +33,7 @@ def build(ctx):
         if platform == 'aplite':  # 24 KB for everything: the linker leaves out what only it can see that nobody uses
             ctx.env.append_value('CFLAGS', ['-flto'])
         if os.environ.get('SK_SCREENS'):  # apps/pebble/test/screens
-            ctx.env.append_value('CFLAGS', ['-include', ctx.path.find_node('src/c/screens.h').abspath()])
+            ctx.env.append_value('INCLUDES', [ctx.path.find_dir('src/c').abspath()])  # screens.h, which build.sh wrote into each file
         elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=elf, bin_type='app')
         binaries.append({'platform': platform, 'app_elf': elf})
