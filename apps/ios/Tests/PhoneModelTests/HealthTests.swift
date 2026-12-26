@@ -79,6 +79,20 @@ struct HealthTests {
         #expect(world.store.saved.count == 4)
     }
 
+    @Test func oneThatHealthDoesNotTakeHoldsUpNothingOfTheOther() async {
+        world.readings = [world.reading(90, 2)]
+        world.entries = [world.entry(.carbs, 15, 1)]
+        world.store.refuses = .carbs
+        await world.turnOn()
+        #expect(world.store.held.values.map(\.kind) == [.glucose])
+        #expect(world.writer.facts.failed != nil)
+        world.store.refuses = nil
+        world.clock.advance(by: 301)
+        await world.add(world.reading(80, 0))
+        #expect(world.store.held.count == 3)
+        #expect(world.writer.facts.failed == nil)
+    }
+
     @Test func correctedWhileItIsBeingWritten() async {
         world.readings = [world.reading(90, 2), world.reading(72, 1)]
         world.store.during = { [world] in
@@ -284,6 +298,8 @@ final class HandHealth: HealthStoring {
     var now: Set<HealthKind> = []
     private var wasAsked = false
     var refusal: HealthRefusal?
+    /// It fails with these alone.
+    var refuses: HealthKind?
     /// Once, while records are on their way.
     var during: (() -> Void)?
 
@@ -305,6 +321,7 @@ final class HandHealth: HealthStoring {
         during?()
         await Task.yield()
         if let refusal { throw refusal }
+        if records.contains(where: { $0.kind == refuses }) { throw .failed(3) }
         guard records.allSatisfy({ now.contains($0.kind) }) else { throw .notAllowed }
         saved += records
         for one in records where one.version > held[one.id]?.version ?? -1 { held[one.id] = one }

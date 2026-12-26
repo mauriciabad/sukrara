@@ -38,6 +38,8 @@ final class AppleHealth: HealthStoring {
                 of: kind.type,
                 predicate: HKQuery.predicateForObjects(
                     withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: ids))
+        } catch HKError.errorNoData, HKError.errorInvalidArgument {
+            // the person deleted them there already
         } catch { throw Self.refusal(error) }
     }
 

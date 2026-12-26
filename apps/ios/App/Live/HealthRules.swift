@@ -192,6 +192,8 @@ nonisolated enum HealthRules {
         due: [(id: String, record: HealthRecord)], gone: [String]
     ) {
         let from = Int64(now.timeIntervalSince1970 - span), until = Int64(now.timeIntervalSince1970)
+        // after a new install what is there was written before now
+        let version = Int64(now.timeIntervalSince1970 * 1000)
         var due: [(id: String, record: HealthRecord)] = [], gone: [String] = []
         for one in log.entries {
             let known = kept.entries[one.id], kind = one.inHealth
@@ -207,7 +209,7 @@ nonisolated enum HealthRules {
                     one.id,
                     HealthRecord(
                         id: logID(one.id, kind), kind: kind, at: Date(timeIntervalSince1970: TimeInterval(one.t)),
-                        amount: one.a, version: max(one.u, (known?.version ?? 0) + 1), isBasal: one.k == .long,
+                        amount: one.a, version: max(version, (known?.version ?? 0) + 1), isBasal: one.k == .long,
                         isTyped: !one.fromPen && log.locks[one.id] == nil)
                 ))
         }

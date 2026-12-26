@@ -156,23 +156,25 @@ final class HealthWriter {
     private func pass() async {
         await update()
         guard state.isOn, let own = own(), !facts.allowed.isEmpty, mayTry else { return }
-        do throws(HealthRefusal) {
-            try await writeLog(own)
-            if facts.allowed.contains(.glucose) { try await writeGlucose(own) }
-            isBlocked = false
-            if state.failures > 0 {
-                (state.failed, state.failures, state.retry) = (nil, 0, nil)
-                await keep()
-            }
-        } catch {
-            switch error {
-            // goes on once the iPhone is unlocked, or once Health allows it again
-            case .locked, .notAllowed: break
-            case .blocked: isBlocked = true
-            case .failed: await failed()
-            }
+        // one that Health doesn't take holds up nothing of the other
+        let refused = [
+            await refusal { try await self.writeGlucose(own) }, await refusal { try await self.writeLog(own) },
+        ]
+        .compactMap(\.self)
+        isBlocked = refused.contains(.blocked)
+        // one that waits for an unlocked iPhone, or until Health allows it again, is no failure
+        if refused.contains(where: { if case .failed = $0 { true } else { false } }) {
+            await failed()
+        } else if refused.isEmpty, state.failures > 0 {
+            (state.failed, state.failures, state.retry) = (nil, 0, nil)
+            await keep()
         }
         await update()
+    }
+
+    private func refusal(_ write: () async throws(HealthRefusal) -> Void) async -> HealthRefusal? {
+        do { try await write() } catch { return error }
+        return nil
     }
 
     /// Not while a failure is waited out; the clock may have been set back since.
@@ -199,6 +201,7 @@ final class HealthWriter {
     private func goesOn(_ own: HealthOwn) -> Bool { state.isOn && self.own()?.history == own.history }
 
     private func writeGlucose(_ own: HealthOwn) async throws(HealthRefusal) {
+        guard facts.allowed.contains(.glucose) else { return }
         if state.history != own.history {
             state.others.add(state.written)
             state.history = own.history

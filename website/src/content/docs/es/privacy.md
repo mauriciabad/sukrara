@@ -189,7 +189,7 @@ llavero del iPhone, solo para este iPhone.
 Si activas *Escribir en Salud de Apple* (Ajustes › Salud de Apple, desactivado hasta que lo hagas), Sukrara escribe tu glucosa, tu
 insulina y tus hidratos en Salud de Apple, en tu iPhone, y solo lo que permitas en la propia hoja de Apple. Allí no lee nada. Las apps
 que permitas en Salud los pueden leer, y Apple puede guardarlos en tu iCloud si usas Salud con él. Al desactivarlo se quedan en Salud;
-bórralos allí. Si sigues a alguien, no se escribe nada suyo.
+elimínalos allí. Si sigues a alguien, no se escribe nada suyo.
 
 ## Sukrara para Garmin
 
