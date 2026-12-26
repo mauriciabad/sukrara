@@ -698,8 +698,8 @@ fun TreatmentDialogContent(
                 }
             }
             val time = whenLabel(active, zone, clock, CardWords.of(resources))
-            Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, time) else "")
-            Announcement(onlyShown)
+            val forAllWords = stringResource(R.string.treatment_time_for_all, time)
+            Announcement(onlyShown.ifEmpty { if (forAll) forAllWords else "" })
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
             VoiceBox(speaks, boxed, quietFields { speaks?.tap() }, quietFields { speaks?.open() }) { said ->
                 // each with its time, once where all have the same: *6u de rápida · 18u de lenta, hace 20 min*

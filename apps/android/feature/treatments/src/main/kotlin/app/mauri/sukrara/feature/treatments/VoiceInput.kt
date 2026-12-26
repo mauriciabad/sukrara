@@ -211,16 +211,16 @@ class VoiceInput(
         if (filledAt != null && form().amounts().isNotEmpty()) filled()
     }
 
-    private fun filled() {
+    private fun filled(kinds: Collection<TreatmentKind> = TreatmentKind.entries) {
         filledAt = now()
         early = pressing
-        refilled()
+        refilled(kinds)
     }
 
-    /** Amounts came into the form by themselves (a sentence, a kept draft): each has to be in sight before it is saved ([hidden]). */
-    fun refilled() {
-        seen.clear()
-        inSight.keys.toList().forEach { inSight[it] = now() }
+    /** Amounts of [kinds] came in by themselves (a sentence, a kept draft): each has to be in sight before it is saved ([hidden]). */
+    fun refilled(kinds: Collection<TreatmentKind> = TreatmentKind.entries) {
+        seen -= kinds.toSet()
+        kinds.forEach { if (it in inSight) inSight[it] = now() }
     }
 
     /** The kinds whose field is in sight, since when, and those that were long enough since the form last filled in by itself. */
@@ -559,7 +559,7 @@ class VoiceInput(
                         kept = !read.changed && holds(),
                         unsaved = holds() && SaveOrder.isIn(read),
                     )
-                if (read.changed) filled()
+                if (read.changed) filled(read.put)
                 told.tryEmit(if (read.changed) VoiceMoment.Filled else VoiceMoment.Nothing)
                 stopped(filled = read.changed)
             }

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 
@@ -127,9 +129,20 @@ class VoiceSightTest {
         val form = TreatmentFormState()
         val voice = show(form)
         say(voice, "4 de rápida")
+        say(voice, "18 de lenta y 45 gramos de hidratos")
+        assertEquals(listOf("4", "18", "45"), listOf(form.rapid, form.long, form.carbs))
+        assertTrue("${inSight("treatment-long")} of the long", inSight("treatment-long") >= 0.9f)
+        allIsShownFirst(3)
+    }
+
+    /** The one it fills in is brought into sight, and the first was seen: *Save* saves. */
+    @Test fun whatASecondSentenceBroughtIntoSightIsSaved() {
+        val voice = show(TreatmentFormState())
+        say(voice, "4 de rápida")
         say(voice, "45 gramos de hidratos")
-        assertEquals(listOf("4", "45"), listOf(form.rapid, form.carbs))
-        allIsShownFirst(2)
+        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") >= 0.9f)
+        save()
+        assertEquals(listOf(2), saved.map { it.size })
     }
 
     /** A turned phone, a kept draft: nobody knows any more that it was said, and it is no less unseen. */
@@ -137,6 +150,7 @@ class VoiceSightTest {
     @Config(qualifiers = "es-rES-w360dp-h560dp-xhdpi")
     fun aFormFromBeforeIsShownToo() {
         show(TreatmentFormState(rapid = "4", carbs = "45"))
+        now = now.plusSeconds(5)
         allIsShownFirst(2)
     }
 
@@ -145,7 +159,10 @@ class VoiceSightTest {
         val form = TreatmentFormState()
         say(show(form), "45 gramos de hidratos y 4 de rápida")
         compose.onNodeWithTag("treatment-when").performClick()
-        compose.runOnIdle { form.time.calendar = true }
+        compose.runOnIdle {
+            form.moment = Moment.At(LocalDate.of(2026, 6, 15), 990)
+            form.time.calendar = true
+        }
         compose.waitForIdle()
         compose.onNodeWithTag("treatment-carbs").assertDoesNotExist()
         save()
