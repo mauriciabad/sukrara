@@ -15,12 +15,14 @@
         private var tell: (Fact) -> Void = { _ in }
         private let who: SharingScene
         private let upload: LibreViewScene
+        let doors = Doors()
 
         init(_ scene: DebugScene, sharing: SharingScene = .nobody, upload: LibreViewScene = .off) {
             self.scene = scene
             who = sharing
             self.upload = upload
             facts = DebugFacts(scene, now: .now)
+            doors.show(scene)
         }
 
         private lazy var scripted: ScriptedSharing? = {

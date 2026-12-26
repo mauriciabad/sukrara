@@ -7,17 +7,17 @@ import Foundation
 extension Words {
     static func title(_ note: UploadNote) -> String {
         switch note.what {
-        case .behind: String(localized: "\(note.place.name) isn't getting your glucose", table: "Sending")
-        case .waits: String(localized: "Earlier glucose not sent to \(note.place.name)", table: "Sending")
+        case .behind: String(localized: .sending("\(note.place.name) isn't getting your glucose"))
+        case .waits: String(localized: .sending("Earlier glucose not sent to \(note.place.name)"))
         }
     }
 
     static func line(_ note: UploadNote, now: Date, calendar: Calendar = .current) -> String {
         switch note.what {
         case .behind(let since):
-            String(localized: "Nothing since \(dayAndTime(since, now: now, calendar: calendar)).", table: "Sending")
+            String(localized: .sending("Nothing since \(dayAndTime(since, now: now, calendar: calendar))."))
         case .waits:
-            String(localized: "Another app or phone may have sent it already. You decide.", table: "Sending")
+            String(localized: .sending("Another app or phone may have sent it already. You decide."))
         }
     }
 }

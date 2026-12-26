@@ -88,5 +88,11 @@ nonisolated extension LibreViewFacts {
 
 extension AppModel {
     /// What home may say of the uploads, the worst first.
-    var uploadNotes: [UploadNote] { libreView?.notes ?? [] }
+    var uploadNotes: [UploadNote] {
+        let behind: [(UploadPlace, Date?)] = [
+            (.nightscout, doors.sending.facts.nightscout?.behind), (.tidepool, doors.sending.facts.tidepool?.behind),
+        ]
+        return (libreView?.notes ?? [])
+            + behind.compactMap { place, since in since.map { UploadNote(place: place, what: .behind(since: $0)) } }
+    }
 }
