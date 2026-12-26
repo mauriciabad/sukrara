@@ -14,7 +14,7 @@ Sources, with their links: [evidence/69-assistants](evidence/69-assistants). Tes
 - **It can work inside Sukrara**: a microphone where treatments are added. The phone turns speech into words, Sukrara understands them. It needs no
   company's approval and no server.
 - **Plain rules on the device understand most of it, in Spanish, Catalan and English.** Of 204 new sentences they read 157 right, asked about the
-  rest and **logged nothing wrong**; every logging sentence in the original note works. A small language model read 202: an option for free conversation, not a need.
+  rest and **logged nothing wrong**. The original note's sentences work, typos included, but for *"me pongo 10 unidades, guárdalo"*: it asks. A small language model read 202: an option for free conversation, not a need.
 - **No server is needed for most of it.** Assistants on the phone or computer ask the app itself. Only Alexa, and ChatGPT and Claude
   on a phone, need an address on the internet.
 - **One list of actions and one place that answers** serve all of them, so what they can do and say can't drift apart.
