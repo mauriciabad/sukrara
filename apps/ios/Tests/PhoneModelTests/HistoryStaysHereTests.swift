@@ -90,6 +90,7 @@ struct HistoryStaysHereTests {
     {
         var desk = try await start()
         #expect((try? await world.logic.doors.health.set(on: true).get()) != nil)
+        engines.engine.clearLines()
         await world.reading(100, minutesAgo: 5)
         await settled()
         await expectOut([100], sent: ["new me [100]"], "before")

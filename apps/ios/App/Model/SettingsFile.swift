@@ -104,14 +104,15 @@ nonisolated enum SettingsFile {
     }
 
     /// The schema's id of each `store:key` that Android writes. Of a setting of several places the first is the Live Activity's; the
-    /// others are the widgets'.
+    /// others are the widgets'. Of many settings in one value (all the alerts') the first stands for them, as `alerts` does.
     private static let byPlace: [String: String] = {
         var all: [String: String] = [:]
         for row in SettingsSpec.settings {
             let parts = row.android.split(separator: ":", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { continue }
             for (n, key) in parts[1].split(separator: ",").enumerated() {
-                all["\(parts[0]):\(key)"] = n > 0 && row.id.hasSuffix(".place") ? "widget.overrides" : row.id
+                let place = "\(parts[0]):\(key)"
+                if all[place] == nil { all[place] = n > 0 && row.id.hasSuffix(".place") ? "widget.overrides" : row.id }
             }
         }
         return all
