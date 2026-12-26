@@ -12,13 +12,29 @@ Two apps:
   the mirror. It takes the place of Spotify, which needs an account.
 
 Beside them, for the owner's own rooted phone and never published: [the root module](root/README.md), and **the car app** (`carapp/`,
-`dev.spike.auto.carapp`), "Sukrara" in Android Auto's app list. A weather app by its category (experiment 2: a free surface beside Google
-Maps); what it shows is Sukrara's own widget *Glucose and graph* on that surface, so it has no readings and no drawing of its own. It fades
-and says so when Sukrara hasn't drawn for 6 minutes. **In a real car Android Auto lists such an app only if its install record says Google
-Play**; the head unit program on a computer skips that check
+`dev.spike.auto.carapp`, a build of its own), two entries in Android Auto's app list:
+
+- **Sukrara**, a weather app by its category: a free surface beside Google Maps (experiment 2).
+- **Sukrara wheel**, a navigation app by its category, the only kind that gets Android Auto's display behind the wheel (`FEATURE_CLUSTER`,
+  [#419](https://github.com/mauriciabad/sukrara/issues/419)): it takes the map's place there.
+
+It draws with Sukrara's own renderer (`apps/android/core/graph`, compiled from its sources) in four layouts, `CarPane.kt`: the whole card, a large number
+with the last 3 hours, the same on the range's colour, only the number. Or it shows Sukrara's own widget, or letters with the time, which come first behind
+the wheel. Its readings are made up ("demo" stands beside them) until *Use Sukrara's readings*, which reads Sukrara's xDrip+ server on this phone. The
+reading's time is always there; at 5 minutes the number is struck and grey, at 20 it says *No reading since*. Choices: on its page on the phone, with the
+round button in the car, or over adb (`CommandReceiver.kt`).
+
+**In a real car Android Auto lists such an app only if its install record says Google Play**; the head unit program on a computer skips that check
 ([read by others in 17.7](https://github.com/AndreyPavlenko/Fermata/issues/846), [in 17.9](https://github.com/mdc159/sierra-auto/issues/36),
 [seen in a car with 18.0 and Android 17](https://github.com/zntrimi/autotube/issues/1)). `carapp/install.sh` installs it that way, through root.
-Its screen on the phone says whether the record is right.
+Its page on the phone says whether the record is right.
+
+```sh
+apps/android/gradlew -p investigations/366-android-auto/carapp :testDebugUnitTest :assembleDebug     # -Dpictures=<folder>: every layout as a picture
+car() { adb -s $S shell am broadcast -n dev.spike.auto.carapp/.CommandReceiver "$@"; }
+car --es centre trace --es wheel number --ei v 68 --ef rate -1.4     # --ei age 6 --ez live false: the last reading grows old
+desktop-head-unit -c dhu/centre-with-wheel.ini -c dhu/behind-the-wheel.ini     # SDL_AUDIODRIVER=dummy before it: no sound
+```
 
 ## The values
 
@@ -97,7 +113,7 @@ For Plain lab, the service is `dev.spike.auto.plain/dev.spike.auto.LabService`.
 `./bench.sh` starts everything and takes the pictures (its head lists the commands). It uses:
 
 - Google's Desktop Head Unit 2.1, from [Google's SDK repository](https://dl.google.com/android/repository/desktop-head-unit-darwin-aarch64_r02.1.zip),
-  unpacked in `$ANDROID_HOME/extras/google/auto`. The screens are in `dhu/`: wide, small (800x480), ultra-wide, portrait.
+  unpacked in `$ANDROID_HOME/extras/google/auto`. The screens are in `dhu/`: wide, small (800x480), ultra-wide, portrait, and a car's two displays.
 - An emulator `auto_bench` on the image `system-images;android-36.1;google_apis_playstore;arm64-v8a` (2 GB of memory, a 3 GB
   data partition). It has to be a **Play** image: the plain `google_apis` one signs its stub with another key.
   Its definition is `auto_bench.config.ini`; `avdmanager` isn't needed:

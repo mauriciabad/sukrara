@@ -52,7 +52,7 @@ export ANDROID_HOME=~/Library/Android/sdk JAVA_HOME=$(brew --prefix openjdk@21)/
 apps/android/gradlew -p investigations/366-android-auto/root testDebugUnitTest assembleDebug
 ```
 
-The same command builds and tests [the car app](../carapp) (`:carapp`).
+[The car app](../carapp) is a build of its own: [how](../README.md).
 
 The tests run the whole drive in a stand-in Android Auto (`SessionTest`: Robolectric with Android 17's own framework,
 displays with the car's names and a window on each), its start, brake and sender check (`CarModuleTest`), the switches on

@@ -29,7 +29,7 @@ class OnSurface(
     surface: Surface,
     private val width: Int,
     private val height: Int,
-) {
+) : OnCar {
     private val display: VirtualDisplay =
         context.getSystemService(DisplayManager::class.java).createVirtualDisplay(
             "Sukrara",
@@ -48,8 +48,7 @@ class OnSurface(
         window.show()
     }
 
-    /** [area]: the part that nothing of the car's covers; null = all of it. */
-    fun show(
+    override fun show(
         dark: Boolean,
         area: Rect?,
     ) {
@@ -57,14 +56,6 @@ class OnSurface(
         val bounds = Rect(0, 0, width, height)
         val a = area?.takeIf { !it.isEmpty && bounds.contains(it) } ?: bounds
         root.setPadding(a.left, a.top, bounds.right - a.right, bounds.bottom - a.bottom)
-    }
-
-    fun anew(
-        dark: Boolean,
-        area: Rect?,
-    ) {
-        this.dark = null
-        show(dark, area)
     }
 
     private fun fill(dark: Boolean) {
@@ -99,7 +90,7 @@ class OnSurface(
         setPadding(24, 24, 24, 24)
     }
 
-    fun close() {
+    override fun close() {
         root.removeAllViews()
         window.dismiss()
         display.release()

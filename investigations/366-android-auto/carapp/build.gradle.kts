@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.compose.compiler) apply false
+    // Sukrara's Kotlin instead of the one that comes with the Android plugin
+    alias(libs.plugins.kotlin.jvm) apply false
 }
 
 android {
@@ -12,12 +16,12 @@ android {
         applicationId = "dev.spike.auto.carapp"
         minSdk = 36
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     testOptions.unitTests.isIncludeAndroidResources = true
 }
@@ -27,14 +31,19 @@ androidComponents {
 }
 
 dependencies {
-    implementation(libs.androidx.car.app)
-    implementation(libs.androidx.car.app.projected)
+    implementation(project(":graph"))
+    implementation("androidx.car.app:app:$carApp")
+    implementation("androidx.car.app:app-projected:$carApp")
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }
 
+val carApp get() = "1.9.0-alpha04"
+
 tasks.withType<Test>().configureEach {
-    maxHeapSize = "2g"
+    maxHeapSize = "1500m"
+    // where `-Dpictures=…` wants every layout as a picture (CarPaneTest)
+    System.getProperty("pictures")?.let { systemProperty("pictures", it) }
     // Robolectric with Android 17, as in apps/android/build-logic
     jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
 }

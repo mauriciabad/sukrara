@@ -52,17 +52,43 @@ class CarAppTest {
         assertFalse(Record(null, null).accepted)
     }
 
-    @Test fun `it is a car app in the weather category, and asks for nothing of Sukrara's`() {
-        val found =
-            app.packageManager.queryIntentServices(
-                Intent("androidx.car.app.CarAppService").addCategory("androidx.car.app.category.WEATHER").setPackage(app.packageName),
+    private fun listed(vararg categories: String) =
+        app.packageManager
+            .queryIntentServices(
+                Intent("androidx.car.app.CarAppService").setPackage(app.packageName).also { i -> categories.forEach { i.addCategory("androidx.car.app.category.$it") } },
                 PackageManager.ResolveInfoFlags.of(0),
-            )
-        assertEquals(listOf(SukraraCarService::class.java.name), found.map { it.serviceInfo.name })
+            ).map { it.serviceInfo.name }
+
+    @Test fun `a weather app beside the map, a navigation app behind the wheel, and nothing of Sukrara's is asked for`() {
+        assertEquals(listOf(SukraraCarService::class.java.name), listed("WEATHER"))
+        assertEquals(listOf(WheelCarService::class.java.name), listed("NAVIGATION", "FEATURE_CLUSTER"))
         val asks = app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())).requestedPermissions.orEmpty()
-        assertEquals(setOf("androidx.car.app.ACCESS_SURFACE", "androidx.car.app.NAVIGATION_TEMPLATES"), asks.filterNot { "DYNAMIC_RECEIVER" in it }.toSet())
+        assertEquals(
+            setOf("androidx.car.app.ACCESS_SURFACE", "androidx.car.app.NAVIGATION_TEMPLATES", "android.permission.INTERNET"),
+            asks.filterNot { "DYNAMIC_RECEIVER" in it }.toSet(),
+        )
         // and Sukrara still has that widget, by that name
         assertTrue("widgets.CombinedWidgetReceiver" in File("../../../apps/android/widgets/src/main/AndroidManifest.xml").readText())
+    }
+
+    @Test fun `behind the wheel come letters first, and never a widget`() {
+        Choices.init(app)
+        assertEquals(Show.LETTERS, Choices.show(Place.WHEEL))
+        Choices.choose(Place.WHEEL, Show.WIDGET)
+        assertEquals(Show.LETTERS, Choices.show(Place.WHEEL))
+        val seen = List(Place.WHEEL.shows.size) { Choices.show(Place.WHEEL).also { Choices.next(Place.WHEEL) } }
+        assertEquals(Place.WHEEL.shows.toSet(), seen.toSet())
+    }
+
+    @Test fun `Sukrara's answer is read as it is written, also without a trend`() {
+        val p =
+            Readings.parse(
+                """[{"date":1766700300000,"sgv":118,"delta":-6.500,"direction":"FortyFiveDown","noise":1,"units_hint":"mgdl"},
+                {"date":1766700000000,"sgv":125,"direction":"NONE","noise":1}]""",
+            )
+        assertEquals(listOf(125, 118), p.map { it.sgv })
+        assertEquals(-1.3, p.last().rate!!, 1e-9)
+        assertNull(p.first().rate)
     }
 
     @Test fun `the template is one the car takes`() {
@@ -109,7 +135,7 @@ class CarAppTest {
         car.show(dark = true, area = null)
         assertEquals(listOf("Sukrara isn't on this phone"), texts())
         widgets.addInstalledProvider(sukraras)
-        car.anew(dark = true, area = null)
+        car.show(dark = false, area = null)
         assertTrue(texts().single(), texts().single().startsWith("Open Sukrara car lab"))
         car.close()
         assertTrue(WindowInspector.getGlobalWindowViews().isEmpty())

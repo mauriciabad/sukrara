@@ -4,5 +4,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="name">Sukrara</string>
+    <string name="wheel">Sukrara wheel</string>
     <string name="phone">Sukrara car lab</string>
 </resources>

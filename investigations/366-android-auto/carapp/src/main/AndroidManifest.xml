@@ -3,13 +3,15 @@
 <!-- Copyright (C) 2026 Maurici Abad -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- "Sukrara" as an app in Android Auto's list, for the owner's own phone (#366). An app of its own, never published and never part of
-     Sukrara: Google Play refuses the whole update of an app whose car category doesn't fit (docs/58), and glucose has none. It has no
-     glucose either: it shows Sukrara's own widget. -->
+     Sukrara: Google Play refuses the whole update of an app whose car category doesn't fit (docs/58), and glucose has none. Its readings
+     are made up and say so, or Sukrara's own, read on this phone. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- the navigation template's free surface; from a weather app it stands beside Google Maps (seen on the bench) -->
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <!-- Sukrara's xDrip+ server on this phone (loopback only: res/xml/network.xml) -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
         <package android:name="app.mauri.sukrara" />
@@ -22,6 +24,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_app"
         android:label="@string/name"
+        android:networkSecurityConfig="@xml/network"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
         <meta-data
@@ -42,6 +45,29 @@
                 <category android:name="androidx.car.app.category.WEATHER" />
             </intent-filter>
         </service>
+
+        <!-- The only kind of app that gets Android Auto's display behind the wheel, instead of Google Maps (#419). -->
+        <service
+            android:name=".WheelCarService"
+            android:exported="true"
+            android:icon="@drawable/ic_app"
+            android:label="@string/wheel">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+                <category android:name="androidx.car.app.category.FEATURE_CLUSTER" />
+            </intent-filter>
+        </service>
+
+        <!-- only adb may -->
+        <receiver
+            android:name=".CommandReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.spike.auto.carapp.DO" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".MainActivity"
