@@ -5,6 +5,7 @@ import Foundation
 import SukraraCore
 import SukraraGraph
 import SukraraShare
+import Synchronization
 
 // MiniMed CareLink as this iPhone's source: the shared `CareLinkSource` signs in, asks, waits and keeps.
 
@@ -78,20 +79,52 @@ extension AccountSource where Snapshot == CareLinkSnapshot {
 }
 
 /// CareLink's calls with the app kept awake for them. It gives a new refresh token each time and ends the session when the old one
-/// comes again: iOS must not put Sukrara to sleep between that answer and the Keychain.
-nonisolated struct AwakeCareLinkHTTP: CareLinkHTTP {
-    let inner: any CareLinkHTTP
-    let hold: @Sendable (String) -> @Sendable () -> Void
+/// comes again: iOS must not put Sukrara to sleep between that question and the Keychain. So the question for a new token isn't
+/// begun late: it has iOS's time from its own beginning, waits for the next wake when little of it is left, and gives up before
+/// that is over. A network slower than that can still lose the answer.
+nonisolated final class AwakeCareLinkHTTP: CareLinkHTTP {
+    /// A new token is asked for only with this much time left, in seconds.
+    static let needed: TimeInterval = 10
+    /// And no longer than this.
+    static let most: TimeInterval = 15
+
+    /// Too little of iOS's time was left to begin.
+    struct TooLate: Error {}
+
+    private let inner: any CareLinkHTTP
+    private let hold: @Sendable (_ name: String, _ anew: Bool) -> @Sendable () -> Void
+    /// How long iOS lets Sukrara run yet, in seconds: endless on the screen.
+    private let left: @Sendable () async -> TimeInterval
+    /// The question for a new token that was sent last. Its answer lost, the sooner it is asked again the better.
+    private let sent = Mutex<Data?>(nil)
+
+    init(
+        inner: any CareLinkHTTP, hold: @escaping @Sendable (_ name: String, _ anew: Bool) -> @Sendable () -> Void,
+        left: @escaping @Sendable () async -> TimeInterval
+    ) {
+        (self.inner, self.hold, self.left) = (inner, hold, left)
+    }
 
     func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
-        let done = hold("carelink")
+        let isForToken = Self.isForToken(request)
+        let done = hold("carelink", isForToken)
         defer {
             Task {
                 try? await Task.sleep(for: .seconds(1))
                 done()
             }
         }
+        guard isForToken else { return try await inner.send(request) }
+        if sent.withLock({ $0 != request.httpBody }), await left() < Self.needed { throw TooLate() }
+        sent.withLock { $0 = request.httpBody }
+        var request = request
+        request.timeoutInterval = min(request.timeoutInterval, Self.most)
         return try await inner.send(request)
+    }
+
+    /// `CareLink.refreshForm`: it uses up the refresh token.
+    static func isForToken(_ request: URLRequest) -> Bool {
+        request.httpBody.map { String(decoding: $0, as: UTF8.self).contains("grant_type=refresh_token") } ?? false
     }
 
     func page(_ url: URL) -> URL { inner.page(url) }

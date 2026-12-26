@@ -150,6 +150,27 @@ final class PumpNotices {
 
     // MARK: what is answered
 
+    private static let failed = prefix + "failed"
+
+    /// An answer on a notification goes to `keep` (the hub). What couldn't be kept is said, with the same buttons to try it again:
+    /// the notification that was answered is gone, and nobody is on a page. Without a sound: whoever answered is there.
+    func take(_ answer: PumpAnswer, _ keep: (PumpAnswer) async -> Answer) async {
+        let release = hold?()
+        defer { release?() }
+        guard case .failure(let why) = await keep(answer) else { return system.removeDelivered([Self.failed]) }
+        let (subject, doing): (Subject, Doing) =
+            switch answer {
+            case .changed: (.set, .log)
+            case .snooze, .remindersOff: (.set, .settings)
+            case .refill: (.refill, .log)
+            case .clockSeen, .clockOff: (.clock, .settings)
+            }
+        let problem = Problem(doing: doing, why: why)
+        let title = Words.title(problem) + (doing == .log ? ": " + PumpText.t("Set Change") : "")
+        let note = Self.content(subject, title, Words.text(problem))
+        _ = await system.add(UNNotificationRequest(identifier: Self.failed, content: note, trigger: nil))
+    }
+
     private nonisolated static func category(_ subject: Subject) -> String {
         "pumpCare." + subject.rawValue
     }

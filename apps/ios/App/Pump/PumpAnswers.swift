@@ -6,9 +6,14 @@
 enum PumpAnswers {
     static func connect(_ logic: LiveLogic, _ model: AppModel) {
         let alerts = PhoneAlerts.shared
-        alerts.logSetChange = { [weak logic] in Task { _ = await logic?.parts.pump.answer(.changed) } }
+        let notices = OutsideTheApp.shared.pumpNotices
+        let answer: (PumpAnswer) async -> Void = { [weak logic] said in
+            guard let pump = logic?.parts.pump else { return }
+            await notices.take(said) { await pump.answer($0) }
+        }
+        alerts.logSetChange = { Task { await answer(.changed) } }
         alerts.turnHighCheckOff = { [weak logic] in Task { await logic?.parts.pump.turnHighCheckOff() } }
-        alerts.answerPump = { [weak logic] in _ = await logic?.parts.pump.answer($0) }
+        alerts.answerPump = answer
         alerts.openPump = { [weak model] in model?.opens(pump: $0) }
     }
 }

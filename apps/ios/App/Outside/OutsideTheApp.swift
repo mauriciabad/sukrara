@@ -34,7 +34,7 @@ final class OutsideTheApp: Outside {
         return notices
     }()
     /// The set's reminders, a new reservoir, the pump's clock.
-    private let pumpNotices: PumpNotices = {
+    let pumpNotices: PumpNotices = {
         let notices = PumpNotices(system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths)
         notices.hold = { ThisApp.time.take("pump care") }
         return notices

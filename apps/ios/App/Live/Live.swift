@@ -18,7 +18,14 @@ final class Live {
     private init() {
         var places = SourcePlaces.atLaunch
         let time = ThisApp.time
-        places.careLink = AwakeCareLinkHTTP(inner: places.careLink) { time.take($0) }
+        places.careLink = AwakeCareLinkHTTP(inner: places.careLink) {
+            time.take($0, anew: $1)
+        } left: {
+            await MainActor.run {
+                let app = UIApplication.shared
+                return app.applicationState == .background ? app.backgroundTimeRemaining : .infinity
+            }
+        }
         let files = LiveFiles(paths: places.paths)
         isMadeUp = places.isMadeUp
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written

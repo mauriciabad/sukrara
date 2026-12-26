@@ -250,6 +250,25 @@ struct PumpCareTests {
         #expect(await iOS.waiting().filter { $0.trigger != nil }.isEmpty)
     }
 
+    /// *Log Change* on the Lock Screen with a full disk: it says that nothing was logged, with the same buttons, and once it is kept
+    /// the note is gone.
+    @Test func anAnswerThatCouldNotBeKeptIsSaid() async throws {
+        let home = URL.temporaryDirectory.appending(path: "pump-" + UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let clock = FakeClock(Self.monday, steady: true)
+        let iOS = MadeUpIOS(clock)
+        let notices = PumpNotices(system: iOS, clock: clock, paths: SukraraPaths(home: home))
+        await notices.take(.changed) { _ in .failure(.notStored) }
+        let note = try #require(iOS.delivered.values.first)
+        #expect(iOS.delivered.count == 1 && note.sound == nil)
+        #expect(note.title == "Not Saved: Set Change" && !note.body.isEmpty)
+        #expect(note.categoryIdentifier == "pumpCare.set" && note.userInfo[PumpNotices.key] as? String == "set")
+        await notices.take(.refill(isSetToo: true)) { _ in .failure(.notStored) }
+        #expect(iOS.delivered.values.map(\.categoryIdentifier) == ["pumpCare.refill"])
+        await notices.take(.changed) { _ in .success(()) }
+        #expect(iOS.delivered.isEmpty)
+    }
+
     @Test func whatAnActionSays() {
         #expect(PumpNotices.answer("changed", .set) == .changed)
         #expect(PumpNotices.answer("refillOnly", .refill) == .refill(isSetToo: false))

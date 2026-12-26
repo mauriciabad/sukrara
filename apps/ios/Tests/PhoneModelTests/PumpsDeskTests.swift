@@ -37,11 +37,12 @@ import Testing
         }
     }
 
+    /// Follows no redirect. With a completion handler: Swift 6.4 crashes over the `async` one.
     private nonisolated final class Stays: NSObject, URLSessionTaskDelegate {
         func urlSession(
-            _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
-            newRequest _: URLRequest
-        ) async -> URLRequest? { nil }
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) { completionHandler(nil) }
     }
 
     private func signIn(_ desk: SourceDesk, _ name: String = "alex", _ password: String = "right") async -> Result<

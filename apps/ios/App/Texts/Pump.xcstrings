@@ -2134,6 +2134,17 @@
         }
       }
     },
+    "Set Change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de equipo"
+          }
+        }
+      }
+    },
     "Set change %lld days late" : {
       "extractionState" : "manual",
       "localizations" : {
