@@ -180,7 +180,7 @@ struct SendingTests {
 }
 
 /// A site or an account in a test's hand.
-private final class HandPlace: NightscoutEngine, TidepoolEngine {
+final class HandPlace: NightscoutEngine, TidepoolEngine {
     private(set) var histories: (any UploadHistories)?
     private(set) var open: OpenGlucose?
     private(set) var sensor: WornSensor?
