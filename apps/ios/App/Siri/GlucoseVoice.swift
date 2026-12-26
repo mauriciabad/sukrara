@@ -8,16 +8,18 @@ import SukraraCore
 
 /// *Read Glucose Aloud*: a control's press has no voice of Siri's, so iOS's own voice says it, in Sukrara's language. Other sound
 /// goes quieter meanwhile, and it is heard in silent mode: it was asked for with a press. Pressed again, it stops.
-final class GlucoseVoice: NSObject, AVSpeechSynthesizerDelegate {
+final class GlucoseVoice {
     private let synthesizer = AVSpeechSynthesizer()
     private var ends: CheckedContinuation<Void, Never>?
     /// Counts the presses: one that came while the value was looked up stops it too.
     private var turn = 0
     private var isBusy = false
 
-    override init() {
-        super.init()
-        synthesizer.delegate = self
+    private let listener = SpeechEnd()
+
+    init() {
+        listener.over = { [weak self] in self?.ended() }
+        synthesizer.delegate = listener
     }
 
     /// Comes back once it has been said: iOS may put Sukrara to sleep then.
@@ -65,12 +67,17 @@ final class GlucoseVoice: NSObject, AVSpeechSynthesizerDelegate {
         ends?.resume()
         ends = nil
     }
+}
+
+/// Hears from iOS that it was said, or stopped.
+private final class SpeechEnd: NSObject, AVSpeechSynthesizerDelegate {
+    @MainActor var over: () -> Void = {}
 
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {
-        Task { @MainActor in ended() }
+        Task { @MainActor in over() }
     }
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didCancel _: AVSpeechUtterance) {
-        Task { @MainActor in ended() }
+        Task { @MainActor in over() }
     }
 }
 

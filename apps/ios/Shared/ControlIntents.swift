@@ -21,7 +21,7 @@ struct ReadAloudIntent: AudioPlaybackIntent {
     /// The value is on the Lock Screen too: whoever can press this can read it there.
     static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
-    func perform() async throws -> some IntentResult {
+    @MainActor func perform() async throws -> some IntentResult {
         try await ControlDoor.readAloud()
         return .result()
     }
@@ -38,8 +38,8 @@ struct AddTreatmentIntent: OpenIntent {
     @Parameter(title: LocalizedStringResource("Page", table: "Controls"), default: .treatment)
     var target: ControlPage
 
-    func perform() async throws -> some IntentResult {
-        await ControlDoor.addTreatment()
+    @MainActor func perform() async throws -> some IntentResult {
+        ControlDoor.addTreatment()
         return .result()
     }
 }
