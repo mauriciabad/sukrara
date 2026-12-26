@@ -168,6 +168,7 @@ def run(app, watch, folder, only):
     prints, wrong, w = {}, [], Watch(app, watch, folder)
     try:
         event = fresh = False
+        closed = 0
         for number, s in enumerate(scenes, 1):
             if s.event and not event:
                 event = True
@@ -195,8 +196,16 @@ def run(app, watch, folder, only):
                 if step and step.said is not None:
                     parts[SAID] = bytes([step.said])
                 if not w.send(parts) or not w.drawn(n):
-                    wrong.append("%s: the app has closed or doesn't draw" % x.name)
+                    wrong.append("%s: the app has closed or doesn't draw" % s.name)
+                    break
+            else:
+                closed = 0
+            if wrong and wrong[-1].startswith(s.name + ": the app has closed"):
+                closed += 1
+                if s.payload["p"] != "app" or closed > 3:  # it doesn't come back
                     return prints, wrong
+                fresh = True  # an app with buttons is opened anew, and the other scenes are still worth their pictures
+                continue
             if s.payload["p"] == "app":
                 rows = w.still()
             else:

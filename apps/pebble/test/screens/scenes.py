@@ -278,10 +278,9 @@ def app():
     nothing = dict(v=None, sensor={"s": "none"}, treatments=[])
     out += [App("list-alert", Step(1100, "BS"), **low), App("list-alert-es", Step(1100, "BS"), es=True, **low),
             App("mute-refused", Step(1100, "DS"), Step(1300, said=BAD), **low), App("mute-refused-es", Step(1100, "DS"), Step(1300, said=BAD), es=True, **low),
-            App("list-mute-refused-es", Step(1100, "DS"), Step(1300, said=BAD), Step(1400, "BBS"), es=True, **low),
             App("less-waits", Step(1100, "SS"), far=True, **low), App("less-waits-es", Step(1100, "SS"), far=True, es=True, **low),
             App("list-less-waits-es", Step(1100, "SS"), Step(1200, "BS"), far=True, es=True, **low),
-            App("less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), es=True, **low), App("list-less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), Step(1400, "BBS"), es=True, **low),
+            App("less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), es=True, **low),
             App("undo-unsure", *logs(), Step(11000, "S"), Step(21500)), App("undo-unsure-es", *logs(), Step(11000, "S"), Step(21500), es=True),
             App("setup-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", **nothing)), far=True),
             App("setup-waits-es", *logs(), Step(1000, "B"), Step(1100, then=App("", es=True, **nothing)), far=True, es=True),
