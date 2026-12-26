@@ -327,12 +327,9 @@ final class PumpCare {
         return PumpSetNow(start: start.map { Date(timeIntervalSince1970: TimeInterval($0)) })
     }
 
-    /// A sensor that this iPhone reads itself is this iPhone's alone: no pump gets its glucose, so none rings for it (SPEC §2).
-    var isSensorHere: Bool { now.glucose == .sensor }
-
-    /// The pump in use that gets one's own glucose too: what *Where should your alerts ring?* is answered about.
+    /// The pump in use beside one's own glucose: what *Where should your alerts ring?* is answered about.
     var alarmPump: PumpSystem? {
-        guard isWearers, !isSensorHere else { return nil }
+        guard isWearers else { return nil }
         return now.use.system
             ?? PumpSystem.inUse(
                 chosen: "", glucose: now.glucose.map(PumpDesk.shared), read: now.pump.source?.id)
@@ -369,13 +366,13 @@ final class PumpCare {
             answeredFor: settings.ringsPump, pump: alarmPump, read: now.pump, now: Int64(t.timeIntervalSince1970))
     }
 
-    /// The answer is about another pump, about nobody's here, or about a glucose that no pump gets: it goes. While nobody can say which pump is in use it only
+    /// The answer is about another pump, or about nobody's here: it goes. While nobody can say which pump is in use it only
     /// doesn't hold.
     func isAboutAnother(_ settings: AlertSettings) -> Bool {
         guard !settings.rings.isEmpty || !settings.ringsPump.isEmpty, now.history != nil else {
             return false
         }
-        if now.isTheirs || isSensorHere { return true }
+        if now.isTheirs { return true }
         if let alarmPump { return settings.ringsPump != alarmPump.rawValue }
         return now.use.isUsed == false
     }
