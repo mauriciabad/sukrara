@@ -60,7 +60,7 @@ enum SentenceRules {
         (#"-(?=me(?!\S)|ho(?!\S)|li(?!\S))"#, #" "#),
         (#"-"#, #" "#),
     ]
-    static let number: String = #"\d+(?:\.(?!(?:00|[1-5]0|15|45)$)\d{1,2})?"#
+    static let number: String = #"\d+(?:\.(?:\d|25|75))?"#
     static let words: [String: String] = [
         #"rapid"#: #"novorapid novorrapid novolog humalog umalog humalok fiasp fias apidra lyumjev liumjev lumjev admelog trurapi actrapid aspart lispro glulisina"#,
         #"long"#: #"lantus lantu lantos tresiba tresiva treciba toujeo tujeo tuyeo levemir abasaglar basaglar semglee glargina glargine degludec detemir"#,
@@ -94,6 +94,7 @@ enum SentenceRules {
         #"was"#: #"b"#,
         #"sorry"#: #"s"#,
         #"fix"#: #"!"#,
+        #"change"#: #"c"#,
         #"no"#: #"z"#,
         #"about"#: #"~"#,
         #"food"#: #"F"#,
@@ -113,23 +114,23 @@ enum SentenceRules {
     ]
     static let article: String = #"1(?=[^&,TEDPV])"#
     static let edits: [String] = [
-        #"(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!][zs!,=b]*(?<from>N))(?=[GQ]|o?C)"#,
-        #"(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N))(?![GQ]|o?C)"#,
-        #"(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])"#,
+        #"(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!c][zs!c,=b]*(?<from>N))(?=[GQ]|o?C)"#,
+        #"(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N))(?![GQ]|o?C)"#,
+        #"(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!c][zs!c,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])"#,
         #"(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)$"#,
         #"(?<=[b=])o?(?:Io?)?[RLC](?<drop>,?zo?(?:Io?)?[RLC])$"#,
-        #"(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!,=b]+o?(?:Io?)?[RLC][,V]*$)"#,
+        #"(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!c,=b]+o?(?:Io?)?[RLC][,V]*$)"#,
     ]
-    static let correction: String = #"(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"#
-    static let removes: String = #"[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&V]+|$)"#
-    static let renames: String = #"(?:(?=.*[zs!b=])[,&zs!=bV]*|!o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*"#
+    static let correction: String = #"(?=[^N]*[zs!cb])[zs!c,&=bV]*(?:o?[RLICGQ])*[zs!c,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"#
+    static let removes: String = #"[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&]*(?=[PVTED])|[,V]*$)"#
+    static let renames: String = #"(?:(?=.*[zs!b=])[,&zs!=bV]*|[!c]o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*"#
     static let tiles: [Tile] = [
-        (#"rapid"#, #"NU?[of]?(?:Io?)?R"#),
+        (#"rapid"#, #"NU?,?[of]?(?:Io?)?R"#),
         (#"rapid"#, #"NU?[of]?Ro?I(?![o,]?N)"#),
-        (#"rapid"#, #"(?:Io?)?R(?:o?I)?(?:=,|[oT,AKW]{0,3})NU?(?!U|[GQC]|o[RLIC])"#),
-        (#"long"#, #"NU?[of]?(?:Io?)?L"#),
+        (#"rapid"#, #"(?:Io?)?R(?:o?I)?(?:=,|[oxT,AKW]{0,5})NU?(?!U|[GQC]|o[RLIC])"#),
+        (#"long"#, #"NU?,?[of]?(?:Io?)?L"#),
         (#"long"#, #"NU?[of]?Lo?I(?![o,]?N)"#),
-        (#"long"#, #"(?:Io?)?L(?:o?I)?(?:=,|[oT,AKW]{0,3})NU?(?!U|[GQC]|o[RLIC])"#),
+        (#"long"#, #"(?:Io?)?L(?:o?I)?(?:=,|[oxT,AKW]{0,5})NU?(?!U|[GQC]|o[RLIC])"#),
         (#"insulin"#, #"NU?[of]?I(?!o?[RL])"#),
         (#"insulin"#, #"NU(?!o?[RLICGQ])"#),
         (#"insulin"#, #"I[o,]?NU?(?!U|[GQC]|o[RLIC])"#),
@@ -137,7 +138,7 @@ enum SentenceRules {
         (#"carbs"#, #"~?NG(?:o?C|oS)"#),
         (#"carbs"#, #"(?<![FSQ?]o)~?NG(?!o|F)"#),
         (#"carbs"#, #"~?NQ(?:o(?:C|[FSM?]{1,3}))?(?!o)"#),
-        (#"carbs"#, #"~?No?C"#),
+        (#"carbs"#, #"~?N,?o?C"#),
         (#"carbs"#, #"C[=o,b]?~?N[GQ]?(?!U|o)"#),
         (#"carbs"#, #"Q[=o,]?~?N(?![UG]|o)"#),
         (#""#, #"[&,V]"#),
@@ -156,7 +157,7 @@ enum SentenceRules {
     ]
     static let vetoes: [Veto] = [
         (#"question"#, #"q|^[^TEDV]*f~?N(?:[GQ]|o?C)"#, #"all"#),
-        (#"correction"#, #"[s!da]|(?<!M)b"#, #"all"#),
+        (#"correction"#, #"[s!cda]|(?<!M)b"#, #"all"#),
         (#"denied"#, #"z"#, #"all"#),
         (#"plan"#, #"p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)"#, #""#),
         (#"food_weight"#, #"NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)"#, #""#),
@@ -210,7 +211,7 @@ enum SentenceRules {
             #"uno"#,
         ],
         amounts: [
-            (#"(\d+):30"#, #"#$1.5"#),
+            (#"(\d+)[:.]30"#, #"#$1.5"#),
             (#"(#\d+) y (?:@ )?medi[oa](?! (?:unidad|racion)(?!\S))"#, #"$1.5"#),
             (#"@ y medi[oa](?! (?:unidad|racion)(?!\S))"#, #"#1.5"#),
             (#"(#\d+) ({unit}|{ration}|{grams}) y (?:@ )?medi[oa](?! (?:{unit}|{ration}|{food}))"#, #"$1.5 $2"#),
@@ -285,7 +286,8 @@ enum SentenceRules {
             (#"skip"#, #"o sea|es decir|por favor|por cierto|como siempre|que va(?= )|a ver|a el final|en total|toma nota|en sukrara|para corregir(?: (?:@ |el |los )?{g}{free})?|a (?:el |la |mi )(?:nino|nina|hijo|hija|peque)|(?:y |, )?a (?:cenar|comer|desayunar|merendar)(?= ,|$)|como cada (?:noche|dia|manana)"#, 0),
             (#"skip"#, #"(?:tengo|tenia|he tenido) (?:@ )?(?:hipo|bajada|bajon|hipoglucemia)|estoy (?:en hipo|bajo|baja|alto|alta)|por(?: @)? (?:hipo|hipoglucemia|bajada)"#, 0),
             (#"log"#, #"(?:quiero |puedes |quisiera )(?:registrar|apuntar|anotar|guardar|registrarme|apuntarme|anotarme)|me (?:apuntas|anotas|registras|guardas)"#, 0),
-            (#"fix"#, #"(?:corrige|cambia) (?:la |el |lo )(?:ultim[oa]|anterior|de antes)|queria decir|quise decir|me he equivocado|me equivoque|me he liado|(?:lo )?corrige(?:lo|la|me)?|corregir|cambia(?:lo|la|melo)?|rectifica(?:lo)?|mejor dicho|he dicho mal"#, 0),
+            (#"change"#, #"(?:corrige|cambia) (?:la |el |lo )(?:ultim[oa]|anterior|de antes)|(?:lo )?corrige(?:lo|la|me)?|corregir|cambia(?:lo|la|melo)?|rectifica(?:lo)?"#, 0),
+            (#"fix"#, #"queria decir|quise decir|me he equivocado|me equivoque|me he liado|mejor dicho|he dicho mal"#, 0),
             (#"took"#, #"acabo (?:de )?(?:poner|pinchar|meter|inyectar|chutar|enchufar)(?:me|le|se|melo|mela)?"#, 0),
             (#"skip"#, #"en (?:el |la )?(?:brazo|pierna|barriga|muslo|culo|nalga|tripa|abdomen|cadera)(?: (?:derech[oa]|izquierd[oa]))?"#, 0),
             (#"is"#, #"(?:ha|han) sido(?: de)?"#, 0),
@@ -295,10 +297,11 @@ enum SentenceRules {
             (#"rapid"#, #"accion rapida"#, 0),
             (#"carbs"#, #"(?:hidratos|carbohidratos) de carbono"#, 0),
         ],
-        part: #"(?: de (?:la (?:(?<morning>manana)|(?<am>madrugada)|(?<pm>tarde)|(?<night>noche))|el (?<noon>mediodia)))?"#,
+        part: #"(?: (?:de )?(?:(?:la|esta) (?:(?<morning>manana)|(?<am>madrugada)|(?<pm>tarde)|(?<night>noche))|el (?<noon>mediodia)))?"#,
         moving: #"(?: y (?:subiendo|bajando|estable)(?: rapido| lento)?)?"#)
     static let ca: Language = Language(
         rewrite: [
+            (#"mai he(?= (?:{took}|{had}|{ate}))"#, #"me he"#),
             (#"bon dia|bona tarda|bona nit"#, #"hola"#),
             (#"m'?he"#, #"me he"#),
             (#"m'?ha"#, #"me ha"#),
@@ -351,7 +354,7 @@ enum SentenceRules {
             #"una"#,
         ],
         amounts: [
-            (#"(\d+):30"#, #"#$1.5"#),
+            (#"(\d+)[:.]30"#, #"#$1.5"#),
             (#"(#\d+) i (?:@ )?(?:mig|mitja)(?! (?:unitat|racio)(?!\S))"#, #"$1.5"#),
             (#"@ i (?:mig|mitja)(?! (?:unitat|racio)(?!\S))"#, #"#1.5"#),
             (#"(#\d+) ({unit}|{ration}|{grams}) i (?:@ )?(?:mig|mitja)(?! (?:{unit}|{ration}|{food}))"#, #"$1.5 $2"#),
@@ -429,7 +432,8 @@ enum SentenceRules {
             (#"skip"#, #"(?:tinc|tenia|he tingut) (?:@ )?(?:hipo|baixada|hipoglucemia)|estic (?:en hipo|baix|baixa|alt|alta)|per(?: @)? (?:hipo|hipoglucemia|baixada)"#, 0),
             (#"plan"#, #"(?:he|hem|ha) de"#, 0),
             (#"log"#, #"(?:vull |pots |voldria )(?:registrar|apuntar|anotar|guardar)(?: me)?|me (?:apuntes|anotes|registres|guardes)"#, 0),
-            (#"fix"#, #"(?:corregeix|canvia) (?:la |el |lo )(?:ultim|ultima|anterior|de abans)|volia dir|me he equivocat|me he liat|(?:ho )?corregeix(?: ho)?|corregir|canvia(?: ho)?|rectifica(?: ho)?|millor dit|he dit malament"#, 0),
+            (#"change"#, #"(?:corregeix|canvia) (?:la |el |lo )(?:ultim|ultima|anterior|de abans)|(?:ho )?corregeix(?: ho)?|corregir|canvia(?: ho)?|rectifica(?: ho)?"#, 0),
+            (#"fix"#, #"volia dir|me he equivocat|me he liat|millor dit|he dit malament"#, 0),
             (#"took"#, #"(?:acabo (?:de )?|vaig )(?:posar|punxar|injectar|ficar|fotre|clavar)(?: me| li| se)?"#, 0),
             (#"skip"#, #"(?:a|en) (?:el |la )?(?:brac|cama|panxa|cuixa|cul|natja|abdomen|maluc)(?: (?:dret|dreta|esquerre|esquerra))?"#, 0),
             (#"is"#, #"(?:ha|han) estat(?: de)?"#, 0),
@@ -439,7 +443,7 @@ enum SentenceRules {
             (#"rapid"#, #"accio rapida"#, 0),
             (#"carbs"#, #"(?:hidrats|carbohidrats) de carboni"#, 0),
         ],
-        part: #"(?: de (?:el (?<morning>mati)|la (?<am>matinada)|la (?<night>nit)|(?<pm>la tarda|el vespre)|el (?<noon>migdia)))?"#,
+        part: #"(?: (?:de )?(?:(?:el|aquest) (?<morning>mati)|la (?<am>matinada)|la (?<night>nit)|(?<pm>la tarda|el vespre)|el (?<noon>migdia)))?"#,
         moving: #"(?: i (?:pujant|baixant|estable)(?: rapid| lent)?)?"#)
     static let en: Language = Language(
         rewrite: [
@@ -495,7 +499,7 @@ enum SentenceRules {
             #"remove"#: #"remove delete cancel erase"#,
             #"unit"#: #"unit units u iu"#,
             #"rapid"#: #"rapid fast quick bolus boluses mealtime"#,
-            #"long"#: #"long basal background"#,
+            #"long"#: #"long basal background basil"#,
             #"insulin"#: #"insulin correction corrections"#,
             #"grams"#: #"gram grams gr g"#,
             #"carbs"#: #"carb carbs carbohydrate carbohydrates"#,
@@ -516,7 +520,7 @@ enum SentenceRules {
             #"meal"#: #"dinner lunch breakfast tea snack supper brunch dessert meal"#,
             #"food"#: #"slice slices piece pieces bowl plate glass juice pizza pasta rice bread toast cookie cookies biscuit biscuits sandwich apple banana fruit yogurt milk coke burger burgers fries tacos sweets candy chocolate cake cereal beer lentils beans salad soup pie noodles potato potatoes curry sushi kebab taco egg eggs meat chicken fish ham cheese coffee smoothie soda orange pear grapes melon strawberries oats porridge croissant donut doughnut muffin popcorn honey jam nuts bar gel crisps chips pancakes pancake waffle ice cream"#,
             #"aux"#: #"have has"#,
-            #"other"#: #"if or past less fewer instead usually normally always when almost maybe perhaps think guess without husband wife mother father mum mom dad brother sister friend partner boyfriend girlfriend dog cat while night morning afternoon evening protein fat fiber fibre alcohol weight later"#,
+            #"other"#: #"if or past less fewer instead usually normally always when almost maybe perhaps think guess without husband wife mother father mum mom dad brother sister friend partner boyfriend girlfriend dog cat while night morning afternoon evening protein fat fiber fibre alcohol weight later take"#,
             #"plan"#: #"will shall need want going gonna tomorrow tonight inject injecting taking next"#,
             #"question"#: #"how what which should could would why"#,
             #"other day"#: #"yesterday ago hour hours minute minutes min mins second week day days"#,
@@ -551,7 +555,8 @@ enum SentenceRules {
             (#"skip"#, #"to correct(?: (?:@ )?(?:high|low|{g}{free}))?(?= ,|$)|to (?:my |the )(?:son|daughter|kid)"#, 0),
             (#"is"#, #"(?:has|have) been|ended up being|came to"#, 0),
             (#"skip"#, #"so far|as usual|as always|by the way|in total|in sukrara|for @ (?:low|hypo)|i (?:am|was) (?:low|high)|jot down|make @ note"#, 0),
-            (#"fix"#, #"i meant|meant|(?:make|scratch) (?:that|it)|(?:correct|change)(?: that| it)?|my (?:mistake|bad)|i made @ mistake|i misspoke|(?:that|it) should (?:be|have been)"#, 0),
+            (#"change"#, #"(?:correct|change)(?: that| it)?"#, 0),
+            (#"fix"#, #"i meant|meant|(?:make|scratch) (?:that|it)|my (?:mistake|bad)|i made @ mistake|i misspoke|(?:that|it) should (?:be|have been)"#, 0),
             (#"sorry"#, #"hang on|hold on"#, 0),
             (#"question"#, #"(?:did|have|had|do|am|can|could) i"#, 0),
             (#"took"#, #"put in(?= {n})"#, 0),
@@ -560,6 +565,6 @@ enum SentenceRules {
             (#"long"#, #"long acting|slow acting|long lasting"#, 0),
             (#"rapid"#, #"(?:rapid|fast|quick|short) acting"#, 0),
         ],
-        part: #"(?: (?:in the )?(?:(?<am>am|a m|morning)|(?<pm>pm|p m|evening|afternoon)|(?<noon>noon))| at (?<night>night)| o'?clock)?"#,
+        part: #"(?: (?:(?:in the|this) )?(?:(?<am>am|a m|morning)|(?<pm>pm|p m|evening|afternoon)|(?<noon>noon))| at (?<night>night)| o'?clock)?"#,
         moving: #"(?: and (?:rising|falling|dropping|stable|steady|going (?:up|down))(?: fast| slowly)?)?"#)
 }

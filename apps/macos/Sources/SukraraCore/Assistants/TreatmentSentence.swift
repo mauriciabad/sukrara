@@ -125,6 +125,9 @@ private struct Pattern: Sendable {
         regex = try! NSRegularExpression(pattern: pattern)  // swiftlint:disable:this force_try
     }
 
+    /// One that a whole text matches or not: with `here`.
+    init(whole pattern: String) { self.init("(?:\(pattern))$") }
+
     /// The first match from `from` on, or only one that starts there (`here`); what stands around it counts.
     func find(_ text: NSString, from: Int = 0, here: Bool = false) -> Match? {
         var options: NSRegularExpression.MatchingOptions = [.withTransparentBounds, .withoutAnchoringBounds]
@@ -134,10 +137,7 @@ private struct Pattern: Sendable {
             .map { Match(range: $0.range, text: text, result: $0, pattern: pattern) }
     }
 
-    func matches(_ s: String) -> Bool {
-        let t = s as NSString
-        return find(t, here: true)?.range.length == t.length
-    }
+    func matches(_ s: String) -> Bool { find(s as NSString, here: true) != nil }
 
     func replace(_ s: String, _ template: String) -> String {
         regex.stringByReplacingMatches(
@@ -165,12 +165,12 @@ private func letters(_ tokens: [Token]) -> String { String(tokens.map(\.letter))
 
 private enum Compiled {
     static let marks = SentenceRules.marks.map { (Pattern($0.from), $0.to) }
-    static let number = Pattern(SentenceRules.number)
+    static let number = Pattern(whole: SentenceRules.number)
     static let article = Pattern(SentenceRules.article)
-    static let edits = SentenceRules.edits.map(Pattern.init)
-    static let correction = Pattern("(?:\(SentenceRules.correction))$")
+    static let edits = SentenceRules.edits.map { Pattern($0) }
+    static let correction = Pattern(whole: SentenceRules.correction)
     static let removes = Pattern(SentenceRules.removes)
-    static let renames = Pattern("(?:\(SentenceRules.renames))$")
+    static let renames = Pattern(whole: SentenceRules.renames)
     static let tiles = SentenceRules.tiles.map { ($0.kind, Pattern($0.pattern)) }
     static let vetoes = SentenceRules.vetoes.map { ($0, Pattern($0.pattern)) }
     static let macro = Pattern("\\{([a-z]+)\\}")
@@ -236,7 +236,8 @@ private struct SentenceReader: Sendable {
                 numbers[join(hundred, rules.hundredsJoin, word)] = v + i
             }
         }
-        self.numbers = numbers
+        // *9 U*: a unit, though *trenta-u* is 31
+        self.numbers = numbers.filter { classes[$0.key] == nil }
     }
 
     func tokens(_ text: String) -> [Token] {
@@ -348,6 +349,7 @@ private struct Way {
 
 private struct SentenceReading {
     private static let halfDay = 720
+    private static let unnamed: Set<String> = ["insulin", "bare"]
 
     private var tokens: [Token]
     private let said: String
@@ -382,7 +384,9 @@ private struct SentenceReading {
         if !removed.isEmpty && tokens.isEmpty { return Said(treatments: [], corrects: true, removes: removed) }
         if !nothingBefore, let m = Compiled.renames.find(letters(tokens) as NSString, here: true) { return renamed(m) }
         let amounts = Compiled.correction.matches(letters(tokens))
-        if amounts { tokens.removeAll { "zs!=btV".contains($0.letter) } }
+        // *no* or *eran*, not only *perdón*, which may just as well begin something forgotten
+        let denied = tokens.contains { "z!cb".contains($0.letter) }
+        if amounts { tokens.removeAll { "zs!c=btV".contains($0.letter) } }
         let treatments = treatments(Array(letters(tokens)), corrects: amounts)
         let corrects = amounts || !removed.isEmpty
         if corrects && nothingBefore { unclear(.correction) }
@@ -391,7 +395,9 @@ private struct SentenceReading {
             return Said(treatments: treatments, unclear: unclearOr(treatments), corrects: corrects)
         }
         // a correction is taken whole or not at all
-        guard let replaced = amounts ? replaced(treatments) : [], unclear == nil else { return cantTell() }
+        guard let replaced = amounts ? replaced(treatments, denied: denied) : [], unclear == nil else {
+            return cantTell()
+        }
         return Said(
             treatments: treatments, unclear: unclearOr(treatments), corrects: true,
             removes: removed.union(replaced).subtracting(treatments.map(\.kind)))
@@ -421,6 +427,10 @@ private struct SentenceReading {
             if leaves.isEmpty { leaves = veto.leaves }
         }
         let way = lay(s, corrects: corrects)
+        let doubtful = way.sure.filter { Self.unnamed.contains($0.name) && mayBeAnother($0.at, s, way.gaps) }
+        if !doubtful.isEmpty {
+            unclear(.kind, doubtful.map(\.at).sorted().map { own($0..<$0 + 1) }.joined(separator: " "))
+        }
         if !way.gaps.isEmpty || way.sure != way.maybe {
             let left = way.gaps.union(way.maybe.subtracting(way.sure).map(\.at)).sorted()
             let c = left.map { s[$0] }
@@ -428,7 +438,7 @@ private struct SentenceReading {
                 any("N1", in: c) ? .kind : any("RLICGQ", in: c) ? .noAmount : .unknown,
                 left.map { own($0..<$0 + 1) }.joined(separator: " "))
         }
-        let entries = way.sure.sorted { $0.at < $1.at }
+        let entries = way.sure.subtracting(doubtful).sorted { $0.at < $1.at }
         let times = times(s, entries)
         if leaves == "all" { return [] }
         var found: [SaidTreatment] = []
@@ -439,6 +449,13 @@ private struct SentenceReading {
         if out.count < found.count { unclear(.twice) }
         if out.isEmpty { unclear(.nothing) }
         return out
+    }
+
+    /// Units without a kind are rapid, but not beside a word nobody knows (*lantis 24 units*), nor with a kind left over.
+    private func mayBeAnother(_ at: Int, _ s: [Character], _ gaps: Set<Int>) -> Bool {
+        let next = s.indices.first { $0 > at && !"Uo,".contains(s[$0]) }
+        let last = s.indices.last { $0 < at && !"o,=".contains(s[$0]) }
+        return gaps.contains { "RL".contains(s[$0]) || s[$0] == "?" && ($0 == next || $0 == last) }
     }
 
     /// *Quita la rápida*, *borra los 9*, *quita todo*, at the start of the sentence: the kinds it takes from the form;
@@ -476,7 +493,7 @@ private struct SentenceReading {
 
     /// The kinds of the form that `said` takes the place of, when it doesn't name them; nil = can't tell, so nothing
     /// changes.
-    private func replaced(_ said: [SaidTreatment]) -> Set<Treatment.Kind>? {
+    private func replaced(_ said: [SaidTreatment], denied: Bool) -> Set<Treatment.Kind>? {
         let again = form.filter { f in said.contains { $0.kind == f.kind } }
         let kept = form.filter { f in !said.contains { $0.kind == f.kind } }
         if kept.isEmpty { return [] }
@@ -492,7 +509,7 @@ private struct SentenceReading {
                 out.insert(same[0].kind)
             } else if same.isEmpty && again.contains(where: { $0.amount == new.amount }) {
                 continue
-            } else if form.count == 1 && said.count == 1 && new.kind != .carbs && kept[0].kind != .carbs {
+            } else if denied && form.count == 1 && said.count == 1 && new.kind != .carbs && kept[0].kind != .carbs {
                 out.insert(kept[0].kind)
             } else {
                 return nil
@@ -608,7 +625,7 @@ private struct SentenceReading {
             unclear(.limit, own(e.at..<e.at + 1))
             return nil
         }
-        if ["insulin", "bare"].contains(e.name), isUsual(usual.long, said.amount), !isUsual(usual.rapid, said.amount) {
+        if Self.unnamed.contains(e.name), isUsual(usual.long, said.amount), !isUsual(usual.rapid, said.amount) {
             unclear(.kind, own(e.at..<e.at + 1))
             return nil
         }
