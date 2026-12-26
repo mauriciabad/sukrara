@@ -64,7 +64,10 @@ class FollowingClockTest {
             fun now() = time.now().epochSecond
 
             fun rang(input: AlertInput) =
-                machine.handle(input, now()).filterIsInstance<AlertEffect.Fire>().map { it.firing.kind.name + if (it.silent) " silent" else "" }
+                machine.handle(input, now()).filterIsInstance<AlertEffect.Fire>().map {
+                    it.firing.kind.name +
+                        if (it.silent) " silent" else ""
+                }
             rang(AlertInput.Source(now()))
             for (m in 1L..60) {
                 val passed = Duration.ofMinutes(1)

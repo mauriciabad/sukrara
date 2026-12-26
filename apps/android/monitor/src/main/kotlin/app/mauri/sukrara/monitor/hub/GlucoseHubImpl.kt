@@ -465,7 +465,7 @@ class GlucoseHubImpl(
     private fun stamps(spec: SourceSpec?, near: List<Reading>) {
         val mine = spec?.let { it.kind.readings(it.person) }.orEmpty()
         clock.stamps(
-            mine.isNotEmpty() && mine.all(EarlierClock::stampedHere) ||
+            (mine.isNotEmpty() && mine.all(EarlierClock::stampedHere)) ||
                 near.any { it.source in mine && EarlierClock.stampedHere(it.source) },
         )
     }

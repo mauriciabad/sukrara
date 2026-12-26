@@ -18,7 +18,7 @@ struct FollowingClockTests {
     /// five more, a low, and nothing any more.
     @Test func theSameHourWhateverThisIPhonesClockSays() async throws {
         let right = try await hour(back: 0)
-        #expect(right.firstIndex { $0.contains("low") } == 10)
+        #expect(right.firstIndex { $0.contains("low") } == 10, "\(right.prefix(14))")
         #expect(right.contains { $0.contains("no_data") })
         for back in [4, 30] {
             #expect(try await hour(back: back) == right, "\(back) min back")
@@ -43,9 +43,13 @@ struct FollowingClockTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try JSONEncoder().encode(choice).write(to: folder.appending(path: "source.json"))
         let desk = SourceDesk(places: places, sensor: nil, clock: clock)
+        let files = LiveFiles(paths: places.paths)
+        var own = AlertSettings()
+        own.source = .own
+        try files.save(own)
         let (rings, wake, seen) = (Rings(), HandWake(), Seen())
         let logic = LiveLogic(
-            desk: desk, files: LiveFiles(paths: places.paths), notifier: rings, outside: nil, clock: clock, wake: wake,
+            desk: desk, files: files, notifier: rings, outside: nil, clock: clock, wake: wake,
             zone: { TimeZone(identifier: "UTC")! })
         var newest: Date?
         logic.start {
@@ -54,9 +58,9 @@ struct FollowingClockTests {
         }
         await logic.settled()
         logic.cameToFront()
-        await until { hub.relays.count == 1 }
+        await until("a relay") { hub.relays.count == 1 }
         await phone.letsIn()
-        await until { seen.link.state == .following && hub.relays.count == 2 }
+        await until("let in") { seen.link.state == .following }
 
         var minutes: [String] = []
         for m in 1...60 {
@@ -66,7 +70,7 @@ struct FollowingClockTests {
             if m == 6 { device.set(forward: TimeInterval(-back * 60)) }
             if m <= 11 {
                 try await phone.reads(m == 11 ? 62 : 120, at: now)
-                await until { seen.values.count == m }
+                await until("minute \(m)") { seen.values.count == m }
             }
             if let at = wake.at, at <= clock.now { wake.ring() }
             await logic.settled()
@@ -84,8 +88,8 @@ struct FollowingClockTests {
     }
 
     /// Up to 3 s: the follower and the desk work on tasks of their own.
-    private func until(_ condition: () -> Bool) async {
+    private func until(_ what: String, _ condition: () -> Bool) async {
         for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-        #expect(condition())
+        #expect(condition(), "\(what)")
     }
 }

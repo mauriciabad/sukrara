@@ -135,8 +135,8 @@ import Testing
         #expect(!model.spokenGlucose.contains("112"))
     }
 
-    /// The newest readings are left out then: the last one that shows is old, and would be read as new.
-    @Test func withTheClockBehindNoValueIsReadAloud() async {
+    /// Sukrara goes by the readings' time then (#396): the value is right, and the clock is said to be wrong after it.
+    @Test func withTheClockBehindThatIsSaidAfterTheValue() async {
         let world = LiveWorld()
         let model = AppModel(logic: world.logic, phone: UnconnectedPhone()) { world.clock.now }
         await world.logic.settled()
@@ -146,8 +146,8 @@ import Testing
         await world.reading(112)
         #expect(model.spokenGlucose.contains("112"))
         await world.tell(.why(WhyFacts(state: .account(.clockBehind(minutes: 30)))))
-        #expect(!model.spokenGlucose.contains("112"), "\(model.spokenGlucose)")
-        #expect(model.spokenGlucose.hasPrefix("Ana: This iPhone's clock is behind. "))
+        #expect(model.spokenGlucose.hasPrefix("Ana: 112"), "\(model.spokenGlucose)")
+        #expect(model.spokenGlucose.contains(". This iPhone's clock is behind. "))
         await world.tell(.why(WhyFacts()))
         #expect(model.spokenGlucose.contains("112"))
     }
