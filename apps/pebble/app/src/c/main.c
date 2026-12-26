@@ -19,6 +19,17 @@ static const int8_t s_path[] = {24, 9, -3, 0}; // on a large screen, px: it over
 #define LOOKED_AT_MS 30000
 static uint32_t s_pressed;
 static bool s_holding;
+
+// The finger at the right edge: the button beside it when it leaves there, and on which screen it came down. A button takes a finger that
+// lies on the glass too, as one that holds Select may: it presses by the button alone
+enum { NO_FINGER = -1, SELECT_IS_DOWN = -2 };
+#ifdef PBL_TOUCH
+static int8_t s_finger = NO_FINGER;
+static uint32_t s_finger_on;
+#define FINGER(is) (s_finger = (is))
+#else
+#define FINGER(is) (void)0
+#endif
 #endif
 
 // apart, so that nothing of it stays on the stack while a screen draws
@@ -148,6 +159,7 @@ static void told(const SkNote *note) {
 }
 
 static void press(Button b) {
+  FINGER(NO_FINGER);
   uint32_t shown = st.since;
   int32_t tenths = st.tenths, ago = st.ago, length = st.length;
   s_pressed = st_ms();
@@ -159,6 +171,7 @@ static void up(ClickRecognizerRef r, void *x) { press(UP); }
 static void down(ClickRecognizerRef r, void *x) { press(DOWN); }
 static void back(ClickRecognizerRef r, void *x) { press(BACK); }
 static void held(Button b) {
+  FINGER(NO_FINGER);
   int32_t tenths = st.tenths;
   st_long(b);
   if (st.tenths != tenths) bump(st.step);
@@ -169,15 +182,15 @@ static void down_held(ClickRecognizerRef r, void *x) { held(DOWN); }
 
 static void select_down(ClickRecognizerRef r, void *x) {
   s_holding = st_top() == AMOUNT;
-  if (!s_holding) {
-    press(SELECT);
-    return;
-  }
+  if (!s_holding) press(SELECT);
+  FINGER(SELECT_IS_DOWN);
+  if (!s_holding) return;
   s_pressed = st_ms();
   st_hold(true);
   after(st.since);
 }
 static void select_up(ClickRecognizerRef r, void *x) {
+  FINGER(NO_FINGER);
   if (!s_holding) return;
   s_holding = false;
   uint32_t shown = st.since;
@@ -186,6 +199,7 @@ static void select_up(ClickRecognizerRef r, void *x) {
 }
 
 static void lets_go(void) {
+  FINGER(NO_FINGER);
   s_holding = false;
   st_let_go();
   layer_mark_dirty(s_layer);
@@ -201,23 +215,25 @@ static void clicks(void *context) {
 }
 
 #ifdef PBL_TOUCH
-// a finger at the right edge is a press of the button beside it, when it leaves there: slid away it is none. It never holds, so it never
-// logs: a palm or water rests there too
+// a finger at the right edge is a press of the button beside it, when it leaves there: slid away it is none, nor one that was there before the
+// screen it leaves. It never holds, so it never logs: a palm or water rests there too
 static bool beside(const TouchEvent *e, int zone, int slack) {
   return e->x >= W - BAR - 8 - slack && e->y >= zone * H / 3 - slack && e->y < (zone + 1) * H / 3 + slack;
 }
 static void touched(const TouchEvent *e, void *context) {
-  static int8_t zone = -1;
+  if (s_finger == SELECT_IS_DOWN) return;
+  int zone = s_finger;
   if (e->type == TouchEvent_Touchdown) {
-    zone = -1;
+    s_finger = NO_FINGER;
+    s_finger_on = st.since;
     for (int i = 0; i < 3 && !e->non_navigational; i++) {
-      if (beside(e, i, 0)) zone = i;
+      if (beside(e, i, 0)) s_finger = i;
     }
   } else if (e->type == TouchEvent_PositionUpdate) {
-    if (zone >= 0 && !beside(e, zone, 12)) zone = -1;
+    if (zone >= 0 && !beside(e, zone, 12)) s_finger = NO_FINGER;
   } else {
-    if (zone >= 0) press(zone); // UP, SELECT, DOWN
-    zone = -1;
+    s_finger = NO_FINGER;
+    if (zone >= 0 && st.since == s_finger_on) press(zone); // UP, SELECT, DOWN
   }
 }
 #endif

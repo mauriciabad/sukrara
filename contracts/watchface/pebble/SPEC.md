@@ -16,7 +16,7 @@ Words come from [`GLOSSARY.md`](../../../GLOSSARY.md), so *Repeat less*, *graph*
 2. **Never an old value as current**: struck, grey, a hollow ring for the arrow, and its age in words. 20 min without a reading: no value.
 3. **What isn't known isn't drawn.** No line, no land and no arrow where there was no reading: not for a new sensor, not after the last reading, not for LO and HI (no trend).
 4. **A range is said three times**, each enough by itself: its word, its shape (§8), its colour. Nothing takes the word away, a mute included.
-5. **Buttons first.** Every action has a button. Touch (Time 2, Round 2) only repeats what a press of the button beside it does: it never holds, so it never logs.
+5. **Buttons first.** Every action has a button. Touch (Time 2, Round 2) only repeats what a press of the button beside it does: it never holds, so it never logs. A finger that lies on the glass while a button is pressed is the button's alone, and one from before a screen came does nothing on it.
 6. **One thing per screen**, words in the watch's own font (Gothic), 18 px and up on the large screens. Atkinson for glucose and amounts.
 7. **Every buzz leaves its reason on the screen** until the alert ends or is answered.
 8. **Done looks done only when it is.** A tick and the kind's full colour, *Muted* and *Undone* wait for the phone's answer. Until then the screen is plain and says what is true.
