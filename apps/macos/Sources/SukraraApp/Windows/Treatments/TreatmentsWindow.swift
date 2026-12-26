@@ -82,6 +82,8 @@ public struct AddTreatmentView: View {
     @State private var next: Asked?
     /// *Save* waits for the last words said.
     @State private var saying = false
+    /// *Save* came before what was filled in could be read: it says so and waits for another press.
+    @State private var checkFirst = false
     @FocusState private var focus: Treatment.Kind?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let initialFocus: Treatment.Kind
@@ -174,6 +176,7 @@ public struct AddTreatmentView: View {
             get: { fields[keyPath: field] },
             set: {
                 guard $0 != fields[keyPath: field] else { return }
+                checkFirst = false
                 voice?.typed()
                 fields[keyPath: field] = $0
             })
@@ -210,8 +213,13 @@ public struct AddTreatmentView: View {
             .animation(reduceMotion ? nil : .snappy, value: timeOpen)
             .animation(reduceMotion ? nil : .snappy, value: strip)
             .animation(reduceMotion ? nil : .snappy, value: voice?.form)
-            .background(WindowVisibility { seen in if !seen { voice?.cancel() } })
-            .onDisappear { voice?.cancel() }
+            .background(WindowVisibility { seen in if !seen { voice?.closeMicrophone() } })
+            .onDisappear {
+                saying = false
+                voice?.cancel()
+            }
+            .animation(reduceMotion ? nil : .snappy, value: checkFirst)
+
             .onChange(of: voice?.form) { _, said in
                 guard let said else { return }
                 fields = said.fields
@@ -307,7 +315,7 @@ public struct AddTreatmentView: View {
                 }
                 Spacer()
                 if setShown == nil {
-                    DictateButton(voice: voice, greyed: noVoice.map { Greyed(reason: $0) }, press: dictate)
+                    DictateButton(voice: voice, greyed: voiceGreyed, press: dictate)
                 }
                 WhenButton(when: shownWhen.wrappedValue, now: now, open: timeOpen) {
                     if timeOpen { fold() } else { unfold() }
@@ -351,6 +359,7 @@ public struct AddTreatmentView: View {
             if setShown == nil, let q = quietLine {
                 Label(q, systemImage: "bell.slash").foregroundStyle(.secondary)
             }
+            if checkFirst, setShown == nil { Label(Self.checkText, systemImage: "eye") }
             if let q = setShown, let problem = q.problem {
                 Text(SetChangeText.problem(problem, q.now().word)).font(.callout).foregroundStyle(.red)
             }
@@ -359,7 +368,7 @@ public struct AddTreatmentView: View {
                     .font(.callout).foregroundStyle(.red)
             }
             DialogButtons(
-                L10n.t("Save"), greyed: greyed(now), escape: escape, cancel: cancel,
+                L10n.t("Save"), greyed: greyed(now), escape: escape, cancel: leave,
                 confirm: commit
             ) {
                 if let q = setShown, let stored = q.stored {
@@ -392,20 +401,39 @@ public struct AddTreatmentView: View {
     /// What Escape closes first: the time, or the sets' cards.
     private var escape: (() -> Void)? {
         if timeOpen { return fold }
-        if let voice, voice.state != .off { return { voice.cancel() } }
+        if let voice, voice.state != .off {
+            return {
+                saying = false
+                voice.cancel()
+            }
+        }
         guard let q = setShown, q.choosing else { return nil }
         return { q.choosing = false }
+    }
+
+    /// *Cancel*: also of a *Save* that still waits for the last words.
+    private func leave() {
+        saying = false
+        voice?.cancel()
+        cancel()
     }
 
     /// The microphone's button: it listens, or ends that. The words still on their way come in.
     private func dictate() {
         guard let voice else { return }
         timeOpen = false
+        checkFirst = false
         if voice.isOn {
             Task { await voice.finish() }
         } else {
             voice.start(shown)
         }
+    }
+
+    private var voiceGreyed: Greyed? {
+        if let noVoice { return Greyed(reason: noVoice) }
+        if case .downloading = voice?.state { return .during(true) }
+        return nil
     }
 
     /// The sentence's line shows under the title.
@@ -514,19 +542,28 @@ public struct AddTreatmentView: View {
             store(q, or: .notSaved) { await q.save(q.stored, entry) }
             return
         }
-        if let voice, voice.state != .off || voice.form != nil {
+        if let voice, voice.isShown {
             // what came from the voice is saved only as it is seen on screen: else this press just ends the listening
             let shown = shown
+            checkFirst = false
             saying = true
             Task {
                 let seen = await voice.maySave(shown)
+                guard saying else { return }  // *Cancel* or Escape meanwhile
                 saying = false
-                if seen, self.shown == shown { log(at: d) }
+                if seen, self.shown == shown {
+                    log(at: d)
+                } else {
+                    checkFirst = true
+                    AccessibilityNotification.Announcement(Self.checkText).post()
+                }
             }
             return
         }
         log(at: d)
     }
+
+    private static var checkText: String { L10n.t("Check what was filled in, then save") }
 
     private func log(at d: Date) {
         guard let t = when.resolve(now: Int64(d.timeIntervalSince1970)) else { return }

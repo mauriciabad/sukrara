@@ -15,6 +15,8 @@
         public var pace: Duration
         /// What comes only once it is stopped.
         public var lastWords: [String]?
+        /// Stopped, it never ends by itself.
+        public var hangs = false
         public private(set) var isListening = false
         private var going: AsyncThrowingStream<[String], Error>.Continuation?
 
@@ -51,10 +53,13 @@
             ready[language] = .ready
         }
 
-        public func listen(_ language: String) -> AsyncThrowingStream<[String], Error> {
+        public func listen(
+            _ language: String, began: @escaping @MainActor () -> Void
+        ) -> AsyncThrowingStream<[String], Error> {
             let (stream, going) = AsyncThrowingStream.makeStream(of: [String].self)
             self.going = going
             isListening = true
+            began()
             Task {
                 for parts in said where isListening {
                     try? await Task.sleep(for: pace)
@@ -69,7 +74,7 @@
             guard isListening else { return }
             isListening = false
             if let lastWords { going?.yield(lastWords) }
-            going?.finish()
+            if !hangs { going?.finish() }
         }
     }
 #endif

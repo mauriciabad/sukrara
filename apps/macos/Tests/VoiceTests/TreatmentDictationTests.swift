@@ -50,36 +50,141 @@ import Testing
         #expect(d.form?.fields == .init(rapid: "4", long: "18"))
     }
 
+    /// Heard "4 de rápida" and still listening.
+    private func heard(_ listener: SyntheticListener, reading: Duration = .milliseconds(200)) async throws
+        -> TreatmentDictation
+    {
+        let d = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .seconds(20), last: .seconds(20), reading: reading))
+        d.start(SaidForm())
+        for _ in 0..<2000 where d.form == nil { try await Task.sleep(for: .milliseconds(1)) }
+        try #require(d.form?.fields.rapid == "4" && d.state == .listening)
+        return d
+    }
+
+    private let four = SaidForm(fields: .init(rapid: "4"))
+    private let read = Duration.milliseconds(260)
+
     /// A spoken amount is never saved unless it was on screen: not the last words that come in with the press, nor one that
     /// appeared the moment before it.
     @Test func neverSavesWhatWasntSeen() async throws {
-        func said(_ last: [String]?) async throws -> TreatmentDictation {
-            let d = dictation(SyntheticListener([["4 de rápida"]], lastWords: last))
-            d.start(SaidForm())
-            for _ in 0..<400 where d.form == nil { try await Task.sleep(for: .milliseconds(1)) }
-            return d
-        }
-        let four = SaidForm(fields: .init(rapid: "4"))
-        // pressed as 4 appears
-        var d = try await said(nil)
+        // pressed as 4 appears, and again once it could be read
+        var d = try await heard(SyntheticListener([["4 de rápida"]]), reading: .seconds(1))
         #expect(await !d.maySave(four))
         #expect(d.state == .off)
-        // and again, once it could be read
-        try await Task.sleep(for: .milliseconds(80))
+        try await Task.sleep(for: .milliseconds(1100))
         #expect(await d.maySave(four))
-        // the last words made it 40: the 4 on screen isn't saved, nor the 40 before it is there
-        d = try await said(["40 de rápida"])
-        try await Task.sleep(for: .milliseconds(80))
+        // the last words made it 40: neither the 4 on screen is saved, nor the 40 before it could be read
+        d = try await heard(SyntheticListener([["4 de rápida"]], lastWords: ["40 de rápida"]))
+        try await Task.sleep(for: read)
         #expect(await !d.maySave(four))
         #expect(d.form?.fields == .init(rapid: "40"))
-        #expect(await !d.maySave(four))
-        try await Task.sleep(for: .milliseconds(80))
+        #expect(await !d.maySave(SaidForm(fields: .init(rapid: "40"))))
+        try await Task.sleep(for: read)
         #expect(await d.maySave(SaidForm(fields: .init(rapid: "40"))))
-        // a sentence typed is held to the same; amounts typed by hand save at once
-        d.type("18 de lenta", in: SaidForm())
-        #expect(await !d.maySave(SaidForm(fields: .init(rapid: "40", long: "18"))))
+        // what is on screen isn't what was understood
+        #expect(await !d.maySave(four))
+    }
+
+    /// The last words add only a question about the 18: the 4 alone isn't saved over it.
+    @Test func neverSavesOverAQuestion() async throws {
+        let d = try await heard(SyntheticListener([["4 de rápida"]], lastWords: ["4 de rápida y 18 de Tokio"]))
+        try await Task.sleep(for: read)
+        #expect(await !d.maySave(four))
+        #expect(d.form?.fields == four.fields)
+        #expect(d.form?.unclear != nil)
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(four))
+    }
+
+    /// Escape, *Cancel* or the window closed while *Save* waits for the last words: nothing is saved. Nor when they never come.
+    @Test func cancelledWhileSaveWaits() async throws {
+        let listener = SyntheticListener([["4 de rápida"]])
+        listener.hangs = true
+        let d = try await heard(listener)
+        try await Task.sleep(for: read)
+        async let saves = d.maySave(four)
+        for _ in 0..<500 where d.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(d.state == .finishing)
+        d.cancel()
+        #expect(await !saves)
+        let silent = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .seconds(20), last: .milliseconds(100), reading: .zero))
+        silent.start(SaidForm())
+        for _ in 0..<2000 where silent.form == nil { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(await !silent.maySave(four))
+        #expect(silent.state == .off)
+    }
+
+    /// Another field typed in, or the microphone pressed again, right after the voice changed one: that one still has to be read.
+    @Test func typingDoesntHurryIt() async throws {
+        let d = try await heard(SyntheticListener([["4 de rápida"]]), reading: .milliseconds(400))
         d.typed()
-        #expect(await d.maySave(SaidForm(fields: .init(rapid: "5"))))
+        let both = SaidForm(fields: .init(rapid: "4", carbs: "30"))
+        #expect(await !d.maySave(both))
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(await d.maySave(both))
+    }
+
+    /// A sentence typed is held to the same.
+    @Test func typedSentences() async throws {
+        let d = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(reading: .milliseconds(300)))
+        d.type("18 de lenta", in: SaidForm())
+        let form = SaidForm(fields: .init(long: "18"))
+        #expect(d.form?.fields == form.fields)
+        #expect(await !d.maySave(form))
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(await d.maySave(form))
+        // emptied, the line stays and the form is what it was
+        d.type("", in: form)
+        #expect(d.isShown && d.form?.fields == .init())
+        d.close()
+        #expect(!d.isShown && d.form == nil)
+    }
+
+    /// A minute at most (a television never pauses); two presses are one microphone; another language starts over.
+    @Test func endsAndStartsOver() async throws {
+        let words = (0..<400).map { ["4 de rápida \($0)"] }
+        let listener = SyntheticListener(words, pace: .milliseconds(5))
+        let d = TreatmentDictation(
+            listener: listener, language: "ca", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .seconds(20), last: .seconds(20), most: .milliseconds(150)))
+        d.start(SaidForm(fields: .init(carbs: "20")))
+        d.start(SaidForm())
+        try await settled(d)
+        #expect(!listener.isListening && d.problem == nil)
+        listener.said = [["4 de rápida"]]
+        d.start(SaidForm(fields: .init(carbs: "20")))
+        for _ in 0..<500 where d.state != .listening { try await Task.sleep(for: .milliseconds(1)) }
+        d.pick("es")
+        #expect(d.isOn && d.language == "es" && d.form?.fields == .init(carbs: "20"))
+        try await settled(d)
+        #expect(d.form?.fields == .init(rapid: "4", carbs: "20"))
+    }
+
+    /// The whole way with Apple's own recogniser, from a sound file made without a sound: `SUKRARA_SPEECH=1 swift test --filter
+    /// appleHearsIt`, on a Mac with the Spanish model.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SUKRARA_SPEECH"] == "1")) func appleHearsIt() async throws {
+        guard #available(macOS 26, *) else { return }
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let say = Process()
+        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        say.arguments = [
+            "-v", "Mónica", "-o", file.path, "--data-format=LEI16@16000", "Registra 18 de insulina lenta y 4 de rápida",
+        ]
+        try say.run()
+        say.waitUntilExit()
+        let d = TreatmentDictation(
+            listener: AppleListener(.file(file)), language: "es", numbers: Locale(identifier: "es_ES"))
+        d.start(SaidForm())
+        for _ in 0..<3000 where d.state != .off { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(d.form?.fields == .init(rapid: "4", long: "18"))
+        #expect(d.problem == nil)
     }
 
     @Test func typingByHandEndsIt() async throws {
@@ -116,12 +221,17 @@ import Testing
         #expect(try await problem(SyntheticListener([["4 de rápida"]], microphone: .notAsked)) == nil)
     }
 
-    @Test func downloadsThenListens() async throws {
+    /// The microphone doesn't open by itself minutes later.
+    @Test func downloadsThenWaitsForAPress() async throws {
         let d = dictation(SyntheticListener([["4 de ràpida"]], ready: ["ca": .needsDownload]), language: "ca")
         d.start(SaidForm())
         try await settled(d)
         #expect(d.problem == .needsDownload)
         d.download()
+        d.closeMicrophone()  // the window covered: the download goes on
+        try await settled(d)
+        #expect(d.problem == .downloaded && d.form == nil)
+        d.start(SaidForm())
         try await settled(d)
         #expect(d.form?.fields == .init(rapid: "4"))
     }

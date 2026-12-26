@@ -33,6 +33,22 @@
         }
       }
     },
+    "%@ is on this Mac now. Press the microphone to speak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is on this Mac now. Press the microphone to speak"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: ya está en este Mac. Pulsa el micrófono para hablar"
+          }
+        }
+      }
+    },
     "%@ wasn't downloaded. Try again" : {
       "localizations" : {
         "en" : {
@@ -97,6 +113,22 @@
         }
       }
     },
+    "Check what was filled in, then save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check what was filled in, then save"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba lo que se ha rellenado y guarda"
+          }
+        }
+      }
+    },
     "Dictation stopped. Try again, or type it" : {
       "localizations" : {
         "en" : {
@@ -145,18 +177,18 @@
         }
       }
     },
-    "From Apple, once, and it takes a few minutes. After that this Mac understands it by itself." : {
+    "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From Apple, once, and it takes a few minutes. After that this Mac understands it by itself."
+            "value" : "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De Apple, una sola vez, y tarda unos minutos. Después este Mac lo entiende por sí solo."
+            "value" : "De Apple, una sola vez: unos minutos y hasta 1 GB. Después este Mac lo entiende por sí solo."
           }
         }
       }

@@ -99,7 +99,7 @@ los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es c
 Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las conexiones que hace Sukrara van cifradas
 (`https` o `wss`), salvo las opcionales en tu propio móvil o en tu red de casa mencionadas arriba.
 
-Sukrara nunca pide tu ubicación, tus contactos ni tus archivos, y en el móvil tampoco el micrófono. La cámara solo se usa para escanear un
+Sukrara nunca pide tu ubicación, tus contactos ni tus archivos. El micrófono solo se usa cuando lo pulsas para decir un tratamiento. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
 acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba, y
 para Android Auto, para ver qué suena y pasarle los botones: para la música, Sukrara no lee ninguna notificación.

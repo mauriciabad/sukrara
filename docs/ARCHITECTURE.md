@@ -333,15 +333,16 @@ One SwiftPM package (swift-tools 6.2, Swift 6 language mode, macOS 15, arm64). B
 ```
 Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.11.1 (prebuilt framework)
                                └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.2
+                                              └─► SukraraVoice ─► SukraraCore   (a treatment said: the microphone, Apple's recogniser)
 SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater)
 SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)
 SukraraWidget (exe, appex) ─► SukraraCore, SukraraGraph          (extension-safe only)
 sukrara-snap (exe, debug) ─► SukraraApp
-Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
+Tests: CoreTests GraphTests AlertsTests ShareTests VoiceTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
 ```
 
 - `SukraraCore`, `SukraraGraph`: nonisolated, compiled with `-application-extension` so the widget can link them.
-- `SukraraApp`, `SukraraUpdater`, `Sukrara`, `SukraraAppStore`, `sukrara-snap`, `AppTests`:
+- `SukraraApp`, `SukraraVoice`, `SukraraUpdater`, `Sukrara`, `SukraraAppStore`, `sukrara-snap`, `AppTests`:
   `.defaultIsolation(MainActor.self)` +
   `NonisolatedNonsendingByDefault` + `InferIsolatedConformances`. Background work goes into actors / `@concurrent`.
 - `SukraraAlerts` is pure (no UI, no I/O); `SukraraShare` keeps every transport behind a protocol.
@@ -405,7 +406,8 @@ the standard domain with schema keys, URL scheme `sukrara`, widget kinds `app.ma
   person's source), and the only place that may hand out the Mac's camera (`camera`: `SystemCamera` for the follow step's QR
   scanner, which runs the capture session only while the scanner is on screen). A dev, fixture or snapshot run never
   gets it: a debug run's scanner reads the made-up `SyntheticCamera` feed, a release dev copy says it doesn't use the
-  camera.
+  camera. The same for the microphone of *Add Treatment* (`microphone`: `AppleListener`; made-up: `SyntheticListener`, or a
+  sound file, `SUKRARA_VOICE_FILE`).
 
 Android's launch gate for relays is `app/…/LaunchPlan.kt` (pure, `LaunchPlanTest`): `LaunchPlan.of(debugBuild,
 relayChoice)` gives the launch's `RelayAccess`, which every `RelayPool` applies to the relays the protocol names
