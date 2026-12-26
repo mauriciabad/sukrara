@@ -45,7 +45,8 @@
     "apps/macos/Bundle/*.icns",
     "website/src/assets/*",
     "apps/garmin/*/resources/*",
-    "apps/garmin/*/resources-launcher*/*"
+    "apps/garmin/*/resources-launcher*/*",
+    "apps/pebble/*/resources/images/*"
   ],
   "images_extra": [],
   "img_webp": ["docs/img/*", "website/src/assets/*"],

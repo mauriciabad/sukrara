@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What a built Pebble app must be before anyone gets it (apps/pebble/build.sh runs it): the id of the registry
 (contracts/watchface/payload/pebble.json), every watch inside, no JavaScript in the app and the faces, only the permissions
-expected, no test code, and on every watch the memory budget.json asks for. Prints the file's SHA-256.
+expected, no test code, and on every watch its own icon and the memory budget.json asks for. Prints the file's SHA-256.
 
   verify_pbw.py <app|hills|tilt|plugin> <file.pbw> [--test]
   verify_pbw.py --use-test-id <app> <package.json> [<number>]   puts the test UUID in, and the test build's number as the last
@@ -61,6 +61,8 @@ def problems(app, path, test):
             if not f[0].startswith(b"PBLAPP") or str(uuid.UUID(bytes=f[11])) != want:
                 out.append("%s: not a Pebble app with this id" % w)
                 continue
+            if not f[7]:
+                out.append("%s: no icon of its own in the watch's list (package.json, menuIcon)" % w)
             left = budget["ram"][w] - f[14]
             print("  %-8s %6d bytes, %6d left (at least %d)" % (w, f[14], left, budget["heap"][app][w]))
             if left < budget["heap"][app][w]:
