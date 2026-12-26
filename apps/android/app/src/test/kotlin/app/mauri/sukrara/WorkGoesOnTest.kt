@@ -337,7 +337,7 @@ class WorkGoesOnTest {
             work.cancel()
             withTimeout(10_000) {
                 graph.alerts.readiness.readiness
-                    .first { AlertRequirement.AlertDelivery !in it.missing }
+                    .first { r -> r.failedSteps.none { "glucose hub" in it } }
             }
             Unit
         }
