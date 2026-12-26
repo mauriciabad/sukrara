@@ -4,6 +4,7 @@
 import Foundation
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 import Testing
 
 @testable import PhoneModel
@@ -24,6 +25,8 @@ import Testing
             await world.logic.settled()
             await world.tell(.source(source))
             await world.tell(.history("me"))
+            // whom it follows says at once how their alerts are; before that no reading of theirs counts
+            if source.isLinked { await world.tell([.link(LinkFacts(state: .following)), .wearer(.empty)]) }
         }
         func asked(_ sees: AskedGlucose.InSight, _ language: Language = .en) -> AskedGlucose {
             AskedGlucose(logic: world.logic, model: model, sees: { sees }, words: language.words)
