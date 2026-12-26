@@ -274,6 +274,19 @@ struct HealthTests {
         #expect(world.store.saved.isEmpty)
     }
 
+    /// Until the Apple account has HealthKit a signed build goes without: the two files differ by that alone.
+    @Test func theTwoEntitlementsAreTheSameButForHealth() throws {
+        let config = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Config")
+        func read(_ name: String) throws -> NSDictionary {
+            try #require(NSDictionary(contentsOf: config.appending(path: name)))
+        }
+        let with = try #require(try read("App-Health.entitlements").mutableCopy() as? NSMutableDictionary)
+        #expect(with["com.apple.developer.healthkit"] as? Bool == true)
+        with.removeObject(forKey: "com.apple.developer.healthkit")
+        #expect(with == (try read("App.entitlements")))
+    }
+
     @Test func runsJoinAndPart() throws {
         var runs = MinuteRuns()
         runs.add([1, 2, 3, 8, 7])

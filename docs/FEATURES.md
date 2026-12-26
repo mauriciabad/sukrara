@@ -6615,7 +6615,8 @@ what was imported doesn't show, and is there again with one's own glucose.
 
 Settings › **Apple Health** (`App/Health`; the rules `HealthRules` and `HealthWriter` in `App/Live`, tests `HealthTests`): the
 counterpart of Android's [Health Connect](#share-with-apps-on-this-phone-investigation-22), by the same rules, and insulin and carbs too,
-because Apple's store has a record for insulin. **Off by default** (`healthConnect.on`). Sukrara only writes: it reads nothing there and
+because Apple's store has a record for insulin. **On an iPhone it is greyed, *Not in this version yet*, until the Apple account has HealthKit for
+the app** (docs/DEVELOPMENT.md, iPhone); nobody has seen it write on one. **Off by default** (`healthConnect.on`). Sukrara only writes: it reads nothing there and
 never asks to.
 
 - **Turning it on** brings Apple's own sheet, where glucose, insulin and carbs are allowed one by one. Nothing allowed → it stays off and

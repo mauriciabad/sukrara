@@ -6,6 +6,9 @@ import UIKit
 
 /// The iPhone's own Health store. Sukrara only writes: it reads nothing in there, and never asks to.
 final class AppleHealth: HealthStoring {
+    /// This build may ask for Health (SUKRARA_HEALTHKIT in Config/App.xcconfig).
+    static var isBuiltIn: Bool { Bundle.main.object(forInfoDictionaryKey: "SukraraHealthKit") as? String == "YES" }
+
     private nonisolated static let store = HKHealthStore()
 
     var isThere: Bool { HKHealthStore.isHealthDataAvailable() }
