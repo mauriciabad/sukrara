@@ -71,9 +71,9 @@ class AppLinkTest {
             treatments,
             settings,
             setFence = { fence = it },
-            leaveLink = { keep ->
+            leaveLink = { keep, kept ->
                 events += "leave:$keep"
-                !keyStoreRefuses
+                (!keyStoreRefuses).also { if (it && keep) kept() }
             },
             afterLeave = { next -> events += "after:${next?.kind?.id}" },
         )
@@ -135,6 +135,21 @@ class AppLinkTest {
             assertEquals("never stuck Sending… without a link", TreatmentDelivery.Local, mine.delivery)
             assertNull(mine.creator)
             assertFalse(mine.fromLink)
+        }
+
+    @Test
+    fun `what this phone logged without a link stays its own as one is left`() =
+        runTest {
+            received()
+            val own = record("own", via = null, delivery = TreatmentDelivery.Local, creator = "").copy(creator = null, author = null)
+            val watch = own.copy(treatment = own.treatment.copy(id = "watch"), via = TreatmentRecord.FROM_WATCH)
+            listOf(own, watch).forEach { treatments.replace(it) }
+            assertTrue(link.leaveBehind())
+            assertEquals(own, treatments.get("own"))
+            assertEquals(watch, treatments.get("watch"))
+            // *mine* never reached them and is this phone's own from here on, also where it came back like that from a damaged history first
+            assertTrue(link.leaveBehind())
+            assertFalse(treatments.get("mine")!!.fromLink)
         }
 
     @Test
