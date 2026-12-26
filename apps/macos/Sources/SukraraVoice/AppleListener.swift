@@ -5,6 +5,12 @@
     @preconcurrency import AVFoundation
     import Speech
     import SukraraCore
+    import Synchronization
+
+    #if os(macOS)
+        import CoreAudio
+        import IOKit
+    #endif
 
     /// Apple's recognisers that only work on the device: "SpeechAnalyzer transcriber modules don't send audio data of the
     /// user's voice to Apple's servers" (developer.apple.com, *Asking Permission to Use Speech Recognition*), so the
@@ -18,7 +24,7 @@
         }
 
         private let source: Source
-        private var capture: MicrophoneCapture?
+        private let capture = Mutex<MicrophoneCapture?>(nil)
 
         public init(_ source: Source = .microphone) { self.source = source }
 
@@ -66,7 +72,7 @@
             let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
             let source = source
             let capture = MicrophoneCapture(feed)
-            if case .microphone = source { self.capture = capture }
+            if case .microphone = source { self.capture.withLock { $0 = capture } }
             return AsyncThrowingStream { said in
                 let work = Task {
                     defer { capture.stop() }
@@ -94,7 +100,7 @@
                         }
                         try await analyzer.finalizeAndFinishThroughEndOfInput()
                         try await hearing.value
-                        said.finish()
+                        said.finish(throwing: capture.wasInterrupted ? SpeechError.interrupted : nil)
                     } catch {
                         hearing.cancel()
                         said.finish(throwing: error)
@@ -108,9 +114,21 @@
             }
         }
 
-        public func stop() {
-            capture?.stop()
-            capture = nil
+        public func stop() { taken()?.stop() }
+
+        public nonisolated func close(then done: @escaping @Sendable () -> Void) {
+            if let capture = taken() {
+                capture.stop(interrupted: true, then: done)
+            } else {
+                MicrophoneCapture.queue.async(execute: done)
+            }
+        }
+
+        private nonisolated func taken() -> MicrophoneCapture? {
+            capture.withLock { open in
+                defer { open = nil }
+                return open
+            }
         }
     }
 
@@ -140,8 +158,9 @@
 
         func pass(to said: AsyncThrowingStream<[String], Error>.Continuation) async throws {
             var parts: [String] = []
-            func heard(_ text: AttributedString, final: Bool) {
-                let text = String(text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            func heard(_ text: AttributedString, final: Bool, catalan: Bool = false) {
+                var text = String(text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                if catalan { text = SpokenLanguage.catalanAsSaid(text) }
                 said.yield((parts + [text]).filter { !$0.isEmpty })
                 if final { parts.append(text) }
             }
@@ -149,7 +168,10 @@
             case .speech(let transcriber):
                 for try await result in transcriber.results { heard(result.text, final: result.isFinal) }
             case .dictation(let transcriber):
-                for try await result in transcriber.results { heard(result.text, final: result.isFinal) }
+                let catalan = transcriber.selectedLocales.first?.language.languageCode == .catalan
+                for try await result in transcriber.results {
+                    heard(result.text, final: result.isFinal, catalan: catalan)
+                }
             }
         }
     }
@@ -160,50 +182,119 @@
     private nonisolated final class MicrophoneCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate,
         @unchecked Sendable
     {
-        private let queue = DispatchQueue(label: "app.mauri.sukrara.microphone", qos: .userInitiated)
+        /// One for all of them: a capture that closes lets go of the sound before the next one takes it.
+        static let queue = DispatchQueue(label: "app.mauri.sukrara.microphone", qos: .userInitiated)
         private let feed: AsyncStream<AnalyzerInput>.Continuation
-        // only on `queue`
+        // only on `Self.queue`
         private var session: AVCaptureSession?
         private var format: AVAudioFormat?
         private var converter: AVAudioConverter?
         private var stopped = false
-        private var gone: (any NSObjectProtocol)?
+        private var watched: [any NSObjectProtocol] = []
+        private let interrupted = Atomic(false)
+
+        /// Closed by an alert or by the system, not by the person or a pause.
+        var wasInterrupted: Bool { interrupted.load(ordering: .relaxed) }
 
         init(_ feed: AsyncStream<AnalyzerInput>.Continuation) { self.feed = feed }
 
         func start(as format: AVAudioFormat) async throws {
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-                queue.async { done.resume(with: Result { try self.open(format) }) }
+                Self.queue.async { done.resume(with: Result { try self.open(format) }) }
             }
         }
 
-        func stop() {
-            queue.async {
+        func stop(interrupted: Bool = false, then done: @escaping @Sendable () -> Void = {}) {
+            Self.queue.async {
+                if interrupted, !self.stopped { self.interrupted.store(true, ordering: .relaxed) }
                 self.stopped = true
-                self.session?.stopRunning()
+                if let session = self.session {
+                    session.stopRunning()
+                    #if os(iOS)
+                        // else the app's sounds stay as they are while a microphone is open
+                        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                    #endif
+                }
                 self.session = nil
-                self.gone.map(NotificationCenter.default.removeObserver)
-                self.gone = nil
+                self.watched.forEach(NotificationCenter.default.removeObserver)
+                self.watched = []
                 self.feed.finish()
+                done()
             }
         }
 
         private func open(_ format: AVAudioFormat) throws {
             guard !stopped else { return }
-            guard let device = AVCaptureDevice.default(for: .audio) else { throw SpeechError.noMicrophone }
+            guard let device = Self.device() else { throw SpeechError.noMicrophone }
             let session = AVCaptureSession()
             let input = try AVCaptureDeviceInput(device: device), output = AVCaptureAudioDataOutput()
             guard session.canAddInput(input), session.canAddOutput(output) else { throw SpeechError.noMicrophone }
             session.addInput(input)
             session.addOutput(output)
-            output.setSampleBufferDelegate(self, queue: queue)
+            output.setSampleBufferDelegate(self, queue: Self.queue)
             self.format = format
             self.session = session
-            gone = NotificationCenter.default.addObserver(
-                forName: AVCaptureDevice.wasDisconnectedNotification, object: device, queue: nil
-            ) { [weak self] _ in self?.stop() }
+            watch(AVCaptureDevice.wasDisconnectedNotification, of: device) { $0.stop() }
+            watch(AVCaptureSession.runtimeErrorNotification, of: session) { $0.stop(interrupted: true) }
+            #if os(iOS)
+                try Self.share(session)
+                watch(AVCaptureSession.wasInterruptedNotification, of: session) { $0.stop(interrupted: true) }
+                watch(AVAudioSession.interruptionNotification, of: nil, only: Self.begins) {
+                    $0.stop(interrupted: true)
+                }
+            #endif
             session.startRunning()
         }
+
+        private func watch(
+            _ name: Notification.Name, of object: AnyObject?,
+            only: @escaping @Sendable (Notification) -> Bool = { _ in true },
+            _ act: @escaping @Sendable (MicrophoneCapture) -> Void
+        ) {
+            watched.append(
+                NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] note in
+                    if let self, only(note) { act(self) }
+                })
+        }
+
+        #if os(iOS)
+            /// The microphone beside everything else: earphones and a car keep their sound (no call quality), alerts come out of
+            /// the speaker and not the earpiece, and system sounds and haptics go on.
+            private static func share(_ session: AVCaptureSession) throws {
+                session.automaticallyConfiguresApplicationAudioSession = false
+                let audio = AVAudioSession.sharedInstance()
+                try audio.setCategory(
+                    .playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+                try audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
+                try audio.setActive(true)
+            }
+
+            private static let begins: @Sendable (Notification) -> Bool = {
+                $0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                    == AVAudioSession.InterruptionType.began.rawValue
+            }
+
+            private static func device() -> AVCaptureDevice? { AVCaptureDevice.default(for: .audio) }
+        #else
+            /// The Mac's chosen microphone; but its own one instead of a Bluetooth headset's. Opening that would switch the
+            /// headset to call quality: whatever it plays, an alert too, comes out thinner, after a gap. With the lid closed
+            /// the Mac's own hears nothing.
+            private static func device() -> AVCaptureDevice? {
+                guard let chosen = AVCaptureDevice.default(for: .audio) else { return nil }
+                let wireless = [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE]
+                guard wireless.contains(UInt32(bitPattern: chosen.transportType)), !lidClosed else { return chosen }
+                return AVCaptureDevice.DiscoverySession(
+                    deviceTypes: [.microphone], mediaType: .audio, position: .unspecified
+                ).devices.first { UInt32(bitPattern: $0.transportType) == kAudioDeviceTransportTypeBuiltIn } ?? chosen
+            }
+
+            private static var lidClosed: Bool {
+                let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+                defer { IOObjectRelease(root) }
+                let state = IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, nil, 0)
+                return state?.takeRetainedValue() as? Bool ?? false
+            }
+        #endif
 
         func captureOutput(_: AVCaptureOutput, didOutput sample: CMSampleBuffer, from _: AVCaptureConnection) {
             guard !stopped, let format, let sound = Self.sound(sample) else { return }

@@ -27,6 +27,8 @@ public final class TreatmentDictation {
         case languageUnavailable
         case nothingHeard
         case failed
+        /// An alert began, or the system took the microphone: what was heard until then stays.
+        case interrupted
         /// None: the language is on the device now, and the microphone waits for a press.
         case downloaded
     }
@@ -129,9 +131,9 @@ public final class TreatmentDictation {
     /// was typed since. Else the person sees the form and presses again. *Cancel* and Escape meanwhile: false.
     public func maySave(_ shown: SaidForm) async -> Bool {
         let read = changed.map { ContinuousClock.now - $0 >= patience.reading } ?? true
-        let seen = form, cuts = cuts
+        let seen = form, cuts = cuts, before = problem
         await finish()
-        guard read, cuts == self.cuts, problem != .failed, form == seen else { return false }
+        guard read, cuts == self.cuts, problem == nil || problem == before, form == seen else { return false }
         return form.map { $0.fields == shown.fields && $0.when == shown.when } ?? true
     }
 
@@ -143,6 +145,15 @@ public final class TreatmentDictation {
         work?.cancel()
         silence?.cancel()
         state = .off
+    }
+
+    /// An alert begins: the microphone closes at once, so that its sound comes as it always does. What was heard stays, and
+    /// *Save* waits for a press of its own.
+    public func interrupt() {
+        guard isOn || state == .finishing else { return }
+        listener.close {}
+        cancel()
+        problem = .interrupted
     }
 
     /// The window can't be seen: nobody is listened to there. A download goes on.
@@ -242,6 +253,8 @@ public final class TreatmentDictation {
             end(sentence.isEmpty ? .nothingHeard : nil)
         } catch SpeechError.noMicrophone {
             end(.noMicrophone)
+        } catch SpeechError.interrupted {
+            end(.interrupted)
         } catch {
             end(.failed)
         }

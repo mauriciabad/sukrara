@@ -25,4 +25,9 @@ public nonisolated enum SpokenLanguage {
         let own = system.first { $0.hasPrefix(language + "-") }
         return Locale(identifier: own ?? ["es": "es-ES", "ca": "ca-ES"][language] ?? "en-US")
     }
+
+    /// Apple's Catalan recogniser writes *m'he posat* as *mai he posat*, "never" (19 of 19 sentences).
+    static func catalanAsSaid(_ text: String) -> String {
+        text.replacing(/\bmai he\b/.ignoresCase()) { _ in "m'he" }
+    }
 }
