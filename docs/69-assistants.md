@@ -1,7 +1,7 @@
 # 69 · Assistants: asking and logging by voice, and from AI chats
 
 Issues #200, #201. Checked 2026-12-26: makers' docs, SDKs and source, forums, and small tests on a Mac with made-up sentences and
-synthetic voices. **Nothing was tried on a phone, a speaker or with a real account**, and nothing is built. The meal log and dose advice
+synthetic voices. **Nothing was tried on a phone, a speaker or with a real account.** What is being built since: #200. The meal log and dose advice
 are out of scope. Reviewed by an agent that had no part in it.
 
 **Marks:** **C** read in the docs or the source · **M** measured here · **R** reported by someone · **?** unknown.
@@ -128,7 +128,7 @@ From what people report and what went wrong elsewhere ([evidence](evidence/69-as
 2. **The answer says the range and the age**, and whose glucose it is when it isn't your own. Once Sukrara itself shows no value, an assistant gets an error *without a number*: models misreported unusable data 45 % of the time when the tool said *ok*, 0 % when it said *error* (**C**, [study](https://arxiv.org/abs/2609.14758)).
 3. **Never a dose, a ratio or "take insulin".** The spoken sentence says *Ponte insulina* when high: assistants get it without that part. EU guidance counts software that recommends insulin doses as a medical device (**C**, MDCG 2019-11).
 4. **Save each thing as it is said**, then say back whose it is, the kind, the amount and what goes quiet: *"Guardado: 9 de rápida. Altas en silencio hasta las 15:32"*.
-5. **Quieting an alert needs a press of yours** (Q2).
+5. **When it quiets alerts is the person's choice** (Q2).
 6. **Ask only when it doesn't fit this person**: far over their usual, or the amount of their other insulin. Unanswered, it stays in the list as *to check*, quiets nothing and goes nowhere else until someone keeps, changes or deletes it. That is a new state, to be designed.
 7. **"Saved" only when the wearer's phone has it.** If it is off: *"Enviado. El móvil de Anna aún no lo tiene. No lo repitas"*. One request, one treatment, also when it is sent twice.
 8. **The next sentence corrects, *undo* takes back**, only what that assistant wrote. The phone shows a silent notice: *9u rapid, by voice · Undo*.
@@ -142,27 +142,29 @@ S: days · M: one to two weeks · L: more. Estimates, for one agent.
 |---|---|---|---|
 | **1** | The list and the door, asking first | everything stands on it | M |
 | **2** | **The Mac: ChatGPT, Claude and Spotlight, asking only** | the assistants named in #200, soonest, and nothing there can silence an alert | S |
-| | meanwhile: real voices, on a phone (proof 1) | decides step 3 | S |
-| **3** | **Android's microphone**: the rules, then logging and correcting | the wish itself, in one breath | M |
+| | meanwhile: real voices, on a phone (proof 1) | decides logging without the form | S |
+| **3** | **The microphone**: first it fills in the treatment form and *Save* stays a press, then logging and correcting without the form | the wish itself, in one breath. A form that is filled in can't log anything wrong by itself | M |
 | **4** | Prototype: the conversation on the person's own ChatGPT plan | any wording, several turns | S, then M |
 | **5** | AppFunctions, off by default | ready for Gemini and for 2027; testable from a computer now | S |
 | **6** | Siri, with the iPhone app · Pebble's dictation, after its first release | small on top of the list | S each |
 | **7** | Home Assistant | below | L |
-| – | Alerts spoken on a home speaker, as an issue of its own | | M |
+| – | Alerts for people's own automations (Q6) | | S |
 
 **Home Assistant waits** for the sharing format: it changed three times in December, and there an update needs the person and a restart, so each change would silence those homes. Freezing the few parts it needs would free it. About 0.3 % of its homes
 read a glucose sensor today, very roughly 250 in Spain. Its own strength is a house that speaks up by itself.
 
-## Decisions
+## Decided
 
-| | Question | Options, the recommended one first |
+By the owner, 2026-12-26. The work and its state: #200.
+
+| | Question | Decided |
 |---|---|---|
-| **Q1** | What comes first? | **Recommended: the list, then asking on the Mac** (Claude, ChatGPT, Spotlight), **while real voices are tested; then Android's microphone.** Small, safe, and assistants you named. · Android's microphone at once: your sentence soonest, on a recogniser nobody has measured with doses |
-| **Q2** | A spoken treatment is always logged at once. When does it quiet alerts? | **Recommended: at once if it began with a press on your own phone or watch, as when you type it. From anywhere else (*Hey Siri*, a speaker, a chat), when you tap the notice on your phone.** A guest, the TV or a text the chat reads can then never silence a low. The price: after a hands-free *Hey Siri*, highs go on ringing until the tap. · Always at once: no taps, and that risk. · Never before a tap: what most of the research proposed; one tap more with our microphone, whose screen already shows it. The first and third need a new alert scenario |
-| **Q3** | May Sukrara use an outside language model for free wording? | **Recommended: yes, as an option that is off**, on the person's own ChatGPT plan or key, after a prototype. OpenAI then reads the sentence and the answer. · No, rules only: private and offline. They asked about 47 of 204, and hold no conversation |
-| **Q4** | Does the project run anything on the internet? | **Recommended: no, for now.** Alexa for everybody waits, and so do ChatGPT and Claude on the phone. · The blind box: both chats, nobody else reads anything, a machine to keep for years. · A bridge that can read: Alexa too, and the promise *no server* ends |
-| **Q5** | Apply for Google's preview? | **Recommended: yes**, in your name. It costs a form, nothing waits for the answer, and admitted testers can use it without a review. · No: Gemini stays closed |
-| **Q6** | Alerts on a home speaker? | **Recommended: an hour's test first** on a real speaker: does it sound in Do Not Disturb? If it does: an extra voice, off by default, never *the* alarm. · No |
+| **Q1** | What comes first? | The list, asking on the Mac (Claude, ChatGPT, Spotlight), **and the microphone, in the treatment form too, on Android, the Mac and the iPhone**. Not the whole thing now |
+| **Q2** | When does a spoken treatment quiet alerts? | **An option. By default as any other treatment: at once.** (Recommended was: only what began with a press on one's own phone or watch.) It is needed from the first assistant that logs without a press on *Save*, and needs an alert scenario. The other choice: only once the person has tapped the notice |
+| **Q3** | An outside language model for free wording? | Yes: an option, off, on the person's own account, after a prototype |
+| **Q4** | Anything of ours on the internet? | **Open, to be researched further**: a proxy that takes encrypted requests, passes them on over Nostr and brings the answer back; or services that already offer Nostr over plain web requests; with a way to host it oneself, or decentralised |
+| **Q5** | Apply for Google's preview? | Yes |
+| **Q6** | Alerts on a home speaker? | Not ready-made, it would annoy. **What people need to automate it themselves**, as an option |
 
 ## To prove before building
 
