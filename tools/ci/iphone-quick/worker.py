@@ -56,12 +56,13 @@ def refs(which):
 
 class Question:
     def __init__(self, ref, sha):
-        self.sha, (self.asked, self.id, self.what) = sha, ref.rsplit("/", 1)[1].split("-")
+        self.ref, self.sha, (self.asked, self.id, self.what) = ref, sha, ref.rsplit("/", 1)[1].split("-")
         self.at = f"refs/quick/at/{RUN}-{self.id}-{self.what}"
         self.out = os.path.join(TEMP, f"{self.id}-{self.what}")
         self.process, self.withdrawn, self.done = None, False, False
 
-    def take(self, ref):
+    def take(self):
+        ref = self.ref
         if git("fetch", "-q", "--depth", "1", "origin", ref, check=False).returncode:
             return False  # another Mac has it
         with pushing:
@@ -136,6 +137,8 @@ def work(q, shooting):
     if f["what"] == "tests":
         q.run("tests.sh", FILTER=f["filter"], KOTLIN=kotlin)
     else:
+        if not os.path.exists(TEMP + "/ready") and not os.path.exists(TEMP + "/preparing"):
+            subprocess.Popen([HERE + "/prepare.sh", "pictures"])
         if shooting:
             shooting.join()  # the app it takes pictures of is copied, but there is one simulator
         if q.run("pictures.sh", "build", PAGES=f["pages"], KOTLIN=kotlin) and f["pages"] != "build":
@@ -164,15 +167,18 @@ def main():
         git("remote", "add", "origin", "https://github.com/" + os.environ["GITHUB_REPOSITORY"])
     git("config", "user.name", "ios-quick")
     git("config", "user.email", "ios-quick@localhost")
-    last, looked, shooting = time.time(), time.time(), None
+    last, looked, shooting, seen = time.time(), time.time(), None, {}
+    mine = os.environ.get("TAKES", "tests")
     while True:
         if time.time() - looked > 60 and not (shooting and shooting.is_alive()):
             newer(started)
             looked = time.time()
-        asks = refs("refs/quick/ask/*")
-        for ref, sha in sorted(asks or []):
-            q = Question(ref, sha)
-            if q.what in os.environ.get("TAKES", "tests pictures") and q.take(ref):
+        asks = [Question(ref, sha) for ref, sha in sorted(refs("refs/quick/ask/*") or [])]
+        for q in asks:
+            seen.setdefault(q.id + q.what, time.time())
+        # its own kind first; the other kind when nobody has come for it: it may have to compile everything, but it stands idle
+        for q in [q for q in asks if q.what in mine] + [q for q in asks if q.what not in mine and time.time() - seen[q.id + q.what] > 25]:
+            if q.take():
                 try:
                     shooting = work(q, shooting)
                 except Exception as e:  # the next question isn't to blame
