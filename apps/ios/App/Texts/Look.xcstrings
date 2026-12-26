@@ -86,6 +86,23 @@
         }
       }
     },
+    "%1$@ gets nothing now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ gets nothing now."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ no recibe nada ahora."
+          }
+        }
+      }
+    },
     "%1$@ gets the glucose and sends it here, by Bluetooth or through the internet.": {
       "extractionState": "manual",
       "localizations": {
@@ -392,23 +409,6 @@
         }
       }
     },
-    "%lld days": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld days"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld días"
-          }
-        }
-      }
-    },
     "%@ doesn't say which one": {
       "extractionState": "manual",
       "localizations": {
@@ -575,6 +575,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, más pequeñas si no caben"
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld days"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld días"
           }
         }
       }
@@ -2874,6 +2891,23 @@
         }
       }
     },
+    "Nothing has reached %1$@ yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing has reached %1$@ yet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no ha llegado nada a %1$@."
+          }
+        }
+      }
+    },
     "Nothing is connected yet. Choose where your glucose comes from.": {
       "extractionState": "manual",
       "localizations": {
@@ -3754,6 +3788,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Como Ejercicio, Actividad u Objetivo temporal"
+          }
+        }
+      }
+    },
+    "Sukrara also sends the glucose to %1$@, where the clinic can see it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara also sends the glucose to %1$@, where the clinic can see it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara también envía la glucosa a %1$@, donde la clínica puede verla."
+          }
+        }
+      }
+    },
+    "Sukrara also sends the treatments to %1$@, where the clinic can see them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara also sends the treatments to %1$@, where the clinic can see them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara también envía los tratamientos a %1$@, donde la clínica puede verlos."
           }
         }
       }

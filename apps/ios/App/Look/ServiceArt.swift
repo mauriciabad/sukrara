@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The apps and services on the map of how the glucose arrives (`FlowLine`); the Mac's app has its own.
 enum AppService: String {
-    case juggluco, nightscout, dexcom, sukrara
+    case juggluco, nightscout, dexcom, tidepool, sukrara
+    case libreView = "libreview"
     case libreLinkUp = "librelinkup"
     case careLink = "carelink"
     case miniMed = "minimed"
@@ -17,12 +18,13 @@ enum AppService: String {
     fileprivate var letter: (text: String, colour: Color)? {
         switch self {
         case .sukrara: nil
-        case .libreLinkUp, .libreApp: ("L", .tileOrange)
+        case .libreLinkUp, .libreApp, .libreView: ("L", .tileOrange)
         case .dexcom: ("D", .tileGreen)
         case .careLink: ("C", .tileBlue)
         case .miniMed: ("M", .tileBlue)
         case .nightscout: ("N", .tileGrey)
         case .juggluco: ("J", .tilePurple)
+        case .tidepool: ("T", .tilePurple)
         case .easyPatch, .easyView: ("E", .tileRust)
         }
     }

@@ -41,8 +41,8 @@ extension AppModel {
     var arrives: Arrives {
         Arrives(
             source: source, link: link, why: why, name: glucose.name, hasReadings: !readings.isEmpty,
-            pump: pump,
-            sensor: worn.flow)
+            pump: pump, sensor: worn.flow,
+            sends: ClinicSends.of(source, libreView, doors.sending.facts.tidepool))
     }
 }
 

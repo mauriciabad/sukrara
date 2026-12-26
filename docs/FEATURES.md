@@ -1546,11 +1546,12 @@ lane's colours, the drop waiting where the data waits).
 - **Signs**: Bluetooth, a phone (from one app to another on this phone: a notification, a broadcast, Juggluco's web
   server), Wi-Fi (the Mac's Juggluco on the network), a globe (the internet, the line dashed); Bluetooth and globe when it
   can be either or this device can't tell. A way that stopped keeps its sign before the break, when there is room.
-- **The clinic** (Android, your glucose; `clinicSends`, `ClinicSendsTest`): LibreView and Tidepool while they are signed
+- **The clinic** (Android and iPhone, your glucose; `clinicSends`, `ClinicSendsTest`): LibreView and Tidepool while they are signed
   in and on, with what each really gets (the glucose, or the treatments alone), broken while the upload is stopped.
   Neither set up: the one that takes this sensor's glucose (LibreView for a Libre 3 read here or a Libre 1 / 2 through
   Juggluco, else Tidepool) stands grey after Sukrara with *Set up*. Not suggested where another service already sends the
-  glucose on: CareLink, the Libre app, a Nightscout site. A Mac sends nothing, so it never shows one.
+  glucose on: CareLink, the Libre app, a Nightscout site. An iPhone shows them by the same rules (`ClinicSends`) and suggests
+  none. A Mac sends nothing, so it never shows one.
 - **The layout** (`FlowLayout`, cases `contracts/sources/flow-layout.json`): the same numbers on both apps, from 272 dp
   inside the card, 1x to 2x text. The long way is the lowest, what hears the same sensor as Sukrara stands in its column,
   one row where one row is true. A name that doesn't fit shrinks to 78 % at most; then the map turns, top to bottom.
@@ -6341,7 +6342,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
 
 - **The map** of [how the glucose arrives](#the-map-of-how-the-glucose-arrives-both-apps) on top (`ArrivesMap`; `Arrives` says
   what this iPhone knows, the Mac's `FlowLine` draws it): the way that works, where it stopped, and nothing as broken before the
-  first reading unless something says why. The clinic isn't on it.
+  first reading unless something says why. After Sukrara stand LibreView and Tidepool while they are on, with what each really gets of the
+  person's own glucose and whether it does (`ClinicSends`); one that isn't set up is never suggested there.
 - **Signing in** (`AccountPage`, the same in the first start): LibreLinkUp's email and password; Dexcom's country, username and
   password; Nightscout's address, https only, and a token or API secret if it needs one. Kept in this iPhone's Keychain. An
   account it already knows is offered first; several people sharing with one → *Whose glucose?*; no glucose there → *Try Again*,

@@ -517,7 +517,11 @@ private struct FlowCircle: View {
 
     /// The app's or the account's own icon; nil = a sign in a disc (Android's other apps too: a Mac's map has none of them).
     static func service(_ place: FlowPlace) -> AppService? {
-        switch place {
+        #if !os(macOS)  // a Mac sends nothing for the clinic
+            if place == .libreView { return .libreView }
+            if place == .tidepool { return .tidepool }
+        #endif
+        return switch place {
         case .juggluco: .juggluco
         case .libreApp: .libreApp
         case .miniMed: .miniMed

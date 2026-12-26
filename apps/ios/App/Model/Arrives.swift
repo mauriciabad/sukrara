@@ -14,12 +14,15 @@ nonisolated struct Arrives: Equatable, Sendable {
     var hasReadings = false
     var pump = PumpState.none
     var sensor: FlowSensor?
+    /// `ClinicSends`.
+    var sends: [FlowSend] = []
 
     func state(at now: Date) -> FlowState {
         var state = FlowState(
             device: .phone, whose: whose, source: flowSource, pump: system.flatMap(Self.flow))
         state.name = name
         state.sensor = sensor
+        state.sends = sends
         guard let kind = source.kind else { return state }
         func say(_ link: FlowLink, _ now: FlowNow) { if now != .works { state.links[link] = now } }
         switch kind {

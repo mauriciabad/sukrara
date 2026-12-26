@@ -105,14 +105,14 @@ struct LookTests {
     private func picture(
         _ kind: PhoneModel.SourceKind?, _ why: WhyFacts.State = .live, person: Whose? = .yours,
         reads: Bool = true,
-        status: WearerStatus? = nil
+        status: WearerStatus? = nil, sends: [FlowSend] = []
     ) -> FlowState {
         var link = LinkFacts()
         link.status = status
         return Arrives(
             source: SourceFacts(person: person, kind: kind), link: link, why: WhyFacts(state: why),
             name: "Ana",
-            hasReadings: reads
+            hasReadings: reads, sends: sends
         ).state(at: now)
     }
 
@@ -134,6 +134,34 @@ struct LookTests {
         #expect(source.links == [.otherSource: .broken] && source.otherSource == .libreLinkUp)
         let phone = picture(.sukrara, .wearerQuiet, person: .theirs, status: status)
         #expect(phone.links == [.other: .broken])
+    }
+
+    /// Only what the clinic really gets stands after Sukrara, and only of the person's own glucose.
+    @Test func theClinicIsOnTheMapWhileItGetsSomething() {
+        var libreView = LibreViewFacts()
+        var tidepool = TidepoolFacts()
+        func sends(_ kind: PhoneModel.SourceKind = .sensor, _ whose: Whose = .yours) -> [FlowSend] {
+            ClinicSends.of(SourceFacts(person: whose, kind: kind), libreView, tidepool)
+        }
+        #expect(sends().isEmpty)
+        (libreView.isOn, libreView.state, libreView.readsSensor) = (true, .sent, true)
+        #expect(sends() == [FlowSend(.libreView)] && sends(.sensor, .theirs).isEmpty)
+        // beside the Libre app only the treatments go up
+        libreView.beside = "Libre 3"
+        #expect(sends() == [FlowSend(.libreView, glucose: false)])
+        libreView.sends.treatments = false
+        #expect(sends().isEmpty)
+        libreView = LibreViewFacts()
+        (libreView.isOn, libreView.state) = (true, .otherDevice)
+        #expect(sends() == [FlowSend(.libreView, glucose: false, now: .broken)])
+        libreView.state = .signIn
+        (tidepool.isOn, tidepool.state) = (true, .waiting)
+        #expect(sends() == [FlowSend(.tidepool, now: .waiting)])
+        #expect(sends(.nightscout) == [FlowSend(.tidepool, glucose: false, now: .waiting)])
+        tidepool.state = .failing
+        #expect(sends(.libreLinkUp) == [FlowSend(.tidepool, now: .broken)])
+        let map = FlowMap.of(picture(.sensor, sends: sends()))
+        #expect(map.stops.contains { $0.place == .tidepool })
     }
 
     /// Every map of an iPhone is said in the contract's words, in both languages, and the package's table has them.
@@ -167,6 +195,11 @@ struct LookTests {
                             FlowMap.of(picture(kind, why, person: person, reads: reads, status: status)))
                     }
                 }
+            }
+        }
+        for now in [FlowNow.works, .waiting, .broken] {
+            for glucose in [true, false] {
+                maps.append(FlowMap.of(picture(.sensor, sends: [FlowSend(.libreView, glucose: glucose, now: now)])))
             }
         }
         let names = maps.flatMap { $0.stops.map(\.name) + $0.says.flatMap(\.args) }

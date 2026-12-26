@@ -56,6 +56,10 @@ enum FlowTexts {
         case .bothOnline: "Sukrara gets them through %1$@, on the internet."
         case .bothStopped: "Nothing new arrives from %1$@: neither the glucose nor the pump."
         case .chooseGlucose: "Choose where your glucose comes from."
+        case .clinicGlucose: "Sukrara also sends the glucose to %1$@, where the clinic can see it."
+        case .clinicStopped: "%1$@ gets nothing now."
+        case .clinicTreatments: "Sukrara also sends the treatments to %1$@, where the clinic can see them."
+        case .clinicWaiting: "Nothing has reached %1$@ yet."
         case .dexcomShare:
             "%1$@ sends the glucose to the Dexcom app by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet."
         case .dexcomSharePump:
