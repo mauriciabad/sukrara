@@ -22,7 +22,7 @@ private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: 1_798_243_
 @Suite struct WatchPaceTests {
     @Test func theDayIsSpreadAndEightStayForTheNight() {
         // 7 AM to 11 PM over 42
-        #expect(WatchPace.every(left: 50, now: at(7), night: night, calendar: utc) == 16 * 3600 / 42)
+        #expect(WatchPace.every(left: 50, now: at(7), night: night, calendar: utc) == 57_600.0 / 42)
         #expect(WatchPace.every(left: 8, now: at(12), night: night, calendar: utc) == nil)
         // never closer than ten minutes
         #expect(WatchPace.every(left: 50, now: at(22), night: night, calendar: utc) == 600)
