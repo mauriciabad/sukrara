@@ -6392,7 +6392,9 @@ use the made-up servers of `tools/`; no real account was tried.
 - **Whose pump**: an EasyView account can't say whose pump it reads, so its page asks *Is this your pump?* (*Is this Ana's pump?*) and
   **nothing of it shows, here or in an alert, before the answer**. It holds for the person whose glucose shows: another person or account is
   asked anew. The rule is `PumpPerson`'s, on every app.
-- **Not here yet**: the pump of this iPhone's own person isn't sent to followers.
+- **To your followers**: your own pump goes where your glucose goes, over the relays and Bluetooth, by Android's engine (`SharedPump` →
+  `PumpFromSwift`): what it does, its doses and parts, your set with its name and days, your usual and peak. Only while it shows here as
+  yours: a pump whose person isn't said, or the pump of somebody you follow, never goes out.
 
 **States and exits**: *CareLink's page closed* → back, nothing kept. *Refused, no internet, no answer, not in this country* → an alert, the
 page stays. *Nobody shares yet* → what they do in MiniMed Mobile, *Try Again*. *CareLink ended the sign-in* (another device took the login) →
@@ -6825,7 +6827,7 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 (`live/pump-care-memory.json`); `PumpCarePlan` says what is told, `PumpNotices` gives it to iOS after every alert of the glucose.
 
 - **Settings › Insulin Pump** (`PumpView`): its name and what it does now, *Active Insulin* with what it counts, how old that is
-  and from where; *Infusion Set*, *Reservoir*, *Pump Battery*; *Where Alerts Ring* and *High That Won't Come Down*; *Pump's
+  and from where, why nothing of it shows, and *Change Pump*; *Infusion Set*, *Reservoir*, *Pump Battery*; *Where Alerts Ring* and *High That Won't Come Down*; *Pump's
   Clock*; *Mode Names*. Active insulin as a graph, the mode and the status line are on home's card.
 - **Settings › Infusion Set** (`SetView`): the set worn with its drawing, its days left and the day it is due, as the card
   counts them; *Log Change…* (now or earlier, never later than now; which set; *Next change*); *Last Change*, a tap corrects or
@@ -6837,7 +6839,18 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
   on the set's page. **The pump's clock**, 30 min or more off this iPhone's, is told once for each pair of times, without a sound
   (only CareLink tells it).
 - **Where Alerts Ring** and **High That Won't Come Down**: contracts/alerts/SPEC.md §2 "Alert sources" and §9, by the same
-  timelines as every app. Home asks the first one once a pump shows beside one's own glucose.
+  timelines as every app. Home asks the first one once a pump shows beside one's own glucose. Until somebody answers, Sukrara's
+  switch is on. **A low without a sound here is asked first** (*No sound for lows and highs?*, `Quieter.silencesLows`), also when a
+  settings file brings it. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
+  while that one is heard; after a start not before it has spoken. What iOS is given to ring by itself is judged for the time it rings
+  (`AlertController.ringSettings(at:)`): once the pump's data would be old, the low repeats aloud. A very low rings whatever is answered.
+- **+** (`TreatmentEditor`): for who has a pump, or had a set changed in the last month, *Treatment* | *Set* (*Pod*, *Patch*) stands
+  in the title's place. What was typed on one side stays while the other shows, and ✓ goes there next. *Set* starts at now, or at the
+  time of a new reservoir nobody answered about (then **+** opens on it, unless a low or an alert is there); a change logged under 6
+  hours ago is corrected, not logged twice. A follower who may add treatments logs the followed person's.
+- **Choose your pump** (home): nobody said which, none shows, and this iPhone has signs of one (an EasyView account, a set of one's own,
+  a set changed in the last month). *Choose Pump* or *No Pump*; it can't be closed otherwise. **The first start** asks *Do you use an
+  insulin pump?* last before home, for one's own glucose, unless the source has said it (MiniMed, a Nightscout site).
 - **The log** names the set of a change, says a pump's bolus as the pump does (*2.1 of 4u*, *2u now, 1u over 2 h*) and has its
   automatic doses in stretches of their own: never treatments, they quiet nothing.
 
@@ -6846,10 +6859,11 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 *Reminders off* → their switch. *Snoozed* → comes back in an hour, or goes with a change. *A new reservoir asked about* →
 either answer, a set change logged, or 12 h. *The clocks differ* → set the pump's; swiped away it stays on the pump's page; *Turn Off* →
 *Tell Me When It Differs*. *The rings chosen* → the same three switches; another pump, or its data old, and every alert rings as set.
-*Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
+*No sound for lows and highs?* → *No Sound*, or *Cancel* and all is as it was. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
 their phone, greyed with that reason; *Log Change…* where they let you add treatments. *A build without Android's Kotlin* → reminders and clock greyed.
 
-Tests: `PumpCareTests`, `KotlinPumpCareTests`, `TimelineTests` (prompts, sources, pump).
+Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
+follower's device), `TimelineTests` (prompts, sources, pump).
 
 ## Import, export and report (iPhone)
 

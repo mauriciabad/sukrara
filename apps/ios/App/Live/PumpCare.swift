@@ -87,8 +87,7 @@ final class PumpCare {
 
     /// The person reads their own glucose here, so this iPhone reminds of their set.
     var isWearers: Bool { now.history != nil && !now.isTheirs && !now.isLinked }
-    /// They use a pump: one shows, or somebody said so.
-    /// Of somebody followed only what they share counts: the pump this iPhone's person chose is their own.
+    /// They use a pump: one shows, or this iPhone's person said so of their own glucose. Of somebody followed only what they share counts: the pump this iPhone's person chose is their own.
     var usesPump: Bool { now.pump.source != nil || !now.isTheirs && now.use.isUsed == true }
     var entries: [SiteEntry] { now.changes.compactMap(SiteEntry.init) }
     /// The pump's model id, when its source says it.
