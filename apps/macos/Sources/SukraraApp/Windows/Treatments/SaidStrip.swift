@@ -131,6 +131,7 @@ struct SaidStrip: View {
         case .languageUnavailable: L10n.t("This Mac can't understand \(language)")
         case .nothingHeard: L10n.t("Nothing heard. Try again, or type it")
         case .failed: L10n.t("Dictation stopped. Try again, or type it")
+        case .interrupted: L10n.t("Dictation was interrupted. Press the microphone to go on")
         case .downloaded: L10n.t("\(language) is on this Mac now. Press the microphone to speak")
         }
     }

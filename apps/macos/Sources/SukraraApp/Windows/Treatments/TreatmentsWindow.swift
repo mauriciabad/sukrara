@@ -104,6 +104,8 @@ public struct AddTreatmentView: View {
     /// Saying a treatment; nil = this Mac or this run can't, and `noVoice` says why.
     var voice: TreatmentDictation?
     var noVoice: String?
+    /// The alerts that ring now: one that begins closes the microphone, so that its sound isn't taken for speech.
+    var ringing: () -> Set<String> = { [] }
 
     public init(
         focus: Treatment.Kind, fields: TreatmentForm.Fields = .init(), when: TreatmentForm.When = .init(),
@@ -112,7 +114,7 @@ public struct AddTreatmentView: View {
         penDuplicates: @escaping ([Treatment]) -> [Treatment] = { _ in [] },
         quick: QuickActions? = nil,
         pumpDuplicates: @escaping ([Treatment]) -> [(t: Int64, units: Double)] = { _ in [] },
-        voice: TreatmentDictation? = nil, noVoice: String? = nil,
+        voice: TreatmentDictation? = nil, noVoice: String? = nil, ringing: @escaping () -> Set<String> = { [] },
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
     ) {
         _fields = State(initialValue: fields)
@@ -122,6 +124,7 @@ public struct AddTreatmentView: View {
         self.pumpDuplicates = pumpDuplicates
         self.voice = voice
         self.noVoice = noVoice
+        self.ringing = ringing
         initialFocus = focus
         self.focusRequests = focusRequests
         self.quiet = quiet
@@ -219,6 +222,7 @@ public struct AddTreatmentView: View {
                 voice?.cancel()
             }
             .animation(reduceMotion ? nil : .snappy, value: checkFirst)
+            .onChange(of: ringing()) { old, new in if !new.isSubset(of: old) { voice?.interrupt() } }
 
             .onChange(of: voice?.form) { _, said in
                 guard let said else { return }
