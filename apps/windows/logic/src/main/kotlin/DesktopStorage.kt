@@ -28,7 +28,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.supersedes
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 
 /**
@@ -151,52 +151,76 @@ class DesktopStorage(
     ): Int {
         // the person's data was deleted meanwhile; opened, it would be there again, and empty
         if (!damaged.exists()) return 0
-        val whose = Whose()
-        val rows = sqlite.open(damaged.path).use { old -> tables.sumOf { table -> copy(old, into, table, whose, without) } }
+        val way = Way(damaged)
+        // null = no database any more, by its first page
+        val rows = way.read { sqlite.open(damaged.path) }?.use { old -> tables.sumOf { table -> copy(old, into, table, way, without) } } ?: 0
+        // all of it locked: a disk that is broken somewhere gives something
+        if (way.refused && !way.gave) throw SQLiteException("Error code: $UNREAD, message: nothing of the copy can be read now")
+        unread -= damaged
         // on the disk before it counts as done: a PC that goes off now would lose the newest of them
         into.useWriterConnection { it.usePrepared("PRAGMA wal_checkpoint(PASSIVE)") { s -> s.step() } }
         return rows
     }
 
-    /** Where the copy's readings came from, as far as they can be read: some that a followed Sukrara sent, some from anywhere else. */
-    private class Whose {
+    /** One look through [copy], from its first row to its last. */
+    private inner class Way(private val copy: File) {
+        /** Some of it couldn't be read, and was passed over as if it were damaged; and some row could. */
+        var refused = false
+            private set
+        var gave = false
+            private set
+
+        /** Where its readings came from, as far as they can be read: some that a followed Sukrara sent, some from anywhere else. */
         private var received = false
         private var others = false
 
-        fun saw(readings: List<Map<String, Any?>>) = readings.forEach { if (it["source"] in RELAYED) received = true else others = true }
+        fun saw(table: String, rows: List<Map<String, Any?>>) {
+            gave = true
+            if (table == "readings") rows.forEach { if (it["source"] in RELAYED) received = true else others = true }
+        }
 
         /** Whoever had it followed somebody. Also when its readings say nothing: then no entry goes out as this person's that may be another's. */
         val followed get() = received || !others
+
+        /**
+         * null = damaged there. A file that can't be opened just now says nothing of its rows: the whole of it is tried again ([DamagedDatabase]).
+         * So is one that can't be read: another program may have a part of it locked, which Windows tells like a disk that is broken there. A disk
+         * is still broken after [MOST_UNREAD] times, about a minute, and is stepped over ([refused]).
+         */
+        fun <T> read(block: () -> T): T? =
+            try {
+                block()
+            } catch (e: SQLiteException) {
+                if (e.passing || e.code == UNREAD && unread.merge(copy, 1, Int::plus)!! <= MOST_UNREAD) throw e
+                if (e.code == UNREAD) refused = true
+                null
+            }
     }
 
-    /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on a page's rows later. */
+    /** How often a look through each copy ended in this run because a part of it couldn't be read. */
+    private val unread = ConcurrentHashMap<File, Int>()
+
+    /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on where it can be read again. */
     private suspend fun copy(
         old: SQLiteConnection,
         into: RoomDatabase,
         table: String,
-        whose: Whose,
+        way: Way,
         without: () -> Set<String>?,
     ): Int {
-        val last = readable { old.prepare("SELECT max(rowid) FROM `$table`").use { if (it.step()) it.getLong(0) else 0L } } ?: Long.MAX_VALUE
         var at = Long.MIN_VALUE
         var size = BATCH
-        var step = STEP
         var added = 0
-        while (at < last) {
-            val rows = readable { rows(old, table, at, size) }
+        while (at < Long.MAX_VALUE) {
+            val rows = way.read { rows(old, table, at, size) }
             when {
                 rows == null && size > 1 -> size = 1
-                rows == null && last == Long.MAX_VALUE && step > MOST_STEP -> return added
-                rows == null -> {
-                    at = maxOf(at, 0L) + step
-                    step *= 2
-                }
+                rows == null -> at = beyond(at) { way.read { rows(old, table, it, 1) } != null }
                 rows.isEmpty() -> return added
                 else -> {
-                    if (table == "readings") whose.saw(rows)
-                    added += store(into, table, rows, whose, without() ?: return added)
+                    way.saw(table, rows)
+                    added += store(into, table, rows, way, without() ?: return added)
                     at = rows.last().getValue(ROWID) as Long
-                    step = STEP
                     size = minOf(size * 2, BATCH)
                 }
             }
@@ -204,17 +228,63 @@ class DesktopStorage(
         return added
     }
 
-    private fun rows(old: SQLiteConnection, table: String, at: Long, size: Int): List<Map<String, Any?>> =
-        old.prepare("SELECT rowid AS $ROWID, * FROM `$table` NOT INDEXED WHERE rowid > ? ORDER BY rowid LIMIT ?").use { s ->
-            s.bindLong(1, at)
-            s.bindLong(2, size.toLong())
-            buildList { while (s.step()) add((0 until s.getColumnCount()).associate { s.getColumnName(it) to s.value(it) }) }
+    /**
+     * The rowid from which a table can be read again, when the row after [at] can't be: in steps that double (the page of a tree's branch has
+     * the way to thousands of rows), then back in halves to where the gap ends, as on Android. [Long.MAX_VALUE] = nowhere.
+     */
+    private fun beyond(
+        at: Long,
+        readable: (after: Long) -> Boolean,
+    ): Long {
+        fun goesOn(after: Long) = after == Long.MAX_VALUE || readable(after)
+
+        fun next(
+            from: Long,
+            step: Long,
+        ) = if (Long.MAX_VALUE - from > step) from + step else Long.MAX_VALUE
+        var bad = maxOf(at, 0L)
+        var step = STEP
+        while (!goesOn(next(bad, step))) {
+            bad = next(bad, step)
+            step *= 2
         }
+        var good = next(bad, step)
+        while (good - bad > 1) (bad + (good - bad) / 2).let { if (goesOn(it)) good = it else bad = it }
+        return good
+    }
+
+    /**
+     * The next [size] rows of [table] after rowid [at]; null = they don't follow on it. From the row after [at] on, not from [at]: SQLite looks for
+     * that one, which may be the last on a damaged page.
+     *
+     * A write that landed in the wrong place leaves a whole page there from elsewhere in the table, and read in order SQLite says nothing: rows
+     * from before would be read again and again, and from rows further on it would go on behind them, past all that lies between.
+     */
+    private fun rows(old: SQLiteConnection, table: String, at: Long, size: Int): List<Map<String, Any?>>? {
+        fun after(at: Long, size: Int) =
+            old.prepare("SELECT rowid AS $ROWID, * FROM `$table` NOT INDEXED WHERE rowid >= ? ORDER BY rowid LIMIT ?").use { s ->
+                s.bindLong(1, at + 1)
+                s.bindLong(2, size.toLong())
+                buildList { while (s.step()) add((0 until s.getColumnCount()).associate { s.getColumnName(it) to s.value(it) }) }
+            }
+
+        fun Map<String, Any?>.id() = getValue(ROWID) as Long
+        val rows = after(at, size)
+        var before = maxOf(at, 0L)
+        for (row in rows) {
+            val id = row.id()
+            if (id <= before) return null
+            // rows that were deleted leave a gap too: looked for in the middle of it, the next one is this one then
+            if (id - before > STEP && (after(before + (id - before) / 2, 1).firstOrNull()?.id() ?: id) < id) return null
+            before = id
+        }
+        return rows
+    }
 
     /** [rows] in the new database, all or none; how many of them it has now. */
-    private suspend fun store(into: RoomDatabase, table: String, rows: List<Map<String, Any?>>, whose: Whose, left: Set<String>): Int {
+    private suspend fun store(into: RoomDatabase, table: String, rows: List<Map<String, Any?>>, way: Way, left: Set<String>): Int {
         val longAgo = DamagedDatabase.LONG_AGO in left
-        val linkLeft = DamagedDatabase.LINK_LEFT in left || longAgo && whose.followed
+        val linkLeft = DamagedDatabase.LINK_LEFT in left || longAgo && way.followed
         val owed = rows.map { it - ROWID }.filter { it["source"] !in left }
         val wanted =
             when {
@@ -301,22 +371,6 @@ class DesktopStorage(
             else -> bindText(i, v.toString())
         }
 
-    /**
-     * null = damaged there. A file that can't be opened just now says nothing of its rows: the whole of it is tried again ([DamagedDatabase]).
-     * So is one that can't be read: another program may have a part of it locked, which Windows tells like a disk that is broken there. A disk
-     * is still broken after [MOST_UNREAD] times, about a minute, and is stepped over.
-     */
-    private fun <T> readable(block: () -> T): T? =
-        try {
-            block()
-        } catch (e: SQLiteException) {
-            if (e.passing || e.code == UNREAD && unread.getAndIncrement() < MOST_UNREAD) throw e
-            null
-        }
-
-    /** How often a salvage of this run ended because a part of the file couldn't be read. */
-    private val unread = AtomicInteger()
-
     /** Windows' performance counter goes on through sleep. */
     override fun elapsedMs() = System.nanoTime() / 1_000_000
 
@@ -341,8 +395,8 @@ class DesktopStorage(
         /** Two seconds for a program that has a database open. */
         private const val TRIES = 20
         private const val AGAIN_MS = 100L
+        /** The first step over rows that can't be read (a page holds more), and the gap between two rows that is looked into. */
         private const val STEP = 32L
-        private const val MOST_STEP = 1L shl 24
     }
 }
 
@@ -352,7 +406,11 @@ private val SQLiteException.damage get() = code in setOf(11, 26)
 /** SQLITE_BUSY, SQLITE_LOCKED or SQLITE_CANTOPEN: somebody has the file for a moment, as a virus scanner does. */
 private val SQLiteException.passing get() = code in setOf(5, 6, 14)
 
-private val SQLiteException.code get() = Regex("Error code: (\\d+),").matchAt(message.orEmpty(), 0)?.groupValues?.get(1)?.toInt()
+/**
+ * The bundled SQLite says it in the message, with more in its upper bits, as which way of reading failed (266: a page of SQLITE_IOERR) or
+ * that an index is what is damaged (779).
+ */
+private val SQLiteException.code get() = Regex("Error code: (\\d+)").matchAt(message.orEmpty(), 0)?.groupValues?.get(1)?.toInt()?.and(0xff)
 
 /** [driver], telling [damaged] when any statement runs into a damaged page. */
 internal class Noticing(private val driver: SQLiteDriver, private val damaged: () -> Unit) : SQLiteDriver {
