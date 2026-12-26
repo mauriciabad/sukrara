@@ -5,7 +5,8 @@ import SukraraAlerts
 
 /// What a change of the alerts' settings makes quieter of the two that keep a person safe, a very low and no readings: asked
 /// before it holds (the owner, 2026-12-25). Whatever changed it: what would ring at each minute of a day is compared before
-/// and after. Levels, repeats and the other alerts are no part of it, but for one: a low that only the pump rings for.
+/// and after. So is a low that would wait longer, and one that only the pump would ring for. Levels, repeats and the other alerts
+/// are no part of it.
 nonisolated struct Quieter: Equatable, Sendable {
     /// One alert that comes more quietly then.
     struct Loss: Hashable, Sendable {
@@ -26,6 +27,8 @@ nonisolated struct Quieter: Equatable, Sendable {
     var losses: [Loss]
     /// *Alert sources* without Sukrara: a low that rang here comes without a sound, and so do highs and fast changes (SPEC §2).
     var silencesLows = false
+    /// A low alerts later than before: only after this many minutes in a row. nil = no later.
+    var lowWaits: Int?
 
     static let kinds: [AlertKind] = [.veryLow, .noData]
 
@@ -33,11 +36,21 @@ nonisolated struct Quieter: Equatable, Sendable {
     static func from(_ old: AlertSettings, to new: AlertSettings, alarmsAllowed: Bool) -> Quieter? {
         let losses = kinds.flatMap { losses($0, old, new, alarmsAllowed) }
         let allOff = old.on && !new.on
+        let lowWaits = lowWaits(old, new)
         let silencesLows =
             old.preset != .quiet && new.preset == .quiet
             && [false, true].contains { new.reach(.low, atNight: $0, alarmsAllowed: alarmsAllowed) > .silent }
-        guard !losses.isEmpty || allOff || silencesLows else { return nil }
-        return Quieter(allOff: allOff, losses: losses, silencesLows: silencesLows)
+        guard !losses.isEmpty || allOff || silencesLows || lowWaits != nil else { return nil }
+        return Quieter(allOff: allOff, losses: losses, silencesLows: silencesLows, lowWaits: lowWaits)
+    }
+
+    /// Only a low that comes at some time of the day, before and after, can come later.
+    private static func lowWaits(_ old: AlertSettings, _ new: AlertSettings) -> Int? {
+        let comes = { (rules: AlertSettings) in
+            rules.on && (rules[.low].on || rules.night.applies && rules.night[.low].on)
+        }
+        let minutes = new.persistence.lowMin
+        return minutes > old.persistence.lowMin && comes(old) && comes(new) ? minutes : nil
     }
 
     private static func losses(

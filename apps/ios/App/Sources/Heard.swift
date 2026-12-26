@@ -220,7 +220,7 @@ nonisolated extension FollowerSnapshot {
             status: wearerStatus, heardAt: lastHeard(at: now).map { Int($0.timeIntervalSince1970) },
             now: Int(now.timeIntervalSince1970))
         guard case .source(var status, _) = quiet else {
-            return WhyFacts(state: online ? .wearerQuiet : .offline, since: newest)
+            return WhyFacts(state: online || LinkPath.of(self) == .nearby ? .wearerQuiet : .offline, since: newest)
         }
         if status.st == "warmingUp", let sensor, TimeInterval(sensor.warmupEnd) > now.timeIntervalSince1970 {
             return WhyFacts(
@@ -239,9 +239,10 @@ nonisolated extension FollowerSnapshot {
     }
 
     /// Where following stands, for the screens.
-    func linkFacts(at now: Date, me: String?, opened: InviteFacts?) -> LinkFacts {
+    func linkFacts(at now: Date, me: Profile?, opened: InviteFacts?) -> LinkFacts {
         var facts = LinkFacts(
-            of: identity, name: Profile.shownName(wearer?.name), me: me, heard: lastHeard(at: now), opened: opened)
+            of: identity, name: Profile.shownName(wearer?.name), picture: wearer?.avatar, me: me?.name,
+            myPicture: me?.avatar, heard: lastHeard(at: now), opened: opened)
         switch link {
         case .notFollowing, .joining: facts.state = .none
         case .requested(let code, let name, let pairing):
@@ -259,6 +260,7 @@ nonisolated extension FollowerSnapshot {
         case .broken(.keyUnreadable): facts.state = .following
         case .broken: facts.state = .broken
         }
+        facts.nearby = nearbyFacts
         facts.path =
             switch LinkPath.of(self) {
             case .nearby: .nearby

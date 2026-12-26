@@ -142,9 +142,6 @@ private struct LibreAccountPage: View {
     @State private var password = ""
     @State private var work = PageWork()
     @State private var problem: Problem?
-    @FocusState private var focus: Field?
-
-    private enum Field { case email, password }
 
     var body: some View {
         StartPage(
@@ -158,19 +155,7 @@ private struct LibreAccountPage: View {
                 )
         ) {
             Section {
-                TextField("Email", text: $email)
-                    .textContentType(.username)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($focus, equals: .email)
-                    .submitLabel(.next)
-                    .onSubmit { focus = .password }
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($focus, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit(signIn)
+                EmailAndPassword(email: $email, password: $password, done: signIn)
             } footer: {
                 Text("Sent only to LibreView, and not kept.")
             }
@@ -407,7 +392,9 @@ private struct LevelsList: View {
                     await model.set(alerts: draft.rules)
                 } then: {
                     problem = $0
-                    if $0 == nil { goOn() }
+                    guard $0 == nil else { return }
+                    model.doors.settings.confirmLevels(at: model.now)
+                    goOn()
                 }
             } label: {
                 MainLabel(title: "Confirm Levels", isWorking: work.isRunning)

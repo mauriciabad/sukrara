@@ -33,10 +33,11 @@ import Testing
 
     // MARK: A first start
 
-    /// The Keychain outlives a deleted app: whoever has it next shares with none of the followers of before.
+    /// The Keychain outlives a deleted app: whoever has it next shares with none of the followers of before, and sends nothing to the
+    /// LibreView account of before.
     @Test func aDeletedAppsFollowersAreForgotten() async throws {
         let servers = MadeUpServers()
-        let all = LiveShare.accounts + [MacSettings.dexcomShareSecretAccount]
+        let all = LiveShare.accounts + LiveLibreView.accounts + [MacSettings.dexcomShareSecretAccount]
         for account in all { try servers.secrets.write(Data("kept".utf8), account: account) }
         let (desk, told) = (servers.desk(sensor: HandSensor()), Told())
         desk.begin(told)

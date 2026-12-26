@@ -47,6 +47,6 @@ struct LogView: View {
                 AddTreatmentButton(why: Greyed(model.logLock)) { job = .add(focus: nil) }
             }
         }
-        .sheet(item: $job) { TreatmentEditor(job: $0) }
+        .sheet(item: $job) { TreatmentSheet(job: $0) }
     }
 }

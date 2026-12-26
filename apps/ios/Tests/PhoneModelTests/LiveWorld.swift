@@ -22,34 +22,42 @@ final class LiveWorld {
     /// Who sends to the followers; made anew with each start of the app, as the real one.
     typealias Shares = (LiveFiles) -> (engine: LiveShare.Engine, secrets: any SecretStoring)?
     private let shares: Shares
+    /// Who sends the sensor's words to LibreView; made anew as well.
+    typealias Uploads = (LiveFiles) -> LiveLibreView.Engine?
+    private let uploads: Uploads
     /// The wake of the followers' alerts.
     private(set) var followersWake = HandWake()
     /// How often the app asked iOS for time, and how many pieces it hasn't given back.
     let held = Held()
+    /// The person's keychain in iCloud.
+    let cloud = MadeUpCloud()
 
     /// What the widgets and the Live Activity get, for the tests that look there.
     private let outside: (any Outside)?
 
     init(
         at now: Date = Date(timeIntervalSince1970: 1_800_000_000), outside: (any Outside)? = nil,
-        shares: @escaping Shares = { _ in nil }
+        shares: @escaping Shares = { _ in nil }, uploads: @escaping Uploads = { _ in nil }
     ) {
         clock = FakeClock(now, steady: true)
         self.outside = outside
         self.shares = shares
-        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
+        self.uploads = uploads
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
     private static func make(
         _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL,
-        _ outside: (any Outside)?, _ shares: Shares, _ followersWake: HandWake, _ held: Held
+        _ outside: (any Outside)?, _ shares: Shares, _ uploads: Uploads, _ followersWake: HandWake, _ held: Held,
+        _ cloud: MadeUpCloud
     ) -> LiveLogic {
         let files = LiveFiles(paths: SukraraPaths(home: home))
         return LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside,
-            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files),
+            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files), cloud: cloud,
+            uploads: uploads(files),
             hold: { _ in held.take() }, followersWake: { followersWake }, pumpRules: SimplePumpRules())
     }
 
@@ -75,7 +83,7 @@ final class LiveWorld {
         wake = HandWake()
         seen = Seen()
         followersWake = HandWake()
-        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, uploads, followersWake, held, cloud)
     }
 
     func tell(_ news: SourceNews) async { await tell([news]) }
@@ -157,6 +165,7 @@ final class Seen {
     var alerts = AlertFacts()
     var source = SourceFacts()
     var link = LinkFacts()
+    var libreView: LibreViewFacts?
     var isReady = false
 
     func take(_ fact: Fact) {
@@ -171,6 +180,7 @@ final class Seen {
         case .alerts(let it): alerts = it
         case .link(let it): link = it
         case .source(let it): source = it
+        case .libreView(let it): libreView = it
         case .ready: isReady = true
         }
     }
@@ -221,6 +231,8 @@ final class HandDesk: Desk {
         forgets()
         return .success(())
     }
+    var resends: [Int] = []
+    func resend(from minute: Int) { resends.append(minute) }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
 }
 
@@ -265,4 +277,37 @@ final class Rings: AlertNotifying {
     func postTest(_ kind: AlertKind) {}
     func log(_ line: String) { noted?(line) }
     func monitoringStopped(_ reason: String?) {}
+}
+
+/// A person's keychain in iCloud, of all their devices.
+nonisolated final class MadeUpCloud: IdentityKeeping {
+    struct Item: Equatable, Sendable {
+        var key: String
+        var name: String?
+    }
+    struct Refused: Error {}
+
+    private let state = Mutex<(items: [String: Item], refuses: Bool)>(([:], false))
+    var items: [String: Item] {
+        get { state.withLock { $0.items } }
+        set { state.withLock { $0.items = newValue } }
+    }
+    /// iOS doesn't let it write.
+    var refuses: Bool {
+        get { state.withLock { $0.refuses } }
+        set { state.withLock { $0.refuses = newValue } }
+    }
+
+    func all() throws -> [KeptIdentity] {
+        items.sorted { $0.key < $1.key }.map { KeptIdentity(id: $0.key, name: $0.value.name) }
+    }
+    func key(of id: KeptIdentity.ID) throws -> String? { items[id]?.key }
+    func keep(_ key: String, as id: KeptIdentity.ID, name: String?) throws {
+        if refuses { throw Refused() }
+        items[id] = Item(key: key, name: name)
+    }
+    func forget(_ id: KeptIdentity.ID) throws {
+        if refuses { throw Refused() }
+        items[id] = nil
+    }
 }

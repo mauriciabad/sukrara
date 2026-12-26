@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if DEBUG
     import Foundation
+    import SukraraShare
 
     /// Who follows in a made-up state: `-sharing asked` beside `-scene`, or Settings › Debug.
     enum SharingScene: String, CaseIterable, Identifiable {
         case nobody, followers, asked, askedTwice, off, offline, elsewhere, starting, stuck, broken,
-            left, allLeft, newIPhone, later
+            left, allLeft, newIPhone, older, later, unasked
 
         var id: Self { self }
 
@@ -26,7 +27,9 @@
             case .left: "One stopped following"
             case .allLeft: "The only one stopped following"
             case .newIPhone: "A new iPhone"
+            case .older: "Back from a backup"
             case .later: "As a release build"
+            case .unasked: "Never asked about iCloud"
             }
         }
 
@@ -36,15 +39,32 @@
 
         func facts(isYours: Bool, now: Date) -> SharingFacts {
             var facts = SharingFacts(state: .sharing, name: "Alex", reach: .connected)
+            facts.picture = .v1(c: 0, s: "drop", a: 45, n: 4)
+            facts.backup.isInCloud = true
+            facts.backup.list = now.addingTimeInterval(-3 * 86_400)
+            facts.past = [
+                PastFollower(
+                    id: "p1", name: "Berta", since: now.addingTimeInterval(-90 * 86_400),
+                    until: now.addingTimeInterval(-26 * 3600), hasLeft: true, picture: .v1(c: 6, s: "dots", a: 0, n: 7)),
+                PastFollower(
+                    id: "p2", name: "Colònies", since: now.addingTimeInterval(-150 * 86_400),
+                    until: now.addingTimeInterval(-140 * 86_400), hasLeft: false),
+            ]
             facts.followers = [
-                Follower(id: "f1", name: "Marta", since: now.addingTimeInterval(-180 * 86_400), canAdd: true),
-                Follower(id: "f2", name: "Joan", since: now.addingTimeInterval(-22 * 86_400), canAdd: false),
+                Follower(
+                    id: "f1", name: "Marta", since: now.addingTimeInterval(-180 * 86_400), canAdd: true,
+                    picture: .v1(c: 3, s: "rings", a: 90, n: 2)),
+                Follower(
+                    id: "f2", name: "Joan", since: now.addingTimeInterval(-22 * 86_400), canAdd: false,
+                    picture: .v1(c: 1, s: "cube", a: 30, n: 3)),
                 Follower(
                     id: "f3", name: "Escola del Mar", since: now.addingTimeInterval(-3 * 86_400), canAdd: false,
                     updatesThere: true),
             ]
             switch self {
-            case .nobody: facts = SharingFacts(state: .never)
+            case .nobody:
+                facts = SharingFacts(state: .never)
+                facts.backup.asksForCloud = true
             case .followers: facts.invites = [Self.invite(2, "Grandma", hoursAgo: 5, now)]
             case .asked: facts.requests = [Self.request(1, "Pau", for: "my brother", now)]
             case .askedTwice:
@@ -62,8 +82,15 @@
             case .allLeft:
                 facts.followers = []
                 facts.left = [LeftFollower(id: "l1", name: "Berta", at: now.addingTimeInterval(-2 * 3600))]
-            case .newIPhone: facts = SharingFacts(state: .never, name: "Alex", lost: ["Marta", "Joan"])
+            case .newIPhone:
+                facts = SharingFacts(state: .never, name: "Alex", lost: ["Marta", "Joan"])
+                facts.backup.asksForCloud = true
+                facts.backup.others = [
+                    KeptIdentity(id: "one", name: "Alex", kept: now.addingTimeInterval(-40 * 86_400))
+                ]
+            case .older: facts = SharingFacts(state: .older, name: "Alex", olderList: ["Marta", "Joan"])
             case .later: break
+            case .unasked: (facts.backup.isInCloud, facts.backup.asksForCloud) = (false, true)
             }
             if !isYours { (facts.state, facts.reach) = (.notYours, .off) }
             return facts
@@ -95,6 +122,7 @@
 
         init(_ facts: SharingFacts, wait: Double = 0.7, asksAfter: Double = 8, tell: @escaping (Fact) -> Void) {
             self.facts = facts
+            self.facts.nearby = .atLaunch(facts.followers)
             self.wait = wait
             self.asksAfter = asksAfter
             self.tell = tell
@@ -109,7 +137,7 @@
 
         private var refusal: Refusal? {
             switch facts.lock {
-            case .starting, .notYours, .unreadable, .elsewhere: .notAllowed
+            case .starting, .notYours, .unreadable, .older, .elsewhere: .notAllowed
             case .off, nil: nil
             }
         }
@@ -180,9 +208,10 @@
             return done()
         }
 
-        func set(name: String) async -> Answer {
+        func set(me: Me) async -> Answer {
             await work()
-            facts.name = name
+            facts.name = me.name
+            facts.picture = me.picture ?? facts.picture
             return done()
         }
 
@@ -207,8 +236,93 @@
             return done()
         }
 
+        func recoveryCode(password: String) async -> String? {
+            await work()
+            return "ncryptsec1example" + String(repeating: "qpzry9x8gf2tvdw0s3jn54khce6mua7l", count: 5)
+        }
+
+        func codeIsKept() async {
+            facts.backup.codeKept = .now
+            _ = done()
+        }
+
+        func set(inCloud: Bool) async -> Answer {
+            await work()
+            (facts.backup.isInCloud, facts.backup.asksForCloud) = (inCloud, false)
+            return done()
+        }
+
+        /// Any code but *wrong* brings two; those of now are told first.
+        func bring(_ with: BringWith, replaces: Bool) async -> Result<Int, NotBrought> {
+            await work()
+            if case .code("wrong", _) = with { return .failure(.notACode) }
+            isCancelled = false
+            let all = facts.followers.count
+            for told in 0..<(replaces ? all : 0) where !isCancelled {
+                facts.telling = TellingFollowers(told: told, of: all)
+                _ = done()
+                await work()
+            }
+            facts.telling = nil
+            if isCancelled {
+                _ = done()
+                return .failure(.cancelled)
+            }
+            (facts.state, facts.reach, facts.lost, facts.backup.others) = (.sharing, .connected, [], [])
+            facts.followers = [
+                Follower(id: "b1", name: "Marta", since: .now, canAdd: true),
+                Follower(id: "b2", name: "Joan", since: .now, canAdd: false),
+            ]
+            _ = done()
+            return .success(2)
+        }
+
+        func startAnew() async -> Answer {
+            await work()
+            (facts.followers, facts.requests, facts.invites, facts.past) = ([], [], [], [])
+            return done()
+        }
+
+        private var isCancelled = false
+        func cancelReplace() { isCancelled = true }
+
+        func goOnWithOlderList() async -> Answer {
+            await work()
+            facts = SharingScene.followers.facts(isYours: true, now: .now)
+            return done()
+        }
+
         func sawWhoLeft() async {
             facts.left = []
+            _ = done()
+        }
+
+        func set(nearby: Bool) async -> Answer {
+            await work()
+            facts.nearby?.isOn = nearby
+            facts.nearby?.state = nearby ? .on : .off
+            if !nearby { facts.nearby?.devices = [] }
+            return done()
+        }
+
+        /// Somebody beside asks after some seconds.
+        func pairNearby() async -> Answer {
+            await work()
+            guard facts.name != nil else { return .failure(.notAllowed) }
+            (facts.state, facts.reach) = (.sharing, .connected)
+            facts.nearby?.pairingEnds = .now.addingTimeInterval(600)
+            Task {
+                try? await Task.sleep(for: .seconds(asksAfter))
+                guard facts.nearby?.pairingEnds != nil else { return }
+                facts.nearby?.pairingEnds = nil
+                facts.requests.append(.beside)
+                _ = done()
+            }
+            return done()
+        }
+
+        func endPairing() async {
+            facts.nearby?.pairingEnds = nil
             _ = done()
         }
 

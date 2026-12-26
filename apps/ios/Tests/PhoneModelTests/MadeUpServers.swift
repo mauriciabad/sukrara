@@ -144,7 +144,8 @@ final class Told {
         case .stored(let done): done()
         case .forgotten(let id): forgotten.append(id)
         case .scanned: scans.append(history)
-        case .answered: break
+        case .answered, .worn, .resent: break
+        case .said(_, let done): done()
         }
     }
 

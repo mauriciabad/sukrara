@@ -55,6 +55,7 @@ private struct AlertsList: View {
                     }
                 }
             }
+            NoAnswerRows(draft: draft)
             AutomaticMuteRows(title: "Automatic Mute", rules: draft.rules)
             PumpWearerRows()
             Section("Sounds") {
@@ -63,6 +64,7 @@ private struct AlertsList: View {
                 }
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
+            Section { NavigationLink(.settings("Fine-Tuning")) { FineTuningView(draft: draft) } }
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
@@ -80,6 +82,7 @@ enum AlertsPage: Hashable {
     case mute(AutomaticMute)
     /// nil = the pack of every alert without a sound of its own.
     case sound(AlertKind?)
+    case noAnswer
 }
 
 extension View {
@@ -92,6 +95,7 @@ extension View {
             case .byDay(let kind): AlertView(kind: kind, draft: draft)
             case .mute(let mute): AutomaticMuteView(mute: mute, draft: draft)
             case .sound(let kind): SoundView(kind: kind, draft: draft)
+            case .noAnswer: NoAnswerView(draft: draft)
             }
         }
     }

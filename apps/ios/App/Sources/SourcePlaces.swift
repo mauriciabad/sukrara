@@ -17,6 +17,8 @@ struct SourcePlaces {
     var careLink: any CareLinkHTTP
     var easyView: any EasyViewHTTP
     var relays: FollowerRuntime.RelayFactory
+    /// The way to the phone of whoever is followed when it is near; nil = none, for what is made up.
+    var nearby: FollowerRuntime.NearbyFactory?
     /// Whether the glucose is made up: the screens then say so.
     var isMadeUp = false
     /// Where one's own glucose goes out when it is made up: a relay on this computer; nil = nowhere.
@@ -31,7 +33,9 @@ struct SourcePlaces {
             libreViewStatus: URLSessionLibreLinkUpHTTP(), dexcomShare: URLSessionDexcomShareHTTP(),
             nightscout: URLSessionNightscoutHTTP(), careLink: URLSessionCareLinkHTTP(),
             easyView: URLSessionEasyViewHTTP(),
-            relays: { relays, key in RelayPool(relays: relays, authKey: key, crypto: crypto) })
+            relays: { relays, key in RelayPool(relays: relays, authKey: key, crypto: crypto) },
+            nearby: ThisBluetooth.isThere
+                ? { NearbyCentral(identity: $0, crypto: crypto, manner: .iPhone) } : nil)
     }
 
     /// `real`, or in a debug build the made-up servers in tools/ on this computer, asked for at the start:

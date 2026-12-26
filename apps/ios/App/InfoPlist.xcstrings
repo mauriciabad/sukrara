@@ -9,8 +9,8 @@
     },
     "NSBluetoothAlwaysUsageDescription" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sensor sends its readings over Bluetooth, also while Sukrara is closed." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu sensor envía sus lecturas por Bluetooth, también con Sukrara cerrada." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Readings come from your sensor, and go between phones near each other, over Bluetooth, also while Sukrara is closed." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las lecturas llegan de tu sensor, y pasan entre móviles cercanos, por Bluetooth, también con Sukrara cerrada." } }
       }
     },
     "NSCameraUsageDescription" : {
@@ -19,10 +19,16 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara usa la cámara para escanear el código QR de una invitación." } }
       }
     },
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara writes your glucose, insulin and carbs into Health, for the apps you let read them there." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escribe tu glucosa, tu insulina y tus hidratos en Salud, para las apps a las que dejes leerlos allí." } }
+      }
+    },
     "NFCReaderUsageDescription" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it, and your insulin pen to log its doses." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escanea tu sensor de glucosa para empezar a leerlo, y tu pluma de insulina para registrar sus dosis." } }
       }
     }
   },

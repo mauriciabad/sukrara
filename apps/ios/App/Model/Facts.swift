@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 
 // What the screens know: plain values, each one whole. They are the states of docs/67 (how Sukrara for Windows and the
 // same Kotlin talk), so one logic can fill both. No rule is worked out from them here: what rings, what is quiet and why
@@ -191,8 +192,10 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     /// Whom `state` is about, as `InviteFacts.of`; nil = nobody.
     var of: String?
     var name: String?
+    var picture: Avatar?
     /// The name they see for this phone.
     var me: String?
+    var myPicture: Avatar?
     /// They let you add treatments.
     var canWrite = false
     var path = Path.internet
@@ -200,6 +203,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     /// The invite whose link was opened and that nobody answered yet, already looked up. It goes with the app: the link
     /// is still where it was.
     var opened: InviteFacts?
+    /// Bluetooth to their phone, and what is asked beside it.
+    var nearby = NearbyLinkFacts()
 }
 
 /// An invite that was looked up: its own words, not proven.
@@ -208,6 +213,7 @@ nonisolated struct InviteFacts: Hashable, Sendable {
     var by: String
     /// Their sharing identity: the same person's next invite has the same.
     var of: String?
+    var picture: Avatar?
 }
 
 /// What an invite asks of this iPhone, which follows one person at a time.

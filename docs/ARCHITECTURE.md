@@ -313,6 +313,8 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
   person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
   Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **Apple Health**: `HealthRules` says what goes in, `HealthWriter` when (`App/Live`; `live/health.json`, `live/health-log.json`), `AppleHealth`
+  (`App/Health`) is the only file that knows HealthKit. It only writes, after everything of the alerts, and takes no background time.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
 - **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
   under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.

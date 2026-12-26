@@ -390,8 +390,19 @@ To save history or settings as a file.
 To send your data to a service such as LibreView or Nightscout, by itself.
 _Avoid_: sync, publish · sincronizar, publicar
 
+**Take over the upload** · Tomar el relevo:
+To upload to LibreView instead of the device that does it now, which then stops. For a sensor it is *take over the sensor*.
+_Avoid_: replace, switch · reemplazar, sustituir
+
+**Earlier glucose** · Glucosa anterior:
+Glucose this device has and doesn't upload by itself, because another phone or app may have sent it already.
+_Avoid_: backlog, missing data · atrasada, pendiente
+
 **Share with apps** · Compartir con apps:
 To give your glucose to other apps, watches and services.
+
+**Apple Health** · Salud de Apple:
+Where an iPhone keeps a person's health data, for the apps they allow. Its app is *Health* · *Salud*.
 
 **Broadcasts to apps** · Difusión a apps:
 Sending each reading to the apps on this phone that ask for it.

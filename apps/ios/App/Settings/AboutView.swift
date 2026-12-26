@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Settings › About: which version this is, where it comes from, and the licences of what is in it.
+/// Settings › About: which version this is, where it comes from, what it does with your data, and the licences of what is in it.
 struct AboutView: View {
     private func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
 
@@ -16,9 +16,25 @@ struct AboutView: View {
                 }
             }
             Section {
+                NavigationLink {
+                    WriteReportPage(kind: .problem)
+                } label: {
+                    Text(.settings("Report a Problem"))
+                    Text(.settings("Something doesn't work, or you have a question"))
+                }
+            }
+            Section {
                 Link(destination: URL(string: "https://sukrara.mauri.app")!) { Text("Website") }
+                Link(destination: URL(string: "https://sukrara.mauri.app/privacy")!) {
+                    Text(.settings("Privacy Policy"))
+                    Text(.settings("What stays on this iPhone, and what is sent where"))
+                }
                 Link(destination: URL(string: "https://github.com/mauriciabad/sukrara")!) { Text("Source Code") }
                 NavigationLink("Licenses") { LicencesPage() }
+            } footer: {
+                Text(
+                    "Sukrara isn't a medical device: values can be wrong, late or missing, and alerts may not ring. Check your sensor's app or a meter, and ask your doctor, before you decide on a treatment."
+                )
             }
         }
         .navigationTitle("About")

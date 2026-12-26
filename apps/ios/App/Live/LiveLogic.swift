@@ -81,6 +81,9 @@ final class LiveLogic: Logic {
     private var share: LiveShare?
     /// The rules as the followers hear them, while the glucose that is open is one's own.
     private var followersAlerts: FollowersAlerts?
+    /// Who sends the sensor's glucose to LibreView; nil = this version can't.
+    private var upload: LiveLibreView?
+    private(set) var worn: WornSensor?
     /// Answered here before `followersAlerts` was there.
     private var isAnswered = false
     private let makesWake: () -> any WakeScheduling
@@ -111,6 +114,8 @@ final class LiveLogic: Logic {
         zone: @escaping () -> TimeZone = { .current }, changes: NotificationCenter = .default,
         secrets: (any SecretStoring)? = nil, isMadeUp: Bool = false,
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)? = nil,
+        cloud: any IdentityKeeping = NoCloud(),
+        uploads: LiveLibreView.Engine? = nil,
         hold: @escaping (String) -> @Sendable () -> Void = { _ in {} },
         followersWake: @escaping () -> any WakeScheduling = { TaskWake() },
         pumpRules: (any PumpCareRules)? = nil
@@ -141,13 +146,19 @@ final class LiveLogic: Logic {
         alerts.ringsHold = { [weak self] in self?.parts.pump.care.holds($0, at: $1) ?? false }
         if let shares {
             share = LiveShare(
-                engine: shares.engine, log: HubLog(self), secrets: shares.secrets,
+                engine: shares.engine, log: HubLog(self), secrets: shares.secrets, cloud: cloud,
+                thisIPhone: ThisIPhone(file: files.thisIPhone),
                 chosen: state.sharing ?? KeptSharing(),
                 hold: hold, keep: { [weak self] in await self?.keep(sharing: $0) ?? false },
                 note: { [weak self] change in
                     self?.line.add { [weak self] in _ = await self?.save(sharing: change) }
                 },
                 telling: { [weak self] in self?.tell(.sharing($0)) })
+        }
+        if let uploads {
+            upload = LiveLibreView(
+                engine: uploads, hold: hold, resend: { [weak self] in self?.desk.resend(from: $0) },
+                telling: { [weak self] in self?.tell(.libreView($0)) })
         }
         alerts.beside = { [weak self] in self?.tellFollowersRules($0) }
     }
@@ -169,6 +180,7 @@ final class LiveLogic: Logic {
         line.start { [weak self] in self?.tellOutsideIfDue() }
         line.add { [weak self] in await self?.resume() }
         if let share { tell(.sharing(share.facts)) }
+        if let upload { tell(.libreView(upload.facts)) }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
         alerts.setWhy { [weak self] in self?.alertWhy }
         // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
@@ -204,6 +216,7 @@ final class LiveLogic: Logic {
             // the rules began with one's own, and somebody's may be waited for
             applySettings()
         }
+        tellUpload()
         tellHistory()
         lookAtImports()
         tell(.pump(pump))
@@ -232,6 +245,16 @@ final class LiveLogic: Logic {
             planNow()
         case .stored(let done):
             if history != nil, !isBehind { done() }
+            return
+        case .worn(let now):
+            worn = now
+            return tellUpload()
+        case .said(let words, let done):
+            // last of all: the readings made of it were judged and kept before it came here
+            guard let upload else { return done() }
+            return upload.said(words, done: done)
+        case .resent(let from):
+            upload?.resent(from: from)
             return
         case .answered(let at):
             answered = at
@@ -308,6 +331,9 @@ final class LiveLogic: Logic {
         // somebody else's from now on: nothing more goes out, before anything else is done. That it is one's own again only its
         // history says (`read`)
         if !Self.isOwn(now) { endSharing() }
+        // it may be forgotten while something else is read; it says itself anew once it is read again
+        if now.kind != .sensor { worn = nil }
+        tellUpload()
         try? await kept.save(state)
         // another source: its history comes next, and until then the rules are about the one before
         if before.kind == now.kind || history == nil {
@@ -329,6 +355,7 @@ final class LiveLogic: Logic {
     /// Whose glucose comes from here on. Another person's: everything of the one before is put aside, the alerts and
     /// mutes about them end, and nothing of theirs is in what follows.
     private func read(_ id: String?) async {
+        defer { tellUpload() }
         let own = id != nil && Self.isOwn(state.source)
         guard id != history?.id else {
             guard let history else { return }
@@ -719,12 +746,14 @@ final class LiveLogic: Logic {
         }
     }
 
-    /// Entries of the hub's own log, on the disk before anybody hears of them; the followers get them as every other.
-    private func store(_ entries: [SharedEntry]) async -> Answer {
+    /// Entries of the hub's own log, on the disk before anybody hears of them; the followers get them as every other. `pens`: what is known
+    /// of the pens from here on, in the same write.
+    func store(_ entries: [SharedEntry], pens: String? = nil) async -> Answer {
         guard let history else { return .failure(.notStored) }
         var log = history.files.log
         log.own.merge(entries.map(\.treatment))
         log.wrote(entries)
+        if let pens { log.pens = pens }
         do { try await history.files.file.save(log) } catch { return .failure(.notStored) }
         self.history?.files.log = log
         tellLog()
@@ -814,6 +843,8 @@ final class LiveLogic: Logic {
 
     var sharing: any Sharing { share ?? noSharing }
     private let noSharing = NoSharing()
+    /// The person asks for it: the relays that don't answer are tried again at once.
+    func lookAtRelays() { share?.look() }
 
     /// Read by this iPhone, of its own person. What comes from another Sukrara goes out from there.
     private static func isOwn(_ source: SourceFacts) -> Bool { source.person == .yours && source.kind != .sukrara }
@@ -861,6 +892,20 @@ final class LiveLogic: Logic {
     }
 
     private func shareSettings() { share?.settings(own, ownLook.config) }
+
+    var libreView: any LibreViewUpload { upload ?? noLibreView }
+    private let noLibreView = NoLibreView()
+
+    /// The sensor's words go to LibreView only while this iPhone reads it and its history is this iPhone's own person's. Another
+    /// person's from now on: nothing that waited goes any more, not even to an account that may be theirs (#402).
+    private func tellUpload() {
+        guard let upload else { return }
+        if let worn, history != nil, state.isOwn == true, Self.isOwn(state.source), state.source.kind == .sensor {
+            upload.reads(worn)
+        } else {
+            upload.readsNone(another: state.source.person == .theirs)
+        }
+    }
 
     private func keep(sharing change: @escaping (inout KeptSharing) -> Void) async -> Bool {
         await line.answer(false) { [weak self] in await self?.save(sharing: change) ?? false }
@@ -943,7 +988,13 @@ final class LiveLogic: Logic {
         await settled()
     }
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer {
-        await told(desk.join(invite, whose: whose, as: name))
+        desk.picture = state.sharing?.picture
+        return await told(desk.join(invite, whose: whose, as: name))
+    }
+    /// The same for whoever follows and for who is followed.
+    func set(me: Me) async -> Answer {
+        if case .failure(let why) = await sharing.set(me: me) { return .failure(why) }
+        return await told(desk.set(me: me))
     }
     func stopFollowing() async -> Answer { await told(desk.stopFollowing()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { await told(desk.scanSensor()) }
@@ -989,6 +1040,7 @@ final class LiveLogic: Logic {
     private var isInFront = false
     /// In front, and nobody has touched it since it came there.
     private var isUntouched = false
+    private var focus = FocusMoves()
     private var wakes = 0
 
     /// A sensor wakes the app; anything else is only heard while iOS lets it run, and no data counts only that time.
@@ -999,12 +1051,14 @@ final class LiveLogic: Logic {
     func cameToFront() {
         isInFront = true
         isUntouched = true
+        focus.changed(at: clock.monotonic)
         readsAgain?()
         share?.isInFront = true
         listen()
         desk.look()
         share?.look()
         timeMoved()
+        upload?.look()
         parts.cameToFront()
     }
 
@@ -1013,6 +1067,11 @@ final class LiveLogic: Logic {
         guard isUntouched else { return }
         isUntouched = false
         opened()
+    }
+
+    /// VoiceOver is on something else: that is a touch once it can only have been a person (#411).
+    func focusMoved() {
+        if isInFront, isUntouched, focus.moved(at: clock.monotonic) { touched() }
     }
 
     /// The person opened Sukrara by a tap that iOS tells of (`PhoneAlerts.opened`, `AppModel.tellsOpened`), all but the icon: that
@@ -1044,6 +1103,7 @@ final class LiveLogic: Logic {
         await desk.refresh(within: seconds(state.source))
         await settled()
         timeMoved()
+        upload?.look()
         await share?.settled()
         await parts.woken()
         return readings.newest?.t != before
@@ -1092,7 +1152,10 @@ final class LiveLogic: Logic {
         return facts
     }
 
-    private func tellGlucose() { tell(.glucose(glucose)) }
+    private func tellGlucose() {
+        focus.changed(at: clock.monotonic)
+        tell(.glucose(glucose))
+    }
 
     private var glucose: GlucoseFacts {
         // a request that waits beside another source has a name too: it isn't whose glucose this is
@@ -1226,6 +1289,7 @@ final class LiveLogic: Logic {
         facts.nightGoesByDay = alerts.mirroring && !own.night.isSet
         guard facts != toldAlerts else { return }
         toldAlerts = facts
+        focus.changed(at: clock.monotonic)
         tell(.alerts(facts))
     }
 

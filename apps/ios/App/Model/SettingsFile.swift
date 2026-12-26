@@ -142,6 +142,7 @@ nonisolated enum SettingsFile {
     static func keeping(_ now: AlertSettings, in new: AlertSettings) -> AlertSettings {
         var new = new
         (new.source, new.rings, new.ringsPump) = (now.source, now.rings, now.ringsPump)
+        // how long a low near its level waits is chosen on its own page: nobody would see that a file changed it
         (new.persistence, new.notificationActions) = (now.persistence, now.notificationActions)
         (new.escalation, new.pump) = (now.escalation, now.pump)
         (new.sensorEnded, new.highCheck) = (now.sensorEnded, now.highCheck)

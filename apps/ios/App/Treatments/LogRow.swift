@@ -27,6 +27,7 @@ struct LogRow: View {
                 if entry.k != .note, !entry.n.isEmpty {
                     Text(verbatim: entry.n).font(.subheadline).foregroundStyle(.secondary)
                 }
+                if entry.fromPen { Text(PenWords.from(entry)).font(.subheadline).foregroundStyle(.secondary) }
                 Text(verbatim: showsAge ? Words.timeAndAge(entry.t, now: now) : Words.time(entry.t))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

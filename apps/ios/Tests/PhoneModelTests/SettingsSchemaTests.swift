@@ -31,11 +31,16 @@ struct SettingsSchemaTests {
         try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    /// `sending` is written by Android's uploader: `LibreViewWholeWayTests` has its keys.
     @Test func everyStoreIsKnown() throws {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
-        #expect(stores == ["alerts", "look", "sensorEnd", "source", "pump", "pumpCare", "keychain"])
+        #expect(
+            stores.isSuperset(of: [
+                "alerts", "look", "sensorEnd", "settings", "source", "pump", "pumpCare", "keychain", "health", "pens",
+                "sending", "sendingNightscout", "sendingTidepool",
+            ]))
     }
 
     @Test func alerts() throws {
@@ -72,6 +77,26 @@ struct SettingsSchemaTests {
         let stored = try object(try JSONEncoder().encode(SensorEndSettings()))
         #expect(
             Set(try places("sensorEnd").flatMap { $0.key.split(separator: ",").map(String.init) }) == Set(stored.keys))
+    }
+
+    @Test func health() throws {
+        let stored = try object(try JSONEncoder().encode(KeptHealth()))
+        for row in try places("health") { #expect(stored[row.key] as? Bool == false, "\(row.id)") }
+    }
+
+    /// *Automatic Detection* of an insulin pen's doses, each starting as the schema says.
+    @Test func pens() throws {
+        let stored = try object(try JSONEncoder().encode(PenSettings()))
+        let rows = try places("pens")
+        #expect(Set(rows.map(\.key)) == Set(stored.keys))
+        for row in rows { #expect("\(stored[row.key] ?? "")" == "\(row.preset ?? "?")", "\(row.id)") }
+    }
+
+    /// What Settings keeps for itself.
+    @Test func settings() throws {
+        let kept = KeptSettings(levelsConfirmed: .now, searches: ["low"])
+        let stored = try object(try JSONEncoder().encode(kept))
+        for row in try places("settings") { #expect(stored[row.key] != nil, "\(row.id)") }
     }
 
     @Test func source() throws {

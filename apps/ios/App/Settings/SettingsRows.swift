@@ -10,14 +10,15 @@ enum SettingsPage: String, Hashable, CaseIterable {
         pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
 
-    /// Its page is written. `shares`: this version can share your glucose.
-    func isHere(shares: Bool) -> Bool {
+    /// Its page is written. `shares`: this version can share your glucose; `uploads`: it can send it to LibreView.
+    func isHere(shares: Bool, uploads: Bool) -> Bool {
         switch self {
         case .sharing: shares
+        case .apps: uploads
         case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
             .report, .files:
             true
-        case .profile, .pens, .pump, .set, .apps, .backup, .advanced, .guides, .help: false
+        case .profile, .pens, .pump, .set, .backup, .advanced, .guides, .help: false
         }
     }
 }
@@ -66,11 +67,18 @@ struct SettingsRow: Identifiable {
         self.view = { AnyView(view()) }
     }
 
-    /// What the search finds of it: itself, by its title or its line, and the rows of its page, each leading there.
+    /// What the search finds of it: itself, by its title, its line or another word for it, and the rows of its page, each
+    /// leading there.
     func found(_ search: String) -> [Found] {
         let has = { (text: LocalizedStringResource) in String(localized: text).localizedStandardContains(search) }
-        return (has(title) || has(line) ? [Found(row: self)] : [])
+        let words = (page ?? standsAt).flatMap(SettingsFinds.words)
+        return (has(title) || has(line) || words.map(has) == true ? [Found(row: self)] : [])
             + inside.filter(has).map { Found(row: self, inside: $0) }
+    }
+
+    /// The page of the shared list that a package's row stands for.
+    private var standsAt: SettingsPage? {
+        if case .at(let page) = place { page } else { nil }
     }
 
     struct Found: Identifiable {
@@ -91,7 +99,9 @@ struct SettingsRow: Identifiable {
                 return (instead.isEmpty ? [row] : instead) + added.filter { $0.place == .after(page) }
             }
         }
-        func isHere(_ row: SettingsRow) -> Bool { row.page?.isHere(shares: facts.shares) ?? row.isWritten }
+        func isHere(_ row: SettingsRow) -> Bool {
+            row.page?.isHere(shares: facts.shares, uploads: facts.uploads) ?? row.isWritten
+        }
         return (all.map { $0.filter(isHere) }.filter { !$0.isEmpty }, all.joined().filter { !isHere($0) })
     }
 
@@ -159,7 +169,7 @@ struct SettingsRow: Identifiable {
                     page: .sharing, title: "Sharing", line: "\(facts.sharingLine)", mark: .symbol("person.2.fill"),
                     colour: .tileGreen),
                 SettingsRow(
-                    page: .apps, title: "Share with Apps", line: "Apple Health, Nightscout, your clinic",
+                    page: .apps, title: "Share with Apps", line: "\(facts.uploadLine)",
                     mark: .symbol("square.and.arrow.up"), colour: .tileTeal),
                 SettingsRow(
                     page: .backup, title: "Backup", line: "A new phone keeps your followers",
@@ -196,6 +206,9 @@ struct SettingsFacts: Equatable {
     /// This version can share your glucose.
     var shares = false
     var sharingLine = ""
+    /// This version can send your glucose to LibreView.
+    var uploads = false
+    var uploadLine = ""
 
     init(_ model: AppModel) {
         alertsAreOn = model.alerts.rules.on
@@ -204,6 +217,8 @@ struct SettingsFacts: Equatable {
         name = model.glucose.name
         shares = model.sharing != nil
         sharingLine = Words.row(model.sharing)
+        uploads = model.libreView != nil
+        uploadLine = Words.row(model.libreView, now: model.now)
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
