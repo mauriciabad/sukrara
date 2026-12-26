@@ -697,7 +697,7 @@ fun TreatmentDialogContent(
                     } else {
                         // the countdown stands still while it listens: a ring that doesn't move looks broken
                         val runs = speaks?.listening != true
-                        DialogActions(greyed, lock, onOpenApp, onCancel, save, Modifier.pressed(voice), ring = runs)
+                        DialogActions(greyed, lock, onOpenApp, onCancel, save, ring = runs, voice = voice)
                     }
                 }
             },
@@ -994,12 +994,12 @@ private fun DialogActions(
     onOpenApp: (() -> Unit)?,
     onCancel: () -> Unit,
     save: () -> Unit,
-    /** Around *Save*, greyed or not. */
-    modifier: Modifier = Modifier,
     cancelWord: String = stringResource(R.string.treatment_cancel),
     saveWord: String = stringResource(R.string.treatment_save),
     /** The countdown shows on *Cancel*; it stands still behind the microphone's options. */
     ring: Boolean = true,
+    /** Told of a finger on *Save*, greyed or not ([VoiceInput.press]). */
+    voice: VoiceInput? = null,
 ) {
     Box {
         DialogActionRow(
@@ -1016,7 +1016,7 @@ private fun DialogActions(
         ) {
             CountdownCancel(lock.takeIf { ring }, cancelWord, onCancel)
             Spacer(Modifier.width(8.dp))
-            Greyable(greyed, modifier) { usable ->
+            Greyable(greyed, Modifier.pressed(voice)) { usable ->
                 Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
                     Text(saveWord)
                 }
