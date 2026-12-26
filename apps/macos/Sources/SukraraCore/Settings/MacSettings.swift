@@ -130,6 +130,8 @@ public enum MacSettings {
     public static let assistantsAsk = SettingSpec(key: SettingsSpec.Keys.assistantsAsk, defaultValue: false)
     /// *Read Glucose Aloud* from any app with Control-Shift-Command-G (on by default; off when another app needs the keys).
     public static let readAloudShortcut = SettingSpec(key: SettingsSpec.Keys.readAloudShortcut, defaultValue: true)
+    /// The language treatments are said in (`es`, `ca`, `en`); "" = not chosen yet.
+    public static let voiceLanguage = SettingSpec(key: SettingsSpec.Keys.voiceLanguage, defaultValue: "")
     /// Let Sukrara through a Focus: alarm-level alerts post Time Sensitive (off by default; #184).
     public static let throughFocus = SettingSpec(key: SettingsSpec.Keys.throughFocus, defaultValue: false)
     /// The menu bar's value (schema `statusbar.macValue`, `MenubarStyle.Value`): mixed (a pill when very low or very

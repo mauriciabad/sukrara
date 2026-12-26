@@ -79,6 +79,7 @@ import Testing
             t("report.days", MacSettings.reportDays),
             t("assistants.ask", MacSettings.assistantsAsk),
             t("general.readAloudShortcut", MacSettings.readAloudShortcut), t(json, MacSettings.alerts),
+            t("voice.language", MacSettings.voiceLanguage),
             t("alerts.throughFocus", MacSettings.throughFocus), t("alerts.quietHidden", MacSettings.quietHidden),
             t("alerts.ringsTipClosed", MacSettings.alertRingsTipClosed),
             t("general.guideTipClosed", MacSettings.guideTipClosed),

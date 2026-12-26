@@ -355,6 +355,14 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       in the login keychain. *Stop following* → relaunch → still not following. The web invite link clicked in Safari,
       Mail or Messages (once the site serves `/.well-known/apple-app-site-association`) opens the Follow step with
       *Follow* / *Cancel*, never following by itself; while launching, it waits for the launch.
+- [ ] Say a treatment (#200; only a build installed with `tools/install.sh mac` opens the microphone): *Add Treatment* → the microphone. First time → macOS asks (in
+      Spanish with the Mac in Spanish); *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*. *Registra 18 de insulina lenta y 4 de rápida* →
+      18 long, 4 rapid, tinted, and nothing in the log until *Save*. Then: *ay perdón, 9 de rápida*; *no, 18 de lenta* over 18 rapid; *6 de rápida hace 20 minutos*; *18 de lenta,
+      guárdalo* says that nothing is saved yet; *me pongo 6?* and *6 de rápida y 18* fill in nothing and say why; a brand name; *cuatro y media*; the same in Catalan (its download first) and English; a kitchen with the radio on. Return while still speaking saves
+      nothing that wasn't on screen. macOS's orange mark goes out 3 s after the last word, with Escape, a typed digit, the window closed, minimized or covered. Earphones taken out
+      while it listens. AirPods connected and chosen as the microphone: music goes on in full quality while it listens (the Mac's own microphone hears), and a test alert (Settings › Alerts) that
+      begins meanwhile sounds as loud as without it and ends the listening; the same with the lid closed, where the AirPods' microphone is used. VoiceOver is silent while it listens and then reads the amounts. macOS 15: the button is dimmed and says
+      why. Synthetic: `sukrara-snap windows` → `treatment-voice-*.png`.
 - [ ] QR scanner (#172; only a build installed with `tools/install.sh mac` may open the camera, a dev run shows the
       made-up feed): the Follow step's *Scan QR Code…* and Settings › Source › *Scan QR Code…*. First time →
       *Allow Camera* → macOS asks (in Spanish with the Mac in Spanish) → the live picture, mirrored; the phone's Share ›

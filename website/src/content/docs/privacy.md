@@ -98,8 +98,8 @@ Bluetooth too once someone follows you, because that is how sharing works (Setti
 and *Over Bluetooth nearby* turn them off). Every connection Sukrara makes is encrypted (`https` or `wss`), except the
 opt-in ones on your own phone or home network named above.
 
-Sukrara never asks for your location, contacts or files. The microphone is used only after you tap it to say a treatment. Android asks you about it the
-first time; you can take it away in Android's settings for Sukrara › Permissions, and everything else works the same. The camera is used only to scan an invite QR code,
+Sukrara never asks for your location, contacts or files. The microphone is used only after you tap it to say a treatment. Android or macOS asks you about it the
+first time; you can take it away in Android's settings for Sukrara › Permissions, or in the Mac's System Settings › Privacy & Security › Microphone, and everything else works the same. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
 MiniMed Mobile as the source and for Omnipod 5, for the notifications above, and for Android Auto, to see what plays and pass its buttons
 on: for the music, Sukrara reads no notification.
@@ -146,7 +146,9 @@ website (`sukrara.mauri.app/appcast.xml`) once a day and when you choose *Check 
 from GitHub; the App Store version does neither (the App Store updates it). It keeps readings with no time limit and
 your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
-while the scanner is open: nothing is recorded or sent.
+while the scanner is open: nothing is recorded or sent. The microphone is open only after you press it in *Add Treatment*, until you stop
+speaking, close the window or an alert sounds. The Mac turns your voice into words by itself, with Apple's speech recognition on the device: neither the sound nor the words
+are sent to us, to Apple or to anyone, or kept. The first time you use a language, its model may be downloaded from Apple, if you say so.
 
 **AI apps** on that Mac, such as ChatGPT and Claude, can ask Sukrara only after you turn it on (Settings › Assistants) and connect each one. What
 one asks for then goes to the company behind it: the glucose now, summaries of up to 90 days with your range and the hours of your night, the insulin and carbs logged in the last 3 days, and the name of

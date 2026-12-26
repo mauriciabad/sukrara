@@ -296,7 +296,7 @@ public enum SettingsSpec {
         SettingInfo(id: "car.axisLabels", type: "bool", number: nil, mirror: false, wire: nil, android: "car:carAxisLabels", mac: "", path: nil, only: "android", reason: "Android Auto is Android's; on a Mac there is no car", mirrorExcept: []),
         SettingInfo(id: "car.metrics", type: "enum", number: nil, mirror: false, wire: nil, android: "car:carMetrics", mac: "", path: nil, only: "android", reason: "Android Auto is Android's; on a Mac there is no car", mirrorExcept: []),
         SettingInfo(id: "car.ownCard", type: "bool", number: nil, mirror: false, wire: nil, android: "car:carOwnCard", mac: "", path: nil, only: "android", reason: "Android Auto is Android's; on a Mac there is no car", mirrorExcept: []),
-        SettingInfo(id: "voice.language", type: "enum", number: nil, mirror: false, wire: nil, android: "settings:voiceLanguage", mac: "", path: nil, only: "android", reason: "The Mac's treatment form has no microphone yet (#200); it gets this same setting", mirrorExcept: []),
+        SettingInfo(id: "voice.language", type: "enum", number: nil, mirror: false, wire: nil, android: "settings:voiceLanguage", mac: "defaults:voiceLanguage", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "voice.hears", type: "string", number: nil, mirror: false, wire: nil, android: "settings:voiceHears", mac: "", path: nil, only: "android", reason: "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", mirrorExcept: []),
         SettingInfo(id: "apps.garmin", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:garmin", mac: "", path: nil, only: "android", reason: "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", mirrorExcept: []),
         SettingInfo(id: "apps.xdrip", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:xdripServer", mac: "", path: nil, only: "android", reason: "Watch apps read the phone the watch is paired to", mirrorExcept: []),
@@ -424,6 +424,7 @@ public enum SettingsSpec {
         public static let menubarPillCorners = "menubarPillCorners"
         public static let menubarColor = "menubarColor"
         public static let menubarTrend = "menubarTrend"
+        public static let voiceLanguage = "voiceLanguage"
         public static let pumpShape = "pumpShape"
         public static let pumpCorrections = "pumpCorrections"
         public static let pumpWindow = "pumpWindow"

@@ -34,6 +34,7 @@ let package = Package(
         .library(name: "SukraraGraph", targets: ["SukraraGraph"]),
         .library(name: "SukraraAlerts", targets: ["SukraraAlerts"]),
         .library(name: "SukraraShare", targets: ["SukraraShare"]),
+        .library(name: "SukraraVoice", targets: ["SukraraVoice"]),
         // for their tests: the fakes and the contracts/ locator
         .library(name: "SukraraTesting", targets: ["SukraraTesting"]),
     ],
@@ -61,6 +62,9 @@ let package = Package(
                     name: "NostrSDK", package: "nostr-sdk-swift", condition: .when(platforms: [.macOS, .iOS])),
             ]
         ),
+        // A treatment said into the form (docs/69): the microphone and Apple's recogniser, on the device. Only the apps link
+        // it, not the widgets.
+        .target(name: "SukraraVoice", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
         // Writes down what crashed the app, from its signal handler (C: a handler may not allocate or take a lock).
         .target(name: "SukraraCrash"),
         // The helper that starts the app again after a crash (#321): Contents/Helpers/SukraraRestart in both versions.
@@ -82,6 +86,7 @@ let package = Package(
             name: "SukraraApp",
             dependencies: [
                 "SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare", "SukraraIntents",
+                "SukraraVoice",
             ],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
             // infusion sets' and the sensors' drawings (SetTypeLook.picture, SensorLook.image)
@@ -132,6 +137,8 @@ let package = Package(
         .testTarget(name: "GraphTests", dependencies: ["SukraraGraph", "SukraraTesting"]),
         .testTarget(name: "AlertsTests", dependencies: ["SukraraAlerts", "SukraraTesting"]),
         .testTarget(name: "ShareTests", dependencies: ["SukraraShare", "SukraraTesting"]),
+        .testTarget(
+            name: "VoiceTests", dependencies: ["SukraraVoice", "SukraraCore"], swiftSettings: mainActorByDefault),
         .testTarget(
             name: "AppTests",
             dependencies: ["SukraraApp", "SukraraTesting"],

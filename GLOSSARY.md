@@ -176,7 +176,7 @@ Something a person took and logged: rapid insulin, long-acting insulin or carbs;
 _Avoid_: event, entry · evento, entrada, anotación
 
 **Add by voice** · Añadir por voz:
-Saying a treatment: the microphone of the treatment form fills it in, and *Save* is a press. Its button to begin is *Speak* · *Hablar*.
+Saying a treatment: the microphone of the treatment form fills it in, and *Save* is a press. Its button to begin is *Speak* · *Hablar*; on the Mac it has macOS's own names: *Start Dictation*, *Stop Dictation* · *Iniciar dictado*, *Detener dictado*.
 _Avoid_: dictate, listen · dictar, escuchar
 
 **Speech recognition** · Reconocimiento de voz:

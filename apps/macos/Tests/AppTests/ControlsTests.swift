@@ -10,7 +10,7 @@ import Testing
 @testable import SukraraApp
 
 /// One pattern per kind of input and notice across the Mac app (#181): every text field is a `TextInput` (no
-/// placeholder), every number a `NumberField` (field, stepper, unit), every dialog's closing row `DialogButtons`
+/// placeholder; a sentence a `SentenceInput`), every number a `NumberField` (field, stepper, unit), every dialog's closing row `DialogButtons`
 /// (regular size), every warning a `Notice`.
 @Suite struct ControlsTests {
     /// The app's sources, but the shared controls themselves.

@@ -24,7 +24,7 @@
 #   with the hardened runtime (--notarized: Developer ID and a secure timestamp on each)
 # - --app-store (bundle.sh --app-store, #186): SukraraDistribution appStore; no updater at all (no Sparkle file, link,
 #   symbol or SU* Info.plist key: the store updates it); the app sandboxed with exactly what it uses (network client,
-#   Bluetooth, camera, user-selected files, the App Group; never network.server); with an "Apple Distribution"
+#   Bluetooth, camera, microphone, user-selected files, the App Group; never network.server); with an "Apple Distribution"
 #   signature, a Mac App Store profile (no device list) embedded in the app and the widget
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -56,6 +56,8 @@ case "$(plist "$app" CFBundleVersion)" in
   "$want_code" | "$want_code".*) ok "build $(plist "$app" CFBundleVersion)" ;;
   *) bad "CFBundleVersion '$(plist "$app" CFBundleVersion)' (want $want_code[.yyMMddHHmm])" ;;
 esac
+[ -n "$(plist "$app" NSMicrophoneUsageDescription)" ] && ok "microphone usage description (a treatment said)" \
+  || bad "no NSMicrophoneUsageDescription: macOS ends the app when Add Treatment opens the microphone"
 [ -n "$(plist "$app" NSCameraUsageDescription)" ] && ok "camera usage description (QR scanner)" \
   || bad "no NSCameraUsageDescription: macOS ends the app when the QR scanner opens the camera"
 build="$(plist "$app" SukraraBuild)"
@@ -128,6 +130,8 @@ if [ "$mode" != --unsigned ]; then
   # Only a provisioning profile grants these (bundle.sh): with one embedded the app has them all; without, none (macOS
   # refuses to launch an app that claims them without a profile).
   ents="$(codesign -d --entitlements - "$app" 2>/dev/null || true)"
+  echo "$ents" | grep -q com.apple.security.device.audio-input && ok "com.apple.security.device.audio-input (a treatment said)" \
+    || bad "no com.apple.security.device.audio-input: the hardened runtime blocks the microphone"
   # the QR scanner: the hardened runtime blocks the camera without it (no provisioning profile needed)
   echo "$ents" | grep -q com.apple.security.device.camera && ok "com.apple.security.device.camera (QR scanner)" \
     || bad "no com.apple.security.device.camera: the hardened runtime blocks the QR scanner's camera"
