@@ -675,6 +675,7 @@ by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` th
   `SQLITE_NOTADB`) is passed over at once. A place the storage doesn't give (`SQLITE_IOERR`) keeps nothing around it back and counts
   as damaged after 6 tries, about a minute, unless nothing at all could be read. Every other failure (can't open, busy, no memory, a
   full disk) says nothing about the copy, so it has no end but success or the copy's deletion; a try costs one opening.
+  Another version's copy gives the tables whose columns are still the same; nothing is converted.
 - *What the new database has stays.* Its rows win by key; a reading or an entry that came in since from somewhere else (an import, a
   source that sent it again) is not doubled by the copy's (`ReadingRank.same`, `HistoryImport.pairs`).
 - *`-done` with `0` or nothing in it* is what 0.25.0 to 0.28.1 left when the copy couldn't be opened: owed again at the first
