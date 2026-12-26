@@ -71,6 +71,8 @@ public actor RelayPool: RelayTransport {
 
     private var connections: [URL: Connection] = [:]
     private var subscriptions: [String: RelayFilter] = [:]
+    /// Their ids as they were first asked for: a socket that opens later asks in the same order.
+    private var order: [String] = []
     private var outbox: [(event: SignedEvent, at: Int)] = []
     private var watchdog: Task<Void, Never>?
     private var stopped = false
@@ -122,12 +124,16 @@ public actor RelayPool: RelayTransport {
 
     public func subscribe(_ id: String, _ filter: RelayFilter) async {
         guard subscriptions[id] != filter else { return }
+        if subscriptions[id] == nil { order.append(id) }
         subscriptions[id] = filter
         await broadcast(Self.req(id, filter))
     }
 
+    private var inOrder: [(String, RelayFilter)] { order.compactMap { id in subscriptions[id].map { (id, $0) } } }
+
     public func close(_ id: String) async {
         guard subscriptions.removeValue(forKey: id) != nil else { return }
+        order.removeAll { $0 == id }
         await broadcast(JSONText.encode(["CLOSE", id]))
     }
 
@@ -155,7 +161,7 @@ public actor RelayPool: RelayTransport {
             connections[url]?.lastReceived = now()
             connections[url]?.budget = Double(Self.eventBurst)
             connections[url]?.budgetAt = now()
-            for (id, filter) in subscriptions { try? await socket.send(Self.req(id, filter)) }
+            for (id, filter) in inOrder { try? await socket.send(Self.req(id, filter)) }
             for item in outbox { try? await socket.send("[\"EVENT\",\(item.event.json())]") }
             var openedAt: Int?
             do {
@@ -214,7 +220,7 @@ public actor RelayPool: RelayTransport {
             if ok.eventId == connections[url]?.authEventId {
                 Self.log.info("relay \(relay, privacy: .public) AUTH \(ok.accepted ? "accepted" : "refused")")
                 guard ok.accepted else { return true }
-                for (sub, filter) in subscriptions { try? await socket.send(Self.req(sub, filter)) }
+                for (sub, filter) in inOrder { try? await socket.send(Self.req(sub, filter)) }
                 for item in outbox { try? await socket.send("[\"EVENT\",\(item.event.json())]") }
                 return true
             }
