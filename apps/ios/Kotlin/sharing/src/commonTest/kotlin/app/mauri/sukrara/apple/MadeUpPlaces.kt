@@ -208,6 +208,17 @@ internal class MadeUpTidepool : Web {
     val sent = mutableListOf<String>()
     val notes = linkedMapOf<String, String>()
 
+    /** What the account has had for long, of other devices: each with its `time`, or `timestamp` of a note. */
+    var kept = listOf<JsonObject>()
+
+    /** Told with each question for a part of it. */
+    var onHistory: (Instant) -> Unit = {}
+
+    private fun kept(of: String, time: String, from: String, to: String): List<JsonObject> {
+        val range = Instant.parse(from)..Instant.parse(to)
+        return kept.filter { (it.text("type") == null) == (of == "notes") && it.text(time)?.let(Instant::parse)?.let { t -> t in range } == true }
+    }
+
     fun of(type: String) = data.values.filter { it.text("type") == type }
 
     override fun ask(method: String, url: String, headers: Map<String, String>, body: String?, answer: (Answered) -> Unit) {
@@ -233,7 +244,14 @@ internal class MadeUpTidepool : Web {
         if (path == "/auth/login") return if (isOpen && token != null) ok("", "x-tidepool-session-token" to token()) else no(401)
         if (token !in tokens) return no(401)
         val record = path.removePrefix("/v1/data_sets/").substringBefore('/')
+        val asked = path.substringAfter('?', "").split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
         return when {
+            path.startsWith("/data/u1?") -> {
+                onHistory(Instant.parse(asked.getValue("startDate")))
+                ok(kept("data", "time", asked.getValue("startDate"), asked.getValue("endDate")).joinToString(",", "[", "]"))
+            }
+
+            path.startsWith("/message/notes/u1?") -> ok("""{"messages":${kept("notes", "timestamp", asked.getValue("starttime"), asked.getValue("endtime")).joinToString(",", "[", "]")}}""")
             path == "/auth/logout" -> ok().also { tokens -= token!! }
             path.startsWith("/v1/users/u1/data_sets?") -> ok(records.entries.joinToString(",", "[", "]") { """{"uploadId":"${it.key}","deviceId":"${it.value}"}""" })
             path == "/v1/users/u1/data_sets" -> {
