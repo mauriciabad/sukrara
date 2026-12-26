@@ -22,7 +22,7 @@ nonisolated enum PumpText {
     static func t(_ key: String.LocalizationValue) -> String { String(localized: key, table: table) }
 
     /// A pump's alarm as its notification calls it.
-    static func alarm(_ kind: PumpAlertKind) -> String { AlertText.preferred().pumpHeadline(kind) }
+    @MainActor static func alarm(_ kind: PumpAlertKind) -> String { AlertText.preferred().pumpHeadline(kind) }
 
     /// How many of a followed pump's alarms ring here: "3 of 7", or *Off*.
     static func alarms(_ rules: AlertSettings) -> String {
