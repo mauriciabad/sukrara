@@ -485,7 +485,10 @@ enum DefaultAlertRules {
             "value": st.map { "\($0.value)" } ?? "glyph",
             "graph": "\(graph != nil)",
             "labels": b(graph?.axisLabels), "side": b(graph?.side),
-            "hours": graph.map { "\(Int($0.window / 3600))" } ?? "-",
+            // the hours that the watch's number page leaves out: no other surface has a graph without them under a value
+            "hours": graph.map {
+                "\(Int($0.window / 3600))" + (r.surface == .watchNumber && !$0.axisLabels ? " unlabelled" : "")
+            } ?? "-",
             "sensorTime": b(st?.sensorTime), "badge": b(st?.badge),
             // what the pills sit on (a surface that paints the card itself) and whether its title says the range;
             // Android writes the ground as Integer.toHexString(argb)
@@ -551,6 +554,8 @@ enum DefaultAlertRules {
             for (key, rs) in groups.sorted(by: { $0.key < $1.key }) {
                 let ds = rs.map { ($0, descriptor($0, rule)) }
                 let golden = expect?["\(name)|\(key)"]
+                // a look that only the Apple Watch has: Android has no twin to hold it to (`WatchCardTests` do)
+                let watchOnly = rs.allSatisfy { $0.surface.onWatch }
                 if subset {
                     let longest = ds.max { $0.1.count < $1.1.count }!.1
                     for (r, d) in ds where !isSubsequence(d, longest) {
@@ -561,7 +566,7 @@ enum DefaultAlertRules {
                         if !isSubsequence(longest, g) && !isSubsequence(g, longest) {
                             fail("\(name) [\(key)]: the Mac shows \(longest), Android (expect.json) \(g)")
                         }
-                    } else {
+                    } else if !watchOnly {
                         fail("\(name) [\(key)]: not in expect.json (Android never renders it): \(longest)")
                     }
                 } else {
@@ -576,7 +581,7 @@ enum DefaultAlertRules {
                     let mine = d.joined(separator: " | ")
                     if let g = golden {
                         if g != mine { fail("\(name) [\(key)]: the Mac shows \(mine), Android (expect.json) \(g)") }
-                    } else {
+                    } else if !watchOnly {
                         fail("\(name) [\(key)]: not in expect.json (Android never renders it): \(mine)")
                     }
                 }

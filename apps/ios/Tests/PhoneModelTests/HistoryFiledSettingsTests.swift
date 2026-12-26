@@ -20,6 +20,8 @@ struct HistoryFiledSettingsTests {
     @Test func everySettingHasItsLine() throws {
         var all = OwnSettings()
         (all.uploadsEvery, all.libreViewEvery) = (15, 60)
+        // only in the file once somebody has chosen
+        all.look.watchOpensOn = .number
         let found = try read(all)
         #expect(Set(found.used) == SettingsFile.ids)
         let filed = FiledSettings(found, over: all)
@@ -46,6 +48,7 @@ struct HistoryFiledSettingsTests {
         #expect(try changed { $0.look.unit = .mmol }.contains("general.unit"))
         #expect(try changed { $0.look.config.countdownHours = 4 } == ["sensor.countdownHours"])
         #expect(try changed { $0.look.config.hours = 6 } == ["graph.hours"])
+        #expect(try changed { $0.look.watchOpensOn = .number } == ["watch.opensOn"])
         #expect(try changed { $0.look.place.sensor = false } == ["graph.sensorTime.place"])
         #expect(try changed { $0.alerts[.low].threshold = 80 } == ["alerts.low"])
         #expect(try changed { $0.alerts[.low].repeatMin = 60 } == ["alerts.low"])

@@ -86,7 +86,7 @@ import Testing
     }
 
     @Test func aFaceShowsThreeHoursAndNoMetric() throws {
-        #expect(GlucoseCard.chartSpan(surface: .watchFace, config: GraphConfig()) == 3 * 3600)
+        #expect(GlucoseCard.chartSpan(surface: .watchFace, config: GraphConfig()) == TimeInterval(3 * 3600))
         let value = try laid(.watchFace, Self.data(), part: .value, size: CGSize(width: 78, height: 69))
         #expect(value.first("value.number")?.info == "112")
         #expect(value.all("slot").isEmpty)
@@ -94,7 +94,7 @@ import Testing
 
     /// Little data: the number and its line, and nothing that A has beside them; its range is in the words, so not on the picture too.
     @Test func theNumberPageHasTheNumberAndThreeHours() throws {
-        #expect(GlucoseCard.chartSpan(surface: .watchNumber, config: GraphConfig()) == 3 * 3600)
+        #expect(GlucoseCard.chartSpan(surface: .watchNumber, config: GraphConfig()) == TimeInterval(3 * 3600))
         var high = Self.data(last: 214)
         high.sensor = SensorInfo(start: Self.now - 86_400, end: Self.now + 86_400, warmupEnd: Self.now - 80_000)
         let value = try laid(.watchNumber, high, part: .value, size: CGSize(width: 195, height: 90))
