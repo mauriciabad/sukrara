@@ -97,7 +97,6 @@
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
     <string name="st_sensor_ended_alert_summary">Cuando sus lecturas paran tras su fin. Suena como Sin datos</string>
     <string name="st_sensor_ended_alert_quiet_summary">Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado</string>
-    <string name="st_rings_sensor_here">Tu bomba no recibe la glucosa de este sensor</string>
     <string name="st_pump_alarms_title">Su bomba</string>
     <string name="st_pump_alarms_footer">Su bomba ya les avisa. Estas te avisan aquí; las tres primeras significan que no entra insulina.</string>
     <string name="st_pump_alarm_pump_stopped">Insulina detenida</string>

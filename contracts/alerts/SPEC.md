@@ -487,11 +487,6 @@ fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So
   whose glucose, an EasyView account that follows someone else, an earlier version's answer that names no pump, a settings
   file), the answer is gone: every alert rings as set, and home's tip (the Mac's panel) asks again, also when it was closed
   for the pump before.
-- **Only a pump that gets this glucose** (`PumpRings.hears` on Android, `PumpCare.alarmPump` on the iPhone): a sensor the phone reads
-  itself belongs to that phone, and one a pump reads to that pump for its whole life (docs/28), so no pump can ring for its lows. The
-  choice isn't offered then (greyed: "Your pump doesn't get this sensor's glucose"), home doesn't ask, and an answer given before is
-  gone, as with another pump. AAPS is the one that does: on Android it gets its glucose from Sukrara. The Mac and Windows read no
-  sensor.
 - **Only while that pump is heard** (`PumpRings`, both apps): with its data old (struck where it shows) or missing, also right
   after a start or before the first unlock, nobody knows that it rings, so every alert rings as set; the answer stays and
   counts again with the next data. A pump Sukrara can't read (Tandem, not listed) has no data to stop: her word holds. When in
