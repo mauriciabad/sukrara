@@ -31,6 +31,12 @@ static void leave_out(Part *p) {
   if (n && p[-1].t[n - 1] == ',') p[-1].t[n - 1] = 0;
 }
 
+// what follows the first words: "Highs, 2h 5m". By hand: the library's strstr takes 1.5 KB, much for the first Pebble
+static char *second(char *t) {
+  while (*t && !(t[0] == ',' && t[1] == ' ')) t++;
+  return *t ? t : NULL;
+}
+
 int parts_fit(Part *p, int n, int font, int room, int most) {
   int least = BIG ? G18B : G14B;
   Part *mute = NULL, *age = n > 1 && plain(&p[n - 1]) && p[0].mark < 0 ? &p[n - 1] : NULL; // after a treatment it is when that was
@@ -50,14 +56,13 @@ int parts_fit(Part *p, int n, int font, int room, int most) {
       break;
     }
   }
-  char *rest;
   while (partsw(p, n, font) > most) {
     if (font > G14) {
       font -= font > G14B ? 2 : 1;
     } else if (n > 1) {
       leave_out(&p[--n]);
-    } else if ((rest = strstr(p->t, ", "))) { // "Highs, 2h 5m": whose mute it is stays
-      *rest = 0;
+    } else if (second(p->t)) { // whose mute it is stays
+      *second(p->t) = 0;
     } else {
       break;
     }
