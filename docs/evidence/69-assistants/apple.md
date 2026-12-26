@@ -114,6 +114,36 @@ Two that matter for people:
 **Do ChatGPT, Claude or MCP clients reach an app's intents?** No system bridge that does it was found **R** ([overview][felo], December): ChatGPT is the only chat inside Siri outside China, and it gets questions, not our actions; a Claude
 extension was shown with a private entitlement. On the Mac a detour exists: `/usr/bin/shortcuts` runs a shortcut by name **C**, so an agent with a terminal can run ours ([example][imcp]). [ai-chats-no-server](ai-chats-no-server.md)'s MCP route is the real one.
 
+## 4b. Our own microphone on the Mac, measured and built (26 December 2026)
+
+`say` files, one natural voice a language in four speeds, half of them with noise 10 dB under the voice; no person was tried. *Right* = read by the prototype rules of
+that morning, so the numbers compare recognisers and are no rate.
+
+| Recogniser, on the device | Spanish, clean / noise (88 each) | Catalan (76) | English (68) |
+|---|---|---|---|
+| `SpeechTranscriber` (macOS 26) | **59 / 22**, wrong 0 / 0 | doesn't know it | 39 / 28 |
+| `DictationTranscriber` | 43 / 10, wrong 0 / 4 | **23 / 10**, wrong 0 / 0 | 47 / 31 |
+| the same, given our words (`contextualStrings`) | 48 / 14, wrong 0 / 6 | 23 / 10 | 39 / 27 |
+| the same, with a language model of our sentences | 44 / 10, wrong 0 / 4 | can't be built | not tried |
+
+**The whole way**, from the sound file to the form, with the whole commands that came into Sukrara (one speed; two voices in English; `SpeechTranscriber`, Catalan by dictation):
+
+| Filled in right / nothing filled in, and why / wrong | Clean | Noise |
+|---|---|---|
+| Spanish (24) | 14 / 10 / **0** | 4 / 20 / **0** |
+| English (32) | 16 / 16 / **0** | 11 / 21 / **0** |
+| Catalan (18) | 6 / 12 / **0** | 2 / 16 / **0** |
+
+Most that ask are a brand name (*Lantus* → *adelantos*, *Atlantis*), *hocico* (this voice's "5") or, in Catalan, *lenta* → *30*. *20 de Toujeo*, heard as *20* in Catalan, was rapid insulin with the flexible rules and is nothing now. In 18 of the 148 something was
+filled in while the voice spoke and gone at its last word (*8 units*, then *of human log*): the form says why. Cut at every place where a pause could be, 6,125 known sentences change in 19 of 35,597 ways, all of them corrections after the pause.
+
+**In Sukrara (Mac).** Added: `SpeechTranscriber` for Spanish and English, `DictationTranscriber` for Catalan, both only on the device (**C**, "SpeechAnalyzer transcriber modules don't send audio data
+of the user's voice to Apple's servers", [Apple](https://developer.apple.com/documentation/speech/asking-permission-to-use-speech-recognition)), so the microphone is the only permission (**M**: also in a sandboxed
+app). A language's model is one download, 45 s for Spanish and 104 s for Catalan here.
+Discarded, with the reason: our words as hints (no gain where they work, worse in English) · a custom language model (no gain, 10 s to prepare, no Catalan) · Apple's servers
+(`SFSpeechRecognizer`: more languages before macOS 26, but the voice leaves the Mac) · the Mac's own dictation behind our button (it has to be turned on in System Settings, and
+starting it from a button isn't a public API) · two languages heard at once (Catalan alone is a download of about 1 GB) · a sentence field that always shows (whoever types has the three fields; the line opens with the microphone).
+
 ## 5. Confirmation, undo, the card
 
 - **Confirm**: `requestConfirmation` with our own drawn card, spoken on voice-only devices **C** ([doc][conf]). Siri AI also asks by itself when it judges an action risky, and Apple tells developers to keep their

@@ -44,6 +44,18 @@ public final class TreatmentsModel {
     }
 
     public private(set) var rows: [Row]
+
+    /// The amounts logged in the last 30 days, which a spoken one is held against (`TreatmentSentence`). Who uses a pump
+    /// takes no long-acting insulin, so *6 unidades* can't be that.
+    func usual(pump: Bool, now: Date = .now) -> UsualAmounts {
+        let from = Int64(now.timeIntervalSince1970) - 30 * 86_400
+        func amounts(_ kind: Treatment.Kind) -> [Double] {
+            rows.map(\.treatment).filter { $0.k == kind && $0.t >= from }.map(\.a)
+        }
+        return UsualAmounts(
+            rapid: amounts(.rapid), long: amounts(.long), carbs: amounts(.carbs), takesLong: !pump)
+    }
+
     /// Counts changes of the clock's look (24-hour time, time zone): the rows' times are drawn again.
     public var clockStyle = 0
     /// What the toast offers to take back, and when the offer ends.

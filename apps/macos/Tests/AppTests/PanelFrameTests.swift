@@ -15,8 +15,13 @@ import Testing
 actor MonthFollower: FollowerService {
     let history: [Reading]
     let snapshot: FollowerSnapshot
+    /// Its newest days that are on the disk so far.
+    private var stored: Int
 
-    init(now: Date) {
+    func store(days: Int) { stored = days }
+
+    init(now: Date, stored: Int = 31) {
+        self.stored = stored
         let t = now.timeIntervalSince1970
         history = (0..<(31 * 1440)).map { i in
             let at = t - Double(31 * 1440 - i) * 60
@@ -40,7 +45,9 @@ actor MonthFollower: FollowerService {
     func confirmNearby(same: Bool) async -> Bool { false }
     func searchNearby(_ on: Bool) async {}
     func setProfile(name: String, avatar: Avatar?) async {}
-    func readings(since: Date) async -> [Reading] { history.filter { $0.t >= since } }
+    func readings(since: Date) async -> [Reading] {
+        history.suffix(stored * 1440).filter { $0.t >= since }
+    }
     func unfollow(keepHistory: Bool) async {}
     func send(_ treatment: Treatment) async -> TreatmentSendResult { .notAllowed }
 }

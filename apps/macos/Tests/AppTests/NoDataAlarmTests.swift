@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraGraph
 import SukraraShare
 import SukraraTesting
 import Synchronization
@@ -935,6 +936,9 @@ import Testing
         await w.until { w.model.noDataReason != nil }
         #expect(w.model.noDataReason == .clockBehind(minutes: 12))
         #expect(NoDataReason.clockBehind(minutes: 12).action == .clock)
+        // an assistant isn't told the last value as if it were new: nobody warns in a chat
+        let told = AssistantAnswer.of(.now, w.model.assistantFacts)
+        #expect(w.model.assistantFacts.clockBehind && told.error && !told.text.contains("Measured"), "\(told.text)")
         // the last value still shows, with why nothing newer comes
         #expect(w.model.notMonitoringReason == nil)
         // a small correction (NTP) says nothing; set right, the message goes at once, also with the service down

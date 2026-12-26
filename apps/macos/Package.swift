@@ -25,7 +25,8 @@ let package = Package(
         .executable(name: "SukraraAppStore", targets: ["SukraraAppStore"]),
         .executable(name: "SukraraWidget", targets: ["SukraraWidget"]),
         .executable(name: "SukraraRestart", targets: ["SukraraRestart"]),
-        // the questions an assistant may ask: the iPhone app's Siri phrases stand on them
+        .executable(name: "SukraraMCP", targets: ["SukraraMCP"]),
+        // the actions for Spotlight and Shortcuts; the iPhone app's Siri phrases stand on them
         .library(name: "SukraraIntents", targets: ["SukraraIntents"]),
         .executable(name: "sukrara-snap", targets: ["sukrara-snap"]),
         // What the iPhone and Apple Watch apps (apps/ios) link.
@@ -33,6 +34,7 @@ let package = Package(
         .library(name: "SukraraGraph", targets: ["SukraraGraph"]),
         .library(name: "SukraraAlerts", targets: ["SukraraAlerts"]),
         .library(name: "SukraraShare", targets: ["SukraraShare"]),
+        .library(name: "SukraraVoice", targets: ["SukraraVoice"]),
         // for their tests: the fakes and the contracts/ locator
         .library(name: "SukraraTesting", targets: ["SukraraTesting"]),
     ],
@@ -60,17 +62,32 @@ let package = Package(
                     name: "NostrSDK", package: "nostr-sdk-swift", condition: .when(platforms: [.macOS, .iOS])),
             ]
         ),
+        // A treatment said into the form (docs/69): the microphone and Apple's recogniser, on the device. Only the apps link
+        // it, not the widgets.
+        .target(name: "SukraraVoice", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
         // Writes down what crashed the app, from its signal handler (C: a handler may not allocate or take a lock).
         .target(name: "SukraraCrash"),
         // The helper that starts the app again after a crash (#321): Contents/Helpers/SukraraRestart in both versions.
         .executableTarget(
             name: "SukraraRestart", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
-        // The questions of contracts/assistants as App Intents, for the iPhone. The Mac app has none of them yet (#200).
+        // What ChatGPT and Claude start to ask Sukrara (docs/69): Contents/Helpers/SukraraMCP in both versions, sandboxed.
+        .executableTarget(
+            name: "SukraraMCP", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault,
+            linkerSettings: [
+                .unsafeFlags([
+                    "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker",
+                    "\(Context.packageDirectory)/Bundle/MCP-Info.plist",
+                ])
+            ]),
+        // The questions of contracts/assistants as App Intents. bundle.sh writes their metadata (Xcode does it for the iPhone).
         .target(name: "SukraraIntents", dependencies: ["SukraraCore"]),
         // The menu bar app: AppDelegate, AppModel, windows, launch plan.
         .target(
             name: "SukraraApp",
-            dependencies: ["SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
+            dependencies: [
+                "SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare", "SukraraIntents",
+                "SukraraVoice",
+            ],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
             // infusion sets' and the sensors' drawings (SetTypeLook.picture, SensorLook.image)
             resources: [
@@ -120,6 +137,8 @@ let package = Package(
         .testTarget(name: "GraphTests", dependencies: ["SukraraGraph", "SukraraTesting"]),
         .testTarget(name: "AlertsTests", dependencies: ["SukraraAlerts", "SukraraTesting"]),
         .testTarget(name: "ShareTests", dependencies: ["SukraraShare", "SukraraTesting"]),
+        .testTarget(
+            name: "VoiceTests", dependencies: ["SukraraVoice", "SukraraCore"], swiftSettings: mainActorByDefault),
         .testTarget(
             name: "AppTests",
             dependencies: ["SukraraApp", "SukraraTesting"],

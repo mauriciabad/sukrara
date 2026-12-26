@@ -197,6 +197,8 @@ entries, deletes.
 **Followers** (Android + Mac) receive treatments:
 - `REQ {"kinds":[30078], "#c":[H("cgm2:treatments:"+sid)], "authors": roster.devices ∪ roster.writers,
   "since": now − 30 d}`; re-issued when the roster's devices or writers change. Over BLE they arrive unasked.
+- They come apart from the glucose. Whether all are here since this connection (`EOSE`, or the backlog's order over BLE):
+  [assistants/answers.json](../assistants/answers.json) `stored`; until then no answer says that there are none.
 - Accept iff: valid signature; author ∈ current `roster.devices ∪ roster.writers`; `gk` names a known epoch
   (unknown `gk` from a device ⇒ rekey request, as for chunks); NIP-44 decrypt with `(G_n.sec, author.pub)`;
   `d` == `H("cgm2:tr:"+sid+":"+id)`; `k` ∈ `rapid|long|carbs|note|site`; **writer scope**: a writer's version only for a

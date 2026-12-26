@@ -5,6 +5,7 @@ import AppKit
 import Network
 import SukraraCore
 import SukraraGraph
+import SukraraIntents
 import SukraraShare
 
 /// The menu bar app shell. Services start only through `plan.services.start(using:)` (`AppServices`), before the
@@ -29,6 +30,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let readAloud = ReadAloud()
     private var shortcut: GlobalShortcut?
 
+    /// What ChatGPT, Claude, Spotlight and Shortcuts ask (docs/69).
+    private let assistants: AssistantsModel
+
     /// `updater`: the GitHub executable's Sparkle (started only when the plan allows `.updater`); nil in the App Store
     /// executable.
     public init(plan: LaunchPlan, updater: (() -> any UpdaterEngine)? = nil) {
@@ -36,6 +40,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         plan.services.start(using: services)
         self.services = services
         store = DefaultsSettingsStore(defaults: services.defaults)
+        assistants = AssistantsModel(
+            file: plan.data.paths.appSupport.appending(path: "assistants.json"), socket: Self.assistantSocket(plan))
         model = services.model()
         model.stops = services.stops
         model.unit = store.unit
@@ -112,6 +118,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.windows = windows
         windows.follow.makeCamera = services.scannerCamera
+        windows.takeMicrophone(of: services)
         // the Keychain gave a source's secret after all, or the person refused it: the source hears it
         for secret in [lanSecret, nightscoutSecret] { secret?.onChange = { [weak self] in self?.settingsChanged() } }
         model.readSecrets = { [weak self] byPerson in
@@ -139,7 +146,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         nightscout.retry = { [weak model] in model?.retryNightscout() }
         nightscout.bringBack = { [weak model] in model?.bringBackNightscout() }
         nightscout.stopBringingBack = { [weak model] in model?.stopNightscoutBringBack() }
-        nightscout.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
+        nightscout.moveSite = { [weak self, weak model] from, to in
+            await model?.moveNightscout(from: from, to: to)
+            self?.assistants.siteMoved(from: AppModel.nightscoutIdentity(from), to: AppModel.nightscoutIdentity(to))
+        }
         nightscout.secretChanged = { [weak self] secret in
             self?.nightscoutSecret?.set(secret)
             self?.settingsChanged()
@@ -268,6 +278,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.settings.showQuietWarning = { [weak model] in model?.hideQuietWarning(false) }
         windows.settings.checkNotifications = { [weak self] in self?.refreshNotificationPermission() }
         services.permissionChanged = { [weak self] in self?.refreshNotificationPermission() }
+        assistants.facts = { [weak model] in model?.assistantFacts }
+        assistants.refresh = { [weak model] in await model?.refreshHistory() }
+        assistants.whose = { [weak model] in model?.glucoseWhose }
+        assistants.person = { [weak model] in model?.shownIdentity }
+        // after what the model is in the middle of: the switch going off is a change of the settings
+        model.onPerson = { [assistants] in Task { assistants.checkPerson() } }
+        assistants.turnOff = { [store] in store.set(false, for: MacSettings.assistantsAsk) }
+        windows.settings.assistants = assistants
+        AssistantSetup.clear()
+        assistants.set(on: store.value(MacSettings.assistantsAsk))
+        AssistantDoor.answer = { [assistants, started = ContinuousClock.now] in
+            await assistants.answerSoon($0, started: started)
+        }
         observeSystemTime()
         observeClockStyle()
         observeNetwork()
@@ -357,7 +380,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.reply(toApplicationShouldTerminate: true)
     }
 
-    public func applicationWillTerminate(_ notification: Notification) { network.cancel() }
+    public func applicationWillTerminate(_ notification: Notification) {
+        network.cancel()
+        AssistantSetup.clear()
+    }
 
     /// `sukrara:` links (Info.plist CFBundleURLTypes) and the web invite `https://sukrara.mauri.app/join#…` (given to
     /// the app with `open -a Sukrara <link>` or dropped on it): invite links go to the follow step's confirmation,
@@ -476,6 +502,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.setConfig = SetConfig(store: store)
         model.takePump(from: store)
         shortcut?.set(on: store.value(MacSettings.readAloudShortcut))
+        assistants.set(on: store.value(MacSettings.assistantsAsk))
+        assistants.checkPerson()
+    }
+
+    /// Where AI apps reach this run: the App Group's socket, only for the installed app. A debug dev run listens in the
+    /// folder it is told (`SUKRARA_ASK`), so it never answers for the Sukrara beside it.
+    private static func assistantSocket(_ plan: LaunchPlan) -> URL? {
+        if plan.services.assistants { return AssistantLink.socket() }
+        #if DEBUG
+            if plan.data.isIsolated, let folder = ProcessInfo.processInfo.environment["SUKRARA_ASK"] {
+                return URL(filePath: folder).appending(path: "ask")
+            }
+        #endif
+        return nil
     }
 
     /// The wearer's mirrored settings arrived, changed or went away (stopped following).

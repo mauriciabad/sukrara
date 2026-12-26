@@ -34,6 +34,8 @@ public final class AppModel {
     }
     /// Counts the history's loads (a source's stored days read, or dropped): the Glucose Report counts again.
     private(set) var historyLoads = 0
+    /// When the stored history of the source in use was read into `history` (it may be empty); nil = not yet.
+    @ObservationIgnored private var historyRead: Date?
     /// `readings` and `allReadings` as the card draws them, made once per change: the panel's chart redraws on every
     /// scroll step and must not convert a month of readings each time.
     private var cardReadings: [GraphReading] = []
@@ -214,6 +216,8 @@ public final class AppModel {
     @ObservationIgnored private var continued: [Reading] = []
     /// Their treatments (read-only): the chart's marks and the export, never the alert rules.
     @ObservationIgnored private var continuedTreatments: [Treatment] = []
+    /// The kept histories they are from; nil = it can't be read now which they are.
+    @ObservationIgnored private var continuedIds: [String]? = []
     /// Counts the changes of what is kept or shown (a leave, a continuation bound, another identity read, a delete):
     /// *Also saved on this Mac* reads the kept histories again.
     private(set) var keptRevision = 0
@@ -565,6 +569,8 @@ public final class AppModel {
     @ObservationIgnored private var feeds: [Task<Void, Never>] = []
     /// Every follower snapshot, after the model took its part (the windows and the mirrored alert settings).
     @ObservationIgnored var onSnapshot: ((FollowerSnapshot) -> Void)?
+    /// Another source or person shows (`shownIdentity`).
+    @ObservationIgnored var onPerson: (() -> Void)?
     /// A snapshot of someone followed, before the alerts take it: the rules get the wearer's settings from it.
     @ObservationIgnored var onWearerSettings: ((FollowerSnapshot) -> Void)?
 
@@ -972,7 +978,7 @@ public final class AppModel {
         case .libreLinkUp: identity(of: .libreLinkUp)
         case .dexcomShare: identity(of: .dexcomShare)
         case .miniMed: identity(of: .careLink)
-        case .nightscout: nightscoutConfig.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
+        case .nightscout: nightscoutConfig.map { Self.nightscoutIdentity($0.site) }
         case .lanJuggluco: nil
         }
     }
@@ -996,6 +1002,74 @@ public final class AppModel {
             case .nightscout, .lanJuggluco, .dexcomShare, nil: nil
             }
         return name?.isEmpty == false ? name : nil
+    }
+
+    /// What an assistant's answer is made from now (`AssistantAnswer`). Its age counts to this moment: `now` moves only when
+    /// what the card draws changes.
+    var assistantFacts: AssistantFacts {
+        var card = cardData
+        card.now = clock.now.timeIntervalSince1970
+        let night = alerts?.settings.night
+        return AssistantFacts(
+            whose: glucoseWhose, ready: monitoring && historyRead != nil, card: card, readings: allReadings,
+            treatments: treatments, log: treatmentsFrom, config: graph, unit: unit,
+            night: (night?.from ?? NightSettings.defaultFrom, night?.to ?? NightSettings.defaultTo),
+            automaticInsulin: pump.source != nil || pumpUnheard,
+            reason: cardReason.map {
+                NoDataText.told($0, now: now.timeIntervalSince1970, lastData: alertingOnLastData, wearer: linkName)
+            },
+            clockBehind: sourceTrouble?.isClock == true,
+            readingsUnread: lacks(.readings))
+    }
+
+    /// Whether the source brings what the person logs elsewhere (`applyTreatments`), so that an assistant isn't told that
+    /// nothing was logged when this Mac can't know.
+    private var treatmentsFrom: AssistantFacts.Log {
+        // what this Mac logged is in a file it can't read now (#426)
+        if lacks(.log) { return .unread }
+        switch runningKind {
+        case .sukrara: return .arrives(read: lastSnapshot?.treatmentsRead == true)
+        case nil: return .arrives(read: true)
+        case .miniMed:
+            return Self.careLinkLog(
+                careLinkSnapshot.treatmentsRead, newest: careLinkSnapshot.readings.last?.t, now: clock.now)
+        case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
+        case .nightscout:
+            guard nightscoutConfig?.treatments == true else { return .here }
+            let read = nightscoutSnapshot.treatmentsRead
+            return .site(read.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
+        }
+    }
+
+    /// MiniMed's: from when its answers speak for the treatments (`spoken`, to 5 min after CareLink last heard of the pump). A reading after
+    /// its end came with an answer that spoke for none, the second in a row: what was given since isn't known.
+    static func careLinkLog(_ spoken: ClosedRange<Date>?, newest: Date?, now: Date) -> AssistantFacts.Log {
+        guard let spoken else { return .arrives(from: now.timeIntervalSince1970, read: true) }
+        return .arrives(
+            from: spoken.lowerBound.timeIntervalSince1970, read: newest.map { $0 <= spoken.upperBound } ?? true)
+    }
+
+    /// Whether some of the history shown is in a file that can't be read now.
+    private func lacks(_ part: UnreadFiles.Part) -> Bool {
+        continuedIds == nil || UnreadFiles.shared.lacks(part, in: historyFolders, now: clock.now)
+    }
+
+    /// Where the history shown is kept: its own folder and those it goes on from.
+    private var historyFolders: [URL] {
+        var folders: [URL] = []
+        if runningKind == .sukrara || runningKind == nil { folders.append(plan.data.paths.appSupport) }
+        if let kept, let id = shownIdentity {
+            folders += ([id] + (continuedIds ?? [])).map { KeptHistory.folder($0, in: kept) }
+        }
+        return folders
+    }
+
+    /// Whose glucose an assistant is told it is: the person their source names, else the source (the Mac doesn't ask whose).
+    /// Never a site's address: whoever has it may read the site.
+    var glucoseWhose: AssistantFacts.Whose? {
+        if let name = shownName { return .person(name) }
+        guard let kind = runningKind else { return nil }
+        return .source(LeaveLinkModel.sourceName(kind))
     }
 
     private var shownSite: String? {
@@ -1238,6 +1312,10 @@ public final class AppModel {
     /// site or Juggluco on the network (one identity); nil while nothing is read.
     var shownIdentity: String? { identity(of: historySource) }
 
+    static func nightscoutIdentity(_ site: String) -> String {
+        KeptHistory.id(.nightscout, NightscoutSite.parse(site).root)
+    }
+
     private func identity(of source: HistorySource) -> String? {
         switch source {
         case .follow: lastSnapshot?.identity.map { KeptHistory.id(.sukrara, $0) }
@@ -1247,7 +1325,7 @@ public final class AppModel {
             dexcomShareSnapshot.held.isEmpty ? nil : KeptHistory.id(.dexcomShare, dexcomShareSnapshot.held)
         case .careLink:
             careLinkSnapshot.whose.isEmpty ? nil : KeptHistory.id(.miniMed, careLinkSnapshot.whose)
-        case .nightscout: nightscoutSent.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
+        case .nightscout: nightscoutSent.map { Self.nightscoutIdentity($0.site) }
         case .lan: KeptHistory.id(.lanJuggluco, lanSnapshot.person.isEmpty ? LanPeople.first : lanSnapshot.person)
         case .none: nil
         }
@@ -1260,7 +1338,7 @@ public final class AppModel {
             switch sourceKind {
             case .libreLinkUp: libreLinkUpConfig.map { KeptHistory.id(.libreLinkUp, $0.patient) }
             case .dexcomShare: dexcomShareConfig.map { KeptHistory.id(.dexcomShare, $0.account) }
-            case .nightscout: nightscoutConfig.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
+            case .nightscout: nightscoutConfig.map { Self.nightscoutIdentity($0.site) }
             case .miniMed: careLinkConfig == nil || careLinkSnapshot.nobody ? nil : identity(of: .careLink)
             case .lanJuggluco: identity(of: .lan)
             case .sukrara, nil: identity(of: .follow)
@@ -1688,13 +1766,16 @@ public final class AppModel {
         countNoData()
         guard source != historySource || (source != .none && identity(of: source) != historyIdentity) else { return }
         historySource = source
+        historyRead = nil
         sourceStart = clock.now.timeIntervalSince1970
         history = []
         historyLoads += 1
         continued = []
         continuedTreatments = []
+        continuedIds = []
         keptRevision += 1
         loadHistory()
+        onPerson?()
     }
 
     /// THE one place that arms *No data* (SPEC §1 "The source's start", #353): it counts from the moment a source is set up,
@@ -2302,7 +2383,7 @@ public final class AppModel {
     /// Loads the monitored source's stored history (`historySpan`) with the kept histories it continues: when
     /// monitoring starts and each time the panel opens. The identity read now continues a kept history left waiting
     /// for it.
-    func loadHistory() {
+    @discardableResult func loadHistory() -> Task<Void, Never>? {
         let source = historySource
         let identity = shownIdentity
         historyIdentity = identity
@@ -2310,15 +2391,17 @@ public final class AppModel {
             history = []
             historyLoads += 1
             refreshSlots()
-            return
+            return nil
         }
         let kept = self.kept
-        let since = clock.now.addingTimeInterval(-Self.historySpan)
+        let now = clock.now
+        let since = now.addingTimeInterval(-Self.historySpan)
         let read = sourceReader(source)
-        Task { [weak self] in
+        return Task { [weak self] in
             let loaded = await read(since)
-            let (before, marks) = await Self.continuation(of: identity, in: kept, since: since)
+            let (before, marks, ids) = await Self.continuation(of: identity, in: kept, since: since, now: now)
             guard let self, self.historySource == source, self.historyIdentity == identity else { return }
+            self.continuedIds = ids
             if !before.isEmpty { self.keptRevision += 1 }  // a continuation bound: no longer listed apart
             if before != self.continued || marks != self.continuedTreatments {
                 self.continued = before
@@ -2330,9 +2413,15 @@ public final class AppModel {
             let current = self.history, version = self.historyVersion
             let sorted = await Self.withTrendInBackground(
                 LinkRules.continuing(kept: before.filter { $0.t >= since }, current: loaded), use)
-            guard self.historySource == source, self.historyIdentity == identity, self.historyVersion == version,
-                self.graph.usedTrend == use, await Self.differ(sorted, current)
-            else { return }
+            let isNew = await Self.differ(sorted, current)
+            guard self.historySource == source, self.historyIdentity == identity else { return }
+            guard self.historyVersion == version, self.graph.usedTrend == use else {
+                // a reading came meanwhile: what was read is dropped, and read again until it was there once
+                if self.historyRead == nil { self.loadHistory() }
+                return
+            }
+            self.historyRead = self.clock.now
+            guard isNew else { return }
             self.history = sorted
             self.historyLoads += 1
             self.refreshSlots()
@@ -2340,21 +2429,35 @@ public final class AppModel {
         }
     }
 
+    /// The history read again before a period is told (an assistant's question), unless it was just now: the days this Mac
+    /// missed go from a followed phone straight to the disk, and nothing else asks for them until the panel opens.
+    func refreshHistory() async {
+        // a reading that comes meanwhile drops a load
+        for _ in 0..<3 {
+            guard let historyRead, abs(clock.now.timeIntervalSince(historyRead)) > 60 else { return }
+            await loadHistory()?.value
+        }
+    }
+
     /// The kept histories `identity` continues (binding the one a leave left waiting), their readings from `since` on
-    /// merged oldest first, and their treatments; read off the main thread.
-    @concurrent nonisolated private static func continuation(of identity: String?, in kept: URL?, since: Date) async
-        -> ([Reading], [Treatment])
-    {
-        guard let identity, let kept else { return ([], []) }
+    /// merged oldest first, their treatments, and which they are (`continuedIds`); read off the main thread.
+    @concurrent nonisolated private static func continuation(
+        of identity: String?, in kept: URL?, since: Date, now: Date
+    ) async -> ([Reading], [Treatment], [String]?) {
+        guard let identity, let kept else { return ([], [], []) }
         KeptHistory.continueAwaiting(by: identity, in: kept)
         var readings: [Reading] = []
         var treatments: [Treatment] = []
-        for info in KeptHistory.continuing(identity, in: kept) {
+        let listed = KeptHistory.listed(in: kept, now: now)
+        // one that still waits couldn't be written, or read a moment ago
+        let isKnown = listed.isWhole && !listed.all.contains(where: \.awaitingNext)
+        let all = KeptHistory.continuing(identity, among: listed.all)
+        for info in all {
             let theirs = await KeptHistory.readings(info.id, in: kept, since: since)
             readings = LinkRules.continuing(kept: readings, current: theirs)
-            treatments += await KeptHistory.treatments(info, in: kept)
+            treatments += await KeptHistory.treatments(info, in: kept, now: now)
         }
-        return (readings, treatments)
+        return (readings, treatments, isKnown ? all.map(\.id) : nil)
     }
 
     /// Reads `source`'s store from a time on (nothing for none).
@@ -2531,17 +2634,19 @@ public final class AppModel {
     /// The reason in words when it takes the card's place (no reading to draw, an offline run, a broken link), else
     /// nil: the panel's first line, the menu bar's tooltip and VoiceOver.
     public var notMonitoringReason: String? {
-        guard let reason = noDataReason else { return nil }
-        let replacesCard: Bool =
-            switch reason {
-            case .offlineBuild, .broken: true
-            default: readings.isEmpty
-            }
         // the Keychain retrying over stored readings: the line says so above the card (`alertingOnLastData`)
-        return replacesCard
-            ? NoDataText.of(reason, now: now.timeIntervalSince1970, lastData: alertingOnLastData, wearer: linkName)
-                .title
-            : nil
+        cardReason.map {
+            NoDataText.of($0, now: now.timeIntervalSince1970, lastData: alertingOnLastData, wearer: linkName).title
+        }
+    }
+
+    /// The reason that takes the card's place.
+    private var cardReason: NoDataReason? {
+        guard let reason = noDataReason else { return nil }
+        return switch reason {
+        case .offlineBuild, .broken: reason
+        default: readings.isEmpty ? reason : nil
+        }
     }
 
     /// Why the Nightscout site gives no reading now (contracts/sources/health.json), nil while it is live.

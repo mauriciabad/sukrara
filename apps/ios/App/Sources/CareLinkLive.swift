@@ -23,6 +23,7 @@ nonisolated extension CareLinkSnapshot {
                 } : [],
             reads: running ? whose.orNil : nil, state: running || signInAgain ? state(at: now) : nil,
             newest: running ? readings.last?.t : nil, answered: running ? lastAnswer : nil,
+            treatmentsRead: running ? treatmentsRead : nil,
             careLink: Account.CareLink(isUS: isUS, isCarePartner: isCarePartner))
     }
 

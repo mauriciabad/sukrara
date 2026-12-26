@@ -372,6 +372,7 @@ public static class SettingsSpec
         new("setup.steps", "setup", null, false, null, "", "defaults:setupSteps", "defaults:setupSteps", null, []),
         new("general.guideTipClosed", "bool", null, false, null, "", "defaults:guideTipClosed", "defaults:guideTipClosed", null, []),
         new("general.openAtLogin", "bool", null, false, null, "", "system:SMAppService.mainApp", "system:SMAppService.mainApp", null, []),
+        new("assistants.ask", "bool", null, false, null, "", "defaults:assistantsAsk", "", null, []),
         new("general.readAloudShortcut", "bool", null, false, null, "", "defaults:readAloudShortcut", "defaults:readAloudShortcut", null, []),
         new("source.person", "enum", null, false, null, "state:person", "", "", null, []),
         new("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", "defaults:sourceKind", null, []),
@@ -431,7 +432,7 @@ public static class SettingsSpec
         new("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", "", null, []),
         new("car.metrics", "enum", null, false, null, "car:carMetrics", "", "", null, []),
         new("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", "", null, []),
-        new("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", "", null, []),
+        new("voice.language", "enum", null, false, null, "settings:voiceLanguage", "defaults:voiceLanguage", "defaults:voiceLanguage", null, []),
         new("voice.hears", "string", null, false, null, "settings:voiceHears", "", "", null, []),
         new("apps.garmin", "bool", null, false, null, "integrations:garmin", "", "", null, []),
         new("apps.pebble", "bool", null, false, null, "integrations:pebble", "", "", null, []),
@@ -570,6 +571,7 @@ public static class SettingsSpec
         public const string FloatingSize = "floatingSize";
         public const string FloatingAt = "floatingAt";
         public const string IconTipClosed = "iconTipClosed";
+        public const string VoiceLanguage = "voiceLanguage";
         public const string PumpShape = "pumpShape";
         public const string PumpCorrections = "pumpCorrections";
         public const string PumpWindow = "pumpWindow";

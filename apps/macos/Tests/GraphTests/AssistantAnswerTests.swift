@@ -15,7 +15,7 @@ import Testing
             as? [String: Any] ?? [:])
     static let cases = (file["cases"] as? [[String: Any]] ?? []).map(JSON.init)
 
-    @Test func everyCaseIsHere() { #expect(Self.cases.count >= 17) }
+    @Test func everyCaseIsHere() { #expect(Self.cases.count >= 45) }
 
     private func time(_ s: String?) -> TimeInterval? {
         s.flatMap { try? Date($0, strategy: .iso8601) }?.timeIntervalSince1970
@@ -38,7 +38,9 @@ import Testing
             guard let k = t.string("k").flatMap(Treatment.Kind.init(rawValue:)), let at = time(t.string("at")) else {
                 return nil
             }
-            return Treatment(k: k, a: t.number("a") ?? 0, t: Int64(at), n: t.string("n") ?? "", u: 1, o: .phone)
+            return Treatment(
+                k: k, a: t.number("a") ?? 0, t: Int64(at), n: t.string("n") ?? "", u: 1, del: t.bool("del") ?? false,
+                o: .phone)
         }
         return AssistantFacts(
             whose: who.string("person").map { .person($0) } ?? who.string("source").map { .source($0) },
@@ -46,14 +48,43 @@ import Testing
             card: CardData(
                 readings: readings,
                 sensor: c.number("sensorEnded").map {
-                    SensorInfo(start: now - 15 * 86400, end: now - $0, warmupEnd: now - 15 * 86400 + 3600)
+                    SensorInfo(
+                        start: now - 15 * 86400, end: now - $0, warmupEnd: now - 15 * 86400 + 3600,
+                        renew: .libreApp)
                 }, alerts: CardAlerts(status: c.string("needed") == nil ? .none : .needed(.high)),
                 now: now),
             readings: readings.map { Reading(t: Date(timeIntervalSince1970: $0.t), mgdl: Int($0.v)) },
-            treatments: treatments, config: GraphConfig(),
+            treatments: treatments, log: log(c, now), config: GraphConfig(),
             unit: c.string("unit") == "mmol" ? .mmol : .mgdl, night: (22 * 60, 7 * 60),
             automaticInsulin: c.bool("automatic") ?? false, reason: c.string("reason"),
+            clockBehind: c.bool("clockBehind") ?? false, readingsUnread: c.bool("readingsUnread") ?? false,
             zone: TimeZone(identifier: Self.file.string("zone")!)!, words: words)
+    }
+
+    private func log(_ c: JSON, _ now: TimeInterval) -> AssistantFacts.Log {
+        if let log = c.string("log") { return log == "own" ? .own : log == "unread" ? .unread : .here }
+        guard c["log"] is [String: Any] else { return .arrives(read: true) }
+        if let read = c.child("log").bool("read") { return .arrives(read: read) }
+        if let from = c.child("log").number("arrives") { return .arrives(from: now - from, read: true) }
+        let read = c.child("log")["site"] as? [Double]
+        return .site(read.map { (now - $0[0])...(now - $0[1]) })
+    }
+
+    /// The errors have the list's words.
+    @Test func errorsAreTheLists() throws {
+        let list = JSON(
+            try #require(
+                try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("assistants/actions.json")))
+                    as? [String: Any]))
+        let errors = (list["errors"] as? [[String: Any]] ?? []).map(JSON.init)
+        for (language, own) in [("en", AssistantWords.en), ("es", .es)] {
+            for (id, said) in [
+                "no_value": own.noValue, "no_readings": own.noReadings, "not_ready": own.notReady,
+                "not_known": own.notKnown, "clock": own.clock,
+            ] {
+                #expect(errors.first { $0.string("id") == id }?.string(language) == said)
+            }
+        }
     }
 
     private func question(_ ask: JSON) -> AssistantQuestion? {
@@ -69,10 +100,13 @@ import Testing
         }
     }
 
-    /// Without a value the answer is the card's own sentence, whose clock is this Mac's: it needn't be in the file's zone.
+    /// Without a value *Glucose now* is the card's own sentence, whose clock is this Mac's: it needn't be in the file's zone. The other
+    /// errors are the answers' own.
     private func expected(_ c: JSON, _ language: String) throws -> String? {
         let text = c.child("expect").string(language)
-        guard c.bool("error") == true, let read = try facts(c, .en).readings.last?.t else { return text }
+        guard c.bool("error") == true, c.child("ask").string("action") == "glucose_now",
+            let read = try facts(c, .en).readings.last?.t
+        else { return text }
         let zone = try #require(TimeZone(identifier: Self.file.string("zone") ?? ""))
         func clock(_ zone: TimeZone) -> String {
             Clock.time(read, hour24: true, locale: Locale(identifier: "en"), zone: zone)
@@ -85,7 +119,7 @@ import Testing
         let ask = try #require(question(c.child("ask")))
         for words in [CardWords.en, .es] {
             let said = AssistantAnswer.of(ask, try facts(c, words)).text
-            for no in [words.takeInsulin, words.eatCarbs, "20 units"] {
+            for no in [words.takeInsulin, words.eatCarbs, "20 units", "replace", "cámbia", "cambiar", "example.org"] {
                 #expect(!said.localizedCaseInsensitiveContains(no))
             }
         }

@@ -51,6 +51,9 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var treatmentsOn: Bool
     /// The site refused a treatment write: the token can only read (Sukrara keeps reading and stops sending).
     public var readOnly: Bool
+    /// From when to when the site's treatments were read in this run, without a hole; nil = not yet. What `treatments` has
+    /// from before is what an earlier run read, whole or not.
+    public var treatmentsRead: ClosedRange<Date>?
     /// Entries written here that haven't reached the site as they are now.
     public var unsent: Int
     /// When the site last answered.
@@ -772,14 +775,16 @@ public actor NightscoutSource: NightscoutSourcing {
         var s = log(for: config)
         s.arrive(site, window: window, at: ms)
         var plan = s.plan(site, window: window)
-        if docs.count >= NightscoutApi.treatmentsCount, let oldest = docs.compactMap(NightscoutPump.time).min() {
+        let oldest =
+            docs.count >= NightscoutApi.treatmentsCount ? docs.compactMap(NightscoutPump.time).min() : nil
+        if let oldest {
             plan.delete.removeAll { s.ledger.pulled.contains($0) && (s.entries[$0]?.t ?? .min) <= oldest }
         }
         s.apply(plan, at: ms)
         s.saw(site, window: window)
         await save(s)
         guard reads(s.site) else { return nil }
-        await publishLog(s)
+        await publishLog(s, readFrom: TimeInterval(oldest ?? window.lowerBound), to: now)
         guard !readOnly, !(plan.push.isEmpty && plan.remove.isEmpty) else { return docs }
         // what went up, recorded into the log as it is then: an entry written here meanwhile (Add Treatment while this
         // round talks to the site) must not be overwritten by this round's older copy
@@ -933,9 +938,15 @@ public actor NightscoutSource: NightscoutSourcing {
         publish(s)
     }
 
-    private func publishLog(_ log: NightscoutState) async {
+    /// `readFrom`, `to`: what of the site's treatments was just read.
+    private func publishLog(_ log: NightscoutState, readFrom: TimeInterval? = nil, to: TimeInterval = 0) async {
         var s = current
         fill(&s, log)
+        if let readFrom {
+            let from = min(Date(timeIntervalSince1970: readFrom), Date(timeIntervalSince1970: to))
+            let before = s.treatmentsRead.flatMap { $0.contains(from) ? $0.lowerBound : nil }
+            s.treatmentsRead = min(before ?? from, from)...Date(timeIntervalSince1970: to)
+        }
         guard s != current else { return }
         publish(s)
     }

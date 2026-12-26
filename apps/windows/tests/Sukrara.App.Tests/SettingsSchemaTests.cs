@@ -85,13 +85,14 @@ public class SettingsSchemaTests
         Assert.Empty(elsewhere.Keys.Where(k => !Windows.Contains(k) || OnPages().Contains(k)).Order());
     });
 
-    /// <summary>The Mac's pages are the schema's, in its order; Windows' own is Taskbar.</summary>
+    /// <summary>The Mac's pages are the schema's, in its order; Windows' own is Taskbar. Assistants isn't here yet: Windows has
+    /// nothing ChatGPT and Claude could ask (#200; schema <c>assistants.ask</c>).</summary>
     [Fact]
     public void ThePagesAreTheSchemas()
     {
         var pane = Contracts.Object("settings/settings.json").Array("settings").Single(s => s.String("id") == "settings.pane");
         Assert.Equal(
-            pane.Element.GetProperty("values").EnumerateArray().Select(v => v.GetString()!),
+            pane.Element.GetProperty("values").EnumerateArray().Select(v => v.GetString()!).Where(v => v != "assistants"),
             SettingsPane.AllCases.Where(p => p != SettingsPane.Taskbar).Select(p => p.RawValue));
     }
 }

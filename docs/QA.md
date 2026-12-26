@@ -340,6 +340,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       over a bright and a dark wallpaper, *Show menu bar background*, Increase Contrast, Reduce Transparency, a second
       display; VoiceOver reads the same sentence in every style. Synthetic: `sukrara-snap shell <dir>` →
       `menubar-style-*.png`.
+- [ ] Assistants (docs/69), on an installed build: Settings › Assistants names whose glucose it is; off, *Connect…* is greyed and says why. On:
+      Claude › *Connect…* → *Install* in Claude → "how is my glucose?" gives the menu bar's value, its age and whose it is; ChatGPT › *Connect…* (App Store version: *Allow* works with nothing chosen in the folder panel) → quit and open
+      it → the same in a Work or Codex task on this Mac (note whether a plain chat has it too), and "how was my night?" matches the Glucose Report's kind of numbers. The row says *Last asked*. *Disconnect* → the next question fails, without a glucose; *Undo* → it works again. Choose another source → the switch is off and says whose glucose it is now. Quit Sukrara and ask: it
+      says Sukrara isn't open. ⌘ Space, "Glucose now", also in Spanish ("Glucosa ahora"); the Shortcuts app lists the three. Locked: with a shortcut that asks *Glucose now*, `sleep 20; shortcuts run "<its name>"` in Terminal and lock the screen at once: no glucose is said, shown or in Terminal until the Mac is unlocked. The App Store version the same (TestFlight).
 - [ ] Read Glucose Aloud (#159): ⌃⇧⌘G in another app says the menu bar value's sentence in the Mac's language (also
       in Spanish); again while it speaks stops it; with VoiceOver on, VoiceOver says it in its own voice; the status
       item's right-click menu has *Read Glucose Aloud ⌃⇧⌘G* first; VoiceOver on the value → VO-Command-Space → *Read
@@ -351,6 +355,16 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       in the login keychain. *Stop following* → relaunch → still not following. The web invite link clicked in Safari,
       Mail or Messages (once the site serves `/.well-known/apple-app-site-association`) opens the Follow step with
       *Follow* / *Cancel*, never following by itself; while launching, it waits for the launch.
+- [ ] Say a treatment (#200; only a build installed with `tools/install.sh mac` opens the microphone): *Add Treatment* → the microphone. First time → macOS asks (in
+      Spanish with the Mac in Spanish); *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*. *Registra 18 de insulina lenta y 4 de rápida* →
+      18 long, 4 rapid, tinted, and nothing in the log until *Save*. Then: *ay perdón, 9 de rápida*; *no, 18 de lenta* over 18 rapid; *6 de rápida hace 20 minutos*; *18 de lenta,
+      guárdalo* says that nothing is saved yet; *me pongo 6?* and *6 de rápida y 18* fill in nothing and say why; a brand name; *cuatro y media*; the same in Catalan (its download first) and English; a kitchen with the radio on. Return while still speaking saves
+      nothing that wasn't on screen. macOS's orange mark goes out 3 s after the last word, with Escape, a typed digit, the window closed, minimized or covered. Earphones taken out
+      while it listens. AirPods connected and chosen as the microphone: music goes on in full quality while it listens (the Mac's own microphone hears), and a test alert (Settings › Alerts) that
+      begins meanwhile sounds as loud as without it and ends the listening; the same with the lid closed, where the AirPods' microphone is used. VoiceOver is silent while it listens and then reads the amounts. macOS 15: the button is dimmed and says
+      why. Synthetic: `sukrara-snap windows` → `treatment-voice-*.png`.
+- [ ] Say *lenta veintidós* slowly, with the radio on and without: with the radio it may take 6 s to end, and the amount is marked (*… may have been cut off*); in a quiet room it ends 3 s after the
+      last word, without a mark.
 - [ ] QR scanner (#172; only a build installed with `tools/install.sh mac` may open the camera, a dev run shows the
       made-up feed): the Follow step's *Scan QR Code…* and Settings › Source › *Scan QR Code…*. First time →
       *Allow Camera* → macOS asks (in Spanish with the Mac in Spanish) → the live picture, mirrored; the phone's Share ›

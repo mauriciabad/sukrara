@@ -216,6 +216,25 @@ public final class UnreadFiles: Sendable {
         return some || since.withLock { $0.keys.contains { $0.hasPrefix(inside) } }
     }
 
+    /// What the histories in `folders` keep.
+    public enum Part { case log, readings }
+
+    /// Whether some of `part` in `folders` (each a history's own) isn't in what the app shows: a file that can't be read now, or a
+    /// log of the last three days that was damaged, or waits beside one that couldn't be read.
+    public func lacks(_ part: Part, in folders: [URL], now: Date) -> Bool {
+        let names =
+            switch part {
+            case .log: [TreatmentFileStore.fileName, KeptHistory.stateFile]
+            case .readings: ReadingsFileStore.files + ReadingsFileStore.files.map { "\(KeptHistory.graphFolder)/\($0)" }
+            }
+        let files = folders.flatMap { folder in names.map { folder.appending(path: $0, directoryHint: .notDirectory) } }
+        let unread = since.withLock { Array($0.keys) }.contains { path in
+            files.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+                && FileManager.default.fileExists(atPath: path)
+        }
+        return unread || (part == .log && files.contains { StoreFiles.lostLately($0, now: now) })
+    }
+
     /// Those in `folder` that weren't read for long, by their path.
     public func lasting(in folder: URL, now: Date) -> [StoreIssue] {
         let inside = folder.path.hasSuffix("/") ? folder.path : folder.path + "/"

@@ -144,6 +144,6 @@ extension AssistantReply {
     public static func updated(_ language: AppLanguage = .current) -> AssistantReply {
         said(
             "Sukrara was updated. Quit this app and open it again.",
-            "Sukrara se ha actualizado. Cierra esta app y ábrela otra vez.", language)
+            "Sukrara se ha actualizado. Sal de esta app y ábrela otra vez.", language)
     }
 }

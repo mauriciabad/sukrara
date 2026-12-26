@@ -106,8 +106,8 @@ los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es c
 Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las conexiones que hace Sukrara van cifradas
 (`https` o `wss`), salvo las opcionales en tu propio móvil o en tu red de casa mencionadas arriba.
 
-Sukrara nunca pide tu ubicación, tus contactos ni tus archivos. El micrófono solo se usa cuando lo tocas para decir un tratamiento. Android te
-pregunta por él la primera vez; puedes quitárselo en los ajustes de Android para Sukrara › Permisos, y todo lo demás funciona igual. La cámara solo se usa para escanear un
+Sukrara nunca pide tu ubicación, tus contactos ni tus archivos. El micrófono solo se usa cuando lo tocas para decir un tratamiento. Android o macOS te
+pregunta por él la primera vez; puedes quitárselo en los ajustes de Android para Sukrara › Permisos, o en Ajustes del Sistema del Mac › Privacidad y seguridad › Micrófono, y todo lo demás funciona igual. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
 acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba, y
 para Android Auto, para ver qué suena y pasarle los botones: para la música, Sukrara no lee ninguna notificación.
@@ -156,6 +156,15 @@ actualización de GitHub; la versión de la App Store no hace ninguna de las dos
 Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud.
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
+El micrófono solo se abre cuando lo pulsas en *Añadir tratamiento*, hasta que dejas de hablar, cierras la ventana o suena una alerta. El Mac convierte tu voz en palabras por sí
+solo, con el reconocimiento de voz de Apple en el propio dispositivo: ni el sonido ni las palabras se nos envían a nosotros, a Apple ni a nadie, ni se guardan.
+La primera vez que usas un idioma puede que haya que descargar su modelo de Apple, si tú lo aceptas.
+
+Las **apps de IA** de ese Mac, como ChatGPT y Claude, solo pueden preguntar a Sukrara cuando lo activas (Ajustes › Asistentes) y conectas cada
+una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, o por qué no la hay, resúmenes de hasta 90 días con tu rango y las horas de tu noche, la insulina y los hidratos registrados de los últimos 3 días, el nombre de
+la persona a quien sigues o de la fuente, como Dexcom Share, y que una bomba da insulina por sí sola, si es así. Nunca una nota ni la dirección de un sitio. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
+usarse para entrenar su IA. *Desconectar*, o el interruptor, lo termina al momento; lo que ya tienen lo eliminas allí, el chat y sus recuerdos. Si este Mac pasa a mostrar la glucosa de otra persona, se desactiva solo. Las mismas preguntas en Spotlight y Atajos se responden en el Mac, y no van
+a ningún sitio salvo que preguntes a través de Siri, que Apple puede entonces procesar, o que un atajo tuyo las envíe. Cualquier app de ese Mac, también las de IA, puede ejecutar un atajo que hayas creado y leer su respuesta, aunque el interruptor esté desactivado.
 
 ## Sukrara para Windows
 

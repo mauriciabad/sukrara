@@ -125,7 +125,7 @@ struct UpdateRows: View {
     /// "Last checked 2 hours ago" / "Not checked yet".
     static func lastCheck(_ date: Date?) -> String {
         guard let date else { return L10n.t("Not checked yet") }
-        let ago = date.formatted(.relative(presentation: .named, unitsStyle: .wide))
+        let ago = L10n.ago(date)
         return L10n.t("Last checked \(ago)")
     }
 }
@@ -245,7 +245,7 @@ struct FollowingRows: View {
             }
             .frame(minHeight: 28)
             Text(
-                last.map { L10n.t("Last reading \($0.formatted(.relative(presentation: .named)))") }
+                last.map { L10n.t("Last reading \(L10n.ago($0))") }
                     ?? L10n.t("No reading yet")
             )
             .foregroundStyle(.secondary)
@@ -349,6 +349,7 @@ struct SettingsView: View {
             case .metrics: MetricsPane(model: model)
             case .pump: PumpPane(model: model)
             case .infusionSet: InfusionSetPane(model: model)
+            case .assistants: AssistantsPane(model: model)
             }
         }
         .id(model.pane)  // each pane starts at its top

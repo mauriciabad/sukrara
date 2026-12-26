@@ -33,26 +33,27 @@ enum QuickDoor {
         }
         ControlDoor.readAloud = { [weak logic, weak model] in
             guard let logic, let model else { return }
-            try await voice.toggle { await AskedGlucose(logic: logic, model: model, isHidden: isHidden).aloud() }
+            try await voice.toggle { await AskedGlucose(logic: logic, model: model, sees: sees).aloud() }
         }
         #if ASKS_YES
             AssistantDoor.answer = { [weak logic, weak model] question in
                 guard let logic, let model else { return .closed() }
                 let release = ThisApp.time.take("question")
                 defer { release() }
-                return await AskedGlucose(logic: logic, model: model, isHidden: isHidden).answer(question)
+                return await AskedGlucose(logic: logic, model: model, sees: sees).answer(question)
             }
         #endif
     }
 
-    /// Whoever holds the locked iPhone hears what its Lock Screen shows them anyway, and nothing more.
-    private static func isHidden() async -> Bool {
-        guard !UIApplication.shared.isProtectedDataAvailable else { return false }
+    /// Whoever holds the locked iPhone hears what its Lock Screen shows them anyway, and nothing more: a widget there names nobody.
+    private static func sees() async -> AskedGlucose.InSight {
+        guard !UIApplication.shared.isProtectedDataAvailable else { return .all }
         let isLive = Activity<GlucoseActivity>.activities.contains { [.active, .stale].contains($0.activityState) }
-        guard !isLive else { return false }
+        guard !isLive else { return .all }
         let widgets = (try? await WidgetCenter.shared.currentConfigurations()) ?? []
-        return !widgets.contains {
+        let isThere = widgets.contains {
             [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains($0.family)
         }
+        return isThere ? .nameless : .nothing
     }
 }

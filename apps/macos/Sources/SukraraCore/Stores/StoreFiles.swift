@@ -17,6 +17,25 @@ public enum StoreFiles {
         return names.contains { $0.hasPrefix(url.lastPathComponent + ".corrupt-") }
     }
 
+    /// No question about what was logged reaches further back (`AssistantQuestion`).
+    static let asked: TimeInterval = 72 * 3600
+
+    /// Beside `url` stands a damaged copy of it, or what was kept while it couldn't be read, written in the time asked about.
+    static func lostLately(_ url: URL, now: Date) -> Bool {
+        let folder = url.deletingLastPathComponent(), name = url.lastPathComponent + "."
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.contains { one in
+            (one.hasPrefix(name + "corrupt-") || one.hasPrefix(name + "meanwhile-"))
+                && isRecent(folder.appending(path: one), now: now)
+        }
+    }
+
+    /// `url` was written in the time asked about, or it can't be told when.
+    static func isRecent(_ url: URL, now: Date) -> Bool {
+        let made = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        return made.map { now.timeIntervalSince($0) < asked } ?? true
+    }
+
     /// Copies the damaged `url` to `<name>.corrupt-<unix s>` next to it (`-2`… when that name is taken) and returns the issue
     /// to show. Without `quarantined` there is no copy: the file is the only one of what it holds, and stays.
     public static func quarantine(_ url: URL, now: Date) -> StoreIssue {
