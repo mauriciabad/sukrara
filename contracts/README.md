@@ -5,7 +5,7 @@ Mac [`apps/macos`](../apps/macos/), …) consumes and is tested against, so the 
 
 **Change rule:** a change here lands with every implementation (and their tests) in the same change. `tools/check`
 enforces it (parity groups `alert-scenarios`, `alert-spec`, `graph`, `trend`, `settings`, `protocol-v2`, `identity`,
-`treatments`, `export`, `watchface-link`, `sources`, `pump`; skip only with a `Parity-skip: <group>: <reason>` trailer) and CI runs every app's tests when
+`treatments`, `export`, `watchface-link`, `sources`, `pump`, `assistants`; skip only with a `Parity-skip: <group>: <reason>` trailer) and CI runs every app's tests when
 anything here changes. **Alert scenario expectations never change without the owner's OK.**
 
 Formats are JSON / TXT / MD (+ the alert sound files). No file here names app source paths, except `apps/apps.json`
@@ -60,6 +60,8 @@ directory. Mac tests resolve `Contracts.url(…)` (env `SUKRARA_CONTRACTS`, else
 | `protocol/ble/nearby-pairing.json` | *Pair nearby* numeric comparison: commitment, 6-digit pairing code, offer expiry, the messages, a follower sequence (impostor, wrong nonce, key held until confirmed) | `:core:protocol` `NearbyPairingVectorsTest` (generates it), `SukraraShare` `NearbyPairingVectorsTests` |
 | `protocol/sync/` | owner → follower event sequences → expected follower state (see its README) | follower tests on every app, the reference follower (`tools/protocol/sync_crosscheck.py`, CI) |
 | `protocol/relays/relay-lists.json` | received relay URLs → kept or not; received lists → what is kept (cap, duplicates) | `:core:protocol` `RelayListsTest`, `SukraraShare` `RelayListsTests` |
+| `assistants/actions.json` | THE list of what an assistant can ask or do (docs/69): names, limits, descriptions for a model, what is answered, in English and Spanish ([README](assistants/README.md)) | `AssistantActionsTest` (Android `:core:model`) |
+| `assistants/sentences/*.json`, `assistants/sentences/cases/*.json` | the rules that read a spoken sentence in Spanish, Catalan and English, what the app says when it isn't clear, and the cases | `tools/assistants/gen.py` → `SentenceRules` on both apps; `TreatmentSentenceTest` (Android `:core:model`), `TreatmentSentenceTests` (Mac `CoreTests`) |
 | `treatments/treatment-form.json`, `treatments/SPEC.md`, `treatments/libreview-fixture.json`, `treatments/libreview-librelink-fixture.json` | the treatment form (kinds, units, limits) and the LibreView mapping (as the Libre 3 app; as LibreLink beside the official app, docs/45) | treatment UIs + `:integrations` tests |
 | `treatments/kind-order.json` | THE order of the treatment kinds: the focused kind first (carbs while low, the other insulin for 2 h after a pen's read, carbs while a pump is linked, else rapid), then Rapid · Long · Carbs; every Add treatment's focus and the watch app's log list (`log.order`) | `:core:model` `KindOrderTest` (Android), `KindOrderTests` (Mac) |
 | `treatments/received.json` | what a follower keeps of an entry the wearer's phone sends: every kind (set changes too), and what is refused | `:share` `FollowerEngineTest` (Android), `TreatmentsReceivedTests` (Mac) |

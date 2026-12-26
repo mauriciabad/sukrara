@@ -23,6 +23,8 @@ kotlin {
                 "$android/share/src/main/kotlin",
             )
             kotlin.exclude(
+                // the iPhone reads a sentence with the Mac's Swift
+                "**/core/model/assistants/**",
                 "**/core/model/wake/**",
                 "**/core/model/minimed/**",
                 "**/core/model/omnipod/**",

@@ -5,7 +5,6 @@ package app.mauri.sukrara.core.model.assistants
 
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.testing.Contracts
-import java.time.LocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -18,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 /** [TreatmentSentence] over contracts/assistants/sentences/cases (the Mac runs the same: TreatmentSentenceTests). */
 class TreatmentSentenceTest {
@@ -28,10 +28,20 @@ class TreatmentSentenceTest {
     private val kinds = mapOf("rapid" to TreatmentKind.RapidInsulin, "long" to TreatmentKind.LongInsulin, "carbs" to TreatmentKind.Carbs)
 
     private fun cases(doc: JsonObject) =
-        doc.getValue("sets").jsonArray.flatMap { it.jsonObject.getValue("cases").jsonArray }.map { it.jsonObject }
+        doc
+            .getValue("sets")
+            .jsonArray
+            .flatMap { it.jsonObject.getValue("cases").jsonArray }
+            .map { it.jsonObject }
 
     private fun read(doc: JsonObject, c: JsonObject): Said {
-        fun amounts(key: String) = c["usual"]?.jsonObject?.get(key)?.jsonArray?.map { it.jsonPrimitive.double }.orEmpty()
+        fun amounts(key: String) =
+            c["usual"]
+                ?.jsonObject
+                ?.get(key)
+                ?.jsonArray
+                ?.map { it.jsonPrimitive.double }
+                .orEmpty()
         val before = c["before"]?.jsonArray.orEmpty()
         return TreatmentSentence.read(
             c.text("t")!!,
@@ -114,7 +124,13 @@ class TreatmentSentenceTest {
         val right = mutableMapOf<String, Int>()
         for (c in cases(doc)) {
             val said = read(doc, c)
-            if (said.unclear != null) continue
+            if (said.unclear != null) {
+                // what goes into the form was said, also when the sentence isn't clear as a whole
+                val filled = said.treatments.map { written(it.copy(time = null), LocalDateTime.MIN) }
+                val e = (c["e"] as? JsonArray)?.let { wanted(it.map { x -> JsonArray(x.jsonArray.take(2)) }.let(::JsonArray)) }
+                assertTrue("$c: $said", e == null || e.containsAll(filled))
+                continue
+            }
             assertTrue("$c: $said", isRight(said, doc, c))
             right.merge(c.text("l")!!, 1, Int::plus)
         }

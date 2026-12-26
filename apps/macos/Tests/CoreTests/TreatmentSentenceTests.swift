@@ -90,7 +90,13 @@ import Testing
         var right: [String: Int] = [:]
         for c in Self.cases(doc) {
             let said = Self.read(doc, c)
-            guard said.unclear == nil else { continue }
+            guard said.unclear == nil else {
+                // what goes into the form was said, also when the sentence isn't clear as a whole
+                let e = (c["e"] as? [[Any]])?.map { "\($0[0]) \($0[1] as! Double)" }
+                let filled = said.treatments.map { "\($0.kind.rawValue) \($0.amount)" }
+                #expect(e == nil || Set(filled).isSubset(of: e!), "\(c["t"]!): \(said)")
+                continue
+            }
             #expect(
                 Self.got(said, doc, c) == Self.wanted(c["e"]) && said.corrects == (c["corrects"] != nil),
                 "\(c["t"]!): \(said)")

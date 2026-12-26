@@ -18,7 +18,7 @@
   "one": ["un", "una", "uno"]
  },
  "amounts": [
-  ["(\\d+):30", "#$1.5"],
+  ["(\\d+)[:.]30", "#$1.5"],
   ["(#\\d+) y (?:@ )?medi[oa](?! (?:unidad|racion)(?!\\S))", "$1.5"],
   ["@ y medi[oa](?! (?:unidad|racion)(?!\\S))", "#1.5"],
   ["(#\\d+) ({unit}|{ration}|{grams}) y (?:@ )?medi[oa](?! (?:{unit}|{ration}|{food}))", "$1.5 $2"],
@@ -93,7 +93,8 @@
   ["skip", "o sea|es decir|por favor|por cierto|como siempre|que va(?= )|a ver|a el final|en total|toma nota|en sukrara|para corregir(?: (?:@ |el |los )?{g}{free})?|a (?:el |la |mi )(?:nino|nina|hijo|hija|peque)|(?:y |, )?a (?:cenar|comer|desayunar|merendar)(?= ,|$)|como cada (?:noche|dia|manana)"],
   ["skip", "(?:tengo|tenia|he tenido) (?:@ )?(?:hipo|bajada|bajon|hipoglucemia)|estoy (?:en hipo|bajo|baja|alto|alta)|por(?: @)? (?:hipo|hipoglucemia|bajada)"],
   ["log", "(?:quiero |puedes |quisiera )(?:registrar|apuntar|anotar|guardar|registrarme|apuntarme|anotarme)|me (?:apuntas|anotas|registras|guardas)"],
-  ["fix", "(?:corrige|cambia) (?:la |el |lo )(?:ultim[oa]|anterior|de antes)|queria decir|quise decir|me he equivocado|me equivoque|me he liado|(?:lo )?corrige(?:lo|la|me)?|corregir|cambia(?:lo|la|melo)?|rectifica(?:lo)?|mejor dicho|he dicho mal"],
+  ["change", "(?:corrige|cambia) (?:la |el |lo )(?:ultim[oa]|anterior|de antes)|(?:lo )?corrige(?:lo|la|me)?|corregir|cambia(?:lo|la|melo)?|rectifica(?:lo)?"],
+  ["fix", "queria decir|quise decir|me he equivocado|me equivoque|me he liado|mejor dicho|he dicho mal"],
   ["took", "acabo (?:de )?(?:poner|pinchar|meter|inyectar|chutar|enchufar)(?:me|le|se|melo|mela)?"],
   ["skip", "en (?:el |la )?(?:brazo|pierna|barriga|muslo|culo|nalga|tripa|abdomen|cadera)(?: (?:derech[oa]|izquierd[oa]))?"],
   ["is", "(?:ha|han) sido(?: de)?"],
@@ -103,6 +104,6 @@
   ["rapid", "accion rapida"],
   ["carbs", "(?:hidratos|carbohidratos) de carbono"]
  ],
- "part": "(?: de (?:la (?:(?<morning>manana)|(?<am>madrugada)|(?<pm>tarde)|(?<night>noche))|el (?<noon>mediodia)))?",
+ "part": "(?: (?:de )?(?:(?:la|esta) (?:(?<morning>manana)|(?<am>madrugada)|(?<pm>tarde)|(?<night>noche))|el (?<noon>mediodia)))?",
  "moving": "(?: y (?:subiendo|bajando|estable)(?: rapido| lento)?)?"
 }
