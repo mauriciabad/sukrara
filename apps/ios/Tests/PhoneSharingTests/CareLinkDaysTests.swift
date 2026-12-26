@@ -25,7 +25,14 @@
                     var readings: Int
                     var entries: Int
                 }
-                var expect: Expect
+                /// nil: one that ends otherwise.
+                var expect: Expect?
+
+                enum CodingKeys: CodingKey { case expect }
+
+                init(from decoder: any Decoder) throws {
+                    expect = try? decoder.container(keyedBy: CodingKeys.self).decode(Expect.self, forKey: .expect)
+                }
             }
             var imports: [Import]
             var csv: [String: String]
@@ -211,7 +218,7 @@
         private func begun(_ clock: FakeClock) throws -> (MadeUp, Rig, Fixture.Import.Expect) {
             let fixture = try Self.fixture.get()
             let http = MadeUp(fixture.csv)
-            return (http, try Rig(http, folder, clock), fixture.imports[0].expect)
+            return try (http, Rig(http, folder, clock), #require(fixture.imports[0].expect))
         }
 
         private static func windows(_ expect: Fixture.Import.Expect) -> [String] {
