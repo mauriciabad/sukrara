@@ -64,6 +64,11 @@ class SensorModule(
     jugglucoSensors: StateStore<JugglucoTurns>,
     /** THE wake-ups: a sensor gone quiet in the phone's sleep is reconnected. */
     wakes: Wakes,
+    /**
+     * A scan paired a sensor: *No data* counts from now ([app.mauri.sukrara.core.model.GlucoseState.startedAnew]). Before the source
+     * starts over with it: a sensor that already runs would else have it ring for the silence before the scan.
+     */
+    val scanned: suspend () -> Unit = {},
     /** The diagnostic log: the link's events and states, never a value or the sensor's id. */
     private val diag: (String) -> Unit = {},
 ) {
@@ -147,7 +152,10 @@ class SensorModule(
         NfcPairing(
             pairings,
             receiverIds,
-            onPaired = source::paired,
+            onPaired = {
+                scanned()
+                source.paired()
+            },
             io = dispatchers.io,
             log = log,
             account = { libreView.receiverId.first() },

@@ -20,6 +20,9 @@
              Garmin Connect / Connect IQ read the xDrip+ server for the watch ("read by …") -->
         <package android:name="com.garmin.android.apps.connectmobile" />
         <package android:name="com.garmin.connectiq" />
+        <!-- Sukrara on a Pebble: the phone apps it is paired to (pebble/PebblePhoneApp), each known by its certificate -->
+        <package android:name="coredevices.coreapp" />
+        <package android:name="com.anopticlabs.gravel" />
         <!-- Glucose broadcasts (broadcasts/Broadcaster): the apps that receive one of the formats are listed by name
              for the person to allow (xDrip+, AndroidAPS, GlucoDataHandler… are found through these, not by package) -->
         <intent>
@@ -67,6 +70,19 @@
                 <action android:name="info.nightscout.androidaps.status" />
             </intent-filter>
         </receiver>
+        <!-- What a Pebble sends (pebble/PebbleListener, PebbleKit Android 2): the Pebble app binds it and holds no permission
+             Sukrara could ask, so it is exported without one. Off until the person turns Pebble on. Every call is taken only
+             from the chosen Pebble app, by the uid Android gives and its signing certificate, before any of it is read;
+             anyone else gets no answer. Not direct-boot aware -->
+        <service
+            android:name=".pebble.PebbleListener"
+            android:enabled="false"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="io.rebble.pebblekit2.RECEIVE_DATA_FROM_WATCH" />
+            </intent-filter>
+        </service>
         <!-- MiniMed Mobile's ongoing status notification, read on this phone (minimed/MiniMedListener, docs/51): only its
              packages, signed by Medtronic, ongoing posts only. Not direct-boot aware: MiniMed isn't,
              and the cache is credential-encrypted -->

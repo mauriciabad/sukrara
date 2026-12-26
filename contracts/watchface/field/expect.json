@@ -4,6 +4,7 @@
    "budget": 2572,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -74,6 +75,7 @@
    "budget": 1700,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -151,6 +153,7 @@
    "budget": 1848,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -235,6 +238,7 @@
    "budget": 1115,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -326,6 +330,7 @@
    "budget": 2072,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -417,6 +422,7 @@
    "budget": 3089,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -51.0,
     "doubled": false,
@@ -487,6 +493,7 @@
    "budget": 1613,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -51.0,
     "doubled": false,
@@ -564,6 +571,7 @@
    "budget": 1995,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -51.0,
     "doubled": false,
@@ -648,6 +656,7 @@
    "budget": 1280,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -51.0,
     "doubled": false,
@@ -739,6 +748,7 @@
    "budget": 2269,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -51.0,
     "doubled": false,
@@ -830,6 +840,7 @@
    "budget": 1650,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -900,6 +911,7 @@
    "budget": 1690,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -977,6 +989,7 @@
    "budget": 2143,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -1061,6 +1074,7 @@
    "budget": 2202,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -1152,6 +1166,7 @@
    "budget": 1594,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -1243,6 +1258,7 @@
    "budget": 2222,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 66.0,
     "doubled": false,
@@ -1313,6 +1329,7 @@
    "budget": 2207,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 66.0,
     "doubled": false,
@@ -1390,6 +1407,7 @@
    "budget": 2845,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 66.0,
     "doubled": false,
@@ -1474,6 +1492,7 @@
    "budget": 2502,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 66.0,
     "doubled": false,
@@ -1565,6 +1584,7 @@
    "budget": 1880,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 66.0,
     "doubled": false,
@@ -1656,6 +1676,7 @@
    "budget": 2842,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -1726,6 +1747,7 @@
    "budget": 2172,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -1803,6 +1825,7 @@
    "budget": 2318,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -1887,6 +1910,7 @@
    "budget": 1115,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -1978,6 +2002,7 @@
    "budget": 2072,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2069,6 +2094,7 @@
    "budget": 3067,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2139,6 +2165,7 @@
    "budget": 2394,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2216,6 +2243,7 @@
    "budget": 2524,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2300,6 +2328,7 @@
    "budget": 1340,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2391,6 +2420,7 @@
    "budget": 2128,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2482,6 +2512,7 @@
    "budget": 2697,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -2515,6 +2546,7 @@
    "budget": 2543,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -2555,6 +2587,7 @@
    "budget": 2543,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -2602,6 +2635,7 @@
    "budget": 6454,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -2656,6 +2690,7 @@
    "budget": 3003,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -2710,6 +2745,7 @@
    "budget": 3440,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2780,6 +2816,7 @@
    "budget": 974,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2864,6 +2901,7 @@
    "budget": 1388,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -2955,6 +2993,7 @@
    "budget": 2274,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -2988,6 +3027,7 @@
    "budget": 974,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3035,6 +3075,7 @@
    "budget": 1388,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3089,6 +3130,7 @@
    "budget": 2634,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -33.0,
     "doubled": false,
@@ -3159,6 +3201,7 @@
    "budget": 1972,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -33.0,
     "doubled": false,
@@ -3243,6 +3286,7 @@
    "budget": 1140,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -33.0,
     "doubled": false,
@@ -3334,6 +3378,7 @@
    "budget": 2487,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3404,6 +3449,7 @@
    "budget": 2917,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3488,6 +3534,7 @@
    "budget": 2928,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3579,6 +3626,7 @@
    "budget": 1727,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3649,6 +3697,7 @@
    "budget": 1520,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3733,6 +3782,7 @@
    "budget": 1862,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -3824,6 +3874,7 @@
    "budget": 3154,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -90.0,
     "doubled": true,
@@ -3894,6 +3945,7 @@
    "budget": 2135,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -90.0,
     "doubled": true,
@@ -3978,6 +4030,7 @@
    "budget": 1348,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -90.0,
     "doubled": true,
@@ -4069,6 +4122,7 @@
    "budget": 2440,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -4139,6 +4193,7 @@
    "budget": 1955,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -4223,6 +4278,7 @@
    "budget": 2040,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": null,
     "doubled": false,
@@ -4314,6 +4370,7 @@
    "budget": 2430,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -4360,6 +4417,7 @@
    "budget": 1729,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -4420,6 +4478,7 @@
    "budget": 1115,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -4487,6 +4546,7 @@
    "budget": 2577,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -4557,6 +4617,7 @@
    "budget": 1837,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -4641,6 +4702,7 @@
    "budget": 1115,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -4732,6 +4794,7 @@
    "budget": 1954,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -4802,6 +4865,7 @@
    "budget": 2143,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -4886,6 +4950,7 @@
    "budget": 2202,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -4977,6 +5042,7 @@
    "budget": 2797,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -5047,6 +5113,7 @@
    "budget": 4564,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": 66.0,
     "doubled": false,
@@ -5117,6 +5184,7 @@
    "budget": 3700,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -51.0,
     "doubled": false,
@@ -5187,6 +5255,7 @@
    "budget": 6040,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -24.0,
     "doubled": false,
@@ -5257,6 +5326,7 @@
    "budget": 5028,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "r390",
     "deg": 48.0,
     "doubled": false,
@@ -5327,6 +5397,7 @@
    "budget": 6080,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r390",
     "deg": -90.0,
     "doubled": true,
@@ -5397,6 +5468,7 @@
    "budget": 5160,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r390",
     "deg": -12.0,
     "doubled": false,
@@ -5492,7 +5564,8 @@
      ],
      "i": 0
     },
-    "age": 0.5
+    "age": 0.5,
+    "old": false
    },
    "ref": "390x390:eNrtlk9OwkAUxjuMC5adP1UaNx1JKO5k4oqwgOLSSWzKAWzsBTTD3vDvBnoD8QZwhB6BHscZakJEjQzgAtIvX9KXSebLr+/1JbWsQkelxI1fK2Fy2onceEyZKiZnYeI0xrZhUDmcX8aTSvjuh3035uWwd/7UV8lubIoUEQ9BxonHodcljAO7q/CcRtcuxvUvwijICwACvGwyxlGtERjnkFQ8I12VxmIg1dO/ycQoE8MZ2Hx2gLekvqWuNJOFKvy2hWkmHiNSneWxG4pUUx2lkOC0JRf5XYB4Dla/M3u7HEmp3tNIn7BwLgaJWdBJttYlLfgihimwd0UCcCpGKTbdlG9ImMzV1LD5xq0hOdcLMZxSFlDGd0KCb/pDWrp5b5bkBxIsC3ohiWc5XKoT7U50mPuKgP3Vlr3y6vzv4a3n/OYtkH728SIhTr29ILFbmdWu9oBUoqkYPOylS4QFhzg4tKGK/4pChbbUB5ued2I="
   },
@@ -5539,7 +5612,8 @@
      ],
      "i": 1
     },
-    "age": 0.5
+    "age": 0.5,
+    "old": false
    },
    "ref": "390x390:eNrtlE9Og0AUxmdGFy7fA4y0q44aMXZjiZsaFyounUTUCzTtBUp1XyN4A7iCNyhH8AjlOD4oMV0MNm1dmfnlC3+G8PjmvS8wZjAYDH8Ex+1ZrocCpADggDsdyYGEiyOtr+PrcC/Mu1HmhvlxL2uPA3eQtUp9dqPcu1mjkID8bHzbGny0o9eDMHN6iQWJW5cagUnASmiAiLUAy3kipYZzbMyUeOHUWP60f079H54+Vre0sHhXI/0YvGCm3qRzlKr3lIlERfHVZPZjSS99BpLLUWFh0H+e9x8o8j4TsZpuYonxgCzR+X6SVreyvmiyhP7Jtb6Sc1FY9JHdL7LEuE9b+71L3t2cwypLYqiihC8NTisLVlpCFRelprhJlxjanfKRLSVtzZalqnXgJGBYC8oKFKTmLP3jX6XBYDBsxzcbJE8o"
   },
@@ -5593,7 +5667,8 @@
      ],
      "i": 1
     },
-    "age": 0.5
+    "age": 0.5,
+    "old": false
    },
    "ref": "390x390:eNrtlDFPg0AUxzs5GAd1NzH4CdTEzUVZS5cyVgdTNhnLVkdZqIOLLHVnoB+gwS6OmC7AJDKWYmw/AHDPdwede6zN/fNyeeFy//zeu8e1WkJCQkI7q4eryy1xIR1t1WHr/EQOlOd05KQjO9KNzLWXlpa5Zjo00xGGE/bkm1MOoD0paMvZZFrM/fzDyVzn1zUXT34x/8acrP3iSw5kiae012tEspdjYzHE1aYYlhbpFY+ZjbmR9m8RqYrle0ySadTDXM1ncflDTegWH9LnxiefAVnHADH6kDWUyYrldIsL6aD2ie6B/KlBe4B5eOfknhx2AEqVH6kuTbEBsMmrwutvitUAIGyOlE3w3AqLYmC0UWUCCNa4S4rDetJFq9TCL32SQBl3G3Rpc3HpCwPo+EDsQDGQL/dqnwazxGrBszg8uEb6G644ADiW1QzwjzerjppQN4sOQ61S40eif1x9U+piaDAGNXrUqmhwcWh1drwlON4AfASEhISEdlf/JbhABw=="
   }
@@ -5603,6 +5678,7 @@
    "budget": 1962,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -5673,6 +5749,7 @@
    "budget": 1534,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -5750,6 +5827,7 @@
    "budget": 1810,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -5834,6 +5912,7 @@
    "budget": 1223,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -5925,6 +6004,7 @@
    "budget": 1793,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -6016,6 +6096,7 @@
    "budget": 2085,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -51.0,
     "doubled": false,
@@ -6086,6 +6167,7 @@
    "budget": 1529,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -51.0,
     "doubled": false,
@@ -6163,6 +6245,7 @@
    "budget": 1680,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -51.0,
     "doubled": false,
@@ -6247,6 +6330,7 @@
    "budget": 1165,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -51.0,
     "doubled": false,
@@ -6338,6 +6422,7 @@
    "budget": 1613,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -51.0,
     "doubled": false,
@@ -6429,6 +6514,7 @@
    "budget": 844,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -6499,6 +6585,7 @@
    "budget": 790,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -6576,6 +6663,7 @@
    "budget": 1373,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -6660,6 +6748,7 @@
    "budget": 1338,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -6751,6 +6840,7 @@
    "budget": 1122,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -6842,6 +6932,7 @@
    "budget": 710,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 66.0,
     "doubled": false,
@@ -6912,6 +7003,7 @@
    "budget": 1087,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 66.0,
     "doubled": false,
@@ -6989,6 +7081,7 @@
    "budget": 1359,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 66.0,
     "doubled": false,
@@ -7073,6 +7166,7 @@
    "budget": 1284,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 66.0,
     "doubled": false,
@@ -7164,6 +7258,7 @@
    "budget": 1355,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 66.0,
     "doubled": false,
@@ -7255,6 +7350,7 @@
    "budget": 2144,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7325,6 +7421,7 @@
    "budget": 1919,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7402,6 +7499,7 @@
    "budget": 2165,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7486,6 +7584,7 @@
    "budget": 1223,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7577,6 +7676,7 @@
    "budget": 1793,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7668,6 +7768,7 @@
    "budget": 2282,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7738,6 +7839,7 @@
    "budget": 1903,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7815,6 +7917,7 @@
    "budget": 2303,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7899,6 +8002,7 @@
    "budget": 1412,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -7990,6 +8094,7 @@
    "budget": 1928,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -8081,6 +8186,7 @@
    "budget": 2195,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8114,6 +8220,7 @@
    "budget": 1830,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8154,6 +8261,7 @@
    "budget": 2104,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8201,6 +8309,7 @@
    "budget": 1933,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8255,6 +8364,7 @@
    "budget": 4195,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8309,6 +8419,7 @@
    "budget": 2032,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -8379,6 +8490,7 @@
    "budget": 1289,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -8463,6 +8575,7 @@
    "budget": 1347,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -8554,6 +8667,7 @@
    "budget": 1632,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8587,6 +8701,7 @@
    "budget": 1289,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8634,6 +8749,7 @@
    "budget": 1347,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -8688,6 +8804,7 @@
    "budget": 2178,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -33.0,
     "doubled": false,
@@ -8758,6 +8875,7 @@
    "budget": 1739,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -33.0,
     "doubled": false,
@@ -8842,6 +8960,7 @@
    "budget": 1244,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -33.0,
     "doubled": false,
@@ -8933,6 +9052,7 @@
    "budget": 998,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9003,6 +9123,7 @@
    "budget": 1588,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9087,6 +9208,7 @@
    "budget": 1404,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9178,6 +9300,7 @@
    "budget": 1529,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9248,6 +9371,7 @@
    "budget": 1567,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9332,6 +9456,7 @@
    "budget": 1524,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9423,6 +9548,7 @@
    "budget": 2394,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -90.0,
     "doubled": true,
@@ -9493,6 +9619,7 @@
    "budget": 1748,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -90.0,
     "doubled": true,
@@ -9577,6 +9704,7 @@
    "budget": 1309,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -90.0,
     "doubled": true,
@@ -9668,6 +9796,7 @@
    "budget": 2009,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9738,6 +9867,7 @@
    "budget": 1690,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9822,6 +9952,7 @@
    "budget": 1709,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": null,
     "doubled": false,
@@ -9913,6 +10044,7 @@
    "budget": 1845,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -9959,6 +10091,7 @@
    "budget": 1730,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -10019,6 +10152,7 @@
    "budget": 1223,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -10086,6 +10220,7 @@
    "budget": 1962,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -10156,6 +10291,7 @@
    "budget": 1805,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -10240,6 +10376,7 @@
    "budget": 1223,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -10331,6 +10468,7 @@
    "budget": 995,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -10401,6 +10539,7 @@
    "budget": 1373,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -10485,6 +10624,7 @@
    "budget": 1338,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -10576,6 +10716,7 @@
    "budget": 1432,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -10646,6 +10787,7 @@
    "budget": 1657,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": 66.0,
     "doubled": false,
@@ -10716,6 +10858,7 @@
    "budget": 2265,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -51.0,
     "doubled": false,
@@ -10786,6 +10929,7 @@
    "budget": 2209,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -24.0,
     "doubled": false,
@@ -10856,6 +11000,7 @@
    "budget": 2338,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "m260",
     "deg": 48.0,
     "doubled": false,
@@ -10926,6 +11071,7 @@
    "budget": 3910,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m260",
     "deg": -90.0,
     "doubled": true,
@@ -10996,6 +11142,7 @@
    "budget": 3460,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m260",
     "deg": -12.0,
     "doubled": false,
@@ -11075,6 +11222,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -11108,6 +11256,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -11155,6 +11304,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -11202,6 +11352,7 @@
    "budget": 3089,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -11272,6 +11423,7 @@
    "budget": 2124,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -11349,6 +11501,7 @@
    "budget": 2652,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -11433,6 +11586,7 @@
    "budget": 1347,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -11524,6 +11678,7 @@
    "budget": 2543,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -11615,6 +11770,7 @@
    "budget": 4007,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -51.0,
     "doubled": false,
@@ -11685,6 +11841,7 @@
    "budget": 2109,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -51.0,
     "doubled": false,
@@ -11762,6 +11919,7 @@
    "budget": 2500,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -51.0,
     "doubled": false,
@@ -11846,6 +12004,7 @@
    "budget": 1473,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -51.0,
     "doubled": false,
@@ -11937,6 +12096,7 @@
    "budget": 2767,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -51.0,
     "doubled": false,
@@ -12028,6 +12188,7 @@
    "budget": 2015,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -12098,6 +12259,7 @@
    "budget": 2510,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -12175,6 +12337,7 @@
    "budget": 2522,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -12259,6 +12422,7 @@
    "budget": 2663,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -12350,6 +12514,7 @@
    "budget": 2479,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -12441,6 +12606,7 @@
    "budget": 2768,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 66.0,
     "doubled": false,
@@ -12511,6 +12677,7 @@
    "budget": 3222,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 66.0,
     "doubled": false,
@@ -12588,6 +12755,7 @@
    "budget": 3165,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 66.0,
     "doubled": false,
@@ -12672,6 +12840,7 @@
    "budget": 3084,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 66.0,
     "doubled": false,
@@ -12763,6 +12932,7 @@
    "budget": 3050,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 66.0,
     "doubled": false,
@@ -12854,6 +13024,7 @@
    "budget": 3457,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -12924,6 +13095,7 @@
    "budget": 2937,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13001,6 +13173,7 @@
    "budget": 3234,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13085,6 +13258,7 @@
    "budget": 1347,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13176,6 +13350,7 @@
    "budget": 2543,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13267,6 +13442,7 @@
    "budget": 3530,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13337,6 +13513,7 @@
    "budget": 3004,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13414,6 +13591,7 @@
    "budget": 3254,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13498,6 +13676,7 @@
    "budget": 1588,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13589,6 +13768,7 @@
    "budget": 2458,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13680,6 +13860,7 @@
    "budget": 2835,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -13713,6 +13894,7 @@
    "budget": 3069,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -13753,6 +13935,7 @@
    "budget": 3069,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -13800,6 +13983,7 @@
    "budget": 2844,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -13854,6 +14038,7 @@
    "budget": 2654,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -13908,6 +14093,7 @@
    "budget": 3209,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -13978,6 +14164,7 @@
    "budget": 1292,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -14062,6 +14249,7 @@
    "budget": 1695,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -14153,6 +14341,7 @@
    "budget": 2274,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14186,6 +14375,7 @@
    "budget": 1292,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14233,6 +14423,7 @@
    "budget": 1695,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14287,6 +14478,7 @@
    "budget": 3439,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -33.0,
     "doubled": false,
@@ -14357,6 +14549,7 @@
    "budget": 2270,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -33.0,
     "doubled": false,
@@ -14441,6 +14634,7 @@
    "budget": 1315,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -33.0,
     "doubled": false,
@@ -14532,6 +14726,7 @@
    "budget": 2830,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14602,6 +14797,7 @@
    "budget": 3309,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14686,6 +14882,7 @@
    "budget": 3942,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14777,6 +14974,7 @@
    "budget": 2439,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14847,6 +15045,7 @@
    "budget": 1724,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -14931,6 +15130,7 @@
    "budget": 2155,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -15022,6 +15222,7 @@
    "budget": 3739,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -90.0,
     "doubled": true,
@@ -15092,6 +15293,7 @@
    "budget": 2939,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -90.0,
     "doubled": true,
@@ -15176,6 +15378,7 @@
    "budget": 1477,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -90.0,
     "doubled": true,
@@ -15267,6 +15470,7 @@
    "budget": 3004,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -15337,6 +15541,7 @@
    "budget": 2775,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -15421,6 +15626,7 @@
    "budget": 2239,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": null,
     "doubled": false,
@@ -15512,6 +15718,7 @@
    "budget": 2829,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -15558,6 +15765,7 @@
    "budget": 2540,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -15618,6 +15826,7 @@
    "budget": 1347,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -15685,6 +15894,7 @@
    "budget": 3069,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -15755,6 +15965,7 @@
    "budget": 2638,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -15839,6 +16050,7 @@
    "budget": 1347,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -15930,6 +16142,7 @@
    "budget": 2418,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -16000,6 +16213,7 @@
    "budget": 2522,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -16084,6 +16298,7 @@
    "budget": 2663,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -16175,6 +16390,7 @@
    "budget": 2478,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -16245,6 +16461,7 @@
    "budget": 4498,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": 66.0,
     "doubled": false,
@@ -16315,6 +16532,7 @@
    "budget": 3524,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -51.0,
     "doubled": false,
@@ -16385,6 +16603,7 @@
    "budget": 4060,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -24.0,
     "doubled": false,
@@ -16455,6 +16674,7 @@
    "budget": 4367,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "r416",
     "deg": 48.0,
     "doubled": false,
@@ -16525,6 +16745,7 @@
    "budget": 4340,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r416",
     "deg": -90.0,
     "doubled": true,
@@ -16595,6 +16816,7 @@
    "budget": 4643,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r416",
     "deg": -12.0,
     "doubled": false,
@@ -16674,6 +16896,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -16707,6 +16930,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -16754,6 +16978,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -16801,6 +17026,7 @@
    "budget": 3103,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -16871,6 +17097,7 @@
    "budget": 2093,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -16948,6 +17175,7 @@
    "budget": 2344,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -17032,6 +17260,7 @@
    "budget": 890,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -17123,6 +17352,7 @@
    "budget": 1727,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -17214,6 +17444,7 @@
    "budget": 3960,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -51.0,
     "doubled": false,
@@ -17284,6 +17515,7 @@
    "budget": 1903,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -51.0,
     "doubled": false,
@@ -17361,6 +17593,7 @@
    "budget": 2318,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -51.0,
     "doubled": false,
@@ -17445,6 +17678,7 @@
    "budget": 867,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -51.0,
     "doubled": false,
@@ -17536,6 +17770,7 @@
    "budget": 1948,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -51.0,
     "doubled": false,
@@ -17627,6 +17862,7 @@
    "budget": 1819,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -17697,6 +17933,7 @@
    "budget": 2452,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -17774,6 +18011,7 @@
    "budget": 2934,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -17858,6 +18096,7 @@
    "budget": 2070,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -17949,6 +18188,7 @@
    "budget": 2258,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -18040,6 +18280,7 @@
    "budget": 2518,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 66.0,
     "doubled": false,
@@ -18110,6 +18351,7 @@
    "budget": 3187,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 66.0,
     "doubled": false,
@@ -18187,6 +18429,7 @@
    "budget": 3668,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 66.0,
     "doubled": false,
@@ -18271,6 +18514,7 @@
    "budget": 2313,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 66.0,
     "doubled": false,
@@ -18362,6 +18606,7 @@
    "budget": 2939,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 66.0,
     "doubled": false,
@@ -18453,6 +18698,7 @@
    "budget": 3317,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -18523,6 +18769,7 @@
    "budget": 2829,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -18600,6 +18847,7 @@
    "budget": 3032,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -18684,6 +18932,7 @@
    "budget": 890,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -18775,6 +19024,7 @@
    "budget": 1727,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -18866,6 +19116,7 @@
    "budget": 2905,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -18936,6 +19187,7 @@
    "budget": 2789,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19013,6 +19265,7 @@
    "budget": 2950,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19097,6 +19350,7 @@
    "budget": 1114,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19188,6 +19442,7 @@
    "budget": 1987,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19279,6 +19534,7 @@
    "budget": 2968,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19312,6 +19568,7 @@
    "budget": 2814,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19352,6 +19609,7 @@
    "budget": 2812,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19399,6 +19657,7 @@
    "budget": 2512,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19453,6 +19712,7 @@
    "budget": 2354,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19507,6 +19767,7 @@
    "budget": 3019,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19577,6 +19838,7 @@
    "budget": 1017,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19661,6 +19923,7 @@
    "budget": 969,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -19752,6 +20015,7 @@
    "budget": 2582,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19785,6 +20049,7 @@
    "budget": 1017,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19832,6 +20097,7 @@
    "budget": 969,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -19886,6 +20152,7 @@
    "budget": 3387,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -33.0,
     "doubled": false,
@@ -19956,6 +20223,7 @@
    "budget": 2310,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -33.0,
     "doubled": false,
@@ -20040,6 +20308,7 @@
    "budget": 874,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -33.0,
     "doubled": false,
@@ -20131,6 +20400,7 @@
    "budget": 3045,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20201,6 +20471,7 @@
    "budget": 4097,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20285,6 +20556,7 @@
    "budget": 3247,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20376,6 +20648,7 @@
    "budget": 2227,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20446,6 +20719,7 @@
    "budget": 1642,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20530,6 +20804,7 @@
    "budget": 1442,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20621,6 +20896,7 @@
    "budget": 3710,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -90.0,
     "doubled": true,
@@ -20691,6 +20967,7 @@
    "budget": 2798,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -90.0,
     "doubled": true,
@@ -20775,6 +21052,7 @@
    "budget": 927,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -90.0,
     "doubled": true,
@@ -20866,6 +21144,7 @@
    "budget": 2739,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -20936,6 +21215,7 @@
    "budget": 2560,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -21020,6 +21300,7 @@
    "budget": 1612,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": null,
     "doubled": false,
@@ -21111,6 +21392,7 @@
    "budget": 2897,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -21157,6 +21439,7 @@
    "budget": 2244,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -21217,6 +21500,7 @@
    "budget": 890,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -21284,6 +21568,7 @@
    "budget": 3083,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -21354,6 +21639,7 @@
    "budget": 2340,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -21438,6 +21724,7 @@
    "budget": 890,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -21529,6 +21816,7 @@
    "budget": 2068,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -21599,6 +21887,7 @@
    "budget": 2934,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -21683,6 +21972,7 @@
    "budget": 2070,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -21774,6 +22064,7 @@
    "budget": 3418,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -21844,6 +22135,7 @@
    "budget": 5185,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": 66.0,
     "doubled": false,
@@ -21914,6 +22206,7 @@
    "budget": 4275,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -51.0,
     "doubled": false,
@@ -21984,6 +22277,7 @@
    "budget": 5848,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -24.0,
     "doubled": false,
@@ -22054,6 +22348,7 @@
    "budget": 5330,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "r454",
     "deg": 48.0,
     "doubled": false,
@@ -22124,6 +22419,7 @@
    "budget": 5957,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r454",
     "deg": -90.0,
     "doubled": true,
@@ -22194,6 +22490,7 @@
    "budget": 5034,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r454",
     "deg": -12.0,
     "doubled": false,
@@ -22273,6 +22570,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -22306,6 +22604,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -22353,6 +22652,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -22400,6 +22700,7 @@
    "budget": 3074,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -22470,6 +22771,7 @@
    "budget": 2043,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -22547,6 +22849,7 @@
    "budget": 2247,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -22631,6 +22934,7 @@
    "budget": 903,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -22722,6 +23026,7 @@
    "budget": 1713,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -22813,6 +23118,7 @@
    "budget": 3743,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -51.0,
     "doubled": false,
@@ -22883,6 +23189,7 @@
    "budget": 1964,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -51.0,
     "doubled": false,
@@ -22960,6 +23267,7 @@
    "budget": 2652,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -51.0,
     "doubled": false,
@@ -23044,6 +23352,7 @@
    "budget": 865,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -51.0,
     "doubled": false,
@@ -23135,6 +23444,7 @@
    "budget": 1957,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -51.0,
     "doubled": false,
@@ -23226,6 +23536,7 @@
    "budget": 1913,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -23296,6 +23607,7 @@
    "budget": 2439,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -23373,6 +23685,7 @@
    "budget": 2412,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -23457,6 +23770,7 @@
    "budget": 1829,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -23548,6 +23862,7 @@
    "budget": 2317,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -23639,6 +23954,7 @@
    "budget": 2522,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 66.0,
     "doubled": false,
@@ -23709,6 +24025,7 @@
    "budget": 3207,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 66.0,
     "doubled": false,
@@ -23786,6 +24103,7 @@
    "budget": 3133,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 66.0,
     "doubled": false,
@@ -23870,6 +24188,7 @@
    "budget": 2285,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 66.0,
     "doubled": false,
@@ -23961,6 +24280,7 @@
    "budget": 2930,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 66.0,
     "doubled": false,
@@ -24052,6 +24372,7 @@
    "budget": 3283,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24122,6 +24443,7 @@
    "budget": 2823,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24199,6 +24521,7 @@
    "budget": 2985,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24283,6 +24606,7 @@
    "budget": 903,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24374,6 +24698,7 @@
    "budget": 1713,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24465,6 +24790,7 @@
    "budget": 3258,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24535,6 +24861,7 @@
    "budget": 2763,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24612,6 +24939,7 @@
    "budget": 3068,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24696,6 +25024,7 @@
    "budget": 1110,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24787,6 +25116,7 @@
    "budget": 1662,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -24878,6 +25208,7 @@
    "budget": 2953,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -24911,6 +25242,7 @@
    "budget": 2808,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -24951,6 +25283,7 @@
    "budget": 2807,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -24998,6 +25331,7 @@
    "budget": 3007,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25052,6 +25386,7 @@
    "budget": 2344,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25106,6 +25441,7 @@
    "budget": 3019,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -25176,6 +25512,7 @@
    "budget": 1015,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -25260,6 +25597,7 @@
    "budget": 773,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -25351,6 +25689,7 @@
    "budget": 2580,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25384,6 +25723,7 @@
    "budget": 1015,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25431,6 +25771,7 @@
    "budget": 773,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25485,6 +25826,7 @@
    "budget": 3554,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -33.0,
     "doubled": false,
@@ -25555,6 +25897,7 @@
    "budget": 2153,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -33.0,
     "doubled": false,
@@ -25639,6 +25982,7 @@
    "budget": 893,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -33.0,
     "doubled": false,
@@ -25730,6 +26074,7 @@
    "budget": 3067,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25800,6 +26145,7 @@
    "budget": 3605,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25884,6 +26230,7 @@
    "budget": 3559,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -25975,6 +26322,7 @@
    "budget": 2315,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -26045,6 +26393,7 @@
    "budget": 1502,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -26129,6 +26478,7 @@
    "budget": 1405,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -26220,6 +26570,7 @@
    "budget": 4019,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -90.0,
     "doubled": true,
@@ -26290,6 +26641,7 @@
    "budget": 2738,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -90.0,
     "doubled": true,
@@ -26374,6 +26726,7 @@
    "budget": 1180,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -90.0,
     "doubled": true,
@@ -26465,6 +26818,7 @@
    "budget": 2688,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -26535,6 +26889,7 @@
    "budget": 2403,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -26619,6 +26974,7 @@
    "budget": 1627,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": null,
     "doubled": false,
@@ -26710,6 +27066,7 @@
    "budget": 2904,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -26756,6 +27113,7 @@
    "budget": 2144,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -26816,6 +27174,7 @@
    "budget": 903,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -26883,6 +27242,7 @@
    "budget": 3052,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -26953,6 +27313,7 @@
    "budget": 2254,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -27037,6 +27398,7 @@
    "budget": 903,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -27128,6 +27490,7 @@
    "budget": 2163,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -27198,6 +27561,7 @@
    "budget": 2412,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -27282,6 +27646,7 @@
    "budget": 1829,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -27373,6 +27738,7 @@
    "budget": 3445,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -27443,6 +27809,7 @@
    "budget": 5210,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": 66.0,
     "doubled": false,
@@ -27513,6 +27880,7 @@
    "budget": 4320,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -51.0,
     "doubled": false,
@@ -27583,6 +27951,7 @@
    "budget": 6000,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -24.0,
     "doubled": false,
@@ -27653,6 +28022,7 @@
    "budget": 5268,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "r466",
     "deg": 48.0,
     "doubled": false,
@@ -27723,6 +28093,7 @@
    "budget": 6650,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r466",
     "deg": -90.0,
     "doubled": true,
@@ -27793,6 +28164,7 @@
    "budget": 5352,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r466",
     "deg": -12.0,
     "doubled": false,
@@ -27872,6 +28244,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -27905,6 +28278,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -27952,6 +28326,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -27999,6 +28374,7 @@
    "budget": 1689,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -28069,6 +28445,7 @@
    "budget": 1385,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -28146,6 +28523,7 @@
    "budget": 1557,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -28230,6 +28608,7 @@
    "budget": 1027,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -28321,6 +28700,7 @@
    "budget": 1437,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -28412,6 +28792,7 @@
    "budget": 1833,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -51.0,
     "doubled": false,
@@ -28482,6 +28863,7 @@
    "budget": 1307,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -51.0,
     "doubled": false,
@@ -28559,6 +28941,7 @@
    "budget": 1627,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -51.0,
     "doubled": false,
@@ -28643,6 +29026,7 @@
    "budget": 835,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -51.0,
     "doubled": false,
@@ -28734,6 +29118,7 @@
    "budget": 1523,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -51.0,
     "doubled": false,
@@ -28825,6 +29210,7 @@
    "budget": 713,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -28895,6 +29281,7 @@
    "budget": 1017,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -28972,6 +29359,7 @@
    "budget": 1347,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -29056,6 +29444,7 @@
    "budget": 1380,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -29147,6 +29536,7 @@
    "budget": 1554,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -29238,6 +29628,7 @@
    "budget": 663,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 66.0,
     "doubled": false,
@@ -29308,6 +29699,7 @@
    "budget": 994,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 66.0,
     "doubled": false,
@@ -29385,6 +29777,7 @@
    "budget": 1373,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 66.0,
     "doubled": false,
@@ -29469,6 +29862,7 @@
    "budget": 1320,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 66.0,
     "doubled": false,
@@ -29560,6 +29954,7 @@
    "budget": 1425,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 66.0,
     "doubled": false,
@@ -29651,6 +30046,7 @@
    "budget": 1902,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -29721,6 +30117,7 @@
    "budget": 1739,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -29798,6 +30195,7 @@
    "budget": 1905,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -29882,6 +30280,7 @@
    "budget": 1027,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -29973,6 +30372,7 @@
    "budget": 1437,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30064,6 +30464,7 @@
    "budget": 1983,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30134,6 +30535,7 @@
    "budget": 1819,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30211,6 +30613,7 @@
    "budget": 2098,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30295,6 +30698,7 @@
    "budget": 1095,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30386,6 +30790,7 @@
    "budget": 1495,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30477,6 +30882,7 @@
    "budget": 1550,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -30510,6 +30916,7 @@
    "budget": 1627,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -30550,6 +30957,7 @@
    "budget": 1853,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -30597,6 +31005,7 @@
    "budget": 1909,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -30651,6 +31060,7 @@
    "budget": 1940,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -30705,6 +31115,7 @@
    "budget": 1569,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30775,6 +31186,7 @@
    "budget": 1080,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30859,6 +31271,7 @@
    "budget": 1230,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -30950,6 +31363,7 @@
    "budget": 1224,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -30983,6 +31397,7 @@
    "budget": 1080,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31030,6 +31445,7 @@
    "budget": 1230,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31084,6 +31500,7 @@
    "budget": 1862,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -33.0,
     "doubled": false,
@@ -31154,6 +31571,7 @@
    "budget": 1774,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -33.0,
     "doubled": false,
@@ -31238,6 +31656,7 @@
    "budget": 1210,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -33.0,
     "doubled": false,
@@ -31329,6 +31748,7 @@
    "budget": 722,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31399,6 +31819,7 @@
    "budget": 1377,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31483,6 +31904,7 @@
    "budget": 1219,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31574,6 +31996,7 @@
    "budget": 1219,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31644,6 +32067,7 @@
    "budget": 1550,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31728,6 +32152,7 @@
    "budget": 1199,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -31819,6 +32244,7 @@
    "budget": 1890,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -90.0,
     "doubled": true,
@@ -31889,6 +32315,7 @@
    "budget": 1797,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -90.0,
     "doubled": true,
@@ -31973,6 +32400,7 @@
    "budget": 979,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -90.0,
     "doubled": true,
@@ -32064,6 +32492,7 @@
    "budget": 1560,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -32134,6 +32563,7 @@
    "budget": 1638,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -32218,6 +32648,7 @@
    "budget": 1420,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": null,
     "doubled": false,
@@ -32309,6 +32740,7 @@
    "budget": 1598,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -32355,6 +32787,7 @@
    "budget": 1498,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -32415,6 +32848,7 @@
    "budget": 1027,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -32482,6 +32916,7 @@
    "budget": 1695,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -32552,6 +32987,7 @@
    "budget": 1552,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -32636,6 +33072,7 @@
    "budget": 1027,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -32727,6 +33164,7 @@
    "budget": 865,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -32797,6 +33235,7 @@
    "budget": 1347,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -32881,6 +33320,7 @@
    "budget": 1380,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -32972,6 +33412,7 @@
    "budget": 1298,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -33042,6 +33483,7 @@
    "budget": 1474,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": 66.0,
     "doubled": false,
@@ -33112,6 +33554,7 @@
    "budget": 2125,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -51.0,
     "doubled": false,
@@ -33182,6 +33625,7 @@
    "budget": 2337,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -24.0,
     "doubled": false,
@@ -33252,6 +33696,7 @@
    "budget": 2160,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "m218",
     "deg": 48.0,
     "doubled": false,
@@ -33322,6 +33767,7 @@
    "budget": 2713,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "m218",
     "deg": -90.0,
     "doubled": true,
@@ -33392,6 +33838,7 @@
    "budget": 2943,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "m218",
     "deg": -12.0,
     "doubled": false,
@@ -33471,6 +33918,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -33504,6 +33952,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -33551,6 +34000,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -33598,6 +34048,7 @@
    "budget": 2069,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -33668,6 +34119,7 @@
    "budget": 1458,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -33745,6 +34197,7 @@
    "budget": 1313,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -33829,6 +34282,7 @@
    "budget": 1075,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -33920,6 +34374,7 @@
    "budget": 1553,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -34011,6 +34466,7 @@
    "budget": 2740,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -51.0,
     "doubled": false,
@@ -34081,6 +34537,7 @@
    "budget": 1557,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -51.0,
     "doubled": false,
@@ -34158,6 +34615,7 @@
    "budget": 1999,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -51.0,
     "doubled": false,
@@ -34242,6 +34700,7 @@
    "budget": 1227,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -51.0,
     "doubled": false,
@@ -34333,6 +34792,7 @@
    "budget": 1747,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -51.0,
     "doubled": false,
@@ -34424,6 +34884,7 @@
    "budget": 1293,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -34494,6 +34955,7 @@
    "budget": 1279,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -34571,6 +35033,7 @@
    "budget": 2115,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -34655,6 +35118,7 @@
    "budget": 1655,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -34746,6 +35210,7 @@
    "budget": 1194,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -34837,6 +35302,7 @@
    "budget": 1594,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 66.0,
     "doubled": false,
@@ -34907,6 +35373,7 @@
    "budget": 1572,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 66.0,
     "doubled": false,
@@ -34984,6 +35451,7 @@
    "budget": 2404,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 66.0,
     "doubled": false,
@@ -35068,6 +35536,7 @@
    "budget": 2030,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 66.0,
     "doubled": false,
@@ -35159,6 +35628,7 @@
    "budget": 1569,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 66.0,
     "doubled": false,
@@ -35250,6 +35720,7 @@
    "budget": 2153,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35320,6 +35791,7 @@
    "budget": 1995,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35397,6 +35869,7 @@
    "budget": 1693,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35481,6 +35954,7 @@
    "budget": 1075,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35572,6 +36046,7 @@
    "budget": 1553,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35663,6 +36138,7 @@
    "budget": 2147,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35733,6 +36209,7 @@
    "budget": 2004,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35810,6 +36287,7 @@
    "budget": 1668,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35894,6 +36372,7 @@
    "budget": 1183,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -35985,6 +36464,7 @@
    "budget": 1782,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -36076,6 +36556,7 @@
    "budget": 2457,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36109,6 +36590,7 @@
    "budget": 2458,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36149,6 +36631,7 @@
    "budget": 2455,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36196,6 +36679,7 @@
    "budget": 1717,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36250,6 +36734,7 @@
    "budget": 1859,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36304,6 +36789,7 @@
    "budget": 1564,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -36374,6 +36860,7 @@
    "budget": 603,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -36458,6 +36945,7 @@
    "budget": 1012,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -36549,6 +37037,7 @@
    "budget": 1514,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36582,6 +37071,7 @@
    "budget": 603,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36629,6 +37119,7 @@
    "budget": 1012,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36683,6 +37174,7 @@
    "budget": 2190,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -33.0,
     "doubled": false,
@@ -36753,6 +37245,7 @@
    "budget": 1527,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -33.0,
     "doubled": false,
@@ -36837,6 +37330,7 @@
    "budget": 1143,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -33.0,
     "doubled": false,
@@ -36928,6 +37422,7 @@
    "budget": 1962,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -36998,6 +37493,7 @@
    "budget": 2794,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37082,6 +37578,7 @@
    "budget": 2572,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37173,6 +37670,7 @@
    "budget": 1563,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37243,6 +37741,7 @@
    "budget": 1238,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37327,6 +37826,7 @@
    "budget": 1319,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37418,6 +37918,7 @@
    "budget": 2715,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -90.0,
     "doubled": true,
@@ -37488,6 +37989,7 @@
    "budget": 1520,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -90.0,
     "doubled": true,
@@ -37572,6 +38074,7 @@
    "budget": 1209,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -90.0,
     "doubled": true,
@@ -37663,6 +38166,7 @@
    "budget": 2025,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37733,6 +38237,7 @@
    "budget": 1368,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37817,6 +38322,7 @@
    "budget": 1592,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": null,
     "doubled": false,
@@ -37908,6 +38414,7 @@
    "budget": 1912,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -37954,6 +38461,7 @@
    "budget": 1182,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -38014,6 +38522,7 @@
    "budget": 1075,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -38081,6 +38590,7 @@
    "budget": 2048,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -38151,6 +38661,7 @@
    "budget": 1315,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -38235,6 +38746,7 @@
    "budget": 1075,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -38326,6 +38838,7 @@
    "budget": 1449,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -38396,6 +38909,7 @@
    "budget": 2115,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -38480,6 +38994,7 @@
    "budget": 1655,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -38571,6 +39086,7 @@
    "budget": 2172,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -38641,6 +39157,7 @@
    "budget": 3145,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": 66.0,
     "doubled": false,
@@ -38711,6 +39228,7 @@
    "budget": 2700,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -51.0,
     "doubled": false,
@@ -38781,6 +39299,7 @@
    "budget": 3089,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -24.0,
     "doubled": false,
@@ -38851,6 +39370,7 @@
    "budget": 3398,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "r360",
     "deg": 48.0,
     "doubled": false,
@@ -38921,6 +39441,7 @@
    "budget": 3503,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "r360",
     "deg": -90.0,
     "doubled": true,
@@ -38991,6 +39512,7 @@
    "budget": 3925,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "r360",
     "deg": -12.0,
     "doubled": false,
@@ -39070,6 +39592,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -39103,6 +39626,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -39150,6 +39674,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -39197,6 +39722,7 @@
    "budget": 2220,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -39267,6 +39793,7 @@
    "budget": 1689,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -39344,6 +39871,7 @@
    "budget": 669,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -39428,6 +39956,7 @@
    "budget": 1583,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -39519,6 +40048,7 @@
    "budget": 668,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -39610,6 +40140,7 @@
    "budget": 2753,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -51.0,
     "doubled": false,
@@ -39680,6 +40211,7 @@
    "budget": 2014,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -51.0,
     "doubled": false,
@@ -39757,6 +40289,7 @@
    "budget": 1040,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -51.0,
     "doubled": false,
@@ -39841,6 +40374,7 @@
    "budget": 1868,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -51.0,
     "doubled": false,
@@ -39932,6 +40466,7 @@
    "budget": 1039,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -51.0,
     "doubled": false,
@@ -40023,6 +40558,7 @@
    "budget": 1430,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -40093,6 +40629,7 @@
    "budget": 2149,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -40170,6 +40707,7 @@
    "budget": 1143,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -40254,6 +40792,7 @@
    "budget": 1643,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -40345,6 +40884,7 @@
    "budget": 1142,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -40436,6 +40976,7 @@
    "budget": 2148,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 66.0,
     "doubled": false,
@@ -40506,6 +41047,7 @@
    "budget": 2767,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 66.0,
     "doubled": false,
@@ -40583,6 +41125,7 @@
    "budget": 1237,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 66.0,
     "doubled": false,
@@ -40667,6 +41210,7 @@
    "budget": 1817,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 66.0,
     "doubled": false,
@@ -40758,6 +41302,7 @@
    "budget": 1237,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 66.0,
     "doubled": false,
@@ -40849,6 +41394,7 @@
    "budget": 2644,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -40919,6 +41465,7 @@
    "budget": 2165,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -40996,6 +41543,7 @@
    "budget": 669,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41080,6 +41628,7 @@
    "budget": 1583,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41171,6 +41720,7 @@
    "budget": 668,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41262,6 +41812,7 @@
    "budget": 2849,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41332,6 +41883,7 @@
    "budget": 2242,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41409,6 +41961,7 @@
    "budget": 649,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41493,6 +42046,7 @@
    "budget": 1739,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41584,6 +42138,7 @@
    "budget": 650,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41675,6 +42230,7 @@
    "budget": 2904,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -41708,6 +42264,7 @@
    "budget": 3499,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -41748,6 +42305,7 @@
    "budget": 2905,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -41795,6 +42353,7 @@
    "budget": 1919,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -41849,6 +42408,7 @@
    "budget": 2908,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -41903,6 +42463,7 @@
    "budget": 2953,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -41973,6 +42534,7 @@
    "budget": 310,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -42057,6 +42619,7 @@
    "budget": 1237,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -42148,6 +42711,7 @@
    "budget": 2423,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42181,6 +42745,7 @@
    "budget": 310,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42228,6 +42793,7 @@
    "budget": 1237,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42282,6 +42848,7 @@
    "budget": 2627,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -33.0,
     "doubled": false,
@@ -42352,6 +42919,7 @@
    "budget": 697,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -33.0,
     "doubled": false,
@@ -42436,6 +43004,7 @@
    "budget": 1585,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -33.0,
     "doubled": false,
@@ -42527,6 +43096,7 @@
    "budget": 2284,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42597,6 +43167,7 @@
    "budget": 1255,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42681,6 +43252,7 @@
    "budget": 1302,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42772,6 +43344,7 @@
    "budget": 1830,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42842,6 +43415,7 @@
    "budget": 432,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -42926,6 +43500,7 @@
    "budget": 414,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -43017,6 +43592,7 @@
    "budget": 3213,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -90.0,
     "doubled": true,
@@ -43087,6 +43663,7 @@
    "budget": 1047,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -90.0,
     "doubled": true,
@@ -43171,6 +43748,7 @@
    "budget": 1672,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -90.0,
     "doubled": true,
@@ -43262,6 +43840,7 @@
    "budget": 2303,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -43332,6 +43911,7 @@
    "budget": 558,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -43416,6 +43996,7 @@
    "budget": 255,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": null,
     "doubled": false,
@@ -43507,6 +44088,7 @@
    "budget": 2057,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -43553,6 +44135,7 @@
    "budget": 669,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -43613,6 +44196,7 @@
    "budget": 1583,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -43680,6 +44264,7 @@
    "budget": 2233,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -43750,6 +44335,7 @@
    "budget": 669,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -43834,6 +44420,7 @@
    "budget": 1583,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -43925,6 +44512,7 @@
    "budget": 1874,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -43995,6 +44583,7 @@
    "budget": 1143,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -44079,6 +44668,7 @@
    "budget": 1643,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -44170,6 +44760,7 @@
    "budget": 2742,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -44240,6 +44831,7 @@
    "budget": 4620,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": 66.0,
     "doubled": false,
@@ -44310,6 +44902,7 @@
    "budget": 3499,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -51.0,
     "doubled": false,
@@ -44380,6 +44973,7 @@
    "budget": 5065,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -24.0,
     "doubled": false,
@@ -44450,6 +45044,7 @@
    "budget": 4604,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "sq2",
     "deg": 48.0,
     "doubled": false,
@@ -44520,6 +45115,7 @@
    "budget": 5059,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "sq2",
     "deg": -90.0,
     "doubled": true,
@@ -44590,6 +45186,7 @@
    "budget": 5189,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "sq2",
     "deg": -12.0,
     "doubled": false,
@@ -44669,6 +45266,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -44702,6 +45300,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -44749,6 +45348,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -44796,6 +45396,7 @@
    "budget": 4785,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -44866,6 +45467,7 @@
    "budget": 4752,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -44943,6 +45545,7 @@
    "budget": 3905,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -45027,6 +45630,7 @@
    "budget": 3574,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -45118,6 +45722,7 @@
    "budget": 3924,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -45209,6 +45814,7 @@
    "budget": 5559,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -51.0,
     "doubled": false,
@@ -45279,6 +45885,7 @@
    "budget": 4784,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -51.0,
     "doubled": false,
@@ -45356,6 +45963,7 @@
    "budget": 4000,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -51.0,
     "doubled": false,
@@ -45440,6 +46048,7 @@
    "budget": 3148,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -51.0,
     "doubled": false,
@@ -45531,6 +46140,7 @@
    "budget": 4017,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -51.0,
     "doubled": false,
@@ -45622,6 +46232,7 @@
    "budget": 3415,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -45692,6 +46303,7 @@
    "budget": 3942,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -45769,6 +46381,7 @@
    "budget": 3919,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -45853,6 +46466,7 @@
    "budget": 3562,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -45944,6 +46558,7 @@
    "budget": 3374,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -46035,6 +46650,7 @@
    "budget": 4152,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 66.0,
     "doubled": false,
@@ -46105,6 +46721,7 @@
    "budget": 4618,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 66.0,
     "doubled": false,
@@ -46182,6 +46799,7 @@
    "budget": 4592,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 66.0,
     "doubled": false,
@@ -46266,6 +46884,7 @@
    "budget": 3932,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 66.0,
     "doubled": false,
@@ -46357,6 +46976,7 @@
    "budget": 4065,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 66.0,
     "doubled": false,
@@ -46448,6 +47068,7 @@
    "budget": 4982,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -46518,6 +47139,7 @@
    "budget": 5523,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -46595,6 +47217,7 @@
    "budget": 4593,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -46679,6 +47302,7 @@
    "budget": 3574,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -46770,6 +47394,7 @@
    "budget": 4610,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -46861,6 +47486,7 @@
    "budget": 4904,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -46931,6 +47557,7 @@
    "budget": 5470,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47008,6 +47635,7 @@
    "budget": 4400,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47092,6 +47720,7 @@
    "budget": 3744,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47183,6 +47812,7 @@
    "budget": 4672,
    "input": {
     "age": 8.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47274,6 +47904,7 @@
    "budget": 4459,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47307,6 +47938,7 @@
    "budget": 4292,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47347,6 +47979,7 @@
    "budget": 4290,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47394,6 +48027,7 @@
    "budget": 3893,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47448,6 +48082,7 @@
    "budget": 4293,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47502,6 +48137,7 @@
    "budget": 4478,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47572,6 +48208,7 @@
    "budget": 2500,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47656,6 +48293,7 @@
    "budget": 2454,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -47747,6 +48385,7 @@
    "budget": 4067,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47780,6 +48419,7 @@
    "budget": 2500,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47827,6 +48467,7 @@
    "budget": 2454,
    "input": {
     "age": 0.0,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -47881,6 +48522,7 @@
    "budget": 4718,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -33.0,
     "doubled": false,
@@ -47951,6 +48593,7 @@
    "budget": 3838,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -33.0,
     "doubled": false,
@@ -48035,6 +48678,7 @@
    "budget": 3432,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -33.0,
     "doubled": false,
@@ -48126,6 +48770,7 @@
    "budget": 4582,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48196,6 +48841,7 @@
    "budget": 5113,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48280,6 +48926,7 @@
    "budget": 5013,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48371,6 +49018,7 @@
    "budget": 3355,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48441,6 +49089,7 @@
    "budget": 3267,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48525,6 +49174,7 @@
    "budget": 2830,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48616,6 +49266,7 @@
    "budget": 5128,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -90.0,
     "doubled": true,
@@ -48686,6 +49337,7 @@
    "budget": 4509,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -90.0,
     "doubled": true,
@@ -48770,6 +49422,7 @@
    "budget": 3270,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -90.0,
     "doubled": true,
@@ -48861,6 +49514,7 @@
    "budget": 4384,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -48931,6 +49585,7 @@
    "budget": 4317,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -49015,6 +49670,7 @@
    "budget": 3125,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": null,
     "doubled": false,
@@ -49106,6 +49762,7 @@
    "budget": 4592,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -49152,6 +49809,7 @@
    "budget": 3715,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -49212,6 +49870,7 @@
    "budget": 3574,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -49279,6 +49938,7 @@
    "budget": 4790,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -49349,6 +50009,7 @@
    "budget": 3879,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -49433,6 +50094,7 @@
    "budget": 3574,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -49524,6 +50186,7 @@
    "budget": 3664,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -49594,6 +50257,7 @@
    "budget": 3919,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -49678,6 +50342,7 @@
    "budget": 3562,
    "input": {
     "age": 3.0,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -49769,6 +50434,7 @@
    "budget": 4815,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -49839,6 +50505,7 @@
    "budget": 6612,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": 66.0,
     "doubled": false,
@@ -49909,6 +50576,7 @@
    "budget": 6153,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -51.0,
     "doubled": false,
@@ -49979,6 +50647,7 @@
    "budget": 9157,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -24.0,
     "doubled": false,
@@ -50049,6 +50718,7 @@
    "budget": 6830,
    "input": {
     "age": 1.0,
+    "old": false,
     "cls": "x1",
     "deg": 48.0,
     "doubled": false,
@@ -50119,6 +50789,7 @@
    "budget": 7838,
    "input": {
     "age": 0.5,
+    "old": false,
     "cls": "x1",
     "deg": -90.0,
     "doubled": true,
@@ -50189,6 +50860,7 @@
    "budget": 5560,
    "input": {
     "age": 25.0,
+    "old": true,
     "cls": "x1",
     "deg": -12.0,
     "doubled": false,
@@ -50268,6 +50940,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -50301,6 +50974,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {
@@ -50348,6 +51022,7 @@
     "hist": [],
     "kind": null,
     "noPhone": false,
+    "old": false,
     "readAt": "12:09",
     "screen": "dfSlot",
     "slots": {

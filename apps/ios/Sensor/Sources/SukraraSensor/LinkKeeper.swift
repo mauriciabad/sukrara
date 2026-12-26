@@ -570,7 +570,8 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         }
         end()
         failures += 1
-        if was == .waiting, why != nil, let at = askedForLater, clock.running() - at < Self.refusedWithin {
+        // a goodbye of the sensor may still come for the link that was let go of: that is no word of iOS's
+        if was == .waiting, why != nil, !bySensor, let at = askedForLater, clock.running() - at < Self.refusedWithin {
             log("link: iOS doesn't take a pause: from now on without one")
             (canWait, restsUntil, failures) = (false, 0, 0)
         }

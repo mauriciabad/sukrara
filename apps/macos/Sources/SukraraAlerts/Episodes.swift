@@ -115,6 +115,8 @@ extension AlertEngine {
         /// until then).
         public var sourceStart: Date?
         public var sourceDelivered: Bool?
+        /// `AlertEngine.isAnew`, nil = no.
+        public var anew: Bool?
         /// The newest time the engine saw: a later launch before it means the clock was set back meanwhile.
         public var lastNow: Date?
         /// The last few minutes of readings: the falling / rising quiet's trend after a relaunch (#193).
@@ -126,7 +128,7 @@ extension AlertEngine {
 
         public init(
             episodes: [Episode], snoozes: SideSnoozes, muteAllUntil: Date?, sourceStart: Date? = nil,
-            sourceDelivered: Bool? = nil, lastNow: Date? = nil, recent: [GlucoseSample]? = nil,
+            sourceDelivered: Bool? = nil, anew: Bool? = nil, lastNow: Date? = nil, recent: [GlucoseSample]? = nil,
             asking: Asking? = nil, doses: [KnownDose]? = nil
         ) {
             self.episodes = episodes
@@ -134,6 +136,7 @@ extension AlertEngine {
             self.muteAllUntil = muteAllUntil
             self.sourceStart = sourceStart
             self.sourceDelivered = sourceDelivered
+            self.anew = anew
             self.lastNow = lastNow
             self.recent = recent
             self.asking = asking
@@ -169,7 +172,8 @@ extension AlertEngine {
         let doses = known.saved
         return Snapshot(
             episodes: AlertGroup.allCases.compactMap { episodes[$0] }, snoozes: snoozes, muteAllUntil: muteAllUntil,
-            sourceStart: context.sourceStart, sourceDelivered: sourceDelivered, lastNow: clock.lastNow,
+            sourceStart: context.sourceStart, sourceDelivered: sourceDelivered, anew: isAnew ? true : nil,
+            lastNow: clock.lastNow,
             recent: recent.isEmpty ? nil : recent, asking: asking, doses: doses.isEmpty ? nil : doses)
     }
 
@@ -186,6 +190,7 @@ extension AlertEngine {
         if let start = snapshot.sourceStart {
             e.context.sourceStart = start
             e.sourceDelivered = snapshot.sourceDelivered ?? false
+            e.isAnew = snapshot.anew ?? false
         }
         e.snoozes = snapshot.snoozes
         e.muteAllUntil = snapshot.muteAllUntil

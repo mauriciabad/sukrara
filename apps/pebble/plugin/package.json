@@ -12,6 +12,7 @@
     "uuid": "44993526-5aa9-43bd-a0a3-060cafb80a91",
     "sdkVersion": "3",
     "projectType": "plugin",
+    "configPage": "config.html",
     "usesPermissions": [
       {
         "name": "LocalNetwork",

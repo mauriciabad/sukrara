@@ -1,0 +1,22 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the tests do to the stand-in for the watch (pebble.h beside it), and what it saw.
+#pragma once
+#include <pebble.h>
+
+extern int watch_asked, watch_buzzes; // requests that went out; how often it vibrated
+extern bool watch_quiet, watch_full;  // Quiet Time; a storage with no room left
+extern uint8_t watch_out[256];        // the newest request
+extern uint16_t watch_out_n;
+
+typedef struct {
+  uint32_t key;
+  const uint8_t *b;
+  uint16_t n;
+} WatchPart;
+// A message of the phone: the app's callback runs, and true = the watch then says that it was taken, as the firmware does. False: it is
+// longer than the message box the app opened, or no app listens: the callback never sees it.
+bool watch_gets(const WatchPart *parts, int n);
+// an empty storage
+void watch_empty(void);

@@ -178,7 +178,11 @@ final class Seen {
 
 final class ShownOutside: Outside {
     private(set) var last: OutsideFacts?
-    func show(_ facts: OutsideFacts) { last = facts }
+    var told: (OutsideFacts) -> Void = { _ in }
+    func show(_ facts: OutsideFacts) {
+        last = facts
+        told(facts)
+    }
 }
 
 final class HandDesk: Desk {
@@ -192,7 +196,13 @@ final class HandDesk: Desk {
         self.newest = newest
     }
     func look() { looked += 1 }
-    func refresh(within seconds: Double) async {}
+    /// What happens while iOS lets the app look, and how long that may take (s).
+    var during: () async -> Void = {}
+    private(set) var given: Double = 0
+    func refresh(within seconds: Double) async {
+        given = seconds
+        await during()
+    }
     func rest() async {}
     let accounts: any Accounts = NoAccounts()
     func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {

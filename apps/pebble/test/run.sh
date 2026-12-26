@@ -12,4 +12,9 @@ trap 'rm -rf "$out"' EXIT
 ${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-deprecated-declarations -fsanitize=address,undefined -fno-sanitize-recover=all \
   -I"$here/gen" -I"$here/shared" "$here"/gen/*.c "$here"/shared/sk_*.c "$here/test/check.c" -lm -o "$out/check"
 "$out/check"
+"$here/test/watch.sh" "$out/link" "$here"/gen/sk_cases.c "$here/test/link.c"
+"$out/link"
+# the watch that Android's PebbleMeetsWatchTest talks to: here only that it builds and asks for its payload
+"$here/test/watch.sh" "$out/watch" "$here/test/phone.c"
+[ "$(printf 'open 0\nasks\n' | "$out/watch" | tail -1)" = 010000 ] || { echo "test/phone.c doesn't answer"; exit 1; }
 if [ -f "$here/test/plugin.mjs" ]; then node "$here/test/plugin.mjs"; fi

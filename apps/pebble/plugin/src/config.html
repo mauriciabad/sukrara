@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The plugin's settings page in the Pebble app: it connects to Sukrara, says whether it is, and ends it (docs/68 "The plugin's
+     source"). It loads nothing and reaches nothing: the plugin asks Sukrara for it. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sukrara glucose</title>
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 34rem; padding: 1.25rem; }
+  h1 { font-size: 1.375rem; line-height: 1.3; margin: 0 0 .5rem; }
+  p { margin: 0 0 1rem; }
+  #state { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 1rem; margin: 1.25rem 0; padding: 1rem; }
+  #state p:last-child, #state button:last-child { margin-bottom: 0; }
+  #what { font-weight: 600; margin-bottom: .25rem; }
+  button { background: #1b6e4f; border: 0; border-radius: 2rem; color: #fff; font: inherit; font-weight: 600; min-height: 3rem; padding: 0 1.5rem; }
+  button.plain { background: none; color: inherit; padding: 0; text-decoration: underline; }
+  button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  [hidden] { display: none; }
+</style>
+<h1 data-t="title"></h1>
+<p data-t="intro"></p>
+<div id="state" role="status">
+  <p id="what"></p>
+  <p id="why"></p>
+  <button id="connect" data-t="connect" hidden></button>
+  <button id="end" class="plain" data-t="end" hidden></button>
+</div>
+<p data-t="old"></p>
+<script>
+  var WORDS = {
+    en: {
+      title: 'Your glucose on other watch faces',
+      intro: 'Faces and apps from other makers can show your glucose from Sukrara on this phone. One that can go online asks you first; one that can’t shows it right away.',
+      connect: 'Connect', end: 'Disconnect',
+      old: 'Always look at the time. Sukrara stops giving a value that is old, but many faces keep showing the last one they got.',
+      new: ['Not connected', 'Sukrara opens and asks whether you allow it.'],
+      waiting: ['Waiting for Sukrara', 'It asks about the number {n}. Allow it there, then come back here.'],
+      refused: ['Disconnected in Sukrara', 'Connect again to give your glucose to other faces.'],
+      away: ['Sukrara doesn’t answer', 'Open Sukrara on this phone: Settings › Share with apps › Pebble.'],
+      blocked: ['This plugin can’t reach Sukrara', 'Allow it to use the local network, in the Pebble app: Sukrara is on this same phone.'],
+      on: ['Connected', 'No glucose right now.'], last: '{0} at {1}'
+    },
+    es: {
+      title: 'Tu glucosa en otras esferas',
+      intro: 'Las esferas y apps de otros autores pueden mostrar tu glucosa de Sukrara en este móvil. Si puede conectarse a internet, te pregunta antes; si no, la muestra directamente.',
+      connect: 'Conectar', end: 'Desconectar',
+      old: 'Mira siempre la hora. Sukrara deja de dar un valor cuando es antiguo, pero muchas esferas siguen mostrando el último que recibieron.',
+      new: ['Sin conectar', 'Se abre Sukrara y te pregunta si lo permites.'],
+      waiting: ['Esperando a Sukrara', 'Te pregunta por el número {n}. Permítelo allí y vuelve aquí.'],
+      refused: ['Desconectado en Sukrara', 'Conecta otra vez para dar tu glucosa a otras esferas.'],
+      away: ['Sukrara no responde', 'Abre Sukrara en este móvil: Ajustes › Compartir con apps › Pebble.'],
+      blocked: ['Este plugin no llega a Sukrara', 'Permítele usar la red local, en la app de Pebble: Sukrara está en este mismo móvil.'],
+      on: ['Conectado', 'Ahora mismo no hay glucosa.'], last: '{0} a las {1}'
+    }
+  };
+  var lang = /^es/i.test(navigator.language) ? 'es' : 'en', W = WORDS[lang], links = {}, waiting = null;
+  function at(id) { return document.getElementById(id); }
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = W[e.dataset.t]; });
+
+  function show(a) {
+    if (a.state === 'on') waiting = null;
+    links = a.links;
+    // until the person has answered, Sukrara doesn't answer or doesn't know the key
+    var state = waiting && a.state !== 'blocked' ? 'waiting' : W[a.state] ? a.state : 'away', why = W[state][1].replace('{n}', waiting);
+    if (state === 'on' && a.text) {
+      var time = new Date(a.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      why = W.last.replace('{0}', a.text + (/\d/.test(a.text) ? a.unit === 'mmol' ? ' mmol/L' : ' mg/dL' : '')).replace('{1}', time);
+    }
+    if (at('what').textContent !== W[state][0]) at('what').textContent = W[state][0];
+    if (at('why').textContent !== why) at('why').textContent = why;
+    at('connect').hidden = state === 'on' || state === 'blocked';
+    at('end').hidden = state !== 'on';
+  }
+
+  // four digits of the key, which Sukrara shows too (PebblePlugin.number): its question is about this page
+  function number(key) { return ('000' + parseInt(key.slice(0, 8), 16) % 10000).slice(-4); }
+
+  function tell(m) { return Pebble.sendMessage('plugin', m).then(show); }
+
+  at('connect').onclick = function () {
+    var key = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    waiting = number(key);
+    tell({ do: 'connect', key: key })
+      .then(function () { return Pebble.openUrl(links[lang] + '#' + key); })
+      .then(function (opened) { if (!opened) { waiting = null; tell({ do: 'end' }); } });
+  };
+  at('end').onclick = function () { tell({ do: 'end' }); };
+  Pebble.addEventListener('ready', function () {
+    tell({});
+    setInterval(function () { if (!document.hidden) tell({}); }, 3000);
+  });
+</script>
+</html>

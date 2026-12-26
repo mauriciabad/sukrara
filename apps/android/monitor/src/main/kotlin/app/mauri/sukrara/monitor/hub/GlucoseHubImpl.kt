@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.GlucoseHub
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorState
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -63,6 +65,8 @@ data class MonitorRecord(
     val armAfterEpochMs: Long? = null,
     /** The source [startedAtEpochMs] is of ([GlucoseHubImpl.sourceId]); null = saved before it was kept. */
     val source: String? = null,
+    /** [GlucoseState.startedAnew]; with no start yet, the one that comes next of [source] is it. */
+    val anew: Boolean = false,
 )
 
 /**
@@ -141,8 +145,11 @@ class GlucoseHubImpl(
             // source and record land in one update: a state with the source but not yet `monitoringStartedAt` would
             // briefly look "not monitoring" to the alert runtime (no data off, a showing no-data alert cleared)
             launch {
-                combine(spec, record.data) { r, rec -> r to rec.startedAtEpochMs?.let(Instant::ofEpochMilli) }.collect { (r, startedAt) ->
-                    mutableState.update { named(it.copy(spec = r, monitoringStartedAt = startedAt)) }
+                combine(spec, record.data, ::Pair).collect { (r, rec) ->
+                    val startedAt = rec.startedAtEpochMs?.let(Instant::ofEpochMilli)
+                    mutableState.update {
+                        named(it.copy(spec = r, monitoringStartedAt = startedAt, startedAnew = startedAt != null && rec.anew))
+                    }
                     inputsLoaded.complete(Unit)
                 }
             }
@@ -383,7 +390,7 @@ class GlucoseHubImpl(
             // the fence is read inside the update (and saved with it): a reset landing meanwhile still holds
             val fence = it.armAfterEpochMs?.let(Instant::ofEpochMilli)
             val arms = fence == null || valid.any { r -> r.t.isAfter(fence) }
-            if (it.startedAtEpochMs == null && arms) MonitorRecord(startedAt, source = of) else it
+            if (it.startedAtEpochMs == null && arms) MonitorRecord(startedAt, source = of, anew = it.anew && it.source == of) else it
         }
     }
 
@@ -405,8 +412,29 @@ class GlucoseHubImpl(
                 // armed by a version that didn't say of what: the start stays
                 it.startedAtEpochMs != null && it.source == null -> it.copy(source = of)
 
-                else -> MonitorRecord(at, source = of)
+                else -> MonitorRecord(at, source = of, anew = it.startedAtEpochMs == null && it.anew && it.source == of)
             }
+        }
+    }
+
+    /**
+     * A scan paired the sensor that this phone reads itself, the same one again or another in its place: a new start, also when the
+     * sensor was the source already (SPEC §1 "The same source started anew by hand"). [state] has it once this returns, so whoever
+     * starts the sensor over after it can't have *No data* ring for the silence before the scan. With nothing monitored before, the
+     * sensor's own start is the one ([arm]). A scan that is noted nowhere (a full storage) leaves *No data* as it was.
+     */
+    suspend fun sensorScanned() {
+        val source = SourceSpec.of(spec.first()?.person ?: Person.Yours, SourceKind.Sensor) ?: return
+        val of = sourceId(source)
+        val at = clock.now()
+        record.update {
+            when (it.startedAtEpochMs) {
+                null -> it.copy(source = of, anew = true)
+                else -> MonitorRecord(at.toEpochMilli(), source = of, anew = true)
+            }
+        }
+        withTimeoutOrNull(SCAN_SHOWS_MS) {
+            combine(record.data, state) { r, s -> r.startedAtEpochMs == s.monitoringStartedAt?.toEpochMilli() }.first { it }
         }
     }
 
@@ -476,6 +504,9 @@ class GlucoseHubImpl(
         }
 
     companion object {
+        /** How long a scan waits for [state] to have it. */
+        private const val SCAN_SHOWS_MS = 2_000L
+
         /**
          * The source runs and readings are expected: the sensor source started (a pairing connecting, Juggluco chosen),
          * a follow the other Sukrara allowed.

@@ -15,7 +15,9 @@ nonisolated enum ThisApp {
 /// iOS's own, for the app: `performExpiringActivity`, not `beginBackgroundTask`. Both keep it awake for some 30 seconds.
 /// Whoever has the second and doesn't give it back in the last few is ended (0x2182BAD2; a phone too busy to let the app
 /// answer is enough), and until iOS starts Sukrara again no reading comes and no low rings. With the first it is only put
-/// to sleep, and the next reading wakes it. Both seen on iOS 27.0's simulator.
+/// to sleep, and the next reading wakes it; ended too (0x2182BAAD) when the process stands still, all its threads, until some 6 seconds
+/// after those 30: nothing of ours runs then that could give anything back. UIKit's own background tasks end a process that stands
+/// still in the same way (0x2182BAD2), whatever Sukrara holds. All seen on iOS 27.0's simulator, on a very busy Mac.
 private nonisolated final class ExpiringTime: TimeGiver, @unchecked Sendable {
     private let lock = NSLock()
     private var out: [Int: DispatchSemaphore] = [:]

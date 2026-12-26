@@ -9,7 +9,7 @@ and the glucose notification decide it (SPEC ground rule 1). Why it travels the 
 | File | What |
 |---|---|
 | `apps.json` | **the registry**: every Sukrara Connect IQ app, its app id and beta id, its profile, its fetch path, its Connect IQ store listing's id (`store`: the phone and the website link it); the port and the entries path |
-| `cases.json` | phone state → exact payload, per profile (`cases` the face, `app`, `field`); for the face also what it makes of it at a given watch time, the message order rule, versions it ignores; a payload as Garmin's own serializer writes it |
+| `cases.json` | phone state → exact payload, per profile (`cases` the face, `app`, `field`); what the app makes of it at a given watch time (the freshness step in every profile, with a source every minute and one every 5), the message order rule, versions it ignores; a payload as Garmin's own serializer writes it |
 | `entries.json` | entries from the watch: request → the phone's answer → what it stores |
 | `undos.json` | *Undo* of an entry the watch logged: request → the phone's answer → the entry its delete removes |
 | `mutes.json` | mutes from the watch: request → the phone's answer → the alert runtime's action |
@@ -102,7 +102,7 @@ Every profile:
 | `sent` | the phone's clock when it was built |
 | `unit` | `mgdl` / `mmol` (the watch converts: mg/dL ÷ 18.0182, one decimal) |
 | `bands` | the person's limits, mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]` (Sukrara's `Bands`, in order) |
-| `g` | the newest reading, or null (none, or not monitoring): `t` its time, `v` mg/dL (39 = LO, 401 = HI), `rate` mg/dL/min, `band` THE trend's band −3…3 (±3 = the doubled arrow), `deg` the arrow's rotation (negative = up); `rate` / `band` / `deg` null without a trend (and always for LO / HI) |
+| `g` | the newest reading, or null (none, or not monitoring): `t` its time, `v` mg/dL (39 = LO, 401 = HI), `rate` mg/dL/min, `band` THE trend's band −3…3 (±3 = the doubled arrow), `deg` the arrow's rotation (negative = up); `rate` / `band` / `deg` null without a trend (and always for LO / HI); `old` = when it turns old: from this second it is struck through, without its trend, and rings nothing (`t` + the phone's own step + 1 s, `Freshness.oldAt`: 5 min with a source every minute, up to 8 with one every 5, once its next reading is overdue; `../../graph/freshness/freshness.json` `stale`) |
 | `hist` | the profile's number of readings before `g` (above) as one string, oldest first (below, *hist*); `""` without `g` |
 | `st` | the pill's status (Sukrara's alert runtime), null = none: `{k: needed, side}`, `{k: taken, side, until}` (quiet after a treatment), `{k: paused, side, until}` (a side muted, or a high falling back into range), `{k: muted, until}` (Mute all); `side` `low` / `high`; `until` −1 = no end |
 
@@ -170,8 +170,13 @@ other faces use as the barrel:
 
 - **Clock skew**: on receipt, `skew = max(0, sent − now)` (the watch clock behind the phone's; kept with the payload).
   `age = max(0, now + skew − g.t)`. A watch clock ahead only makes readings older, never younger.
-- **Freshness** from `age` with Sukrara's steps (`../../graph/freshness/freshness.json`); a value is never shown as
-  current from when it was *received*.
+- **Freshness** from `age` with Sukrara's steps (`../../graph/freshness/freshness.json`): late from 91 s, struck from
+  `g.old` (`now + skew ≥ g.old`), no value from 20 min; a value is never shown as current from when it was *received*.
+  Only the phone knows how often its source sends and how late, so no app decides the strike by an age of its own
+  (`SukraraFace.oldAt`, #418). One without `old` is struck at 5 min: an older phone's of the same version, or a payload
+  of another version, read for its `t` and `v` alone.
+  Everything that takes a glucose as current asks the same: the trend, `ring`, the complications' value, the activity's
+  record, an ended sensor's last value.
 - `glucose`: `g.v`, or `LO` / `HI` under 40 / over 400; `trend` = a `rate` is there; `double` = `|band| = 3`.
 - **Status**: `needed` → `auto`; `taken` → `quiet`; `paused` and `muted` → `muted` (`side` null for Mute all). `left` =
   `until − (now + skew)` seconds, `never` for −1. A countdown that has run out shows no pill: the phone's next
@@ -187,7 +192,7 @@ other faces use as the barrel:
   before its `until`; `iobAgo` = `(now + skew − t)` minutes. Active insulin as the card writes it (`SukraraFace.units`:
   two decimals under 1, one from 1, `"2.4"`; the watch's minus is `-`), amounts exactly as dosed
   (`SukraraFace.amount`).
-- `ring` counts only while `g` is fresh or `ring` says `no_data`: a payload that has aged past fresh rings nothing
+- `ring` counts only until `g.old`, or when it says `no_data`: a payload whose glucose is old rings nothing else
   (the phone's next message says what rings; `rings.json`).
 - **A ring tried again** (#377): the phone couldn't sound an alert and rings it again within a minute. Its kind is in `ring` all the
   while, and an app announces only a kind that wasn't in the payload before it. So at each try the phone pushes the payload
@@ -243,7 +248,12 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 - **Its version is its own** (`contracts/apps/formats.json` `watch-packed`), because a new key moves every byte after it, while
   a JSON reader ignores it. THE VERSION RULE below holds with it: another version → the head's glucose alone, and which side to
   update. `gen.py` keeps the bytes' fingerprint (`layout`) and refuses other bytes under a version that is out (`released`).
-- **`ring` goes to the face too** (`also`): a Pebble face can vibrate. The phone adds it to the face's payload before packing.
+- **`ring` goes to the face too** (`also`): a Pebble's face shows the alert. The phone adds it to the face's payload before packing.
+- **What vibrates is said apart** (key 4 `RING`, in the same message as the payload): byte 0 the kinds to announce now, a bit each in
+  the order of `ring`'s `k`; byte 1 how: 1 again until a button is pressed or it is over, 2 with sound, 4 during Quiet Time too. A kind
+  that is only in `ring` is shown and never announced: a notification may have said it (docs/68 "One ring, one way"). The watch
+  announces in the callback that receives the message, before it answers, whatever `sent` the payload beside it has: that
+  answer is what tells the phone that no notification is needed.
 - **A key that may be missing** stays one here, by the rule above; one that must be there has no byte before it. When a
   glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
   so its glucose is struck at 5 minutes.
@@ -252,7 +262,7 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 
 ### The watch's requests
 
-Under their own key each (`packed.json` `keys`: payload 1, request 2, answer 3). Byte 0 is the version, byte 1 what it asks:
+Under their own key each (`packed.json` `keys`: payload 1, request 2, answer 3, ring 4). Byte 0 is the version, byte 1 what it asks:
 
 | | Bytes after them |
 |---|---|
@@ -422,7 +432,8 @@ What a face gets and when:
 
 A change lands with the phone and every app in the same change (parity group `watchface-link`), with `v` raised when
 an older app would misread it (CLAUDE.md: the wire formats are versioned; every app speaks the same version). A key
-an older app ignores needs no raise. Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
+an older app ignores needs no raise: `g.old` came to version 7 this way (#418: an app from before it strikes every glucose at
+5 minutes, as it did). Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
 entries, undo and mute endpoints; the face's keys as in version 3. Version 5 (#199): the face profile is `face` (was
 `aura`) at `GET /sukrara/face` (was `/sukrara/aura`), the one profile of every watch face, Sukrara's or another's;
 its keys as in version 4. Version 6 (#255): `hist` is one string, a character per slot (*hist*), and the app's is 216

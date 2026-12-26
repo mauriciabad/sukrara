@@ -74,6 +74,7 @@
         "timeText",
         "nextChangeAt",
         "nextChangeS",
+        "oldAt",
         "valueText",
         "timeKind"
       ],

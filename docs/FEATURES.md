@@ -54,6 +54,14 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *No glucose data · No reading yet* 20 min later (after a new sensor's warm-up and its 15 min grace). A new source
   never rings at once because of an older one's last reading. Removing the sensor, changing the role or stopping
   following ends it.
+- **After every scan *No data* counts from the scan** (#416, Android and iPhone; SPEC §1 "The same source started anew by hand",
+  scenarios `other.txt`): a scan that paired, of the same sensor again or of another in its place, is a new start, also while
+  the sensor was the source already. Until then on Android it went on in the rhythm of before, up to an hour after its last ring, and
+  a sensor that ran already, scanned in the place of one that had ended, rang at the scan. A *No data* that is up goes at the scan
+  without a sound, and comes again after the person's own minutes (20) if the sensor has brought no reading taken since: what it hands over
+  from before the scan doesn't count. *Mute*, *Mute all* and *Remind less* stay, a low that is up goes on until *No data* takes its place, and
+  one that *No data* had replaced doesn't come back. A scan that fails changes nothing. Android: `GlucoseHubImpl.sensorScanned`, noted before the
+  sensor starts over with its new pairing, also for a sensor whose code is scanned or typed; kept over a restart, also with the clock set back since. A Mac and a PC read no sensor.
 - **Whatever order the steps come in** (#354, Android): once something is set up to read and it runs, no data counts, also
   when what started over came after the source had started (whose glucose changed, another person's site or account in
   the same source, a sign-in into a source chosen before it, *Keep following*). The start, a sign-in and the 15-minute
@@ -402,12 +410,13 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     Android 16 never for an update of the glucose notification, which is always there), the glucose notification shows
     the alert silently and carries it on once that one goes (a Mute or a swipe takes it at once). Two groups: the ring
     that is due in front, the other a line (*Also: Falling fast*); two rings on one reading keep the one that must be
-    heard in front, on its channel (the other would be muted by Android anyway). **Separate alert notifications** (Settings ›
+    heard in front, on its channel (the other would be muted by Android anyway); where they are notifications of their own both stay
+    (`NotificationGroups.tidy`: a group's summary never goes while an alert may still be on its way into Android). **Separate alert notifications** (Settings ›
     Alerts, off by default; its icon Material Symbols `notification_add`, a notification of its own added: docs/36
-    §11; its summary suggests it when the Wear OS, Pixel Watch or Galaxy Wearable app is on the
-    phone; also on Settings › Status bar as *Alerts in the notification*, the other way round): Wear OS
-    never bridges an ongoing notification, so each alert is then also a notification of its own (these rules, one slot
-    per group) and the glucose notification carries none. The same whenever Android doesn't show the glucose
+    §11; its summary suggests it when a watch's app is on the phone: Wear OS, Pixel Watch, Galaxy Wearable, Pebble, Gravel, microPebble or
+    Gadgetbridge (`WatchApps`); also on Settings › Status bar as *Alerts in the notification*, the other way round): none of these
+    sends an ongoing notification to the watch, so each alert is then also a notification of its own (these rules, one slot
+    per group) and the glucose notification carries none ([on a Pebble](#alerts-on-a-pebble-android)). The same whenever Android doesn't show the glucose
     notification (its channel, its group or all of Sukrara's notifications turned off: *Nothing* on that page; Android
     drops every post on it): what is up moves there at once, silently. The plain
     alert and *Monitoring problems* stay separate (the safety net). A ring is drawn as the card even with the screen
@@ -441,6 +450,11 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - Notification channels: two per kind. Android ids `alert.<kind>` (notification volume, `USAGE_NOTIFICATION_EVENT`, group *Glucose alerts*) and `alert_alarm.<kind>` (alarm volume, `USAGE_ALARM`, passes "Alarms" in Do Not Disturb; overrides Do Not Disturb only while the person lets Sukrara through (#184, below); group *Glucose alarms (alarm volume)*); the person sees them as *Very low*, *Low*, … under those two groups in System settings › Notifications. Ids never change (renaming resets the person's choices), with one exception (#15, #184): Sukrara respects Do Not Disturb by default, so a new channel never overrides it and creating the channels again keeps each one's override as it is (a choice made in Android's own settings stays). The person's *Let Sukrara through* / *Don't let Sukrara through* (the checklist's *Do Not Disturb* item) changes the alarm channels' override: Android applies `setBypassDnd` only from an app with Do Not Disturb access, and on an existing channel only while the person hasn't changed anything on it, so an untouched alarm channel takes it in place and one the person edited moves to `alert_alarm.<kind>.2` (then `.3`, …) with everything they chose copied over (importance, sound, vibration, lights, lock screen, badge); its alerts post there and the old channel is deleted once no notification shows on it (`AlertChannels.setDndBypass`, `AlarmChannelMoveTest`). Turning it on needs the access (without it, the button opens Android's access list, and the grant seen on the way back applies it); turning it off doesn't (a new channel without the override needs nothing). A channel whose sound Sukrara can't read (a file of the person's own) stays as it is, and the button opens its page. Nothing else ever changes the override: a grant made in Android's list on its own, a routine check or a restart leave it as it is. The override lets an alarm-level alert show, vibrate and open full screen through a mode that silences alarms, but Android mutes the alarm volume in such a mode, so its sound plays only where the mode lets alarms through (checked on an API 37 emulator: very low with Priority mode and alarms off is intercepted before the grant; after it, it shows and vibrates, `STREAM_ALARM` muted). (PoC: `alert_n_<kind>`, `alert_a_<kind>`.) Every alert that can ring posts as `CATEGORY_ALARM` so Android 15+ *notification cooldown* (per app: a second sounding notification within 60 s at 30 % volume, a third within 10 s muted; only alarms are exempt) never quietens one — Low and Falling fast fire in the same reading. A notification-volume alert keeps `CATEGORY_REMINDER` only while Do Not Disturb would treat the two differently (Alarms only, Priority without both alarms and reminders), so DND lets it through exactly as before (`AlertCategory`, `AlertCategoryTest`, `AlertNotificationAttributesTest`). Android also makes only one sound per app per second, so when one reading fires several alerts the one to hear is posted first (alarm level, then the most severe; the others show without sound; `AlertRingOrderTest`), while the phone is unlocked and Android's *Vibrate only when unlocked* is on (the checklist's test alert *only vibrated*, #183), Android only vibrates, so Sukrara plays the alert channel's own sound itself, once, on the alert's volume, only for a ringing post whose channel sounds and vibrates and only where Do Not Disturb lets the alert through; a Clear or Mute stops it (`RingProof`, `RingProofTest`; also for *Send a test alert*, never for the checklist's own unlocked test, which must show what Android does); and the app's other notifications that would sound (sensor, status, requests, pens) wait 1.1 s and post only 1.1 s after the last alert sound, so a notice of the same moment (the sensor lost right before *No data*) never mutes the alert (`SoundGap`, `SoundGapTest`; the *Monitoring stopped* notice posts at once: Android is stopping the service); and an alert that comes less than 1.1 s after any info sound (that notice included) waits the rest of the gap, at most 1.1 s, instead of ringing muted (#130, `AlertRingTurnTest`). Debug builds: `ALERTS --es kinds low,falling_fast --el gapMs 2000` posts made-up alerts through the notifier (docs/15 has the check).
 - Android runtime (`:monitor` `AlertRuntime`): one alert runtime per process owns the engine; the monitoring service feeds it (hub state, settings, treatments) and the exact alarm (`AlertCheckReceiver`; boot, app update, clock and time-zone change through `BootReceiver`) ticks it **with the service dead**, from the saved record (episodes, mutes, Mute all, the last reading, the sensor's life, whether monitoring started): *no data* still alerts on time when Android killed the service, then the service is asked to restart. While a check runs, the next one is set a minute away, so an app that Android ends halfway looks again. Both paths share the one runtime, so an alert never posts twice. Effects are applied before the state is saved (a crash in between rings again rather than resuming silently); each effect step (the followers first, then the alarm, notifications, whether they sounded, saving, publishing) is tried on its own, so a refused notification never leaves the exact alarm unarmed or the state unsaved; a failed step is written to logcat (`Sukrara.alerts`, a warning, kept in release builds) and the diagnostic log (the step and the exception's class, no values) and listed in the hub's alert state (`failedSteps`, each with its exception class) until it works again: the alert checklist reads it, so home shows *Alerts may not ring* · *Android refused an alert step* with *Report problem* (it opens *Report a problem*, whose *About this phone* has the failed steps, the missing items, the app and Android versions; nothing personal), and Settings › Alert reliability lists *Alert delivery* with *Report problem* while it lasts. An alert whose own notification can't be shown is never silent (next bullet). Boot, app update, clock changes and a change of the exact-alarm permission check alerts (which arms the alert alarm again) and start the service once (`BootReceiver`, #44). The runtime reads only the hub's reading, sensor, role and monitoring start (`AlertFeed`), never the alert state it publishes itself, and the alert settings change in one atomic edit, so two screens editing at once both land (#44). The alert check uses `setExactAndAllowWhileIdle`, not `setAlarmClock` (that would show an alarm icon and replace the person's wake-up alarm as the phone's "next alarm"); with exact alarms refused it falls back to an inexact while-idle alarm. **No phantom alarm**: before the source starts (or with no sensor / monitoring stopped) *no data* is off and nothing is scheduled; without a role nothing runs. Alerts are never bundled with other notifications: every alert and muted card is in Sukrara's own *Glucose alerts* notification group with its summary (Android 16 force-groups ungrouped and sparse groups; 0.11.53), the summary never rings and goes with its last alert. Alarm-volume kinds (very low and extremely high by default) also open over the lock screen with a full-screen intent when Android allows it; whether an alert may not reach the person has one answer, the alert checklist (`AndroidAlertReadiness`, below under Home screen), which home, Settings › Alert reliability and setup all read. A swipe only removes that notification: the episode keeps its repeats, and it stays away until its next ring (#195).
 - Android alert delivery (`:monitor`): every alert channel's sound is `content://app.mauri.sukrara.alertsound/<kind>` (`AlertSoundProvider`, exported read-only because System UI's player opens it: any mode but `r` is refused): the file is picked at play time (the pack chosen in the app, a random variant) from a table of direct `R.raw` references (`AlertSoundFiles`, the contract's files exactly; no look-up by name), with the sound settings the alerts module keeps cached, so System UI's thread never waits on the settings store (#44), and a file that can't be opened falls back to the system sound, never silence; a sound picked in the channel's system settings wins. **An alert also rings where Android drops a notification's sound** (#372, #367; docs/15 "Has it rung?"): connected to Android Auto, in a phone call, while a watch's app asks the phone to be quiet, or when Android hangs. Sukrara sees whether Android played it, and otherwise sounds and vibrates itself 1 to 4 s later (about 6 s when Android hangs, longer on a phone that is very slow just then), once, on the phone's speaker, at the volume the alert is set to but never louder than the alarm volume, with the sound of the most urgent when several ring at once; it asks the music to stop or go down meanwhile. In a call it is quiet and short; while the phone only rings with one, it is as loud and as long as ever until somebody picks up, and then goes down at once (beside an internet call that somebody is on it is quiet and short from the start). In the car too the sound is the phone's own speaker's, never the car's. It was tried on a bench with a real Android Auto, not yet in a car, so whether the speaker is heard there isn't known. What the person silenced stays silent (the channel, no sound, silent mode, Do Not Disturb, volume 0, *Mute*); what a Do Not Disturb mode lets through (its alarms, its reminders, an alert or app that may override it) rings and vibrates as Android would do it. For Sukrara's own sound a mode has to allow alarms, whatever volume the alert is set to; so in the car, or wherever else Android silences notifications, an alert that gets through a mode without alarms (as a reminder or by an override) can only vibrate, three times in all, a minute apart, and then again at its own repeat (the same at alarm volume 0; a pump alarm and *Sensor ended*, which don't repeat, as any ring that nobody could sound). *Recent activity* says *only vibrated*, and a watch keeps the alert. What stays silent has two exceptions, since Android doesn't tell an app of either: quiet that another app asked for, and *Vibrate only when unlocked*, where an alert buzzes and then rings aloud about 3 s later, with a second buzz (1 s and no second buzz once the person has answered *It only vibrated*). An alert that should only buzz has *No sound*. Followers are told before this phone shows anything, a post that Android doesn't answer is given up after 3 s, and a ring that nobody could sound comes again every minute (one whose sound is only late isn't cut off, and doesn't ring again once it was heard), also after Android ended the app, until it is heard, answered (*Mute*, *Remind less*, a swipe, opening the app) or over. A milder alert that comes within 10 s of a louder one is shown as a line under it and shares its sound, but rings by itself (Sukrara's own player) where nobody heard that sound or somebody has stopped it. An answer never makes it ring, and is its own alert's only: one about the highs leaves a low due, and *Mute* on a *Low* leaves a pump alarm or a *Falling fast* that waited for the same sound to ring within a minute. Every answer stops Sukrara's own sound at once: a tap that opens the app or *Treatment*, a swipe, any of the alert's buttons, here, on the alarm's page or on a watch, *Mute all*, opening the app by itself, and on a follower's phone the wearer's own answer to a *Very low* that nobody had answered. *Close* on the alarm's page stops the sound too, Android's as well, and is no answer: the followers are still told, the alert repeats as before, and one that nobody had heard yet rings within a minute, with the next reading or by itself (less than 1.5 s of its sound came out: Android plays an alarm 0.7 s after it asked for its sound, so *Close* in the first 2.25 s after that). An alert is tried again until its newest reading is 15 min old; after Android ended the app on a phone that takes the wearer's alerts, their next repeat rings instead. A follower's pump alarm is tried again while the pump's fresh data has it and for 15 min from its first ring, *Sensor ended* for 15 min from its ring. *Recent activity* says who sounded each alert and why. *Send a test alert* does the same, so it can be tried in the car. One vibration per kind (`AlertHaptics`, so the alert is recognisable in a pocket: lows fall and thud, highs rise, no data ticks away), composed from primitives, with an on/off waveform of the same rhythm where primitives aren't supported. The notification's actions follow the side's state: an alert whose repeat isn't faster than *Remind less* shows only *Mute…*; a relaxed side shows *Remind as usual* (with its "reminders every …" subtext). No per-side notification light colour (most phones have no LED).
+- An alert stays up when another one comes or ends in the same moment (Android, #427: *Very low* with the reading that ends *No data*).
+  Android lists a notification only a moment after it was posted, and an alert group's summary that is removed takes along what the
+  group has by then; so the summary goes only once no alert can still be on its way (`NotificationGroups.tidy`,
+  `AlertsWhileAndroidIsLateTest`; docs/36 §9.4). *States and exits*: as each alert's own; the group's empty row, where one is left, goes by
+  itself within 10 s.
 - When an alert can't be shown (Android; 0.14.1: resource shrinking removed the strings the alert looks up by name, `AlertNotifier.show` threw on every alert and the failure only reached the diagnostic log, so highs and very highs fired with no notification at all). The runtime (`AlertRuntime.post`) tries, each step on its own: (1) the alert's own notification; (2) if building or posting it throws, the **plain alert** (`AlertNotifier.showPlain`): the headline (*High glucose*), the value with its unit and the arrow (`220 mg/dL ↗`, `12.2 mmol/L ↗`, `< 40 mg/dL` for a LO; none for no data), the followed person's name on a follower, and *Open Sukrara* (button and tap), built only from resources the code names directly (`R.string`, no look-up by name, no format string) and plain values, on the alert's **own channel** (its sound, vibration and Do Not Disturb behaviour), category and slot, full screen where the alert would be; no Mute / Remind actions (the app has them); (3) if that throws too, a notice on *Monitoring problems* (`status`): *Sukrara couldn't show an alert* · *Open Sukrara to see your glucose.*, in the alert's slot (a later alert replaces it, the alert's end removes it). A failure never stops what follows (the other alerts, the exact alarm, saving). The alert's own notification is tried again on the next input: silently once a stand-in rang (no ringing every reading), as loud as it was meant to be when nothing could be shown. Every failed step goes to logcat and the diagnostic log and is listed (`Show:level NotFoundException`, `Plain:level …`, `Problem:level …`; the step and the exception's class, never a value), so Settings › Alert reliability lists **An alert couldn't be shown** first (*Failed* · what happened, *Report problem*) and home's safety banner says *An alert couldn't be shown, so Sukrara showed it plain. It tries the full alert again.* with *Report problem*. The names the alert texts still build at run time (headlines, contexts, values, mute and duration lines, every kind and side) are checked against the app's merged resources in English and Spanish (`AlertStringNamesTest`); the kind names and headlines the stand-ins and the test alert use are direct references. `AlertShowFallbackTest`, `AlertPlainNotificationTest` (the real notifier with every look-up by name failing, as in 0.14.1), `ReadinessFactsTest`, `ReliabilityPageTest`, `AlertsLogTest`.
   Mac: the alert text is built in code and can't fail, but macOS can refuse the post (`UNUserNotificationCenter.add`'s error, which only reached the system log): Sukrara posts the same alert again plain (no actions, the default sound, the same urgency and place), writes the refusal to the event log, and the panel shows **An alert couldn't be shown** with *Copy Report* (the steps and macOS's error code, the app and macOS versions) until an alert of that group is posted; a refusal that comes back after the alert ended posts nothing (`NotifierTests`).
   *States and exits*: *an alert couldn't be shown in full* → the plain alert (or the *Monitoring problems* notice) is on screen with its sound; tap it or *Open Sukrara* (the app, its card and its Mute / Remind controls), swipe it away (the plain alert's swipe counts as the alert's: an answer to a very low), or it is replaced by the full alert as soon as that works, and goes when the alert ends. *Listed as failed* → Settings › Alert reliability's first row and home's safety banner (Mac: the panel row), each with *Report problem* (TalkBack / VoiceOver read the row and its action); it leaves by itself when an alert of that group shows normally again (the retry with the next reading, or the next alert), on *Start fresh* and on a restart.
@@ -471,6 +485,30 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *Remind less*; goes back in range) · *held back, waiting for a glucose* → rings if it lasts, gone if not; the *No data* of this device rings
   meanwhile if it is on and due.
 - Default sound pack: Quest, a different variant each time, no per-kind packs; followers mirror the wearer by default.
+
+## Alerts on a Pebble (Android)
+
+Sukrara's alerts on a watch whose app reads the phone's notifications itself: Pebble's own app, Gravel, microPebble, and Gadgetbridge with
+all its watches (#417; the reasons, and what was left out, are in [36 §15](36-glucose-notification.md); `WatchReaders`, `AlertNotifier.forWatch`,
+`AlertActions.onWatch`; tests `AlertsOnAWatchTest`, over those apps' real rules, and `WatchAppSuggestionTest`). Nothing is installed on the watch.
+Read in their source; **not tried on a watch yet**.
+
+- *The person*: a low at night or with the phone in a bag. The watch says it, once for each ring, and answers it without the phone.
+- They need Settings › Alerts › *Separate alert notifications*, whose summary asks for it when one of these apps is on the phone.
+- **One buzz for each ring.** These apps take every changed text for a new notification, and one that says the same for no news. So what the
+  phone updates without sound (the value now, *Remind less*, a milder kind) stays on the phone, which shows the glucose of now as ever, and
+  a repeat is a new notification: a low that is still 62 buzzes again. The watch says the value and the time of the last ring, and never has two
+  of an alert.
+- **Its own buttons**: *Mute 30 min* and *Mute 1 h* (the person's own length and the next longer one) and *Remind less*, each with one press.
+  *Treatment* is left to the phone, which it opens a page on. The phone's own buttons don't change.
+- On every other phone the notifications are exactly what they were, and also with a Wear OS or Samsung watch app installed beside one of these.
+- **A watch that was out of reach** isn't sent the alert it missed. It gets the next ring, which for a low comes every 5 minutes.
+- **States and exits**: *up on the watch* → *Mute* or *Remind less* there or on the phone, *Dismiss* there (Pebble: seen, as a swipe on the
+  phone), back in range, or a swipe on the phone; each takes it off the watch, but *Remind less*, which leaves it. *Muted* → the note *Lows muted*
+  with **Unmute** is on the phone, in the app and never on the watch, where it would buzz. *Not wanted on the watch* → *Separate alert
+  notifications* off (the alert is in the glucose notification again), or Sukrara off in the watch's app. **On Gadgetbridge** *Dismiss* takes it off the watch
+  only, once the value has moved; and the alert may leave the watch early, when another notification goes from the phone: it knows a notification by when it was last posted. It sends nothing while the phone's
+  screen is on, a test alert neither, unless its own setting for that is on.
 
 ## Treatments
 
@@ -5690,7 +5728,7 @@ ages by itself from its own time with the phone away.
 - **It never gives way to the watch's own face** (#365): its pictures leave a third of the watch's graphics memory free
   even when one look follows another at once, and a part of the phone's message that is broken is left out by itself, the
   glucose stays. A frame that still can't be drawn is replaced by a plain one, the time and the value in the watch's own
-  fonts (the value only up to 5 min old, with its age from 90 s; none in private; always-on moves it against burn-in as
+  fonts (the value only until it is old, with its age from 90 s; none in private; always-on moves it against burn-in as
   the face), and the next frame is the face again.
 
 **From the phone** (docs/43).
@@ -5777,7 +5815,10 @@ ages by itself from its own time with the phone away.
     read what it reads (up to the last 24 hours); only Sukrara on the watch can log or mute here (signed).
 - On the watch (`apps/garmin/shared/link`): the face's background wakes on each push and fetches every 5 min; the face
   keeps the newest payload (by when the phone built it; a burst of queued ones never puts an older one back) in
-  storage, so after a restart it shows the last reading at once, aging. Every draw works the inputs out from the
+  storage, so after a restart it shows the last reading at once, aging. **When a glucose turns old is the phone's to
+  say** (#418, the payload's `g.old`): the watch strikes it, takes its trend away, stops ringing for it, empties the
+  complications and ends the activity's record at the second the phone's card strikes it: 5 min with a source that
+  sends every minute, 7 to 8 min with one every 5 minutes, once its next reading is overdue. Every draw works the inputs out from the
   payload and the watch clock: with the phone out of reach the reading ages from its own time (late → struck → *No
   reading since*), a quiet or mute that ran out shows no pill, the last treatment moves on and goes when the card's
   slot would, the warm-up and the sensor's end count down by themselves; a watch clock behind the phone's never makes a reading look younger. Garmin's own *No phone* field says
@@ -6044,21 +6085,48 @@ it ends by itself. Reachable without a notification: home's banner, the Garmin p
 Garmin), setup's Garmin step, the watch face, the watch app and its glance; a follower's home and the Mac's panel; the
 wearer's Settings › Sharing. TalkBack reads the notice's title, text and button like any notice.
 
+## Sukrara on a Pebble (the phone's side)
+
+Settings › Share with apps › Watches › **Pebble** (#423, [68](68-pebble.md); `PebblePage`, `PebbleStatus`; `PebblePageTest`, `PebbleStatusTest`), for a wearer and a follower alike.
+**Only in development builds for now** (`PebbleOffer`): nobody can install Sukrara's watch app, watch face or plugin yet, so in a published version every row would be a promise and the switch
+would do nothing. The page comes to everybody with the version in which `pebble.json` has the three listings (`store`) and `PebbleOffer.OUT` is true: `PebbleStatusTest` fails while only one of the two is so. Where it was turned on it stays, whatever the build, so it can be turned off. It says
+*Only for testing* itself until then. What a published version has for a Pebble is Settings › Alerts › *Separate alert notifications*.
+
+- *The person*: has a Pebble on the wrist and the phone in a bag. They set it up once, on the phone, and come back only when the watch shows nothing. So the page says first what stands in the way, in one line under the
+  switch, with the Pebble app one tap away.
+- **Send to your Pebble** (off): the glucose goes to Sukrara's watch app or face while one is open there, a minute's reading at most each minute.
+- **Watches**: each one the Pebble app has connected now, when it last got the glucose, and what stands in the way of the next (*Sukrara isn't open on it*; *doesn't answer, trying again*).
+- **Alerts** (one ring, one way: docs/68). *Alerts on the watch* (on): those that ring with the phone locked, by Sukrara where it is open there, else as a notification. It says first that they don't vibrate in the watch's Quiet Time.
+  All that vibrates more, or closes what is open, is off until the person turns it on, and says what it does: *Open Sukrara for an alert*; *Vibrate in Quiet Time*, *Keep vibrating*, *Sound*, which count while Sukrara is open there. While the watch gets
+  them, *Separate alert notifications* (and Status bar's *Alerts in the notification*) is on by itself, greyed with why; the person's own choice comes back after it.
+- **Other makers' watch faces**: Sukrara's plugin in the Pebble app. It is connected from the plugin's own settings: *Connect* there opens Sukrara, which asks with a number of four digits that both show; *Not now* is the easy answer, Back and a tap
+  outside are the same. Only a link that the Pebble app opened is asked about, once, for five minutes. The page ends with what a face can't promise: look at the time, and which faces ask first.
+- **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
+
+**States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's
+own app* → the notice; a row says whether the alerts reach the watch and opens *Separate alert notifications* in Settings › Alerts; the plugin's row. *Two apps* → a choice, which stays there to change. *The app doesn't answer*, *no watch connected* → the app's button. *Not allowed* → the button opens
+Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (one that was open before the switch: leave it and come back); until then the alert rows are greyed with that. *Another version* → the update notice, as on the Garmin page. *The Pebble app can't
+read notifications* → *Allow* opens Android's page. *Plugin connected* → when it last read, or that another app has its port; *Disconnect* here (asks once) or in the plugin, and *Connect* there gives it again. *Asked* → *Allow*, *Not now*, or it goes after five minutes; before setup is
+done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed.
+
 ## Sukrara on Garmin watches: the app and the data field (the watch)
 
 The watch side of the two apps above (`apps/garmin/app`, `apps/garmin/field`; design `contracts/watchface/app/SPEC.md`,
 both drawn from `app.js` on every screen class, SPEC §14). Every watch with API 5 or newer except the 1-bit Instinct 3 Solar / Instinct E.
 - **Complications** (`Slots`, SPEC §10; any face, Face It): four, published by the app's background on every push and
   fetch, so faces update with the app closed. *CGM-GB-value* (Face It "Sukrara glucose", the glance folder's preview):
-  "175", "9.7", "LO", "HI", or "---" from 5 min old, with no reading or while the sensor warms up; *CGM-GB-data*: the
+  "175", "9.7", "LO", "HI", or "---" once old, with no reading or while the sensor warms up; *CGM-GB-data*: the
   same and CGM+ GB's numbers (unit, the trend as 0–9 from THE trend's band, the limits, the reading's time, when it is
   old and too old); *CGM-GB-graph*: 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark
   between two readings is their mean, the line a graph draws through them); *Sukrara log* (the insulin pen): the
   watch's last treatment as *Log complication shows* says (the time since "1h 5m", the amount "4.5u", or both "4.5u 1h5m"), "Log"
   without one. The glucose ones keep CGM+ GB's names so its faces find them too. Latin letters and digits only (the
-  watches' fonts draw no arrows). **Never old as current**: the next background run is set at the reading's time +
-  5 min (never sooner than Garmin's 5 min after the last run, never later than 5 min after this one), so "---"
-  appears on time with the phone away. **The background keeps itself running** (#217): every run and every start of
+  watches' fonts draw no arrows). **Never old as current**: the next background run is set for when the reading turns
+  old (never sooner than Garmin's 5 min after the last run; 5 min after this one with none to turn old), so "---"
+  appears on time with the phone away. When Garmin Connect loses the phone's messages only that run brings glucose: with
+  a source every 5 minutes it keeps in step with the readings, and a value it couldn't take away within a minute of
+  turning old is "---" at once instead (one gap of 9 min at most, a few times a day); with a source every minute a value
+  stays up to 6 to 8 min (`slotsFetchAlone`). **The background keeps itself running** (#217): every run and every start of
   the app registers again what's missing (the phone's messages; the next run, falling back to 5 min from now and then
   to Garmin's 5-minute repeat when the watch refuses a time); the glance registers it again when nothing is
   registered or a run was missed. A fetch Bluetooth couldn't send is asked again at once. The open app takes the
@@ -6070,7 +6138,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   the last 3 h as the width allows, the trend ray, the end dot) where a 260 × 100 box fits in the slot inside the
   screen, else the value and its arrow as big as the slot allows (the label where there is room); the whole page: the
   value over the sparkline. **Low / very low**: the slot is a block in the band's colour, the value white (black on the
-  MIP watches' light reds). Late (from 90 s): the reading's time beside it; old (from 5 min): grey and struck through,
+  MIP watches' light reds). Late (from 90 s): the reading's time beside it; old (when the phone's card is): grey and struck through,
   a hollow end; from 20 min (or not monitoring) "---" in grey, the whole page saying *No reading since 20:21* / *No
   readings*. **Not set up** (no message from the phone yet): *GLUCOSE* and *Waiting for phone*, no alert, nothing
   recorded. The field draws its own black ground (the design's) whatever the activity's colours; where the slot sits
@@ -6154,7 +6222,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   *Undo* for 10 s (sends the other one). The screen closes once its kind no longer rings (answered, muted, ended,
   swiped away on the phone, or the phone unlocked: the phone says it then); a new kind takes it over.
 - **The data field records glucose** into the activity's file (*Record glucose*, on by default; one field in the
-  person's unit, charted by Garmin Connect), each new reading once while it is fresh; once it is 5 min old (or gone)
+  person's unit, charted by Garmin Connect), each new reading once until it is old; once it is (or gone)
   the field's invalid value, so the file never carries an old value as current.
 - Watch settings (`contracts/settings/settings.json`, `only` garmin; the Connect IQ app): the app's *Sparkline on
   alerts* (on) and *Log complication shows* (time since), the field's *Record glucose* (on).
@@ -6303,6 +6371,9 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   new one gives glucose, or until it has been silent for 15 min itself; *Next* names the one that waits. Another person of the
   same LibreLinkUp account replaces the first at once; a new sensor takes over with its first reading. From following to an
   account it asks *Stop following Ana?*.
+- **No Readings after a change** counts from the choice until the new one answers, then from its last reading: if that is old it rings
+  at once, also when this iPhone had kept it from the last time (SPEC §1 "The source's start", #354). Another Sukrara's first word may come
+  before its readings, so there it waits two minutes more. Nothing else rings about it.
 - **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an
   account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
@@ -6458,8 +6529,11 @@ made-up sensor on the simulator**.
   - *Connected to the sensor*: it let Sukrara in and only the value is missing; *The sensor gives no reading yet* after 3 min.
   - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
   - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
-    min as ever, **counted from the scan**, also when the iPhone still has readings of before (SPEC §1 "The source's start"), and when
-    iOS ended Sukrara in between; a low of the last 15 min rings at the scan. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
+    min as ever, **counted from every scan** (SPEC §1 "The source's start"): of a sensor scanned the first time, after *Forget*, by *Scan
+    Again*, and of one that runs already in the place of one that ended, whatever the iPhone has of before or the sensor hands over from
+    before, and when iOS ended Sukrara in between. One that is up goes at the scan, and its hourly rhythm with it; mutes and *Repeat Less*
+    stay. A low that rings goes on until No Readings takes its place. After *Forget* a low of the last 15 min rings at the scan, unless
+    No Readings would have rung about it by then. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.
@@ -6497,8 +6571,8 @@ Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the s
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
-  account, then forget it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source
-  chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
+  account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
+  readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
 - **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
   and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
@@ -6651,9 +6725,24 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   has the alert's name, *Stop* and *Open*, and it rings with the alert's own sound; the value, *Mute* and *Treatment* are on the
   silent notification beside it. One alarm
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
+- **An alert goes first, and what rings after it goes with it**: iOS has it in the moment the rules decide it, with its value and its
+  buttons, and in the same moment its repeats and No Readings. What no longer rings (the low is over, muted, or a very low now) is
+  taken back then too. It waits for nothing, not for a repeat that iOS has just rung either. What is written down, the widgets, the
+  Live Activity and the reminders of the sensor's end come after it, once for all that a reading brought. Away from the screen iOS
+  gives Sukrara some seconds and little of the processor: whatever is left for later may only come with the next reading.
 - **With this iPhone's own sensor** iOS gets ahead, at every reading, what would ring in the next 12 h if nothing new came: No
   Readings after 20 min, repeats, what a mute held back. It rings with Sukrara ended or swiped away. **A new low can't**: it needs
-  a reading.
+  a reading. So No Readings says what to do: *Nothing here warns you of a low now. Open Sukrara near the sensor.*
+- **Swiped away in the app switcher** Sukrara reads nothing any more, whatever the source, and iOS doesn't start it again for a sensor.
+  - **A banner without a sound says so at once** (`ClosedNotice`): *Sukrara is closed · No readings come, and nothing here warns you of
+    a low, until you open it*. It goes when Sukrara is opened, or with the next reading. Not without a source or a sensor, after the
+    sensor's end or once another app has it, or with the alerts turned off. **Only if Sukrara wasn't asleep yet**: iOS says goodbye to no other app, so swiped away
+    hours after it was used nothing comes until No Readings does.
+  - **While the iPhone lies idle iOS may give it some minutes** (`BackgroundLook`, a processing task: the only one that also comes after a
+    swipe). Then it reads and alerts as ever. When, and whether at all, iOS alone decides, so no page counts on it; the Sensor Log says when
+    one came and whether a reading did. Two and a half minutes for the iPhone's own sensor, which calls once a minute; 20 seconds, as by any
+    other look, for a source that must be asked: longer it would count as asked, and No Readings would ring in the night for an iPhone
+    without a network. **Not seen yet**: the simulator has none.
 - **With an account, a site or another Sukrara** nothing wakes the app: iOS lets it look some 20 min apart at best, never in Low
   Power Mode or without Background App Refresh. No Readings isn't planned ahead then and rings only with Sukrara open.
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed**
@@ -6672,8 +6761,9 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 **States and exits**: *An alarm ringing* → *Stop* (the alert goes on and rings again at its repeat), *Open*, an answer on the
 notification, or the end of the alert. *A notification up* → its answers, or swipe it away: it stays away until its next ring.
 *Muted from it* → *Unmute* on the note, home, or its end. *Test alarm* → *Cancel*, or *Stop* once it rings. *Something iOS holds
-back* → Alert Reliability › *Open Settings*. *Sukrara closed, with an account* → open it; **no notification says that it stopped
-looking**, only an old value on the Live Activity or a widget.
+back* → Alert Reliability › *Open Settings*. *Sukrara swiped away* → open it, from the banner, No Readings, the Live Activity or its icon.
+*Sukrara asleep or ended by iOS, with an account* → open it; **no notification says that it stopped looking**, only an old value on the
+Live Activity or a widget.
 
 ## Live Activity and widgets (iPhone)
 

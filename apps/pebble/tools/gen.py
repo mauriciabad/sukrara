@@ -748,7 +748,6 @@ def c_payload(m):
     g = struct(g_struct(m))
     structs = [s.replace("  uint8_t on; // 0 = null\n", "  uint8_t on; // 0 = null\n  int32_t t; // these two in the head\n  int32_t v;\n", 1)
                if s.endswith("} %s;" % g) else s for s in c.structs]
-    has = ["#define SK_HAS_%s_%s 1" % (snake(k), snake(q)) for k, _, n in m["fields"] if n["t"] == "obj" for q, _ in n["props"]]
     h = c_header([
         "// Sukrara's watch payload (schema.json, version %d) as the packed form carries it (packed.json, version %d)." % (m["payload"], m["version"]),
         "// Decimals are thousandths. No float, no memory of its own: a text points into the message, which has to stay.",
@@ -763,8 +762,6 @@ def c_payload(m):
         "#ifndef SK_PROFILES",
         "#define SK_PROFILES 7 // which profiles this build reads, a bit each",
         "#endif",
-        "// which keys this schema has: a rule that needs a newer one asks",
-    ] + has + [
         "typedef struct {",
         "  const char *s; // not ended by a 0",
         "  uint16_t n;",
@@ -1295,11 +1292,12 @@ def c_words(read):
 
 
 def plugin(read, m):
-    f, reg = m["freshness"], load(read, PAYLOAD + "apps.json")
+    f, source = m["freshness"], load(read, PAYLOAD + "pebble.json")["source"]
     values = {"version": m["payload"], "late": f["late"], "old": f["old"], "gone": f["gone"], "factor": load(read, UNITS)["factor"],
-              "port": reg["port"], "path": "sukrara/face", "profile": "face"}
+              "port": source["port"], "path": source["path"], "end": source["end"], "connect": source["connect"], "connectEs": source["connectEs"],
+              "profile": "face"}
     return "".join("// %s\n" % h for h in HEADER) + "// " + NOTE + "\n" + "// What the plugin's rules need of the contracts: the payload's version, the freshness steps (s), " \
-        "mg/dL per mmol/L, Sukrara's\n// local server. The payload itself is JSON here, as every watch face fetches it.\nvar CONTRACT = " \
+        "mg/dL per mmol/L, where\n// Sukrara answers it on this phone. The payload itself is JSON here, as every watch face fetches it.\nvar CONTRACT = " \
         + json.dumps(values) + ";\n"
 
 

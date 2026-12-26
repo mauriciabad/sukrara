@@ -35,7 +35,8 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 ## 2. The input (what the payload must give each screen)
 
 `d` in `app.js` (`data(cfg)` fills it from a made-up day; the port fills it from the payload + the watch clock):
-`g` (mg/dL; LO < 40, HI > 400), `rate` (mg/dL/min, null = no trend), `age` (min, from the reading's time), `readAt`
+`g` (mg/dL; LO < 40, HI > 400), `rate` (mg/dL/min, null = no trend), `age` (min, from the reading's time), `old` (struck: the payload's `g.old`, 5 min with a source every minute, later with a
+slower one), `readAt`
 ("20:38"), `unit`, `hist` (`{m: minutes ago, v}`: the payload's slots, every 5 min for 12 h then every 10 to 24 h
 for the app, 3 h every 5 min for the data field), `tr` (treatments in the window `{m, k: rapid / long / carbs, a}`), `pill` (Aura's: `{k, text, filled, icon}`), `clock`,
 `sensorDays`, `sensorState` (`ok` / `warmup` …, Aura's sensor states), `tir1` / `tir7` (`{pct, split}` per band: the
@@ -57,7 +58,7 @@ docs/47). No input: selecting it opens the app.
   missaligned"): the value and its row are one block (the value's caps, 8, the row) on the content's middle, and the
   places are centred there too, the row keeping left of them; only where the row would reach under them (late and a
   pill on a narrow glance) do they rise beside the value, centred on it. No row: the value alone on the middle.
-- **States**: old (≥ 5 min) struck grey with a hollow ring for the arrow; no reading for 20 min → "No reading since" +
+- **States**: old (from the payload's `g.old`) struck grey with a hollow ring for the arrow; no reading for 20 min → "No reading since" +
   the time; warming up → the pie + "Warming up" + "Ready at …"; no message from the phone yet → "Waiting for your phone" (§4.3), on one line
   where it fits the content's width, else on two, the title's halves as the watch's strings give them (*Waiting for* /
   *your phone*; no wrapping code in the glance: its 64 KB).
@@ -125,7 +126,7 @@ say where.
 A payload of another version (docs/48 § When versions differ; `Link.update()`: this app is older, `app`, or Sukrara on
 the phone, `phone`): the app keeps its glucose alone and names the app to update, the smaller version.
 - **The app**: the waiting page's layout (§4.3) in place of the pages: the current glucose (58, its band's colour, struck
-  from 5 min, none from 20 min; no trend) where the phone's icon goes; the title *Update Sukrara on your phone* /
+  once old, none from 20 min; no trend) where the phone's icon goes; the title *Update Sukrara on your phone* /
   *Update this app* (es *Actualiza Sukrara en tu móvil* / *Actualiza esta app*); the body *This app is newer* /
   *Sukrara on your phone is newer* (es *Esta app es más nueva* / *Sukrara en tu móvil es más nueva*); **Open on phone**
   → `openWebPage`: this app's Connect IQ listing (`apps.json` `store`, `es-ES` in Spanish), or the website's Android
@@ -245,20 +246,25 @@ xtiny, the value Atkinson; *Waiting for phone* / *No reading since* tiny, else x
 - **Always its own black ground**, whatever the activity's colours (no light design).
 - **Where the slot is**: Connect IQ gives a field its size, not its place; the field works it out from which edges the
   screen cuts (`obscurity`).
-- ***Record glucose***: the value into the activity's file at each new reading while it's fresh; from 5 min old,
+- ***Record glucose***: the value into the activity's file at each new reading until it's old (`g.old`, as on the screen); then
   Garmin's "no value", so the file never carries an old value as current.
 
 ## 10. Complications (the watch app publishes four, for any face)
 
 | # | Long label | Short | Value (String, Latin letters and digits only) | Unit | Ranges | Icon | Selecting it opens |
 |---|---|---|---|---|---|---|---|
-| 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (≥ 5 min), no data, warming up | null | null | a drop | the app |
-| 1 | CGM-GB-data | D-DATA | the same | null | [unit, trend 0–9, low, high, very low, very high, reading time, +300 s, +1200 s] | a drop | the app |
+| 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (`g.old`), about to stand there old (below), no data, warming up | null | null | a drop | the app |
+| 1 | CGM-GB-data | D-DATA | the same | null | [unit, trend 0–9, low, high, very low, very high, reading time, `g.old`, reading time +1200 s] | a drop | the app |
 | 2 | CGM-GB-graph | D-GRAPH | the same | null | 288 values, 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark between two is their mean) | a drop | the app |
 | 3 | Sukrara log (Face It: "Sukrara log") | LOG (fixed) | §8's treatment as the watch setting *Log complication shows* says: the time since "1h 5m" (default), the amount "4.5u", or both "4.5u 1h5m"; else "Log" | null | null | the app's insulin pen (Android `ds_ic_dia_pen`) | the one list |
 
 - Glucose keeps CGM+ GB's name so it is the generic one and CGM+ GB faces find it too (their code reads only the value).
-- **Never old as current**: the background republishes at the reading's time + 5 min, phone or not.
+- **Never old as current**: the background republishes when the reading turns old (`g.old`), phone or not. Garmin starts
+  it 5 min after its last run at the soonest, so with the phone's messages lost and only the fetch left:
+  - a source every 5 minutes: the fetch comes when a reading turns old, with the next one just in, and stays in step with
+    it. Out of step, a value the next run can't take away within 1 min of `g.old` is "---" at once, and that run waits
+    (9 min at most) until it is in step;
+  - a source every minute: no better time exists, so a value stays until the next run, before 10 min from its reading.
 - The trend: in CGM-GB-data only; Garmin's system fonts don't draw arrows (§13, decided 5).
 
 ## 11. Settings (the watch is a place, docs/38)

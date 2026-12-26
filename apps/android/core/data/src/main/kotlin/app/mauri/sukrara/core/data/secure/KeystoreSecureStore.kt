@@ -66,6 +66,12 @@ object SecretName {
     /** The Medtrum pump source's EasyView follower account (schema `pump.easyViewSecret`): email, password, cookie. */
     const val EASY_VIEW_PUMP = "easyViewPump"
 
+    /** What Sukrara on a watch signs its entries and mutes with, a Garmin or a Pebble (`:integrations` WatchKey). */
+    const val WATCH_KEY = "garmin-watch-key"
+
+    /** The key that the plugin in the Pebble app reads the glucose with, once the person allowed it (docs/68). */
+    const val PEBBLE_PLUGIN = "pebble.plugin"
+
     val ALL =
         setOf(
             IDENTITY_OWNER,
@@ -85,6 +91,8 @@ object SecretName {
             LIBREVIEW_ACCOUNT,
             SENSOR,
             JUGGLUCO,
+            WATCH_KEY,
+            PEBBLE_PLUGIN,
         )
 
     fun alias(name: String) = "sukrara.$name"

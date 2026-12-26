@@ -14,6 +14,7 @@ class FieldInput {
     var g as Number? = null; // mg/dL; null = no reading
     var unit as String = "mgdl";
     var age as Float = 0.0; // minutes since the reading
+    var old as Boolean = false; // struck through (Sukrara on the phone decides when: ReadingInput)
     var readAt as String = ""; // its time, "20:38"
     var deg as Float? = null; // the arrow's angle (negative = up; the doubled arrow ±90); null = no trend
     var doubled as Boolean = false;
@@ -37,6 +38,7 @@ class FieldInput {
             return self;
         }
         age = r.ageS / 60.0;
+        old = r.old;
         var c = Gregorian.info(new Time.Moment(r.readAt), Time.FORMAT_SHORT);
         readAt = (c.hour as Number) + ":" + (c.min as Number).format("%02d");
         deg = r.deg;
@@ -194,7 +196,7 @@ module FieldLayout {
     }
 
     function valColour(d as FieldInput, inverted as Boolean) as Number {
-        if (d.age >= 5) {
+        if (d.old) {
             return pal("grey");
         }
         if (inverted) {
@@ -215,7 +217,7 @@ module FieldLayout {
         x = anchor < 0 ? x : x - (vw + (arrow ? fs * 0.1 + fs * 0.668 * 0.78 : 0)) / 2.0;
         col = col != null ? col as Number : valColour(d, inverted);
         g.t(x, y, str, FieldDraw.font(fs), col, -1, 0);
-        if (d.age >= 5) {
+        if (d.old) {
             g.l(FieldMath.r1(x - 4), FieldMath.r1(y - fs * 0.668 / 2), FieldMath.r1(x + vw + 4), FieldMath.r1(y - fs * 0.668 / 2),
                 col, 1.0, FieldMath.max(3, fs * 0.05), 0, 0, true);
         }
@@ -225,7 +227,7 @@ module FieldLayout {
         // the arrow's centre
         x = x + vw + fs * 0.1 + fs * 0.668 * 0.78 / 2;
         y = y - fs * 0.668 / 2;
-        if (d.age >= 5) {
+        if (d.old) {
             g.c(FieldMath.r1(x), FieldMath.r1(y), FieldMath.r1(fs * 0.668 * 0.78 * 0.28), col, 1.0, fs * 0.668 * 0.78 * 0.1);
         } else {
             g.arrow(FieldMath.r1(x), FieldMath.r1(y), fs * 0.668 * 0.78, FieldMath.r1(d.deg as Float), d.doubled, col);
@@ -316,7 +318,7 @@ module FieldLayout {
             return g;
         }
         var band = d.band(d.g as Number);
-        var inv = d.age < 5 && (band.equals("veryLow") || band.equals("low"));
+        var inv = !d.old && (band.equals("veryLow") || band.equals("low"));
         if (inv) {
             g.r(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, pal(band), band.equals("veryLow") ? 1.0 : 0.85);
         }
@@ -577,7 +579,7 @@ class FieldSpark {
     }
 
     function line(g as FieldG, d as FieldInput) as Void {
-        var col = d.age >= 5 ? FieldLayout.pal("dim") : FieldLayout.pal("soft");
+        var col = d.old ? FieldLayout.pal("dim") : FieldLayout.pal("soft");
         var prev = -1;
         for (var k = 0; k < d.hm.size(); k++) {
             if ((d.hm[k] as Number) > spanMin) {
@@ -601,7 +603,7 @@ class FieldSpark {
         var ex = FieldMath.r1(X(d.age));
         var ey = FieldMath.r1(Y(d.hv[d.hv.size() - 1]));
         var b = d.band(d.g as Number);
-        if (d.age >= 5) {
+        if (d.old) {
             g.c(ex, ey, FieldMath.r1(7.5 * sc), 0x000000, 1.0, 0);
             g.c(ex, ey, FieldMath.r1(7.5 * sc), FieldLayout.pal("grey"), 1.0, 3 * sc);
             return;

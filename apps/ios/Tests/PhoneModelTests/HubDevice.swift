@@ -190,6 +190,7 @@ final class HubDevice: ScenarioDevice {
             (reading, sensor) = (nil, nil)
             await tell([.source(source)] + whose)
             if role == .wearer { _ = await logic.log(entries) }
+        case .sensorScanned: await tell([.scanned])
         case .settings(let new):
             _ = await logic.set(alerts: own(new))
             if role == .mirroring { await tell([.wearer(wearer)]) }

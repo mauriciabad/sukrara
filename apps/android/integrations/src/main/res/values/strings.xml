@@ -32,8 +32,8 @@
 
     <!-- Share with apps -->
     <string name="in_apps_title">Share with apps</string>
-    <string name="in_apps_intro_wearer">Your glucose in other apps: your clinic through LibreView, your own Nightscout site, your Garmin watch, apps on this phone, Health Connect, and a file for your clinic.</string>
-    <string name="in_apps_intro_follower">The glucose of the person you follow in other apps: your Garmin watch, apps on this phone, and a file.</string>
+    <string name="in_apps_intro_wearer">Your glucose in other apps: your clinic through LibreView, your own Nightscout site, your watch, apps on this phone, Health Connect, and a file for your clinic.</string>
+    <string name="in_apps_intro_follower">The glucose of the person you follow in other apps: your watch, apps on this phone, and a file.</string>
     <string name="in_apps_nightscout_group" translatable="false">Nightscout</string>
     <string name="in_apps_clinic_group">Your clinic</string>
     <string name="in_apps_watch_group">Watches</string>
@@ -112,6 +112,78 @@
     <string name="in_garmin_fetching">Updates every 5 minutes · Garmin Connect loses messages</string>
     <string name="in_garmin_failing">Messages don\'t reach %1$s · open Garmin Connect</string>
     <string name="in_garmin_waiting">Waiting for the next reading</string>
+    <!-- Share with apps › Pebble (docs/68) -->
+    <string name="in_pebble_title" translatable="false">Pebble</string>
+    <string name="in_pebble_gravel" translatable="false">Gravel</string>
+    <string name="in_pebble_sukrara" translatable="false">Sukrara</string>
+    <string name="in_pebble_keywords">watch, smartwatch, watch face, watch app, plugin, Gravel, Core Devices, Pebble Time 2, Pebble Round 2, Pebble 2 Duo</string>
+    <string name="in_pebble_intro">Sukrara on your Pebble shows what this phone shows, and its alerts vibrate there. Other makers\' watch faces can show your glucose too.</string>
+    <string name="in_pebble_test_title">Only for testing</string>
+    <string name="in_pebble_test">Sukrara for Pebble isn\'t in Pebble\'s store yet, only in files for testing. Published versions of Sukrara don\'t have this page.</string>
+    <string name="in_pebble_switch">Send to your Pebble</string>
+    <string name="in_pebble_open">Open %1$s</string>
+    <string name="in_pebble_no_app">Needs the Pebble app or Gravel on this phone</string>
+    <string name="in_pebble_foreign">The %1$s on this phone isn\'t its maker\'s: Sukrara sends nothing to it</string>
+    <string name="in_pebble_foreign_status">The %1$s on this phone isn\'t its maker\'s</string>
+    <string name="in_pebble_choose">Choose the app your watch is paired to</string>
+    <string name="in_pebble_choose_group">App your watch is paired to</string>
+    <string name="in_pebble_not_answering">%1$s isn\'t answering · open it</string>
+    <string name="in_pebble_looking">Looking for your watch</string>
+    <string name="in_pebble_no_watch">No watch connected in %1$s</string>
+    <string name="in_pebble_not_allowed">Your watch isn\'t allowed to connect to Sukrara. Allow it in %1$s</string>
+    <string name="in_pebble_not_allowed_status">Not allowed in %1$s</string>
+    <string name="in_pebble_not_opened">Open Sukrara once on your watch, the app or the watch face. If it\'s open already, leave it and come back</string>
+    <string name="in_pebble_not_opened_status">Open Sukrara once on your watch</string>
+    <string name="in_pebble_ours">Sukrara on your watch</string>
+    <string name="in_pebble_works">%1$s got your glucose at %2$s</string>
+    <string name="in_pebble_connected">%1$s is connected</string>
+    <string name="in_pebble_watch_got">got your glucose at %1$s</string>
+    <string name="in_pebble_watch_closed">Sukrara isn\'t open on it</string>
+    <string name="in_pebble_watch_failed">doesn\'t answer, trying again</string>
+    <string name="in_pebble_get_group">App for your watch</string>
+    <string name="in_pebble_get_gravel">On F-Droid. Sukrara\'s app and watch face work with it</string>
+    <string name="in_pebble_get_pebble">On Google Play. Only other makers\' watch faces can show your glucose with it, for now</string>
+    <string name="in_pebble_unchecked_title">Sukrara on the watch needs Gravel for now</string>
+    <string name="in_pebble_unchecked">Sukrara\'s app and watch face get your glucose only through a phone app that Sukrara can confirm is the real one. It can\'t confirm Pebble\'s own app yet; with Gravel it can. With Pebble\'s own app, other makers\' watch faces can show your glucose: connect them below.</string>
+    <string name="in_pebble_separate">Separate alert notifications</string>
+    <string name="in_pebble_separate_on">On: your alerts reach the watch as notifications</string>
+    <string name="in_pebble_separate_off">Off: your alerts don\'t reach the watch</string>
+    <string name="in_pebble_alerts_ours">Alerts in Sukrara\'s watch app</string>
+    <string name="in_pebble_needs_allowed">Needs Sukrara allowed in %1$s</string>
+    <string name="in_pebble_access_title">%1$s can\'t read your notifications</string>
+    <string name="in_pebble_access_open">An alert reaches the watch only while Sukrara is open there.</string>
+    <string name="in_pebble_access_none">Your alerts don\'t reach the watch.</string>
+    <string name="in_pebble_access_allow">Allow</string>
+    <string name="in_pebble_alerts_group">Alerts</string>
+    <string name="in_pebble_alerts">Alerts on the watch</string>
+    <string name="in_pebble_alerts_summary">Those that ring with this phone locked. In the watch\'s Quiet Time they show without vibrating</string>
+    <string name="in_pebble_opens">Open Sukrara for an alert</string>
+    <string name="in_pebble_opens_summary">Shows it with its buttons. Closes what is open on the watch</string>
+    <string name="in_pebble_ring_group">While Sukrara is open on the watch</string>
+    <string name="in_pebble_quiet">Vibrate in Quiet Time</string>
+    <string name="in_pebble_quiet_summary">At night too, if the watch is quiet then</string>
+    <string name="in_pebble_repeats">Keep vibrating</string>
+    <string name="in_pebble_repeats_summary">Until you press a button on the watch or the alert is over</string>
+    <string name="in_pebble_sound">Sound</string>
+    <string name="in_pebble_sound_summary">On a watch with a speaker: Pebble Time 2, Pebble 2 Duo</string>
+    <string name="in_pebble_needs_open">Needs Sukrara opened once on the watch</string>
+    <string name="in_pebble_needs_gravel">Needs Gravel</string>
+    <string name="in_pebble_needs_pebble">Needs Pebble\'s own app</string>
+    <string name="in_pebble_faces_group">Other makers\' watch faces</string>
+    <string name="in_pebble_faces_read">Other makers\' watch faces read your glucose at %1$s</string>
+    <string name="in_pebble_faces_connected">Other makers\' watch faces can show your glucose</string>
+    <string name="in_pebble_plugin">Sukrara\'s plugin</string>
+    <string name="in_pebble_plugin_connect">In the Pebble app, open the plugin\'s settings and tap Connect</string>
+    <string name="in_pebble_plugin_read">Read your glucose at %1$s</string>
+    <string name="in_pebble_plugin_port">Another app uses port 17583, so it can\'t read your glucose</string>
+    <string name="in_pebble_disconnect">Disconnect</string>
+    <string name="in_pebble_disconnect_title">Disconnect the plugin?</string>
+    <string name="in_pebble_disconnect_text">Other makers\' watch faces stop getting your glucose, and may keep showing the last value. To give it again, tap Connect in the plugin\'s settings.</string>
+    <string name="in_pebble_footer">On another maker\'s watch face, always look at the time: Sukrara stops giving an old value, but many faces keep showing the last one. A face that can go online asks you before it reads your glucose; one that can\'t shows it right away.</string>
+    <string name="in_pebble_ask_title">Give your glucose to other makers\' watch faces?</string>
+    <string name="in_pebble_ask_text">Sukrara\'s plugin in the Pebble app shows this same number:</string>
+    <string name="in_pebble_ask_else">If it shows another one, or you didn\'t just tap Connect there, tap Not now.</string>
+    <string name="in_pebble_ask_allow">Allow</string>
     <string name="in_xdrip_intro">Garmin watch faces and data fields made for xDrip+ read your glucose here, as they would from xDrip+.</string>
     <string name="in_xdrip_switch">Use xDrip+ server</string>
     <string name="in_xdrip_last_asked">Listening on 127.0.0.1:17580 · last asked at %1$s</string>

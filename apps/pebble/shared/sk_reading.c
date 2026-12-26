@@ -23,10 +23,7 @@ int sk_level(const SkPayload *p, int32_t v) {
 
 // when the reading turns old: the phone says it (its source's pace, contracts/graph/freshness), else 5 minutes after it
 static int32_t old_after(const SkG *g) {
-#ifdef SK_HAS_G_OLD
   if (g->old != SK_NIL && g->old > g->t) return g->old - g->t;
-#endif
-  (void)g;
   return SK_OLD_S + 1;
 }
 
@@ -221,7 +218,12 @@ uint16_t sk_rings(const SkPayload *p, const SkReading *r) {
   return out;
 }
 
-uint16_t sk_new_rings(uint16_t rings, uint16_t seen) { return rings & ~seen; }
+bool sk_announce(const uint8_t *b, size_t n, SkAnnounce *out) {
+  *out = (SkAnnounce){0};
+  if (n != 2 || !b[0]) return false;
+  *out = (SkAnnounce){.kinds = b[0], .repeats = b[1] & 1, .sound = b[1] & 2, .through_quiet = b[1] & 4};
+  return true;
+}
 
 #if SK_PROFILES & 2
 int sk_treatments(const SkPayload *p) {

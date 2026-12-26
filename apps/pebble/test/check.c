@@ -248,11 +248,7 @@ static void words(void) {
     p.g.t = t;
     p.g.v = f->v;
     p.g.deg = f->arrow ? 0 : SK_NIL;
-#ifdef SK_HAS_G_OLD
     p.g.old = f->stale == SK_NIL ? SK_NIL : t + f->stale + 1;
-#else
-    if (f->stale != SK_NIL && f->stale != SK_OLD_S) continue; // until the payload says when its glucose turns old
-#endif
     SkReading r;
     sk_reading(&r, &p, 0, p.g.on ? t + f->age : t);
     is("look", r.look, f->look);
@@ -272,11 +268,7 @@ static void words(void) {
     p.g.on = c->age != SK_NIL;
     p.g.t = t;
     p.g.v = 62;
-#ifdef SK_HAS_G_OLD
     p.g.old = c->old == SK_NIL ? SK_NIL : t + c->old;
-#else
-    if (c->old != SK_NIL) continue;
-#endif
     for (int k = 0; k < 16; k++) {
       if (c->ring >> k & 1) p.ring[p.ring_n++].k = k;
     }
@@ -284,9 +276,16 @@ static void words(void) {
     for (int32_t skew = 0; skew <= 120; skew += 120) { // the watch's clock 2 min behind: the phone's counts
       sk_reading(&r, &p, skew, (p.g.on ? t + c->age : t) - skew);
       is(c->name, sk_rings(&p, &r), c->rings);
-      is(c->name, sk_new_rings(sk_rings(&p, &r), c->seen), c->fresh);
     }
   }
+  // what is announced comes in words of its own, whatever `ring` has
+  SkAnnounce a;
+  is("two kinds", sk_announce((const uint8_t[]){1 << SK_RING_K_LOW | 1 << SK_RING_K_NO_DATA, 0}, 2, &a), 1);
+  is("two kinds, how", a.kinds == (1 << SK_RING_K_LOW | 1 << SK_RING_K_NO_DATA) && !a.repeats && !a.sound && !a.through_quiet, 1);
+  is("how", sk_announce((const uint8_t[]){1, 5}, 2, &a) && a.repeats && !a.sound && a.through_quiet, 1);
+  is("none", sk_announce((const uint8_t[]){0, 7}, 2, &a), 0);
+  is("cut", sk_announce((const uint8_t[]){1}, 1, &a), 0);
+  is("longer", sk_announce((const uint8_t[]){1, 0, 0}, 3, &a) || a.kinds, 0);
 
   at = "the chart";
   is("now", sk_across(0, 10800, 200), 200);

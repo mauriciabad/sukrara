@@ -20,8 +20,8 @@ tried on a real watch.** The first release is being built since 2026-12-26 ([dec
   phone's packer and the C tests are generated from them.
 - **The biggest unknown is the night.** A watch that lies still for 30 minutes turns Bluetooth and vibration off. Whether
   a sleeping arm counts as still has to be tried on a wrist.
-- **Today, before any watch software**, Sukrara's glucose alerts don't reach a Pebble unless *Separate alert
-  notifications* is on ([below](#sukraras-alerts-on-a-pebble-today)).
+- **Before #417 and without watch software**, Sukrara's glucose alerts don't reach a Pebble unless *Separate alert
+  notifications* is on ([below](#sukraras-alerts-on-a-pebble-without-our-apps)).
 
 ![The same payload on the seven watches: Time 2, Round 2, 2 Duo, Time; Time Round, Pebble 2, the first Pebble](img/pebble/bench-seven-watches.webp)
 
@@ -62,6 +62,34 @@ those already in use. Writing to the plugins' makers or to Core Devices is the o
 - **No JavaScript in our app or face.** Then nothing of ours in the Pebble app can go online, and the text of our
   messages never reaches its log (with JavaScript it does, and a log can go out with a crash report).
 
+**Built** (2026-12-26, Android `:integrations` `pebble`):
+- **Our own few calls, not the library** **C**. The wire is one call each way with a bundle; the library is Apache-2.0 and fits F-Droid, but it picks the
+  Pebble app itself, keeps that choice in DataStore (one more dependency, with Kermit), and has no place to check a certificate where a message comes in.
+  Sukrara does the same for Garmin Connect.
+- **What costs battery**: only an open face or app is sent to, a minute's reading at most each minute. A closed one, one out of reach or one not allowed
+  waits for that to change, which Android tells us; only a send without an answer is tried again, after 15 s, then up to every 2 min.
+- **Gravel hides the watch's serial number** in one direction and gives it in the other, so the link never depends on the two being equal.
+- **Both Pebble apps can't be installed together** **C**: they declare the same provider. The choice exists in Sukrara all the same.
+
+**The door.** `PebbleListener`, where the Pebble app brings what a watch sends, is open to every app on the phone: no permission would do better **C**. PebbleKit's own
+(`io.rebble.pebblekit2.permission.RECEIVE_DATA_FROM_WATCH`) is still asked for by both Pebble apps, but nobody defines it any more, and if Sukrara did, anyone could ask for it too. So it is
+switched off until Pebble is on in Sukrara and a known Pebble app is here; every call is looked at (uid, package, certificate) before any of it is read; a stranger never gets an answer, the
+same whatever Sukrara's state, and leaves neither work nor a line in the log. What a stranger can still learn: that Pebble is on. The cost: a face opened before Pebble is turned on has to be
+opened again, since the Pebble app looks for Sukrara only then.
+
+**The Pebble app's certificate.** Gravel's is in F-Droid's own index: `ffb5bd16…08d5d2`. **Pebble's own app has no sure source**: Core Devices publishes it only
+on Google Play and names its certificate nowhere. Looked for on 2026-12-26, one by one:
+- **Digital Asset Links**: `repebble.com`, `www.` and `store.repebble.com` serve an empty list, and Google's own service says the same; `cloud.repebble.com`, the one App Links host in the app's manifest
+  (`autoVerify`), has no file (404), nor have `apps.`, `developer.` and `index.repebble.com`.
+- **Their repository** (`coredevices/mobileapp` e806799): its `google-services` file is a dummy ("replaceme" where the certificate goes). No releases, no build files to download; no issue names it.
+- **F-Droid and IzzyOnDroid**: not there.
+- **Exodus Privacy**, which downloads from Google Play itself: no certificate read ("no signatures found"), but the file's own SHA-256 for 1.18.0.3, `ba8141ebf68eb21adf3359d7c1da3613e263f22bf7f2d7bbd6858533b6a4908e`.
+- **APKMirror**, which isn't theirs: `e16246184f6fc8f7a3f27314a43c300854556d11acf5956008a4df4ffe61c39d` ("C=US, ST=CA, L=Palo Alto, O=Core Devices, OU=Apps, CN=Core Devices") on 1.0.4.1 and 1.0.4.8, more than a year old.
+  If its base file of 1.18.0.3 has the SHA-256 that Exodus gives, that certificate is Google Play's. Not done: it is no official source either.
+
+Until it is read from a phone that has the app from Google Play
+(`adb shell pm path coredevices.coreapp`, `adb pull`, `apksigner verify --print-certs`), **Sukrara doesn't talk to that app**: one line in `PebblePhoneApp` and one in `pebble.json`.
+
 **iPhone:** no companion link today: the phone app's own source says PebbleKit iOS doesn't work through it, and since
 PebbleOS 4.48 the watch refuses other apps' Bluetooth services ([#3342](https://github.com/coredevices/PebbleOS/issues/3342)). What is left is mirrored notifications and
 JavaScript, whose timers were measured 4 to 8 minutes late in the background (**R**, [forum](https://forum.repebble.com/t/1557)). Looked at again once
@@ -97,21 +125,64 @@ All **C**, from the firmware and the phone app. On Garmin a background or a face
   watch is back and the alert still stands.
 - On the charger, mirrored notifications don't vibrate.
 
-### Sukrara's alerts on a Pebble today
+### One ring, one way
+
+What the link does with each ring of the phone (Android `PebbleLink.takes`; every line is a test of the same name in `PebbleLinkTest`,
+against a stand-in for the Pebble app written from its source; `AlertsOverThePebbleLinkTest` has the notification's side real too, `PebbleMeetsWatchTest` the watch's own C). The phone always rings as it would without a watch. "The notification"
+is the phone's own, which the Pebble app mirrors: until Sukrara's face or app has answered, it is marked for this phone only, and if
+the answer doesn't come it is posted again without that mark and without a sound.
+
+| | When the phone rings | The watch gets it from |
+|---|---|---|
+| 1 | Locked, our face or app is open | our face or app, once |
+| 2 | The same alert rings again | the same, once for each ring |
+| 3 | Something else is open | the notification |
+| 4 | In the person's hand (unlocked) | nothing: contracts/alerts "On the wrist" |
+| 5 | The face closes before the message reaches it | the notification, at once |
+| 6 | The face closes between buzzing and its answer | **both**: nobody can know, and a second buzz is better than none |
+| 7 | No answer in 10 s, watch busy, not allowed, Pebble app killed | the notification, at most 20 s later |
+| 8 | No watch in reach | whatever is open on it when it comes back, if the alert still stands unseen; never twice |
+| 9 | The watch goes out of reach with the ring on its way | as 8 |
+| 10 | As 8, but over, muted or seen meanwhile | nothing |
+| 11 | Two watches, our face on one of them | the notification, on both; our face says it only when every watch can |
+| 12 | *Sukrara opens on the watch* is on | our app, opened; the notification if it hasn't asked for its data in 8 s |
+| 13 | Our face never heard from, another watch app reads the notifications, or alerts on the Pebble off | the notification, as without the link |
+| 14 | A second ring with the first on its way | each by its own line |
+| 15 | Android ends Sukrara with a ring on its way | decided again at the next start |
+| 16 | Unlocked while the ring is on its way | nothing more |
+| 17 | The notification fails and its plain stand-in is posted | the same way, one buzz |
+| 18 | The watch comes and goes while a ring waits for it | as 8, once it stays |
+| 19 | It gives the ring back before Android has the notification up | the notification, once it is up |
+| 20 | The next ring comes by the notification while an older one waits for a watch | the notification, once for both |
+| 21 | It rang very low without a watch, which comes back to a low | as 8, for what stands now |
+| 22 | A worse level rings while the first is on its way | the worse one by its own line; the first is told with it |
+| 23 | *Sukrara opens on the watch*: two alerts of one moment, or two watches | our app, opened once on each; each alert said there |
+| 24 | Muted with the ring on its way | nothing: the note that takes the alert's place never goes to the watch |
+
+- **The answer proves the buzz** **C**: the firmware confirms a message only after the app's callback has run (`app_message_inbox_receive`), and our
+  watch code buzzes in that callback. So the buzz is asked for in the message itself (`RING`), never worked out from a new kind in the payload:
+  a face opened after a notification shows the alert and stays quiet.
+- **While the link gives alerts, they are notifications of their own** also with *Separate alert notifications* off: the Pebble app leaves out the glucose notification.
+- **Not covered**: a watch that is out of reach while the Pebble app still thinks it is connected loses the notification, as any other app's; the
+  next ring comes through. An alert that rings only once has no next one.
+
+### Sukrara's alerts on a Pebble without our apps
 
 Checked in both sources. By default an alert rings inside the ongoing glucose notification (`alerts.separate` off,
 `LiveNotification` `setOngoing(true)`), and the Pebble app ignores every ongoing notification
 ([NotificationHandler.kt](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/notification/NotificationHandler.kt), "Don't even check (or persist) ongoing notifications"). So nothing reaches the wrist.
 
-What P3 changes:
-1. *Separate alert notifications* is suggested when a Pebble app is installed (Pebble, Gravel, Gadgetbridge), as it is for Wear OS and Samsung.
-2. Between rings the alert's title and text stay the same: the Pebble app takes each changed text as a new notification
-   and doesn't look at Android's *alert only once*, so a value that moves would buzz again.
+What P3 changed (#417, [36](36-glucose-notification.md) §15 has the how and the why):
+1. *Separate alert notifications* is suggested when a Pebble app is installed (Pebble, Gravel, microPebble, Gadgetbridge), as it is for Wear OS and Samsung.
+2. One buzz for each ring. The Pebble app takes each changed text as a new notification, whether Android sounded or not, and drops one that says
+   the same even when it rang. So a ring is a new notification (the last one is taken away first), and what goes without a sound is for the phone
+   only. Keeping the text still between rings, as this page asked for first, would have made every low a flat one: one buzz, then none.
 3. The watch gets buttons of its own, *Mute 30 min* and *Mute 1 h*: today's *Mute* takes a typed answer, and the watch
    offers "Ok, Yes, No, Call me" for it.
-4. The alert is posted again when the watch comes back into reach.
+4. The alert again when the watch comes back into reach: only over the link ([above](#one-ring-one-way), 8), which knows that the watch missed it.
+   Without the link the wait is at most one repeat.
 
-Points 2 to 4 are read in the source; how often it really buzzes has to be seen on a watch.
+How often it really buzzes has to be seen on a watch.
 
 ## The plugin
 
@@ -126,9 +197,41 @@ Points 2 to 4 are read in the source; how often it really buzzes has to be seen 
   (`112 14:35`), and its page says plainly that other faces may keep an old value.
 - **Names**: three glucose plugins exist and disagree, `health/glucose` (two) and `glucose/reading` (one). **Take `health/glucose`**, which four
   faces read by name: the number in mg/dL with its `unit`, the text in the person's unit. The bench used the other name; one word to change.
-- **Our own permission** guards it, so a face has to ask before it reads.
-- **Link**: Sukrara's local server, so it needs the Pebble app's network permission. Pebble plans PebbleKit for plugins; it
+- **Our own permission** guards it, of the kind `read` **C**: the Pebble app asks the person about a face that can send data off the phone, when it is installed or first reads. One that can't shows the glucose unasked,
+  which stays on the phone and the watch; the plugin's page says so. In the Pebble app's settings a person can have every app ask, or none. The other kinds:
+  - `dangerous`, asked about always, whatever those settings: **what we would like**. The guide and the phone app (since 1.16.0.4) have it, but SDK 4.44's build stops at it. Written into the finished file it would work on the phone; whether
+    the store takes such a file isn't known, so not done. To be changed the day the SDK takes it.
+  - `write`: asked about for every face, but it says of ours that it changes the person's data, which is false.
+  - `exfiltrating`: the same, and every face that holds it then counts as one that sends data away, so it is asked about all it reads.
+- **Link**: a local server of its own in Sukrara, so it needs the Pebble app's network permission. Pebble plans PebbleKit for plugins; it
   would then use the same link as our app.
+
+### The plugin's source
+
+Android `PebblePlugin`, 127.0.0.1:17583 (`pebble.json` `source`). Any app on the phone can reach a local port and Android doesn't say which one does, so it answers only a key. It is open only while Pebble is on
+and the plugin is allowed, gives the glucose, its history and the person's limits, never treatments, sensor or pump, and is apart from Garmin's port, which needs no key.
+It needs no certificate, since the person hands the key over: it works with Pebble's own app today.
+
+How the key gets from one app to the other **C** (read in the Pebble app's source, not tried on a phone):
+
+| Way | For the person | |
+|---|---|---|
+| Sukrara opens the plugin's settings page filled in | nothing to type | **Can't be done**: `pebble://` opens the store, a tab or an app's page (`permission-requests/<id>`), never a settings page, and takes nothing along |
+| Copy and paste a long key | two apps, a long press in a web page | the clipboard has a key to the glucose |
+| Type a code that Sukrara shows | six digits, from memory | works; needs a limit of tries |
+| **The other way round: the plugin's settings page makes the key and opens Sukrara with it** | *Connect*, *Open*, *Allow* | **taken**: nothing to type, and Sukrara asks in its own words |
+
+- The page's *Connect* makes a random key of 128 bits, keeps it in the plugin's `secureStorage` and opens `https://sukrara.mauri.app/pebble/connect/#<key>` (`Pebble.openUrl`, http(s) only; the Pebble app shows the
+  address and asks). Android gives that link to Sukrara, as it does an invite's.
+- **A stranger's link.** Anyone can write such a link with a key of their own, and would read the glucose if the person said yes. So:
+  - Sukrara asks only when **the Pebble app opened it**, by Android's own record (`Activity.getReferrer` with the opener's own words taken out first **?** on a phone). A web page or another app only gets the Pebble page.
+  - Another maker's settings page in the Pebble app could still open one. The question therefore shows **a number of four digits made from the key, which our plugin's page shows too**, says to answer yes only right after *Connect* there, and has *Not now* as the easy answer.
+  - It asks **once per link**, for five minutes; a yes counts only for the number that was on the screen. A key from an app that isn't asked about is dropped.
+- **If the browser opens the link** instead, the key stays in its history and is worth nothing: Sukrara never got it, and *Connect* makes a new one each time. The page there says that nothing was connected and how to let Sukrara
+  open its links, and takes the part after the # out of the address. That part never reaches the website's server.
+- The key is kept in each app's encrypted store. It is no setting: it isn't in the settings file, nor in a log.
+- **It ends from both sides**: *Disconnect* in the plugin tells Sukrara and forgets the key; in Sukrara the port closes, and the plugin's page says it was disconnected there.
+- Its page says what a face can't: always look at the time.
 
 ## What is shared, and what holds it
 
@@ -148,8 +251,8 @@ Points 2 to 4 are read in the source; how often it really buzzes has to be seen 
 - **Gaps in the contract** found by breaking rules on purpose: `cases.json` doesn't notice a wrong strike time (`freshness.json` does, so it is generated too), and has no case for the rounding of mmol/L.
 - **Pictures** **P**: two boots gave identical ones, so a fingerprint per case works. 20 to 25 s per watch. GitHub's Linux runner: **?**, another project does it.
 
-**Garmin has a fault that this found:** the watches strike every value at 300 s (`SukraraFace.STRUCK_S`), while `contracts/graph/freshness` gives 420 to 480 s for sources that send every 5 minutes
-(Dexcom, MiniMed, Nightscout). The watch can strike a good value there while the phone doesn't. A Libre 3, every minute, isn't affected. The payload should say when its glucose turns old, as it already does for the pump: a new payload version, for Garmin and Pebble together.
+**Garmin had a fault that this found** (#418, mended): the watches struck every value at 300 s, while `contracts/graph/freshness` gives 420 to 480 s for sources that
+send every 5 minutes (Dexcom, MiniMed, Nightscout). The payload now says when its glucose turns old (`g.old`), for Garmin and Pebble alike.
 
 ## The watches
 
@@ -187,7 +290,7 @@ small text would look foreign; the freshness steps, the person's limits, words b
 
 All of it is the first release; the steps say what waits for what.
 
-1. **Sukrara for Android** (#417): the four points above. On its own, in the next Android version.
+1. **Sukrara for Android** (#417): the points above. On its own, in the next Android version.
 2. **The time a glucose turns old** in the watch payload (#418), for Garmin and Pebble.
 3. **Ground**: the generator, the packer, the C rules with entries, undo and mutes, their tests and checks.
 4. **Link**: PebbleKit Android 2 in Sukrara, its settings page, alerts on the wrist.
@@ -216,6 +319,22 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | The cases run on the watches themselves | the same C runs on a computer with stricter checks; the bench had shown six watches agree |
 | Writes without a signature | the link says who speaks, and still: one rule for every watch, and what changes a dose or silences an alert doesn't hang on one check (payload README "The watch's requests") |
 | The plugin inside the app's file | the app would then ask for the local network and carry JavaScript ([why](../apps/pebble/README.md#the-plugin-is-an-app-of-its-own)) |
+
+**Step 4, the page** (2026-12-26), [FEATURES.md](FEATURES.md) "Sukrara on a Pebble (the phone's side)":
+
+| Brought in | |
+|---|---|
+| The page, built from the Garmin page's parts | the first thing in the way under the switch; the watches; the alerts of P2; the plugin with the question and its number |
+| Only in development builds, until `pebble.json` has the listings (`PebbleOffer`) | the row, the search result and the plugin's link. A published version would promise what nobody can install |
+| *Separate alert notifications* greyed while the Pebble gets the alerts | it is on by itself then, on both pages that have it |
+| The website's page for the plugin's link when the browser opens it | says that nothing was connected, and takes the part after the # out of the address |
+
+| Left out | Why |
+|---|---|
+| A page that says *coming* in published versions, where a Pebble app is installed | it could do nothing and would go stale; what works there today is offered in Settings › Alerts (#417) |
+| A *Send* button, as Garmin has | every change goes out by itself, and only to what is open on the watch: a tap would mostly show nothing |
+| Rows to our listings in the store | there are none yet: they come with step 9, where *Open Sukrara once on your watch* needs them |
+| A preview of the watch | the design isn't approved |
 
 ### On a real watch, first
 1. A night with *Standby Mode* on, one with it off: when is Bluetooth gone?

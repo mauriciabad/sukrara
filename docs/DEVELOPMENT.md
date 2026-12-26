@@ -320,7 +320,7 @@ screen sits at `simulator.json`'s display location plus the 26 px menu bar (`imp
 
 **Two sets of cases.** `garmin_test.py run` over every case (about 130) takes 1–2 h: heavy dial cases make monkeydo
 lose the simulator, and the harness restarts it. So the `garmin` job, which `gate` needs (30-minute timeout), runs a
-fixed set of 21 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, old, very low, extremely high,
+fixed set of 22 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, not old yet with a source every 5 minutes, old, very low, extremely high,
 muted, sensor ended, phone lost), one case per dial, always-on, private and Spanish. It checks their numbers against
 `expect.json`, the battery label against every row, and each case's picture; it also builds the store package, which
 compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min)
@@ -663,7 +663,7 @@ and, against the dial-less references, `<dir>/diff-core`). The loader is debug o
 The loader is a *watch-app* (its frames from a 1 s timer): the face and the layout dump together don't fit a face's
 128 KB, the face alone does (its memory is in the run's "cost" lines). It also shows always-on variants of the
 brightest states (`aod-*`, `tools/cases.py`), measured against Garmin's 10 % luminance rule. `AURA_CASES=id,id…`
-runs only those cases, `CIQ_DEVICE=<product>` another watch of the manifest (their pictures are the
+runs only those cases, and leaves out the battery label against every row (4 to 15 min) unless `AURA_COMBOS=1`, as on CI; `CIQ_DEVICE=<product>` another watch of the manifest (their pictures are the
 Descent's: same screen, same references). monkeydo sometimes loses the simulator mid-run (it exits 0 while the app goes on; a new
 monkeydo can't reach that simulator): the run then quits the simulator and goes on with the cases left.
 A filled anti-aliased circle under 1 px drawn into a `BufferedBitmap` crashes the simulated firmware (the blue

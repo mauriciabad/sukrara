@@ -161,11 +161,16 @@ import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Memory
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Pump
+import app.mauri.sukrara.integrations.pebble.PebbleHost
+import app.mauri.sukrara.integrations.pebble.PebbleLink
+import app.mauri.sukrara.integrations.pebble.PebbleMemory
+import app.mauri.sukrara.integrations.pebble.PebbleOffer
 import app.mauri.sukrara.integrations.tidepool.TpState
 import app.mauri.sukrara.monitor.MonitorModule
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertsModule
+import app.mauri.sukrara.monitor.alerts.PhoneLock
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.MaintenanceNotice
@@ -822,6 +827,16 @@ class AppGraph(
             jugglucoSensors =
                 data.typedStore("juggluco-sensors", JugglucoTurns.serializer(), JugglucoTurns(), whenCorrupt = JugglucoTurns()),
             wakes = wakes,
+            // the pairing is saved: a storage that refuses this must not stop it
+            scanned = {
+                try {
+                    monitor.hubImpl.sensorScanned()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    data.diagLog.log("monitor", "the scan isn't noted: ${e.javaClass.simpleName}")
+                }
+            },
             diag = { data.diagLog.log("sensor", it) },
         )
     }
@@ -900,6 +915,16 @@ class AppGraph(
         )
     }
 
+    /** Sukrara on a Pebble once the integrations run: a ring before that is a notification as ever. */
+    private val pebbleNow = MutableStateFlow<PebbleLink?>(null)
+
+    /** This phone's alerts go to a Pebble: they are notifications of their own, for when Sukrara isn't open there. */
+    private val alertsOnPebble = pebbleNow.flatMapLatest { it?.state?.map { s -> s.alerts } ?: flowOf(false) }.distinctUntilChanged()
+
+    /** What the Pebble app's messages need; null = not started yet: the watch keeps them and tries again. */
+    val pebbleIncoming: PebbleHost.Incoming?
+        get() = pebbleNow.value?.let { PebbleHost.Incoming(it, scope) }
+
     val alerts: AlertsModule by lazy {
         AlertsModule(
             context = app,
@@ -958,6 +983,8 @@ class AppGraph(
                         unlocked.value && shareOwner.ownerEngine.running && shareOwner.ownerEngine.followerCount() > 0
                 },
             // a low-side alert's *Log carbs* only where it opens the dialog (never before the unlock: the log is locked)
+            wrist = { kind, locked -> pebbleNow.value?.takes(kind, locked) ?: false },
+            onPebble = alertsOnPebble,
             canLogTreatments = { userUnlocked() && runCatching { treatments.canAdd() }.getOrDefault(false) },
             // the glucose notification IS the alert while one is up (docs/36), unless *Separate alert notifications*
             glucose = monitor.notification,
@@ -1106,6 +1133,7 @@ class AppGraph(
             pens = { pens.port.takeIf { pens.available() } },
             // until a pump source ships (docs/54 I1) only debug builds, with their synthetic pump, have the pump's page
             pumpOffered = PUMP_OFFERED,
+            alertsOnPebble = alertsOnPebble,
             infusionSet = infusionSet,
             pump = monitor.pumpHub.state,
             sourceNow = flow { emitAll(pump.now) },
@@ -1131,7 +1159,7 @@ class AppGraph(
             sensorCalendar = { sensorCalendar },
             sensorLook = flow { emitAll(sensorSettings.state) }.map { it.worn.look }.distinctUntilChanged(),
             // Share with apps' rows, which the settings search finds too (their strings are :integrations')
-            moreSearch = AppsSearch.entries,
+            moreSearch = AppsSearch.entries(pebble = PebbleOffer.on(AppBuildInfo.build(app))),
             source = spec,
             sourceName = flow { emitAll(monitor.hub.state) }.map { it.name }.distinctUntilChanged(),
             pumpArrows = pumpArrows,
@@ -1371,6 +1399,11 @@ class AppGraph(
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again
+            pebbleOffered = PebbleOffer.on(AppBuildInfo.build(app)),
+            // a lost one forgets which of Sukrara's Pebble apps spoke, until the next one does
+            pebbleMemory = data.typedStore("pebble", PebbleMemory.serializer(), PebbleMemory(), whenCorrupt = PebbleMemory()),
+            pebblePost = { kind -> AlertKind.fromWire(kind)?.let(alerts.notifier::toWatch) ?: false },
+            phoneLocked = { PhoneLock.now(app) },
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
             // Sukrara on the watch shows the pump's active insulin and state as the card does (docs/54 P3)
             pump = flow { emitAll(monitor.pumpHub.state) },
@@ -2569,7 +2602,10 @@ class AppGraph(
             must("sign-ins") { integrations.load(scope) }
             // a change of whose glucose that Android cut: the history of the person before goes before anything more is read
             step("person before") { sources.goOn() }
-            step("integrations") { integrations.start(scope) }
+            step("integrations") {
+                integrations.start(scope)
+                pebbleNow.value = integrations.pebble
+            }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)
             step("minimed pump") {

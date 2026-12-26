@@ -21,6 +21,7 @@ class AppData {
     var deg as Float = 0.0; // the arrow's rotation (negative = up)
     var doubled as Boolean = false;
     var age as Float = 0.0; // minutes since the reading
+    var old as Boolean = false; // struck through (SukraraFace.oldAt: Sukrara on the phone decides when)
     var readAt as String = ""; // the reading's time, "20:38"
     var unit as String = "mgdl";
     var bands as Array = [54, 70, 140, 180, 250, 300] as Array;
@@ -50,9 +51,9 @@ class AppData {
         return AppMath.band(v, bands);
     }
 
-    // the value's colour: grey when old (≥ 5 min), else its band's
+    // the value's colour: grey when old, else its band's
     function valColour() as Number {
-        return age >= 5 ? AppMath.GREY : AppMath.pal(band(g as Number));
+        return old ? AppMath.GREY : AppMath.pal(band(g as Number));
     }
 
     function noValue() as Boolean {
@@ -114,6 +115,7 @@ module AppInput {
             d.deg = deg != null ? (deg as Numeric).toFloat() : 0.0;
             d.doubled = x.doubled;
             d.age = ((t - gt) < 0 ? 0 : (t - gt)) / 60.0;
+            d.old = x.freshness >= SukraraFace.STRUCK;
             d.readAt = hm(gt - Link.skew);
             if (hist) {
                 // the history's slots: every 5 min for 12 h, then every 10 (SukraraFace.slotMin)
@@ -168,7 +170,7 @@ module AppInput {
 
     // the pill (Aura's): Sukrara's need while out of range, or what holds it (quiet, muted) with the time left
     function pill(d as AppData, x as SukraraFace.Reading) as Void {
-        if (d.g == null || d.age >= 5) {
+        if (d.g == null || d.old) {
             return;
         }
         var bk = d.band(d.g as Number);
