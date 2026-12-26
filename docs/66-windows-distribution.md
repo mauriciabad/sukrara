@@ -282,6 +282,7 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   (of 2016) has Windows take any name from one. Step e shows it. Refused, the log says so and the false notice comes; then a program that runs outside the package would have to do it.
 - **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is
   updated or uninstalled. The question says so. Without this, Sukrara would have said of one that works that it isn't responding, at every sign-in, and ended it by force.
+  Updated, it knows: what 0.1.0 wrote into the `Run` key, without `--at-sign-in`, counts as its own and is written anew (`RunKey.Renew`). So the website's next version should come before the Store's is public.
 - Settings › General says that the other is installed too, with *Installed apps…*.
 
 ### With the first installed package, before anything else

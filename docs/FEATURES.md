@@ -655,6 +655,7 @@ runs. *A history of its own* → *OK*. Everything but Windows' own notifications
   feed, which it reads once a day for that alone. With the cure in the Store: *Sukrara 0.2.0 cures it. Update it now.* Without it yet: *Keep your phone's alerts on until the Microsoft Store has the version that
   cures it. Sukrara will tell you*, and once it is there the first takes its place, without a sound. Each once for the version that runs. A PC whose Sukrara can't alert anyway isn't told.
 - **Start with Windows** has one switch, Windows'. Turned off in the Task Manager, only there it can be turned on again: Settings and setup say so, with *Open startup apps*.
+  In the website's version what 0.1.0 wrote into Windows' `Run` key counts as on, and is written anew at the first start after an update (`RunKey.Renew`).
 - **Both versions on one PC** (`OtherVersion`): one runs at a time. Opening the other asks *Use this Sukrara from now on?*: yes, and the one that ran quits, starts with Windows no more,
   and its history, settings and sign-ins come along; no, and its window opens. The first time, with the other one not running, it asks *Bring your history along?* If both start
   with Windows, the one used last watches: when Windows starts the website's first and the Store's was used after it, the website's starts that one itself and gives it its place, without asking.
