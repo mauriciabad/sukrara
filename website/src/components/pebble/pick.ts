@@ -1,13 +1,20 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Pebble page's choices: a watch and a moment turn the pictures to that watch's own (lib/pebble.ts), nothing is drawn.
+// The Pebble page's choices: a watch and a moment turn the pictures to that watch's own (lib/pebble.ts), nothing is drawn. The ones that move
+// follow them: the faces' day (PebbleStage) and the app's stories (PebbleStory).
+
+import { player } from './film.ts';
 
 interface Data {
 	watches: Record<string, { name: string; size: number[]; round?: boolean }>;
 	words: Record<string, string>;
 	own: string[];
+	day: { from: number; happens: [number, string][] };
 }
+
+/** The day in 18 s: 80 minutes a second. Its film has 12 ms for each minute (scripts/pebble-art.py). */
+const DAY = { speed: 4800, period: 1440, ms: 12 };
 
 let mounted = false;
 
@@ -21,10 +28,12 @@ export function mountPebble() {
 	const watches = radios('data-pb-watches');
 	const moments = radios('data-pb-moments');
 	let watch = 'emery';
-	let moment = 'in';
+	let moment = 'day';
 
-	const url = (name: string) =>
-		`/pebble/shots/${watch}/${data.own.includes(`${watch}/${name}-es`) ? `${name}-es` : name}.png`;
+	const path = (kind: string, name: string) =>
+		`/pebble/${kind}/${watch}/${data.own.includes(`${watch}/${name}-es`) ? `${name}-es` : name}`;
+	const url = (name: string) => `${path('shots', name)}.png`;
+	const film = (name: string) => `${path('films', name)}.bin`;
 
 	/** The picture changes once the new one is here, so nothing flashes; the last choice wins. */
 	const turn = async (frame: HTMLElement, name: string) => {
@@ -51,6 +60,55 @@ export function mountPebble() {
 		}
 	};
 
+	const dayRoot = stage.querySelector<HTMLElement>('[data-pb-day]')!;
+	const bar = dayRoot.querySelector<HTMLElement>('.fu-play-bar')!;
+	const scrub = bar.querySelector<HTMLInputElement>('[data-scrub]')!;
+	const now = bar.querySelector<HTMLElement>('[data-now]')!;
+	const note = dayRoot.querySelector<HTMLElement>('[data-pb-note]')!;
+	const day = player(dayRoot, {
+		...DAY,
+		from: data.day.from,
+		url: film,
+		ms: (minute) => ((minute - data.day.from + DAY.period) % DAY.period) * DAY.ms,
+		shown(minute) {
+			// The clocks on the faces go by fives.
+			const at = Math.floor(minute / 5) * 5;
+			const says = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')} · ${data.day.happens.findLast(([from]) => from <= minute)![1]}`;
+			scrub.value = String(minute);
+			if (now.textContent === says) return;
+			now.textContent = says;
+			scrub.setAttribute('aria-valuetext', says);
+		},
+	});
+	scrub.addEventListener('input', () => day.seek(Number(scrub.value)));
+
+	const stories = [...document.querySelectorAll<HTMLElement>('[data-pb-story]')].map((root) => {
+		const period = Number(root.dataset.pbStory);
+		const steps = [...root.querySelectorAll<HTMLButtonElement>('[data-step]')];
+		const begins = steps.map((step) => Number(step.dataset.step));
+		const ends = [...begins.slice(1), period];
+		const story = player(root, {
+			speed: 60000, // a ms is a ms
+			period,
+			from: 0,
+			url: film,
+			ms: (at) => at,
+			shown(at) {
+				steps.forEach((step, i) => {
+					const done = Math.min(1, Math.max(0, (at - begins[i]) / (ends[i] - begins[i])));
+					step.style.setProperty('--done', done.toFixed(3));
+					if (at >= begins[i] && at < ends[i]) step.setAttribute('aria-current', 'step');
+					else step.removeAttribute('aria-current');
+				});
+			},
+		});
+		// Playing, a step plays from its beginning; standing still, it shows what it is about.
+		steps.forEach((step, i) =>
+			step.addEventListener('click', () => story.seek(story.playing() ? begins[i] : begins[i] + (ends[i] - begins[i]) * 0.6)),
+		);
+		return story;
+	});
+
 	const show = () => {
 		const first = watch === 'aplite';
 		for (const row of document.querySelectorAll<HTMLElement>('[data-pb-row]')) {
@@ -62,6 +120,13 @@ export function mountPebble() {
 			if (stage.contains(frame)) void turn(frame, `${name.split('-')[0]}-${moment}`);
 			else if (!first) void turn(frame, name);
 		}
+	};
+
+	/** The hour of the day, or what the moment is. */
+	const say = () => {
+		bar.hidden = moment !== 'day';
+		note.textContent = moment === 'day' ? '' : moments.find((input) => input.value === moment)!.dataset.note!;
+		day.set(moment === 'day');
 	};
 
 	/** The other moments of this watch, before they are asked for. */
@@ -78,14 +143,17 @@ export function mountPebble() {
 			watch = input.value;
 			for (const other of watches) other.checked = other.value === watch;
 			show();
+			day.turn();
+			// The first Pebble's app has none of them.
+			if (watch !== 'aplite') for (const story of stories) story.turn();
 			ahead();
 		});
 	}
 	for (const input of moments) {
 		input.addEventListener('change', () => {
 			moment = input.value;
-			stage.querySelector('[data-pb-note]')!.textContent = input.dataset.note!;
 			show();
+			say();
 		});
 	}
 	stage.addEventListener('pointerover', ahead, { once: true });
@@ -94,5 +162,8 @@ export function mountPebble() {
 	const kept = (of: HTMLInputElement[]) => of.find((input) => input.checked)?.value;
 	watch = kept(watches) ?? watch;
 	moment = kept(moments) ?? moment;
-	if (watch !== 'emery' || moment !== 'in') show();
+	if (watch !== 'emery' || moment !== 'day') {
+		show();
+		say();
+	}
 }

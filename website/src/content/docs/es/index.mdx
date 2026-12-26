@@ -33,7 +33,7 @@ import Works from '../../../components/landing/Works.astro';
 import OnWindows from '../../../components/OnWindows.astro';
 import Screenshot from '../../../components/Screenshot.astro';
 import FaceTour from '../../../components/face-playground/FaceTour.astro';
-import PebbleScreens from '../../../components/pebble/PebbleScreens.astro';
+import PebbleBanners from '../../../components/pebble/PebbleBanners.astro';
 
 <Section title="Siempre a la vista" more="/es/features/#la-glucosa-de-un-vistazo" lead="Casi nunca tienes que abrir la app.">
   <Tiles>
@@ -116,15 +116,7 @@ import PebbleScreens from '../../../components/pebble/PebbleScreens.astro';
 </Section>
 
 <Section title="En tu Pebble" more="/es/features/#en-tu-pebble" lead="Dos esferas y una app, en todos los Pebble, en color o en blanco y negro.">
-  <PebbleScreens
-    size="lg"
-    show={[
-      { watch: 'emery', name: 'hills-in', title: 'Hills', href: '/es/pebble/#esferas' },
-      { watch: 'gabbro', name: 'tilt-high', title: 'Tilt', href: '/es/pebble/#esferas' },
-      { watch: 'flint', name: 'hills-low', title: 'Sin color', href: '/es/pebble/#esferas' },
-      { watch: 'emery', name: 'graph-12', title: 'La app de reloj', href: '/es/pebble/#la-app-de-reloj' },
-    ]}
-  />
+  <PebbleBanners />
 </Section>
 
 <Section title="Y más">

@@ -401,7 +401,7 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 
 | Brought in | |
 |---|---|
-| One script for every picture, [`pictures.py`](../apps/pebble/tools/pictures.py) | the website's and the store's come from one folder of pictures of the watches' own software, so nothing is drawn for either |
+| Every picture from the watches' own software: the website's by [`pictures.py`](../apps/pebble/tools/pictures.py), the store's by [`render.py`](../assets/brand/sukrara/pebble/render.py) | one folder of screens from the emulator, so none shows what a watch doesn't. In the colours our software draws: the first ones imitated a display, and yellow was cream |
 | Both faces side by side, at the watch and the moment a person picks | shows all of it in one place without a wall of pictures; the app's screens follow the same watch |
 | What the pages say of the store and of Pebble's own app, read from `pebble.json` | they change by themselves with the listings' ids (`store`) and the certificate (`cert`) |
 

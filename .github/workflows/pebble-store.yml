@@ -56,13 +56,18 @@ jobs:
           fetch-depth: 0 # which commit made the version, and whether main has it
           filter: blob:none
           persist-credentials: false
-      - name: The release's file, built by GitHub from the commit that made this version
+      - name: The release's file, built by GitHub from its commit
         run: |
           git -C release merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG isn't on main"; exit 1; }
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$FILE"
-          made=$(git -C release log -1 --format=%H -- "apps/pebble/$APP/package.json")
-          gh attestation verify "$FILE" -R "$GITHUB_REPOSITORY" --source-digest "$made" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/checks.yml"
+          # from the release's own commit, or from the one that made this version, where a later one of the same release only mended
+          # another app: release.py takes the file from either
+          vouched=
+          for commit in "$(git -C release rev-parse HEAD)" "$(git -C release log -1 --format=%H -- "apps/pebble/$APP/package.json")"; do
+            gh attestation verify "$FILE" -R "$GITHUB_REPOSITORY" --source-digest "$commit" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/checks.yml" && { vouched=$commit; break; }
+          done
+          [ -n "$vouched" ] || { echo "::error::GitHub doesn't vouch that $FILE was built from $TAG"; exit 1; }
           python3 release/apps/pebble/tools/verify_pbw.py "$APP" "$FILE"
       - name: Send it, and read the store until it gives out this very file
         run: python3 tools/release/pebble_store.py publish "$TAG" --root release --file "$FILE" ${DRY:+"$DRY"}

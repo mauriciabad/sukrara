@@ -5,7 +5,7 @@
 /**
  * One picture of a Pebble's screen (lib/pebble.ts) in a plain dark ring, no brand's case.
  *   <PebbleScreen watch="emery" name="hills-in" />
- * `follows`: the watch a person picks on the page (PebbleStage) changes it.
+ * `follows`: the watch a person picks on the page (PebbleStage) changes it. `film`: it is the first frame of one that moves (film.ts).
  */
 import { named, picture, WATCHES, type Lang } from '../../lib/pebble';
 
@@ -13,9 +13,9 @@ interface Props {
 	watch: string;
 	name: string;
 	follows?: boolean;
-	eager?: boolean;
+	film?: boolean;
 }
-const { watch, name, follows = false, eager = false } = Astro.props;
+const { watch, name, follows = false, film = false } = Astro.props;
 const lang: Lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
 const { size, round, name: watchName } = WATCHES[watch];
 const what = named(name, lang);
@@ -27,27 +27,31 @@ const what = named(name, lang);
 		alt={`${watchName}: ${what.title}. ${what.note}`}
 		width={size[0]}
 		height={size[1]}
-		loading={eager ? 'eager' : 'lazy'}
+		loading="lazy"
 		decoding="async"
 	/>
+	{film && <canvas data-pb-film={name} aria-hidden="true" hidden />}
 </span>
 
 <style>
 	.pb {
-		display: block;
+		display: grid;
 		padding: 4%;
 		border-radius: 13% / 11.5%;
 		background: #17181b;
 		box-shadow: 0 0 0 1px #3a3a3e;
 	}
-	.pb :global(img) {
-		display: block;
+	.pb > :global(*) {
+		grid-area: 1 / 1;
 		width: 100%;
 		height: auto;
 		border-radius: 9% / 8%;
 	}
 	.pb.is-round,
-	.pb.is-round :global(img) {
+	.pb.is-round > :global(*) {
 		border-radius: 50%;
+	}
+	.pb > :global([hidden]) {
+		display: none;
 	}
 </style>

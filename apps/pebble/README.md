@@ -20,7 +20,7 @@ download it yet, and no real watch has run it.
 | `*/store/` | each one's listing in Pebble's store: its words, and which pictures ([docs/20](../../docs/20-publishing.md#pebbles-store)) |
 | `gen/` | written by `tools/gen.py`, never by hand |
 | `test/` | the contracts' cases over the rules, on a computer |
-| `tools/` | the generator, the check of a built file, one round in the emulator, `pictures.py` (the website's and the store's pictures from a folder of shots) |
+| `tools/` | the generator, the check of a built file, one round in the emulator, `pictures.py` (the website's pictures, from the screens that `test/screens` draws). The store's: [docs/20](../../docs/20-publishing.md#the-listings) |
 
 ## What keeps it equal to Garmin and the phone
 

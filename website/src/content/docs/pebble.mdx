@@ -8,23 +8,17 @@ head:
 
 import { Steps } from '@astrojs/starlight/components';
 import OnPebble from '../../components/pebble/OnPebble.astro';
+import PebbleBanners from '../../components/pebble/PebbleBanners.astro';
 import PebbleScreens from '../../components/pebble/PebbleScreens.astro';
 import PebbleStage from '../../components/pebble/PebbleStage.astro';
 import PebbleStore from '../../components/pebble/PebbleStore.astro';
+import PebbleStory from '../../components/pebble/PebbleStory.astro';
 import PebbleWatches from '../../components/pebble/PebbleWatches.astro';
 
 Your glucose on your Pebble, sent by [Sukrara for Android](/android/) within seconds of each reading. No cloud, no
 account, and Sukrara on the watch can't go online.
 
-<PebbleScreens
-  size="lg"
-  eager
-  show={[
-    { watch: 'emery', name: 'hills-in', title: 'Hills', note: 'A watch face, here on a Time 2', href: '#watch-faces' },
-    { watch: 'gabbro', name: 'tilt-low', title: 'Tilt', note: 'The other one, on a Round 2', href: '#watch-faces' },
-    { watch: 'emery', name: 'now', title: 'The watch app', note: 'Graph, numbers, logging and alerts', href: '#the-watch-app' },
-  ]}
-/>
+<PebbleBanners eager />
 
 ## Get it
 
@@ -42,13 +36,12 @@ account, and Sukrara on the watch can't go online.
 
 ## Watch faces
 
-**Hills**: your last three hours are the land, and the sun stands at the latest reading.
-**Tilt**: the largest number that fits, and a line that leans with your trend.
+One made-up day on both, on the watch you pick. On Hills your treatments are flags; Tilt has the largest number that fits.
 
 <PebbleStage />
 
-These are pictures of the faces themselves, on each watch. A range is always said by its word, its shape and its colour, so it
-also reads in black and white, or if you mix up red and green.
+These are pictures of the faces themselves, on each watch; a real display's colours are softer. A range is always said by its
+word, its shape and its colour, so it also reads in black and white, or if you mix up red and green.
 
 ## The watch app
 
@@ -61,11 +54,13 @@ also reads in black and white, or if you mix up red and green.
 
 **Log from your wrist.** Rapid or long-acting insulin, or carbs, saved in the phone's log.
 
-<PebbleScreens ids={['list-0', 'amount-rapid', 'hold-46', 'logged-rapid']} />
+<PebbleStory name="log" />
 
 **Alerts and mute.** When Sukrara's alert rings on a locked phone, your Pebble has it too.
 
-<PebbleScreens ids={['alert-low', 'mute-lows', 'mute-lows-on', 'less']} />
+<PebbleStory name="alert" />
+
+<PebbleScreens ids={['mute-lows', 'mute-lows-on', 'less']} />
 
 **Nothing looks done or current when it isn't.**
 

@@ -8,23 +8,17 @@ head:
 
 import { Steps } from '@astrojs/starlight/components';
 import OnPebble from '../../../components/pebble/OnPebble.astro';
+import PebbleBanners from '../../../components/pebble/PebbleBanners.astro';
 import PebbleScreens from '../../../components/pebble/PebbleScreens.astro';
 import PebbleStage from '../../../components/pebble/PebbleStage.astro';
 import PebbleStore from '../../../components/pebble/PebbleStore.astro';
+import PebbleStory from '../../../components/pebble/PebbleStory.astro';
 import PebbleWatches from '../../../components/pebble/PebbleWatches.astro';
 
 Tu glucosa en tu Pebble, enviada por [Sukrara para Android](/es/android/) segundos después de cada lectura. Sin nube ni
 cuenta, y Sukrara en el reloj no puede conectarse a internet.
 
-<PebbleScreens
-  size="lg"
-  eager
-  show={[
-    { watch: 'emery', name: 'hills-in', title: 'Hills', note: 'Una esfera, aquí en un Time 2', href: '#esferas' },
-    { watch: 'gabbro', name: 'tilt-low', title: 'Tilt', note: 'La otra, en un Round 2', href: '#esferas' },
-    { watch: 'emery', name: 'now', title: 'La app de reloj', note: 'Gráfica, números, registro y alertas', href: '#la-app-de-reloj' },
-  ]}
-/>
+<PebbleBanners eager />
 
 ## Descarga
 
@@ -42,13 +36,13 @@ cuenta, y Sukrara en el reloj no puede conectarse a internet.
 
 ## Esferas
 
-**Hills**: tus últimas tres horas son el terreno, y el sol está en la última lectura.
-**Tilt**: el número más grande que cabe, y una línea que se inclina con tu tendencia.
+Un mismo día inventado en las dos, en el reloj que elijas. En Hills tus tratamientos son banderas; Tilt tiene el número más
+grande que cabe.
 
 <PebbleStage />
 
-Son imágenes de las propias esferas, en cada reloj. Un rango siempre se dice con su palabra, su forma y su color, así que
-también se entiende en blanco y negro, o si confundes el rojo y el verde.
+Son imágenes de las propias esferas, en cada reloj; los colores de una pantalla real son más suaves. Un rango siempre se dice
+con su palabra, su forma y su color, así que también se entiende en blanco y negro, o si confundes el rojo y el verde.
 
 ## La app de reloj
 
@@ -61,11 +55,13 @@ también se entiende en blanco y negro, o si confundes el rojo y el verde.
 
 **Registra desde la muñeca.** Insulina rápida o lenta, o hidratos, guardados en el registro del móvil.
 
-<PebbleScreens ids={['list-0', 'amount-rapid', 'hold-46', 'logged-rapid']} />
+<PebbleStory name="log" />
 
 **Alertas y silencio.** Cuando suena la alerta de Sukrara con el móvil bloqueado, tu Pebble también la tiene.
 
-<PebbleScreens ids={['alert-low', 'mute-lows', 'mute-lows-on', 'less']} />
+<PebbleStory name="alert" />
+
+<PebbleScreens ids={['mute-lows', 'mute-lows-on', 'less']} />
 
 **Nada parece hecho o actual cuando no lo es.**
 

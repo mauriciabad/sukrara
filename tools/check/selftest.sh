@@ -359,6 +359,8 @@ big() { head -c "$1" /dev/zero | tr '\0' 'x'; }
 case_ "a docs picture over the budget fails" fail images docs/img/x/big.webp "$(big 400000)"
 case_ "a Connect IQ hero over the budget passes (img_budget_ok)" pass images docs/img/app/store/ciq/hero-en.png "$(big 400000)"
 case_ "a brand picture over the budget fails" fail images assets/brand/sukrara/x.png "$(big 400000)"
+case_ "a day on a Pebble for its store passes over the budget (img_budget_ok)" pass images assets/brand/sukrara/pebble/x/emery_day.gif "$(big 400000)"
+case_ "a Pebble banner over the budget fails" fail images assets/brand/sukrara/pebble/x/emery_banner.png "$(big 400000)"
 case_ "a res picture over the budget passes (outside img_budget)" pass images apps/android/app/src/main/res/drawable/x.png "$(big 400000)"
 case_ "an nsec in app code fails" fail secrets apps/android/x/src/main/kotlin/K.kt "$HDR
 val k = \"nsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\""
