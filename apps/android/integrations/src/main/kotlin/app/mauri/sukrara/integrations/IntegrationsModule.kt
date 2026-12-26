@@ -650,7 +650,8 @@ class IntegrationsModule(
             },
         )
 
-    private fun pebblePayloads(hasApp: Flow<Boolean>) =
+    // a value, not a function: only an initializer sees what the constructor alone has
+    private val pebblePayloads = { hasApp: Flow<Boolean> ->
         WatchPayloadSource(
             settings,
             glucose,
@@ -668,12 +669,13 @@ class IntegrationsModule(
             },
             hasApp,
         )
+    }
 
     /** Sukrara on a Pebble (the face, the app), through the Pebble app on this phone (docs/68). */
     val pebble =
         PebbleLink(
             settings,
-            payloadSource = ::pebblePayloads,
+            payloadSource = pebblePayloads,
             PebbleKit(context, pebblePhoneApps, dispatchers.io),
             clock,
             dispatchers.io,
