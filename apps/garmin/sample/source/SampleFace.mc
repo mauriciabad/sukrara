@@ -10,8 +10,8 @@ import Toybox.WatchUi;
 
 // A watch face that reads Sukrara's glucose (https://sukrara.mauri.app/developers/garmin-faces/) with the SukraraFace
 // barrel: its background asks Sukrara for Android every 5 minutes; the face draws the time and the value, and the
-// barrel works out the reading's age again at every draw. Late from 90 s, struck through from 5 minutes, gone from 20:
-// never an old value as current.
+// barrel works out the reading's age again at every draw. Late from 90 s, struck through once Sukrara says it is old, gone
+// from 20 minutes: never an old value as current.
 
 // Loaded by the background too (the fetch), hence (:background).
 (:background)

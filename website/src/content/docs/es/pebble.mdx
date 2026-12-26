@@ -1,0 +1,197 @@
+---
+title: Sukrara para Pebble
+description: La glucosa de tu FreeStyle Libre o Dexcom en tu Pebble. Dos esferas, una app con registro y alertas, y un plugin para otras esferas, en todos los Pebble, redondos o cuadrados. Gratis, sin nube.
+head:
+  - tag: title
+    content: Glucosa de Libre y Dexcom en tu Pebble · Sukrara
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import OnPebble from '../../../components/pebble/OnPebble.astro';
+import PebbleScreens from '../../../components/pebble/PebbleScreens.astro';
+import PebbleStage from '../../../components/pebble/PebbleStage.astro';
+import PebbleStore from '../../../components/pebble/PebbleStore.astro';
+import PebbleWatches from '../../../components/pebble/PebbleWatches.astro';
+
+Tu glucosa en tu Pebble, enviada por [Sukrara para Android](/es/android/) segundos después de cada lectura. Sin nube ni
+cuenta, y Sukrara en el reloj no puede conectarse a internet.
+
+<PebbleScreens
+  size="lg"
+  eager
+  show={[
+    { watch: 'emery', name: 'hills-in', title: 'Hills', note: 'Una esfera, aquí en un Time 2', href: '#esferas' },
+    { watch: 'gabbro', name: 'tilt-low', title: 'Tilt', note: 'La otra, en un Round 2', href: '#esferas' },
+    { watch: 'emery', name: 'now', title: 'La app de reloj', note: 'Gráfica, números, registro y alertas', href: '#la-app-de-reloj' },
+  ]}
+/>
+
+## Descarga
+
+<PebbleStore />
+
+<Steps>
+
+1. Instala [Sukrara para Android](/es/android/#descarga) en el móvil con el que está emparejado tu Pebble, con [la app
+   Pebble o Gravel](#qué-app-del-móvil).
+2. Instala una esfera, la app de reloj o todo.
+3. En Sukrara, abre **Ajustes › Compartir con apps › Pebble** y activa **Enviar a tu Pebble**.
+4. Abre Sukrara en el reloj. Si ya estaba abierta, sal y vuelve una vez.
+
+</Steps>
+
+## Esferas
+
+**Hills**: tus últimas tres horas son el terreno, y el sol está en la última lectura.
+**Tilt**: el número más grande que cabe, y una línea que se inclina con tu tendencia.
+
+<PebbleStage />
+
+Son imágenes de las propias esferas, en cada reloj. Un rango siempre se dice con su palabra, su forma y su color, así que
+también se entiende en blanco y negro, o si confundes el rojo y el verde.
+
+## La app de reloj
+
+<PebbleWatches />
+
+<PebbleScreens ids={['now', 'graph-12', 'range', 'avg']} />
+<PebbleScreens first ids={['one', 'one-1', 'one-low']} />
+
+<div data-pb-app>
+
+**Registra desde la muñeca.** Insulina rápida o lenta, o hidratos, guardados en el registro del móvil.
+
+<PebbleScreens ids={['list-0', 'amount-rapid', 'hold-46', 'logged-rapid']} />
+
+**Alertas y silencio.** Cuando suena la alerta de Sukrara con el móvil bloqueado, tu Pebble también la tiene.
+
+<PebbleScreens ids={['alert-low', 'mute-lows', 'mute-lows-on', 'less']} />
+
+**Nada parece hecho o actual cuando no lo es.**
+
+<PebbleScreens ids={['now-old', 'queued', 'pen', 'now-warm']} />
+
+</div>
+
+## Alertas
+
+Tu móvil decide y hace sonar cada alerta. El reloj recibe las que suenan con el móvil bloqueado, de una sola manera cada vez:
+
+- **Hay una esfera de Sukrara o la app abierta:** vibra y dice por qué.
+- **Hay otra cosa abierta:** la alerta llega como notificación, con *Silenciar 30 min* y *Silenciar 1 h*.
+- **Si quieres**, tu móvil abre Sukrara en el reloj para una alerta. Cierra lo que había abierto, así que al principio está desactivado,
+  como *Seguir vibrando*, *Sonido* y *Vibrar en Quiet Time*.
+
+Un Pebble que pasa 30 minutos quieto apaga su Bluetooth hasta que se mueve (*Standby Mode*), y mientras tanto no le llega ninguna
+alerta. Deja activadas las alertas del móvil.
+
+## En esferas de otros
+
+El plugin de Sukrara da tu glucosa a cualquier esfera que muestre lecturas de plugins, con su tendencia y su hora. Instálalo, abre sus
+ajustes en la app Pebble y pulsa **Connect**: Sukrara te pregunta una vez, con un número que muestran los dos.
+
+Mira la hora junto al valor: Sukrara deja de dar un valor antiguo, pero muchas esferas siguen mostrando el último que recibieron.
+
+## Qué app del móvil
+
+| | Gravel | La app propia de Pebble |
+|---|---|---|
+| Las esferas y la app de Sukrara | Sí | <OnPebble has="pebbleApp"><Fragment slot="before">Todavía no</Fragment>Sí</OnPebble> |
+| Las alertas de Sukrara en el reloj | Sí | <OnPebble has="pebbleApp"><Fragment slot="before">Como notificaciones</Fragment>Sí</OnPebble> |
+| Tu glucosa en esferas de otros | No, no tiene plugins | Sí |
+| Dónde conseguirla | [F-Droid](https://f-droid.org/es/packages/com.anopticlabs.gravel/) | [Google Play](https://play.google.com/store/apps/details?id=coredevices.coreapp&hl=es) |
+
+<OnPebble has="pebbleApp">
+<Fragment slot="before">
+
+Sukrara solo envía tu glucosa a una app del móvil que puede confirmar que es la auténtica. Todavía no puede confirmar la de Pebble.
+
+</Fragment>
+</OnPebble>
+
+Sukrara y esa app tienen que estar en el mismo perfil del móvil. Gadgetbridge y microPebble reciben las alertas de Sukrara solo como
+notificaciones: activa **Ajustes › Alertas › Notificaciones de alerta separadas**.
+
+## Requisitos
+
+- Un móvil Android con [Sukrara para Android](/es/android/). No un iPhone.
+- **Cualquier Pebble**: Time 2, Round 2, 2 Duo, Time, Time Steel, Time Round, Pebble 2, y el primer Pebble y el Pebble Steel. En estos dos últimos
+  la app de reloj es una sola página: glucosa, tendencia y gráfica.
+
+## Preguntas
+
+<details>
+<summary>¿Funciona con un iPhone?</summary>
+
+No. En un iPhone, Pebble no deja que ninguna otra app envíe nada al reloj.
+
+</details>
+
+<details>
+<summary>¿Necesita internet o una cuenta?</summary>
+
+No. Las lecturas van de Sukrara a la app Pebble o a Gravel en el mismo móvil, y de ahí al reloj por Bluetooth. Las esferas y la app de Sukrara
+solo piden permiso para hablar con Sukrara. Solo el plugin pide la red local, para leer de Sukrara en este mismo móvil.
+
+</details>
+
+<details>
+<summary>¿Y si el móvil está lejos?</summary>
+
+El valor envejece en el reloj, se tacha, y a los 20 minutos desaparece. Lo que registras espera en el reloj, y él lo dice: abre Sukrara ahí cerca de tu
+móvil para enviarlo.
+
+</details>
+
+<details>
+<summary>¿Se actualiza mientras hay otra esfera abierta?</summary>
+
+No. Un Pebble solo da datos a lo que tiene abierto. Sukrara recibe la lectura actual en cuanto la abres.
+
+</details>
+
+<details>
+<summary>¿Cómo sé que mi reloj recibe las lecturas?</summary>
+
+En el móvil, **Ajustes › Compartir con apps › Pebble** muestra cada reloj con la lectura que tiene, o qué lo impide.
+
+</details>
+
+<details>
+<summary>El reloj dice que actualice Sukrara</summary>
+
+El móvil y el reloj leen versiones distintas de lo que se envían. Mientras tanto, tu glucosa sigue en el reloj. Actualiza la que nombra:
+[Sukrara para Android](/es/android/#versiones), o la esfera o la app en la tienda de la app Pebble o de Gravel.
+
+</details>
+
+<details>
+<summary>¿Puedo instalarlo sin la tienda de Pebble?</summary>
+
+Sí. La [versión de cada uno en GitHub](https://github.com/mauriciabad/sukrara/releases) tiene un archivo `.pbw`: ábrelo en el móvil con la app Pebble o
+Gravel. No se actualiza solo.
+
+</details>
+
+<details>
+<summary>¿Se ha probado en un reloj de verdad?</summary>
+
+Todavía no. Cada pantalla se comprueba en cada tipo de Pebble en el emulador de su propio fabricante, y esta es la primera versión para muñecas de
+verdad. Deja activadas las alertas del móvil y, si algo no va bien en tu reloj, [cuéntamelo](https://github.com/mauriciabad/sukrara/issues).
+
+</details>
+
+<details>
+<summary>¿En qué idiomas?</summary>
+
+Inglés y español, según el idioma de tu reloj.
+
+</details>
+
+<details>
+<summary>¿Es un producto sanitario?</summary>
+
+No, y ningún organismo regulador lo ha autorizado ni aprobado. Mira la app de tu sensor o un glucómetro antes de
+decidir un tratamiento.
+
+</details>

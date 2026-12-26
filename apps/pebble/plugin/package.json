@@ -1,0 +1,98 @@
+{
+  "name": "sukrara-plugin",
+  "author": "Maurici Abad",
+  "version": "0.1.0",
+  "private": true,
+  "keywords": [
+    "pebble-plugin"
+  ],
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Sukrara glucose",
+    "uuid": "44993526-5aa9-43bd-a0a3-060cafb80a91",
+    "sdkVersion": "3",
+    "projectType": "plugin",
+    "configPage": "config.html",
+    "usesPermissions": [
+      {
+        "name": "LocalNetwork",
+        "reason": "To read your glucose from Sukrara on this phone",
+        "required": true
+      }
+    ],
+    "plugin": {
+      "description": "Your glucose from Sukrara, for the faces and apps you allow.",
+      "script": "src/plugin/index.js",
+      "definesPermissions": [
+        {
+          "name": "ReadGlucose",
+          "label": "Read your glucose",
+          "kind": "read"
+        }
+      ],
+      "sources": [
+        {
+          "category": "health",
+          "items": [
+            "glucose"
+          ],
+          "callerPermissions": [
+            "ReadGlucose"
+          ],
+          "properties": {
+            "glucose_with_time": [
+              "shortText",
+              "longText"
+            ],
+            "glucose": [
+              "shortText",
+              "longText",
+              "numericValue"
+            ],
+            "summary": [
+              "shortText",
+              "longText"
+            ],
+            "trend": [
+              "shortText",
+              "longText",
+              "numericValue",
+              "icon",
+              "image"
+            ],
+            "delta": [
+              "shortText",
+              "numericValue"
+            ],
+            "level": [
+              "shortText",
+              "numericValue"
+            ],
+            "time": [
+              "timestamp",
+              "shortText"
+            ],
+            "status": [
+              "shortText"
+            ],
+            "history": [
+              "series.numericValue"
+            ],
+            "limits": [
+              "series.numericValue",
+              "series.shortText"
+            ],
+            "reading_time": [
+              "timestamp",
+              "shortText"
+            ],
+            "name": [
+              "shortText"
+            ]
+          },
+          "suggestedRefreshIntervalSec": 60
+        }
+      ]
+    }
+  }
+}

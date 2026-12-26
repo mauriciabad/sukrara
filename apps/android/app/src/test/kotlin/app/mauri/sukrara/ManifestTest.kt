@@ -56,6 +56,9 @@ class ManifestTest {
             // AAPS's pump broadcast: AAPS sends it by package and holds no permission to ask; taken only while AAPS is
             // installed, its typed pump extras range-checked, it only draws the pump (docs/54 I3)
             "app.mauri.sukrara.integrations.aaps.AapsReceiver",
+            // what a Pebble sends: the Pebble app holds no permission to ask; off until the person turns Pebble on, and every call
+            // is taken only from that app by its certificate, a stranger gets no answer (PebbleLinkTest, docs/68 "The door")
+            "app.mauri.sukrara.integrations.pebble.PebbleListener",
             // Help and feedback (#312): a picture shared to Sukrara, and App info's link (HelpActivity takes nothing else
             // from another app)
             "app.mauri.sukrara.help.SharePicture",

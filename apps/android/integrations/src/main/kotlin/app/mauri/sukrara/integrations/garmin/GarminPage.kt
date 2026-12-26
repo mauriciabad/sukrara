@@ -11,6 +11,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -18,6 +19,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -435,6 +439,8 @@ data class GarminUi(
     /** Each watch's own settings for the watch app (a watch not listed follows the app), and its name when they were set. */
     val own: Map<Long, WatchDisplay> = emptyMap(),
     val ownNames: Map<Long, String> = emptyMap(),
+    /** *Not logged from your watch*. */
+    val late: NotLoggedUi = NotLoggedUi(),
 )
 
 class GarminViewModel(
@@ -443,14 +449,17 @@ class GarminViewModel(
     context: Context,
     io: CoroutineDispatcher,
     watches: WatchSettingsStore? = null,
+    entries: WatchEntries = WatchEntries.None,
 ) : ViewModel() {
     private val app = context.applicationContext
     private val readers = MutableStateFlow<List<ServerReader>>(emptyList())
     private val own = watches?.displays ?: flowOf(emptyMap())
     private val names = watches?.names ?: flowOf(emptyMap())
+    val late = NotLoggedList(viewModelScope, watches, entries)
     val ui: StateFlow<GarminUi> =
-        combine(combine(link.state, xdrip.state, readers, ::Triple), own, names) { (l, x, r), o, n -> GarminUi(l, x, r, o, n) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarminUi(link.state.value))
+        combine(combine(link.state, xdrip.state, readers, ::Triple), own, names, late.ui) { (l, x, r), o, n, e ->
+            GarminUi(l, x, r, o, n, e)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarminUi(link.state.value))
 
     init {
         viewModelScope.launch { readers.value = withContext(io) { ServerReaders.installed(app) } }
@@ -500,6 +509,8 @@ class GarminActions(
     val openStore: (GarminApp) -> Unit = {},
     /** Sukrara's own update on this phone: the GitHub version's updater, or Sukrara's Google Play listing. */
     val updateSukrara: () -> Unit = {},
+    /** *Not logged from your watch*. */
+    val late: NotLoggedActions = NotLoggedActions(),
 )
 
 @Composable
@@ -525,9 +536,23 @@ fun GarminPage(
             openWatch,
             { viewModel.openStore(it) },
             updateSukrara,
+            viewModel.late.actions,
         ),
         modifier,
     )
+}
+
+/** [problem], and [rest] under it in the summary's own colour: a row's *warning* colours all that has none. */
+@Composable
+internal fun problemThen(
+    problem: String,
+    rest: String,
+): CharSequence {
+    val plain = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    return buildAnnotatedString {
+        append(problem)
+        withStyle(plain) { append("\n" + rest) }
+    }
 }
 
 /** [now] again every 30 s, so a fetch older than 11 minutes stops counting while nothing else changes. */
@@ -547,7 +572,7 @@ private const val TICK_MS = 30_000L
 
 /**
  * Settings › Share with apps › *Garmin*, built like a stock device page: the main switch for Sukrara's own link (on by
- * default) with what stops it under it; the actions as stock action buttons (*Send now*, *Open Garmin Connect*, or *Get
+ * default) with what stops it under it; *Not logged from your watch* while there is any ([NotLoggedGroup]); the actions as stock action buttons (*Send now*, *Open Garmin Connect*, or *Get
  * Garmin Connect*); *Watches* (every watch Garmin Connect knows, by its own name, one line each: connected or not, the
  * reading it has as a clock time, what goes wrong); *Sukrara on your watch* (the watch app and the data field: each on
  * a watch or not, and whether it asks this phone); *Watch faces* (each of Sukrara's faces, the same way); *Connect IQ
@@ -578,6 +603,7 @@ fun GarminContent(
             },
     )
     UpdateNotice(status as? GarminStatus.Outdated, actions)
+    NotLoggedGroup(ui.late, now, actions.late)
     if (s.on) {
         if (s.garminConnect) {
             // always enabled: SPA draws a disabled button's label at full contrast, and a send with no watch near does no harm
@@ -659,11 +685,16 @@ fun GarminContent(
                             val text = appText(app, AppLine.on(app, w, s, now), now)
                             val icon = app.iconRes.takeIf { icons }
                             if (app == GarminApp.App) {
+                                // without a key nothing logged or muted there is taken: said where the app is, with the way out
+                                val keyless = if (s.keyless) stringResource(R.string.in_garmin_app_keyless) else null
+                                val undated = if (s.undatedMute) stringResource(R.string.in_garmin_app_mute_update) else null
+                                val rest = listOfNotNull(text, undated, ownText(ui.own[w.id])).joinToString("\n")
                                 NavigationRow(
                                     stringResource(app.nameRes),
                                     { actions.openWatch(w.id, w.name) },
-                                    summary = listOfNotNull(text, ownText(ui.own[w.id])).joinToString("\n"),
+                                    summary = if (keyless == null) rest else problemThen(keyless, rest),
                                     icon = icon,
+                                    warning = s.keyless,
                                 )
                             } else {
                                 InfoRow(stringResource(app.nameRes), summary = text, icon = icon)

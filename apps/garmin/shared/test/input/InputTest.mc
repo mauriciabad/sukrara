@@ -15,7 +15,6 @@ function inputValueAndFreshness(logger as Logger) as Boolean {
     Test.assertEqual(Glucose.value(112, "mmol"), "6.2");
     // freshness.json's boundaries
     Test.assert(!Glucose.aged(90) && Glucose.aged(91));
-    Test.assert(!Glucose.struck(300) && Glucose.struck(301));
     Test.assert(Glucose.shown(1200) && !Glucose.shown(1201));
     Test.assert(Glucose.chart(10800) && !Glucose.chart(10801));
     Test.assertEqual(Glucose.age(59), "<1 min");

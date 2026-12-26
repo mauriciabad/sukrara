@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.libreview.LibreViewStatus
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.medtrum.EasyView
+import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -30,6 +31,7 @@ import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.WristPost
 import app.mauri.sukrara.core.model.flow.FlowSend
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
@@ -67,6 +69,7 @@ import app.mauri.sukrara.integrations.garmin.GarminViewModel
 import app.mauri.sukrara.integrations.garmin.GarminWatches
 import app.mauri.sukrara.integrations.garmin.WatchEntries
 import app.mauri.sukrara.integrations.garmin.WatchKey
+import app.mauri.sukrara.integrations.garmin.WatchPayloadSource
 import app.mauri.sukrara.integrations.garmin.WatchSettingsStore
 import app.mauri.sukrara.integrations.healthconnect.HcState
 import app.mauri.sukrara.integrations.healthconnect.HcStatus
@@ -133,6 +136,15 @@ import app.mauri.sukrara.integrations.omnipod.Omnipod5Memory
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Settings
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Source
 import app.mauri.sukrara.integrations.omnipod.Omnipod5ViewModel
+import app.mauri.sukrara.integrations.pebble.OtherWatches
+import app.mauri.sukrara.integrations.pebble.PebbleKit
+import app.mauri.sukrara.integrations.pebble.PebbleLink
+import app.mauri.sukrara.integrations.pebble.PebbleMemory
+import app.mauri.sukrara.integrations.pebble.PebblePhoneApps
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
+import app.mauri.sukrara.integrations.pebble.PebbleSettings
+import app.mauri.sukrara.integrations.pebble.PebbleViewModel
+import app.mauri.sukrara.integrations.pebble.stayAwake
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
@@ -157,6 +169,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.time.Instant
 
@@ -179,8 +193,8 @@ data class AppsSummary(
  */
 class IntegrationsModule(
     private val context: Context,
-    settings: SettingsRepository,
-    secure: SecureStore,
+    private val settings: SettingsRepository,
+    private val secure: SecureStore,
     nightscoutState: StateStore<NsState>,
     libreViewState: StateStore<LvState>,
     /** Libre 3 history LibreView hasn't got yet, kept through a restart. */
@@ -299,15 +313,24 @@ class IntegrationsModule(
     /** A LibreView maintenance window of the LibreLinkUp account's region begins in an hour: the app's heads-up. */
     maintenanceAhead: (MaintenanceWindow) -> Unit = {},
     /** The phone's own treatment entry, for entries from Sukrara on the watch (the treatments module's). */
-    watchEntries: WatchEntries = WatchEntries.None,
+    private val watchEntries: WatchEntries = WatchEntries.None,
     /** The alert runtime's actions, for mutes from Sukrara on the watch. */
     alertControls: AlertControls? = null,
     /** Each watch's own display settings for Sukrara on the watch (`apps.garmin.watch`). */
     garminWatches: StateStore<GarminWatches>? = null,
+    /** This build has Share with apps › Pebble (`PebbleOffer.on`). */
+    pebbleOffered: Boolean = false,
+    /** Which of Sukrara's Pebble apps spoke, and the rings no watch has yet. */
+    pebbleMemory: StateStore<PebbleMemory>? = null,
+    /** Gives an alert's notification to the watch when Sukrara's app there didn't say it. */
+    pebblePost: WristPost = WristPost { false },
+    phoneLocked: () -> Boolean = { true },
     /** The pump hub's state: Sukrara on the watch shows its active insulin and state (docs/54 P3). */
     pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> = emptyFlow(),
     /** false = a change of whose glucose isn't finished: the stores still hold the person's before (#402). */
     settled: Flow<Boolean> = flowOf(true),
+    /** When whose glucose this phone shows last changed (epoch ms), 0 = never: what a watch kept from before is told by it. */
+    private val cameAt: suspend () -> Long = { 0 },
     /** false = the phone's storage refuses what comes now (full, failing). */
     stores: suspend () -> Boolean = { true },
 ) {
@@ -596,6 +619,9 @@ class IntegrationsModule(
 
     private val installedApps = PlatformApps(context)
 
+    /** The Pebble apps Sukrara knows on this phone, by package and certificate. */
+    val pebblePhoneApps = PebblePhoneApps(context)
+
     /** Each watch's own values for Sukrara on the watch (the watch as a place, SPEC §11); null in tests: none. */
     val watchSettings: WatchSettingsStore? =
         garminWatches?.let { WatchSettingsStore(it) }
@@ -603,7 +629,25 @@ class IntegrationsModule(
     /** The app's settings Sukrara on a watch follows where it has no value of its own (the watch's settings page). */
     val watchAppConfig: Flow<app.mauri.sukrara.graph.GraphConfig> = GraphSettings.config(settings)
 
-    /** Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback (docs/43, docs/47). */
+    /** The pump every watch shows: none until it is settled whose it is. */
+    private val watchPump =
+        settled.flatMapLatest { open ->
+            val none =
+                app.mauri.sukrara.core.model.pump
+                    .PumpState()
+            if (open) pump.onStart { emit(none) } else flowOf(none)
+        }
+
+    /** Held by each write of a watch while it is worked on ([WatchKey.turn]). */
+    private val watchTurn = Mutex()
+
+    /** What one make of watch signs its writes with, a new one for each person whose glucose this phone shows. */
+    private fun watchKey(name: String) = WatchKey(secure, clock, name, cameAt, watchTurn)
+
+    /**
+     * Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback
+     * (docs/43, docs/47). The watch app signs what it writes with a [WatchKey], once this phone gives it one.
+     */
     val aura =
         GarminLink(
             settings,
@@ -616,22 +660,68 @@ class IntegrationsModule(
             log,
             sensor = sensor,
             entries = watchEntries,
-            key = WatchKey(secure),
+            // no key yet, as in every version so far: a Garmin watch logs and mutes once Connect IQ has the watch app that says what
+            // waited for the key (#429). Opened in a commit of its own then: watchKey(SecretName.WATCH_KEY)
+            key = null,
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
-            pump =
-                settled.flatMapLatest { open ->
-                    val none =
-                        app.mauri.sukrara.core.model.pump
-                            .PumpState()
-                    if (open) pump.onStart { emit(none) } else flowOf(none)
-                },
+            pump = watchPump,
             words = {
                 app.mauri.sukrara.graph.CardWords
                     .of(context.resources)
             },
         )
+
+    // a value, not a function: only an initializer sees what the constructor alone has
+    private val pebblePayloads = { hasApp: Flow<Boolean> ->
+        WatchPayloadSource(
+            settings,
+            glucose,
+            outTreatments,
+            outReadings,
+            clock,
+            dispatchers.io,
+            sensor,
+            watchEntries,
+            flowOf(emptyMap()),
+            watchPump,
+            words = {
+                app.mauri.sukrara.graph.CardWords
+                    .of(context.resources)
+            },
+            hasApp,
+        )
+    }
+
+    /** Sukrara on a Pebble (the face, the app), through the Pebble app on this phone (docs/68). */
+    val pebble =
+        PebbleLink(
+            settings,
+            payloadSource = pebblePayloads,
+            PebbleKit(context, pebblePhoneApps, dispatchers.io),
+            clock,
+            dispatchers.io,
+            log,
+            entries = watchEntries,
+            key = watchKey(SecretName.PEBBLE_WATCH),
+            alerts = alertControls,
+            memory = pebbleMemory,
+            locked = phoneLocked,
+            otherWatch = { OtherWatches.on(context) },
+            post = pebblePost,
+            awake = { stayAwake(context) },
+        )
+
+    /**
+     * Share with apps has its Pebble page: in a build that offers it ([PebbleOffer]), and wherever it was turned on, so that who
+     * goes from a development build to a published one can still turn it off.
+     */
+    val pebbleShown: Flow<Boolean> = settings.flow(PebbleSettings.On).map { it || pebbleOffered }.distinctUntilChanged()
+
+    /** The glucose for other makers' faces on a Pebble: what Sukrara's plugin in the Pebble app reads (docs/68). */
+    val pebblePlugin =
+        PebblePlugin(settings, payloads = { pebblePayloads(flowOf(false)).payloads() }, secure, clock, dispatchers.io)
 
     val broadcasts = Broadcaster(settings, broadcastState, libreLive, sensor, role, installedApps, clock, dispatchers.io, log)
 
@@ -732,7 +822,7 @@ class IntegrationsModule(
      * Another person's glucose from now on: an import under way ends before the history goes, and the sign-ins that stay
      * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, and Dexcom Share's, one person's by
      * nature, goes, [except] the source that reads the
-     * new person already. Call it before the delete.
+     * new person already; what wasn't logged from their watch goes too. Call it before the delete.
      */
     suspend fun leavePerson(except: SourceKind? = null) {
         history.leavePerson()
@@ -743,6 +833,16 @@ class IntegrationsModule(
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
         libreView.leavePerson()
+        leaveWatches()
+    }
+
+    /**
+     * What a watch sent too late for the person before goes: a tap would log it as the new one's. Call it once the new one is written
+     * (what a watch sends from then on needs a key of theirs, [watchKey]) and before the log is deleted: a write under way is waited
+     * for, so it goes with the log it went into.
+     */
+    suspend fun leaveWatches() {
+        watchTurn.withLock { watchSettings?.forget(null) }
     }
 
     /**
@@ -848,6 +948,8 @@ class IntegrationsModule(
         run("history import") { history.start(it) }
         run("carelink history") { fillCareLinkHistory(it) }
         run("garmin") { aura.start(it) }
+        run("pebble") { pebble.start(it) }
+        run("pebble plugin") { pebblePlugin.start(it) }
     }
 
     // MARK: view models (the app's navigation entries create them)
@@ -875,8 +977,14 @@ class IntegrationsModule(
     val broadcastsViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { BroadcastsViewModel(broadcasts, installedApps, wearer, dispatchers.io) } }
 
+    val pebbleViewModels: ViewModelProvider.Factory
+        get() =
+            viewModelFactory {
+                initializer { PebbleViewModel(pebble, pebblePlugin, settings, context, dispatchers.io, watchSettings, watchEntries) }
+            }
+
     val garminViewModels: ViewModelProvider.Factory
-        get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings) } }
+        get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings, watchEntries) } }
 
     val xdripViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { XdripViewModel(xdrip, context, dispatchers.io) } }

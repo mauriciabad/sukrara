@@ -111,6 +111,7 @@ class AndroidRingPhone(
             usage = usage,
             content = channel.audioAttributes?.contentType,
             phone = phone,
+            silenced = !through || !(sound || channel.shouldVibrate()),
         )
     }
 

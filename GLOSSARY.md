@@ -50,6 +50,7 @@ _Avoid_: tight range (fine in help, search and the report)
 
 **Extremely high** · Extremadamente alta:
 The highest range, above *very high*.
+On a watch, where the whole word doesn't fit: *Extrem. alta*.
 _Avoid_: urgent high · alta urgente
 
 **Time in range** · Tiempo en rango:
@@ -574,7 +575,7 @@ _Avoid_: silence, quiet, snooze · posponer, activar de nuevo
 **Automatic mute** · Silencio automático:
 Sukrara muting an alert by itself when you have already acted or glucose is already on its way back: *Mute highs after
 insulin* · *Silenciar altas tras la insulina*.
-_Avoid_: **quiet time**, **quiet rule** · silencios, **regla de silencio**
+_Avoid_: quiet time, **quiet rule** · silencios, **regla de silencio**
 
 **Snooze** · Posponer:
 To bring a reminder back later. Never for a glucose alert.
@@ -720,7 +721,7 @@ One number a person picks for the watch face.
 Sukrara's glucose on a Garmin activity screen.
 
 **Watch app** · App de reloj:
-Sukrara's app on a Garmin watch, where you log and answer alerts.
+Sukrara's app on a Garmin watch or a Pebble, where you log and answer alerts.
 _Avoid_: device app
 
 **Glance** · Mini widget:
@@ -729,6 +730,13 @@ _Avoid_: · **vistazo**
 
 **Complication** · Complicación:
 A value Sukrara lends to other watch faces.
+
+**Plugin** · Plugin:
+Sukrara's part inside the Pebble app that gives your glucose to other makers' watch faces.
+_Avoid_: extension, add-on · extensión, complemento
+
+**Quiet Time** · Quiet Time:
+A Pebble's own do not disturb, by the name the watch gives it, in both languages.
 
 ## Settings
 
@@ -826,7 +834,15 @@ To bring a backup back.
 _Avoid_: recover · recuperar
 
 **Undo** · Deshacer:
-To take back what was just done.
+To take back what was just done, also what still waits for the phone.
+
+**Not logged yet** · Aún sin registrar:
+What was logged on a watch and waits there for the phone; in a line *5g not logged yet* · *5g sin registrar*. Likewise *Not muted yet* · *Aún sin
+silenciar*, *Not undone yet* · *Aún sin deshacer*, *Not sent yet* · *Aún sin enviar*. What won't get into the log by itself is **Not logged** · No registrado.
+_Avoid_: pending, queued, saved on the watch · pendiente, en cola
+
+**Send now** · Enviar ahora:
+To try at once what waits for the phone.
 
 **Forget** · Olvidar:
 To drop a sensor, a pen, a watch or a site from this device.

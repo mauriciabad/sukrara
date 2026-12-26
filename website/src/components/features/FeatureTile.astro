@@ -9,6 +9,7 @@
  *   <FeatureTile icon="widgets" title="Home screen widgets" shot="widget">Glucose, chart and time in range.</FeatureTile>
  *   <FeatureTile app="tidepool" title="Tidepool">Sends your glucose, insulin, carbs and notes.</FeatureTile>
  *   <FeatureTile icon="apps" title="A glance and an app" watch="glance">…</FeatureTile>   (a Garmin screen, garmin/screens.ts)
+ *   <FeatureTile icon="palette" title="Hills" pebble={['emery', 'hills-in']}>…</FeatureTile>   (a Pebble's screen, lib/pebble.ts)
  */
 import type { AppName } from '../../lib/apps';
 import type { LogoName } from '../../lib/logos';
@@ -21,6 +22,7 @@ import FaceExample from '../face-playground/FaceExample.astro';
 import FaceScreen from '../face-playground/FaceScreen.astro';
 import { fontFace, screenSvg } from '../garmin/render.ts';
 import { SCREENS, type ScreenId } from '../garmin/screens.ts';
+import PebbleScreen from '../pebble/PebbleScreen.astro';
 
 type Props = {
 	title: string;
@@ -30,6 +32,8 @@ type Props = {
 	face?: string;
 	/** Instead of a picture: a screen of the Garmin app or data field (garmin/screens.ts). */
 	watch?: ScreenId;
+	/** Instead of a picture: a Pebble's screen, the watch and its name (pebble/screens.json). */
+	pebble?: [string, string];
 } & (
 	| { icon: string }
 	| { app: AppName }
@@ -37,7 +41,9 @@ type Props = {
 );
 const props = Astro.props;
 const t = Astro.locals.t;
-const pic = props.shot ?? (props.face ? `face-${props.face}` : props.watch ? `watch-${props.watch}` : undefined);
+const pic =
+	props.shot ??
+	(props.face ? `face-${props.face}` : props.watch ? `watch-${props.watch}` : props.pebble ? `pebble-${props.pebble.join('-')}` : undefined);
 const watchCfg = props.watch ? (SCREENS[props.watch] as { cfg?: Record<string, unknown> }).cfg : undefined;
 const dialogId = pic ? `sk-shot-${pic}` : undefined; // each picture once on the page
 const Tag = pic ? 'button' : 'div';
@@ -81,7 +87,10 @@ const Tag = pic ? 'button' : 'div';
 								<div set:html={screenSvg(props.watch, watchCfg ?? {})} />
 							</FaceScreen>
 						</>
-
+					) : props.pebble ? (
+						<div class="sk-fdialog__pebble">
+							<PebbleScreen watch={props.pebble[0]} name={props.pebble[1]} />
+						</div>
 					) : (
 						<FaceExample id={props.face!} width={props.shotWidth ?? 300} />
 					)}
@@ -204,6 +213,9 @@ const Tag = pic ? 'button' : 'div';
 	.sk-fdialog__shot {
 		display: flex;
 		justify-content: center;
+	}
+	.sk-fdialog__pebble {
+		width: min(16rem, 100%);
 	}
 	.sk-fdialog__shot :global(img) {
 		max-width: 100%;

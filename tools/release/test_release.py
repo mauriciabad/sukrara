@@ -108,13 +108,17 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(versions.read_version(BY_ID["face-sdk"], barrel), "5.0.0")
         self.assertIn('version="5.0.1">', versions.with_version(BY_ID["face-sdk"], barrel, "5.0.1"))
         self.assertEqual(versions.with_version(BY_ID["android"], "0.17.1\n", "0.18.0"), "0.18.0\n")
+        package = '{\n  "name": "x",\n  "version": "0.1.0",\n  "pebble": {\n    "version": "3"\n  }\n}\n'
+        self.assertEqual(versions.read_version(BY_ID["pebble-app"], package), "0.1.0")
+        self.assertEqual(versions.with_version(BY_ID["pebble-app"], package, "0.2.0"), package.replace("0.1.0", "0.2.0"))
 
 
 class RegistryTest(unittest.TestCase):
     """contracts/apps/apps.json against the repository: every file it names, tags, Latest, the Garmin entries."""
 
     def test_every_app_and_its_files(self):
-        self.assertEqual([a["id"] for a in APPS], ["android", "iphone", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk"])
+        self.assertEqual([a["id"] for a in APPS], ["android", "iphone", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk",
+                                                  "pebble-app", "pebble-hills", "pebble-tilt", "pebble-plugin"])
         garmin = release.garmin_apps(REGISTRY)
         for a in APPS:
             versions.read_version(a, read(a["version"]))  # a version every source has

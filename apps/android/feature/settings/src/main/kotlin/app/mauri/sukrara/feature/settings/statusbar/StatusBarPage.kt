@@ -111,6 +111,8 @@ data class NotificationPagePrefs(
     val yours: BarScene = BarScene(null, null, null, GraphConfig()),
     /** *Use root* is on (Settings › Advanced › Root). */
     val useRoot: Boolean = true,
+    /** A Pebble gets the alerts (`SettingsDeps.alertsOnPebble`), so [alertsInside] is off by itself. */
+    val alertsOnPebble: Boolean = false,
 ) {
     /** The card's settings in use: the unit, the ranges, the arrow's look. */
     val config: GraphConfig get() = yours.config
@@ -137,6 +139,7 @@ class StatusBarViewModel(
     sensor: Flow<SensorState> = flowOf(SensorState.None),
     source: Flow<SourceSpec?> = flowOf(null),
     hidden: Flow<HiddenCountdowns> = flowOf(HiddenCountdowns()),
+    alertsOnPebble: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on, not swiped away). */
     private val warming: Flow<Pair<SensorState, Long?>> =
@@ -179,6 +182,7 @@ class StatusBarViewModel(
                 yours = yours,
             )
         }.combine(RootSettings.on(settings, systemAccess.state)) { p, root -> p.copy(useRoot = root) }
+            .combine(alertsOnPebble) { p, pebble -> p.copy(alertsInside = p.alertsInside && !pebble, alertsOnPebble = pebble) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val access: StateFlow<SystemAccessState> = systemAccess.state
@@ -445,7 +449,7 @@ fun StatusBarContent(
                 actions.setAlertsInside,
                 summary = stringResource(if (prefs.alertsInside) R.string.st_statusbar_alerts_on else R.string.st_statusbar_alerts_off),
                 icon = DsR.drawable.ds_ic_notifications_active,
-                greyed = needsNotification,
+                greyed = needsNotification ?: greyedUnless(!prefs.alertsOnPebble, stringResource(R.string.st_statusbar_alerts_pebble)),
             )
         }
     }

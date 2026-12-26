@@ -1,0 +1,109 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The two watch faces side by side, on the watch and at the moment a person picks. Every picture is of the watch's own
+ * software (apps/pebble/tools/pictures.py): the page draws nothing itself, so it can't show a face that isn't so.
+ */
+import { FACES, FIRST, MOMENTS, named, pictures, SCREENS, WATCHES, type Lang } from '../../lib/pebble';
+import PebbleScreen from './PebbleScreen.astro';
+import PebbleWatches from './PebbleWatches.astro';
+import './pick.css';
+
+const t = Astro.locals.t;
+const lang: Lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
+const names = [
+	...Object.keys(FACES).flatMap((face) => Object.keys(MOMENTS).map((moment) => `${face}-${moment}`)),
+	...Object.keys(SCREENS),
+	...Object.keys(FIRST),
+];
+/** What the page's script needs: each watch's screen, each picture's words, and which are in Spanish too. */
+const data = {
+	watches: WATCHES,
+	words: Object.fromEntries(names.map((name) => [name, `${named(name, lang).title}. ${named(name, lang).note}`])),
+	own: lang === 'es' ? pictures().filter((p) => p.name.endsWith('-es')).map((p) => `${p.watch}/${p.name}`) : [],
+};
+const group = `pb-moment-${crypto.randomUUID().slice(0, 8)}`;
+---
+
+<div class="pbst not-content" data-pb-stage={JSON.stringify(data)}>
+	<div class="pbst__faces">
+		{
+			Object.entries(FACES).map(([face, name]) => (
+				<figure>
+					<PebbleScreen watch="emery" name={`${face}-in`} follows />
+					<figcaption>{name[lang]}</figcaption>
+				</figure>
+			))
+		}
+	</div>
+	<div class="pbst__pick">
+		<PebbleWatches />
+		<fieldset class="pk" data-pb-moments>
+			<legend>{t('site.pebble.moment')}</legend>
+			<div class="pk__row">
+				{
+					Object.entries(MOMENTS).map(([id, { title, note }], i) => (
+						<label>
+							<input type="radio" name={group} value={id} checked={i === 0} data-note={note[lang]} />
+							<span>{title[lang]}</span>
+						</label>
+					))
+				}
+			</div>
+		</fieldset>
+		<p class="pbst__note" data-pb-note aria-live="polite">{MOMENTS.in.note[lang]}</p>
+	</div>
+</div>
+
+<style>
+	.pbst {
+		display: grid;
+		gap: 1.5rem;
+		margin-block: 1.25rem 2rem;
+		padding: clamp(1rem, 3vw, 1.75rem);
+		border-radius: calc(var(--sk-radius) * 1.25);
+		border: 1px solid var(--sk-surface-line);
+		background: var(--sk-surface);
+	}
+	/* As tall for every watch: nothing jumps when a round one comes. */
+	.pbst__faces {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 15rem));
+		justify-content: center;
+		gap: clamp(0.75rem, 4vw, 2.5rem);
+	}
+	.pbst figure {
+		display: grid;
+		grid-template-rows: 1fr auto;
+		justify-items: center;
+		gap: 0.6rem;
+		margin: 0;
+		aspect-ratio: 200 / 262;
+	}
+	.pbst figure > :global(.pb) {
+		align-self: center;
+		width: 100%;
+	}
+	.pbst figcaption {
+		font: 800 var(--sl-text-lg) / 1.2 var(--sk-font-display);
+		color: var(--sl-color-white);
+	}
+	.pbst__pick {
+		display: grid;
+		gap: 1rem;
+	}
+	.pbst__note {
+		min-height: 1.45em;
+		margin: 0;
+		line-height: 1.45;
+		color: var(--sl-color-gray-2);
+		text-wrap: pretty;
+	}
+	@media (scripting: none) {
+		.pbst__pick {
+			display: none;
+		}
+	}
+</style>

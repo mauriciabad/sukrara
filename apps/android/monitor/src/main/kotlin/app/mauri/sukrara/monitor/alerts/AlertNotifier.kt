@@ -31,6 +31,7 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.WristRings
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -98,6 +99,8 @@ class AlertNotifier(
     private val onLockScreen: () -> Boolean = { true },
     /** Whether the phone is locked or its screen off now. */
     private val locked: () -> Boolean = { PhoneLock.now(ctx) },
+    /** Sukrara's own app on a watch that also gets the notifications: it says a ring there, or the notification does. */
+    private val wrist: WristRings = WristRings.None,
     /** Whether an app that reads every notification puts them on a watch now ([WatchReaders], docs/36 §15). */
     private val watchReads: () -> Boolean = { WatchReaders.on(ctx) },
     /** Runs a block after a delay (ms): a note that has to take its alert off the watch a moment later ([showMuted]). */
@@ -112,6 +115,14 @@ class AlertNotifier(
 
     /** The muted notes, by id, whose alert Android didn't let go yet ([showMuted]); any other post there ends the wait. */
     private val holding = ConcurrentHashMap<Int, Notification>()
+
+    /**
+     * The alert last put in each place, by id, [nothing] once it was muted or cleared and while a ring is being posted; absent: this
+     * process put none there. [toWatch] goes by it: Android's own list is behind for a moment (#427), so right after a ring it may not
+     * have it yet, and right after a mute still have what was there before.
+     */
+    private val put = ConcurrentHashMap<Int, Notification>()
+    private val nothing = Notification()
 
     /** The app's words now, read once per post: a language change renames the next alert at once. */
     private fun words(): AlertWords = AlertWords.of(ctx, AlertWords.Ids + AlertCopy.Ids, strict = true)
@@ -162,14 +173,15 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (!silent && watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
+        // also without a sound: that post stays on the phone ([forWatch]), and is what a watch gets when it takes the alert later
+        if (watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
         if (onPage && !silent) {
             b.quietForTheEye(now)
         } else if (part.alarm && !silent && nm.fullScreenAllowed) {
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
-        if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
-        post(kind.group, b.build(), part.channel, silent)
+        val quiet = !silent && expect(kind.group.wire, part.channel, kind, part.alarm)
+        postAlert(kind, b, part.channel, silent, quiet)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang()
     }
@@ -289,16 +301,23 @@ class AlertNotifier(
         return AlertButton.Treatment
     }
 
-    /** A post that rings on [channel] follows, or a [line] of one: the person's choices for it are read now, and its sound is watched. */
+    /**
+     * A post that rings on [channel] follows, or a [line] of one: the person's choices for it are read now, and its sound is watched. True:
+     * by them it is silent here.
+     */
     fun expect(
         slot: String,
         channel: String,
         kind: AlertKind,
         alarm: Boolean,
         line: Boolean = false,
-    ) {
-        rings?.expect(slot, channel, kind, alarm, line)
-    }
+    ): Boolean = rings?.expect(slot, channel, kind, alarm, line) == true
+
+    /** Whether the person keeps [kind], an [alarm] or not, silent on this phone now ([RingProof.quiet]). */
+    fun quiet(
+        kind: AlertKind,
+        alarm: Boolean,
+    ): Boolean = rings?.quiet(AlertChannels.id(ctx, kind, alarm), kind, alarm) == true
 
     /** A ring went out: info sounds wait (one sound per second). */
     fun rang() = SoundGap.shared.alertRang()
@@ -351,8 +370,8 @@ class AlertNotifier(
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
         if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
-        if (!silent) expect(kind.group.wire, channel, kind, alarm)
-        post(kind.group, b.build(), channel, silent)
+        val quiet = !silent && expect(kind.group.wire, channel, kind, alarm)
+        postAlert(kind, b, channel, silent, quiet)
         if (!silent) runCatching { rang() }
     }
 
@@ -381,6 +400,7 @@ class AlertNotifier(
         // Monitoring problems' own sound: Sukrara plays it where Android doesn't
         if (!silent) expect(group.wire, Channels.STATUS, kind, alarm = false)
         holding.remove(idOf(group))
+        put[idOf(group)] = nothing
         forWatch(idOf(group), n, silent)
         nm.notify(idOf(group), n)
     }
@@ -409,6 +429,7 @@ class AlertNotifier(
                 .setTimeoutAfter(((until - now) * 1000).coerceAtLeast(1_000))
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
         val n = b.build()
+        put[idOf(group)] = nothing
         if (!watchReads()) return post(group, n, part.channel, silent = true)
         // the alert was answered: it leaves the watch, and a mute is no news to buzz about (the note stays on the phone)
         val held = replied(group)
@@ -574,6 +595,7 @@ class AlertNotifier(
     /** [group]'s separate notification goes (a stand-in once the alert itself shows); a sound playing goes on. */
     fun clearSlot(group: AlertGroup) {
         holding.remove(idOf(group))
+        put[idOf(group)] = nothing
         NotificationGroups.cancel(ctx, idOf(group), NotificationGroups.Group.ALERTS)
     }
 
@@ -591,6 +613,63 @@ class AlertNotifier(
         if (channelsReady) return
         AlertChannels.ensure(ctx)
         channelsReady = true
+    }
+
+    /** A ring that Sukrara's own app on the watch takes ([wrist]) is a notification for this phone only; [quiet]: it makes no sound here. */
+    private fun Notification.alsoOnWatch(
+        kind: AlertKind,
+        silent: Boolean,
+        quiet: Boolean,
+    ) = apply {
+        if (!silent && runCatching { wrist.takes(kind.wire, runCatching(locked).getOrDefault(true), quiet) }.getOrDefault(false)) {
+            flags = flags or Notification.FLAG_LOCAL_ONLY
+        }
+    }
+
+    /** [kind] rang on the glucose notification, which no watch gets ([WristRings.missed]). */
+    fun onGlucose(kind: AlertKind) {
+        runCatching { wrist.missed(kind.wire, runCatching(locked).getOrDefault(true)) }
+    }
+
+    /** [kind]'s alert in its place: until its ring is up there, a watch that gives the ring back finds nothing to take ([toWatch]). */
+    private fun postAlert(
+        kind: AlertKind,
+        b: Notification.Builder,
+        channelId: String,
+        silent: Boolean,
+        quiet: Boolean,
+    ) {
+        val id = idOf(kind.group)
+        if (!silent) put[id] = nothing
+        val n = b.build().alsoOnWatch(kind, silent, quiet)
+        post(id, n, channelId, silent)
+        put[id] = n
+    }
+
+    /**
+     * Sukrara's app on the watch didn't say [kind] after all: the notification that is up goes to the watch, without a sound or
+     * a page here, whatever the glucose has done to its text since. False: it isn't up, not yet or no longer (swiped, muted, over).
+     */
+    fun toWatch(kind: AlertKind): Boolean {
+        val id = idOf(kind.group)
+        val last = put[id]
+        if (last === nothing) return false
+        val listed = nm.activeNotifications.firstOrNull { it.id == id }?.notification ?: return false
+        val up = last ?: listed
+        val n =
+            Notification.Builder
+                .recoverBuilder(ctx, up)
+                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setFullScreenIntent(null, false)
+                .build()
+        n.flags = n.flags and Notification.FLAG_LOCAL_ONLY.inv()
+        // muted, over or told anew in this very moment: that stands
+        if (!(if (last == null) put.putIfAbsent(id, n) == null else put.replace(id, last, n))) return false
+        // not by [post]: what goes without sound is for the phone only there ([forWatch])
+        NotificationGroups.postAlert(ctx, id, n, up.channelId)
+        // or while Android took it: an alert that is over never stays
+        if (put[id] === nothing) NotificationGroups.cancel(ctx, id, NotificationGroups.Group.ALERTS)
+        return true
     }
 
     private fun post(

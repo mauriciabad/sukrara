@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.core.model.AlertQuietSide
@@ -16,6 +17,10 @@ data class AlertsUp(
     /** A reading of now between the low and the high alert's levels, whether those alerts are on or not. */
     val calm: Boolean = false,
 ) {
+    /** Whether [kind] rings like an alarm as it is up now; null = it isn't up. */
+    fun alarm(kind: AlertKind): Boolean? =
+        alerts.firstOrNull { it.firing.kind == kind }?.let { it.settings.rule(kind).alarm || it.firing.escalated }
+
     data class Alert(
         val firing: Firing,
         val settings: AlertSettings,

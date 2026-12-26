@@ -1,0 +1,55 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/** Sukrara's pages in Pebble's store, by the ids in contracts/watchface/payload/pebble.json; until it has them, the files on GitHub. */
+import { LinkButton } from '@astrojs/starlight/components';
+import { store, type PebbleApp } from '../../lib/pebble';
+import { RELEASES } from '../../site';
+
+const t = Astro.locals.t;
+const apps: PebbleApp[] = ['hills', 'tilt', 'app', 'plugin'];
+const there = apps.flatMap((app) => {
+	const href = store(app);
+	return href ? [{ app, href }] : [];
+});
+---
+
+<div class="pbget not-content">
+	{
+		there.length ? (
+			<>
+				<p>{t('site.pebble.from')}</p>
+				<div>
+					{there.map(({ app, href }, i) => (
+						<LinkButton href={href} variant={i === there.length - 1 ? 'secondary' : 'primary'}>
+							{t(`site.pebble.get.${app}`)}
+						</LinkButton>
+					))}
+				</div>
+			</>
+		) : (
+			<div>
+				<LinkButton href={RELEASES}>{t('site.pebble.files')}</LinkButton>
+			</div>
+		)
+	}
+</div>
+
+<style>
+	.pbget {
+		margin-block: 1rem 1.5rem;
+	}
+	.pbget p {
+		margin: 0 0 0.6rem;
+		color: var(--sl-color-gray-2);
+	}
+	.pbget div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+	.pbget :global(.sl-link-button) {
+		margin: 0;
+	}
+</style>

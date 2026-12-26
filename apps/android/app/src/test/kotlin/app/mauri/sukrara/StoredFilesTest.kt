@@ -9,7 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.LockedStorageException
 import app.mauri.sukrara.core.data.diag.CrashRecord
-import app.mauri.sukrara.core.data.secure.SecretBox
 import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.schemaStores
@@ -18,13 +17,21 @@ import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.integrations.garmin.WatchKey
+import app.mauri.sukrara.integrations.pebble.PebblePhoneApp
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
 import app.mauri.sukrara.settings.SettingInfo
 import app.mauri.sukrara.settings.SettingsSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -70,6 +77,24 @@ class StoredFilesTest {
             assertEquals("no store in both areas", BEFORE_THE_UNLOCK.stores(), device)
         }
 
+    /** The real store refuses a name it doesn't know, which the tests' own takes: then no watch can log, and the plugin never connects. */
+    @Test
+    fun `the watches' key and the Pebble plugin's are kept`() =
+        runBlocking {
+            unlocked = true
+            for (name in listOf(SecretName.WATCH_KEY, SecretName.PEBBLE_WATCH)) {
+                val key = WatchKey(data.secureStore, clock, name).get()
+                assertNotNull("the key a watch signs with", key)
+                assertArrayEquals("the same after a restart", key, WatchKey(data.secureStore, clock, name).get())
+            }
+            val plugin = PebblePlugin(data.settings, { emptyFlow() }, data.secureStore, clock, Dispatchers.IO, port = 0)
+            val its = "0123456789abcdef".repeat(2)
+            assertTrue(plugin.ask("https://sukrara.mauri.app/pebble/connect/#$its", PebblePhoneApp.Pebble.pkg))
+            plugin.answer(its, allow = true)
+            assertTrue("allowed", plugin.state.value.connected)
+            assertEquals(its, data.secureStore.read(PebblePlugin.SECRET)?.decodeToString())
+        }
+
     @Test
     fun `every other file is listed, in its area`() =
         runBlocking {
@@ -95,7 +120,7 @@ class StoredFilesTest {
     @Test
     fun `every place that asks for a folder is listed`() {
         val found =
-            code().flatMap { (file, lines) ->
+            appCode().flatMap { (file, lines) ->
                 FOLDER
                     .findAll(lines.joinToString("\n"))
                     .groupingBy { it.value }
@@ -138,7 +163,7 @@ class StoredFilesTest {
 
     /** The name in every `typedStore("…")` of the app's code; anything else done with it can't be read here, so it fails. */
     private fun stateNames(): Set<String> =
-        code()
+        appCode()
             .flatMap { (file, lines) ->
                 val text = lines.joinToString("\n")
                 Regex("""(?<!fun <T> )\btypedStore\b""").findAll(text).map {
@@ -146,22 +171,6 @@ class StoredFilesTest {
                     requireNotNull(name) { "${file.name}: typedStore without its name written there" }.groupValues[1]
                 }
             }.toSet()
-
-    /** The app's own code without its comments: every module's and flavor's, but nothing of the debug build or the tests. */
-    private fun code(): List<Pair<File, List<String>>> {
-        val root = File(System.getProperty("user.dir")).parentFile!!
-        val found =
-            root
-                .walkTopDown()
-                .onEnter { dir ->
-                    dir.name !in setOf("build", "build-logic", ".gradle") &&
-                        !(dir.parentFile.name == "src" && Regex("debug|test.*|androidTest").matches(dir.name))
-                }.filter { it.extension == "kt" }
-                .map { f -> f to f.readLines().filterNot { l -> COMMENT.any { l.trimStart().startsWith(it) } } }
-                .toList()
-        check(found.any { it.first.name == "AppGraph.kt" } && found.any { it.first.name == "DataModule.kt" }) { "no code in $root" }
-        return found
-    }
 
     private suspend fun (suspend () -> Unit).worksNow(): Boolean =
         try {
@@ -192,21 +201,6 @@ class StoredFilesTest {
     private fun Set<String>.others() = filterNot { f -> STORES.any(f::startsWith) }.toSortedSet()
 
     private fun Set<String>.lines() = joinToString("\n")
-
-    /** The Keystore isn't there in a test, and what a secret's file has inside doesn't matter here. */
-    private object OpenBox : SecretBox {
-        override fun seal(
-            alias: String,
-            plaintext: ByteArray,
-            aad: ByteArray,
-        ) = plaintext
-
-        override fun open(
-            alias: String,
-            sealed: ByteArray,
-            aad: ByteArray,
-        ) = sealed
-    }
 
     private companion object {
         val STORES = listOf("datastore/", "files/secure/", "files/state/")
@@ -246,6 +240,7 @@ class StoredFilesTest {
                 "files/secure/careLinkSource.bin",
                 "files/secure/dexcomShareSource.bin",
                 "files/secure/easyViewPump.bin",
+                "files/secure/garmin-watch-key.bin",
                 "files/secure/identity.follower.bin",
                 "files/secure/identity.owner.bin",
                 "files/secure/juggluco.bin",
@@ -257,6 +252,8 @@ class StoredFilesTest {
                 "files/secure/nightscout-api.bin",
                 "files/secure/nightscout-api-lan.bin",
                 "files/secure/nightscoutSource.bin",
+                "files/secure/pebble-watch-key.bin",
+                "files/secure/pebble.plugin.bin",
                 "files/secure/tidepool.bin",
                 "files/secure/tidepool-email.bin",
                 "files/state/broadcasts.json",
@@ -281,6 +278,7 @@ class StoredFilesTest {
                 "files/state/nightscout-source.json",
                 "files/state/nightscout-upload.json",
                 "files/state/omnipod5.json",
+                "files/state/pebble.json",
                 "files/state/pen-hints.json",
                 "files/state/receiver-ids.json",
                 "files/state/sensor-calendar.json",
@@ -297,8 +295,6 @@ class StoredFilesTest {
                 "files/diag/",
                 "files/support/",
             )
-
-        val COMMENT = listOf("//", "*", "/*", "import ")
 
         /** What gives code a folder, a database or a file of its own. */
         val FOLDER =

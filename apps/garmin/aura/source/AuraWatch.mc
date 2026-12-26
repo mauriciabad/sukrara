@@ -185,6 +185,7 @@ module AuraWatch {
         i.trend = r.rate != null;
         i.doubled = r.doubled;
         i.age = AuraMath.max(0, now - r.readAt) / 60.0; // a reading ahead of the clock is fresh
+        i.old = r.old;
         i.history = r.history;
         i.spark = null;
         i.sensor = r.sensor;

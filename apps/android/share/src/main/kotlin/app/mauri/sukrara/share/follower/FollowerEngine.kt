@@ -731,9 +731,10 @@ class FollowerEngine(
         // their pump's alarms are no longer this phone's to ring (contracts/alerts/SPEC.md §8)
         pump.forget()
         if (history) {
+            // first: from then on a watch logs nothing more of theirs, and what it is logging now goes with the rest
+            forgetPump()
             readingsRepo.deleteAll()
             treatments.deleteAll()
-            forgetPump()
         }
         // the previous wearer's settings too, and a failed write fails like the deletes above: a record that later
         // can't be opened must never run the previous person's thresholds from the plain copy

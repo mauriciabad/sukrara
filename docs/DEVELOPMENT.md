@@ -171,6 +171,7 @@ Each app (`contracts/apps/apps.json`, one per store listing) has its own version
 | `mac` | `apps/macos/VERSION` | `mac-v<version>` | dmg + zip, Sparkle, Homebrew, TestFlight, App Store |
 | `aura`, `garmin-app`, `garmin-field` | the app's `manifest.xml` | `aura-v…`, `garmin-app-v…`, `garmin-field-v…` | `.iq` + sideload zip, Connect IQ store |
 | `face-sdk` | `apps/garmin/sdk/manifest.xml` | `face-sdk-v<version>` | `SukraraFace-<version>.barrel` |
+| `pebble-app`, `pebble-hills`, `pebble-tilt`, `pebble-plugin` (none released yet) | the app's `package.json` | `pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…` | `.pbw`, Pebble's store |
 
 Each has its own `CHANGELOG.md` next to its version source (CHANGELOG.md at the root keeps the shared history up to
 0.17.1).
@@ -219,9 +220,9 @@ that's its next version, released with a change file):
    test` aren't run again: the release commit's green Checks run ran them (the Mac job ran on the newest green commit
    with the same Mac sources: `apps/macos/VERSION` reaches only the bundle, which this gate builds, notarizes and
    smokes). `windows`: nothing here, no Mac builds it: the release commit's own Checks run does
-   ([docs/66](66-windows-distribution.md#a-release)).
+   ([docs/66](66-windows-distribution.md#a-release)). A Pebble app: the same, its jobs `pebble` and `pebble-release`.
 4. `github`: the release commit's Checks run green (a release without `windows` neither waits for the Windows jobs nor minds a red one);
-   `windows`: that run's files fetched and signed; `main` fast-forwarded once, then per app a tag `<tag><version>` and
+   `windows`: that run's files fetched and signed; a Pebble app: that run's `.pbw`; `main` fast-forwarded once, then per app a tag `<tag><version>` and
    a normal GitHub release named after the app (*Sukrara for Mac 0.17.2*) with only its files (their sha256 checked
    against the release's), notes from its CHANGELOG entry with the disclaimer and the files. Android's is GitHub's **Latest** (`--latest`: Obtainium
    and IzzyOnDroid take its APK); every other one `--latest=false`. `main`'s own run isn't awaited: it finds the
@@ -235,28 +236,32 @@ that's its next version, released with a change file):
    [docs/20 › the upload script](20-publishing.md#connect-iq-store-the-upload-script). Needs `uv` and Google Chrome;
    Playwright is pinned in the script's header and, with hashes, in `garmin-upload.py.lock` (after changing the pin there
    and in `test_garmin_upload.py`: `uv lock --script tools/release/garmin-upload.py`).
-6. `sparkle` (`mac`): the dmg on the release is the one `website/public/appcast.xml` signs → the appcast committed and
+6. `pebble` (a Pebble app): starts `pebble-store.yml` on `main`, where GitHub sends the release's `.pbw` to Pebble's store without a
+   password, then waits until the store gives out that very file. An app that isn't in the store yet (`store` in `pebble.json` is
+   null) is left to a person, and the summary says so. How, and the first time:
+   [docs/20 › Pebble's store](20-publishing.md#pebbles-store). Alone: *Actions › Pebble store › Run workflow*, a dry run by default.
+7. `sparkle` (`mac`): the dmg on the release is the one `website/public/appcast.xml` signs → the appcast committed and
    pushed to `main` and `next` (if `next` moved meanwhile, the commit is merged into it; HEAD stays on the appcast
    commit, so a re-run never brings `next`'s other work to `main`), Pages deployed, and
    https://sukrara.mauri.app/appcast.xml serves the item.
-7. `homebrew` (`mac`): the tap's cask (bumped by `homebrew-tap.yml` from a `mac-v…` release) at the version, with the
+8. `homebrew` (`mac`): the tap's cask (bumped by `homebrew-tap.yml` from a `mac-v…` release) at the version, with the
    dmg's sha256 and `auto_updates true`.
-8. `play` (`android`): the play bundle on the **internal and production** tracks with the en-US / es-ES notes,
+9. `play` (`android`): the play bundle on the **internal and production** tracks with the en-US / es-ES notes,
    through the Android Publisher API (edits.insert → bundles.upload → tracks.update → edits.commit) with the service
    account `~/.android/sukrara-play.json`; a track that already has the version code is left alone. Managed publishing
    is off: production goes live once Google approves it.
-9. `testflight` (`mac`): unless App Store Connect has a build of the version already, the gate's pkg
+10. `testflight` (`mac`): unless App Store Connect has a build of the version already, the gate's pkg
    (`build/Sukrara-<version>-appstore.pkg`; missing, e.g. `--from testflight` in a fresh checkout, `mac-appstore.sh`
    builds and validates it once), its version and build number checked, uploaded with `mac-appstore.sh --upload`
    (which never builds); then waits until App Store Connect has processed it. A new build shows *Missing Compliance*
    until its export question is answered (since 0.14.6 the App Store build's Info.plist answers it).
-10. `appstore` (`mac`): the App Store version of the release (a new one, or the editable one reused: never submitted,
+11. `appstore` (`mac`): the App Store version of the release (a new one, or the editable one reused: never submitted,
    rejected or removed from review), its VALID build attached, *What's New* from the App Store notes (once a version is
    live), released automatically after approval, submitted for App Review. Apple reviews one version at a time: while
    another is in review, this release stays on TestFlight (the summary says so) and a later release submits the
    newest. Needs the App Store Connect key with **App Manager** access (`~/.apple-dev/release-AuthKey_<id>.p8`; the
    *Developer* notary key is `notary-AuthKey_<id>.p8`, notarization reads it from the keychain profile).
-11. `summary`: each release's state and its channels' (`--from summary` alone shows it any time).
+12. `summary`: each release's state and its channels' (`--from summary` alone shows it any time).
 
 `--dry-run` runs the read-only checks and prints every command, the notes and the Play request bodies; it changes
 nothing, and exits 1 with the list when a check would stop the release. Read-only store checks: `python3
@@ -328,7 +333,7 @@ screen sits at `simulator.json`'s display location plus the 26 px menu bar (`imp
 
 **Two sets of cases.** `garmin_test.py run` over every case (about 130) takes 1–2 h: heavy dial cases make monkeydo
 lose the simulator, and the harness restarts it. So the `garmin` job, which `gate` needs (30-minute timeout), runs a
-fixed set of 21 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, old, very low, extremely high,
+fixed set of 22 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, not old yet with a source every 5 minutes, old, very low, extremely high,
 muted, sensor ended, phone lost), one case per dial, always-on, private and Spanish. It checks their numbers against
 `expect.json`, the battery label against every row, and each case's picture; it also builds the store package, which
 compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min)
@@ -671,7 +676,7 @@ and, against the dial-less references, `<dir>/diff-core`). The loader is debug o
 The loader is a *watch-app* (its frames from a 1 s timer): the face and the layout dump together don't fit a face's
 128 KB, the face alone does (its memory is in the run's "cost" lines). It also shows always-on variants of the
 brightest states (`aod-*`, `tools/cases.py`), measured against Garmin's 10 % luminance rule. `AURA_CASES=id,id…`
-runs only those cases, `CIQ_DEVICE=<product>` another watch of the manifest (their pictures are the
+runs only those cases, and leaves out the battery label against every row (4 to 15 min) unless `AURA_COMBOS=1`, as on CI; `CIQ_DEVICE=<product>` another watch of the manifest (their pictures are the
 Descent's: same screen, same references). monkeydo sometimes loses the simulator mid-run (it exits 0 while the app goes on; a new
 monkeydo can't reach that simulator): the run then quits the simulator and goes on with the cases left.
 A filled anti-aliased circle under 1 px drawn into a `BufferedBitmap` crashes the simulated firmware (the blue
@@ -766,6 +771,33 @@ picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what th
   [forum](https://forums.garmin.com/developer/connect-iq/f/discussion/260362/how-can-i-get-the-user-s-configured-alternate-timezone-s-from-the-sdk)).
 - *Screenshots*: the SDK has no command for them; `screencapture -l` of the window, as
   [garmin-simulator-crossplatform-mcp](https://github.com/wroblisko/garmin-simulator-crossplatform-mcp) does.
+
+## Pebble
+
+The apps are in [`apps/pebble`](../apps/pebble/README.md) (what is where, the generator, the tests: its README).
+
+- **The tests need no Pebble**: `apps/pebble/test/run.sh` (a C compiler, Node).
+- **The SDK**: `uv tool install --python 3.13 pebble-tool==5.5.1`, then `pebble sdk install 4.44` (about 700 MB in
+  `~/Library/Application Support/Pebble SDK`; installing it accepts Pebble's terms and developer licence). No account, no
+  `pebble login`. To remove it: `uv tool uninstall pebble-tool`, then that folder and `/var/tmp/pebble-sdk`.
+- **Build**: `apps/pebble/build.sh app | hills | tilt | plugin [--test]` → `apps/pebble/dist/*.pbw`, for all seven watches, checked.
+- **In the emulator**: `apps/pebble/tools/emulator.sh app | hills | tilt <watch> <folder>` installs it, sends the contract's cases and
+  takes the pictures. Always through `tools/qemu-quiet.sh`: by itself Pebble's emulator plays sounds on the Mac and opens its
+  ports to the network. Its pictures are the same at every start, so they can be compared exactly.
+- **On CI**: the job `pebble` runs the tests, then the four builds with the SDK from the cache
+  (`.github/actions/pebble`), and keeps the files for 90 days.
+
+### A test build
+
+For somebody who tries the apps before the store has them. `python3 tools/release/pebble_test.py` (`--dry-run` first) takes the commit that is
+checked out, pushes the tag `pebble-test-<n>`, and `pebble-test.yml` does the rest in about 5 minutes: the rules' tests, the four files under **ids of
+their own** (so the store's apps never take their place, nor they the store's), their version ending in the number, GitHub's word for where they come
+from, and a GitHub **pre-release** with their SHA-256, how to install them with the Pebble app or Gravel, and how to get the next one.
+Send its link, together with a test build of Sukrara for Android: the published one has no Pebble page until the listings exist (`PebbleOffer`).
+
+- It makes the commit public, and the number is used up: GitHub keeps a release's tag for good.
+- Other apps' updates don't notice it: Android's updater reads only `v…` tags, and a pre-release is never GitHub's Latest.
+- The person needs no account. They get no message about a new one: send the link again, or they keep the one of every test build that the text has.
 
 ## Windows VM
 

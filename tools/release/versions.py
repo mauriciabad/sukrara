@@ -31,9 +31,11 @@ MANIFEST_VERSION = re.compile(r'(<iq:(?:application|barrel)\b[^>]*?\sversion=")(
 # an Xcode project's: the version and, beside it, the build number that goes with it (version_code)
 XCODE_VERSION = re.compile(r"(?m)^(MARKETING_VERSION = )(\S*)()$")
 XCODE_BUILD = re.compile(r"(?m)^(CURRENT_PROJECT_VERSION = )(\S*)$")
+# a Pebble app's package.json: its own version, at the top level
+PACKAGE_VERSION = re.compile(r'(?m)^(  "version": ")([^"]*)(")')
 
 # where the version stands inside a file; any other file holds it alone
-VERSION_INSIDE = {".xml": MANIFEST_VERSION, ".xcconfig": XCODE_VERSION}
+VERSION_INSIDE = {".xml": MANIFEST_VERSION, ".xcconfig": XCODE_VERSION, ".json": PACKAGE_VERSION}
 
 
 def parse_version(v):
@@ -86,7 +88,8 @@ def tag_version(app, tag_name):
 
 
 def read_version(app, text):
-    """The app's version from its version source's text: a VERSION file, a Connect IQ manifest or an Xcode configuration."""
+    """The app's version from its version source's text: a VERSION file, a Connect IQ manifest, an Xcode
+    configuration or a Pebble package.json."""
     inside = VERSION_INSIDE.get(posixpath.splitext(app["version"])[1])
     if inside:
         m = inside.search(text)
@@ -229,6 +232,35 @@ def consumed(changes, released):
         left = [a for a in c["apps"] if a not in released]
         out[name] = change_text(dict(c, apps=left)) if left else None
     return out
+
+
+LIST_OR_BLOCK = re.compile(r"^\s*([-*+] |\d+\. |#|\||>|```)")
+
+
+def unwrap(md):
+    """Joins hard-wrapped Markdown lines (GitHub release notes keep line breaks): a line continues the one before unless
+    it is blank, starts a list item, heading, table, quote or code fence, or is inside a fence."""
+    out, fence = [], False
+    for line in md.split("\n"):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            out.append(line)
+            continue
+        if fence or not line.strip() or LIST_OR_BLOCK.match(line) or not out or not out[-1].strip() \
+                or out[-1].lstrip().startswith(("#", "|", "```")):
+            out.append(line)
+        else:
+            out[-1] = out[-1].rstrip() + " " + line.strip()
+    return "\n".join(out)
+
+
+def plain_text(md):
+    """Markdown → the plain text a store's form shows as typed (Connect IQ's What's new): a link is its label,
+    emphasis and code marks go, the bullets and their nesting stay."""
+    out = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", md)
+    out = re.sub(r"\*\*(.+?)\*\*", r"\1", out)
+    out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", out)
+    return re.sub(r"`([^`]+)`", r"\1", out)
 
 
 def rebase_links(md, folder):

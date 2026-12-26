@@ -202,6 +202,17 @@ class AlertsOnAWatchTest {
         )
     }
 
+    /** The phone's *Mute* offers a Pebble no length: whichever post a watch ends up with, its own buttons are on it. */
+    @Test fun `the readings after a ring keep the watch's buttons on the notification`() {
+        access("coredevices.coreapp")
+        settings()
+        reading(62, 0)
+        reading(61, 60)
+        assertFalse("the last post has no sound", posts().last().rings())
+        val watch = Notification.WearableExtender(level()!!).actions.map { it.title.toString() }
+        assertEquals(listOf("Mute 30 min", "Mute 1 h", "Remind less"), watch)
+    }
+
     @Test fun `the person's own length is one of the two`() {
         assertEquals(listOf(30, 60), AlertActions.onWatchMutes(AlertSettings().muteChoices()))
         assertEquals(listOf(45, 60), AlertActions.onWatchMutes(listOf(45, 15, 30, 60, 120)))

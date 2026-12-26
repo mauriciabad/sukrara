@@ -1,5 +1,5 @@
 {
- "about": "The watch app's screens (SPEC.md), each drawn from a phone state of contracts/watchface/payload/cases.json's 'app' list ('state': its index; null: nothing from the phone yet) at a watch time ('at': s after its 'now'), with the screen's own inputs ('set': payload keys replaced, for a watch state the phone's cases lack; 'cfg': 'days' the numbers' period, 'sel' the selection; the logging screens' 'kind', 'amount', 'progress' of the hold, 'dup' the same kind just logged, 'left' the share of Undo's 10 s; the mute screens' 'side', 'min', 'act'; the alert's 'spark' (the watch setting) and 'item' (which ring item); the glance's 'outbox': wait / ask / sent; 'update': app / phone, the payload read as one of a newer / older version, and the update page's 'opened'). apps/garmin/app's case loader (cases.jungle) shows them in turn; tools/watchface/app.js draws the reference from the same input.",
+ "about": "The watch app's screens (SPEC.md), each drawn from a phone state of contracts/watchface/payload/cases.json's 'app' list ('state': its index; null: nothing from the phone yet) at a watch time ('at': s after its 'now'), with the screen's own inputs ('set': payload keys replaced, for a watch state the phone's cases lack; 'cfg': 'days' the numbers' period, 'sel' the selection; the logging screens' 'kind', 'amount', 'progress' of the hold, 'dup' the same kind just logged, 'left' the share of Undo's 10 s; the mute screens' 'side', 'min', 'act'; the alert's 'spark' (the watch setting) and 'item' (which ring item); the glance's 'outbox': wait / ask / sent / lost (Not logged); logLost's 'n' how many, 'ago' the newest's minutes, 'off' the phone takes none; 'items': what waits for the phone, the outbox's own {w, k, a, do, side, min, b} since 'ago' minutes, with the phone's key unless 'noKey', 'silent' the phone is there and doesn't answer; 'update': app / phone, the payload read as one of a newer / older version, and the update page's 'opened'). apps/garmin/app's case loader (cases.jungle) shows them in turn; tools/watchface/app.js draws the reference from the same input.",
  "cases": [
   {
    "id": "day-glance",
@@ -138,12 +138,232 @@
    }
   },
   {
-   "id": "log-queued",
+   "id": "waits-entry",
    "state": 0,
-   "screen": "logQueued",
+   "screen": "waits",
    "cfg": {
-    "kind": "rapid",
-    "amount": 4.5
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": "waits-no-key",
+   "state": 0,
+   "screen": "waits",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     }
+    ],
+    "noKey": true
+   }
+  },
+  {
+   "id": "waits-no-answer",
+   "state": 0,
+   "screen": "waits",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "rapid",
+      "a": "4.5",
+      "ago": 72
+     }
+    ],
+    "silent": true,
+    "sel": 1
+   }
+  },
+  {
+   "id": "waits-mute",
+   "state": 1,
+   "screen": "waits",
+   "cfg": {
+    "items": [
+     {
+      "w": "m",
+      "do": "mute",
+      "side": "low",
+      "min": "30",
+      "ago": 3
+     }
+    ]
+   }
+  },
+  {
+   "id": "waits-undo",
+   "state": 0,
+   "screen": "waits",
+   "cfg": {
+    "items": [
+     {
+      "w": "u",
+      "k": "long",
+      "a": "12.5",
+      "b": 1,
+      "ago": 4
+     }
+    ]
+   }
+  },
+  {
+   "id": "wait-list",
+   "state": 0,
+   "screen": "waitList",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     },
+     {
+      "w": "e",
+      "k": "rapid",
+      "a": "4.5",
+      "ago": 3
+     },
+     {
+      "w": "m",
+      "do": "mute",
+      "side": "low",
+      "min": "30",
+      "ago": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "wait-list-more",
+   "state": 0,
+   "screen": "waitList",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     },
+     {
+      "w": "e",
+      "k": "rapid",
+      "a": "4.5",
+      "ago": 11
+     },
+     {
+      "w": "m",
+      "do": "less",
+      "side": "high",
+      "min": "0",
+      "ago": 9
+     },
+     {
+      "w": "e",
+      "k": "long",
+      "a": "12.5",
+      "ago": 8
+     },
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "125",
+      "ago": 5
+     },
+     {
+      "w": "e",
+      "k": "rapid",
+      "a": "2",
+      "ago": 1
+     }
+    ],
+    "sel": 2
+   }
+  },
+  {
+   "id": "waiting-actions",
+   "state": 0,
+   "screen": "actions",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": "waiting-actions-on",
+   "state": 0,
+   "screen": "actions",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     },
+     {
+      "w": "e",
+      "k": "rapid",
+      "a": "4.5",
+      "ago": 3
+     }
+    ],
+    "sel": 4
+   }
+  },
+  {
+   "id": "waiting-appA",
+   "state": 0,
+   "screen": "appA",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "5",
+      "ago": 12
+     }
+    ]
+   }
+  },
+  {
+   "id": "waiting-very-low-appA",
+   "state": 1,
+   "screen": "appA",
+   "cfg": {
+    "items": [
+     {
+      "w": "e",
+      "k": "carbs",
+      "a": "15",
+      "ago": 6
+     },
+     {
+      "w": "m",
+      "do": "mute",
+      "side": "low",
+      "min": "30",
+      "ago": 1
+     }
+    ]
    }
   },
   {
@@ -153,6 +373,26 @@
    "cfg": {
     "kind": "rapid",
     "amount": 4.5
+   }
+  },
+  {
+   "id": "log-not-logged",
+   "state": 0,
+   "screen": "logLost",
+   "cfg": {
+    "kind": "rapid",
+    "amount": 4.5
+   }
+  },
+  {
+   "id": "log-not-logged-more",
+   "state": 0,
+   "screen": "logLost",
+   "cfg": {
+    "kind": "long",
+    "amount": 12.5,
+    "n": 13,
+    "off": true
    }
   },
   {
@@ -273,7 +513,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -300,7 +541,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -345,7 +587,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -385,6 +628,22 @@
    }
   },
   {
+   "id": "glance-not-logged",
+   "state": 0,
+   "screen": "glance",
+   "cfg": {
+    "outbox": "lost"
+   }
+  },
+  {
+   "id": "glance-not-logged-low",
+   "state": 1,
+   "screen": "glance",
+   "cfg": {
+    "outbox": "lost"
+   }
+  },
+  {
    "id": "glance-high",
    "state": 0,
    "set": {
@@ -393,7 +652,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -421,7 +681,8 @@
      "v": 236,
      "rate": 1.6,
      "band": 2,
-     "deg": -48.0
+     "deg": -48.0,
+     "old": 1794824047
     },
     "hist": "~$@OPPPQQQQQQRQRRRRRSRSRSSSSTSSTTSTTT",
     "ring": [
@@ -467,7 +728,8 @@
      "v": 141,
      "rate": null,
      "band": null,
-     "deg": null
+     "deg": null,
+     "old": 1794823477
     }
    }
   },
@@ -541,7 +803,8 @@
      "v": 120,
      "rate": 0.4,
      "band": 0,
-     "deg": -12.0
+     "deg": -12.0,
+     "old": 1794825047
     }
    },
    "screen": "glance"
@@ -556,7 +819,8 @@
      "v": 120,
      "rate": 0.4,
      "band": 0,
-     "deg": -12.0
+     "deg": -12.0,
+     "old": 1794825047
     }
    },
    "screen": "appA"

@@ -35,6 +35,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Struggling
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.core.model.WristRings
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
@@ -108,6 +109,10 @@ class AlertsModule(
     diagLog: (String) -> Unit = {},
     /** The diagnostic log too: what rang, by whom and how loud the phone was ([Rang]), and what the person answered. */
     private val logEvent: (String) -> Unit = {},
+    /** Sukrara's own app on a Pebble, which says a ring where it is open (docs/68 "One ring, one way"). */
+    wrist: WristRings = WristRings.None,
+    /** The alerts go to a Pebble: they have to be notifications of their own, for when its own app isn't open. */
+    onPebble: Flow<Boolean> = flowOf(false),
     /** Whether this phone can add entries now (the quick treatment dialog opens): an alert offers *Treatment*. */
     canLogTreatments: () -> Boolean = { false },
     /**
@@ -216,6 +221,7 @@ class AlertsModule(
                     ?.staleS
             },
             onLockScreen = { lockScreenNow.value == true },
+            wrist = wrist,
             ahead = AboutToSound.shared,
         )
 
@@ -225,11 +231,12 @@ class AlertsModule(
             scope.launch { notifier.prove(listOf(test)).forEach { logEvent("test alert, ${test.kind.wire}: ${it.words}") } }
         }
 
-    /** *Separate alert notifications* now (off until the store answered: the glucose notification carries the alert). */
+    /**
+     * *Separate alert notifications* now (off until the store answered: the glucose notification carries the alert), or a Pebble
+     * gets the alerts ([onPebble]): no watch gets the glucose notification.
+     */
     private val separateNow =
-        alertSettings
-            .flow(SurfaceSettings.SeparateAlerts)
-            .keptReading("separate alerts") { false }
+        combine(alertSettings.flow(SurfaceSettings.SeparateAlerts).keptReading("separate alerts") { false }, onPebble) { a, b -> a || b }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     /**
@@ -272,6 +279,12 @@ class AlertsModule(
 
     /** What is up on this phone now in its notifications' words, for an alarm's page over the lock screen (#368). */
     val alarmsUp: Flow<AlarmsNow> = runtime.up.map { it.told(notifier, clock.now().epochSecond) }.distinctUntilChanged()
+
+    /** Whether the person keeps [kind], which is up, silent on this phone now: Sukrara on a Pebble shows it then, and doesn't vibrate. */
+    fun quiet(kind: AlertKind): Boolean =
+        runtime.up.value
+            .alarm(kind)
+            ?.let { notifier.quiet(kind, it) } ?: false
 
     /** The checklist's *Turn off* (SPEC §9): its switch off; Settings › Alerts and the Pump page turn it on again. */
     suspend fun highCheckOff() = store.updateSettings { it.copy(highCheck = false) }

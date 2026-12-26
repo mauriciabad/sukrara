@@ -46,6 +46,9 @@ import sys
 # - website: it publishes docs/ (the reports and developer docs), shows copies of Android goldens and the brand,
 #   reads the alert contracts (the sound test page), draws the watch face with tools/watchface (the playground), and
 #   checks every site URL the apps' code opens and the release key App Links name (tools/release/android-cert.sha256).
+# - pebble: the Pebble apps and the contracts their files are generated from.
+# - pebble-release: a Pebble app's new version (or another change to its package.json): GitHub vouches for the files that the
+#   job pebble built, which are the ones release.py publishes.
 # - garmin: the Garmin apps (apps/garmin: the face, the watch app, the data field), the contracts their tests read (the watchface spec's cases and expect.json, the
 #   words, settings), the brand assets (its icons), the reference renderer its screenshots are diffed against
 #   (tools/watchface: the tests draw their references, #254) and the CI setup it runs (tools/ci/garmin*,
@@ -76,10 +79,12 @@ MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Sources/SukraraApp/Windows/Settings/MetricChoices.swift", "Sources/SukraraApp/Windows/Settings/PumpSays.swift",
     "Sources/SukraraApp/Windows/Settings/PumpWords.swift", "Sources/SukraraApp/Windows/Settings/RingOrder.swift",
     "Sources/SukraraApp/Windows/Settings/TrendPreview.swift", "Sources/SukraraIntents/")]
+PEBBLE_APPS = ("app", "hills", "tilt", "plugin")
 IPHONE_NOT_BUILT = ["apps/ios/CHANGELOG.md", "apps/ios/Config/Version.xcconfig"]
 GROUPS = {
+    # the Pebble's C too: PebbleMeetsWatchTest runs it, with what this phone's code sends
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",
-                 ".github/actions/gradle/"],
+                 ".github/actions/gradle/", "apps/pebble/gen/", "apps/pebble/shared/", "apps/pebble/test/"],
                 ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
     "iphone": (["apps/ios/", "contracts/alerts/", "contracts/sensor/", "contracts/settings/", "contracts/sources/",
                 "tools/release/iphone-release-build.sh", "tools/ci/iphone-restarts.sh"] + MAC_IN_IPHONE,
@@ -109,9 +114,14 @@ GROUPS = {
                 "tools/ci/garmin-sdk.sh", "tools/ci/garmin.lock", ".github/actions/garmin/"],
                ["apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md", "apps/garmin/field/CHANGELOG.md",
                 "apps/garmin/sdk/CHANGELOG.md", "contracts/apps/apps.json"]),
+    "pebble": (["apps/pebble/", ".github/actions/pebble/", "contracts/watchface/payload/", "contracts/graph/freshness/", "contracts/settings/units.json",
+                "contracts/treatments/amounts.json", "contracts/pump/cases/amounts.json", "contracts/apps/formats.json",
+                "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/pebble/PebblePlan.kt"],
+               ["apps/pebble/README.md"] + ["apps/pebble/%s/%s" % (a, f) for a in PEBBLE_APPS for f in ("CHANGELOG.md", "store/")]),
+    "pebble-release": (["apps/pebble/%s/package.json" % a for a in PEBBLE_APPS], []),
     "garmin-upload": (["tools/release/garmin-upload.py", "tools/release/garmin-upload.py.lock",
                        "tools/release/test_garmin_upload.py", "tools/release/release.py", "tools/release/stores.py",
-                       "tools/release/versions.py", "tools/formats/release_check.py", "contracts/apps/apps.json",
+                       "tools/release/versions.py", "tools/release/pebble_store.py", "tools/formats/release_check.py", "contracts/apps/apps.json",
                        "contracts/watchface/payload/apps.json", "apps/garmin/aura/store/listing.json",
                        "apps/garmin/app/store/listing.json", "apps/garmin/field/store/listing.json",
                        ".github/workflows/checks.yml"], []),
@@ -141,7 +151,8 @@ def plan(event, head, green, ancestors, diff, pr_base="", full=False, main_befor
         return everything
     if event == "pull_request":
         # never a release's files: a fork's run would leave some that look like ours
-        return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head), **{"windows-release": False})
+        return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head),
+                    **{"windows-release": False, "pebble-release": False})
     if head in green:
         android = bool(main_before) and groups(diff(main_before))["android"]
         return dict({name: False for name in GROUPS}, android=android, rules=False, base=head, range="")

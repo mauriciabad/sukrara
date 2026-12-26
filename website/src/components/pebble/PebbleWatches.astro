@@ -1,0 +1,36 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Pick a watch: every Pebble picture on the page that follows it (PebbleStage, PebbleScreens ids) turns to that watch's own.
+ * It may stand on a page more than once; all of them show the same choice. Without scripts the pictures are the Time 2's.
+ */
+import { WATCHES } from '../../lib/pebble';
+import './pick.css';
+
+const t = Astro.locals.t;
+const group = `pb-watch-${crypto.randomUUID().slice(0, 8)}`;
+---
+
+<fieldset class="pk not-content" data-pb-watches>
+	<legend>{t('site.pebble.watch')}</legend>
+	<div class="pk__row">
+		{
+			Object.entries(WATCHES).map(([id, { name, round }], i) => (
+				<label>
+					<input type="radio" name={group} value={id} checked={i === 0} />
+					<span>
+						<i class:list={['pk__shape', { 'is-round': round }]} aria-hidden="true" />
+						{name}
+					</span>
+				</label>
+			))
+		}
+	</div>
+</fieldset>
+
+<script>
+	import { mountPebble } from './pick.ts';
+	mountPebble();
+</script>

@@ -75,6 +75,7 @@ export default defineConfig({
 											'garmin/aura',
 										],
 									},
+									'pebble',
 								],
 							},
 							{

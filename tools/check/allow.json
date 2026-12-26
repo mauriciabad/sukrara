@@ -45,7 +45,8 @@
     "apps/macos/Bundle/*.icns",
     "website/src/assets/*",
     "apps/garmin/*/resources/*",
-    "apps/garmin/*/resources-launcher*/*"
+    "apps/garmin/*/resources-launcher*/*",
+    "apps/pebble/*/resources/images/*"
   ],
   "images_extra": [],
   "img_webp": ["docs/img/*", "website/src/assets/*"],
@@ -59,7 +60,7 @@
     {"path": "docs/img/*/store/ciq/hero-*.png", "reason": "Connect IQ store hero, 1440 × 720 PNG as the store asks (~460 KB); tools/release checks the store's limits"}
   ],
   "large_bytes": 2000000,
-  "large_ok": ["contracts/watchface/aura/expect.json"],
+  "large_ok": ["contracts/watchface/app/expect.json", "contracts/watchface/aura/expect.json"],
   "secret_ok": [
     "contracts/protocol/identity/vectors.json",
     "contracts/protocol/ogs/*",
@@ -420,7 +421,7 @@
     "android.permission.USE_FULL_SCREEN_INTENT": "the urgent-low alarm over the lock screen (:monitor)",
     "android.permission.ACCESS_NOTIFICATION_POLICY": "Do Not Disturb access: alarm-level alerts override a mode that silences alarms (:monitor)",
     "android.permission.VIBRATE": "alert and pen-read haptics (:monitor, :pen)",
-    "android.permission.WAKE_LOCK": "androidx.work (the pen sync worker, the updater's workers); an alert that Android didn't sound: the phone stays awake for the seconds until Sukrara has (#372; :monitor AndroidRingPhone)",
+    "android.permission.WAKE_LOCK": "androidx.work (the pen sync worker, the updater's workers); an alert that Android didn't sound: the phone stays awake for the seconds until Sukrara has (#372; :monitor AndroidRingPhone); an alert on its way to a Pebble (#423; :integrations StayAwake)",
     "android.permission.REQUEST_INSTALL_PACKAGES": "the GitHub version installs its own checked update with PackageInstaller (#188; :update, the full flavor only: play_permissions removes it)",
     "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION": "Install updates automatically (opt-in): Android 12+ skips its prompt only for an installer declaring it (#188; :update, the full flavor only: play_permissions removes it)",
     "android.permission.READ_CALENDAR": "sensor end in the calendar, opt-in (:monitor SensorCalendar)",
@@ -456,8 +457,8 @@
     "package:com.google.android.wearable.app": "Settings › Alerts suggests Separate alert notifications when the Wear OS app is on the phone (docs/36; :feature:settings)",
     "package:com.google.android.apps.wear.companion": "Settings › Alerts suggests Separate alert notifications when the Pixel Watch app is on the phone (docs/36; :feature:settings)",
     "package:com.samsung.android.app.watchmanager": "Settings › Alerts suggests Separate alert notifications when Galaxy Wearable is on the phone (docs/36; :feature:settings)",
-    "package:coredevices.coreapp": "Settings › Alerts suggests Separate alert notifications when Pebble's app is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",
-    "package:com.anopticlabs.gravel": "Settings › Alerts suggests Separate alert notifications when Gravel, Pebble's app without Google services, is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",
+    "package:coredevices.coreapp": "Sukrara on a Pebble: binding the Pebble app's PebbleKit service, after a look at its certificate (:integrations); Settings › Alerts suggests Separate alert notifications when Pebble's app is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",
+    "package:com.anopticlabs.gravel": "Sukrara on a Pebble: binding Gravel's PebbleKit service, after a look at its certificate (:integrations); Settings › Alerts suggests Separate alert notifications when Gravel, Pebble's app without Google services, is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",
     "package:com.matejdro.micropebble": "Settings › Alerts suggests Separate alert notifications when microPebble is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",
     "package:nodomain.freeyourgadget.gadgetbridge": "Settings › Alerts suggests Separate alert notifications when Gadgetbridge is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",
     "package:nodomain.freeyourgadget.gadgetbridge.nightly": "Settings › Alerts suggests Separate alert notifications when Gadgetbridge (nightly) is on the phone, whose watch gets no alert otherwise (#417, docs/36 §15; :feature:settings)",

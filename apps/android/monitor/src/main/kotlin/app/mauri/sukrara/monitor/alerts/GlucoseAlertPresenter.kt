@@ -131,8 +131,9 @@ class GlucoseAlertPresenter(
             // anyway (one sound per app per second), and taking the front would put "Falling fast" over a very low
             // and move the notification off the alarm's channel (its volume, its Do Not Disturb pass): a line instead.
             // That is about what is seen. Whether the other one sounds for it too is RingProof's to say
-            separate.expect(part.group.wire, part.channel, part.kind, part.alarm, line = true)
+            val quiet = separate.expect(part.group.wire, part.channel, part.kind, part.alarm, line = true)
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
+            if (!quiet) separate.onGlucose(part.kind)
         } else if (!silent && (page || (part.alarm && runCatching(canFullScreen).getOrDefault(false)))) {
             // an alarm-level ring that opens full screen: Android starts a full-screen intent only for a notification
             // it adds (Android 16 never for an update of the glucose notification, which is always there), so this
@@ -150,9 +151,10 @@ class GlucoseAlertPresenter(
             // the ring: in front, posted at once (a failure throws, so the runtime shows the plain stand-in)
             front = part.group
             frontRangAt = clock()
-            separate.expect(part.group.wire, part.channel, part.kind, part.alarm)
+            val quiet = separate.expect(part.group.wire, part.channel, part.kind, part.alarm)
             glucose.alert(current(), GlucoseAlertSink.Post.RING)
             separate.rang()
+            if (!quiet) separate.onGlucose(part.kind)
         } else {
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
         }
@@ -278,6 +280,16 @@ class GlucoseAlertPresenter(
      */
     fun recheck() {
         onWatch()
+    }
+
+    /**
+     * Sukrara's app on the watch didn't say [kind] after all: its notification goes there ([AlertNotifier.toWatch]). What rang on the
+     * glucose notification, which no watch gets, before this phone knew that the alerts go to a watch becomes a notification of its own
+     * first ([recheck]), but never while anything rings: that would cut its sound. False until then: whoever asks looks again.
+     */
+    fun toWatch(kind: AlertKind): Boolean {
+        synchronized(this) { if (!rings() && fullScreen.isEmpty()) onWatch() }
+        return separate.toWatch(kind)
     }
 
     /**

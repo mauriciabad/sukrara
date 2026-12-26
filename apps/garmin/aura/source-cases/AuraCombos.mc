@@ -46,6 +46,7 @@ module AuraCombos {
         i.trendStyle = r[2] as String;
         i.sensor = r[3] as String;
         i.age = (r[4] as Numeric).toFloat();
+        i.old = i.age > 5;
         i.lang = LANGS[n % LANGS.size()] as String;
         n /= LANGS.size();
         var b = BATT[n % BATT.size()] as Array;
