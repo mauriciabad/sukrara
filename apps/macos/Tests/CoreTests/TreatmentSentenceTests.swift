@@ -137,5 +137,10 @@ import Testing
         for (id, texts) in why.merging(odd, uniquingKeysWith: { a, _ in a }) {
             #expect(Set(texts.keys) == ["en", "es"], "\(id)")
         }
+        // what a text says to say is understood
+        let examples = try #require(doc["examples"] as? [String: [String: String]])
+        for (l, t) in examples.values.flatMap({ $0 }) {
+            #expect(TreatmentSentence.read(t, language: l).unclear == nil, "\(t)")
+        }
     }
 }
