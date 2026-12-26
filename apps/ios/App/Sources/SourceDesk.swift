@@ -955,11 +955,13 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     /// What it reads is another person's from now on, and the hub knows it; false = that couldn't be kept.
     private func jugglucoIsTheirs() -> Bool {
+        // whom it reads now: who is chosen next is another one than them, or the same
+        let who = juggluco.snapshot.whose
         guard
             change({
                 $0.jugglucoIs = .theirs
-                if $0.current?.kind == .lanJuggluco { $0.current?.person = .theirs }
-                if $0.next?.kind == .lanJuggluco { $0.next?.person = .theirs }
+                if $0.current?.kind == .lanJuggluco { ($0.current?.person, $0.current?.of) = (.theirs, who) }
+                if $0.next?.kind == .lanJuggluco { ($0.next?.person, $0.next?.of) = (.theirs, who) }
             })
         else { return false }
         for running in [current, next] where running?.read.kind == .lanJuggluco { running?.read.person = .theirs }

@@ -8,7 +8,7 @@
     /// Who follows in a made-up state: `-sharing asked` beside `-scene`, or Settings › Debug.
     enum SharingScene: String, CaseIterable, Identifiable {
         case nobody, followers, asked, askedTwice, off, offline, elsewhere, starting, stuck, broken,
-            left, allLeft, newIPhone, older, later, unasked
+            left, allLeft, newIPhone, older, olderSought, later, unasked
 
         var id: Self { self }
 
@@ -29,6 +29,7 @@
             case .newIPhone: "A new iPhone"
             case .older: "Back from a backup"
             case .later: "As a release build"
+            case .olderSought: "Back from a backup, looking for the list"
             case .unasked: "Never asked about iCloud"
             }
         }
@@ -88,7 +89,9 @@
                 facts.backup.others = [
                     KeptIdentity(id: "one", name: "Alex", kept: now.addingTimeInterval(-40 * 86_400))
                 ]
-            case .older: facts = SharingFacts(state: .older, name: "Alex", olderList: ["Marta", "Joan"])
+            case .older, .olderSought:
+                facts = SharingFacts(state: .older, name: "Alex", olderList: ["Marta", "Joan"])
+                facts.olderIsSought = self == .olderSought
             case .later: break
             case .unasked: (facts.backup.isInCloud, facts.backup.asksForCloud) = (false, true)
             }

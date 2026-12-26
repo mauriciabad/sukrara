@@ -37,6 +37,34 @@ extension OverARelayTests {
         try await until("\(value) is there") { await one.values(since: glucose.start).contains(value) }
     }
 
+    /// The app was started again and reads nothing of one's own: the key is still found, and one that can't be read is never taken for
+    /// none.
+    @Test func theKeyIsFoundWhileNothingIsShared() async throws {
+        let relay = try await LocalRelay()
+        defer { relay.stop() }
+        let (phone, none) = (Phone(relay), Phone(relay))
+        try await begin(phone, as: "Ana", Glucose())
+        _ = try await phone.sharing.invite(label: "Berta", canAdd: false).get()
+        func key(_ phone: Phone) async -> (isKnown: Bool, kept: [String]) {
+            let kept = Mutex<[String]>([])
+            let isKnown = await phone.sharing.key { name, key in kept.withLock { $0 = [name, key] } }
+            return (isKnown, kept.withLock { $0 })
+        }
+        let shared = await key(phone)
+        #expect(shared.isKnown && shared.kept.last?.hasPrefix("nsec1") == true)
+        phone.open()
+        phone.sharing.history(nil, from: "")
+        let again = await key(phone)
+        #expect(again.isKnown && again.kept == shared.kept)
+        phone.secrets.isLocked = true
+        phone.open()
+        let locked = await key(phone)
+        #expect(!locked.isKnown && locked.kept.isEmpty)
+        // nobody ever followed
+        let never = await key(none)
+        #expect(never.isKnown && never.kept.isEmpty)
+    }
+
     @Test func aRecoveryCodeBringsTheFollowersToANewPhone() async throws {
         let relay = try await LocalRelay()
         defer { relay.stop() }
@@ -85,7 +113,7 @@ extension OverARelayTests {
         try await begin(old, as: "Ana", glucose)
         let berta = try await follow(old, "Berta", relay)
         let kept = Mutex<[String]>([])
-        await old.sharing.key { name, key in kept.withLock { $0 = [name, key] } }
+        _ = await old.sharing.key { name, key in kept.withLock { $0 = [name, key] } }
         let (name, key) = (kept.withLock { $0.first ?? "" }, kept.withLock { $0.last ?? "" })
         #expect(name.hasPrefix("Sukrara · npub1") && key.hasPrefix("nsec1"))
 
