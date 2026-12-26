@@ -114,7 +114,7 @@ import Testing
         let (before, use) = (told.pump, told.pumpUse.pump)
         let now = Int64(Date.now.timeIntervalSince1970)
         let info = PumpSourceInfo(
-            id: "import-carelink", model: nil, algorithm: .pump,
+            id: "carelink", model: nil, algorithm: .pump,
             caps: PumpCaps(
                 liveRate: false, separatesAutoBoluses: true, sendsIob: false, sendsMinus: false, sendsMax: false,
                 liveBolus: false), rank: .imported, everyS: 300, delayS: 0)
