@@ -6069,7 +6069,10 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   without one. The glucose ones keep CGM+ GB's names so its faces find them too. Latin letters and digits only (the
   watches' fonts draw no arrows). **Never old as current**: the next background run is set for when the reading turns
   old (never sooner than Garmin's 5 min after the last run; 5 min after this one with none to turn old), so "---"
-  appears on time with the phone away. **The background keeps itself running** (#217): every run and every start of
+  appears on time with the phone away. When Garmin Connect loses the phone's messages only that run brings glucose: with
+  a source every 5 minutes it keeps in step with the readings, and a value it couldn't take away within a minute of
+  turning old is "---" at once instead (one gap of 9 min at most, a few times a day); with a source every minute a value
+  stays up to 6 to 8 min (`slotsFetchAlone`). **The background keeps itself running** (#217): every run and every start of
   the app registers again what's missing (the phone's messages; the next run, falling back to 5 min from now and then
   to Garmin's 5-minute repeat when the watch refuses a time); the glance registers it again when nothing is
   registered or a run was missed. A fetch Bluetooth couldn't send is asked again at once. The open app takes the

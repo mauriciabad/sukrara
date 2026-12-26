@@ -27,7 +27,7 @@ module Slots {
         }
         var p = Link.payload();
         try {
-            var v = value(p, now);
+            var v = value(p, now, Expiry.coming(now));
             Complications.updateComplication(VALUE, {:value => v});
             Complications.updateComplication(DATA, {:value => v, :ranges => data(p, now)});
             Complications.updateComplication(GRAPH, {:value => v, :ranges => graph(p)});
@@ -49,10 +49,12 @@ module Slots {
         return g instanceof Dictionary ? SukraraFace.oldAt(g) - Link.skew : null;
     }
 
-    // "175", "9.7", "LO", "HI"; "---" when old, with no reading, or while the sensor warms up
-    function value(p as Dictionary?, now as Number) as String {
+    // "175", "9.7", "LO", "HI"; "---" when old, with no reading, while the sensor warms up, or when the run that would
+    // take it away ([next], Expiry.coming) comes too long after it turns old: nothing else on that face says its age
+    function value(p as Dictionary?, now as Number, next as Number) as String {
+        var at = readAt(p);
         var old = oldAt(p);
-        if (old == null || now >= old) {
+        if (at == null || old == null || now >= old || next > Expiry.until(at, old)) {
             return "---";
         }
         var x = Link.inputs(now);
@@ -191,38 +193,71 @@ module Durations {
 }
 
 // THE EXPIRY (SPEC §10: never old as current): the next background run is when the reading turns old (Slots.oldAt),
-// when the complications must turn "---", phone or not; never sooner than 5 min after the last temporal run (Garmin's
-// floor). With nothing to turn old, 5 min after this run. While the pushes don't come the fetch keeps its rhythm this
-// way too: each run asks the phone, and the reading it brings turns old 5 min after the one before it. (A run in between
-// would only put off, by Garmin's floor, the one that must take the old value away.)
+// when the complications must turn "---", phone or not. With nothing to turn old, 5 min after this run. Garmin's floor (5
+// min after the last temporal run) can hold it back. While the pushes come that never matters; while they are lost it is
+// every run, and the value would stand there old until then:
+// - a source every minute: it does, 1 to 3 min. No better time exists;
+// - a source every 5 minutes: the runs keep in step with it. A run at the second its reading turns old finds the next one
+//   just in, which turns old 5 min later, when the next run may come. Out of step (the first run after a start; runs that
+//   each start a second late, after an hour) the value may stand a minute old; further out it is "---" at once, and the
+//   run waits for the next time in step.
 (:background)
 module Expiry {
     const EVERY_S = LinkBackground.FETCH_EVERY_S;
+    const SLOW_S = 420; // a source every 5 minutes: its readings turn old after 7 to 8 min, the others' after 5
+    const LATE_S = 60; // how long such a source's value may stand once old
+    const OLDEST_S = 600; // how old the others' may get there
 
-    // [oldAt]: when the kept reading turns old on the watch clock (Slots.oldAt)
-    function next(lastRun as Number?, oldAt as Number?, now as Number) as Number {
-        var at = oldAt != null && oldAt > now ? oldAt : now + EVERY_S;
-        var floor = lastRun != null ? lastRun + EVERY_S : 0;
+    function slow(readAt as Number, oldAt as Number) as Boolean {
+        return oldAt - readAt >= SLOW_S;
+    }
+
+    // the last second a reading's value may stand in a complication: a run that comes later comes too late
+    function until(readAt as Number, oldAt as Number) as Number {
+        return slow(readAt, oldAt) ? oldAt + LATE_S : readAt + OLDEST_S;
+    }
+
+    // The next run, given the last temporal one, the kept reading's time and when it turns old, all on the watch clock.
+    function next(lastRun as Number?, readAt as Number?, oldAt as Number?, now as Number) as Number {
+        var floor = lastRun != null ? lastRun + EVERY_S : now;
+        var at = now + EVERY_S;
+        if (readAt != null && oldAt != null) {
+            if (slow(readAt, oldAt)) {
+                // the first of oldAt, + 5 min, + 10 min … that is ahead and that the floor lets run within LATE_S
+                var from = floor - LATE_S > now ? floor - LATE_S : now + 1;
+                at = oldAt >= from ? oldAt : oldAt + (from - oldAt + EVERY_S - 1) / EVERY_S * EVERY_S;
+            } else if (oldAt > now) {
+                at = oldAt;
+            }
+        }
         return at > floor ? at : floor;
     }
 
     // THE REGISTRATION: what a background run or the app's start registers, given what's registered [reg]
-    // (LinkBackground.registered: null, -1 the Duration, a Moment's epoch), the last temporal run, when the reading
-    // turns old and now. The tries in order, each a Moment's epoch or -1 for the 5-minute Duration; none = the right Moment
-    // stands. A Moment runs once, so the background is never left without one: the expiry; when the watch refuses it
-    // (within 5 min of its own last run, which it doesn't always tell: null once the app started) 5 min from now, which
-    // no past run is within; last the Duration, which repeats on its own (#217).
-    function plan(reg as Number?, lastRun as Number?, oldAt as Number?, now as Number) as Array<Number> {
-        var at = next(lastRun, oldAt, now);
-        if (reg != null && reg == at) {
+    // (LinkBackground.registered: null, -1 the Duration, a Moment's epoch), and next()'s. The tries in order, each a
+    // Moment's epoch or -1 for the 5-minute Duration; none = the right Moment stands, or an earlier one while the
+    // reading is old already (the app opened just before it: the old value goes when it was to). A Moment runs once, so
+    // the background is never left without one: the expiry; when the watch refuses it (within 5 min of its own last
+    // run, which it doesn't always tell: null once the app started) 5 min from now, which no past run is within; last
+    // the Duration, which repeats on its own (#217).
+    function plan(reg as Number?, lastRun as Number?, readAt as Number?, oldAt as Number?, now as Number) as Array<Number> {
+        var at = next(lastRun, readAt, oldAt, now);
+        if (reg != null && (reg == at || (reg > now && reg < at && (oldAt == null || oldAt <= now)))) {
             return [] as Array<Number>;
         }
         return (at == now + EVERY_S ? [at, -1] : [at, now + EVERY_S, -1]) as Array<Number>;
     }
 
-    function schedule(now as Number, oldAt as Number?) as Void {
+    // when the next run comes at the latest, as registered: the Moment, or within 5 min
+    function coming(now as Number) as Number {
+        var reg = LinkBackground.registered();
+        return reg != null && reg >= now ? reg : now + EVERY_S;
+    }
+
+    // [p]: the payload kept
+    function schedule(now as Number, p as Dictionary?) as Void {
         var last = Background.getLastTemporalEventTime();
-        var tries = plan(LinkBackground.registered(), last != null ? last.value() : null, oldAt, now);
+        var tries = plan(LinkBackground.registered(), last != null ? last.value() : null, Slots.readAt(p), Slots.oldAt(p), now);
         Trace.log("expiry: last run " + (last != null ? last.value() : "none") + ", registers " + tries);
         for (var i = 0; i < tries.size(); i++) {
             var t = tries[i];

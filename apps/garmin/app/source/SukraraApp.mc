@@ -109,7 +109,7 @@ class SukraraApp extends Application.AppBase {
     function start() as Void {
         Trace.reg("app start");
         LinkBackground.register();
-        Expiry.schedule(Time.now().value(), Slots.oldAt(Link.payload()));
+        Expiry.schedule(Time.now().value(), Link.payload());
         Trace.reg("app start registered");
     }
 
@@ -278,7 +278,7 @@ module AppNav {
         if (Link.take(data, now, false)) {
             GlanceCopy.save(p as Dictionary, Link.skew);
             Outbox.received(p as Dictionary, now);
-            Expiry.schedule(now, Slots.oldAt(Link.payload()));
+            Expiry.schedule(now, Link.payload());
             Slots.publish(now);
             // still starting (the messages left waiting): the first view shows it, and what rings (opened)
             if (_beat == null) {

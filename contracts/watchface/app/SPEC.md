@@ -253,13 +253,18 @@ xtiny, the value Atkinson; *Waiting for phone* / *No reading since* tiny, else x
 
 | # | Long label | Short | Value (String, Latin letters and digits only) | Unit | Ranges | Icon | Selecting it opens |
 |---|---|---|---|---|---|---|---|
-| 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (`g.old`), no data, warming up | null | null | a drop | the app |
+| 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (`g.old`), about to stand there old (below), no data, warming up | null | null | a drop | the app |
 | 1 | CGM-GB-data | D-DATA | the same | null | [unit, trend 0–9, low, high, very low, very high, reading time, `g.old`, reading time +1200 s] | a drop | the app |
 | 2 | CGM-GB-graph | D-GRAPH | the same | null | 288 values, 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark between two is their mean) | a drop | the app |
 | 3 | Sukrara log (Face It: "Sukrara log") | LOG (fixed) | §8's treatment as the watch setting *Log complication shows* says: the time since "1h 5m" (default), the amount "4.5u", or both "4.5u 1h5m"; else "Log" | null | null | the app's insulin pen (Android `ds_ic_dia_pen`) | the one list |
 
 - Glucose keeps CGM+ GB's name so it is the generic one and CGM+ GB faces find it too (their code reads only the value).
-- **Never old as current**: the background republishes when the reading turns old (`g.old`), phone or not.
+- **Never old as current**: the background republishes when the reading turns old (`g.old`), phone or not. Garmin starts
+  it 5 min after its last run at the soonest, so with the phone's messages lost and only the fetch left:
+  - a source every 5 minutes: the fetch comes when a reading turns old, with the next one just in, and stays in step with
+    it. Out of step, a value the next run can't take away within 1 min of `g.old` is "---" at once, and that run waits
+    (9 min at most) until it is in step;
+  - a source every minute: no better time exists, so a value stays until the next run, before 10 min from its reading.
 - The trend: in CGM-GB-data only; Garmin's system fonts don't draw arrows (§13, decided 5).
 
 ## 11. Settings (the watch is a place, docs/38)

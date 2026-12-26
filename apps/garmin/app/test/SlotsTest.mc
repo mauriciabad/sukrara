@@ -35,43 +35,50 @@ module SlotCases {
 function slotsValue(logger as Logger) as Boolean {
     var T = SlotCases.T;
     SlotCases.take(SlotCases.payload(175, 60, "mgdl"));
-    Test.assertEqual(Slots.value(Link.payload(), T), "175");
-    Test.assertEqualMessage(Slots.value(Link.payload(), T + 240), "175", "5 min");
-    Test.assertEqualMessage(Slots.value(Link.payload(), T + 241), "---", "old once Sukrara says it is");
+    Test.assertEqual(Slots.value(Link.payload(), T, T), "175");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T + 240, T), "175", "5 min");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T + 241, T), "---", "old once Sukrara says it is");
     // a source every 5 minutes (#418): the value stays until the next reading is overdue, and the ranges say when
     var slow = SlotCases.payload(175, 60, "mgdl");
     (slow.get("g") as Dictionary).put("old", T - 60 + 426);
     SlotCases.take(slow);
-    Test.assertEqualMessage(Slots.value(Link.payload(), T + 365), "175", "a 5-minute source: 7:05");
-    Test.assertEqualMessage(Slots.value(Link.payload(), T + 366), "---", "a 5-minute source: old");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T + 365, T), "175", "a 5-minute source: 7:05");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T + 366, T), "---", "a 5-minute source: old");
     Test.assertEqualMessage(Slots.data(Link.payload(), T)[7], Slots.earlier(T + 366), "a 5-minute source: when it turns old");
     Test.assertMessage(!AppInput.build(T + 365, false).old && AppInput.build(T + 366, false).old, "the app's screens strike with it");
+    // and only while the next run comes in time to take it away: a minute late at most; with a source every minute, which
+    // no run can suit better, before the reading is 10 min old
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T + 366 + 60), "175", "a 5-minute source: the run a minute late");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T + 366 + 61), "---", "a 5-minute source: the run too late");
+    SlotCases.take(SlotCases.payload(175, 60, "mgdl"));
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T - 60 + 600), "175", "a source every minute: the run before 10 min");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T - 60 + 601), "---", "a source every minute: the run too late");
     SlotCases.take(SlotCases.payload(175, 60, "mmol"));
-    Test.assertEqual(Slots.value(Link.payload(), T), "9.7");
+    Test.assertEqual(Slots.value(Link.payload(), T, T), "9.7");
     SlotCases.take(SlotCases.payload(38, 0, "mgdl"));
-    Test.assertEqual(Slots.value(Link.payload(), T), "LO");
+    Test.assertEqual(Slots.value(Link.payload(), T, T), "LO");
     SlotCases.take(SlotCases.payload(420, 0, "mgdl"));
-    Test.assertEqual(Slots.value(Link.payload(), T), "HI");
+    Test.assertEqual(Slots.value(Link.payload(), T, T), "HI");
     // a payload of a newer version: its glucose alone still fills the complications (no trend, no history)
     var newer = SlotCases.payload(175, 60, "mgdl");
     newer.put("v", SukraraFace.VERSION + 1);
     Link.reset();
     Link.accept(Link.readable(newer), T);
-    Test.assertEqualMessage(Slots.value(Link.payload(), T), "175", "a newer payload's glucose");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T), "175", "a newer payload's glucose");
     Test.assertEqualMessage(Slots.data(Link.payload(), T)[1], 0.0, "no trend");
     Test.assertEqualMessage(Slots.graph(Link.payload())[1], 0.0, "no history");
     Test.assertEqualMessage(Link.update(), SukraraFace.UPDATE_APP, "this app to update");
     var p = SlotCases.payload(120, 0, "mgdl");
     p.put("g", null);
     SlotCases.take(p);
-    Test.assertEqualMessage(Slots.value(Link.payload(), T), "---", "no reading");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T), "---", "no reading");
     p = SlotCases.payload(120, 0, "mgdl");
     p.put("sensor", {"s" => "warmup", "start" => T - 120, "ready" => T + 3000, "hold" => T + 3600});
     p.put("g", {"t" => T - 200, "v" => 120});
     SlotCases.take(p);
-    Test.assertEqualMessage(Slots.value(Link.payload(), T), "---", "warming up");
+    Test.assertEqualMessage(Slots.value(Link.payload(), T, T), "---", "warming up");
     Link.reset();
-    Test.assertEqualMessage(Slots.value(null, T), "---", "nothing from the phone");
+    Test.assertEqualMessage(Slots.value(null, T, T), "---", "nothing from the phone");
     return true;
 }
 
@@ -134,20 +141,72 @@ function slotsLog(logger as Logger) as Boolean {
     return true;
 }
 
-// the next background run: when the reading turns old, never within 5 min of the last temporal run; 5 min from now with
-// nothing to turn old
+// the next background run: when the reading turns old, never within 5 min of the last temporal run; a source every 5
+// minutes keeps the runs in step with its readings
 (:test)
 function slotsExpiry(logger as Logger) as Boolean {
     var now = 100000;
-    Test.assertEqualMessage(Expiry.next(now - 300, now + 240, now), now + 240, "a reading that turns old in 4 min");
-    Test.assertEqualMessage(Expiry.next(now - 60, now + 100, now), now + 240, "Garmin's floor: 5 min after the last run");
-    Test.assertEqualMessage(Expiry.next(now - 60, now + 270, now), now + 270, "the expiry after the floor");
-    Test.assertEqualMessage(Expiry.next(now - 600, now - 600, now), now + 300, "already old: every 5 min");
-    Test.assertEqualMessage(Expiry.next(null, null, now), now + 300, "nothing yet: in 5 min");
-    // a source every 5 minutes: not 5 min from now, since Garmin's floor would then put off the run that takes the old
-    // value away
-    Test.assertEqualMessage(Expiry.next(null, now + 426, now), now + 426, "a reading of a 5-minute source: when it turns old");
-    Test.assertEqualMessage(Expiry.next(now, now + 300, now), now + 300, "and the one it brought then: 5 min after it");
+    // a source every minute: the reading taken 61 s ago turns old in 4 min
+    Test.assertEqualMessage(Expiry.next(now - 300, now - 61, now + 240, now), now + 240, "a reading that turns old in 4 min");
+    Test.assertEqualMessage(Expiry.next(now - 60, now - 201, now + 100, now), now + 240, "Garmin's floor: 5 min after the last run");
+    Test.assertEqualMessage(Expiry.next(now - 60, now - 31, now + 270, now), now + 270, "the expiry after the floor");
+    Test.assertEqualMessage(Expiry.next(now - 600, now - 901, now - 600, now), now + 300, "already old: every 5 min");
+    Test.assertEqualMessage(Expiry.next(null, null, null, now), now + 300, "nothing yet: in 5 min");
+    // a source every 5 minutes (MiniMed: old 7:06 after the reading)
+    Test.assertEqualMessage(Expiry.next(null, now, now + 426, now), now + 426, "a 5-minute source: when it turns old");
+    Test.assertEqualMessage(Expiry.next(now, now - 126, now + 300, now), now + 300, "and the one it brought then: 5 min after it");
+    Test.assertEqualMessage(Expiry.next(now, now - 186, now + 240, now), now + 300, "a minute out of step: the floor");
+    Test.assertEqualMessage(Expiry.next(now, now - 187, now + 239, now), now + 539, "more: the run in step with the reading after next");
+    Test.assertEqualMessage(Expiry.next(now, now - 427, now - 1, now), now + 300, "old a second ago, nothing newer: in 5 min");
+    Test.assertEqualMessage(Expiry.next(now, now - 726, now - 300, now), now + 300, "still nothing: in step");
+    Test.assertEqualMessage(Expiry.next(null, now - 526, now - 100, now), now + 200, "the app's start: in step");
+    return true;
+}
+
+// THE FETCH ALONE, the phone's messages lost (#418): whenever the first run comes, how old a value gets in a complication
+// before the next run, and how often it is "---". A source [every] s whose readings reach the phone [delay] s later and
+// turn old [old] s after their time.
+(:test)
+module FetchAlone {
+    // [the oldest value that stood (s), the longest one stood old (s), runs that left "---", those after the second run]
+    function run(every as Number, delay as Number, old as Number) as Array<Number> {
+        var out = [0, 0, 0, 0] as Array<Number>;
+        for (var first = 0; first < every; first += every / 20) {
+            var now = 100000 / every * every + first;
+            for (var i = 0; i < 6; i++) {
+                var t = (now - delay) / every * every;
+                var next = Expiry.next(now, t, t + old, now);
+                Test.assertMessage(next >= now + 300, "never within Garmin's floor");
+                if (now < t + old && next <= Expiry.until(t, t + old)) {
+                    out[0] = next - t > out[0] ? next - t : out[0];
+                    out[1] = next - t - old > out[1] ? next - t - old : out[1];
+                } else {
+                    out[2] += 1;
+                    out[3] += i > 1 ? 1 : 0;
+                }
+                now = next;
+            }
+        }
+        return out;
+    }
+}
+
+(:test)
+function slotsFetchAlone(logger as Logger) as Boolean {
+    var names = ["Dexcom", "MiniMed", "CareLink", "Nightscout"];
+    var delays = [10, 65, 84, 107];
+    var olds = [421, 426, 451, 481];
+    for (var i = 0; i < 4; i++) {
+        var r = FetchAlone.run(300, delays[i], olds[i]);
+        logger.debug(names[i] + " " + r);
+        Test.assertMessage(r[0] <= 600, names[i] + ": never older than 10 min, as before #418: " + r[0]);
+        Test.assertMessage(r[1] <= 60, names[i] + ": old for a minute at most: " + r[1]);
+        Test.assertMessage(r[3] == 0, names[i] + ": in step from the second run, no \"---\" after it: " + r[3]);
+    }
+    var fast = FetchAlone.run(60, 60, 301);
+    logger.debug("a source every minute " + fast);
+    Test.assertMessage(fast[2] == 0, "a source every minute: never \"---\"");
+    Test.assertMessage(fast[0] <= 420, "a source every minute: 5 min after the fetch: " + fast[0]);
     return true;
 }
 
@@ -157,18 +216,20 @@ function slotsExpiry(logger as Logger) as Boolean {
 function slotsExpiryPlan(logger as Logger) as Boolean {
     var now = 100000;
     var d = -1;
-    Test.assertEqualMessage(Expiry.plan(null, now, now + 240, now).toString(), [now + 300, d].toString(),
+    Test.assertEqualMessage(Expiry.plan(null, now, now - 61, now + 240, now).toString(), [now + 300, d].toString(),
         "a temporal run, nothing registered (its Moment ran): 5 min after it, else the Duration");
-    Test.assertEqualMessage(Expiry.plan(null, null, now + 240, now).toString(), [now + 240, now + 300, d].toString(),
+    Test.assertEqualMessage(Expiry.plan(null, null, now - 61, now + 240, now).toString(), [now + 240, now + 300, d].toString(),
         "the app's start (the watch tells no last run): the expiry, else 5 min from now, else the Duration");
-    Test.assertEqualMessage(Expiry.plan(d, now - 120, now + 270, now).toString(), [now + 270, now + 300, d].toString(),
+    Test.assertEqualMessage(Expiry.plan(d, now - 120, now - 31, now + 270, now).toString(), [now + 270, now + 300, d].toString(),
         "a push while the Duration stands: the expiry replaces it");
-    Test.assertEqualMessage(Expiry.plan(now + 270, now - 120, now + 270, now).size(), 0,
+    Test.assertEqualMessage(Expiry.plan(now + 270, now - 120, now - 31, now + 270, now).size(), 0,
         "the expiry already registered: left alone");
-    Test.assertEqualMessage(Expiry.plan(now + 200, now - 120, now + 270, now).toString(), [now + 270, now + 300, d].toString(),
+    Test.assertEqualMessage(Expiry.plan(now + 200, now - 120, now - 31, now + 270, now).toString(), [now + 270, now + 300, d].toString(),
         "a newer reading: its own expiry");
-    Test.assertEqualMessage(Expiry.plan(now - 3600, null, null, now).toString(), [now + 300, d].toString(),
+    Test.assertEqualMessage(Expiry.plan(now - 3600, null, null, null, now).toString(), [now + 300, d].toString(),
         "a Moment that never ran: 5 min from now");
+    Test.assertEqualMessage(Expiry.plan(now + 30, null, now - 430, now - 129, now).size(), 0,
+        "the app opened while an old value waits for its run: the run stays, not 5 min from now");
     return true;
 }
 
