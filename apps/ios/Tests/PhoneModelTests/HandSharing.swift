@@ -68,6 +68,9 @@ final class HandSharing: SharingEngine {
         lines.append("\(entry.treatment.del ? "gone" : "entry") \(history) \(entry.treatment.a)")
     }
     func source(says state: String, until: Date?, of history: String) { lines.append("source \(history) \(state)") }
+    /// One's own pump each time it was handed over, and of which history; nil = none shows any more.
+    private(set) var pumps: [(said: String?, history: String)] = []
+    func pump(_ said: String?, of history: String) { pumps.append((said, history)) }
     func sensor(_ life: SensorInfo?, of history: String) {
         lines.append("sensor \(history) \(life == nil ? "none" : "on")")
     }

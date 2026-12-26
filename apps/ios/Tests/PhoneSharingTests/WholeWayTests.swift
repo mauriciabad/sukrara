@@ -135,6 +135,57 @@ struct WholeWayTests {
         await berta.runtime.stop()
     }
 
+    /// The pump the wearer sees, on the follower's device: its state, the doses of the hours, the set with its days.
+    @Test func thePumpToo() async throws {
+        let relay = try await LocalRelay()
+        defer { relay.stop() }
+        let phone = Iphone(relay)
+        await phone.world.start()
+        await phone.world.reading(120, minutesAgo: 1)
+        _ = await phone.sharing.set(name: "Ana")
+        let berta = FollowerPhone("Berta", relay)
+        let heard = HeardPump()
+        let listening = Task { for await one in await berta.runtime.pump() { await heard.add(one) } }
+        defer { listening.cancel() }
+        try await phone.lets(berta)
+        let t = Int64(Date().timeIntervalSince1970) - 30
+        var pump = PumpState()
+        pump.source = CareLinkPumpMap.info
+        pump.status = PumpStatus(
+            t: t, model: "minimed_780g", algorithm: .pump, automation: PumpAutomation(state: .automatic, t: t),
+            iob: PumpIob(units: 2.4, counts: .bolus, t: t), insulin: PumpInsulin(units: 112, t: t),
+            battery: PumpBattery(pct: 80, t: t))
+        pump.doses = [AutoDose(t: t - 1500, units: 0.05, bolus: false), AutoDose(t: t - 300, units: 0.3, bolus: true)]
+        pump.parts = [
+            PumpPart(
+                kind: .site, look: .set, type: "minimed-extended", lifeDays: 7, start: t - 2 * 86_400, by: .pump)
+        ]
+        await phone.world.tell(.pump(pump))
+        try await until("the pump") { await heard.state?.status?.iob?.units == 2.4 }
+        let said = try #require(await heard.state)
+        #expect(said.status?.model == "minimed_780g" && said.status?.automation?.state == .automatic)
+        #expect(said.status?.insulin?.units == 112 && said.status?.battery?.pct == 80)
+        #expect(said.doses.map(\.units) == [0.05, 0.3])
+        #expect(said.parts.map(\.type) == ["minimed-extended"] && said.parts.map(\.lifeDays) == [7])
+        await phone.world.tell(.pump(.none))
+        try await until("no pump") { await heard.isGone }
+        #expect(phone.survived.lines.isEmpty)
+        await berta.runtime.stop()
+    }
+
+    /// What a follower's hub is told of the pump.
+    private actor HeardPump {
+        private(set) var state: PumpUpdate?
+        private(set) var isGone = false
+        func add(_ one: FollowerPump) {
+            switch one {
+            case .source(_, let update): (state, isGone) = (update, false)
+            case .update(let update): if update.status != nil { state = update }
+            case .detach, .forget: isGone = true
+            }
+        }
+    }
+
     /// #402, by the desk's own words: the glucose of the person followed in between, and a restart in the middle.
     @Test func anotherPersonInBetween() async throws {
         let relay = try await LocalRelay()

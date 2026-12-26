@@ -78,8 +78,15 @@ final class PumpPart: HubPart, PumpAsks {
         // how long the pump's data counts moved: what iOS was given to ring later goes by it
         if !hub.own.rings.isEmpty, care.now != before || care.now.use != asked { hub.alerts.ringsMoved() }
         asked = care.now.use
+        tellFollowers()
     }
     private var asked = PumpCare.PumpUse()
+
+    /// One's own pump goes where one's own glucose goes, and nobody else's ever does.
+    func tellFollowers() {
+        guard hub.goesOut else { return }
+        hub.share?.pump(care.told(hub.look.config))
+    }
 
     /// *Where should your alerts ring?* was answered about another pump: every alert rings as set, and it is asked again.
     private func forgetRings() async {
