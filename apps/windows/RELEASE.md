@@ -13,6 +13,17 @@ every source the Mac reads, and be woken by it.
 
 *Who*: **W** the Windows session · **L** the logic's (iOS session, Kotlin) · **R** the release session · **Owner** only they can.
 
+## 0.1.0 is out
+
+2026-12-26, 5:23 AM: [Sukrara for Windows 0.1.0](https://github.com/mauriciabad/sukrara/releases/tag/windows-v0.1.0), of fd0c7ebe4, its own run green in every job (51888930297). Downloaded from
+the website and tried the same morning (at the end of this page). What still has an empty box below comes after it, by the owner's yes:
+
+- **By day, with the owner at the PC or their phone**: the night of 2026-12-26 beside the phone (its times are with the release session), a real account a source, an invite's QR code with the camera, *Pair nearby*,
+  away and back, the internet off, a dose from one device to the other for real, Narrator by ear.
+- **When there is one**: a second screen, Windows 10, ARM, a real very low, the PC's first real sleep with Sukrara watching.
+- **The Microsoft Store's version** with the widgets: branch `windows-store`, [docs/66](../../docs/66-windows-distribution.md#the-package-and-the-widgets-board).
+- **By hand, with made-up data**: another sound output, the start of a sound over Bluetooth, an update that doesn't open, Explorer ended.
+
 ## For the owner's yes: not before the first release
 
 Asked on 2026-12-26. The owner in the Windows session, about 01:45, when told that this yes and the restart were what was needed: "you can publish whevever you need. you can
@@ -75,7 +86,7 @@ Not in this list, so still before the release: the restart, last night beside th
 - [x] **Every timeline** of `contracts/alerts/scenarios` gives the alerts it says, over the app and the logic of the same commits. *L and W.*
       2026-12-25: 404 of 404 over 0a4a25c8a, app and logic in one tree (GitHub run 51752523070, job `logic`). Every push of `windows-app` plays them
       again, and the release commit's own run does (`windows-logic`).
-- [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.* Read on 2026-12-25 (app 27411d8df,
+- [x] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.* Read on 2026-12-25 (app 27411d8df,
       logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
       to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
       Windows' own notice. The second is cured since 2026-12-25: a window that takes no work for two minutes is ended and opened again (`MainThreadWatch`),
@@ -84,6 +95,7 @@ Not in this list, so still before the release: the restart, last night beside th
       Read again on 2026-12-25 (`next`'s 7ccc44afe): yes for the alerts, with a list before the first release: what a removed and reinstalled Sukrara starts
       with, what the setup says of a PC that sleeps, a history that survives *Go back*, somebody else in front of the PC, an update that matters, how a
       release is taken back, and what the website left out. All of it is written (branch `windows-before-release`), for *L* to look at.
+      2026-12-26: two outside reviews, all their findings settled, and the release session's own reading of everything since: yes.
 - [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, the logic killed, the app killed, and what *Start with
       Windows* runs, run by hand. *W*, the sounds when the house allows it. From the review, to see here: Java killed three times while readings come (it rings);
       the seconds from a ring to its sound, with laptop speakers, over Bluetooth and after ten frozen minutes; Sukrara muted in the volume mixer or
@@ -151,7 +163,7 @@ Not in this list, so still before the release: the restart, last night beside th
       encoding; the keys are DPAPI's, and the log has only lines such as `alerts low: rang`. The uninstaller asks *Delete your data too?*: yes and
       no tried on this PC, no answer in 45 s keeps them. The same look is part of every walk since (`NothingInTheClear`), of all six sources and both ways
       of following: green for all of them (run 51764329316).
-- [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
+- [x] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
       (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Walked again with the logic in it (ed6b55d72,
@@ -161,8 +173,8 @@ Not in this list, so still before the release: the restart, last night beside th
       on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*.
       One thing was left after that uninstall: what a click on a notification starts. Cured, and seen on that PC (53bed2dab, 2026-12-25, 22:10): open 5 s after
       installing; removed in 6 s, and Windows has no folder, start entry, link, uninstall entry, notification id or click of Sukrara's; the data stayed, and
-      the setup's step for *Start with Windows*, done before, is open again. Left: a
-      good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
+      the setup's step for *Start with Windows*, done before, is open again. A good
+      invite link: the owner's own, into the installed app, the same evening at 22:16; it followed their phone at once, with 2260 readings.
 - [x] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. The owner
       keeps a copy of it outside that Mac (their word to the iOS session, 2026-12-25). `windows-release.py key --key-file …` on that Mac, 2026-12-25 (the iOS
       session, at 60d59abe6): "this Mac's update key is the one Sukrara for Windows has", asked with the very file the owner copied. The keychain's own wasn't asked:
@@ -212,10 +224,12 @@ Not in this list, so still before the release: the restart, last night beside th
 
 ## 5. It is out, and everything says so
 
-- [ ] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
+- [x] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
       released. No page says *Coming to Windows*. *W.*
       2026-12-25: `/windows/` read against the app in both languages: following by link, QR code or Bluetooth, every source, no phone needed, a Dexcom
-      without an Android phone. Left: read once more as published, with the last pictures.
+      without an Android phone. 2026-12-26, as published: every page that names Windows, in both languages, none
+      says that it is coming; the button on `/windows/` and the home page, the size, the ARM link, both checksums, what Windows says, *Not tried yet*. For the next version: the picture of
+      Settings › Taskbar has one line from before, and on a phone the copy button covers digits of the checksum.
 - [x] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.* 2026-12-26: the README names Windows wherever it does what the Mac does
       (6b274f9f3); the rest was written with each change, as the checks ask. `release.py` makes 0.1.0 of `changes/windows-first.md`, which was read against the app.
 - [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
@@ -237,8 +251,12 @@ Not in this list, so still before the release: the restart, last night beside th
       minutes, arm64). A second copy of the update key: the owner keeps one since 2026-12-25 (3).
       2026-12-26, *R*: "the release session's look is done: yes". It read all of windows-before-release, windows-first-trial and windows-after-trial; two outside reviews,
       their findings settled; the full check of 9e2d9af1d green in every job (run 51865884283), and the release job's trial on it (run 51868874060).
-- [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
-- [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
+- [x] **Published**: the GitHub release `windows-v…` and its feed. *R and W.* 2026-12-26, 5:23 AM: `windows-v0.1.0`, both installers, both packages and SHA256SUMS.txt; the feed with two
+      signed items, served since 5:39 at the latest. Android's stays the latest release.
+- [x] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
+      2026-12-26, 5:39 to 5:44, Windows 11 (26300, x64, Spanish): by the page's button, 152038610 bytes, the checksum as on both pages and in SHA256SUMS.txt. Opened as a downloaded file Windows
+      warns word for word as the page says. Installed over the owner's 0.0.3: closed for 5 s, all of 2771 readings and 171 treatments there, following their phone again with the reading of 5:41, no
+      crash, no alert that wasn't. *Buscar actualizaciones…*: "Sukrara 0.1.0 es la versión más nueva." Over nothing, and uninstalled: 2026-12-25, 22:10, with 53bed2dab.
 
 ## Only the owner
 

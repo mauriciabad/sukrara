@@ -1,0 +1,6 @@
+• Alerts with System sound are heard: before, they only vibrated.
+• A very low after a gap always opens its page. Now and then the screen stayed dark until it rang again.
+• No data counts from a new scan of your sensor, so it rings in time if the sensor isn't found.
+• What you log during hours without internet reaches your followers once you're online.
+• Someone you let in hears no false No data at the start.
+Coming from before 0.26? Update every phone and Mac that shares glucose.

@@ -85,6 +85,10 @@ nonisolated struct LiveFiles: Sendable {
         let now = file.read(now: clock.now)
         return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource())
     }
+    /// A package's own file, `live/<name>.json`: what must survive the app's end. A setting in it has its place in the schema.
+    func store<Value: Codable & Sendable & Joinable>(_ name: String, _ clock: any TimeSource) -> JSONFileStore<Value> {
+        JSONFileStore(url: file("\(name).json"), clock: clock)
+    }
     func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
         JSONFileStore(url: file("look.json"), clock: clock)
     }
