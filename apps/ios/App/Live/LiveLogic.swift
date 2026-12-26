@@ -779,11 +779,25 @@ final class LiveLogic: Logic {
             // a site may take long to answer: what came before is told outside by then
             tellOutsideIfDue()
             if let answer = await desk.log(entries) {
-                if case .success = answer { await keepLog { $0.wrote(mine) } }
+                if case .success = answer { await keepLog { $0.wrote(mine) } } else { await keepOwn(entries) }
                 return answer
             }
             return await store(mine)
         }
+    }
+
+    /// The source stores all of `entries` or takes back what it had, as deleted what it didn't know. A pen's dose is known only here: what
+    /// it was stays, newer than that.
+    private func keepOwn(_ entries: [Treatment]) async {
+        guard let own = history?.files.log.own.entries else { return }
+        let back = entries.compactMap { entry in
+            own[entry.id].map { was in
+                var one = was
+                one.u = max(was.u, entry.u + 2)
+                return one
+            }
+        }
+        if !back.isEmpty { await keepLog { $0.own.merge(back) } }
     }
 
     /// Entries of the hub's own log, on the disk before anybody hears of them; the followers get them as every other. `pens`: what is known

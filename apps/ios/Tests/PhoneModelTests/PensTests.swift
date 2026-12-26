@@ -152,6 +152,21 @@ import Testing
         #expect(world.seen.log.entries == [gone])
     }
 
+    /// A change that the account's log couldn't keep whole is taken back there, as deleted what it had never heard of: the pen's dose stays.
+    @Test func aChangeTheAccountCouldNotKeepLosesNoDose() async throws {
+        let world = await world(SourceFacts(person: .yours, kind: .libreLinkUp))
+        #expect(try await scanAndSave(world) == nil)
+        world.desk.takes = .failure(.notStored)
+        var changed = dose
+        (changed.n, changed.u) = ("Dinner", dose.u + 1000)
+        #expect((try? await world.logic.log([changed, world.entry(.carbs, 20)]).get()) == nil)
+        var back = changed
+        (back.del, back.u) = (true, changed.u + 1)
+        await world.tell(.treatments(LogFacts(entries: [back])))
+        #expect(world.seen.log.entries.count == 1)
+        #expect(world.seen.log.entries.first.map { !$0.del && $0.a == 8.5 && $0.n.isEmpty } == true)
+    }
+
     /// A pump's bolus isn't what somebody typed: the pen's dose is another one.
     @Test func thePumpsBolusIsNotTheTypedDose() async throws {
         let world = await world(SourceFacts(person: .yours, kind: .careLink))
