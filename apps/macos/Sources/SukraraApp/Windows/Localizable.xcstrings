@@ -145,6 +145,22 @@
         }
       }
     },
+    "Dictation was interrupted. Press the microphone to go on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation was interrupted. Press the microphone to go on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado se ha interrumpido. Pulsa el micrófono para seguir"
+          }
+        }
+      }
+    },
     "Download" : {
       "localizations" : {
         "en" : {

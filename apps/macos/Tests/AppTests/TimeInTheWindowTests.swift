@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
+import Observation
 import SukraraCore
 import SukraraVoice
 import SwiftUI
@@ -563,5 +564,26 @@ import Testing
         try await host.key("\u{1b}", 53)
         #expect(try await host.becomes { got.cancelled == 1 })
         #expect(got.saved.isEmpty)
+    }
+
+    @Observable final class Alerts { var ringing: Set<String> = ["high"] }
+
+    /// A low that begins while somebody speaks closes the microphone; one that rang before doesn't keep it shut.
+    @Test func anAlertClosesTheMicrophone() async throws {
+        let listener = SyntheticListener([["4 de rápida"]]), alerts = Alerts()
+        let voice = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
+            patience: .init(first: .seconds(20), last: .seconds(20)))
+        let host = try await Host(
+            AddTreatmentView(
+                focus: .carbs, voice: voice, ringing: { alerts.ringing }, save: { _, _ in }, cancel: {}))
+        defer { host.window.close() }
+        voice.start(SaidForm())
+        #expect(try await host.becomes { voice.form?.fields.rapid == "4" })
+        #expect(voice.state == .listening)
+        alerts.ringing.insert("low")
+        #expect(try await host.becomes { voice.problem == .interrupted })
+        #expect(voice.state == .off && voice.form?.fields.rapid == "4")
+        #expect(try await host.becomes { !listener.isListening })
     }
 }

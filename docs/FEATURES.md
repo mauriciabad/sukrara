@@ -534,6 +534,10 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - The sentence can be typed or put right in the same line, also without a microphone. Typing in any field ends the listening: a hand always wins over the voice.
 - It says it listens (the moving waveform, the filled microphone) only once the microphone is open. It ends by itself 3 s after the last word, after 8 s without any, after a
   minute at most, and when the window is closed, covered or minimized. macOS shows its own microphone mark meanwhile.
+- **An alert that begins ends the listening** (`TreatmentDictation.interrupt`): what was heard stays, the line says *Dictation was interrupted. Press the microphone to go on*, and
+  it can be pressed again at once, also while the alert is up: *20 gramos de hidratos* is what somebody low wants to say. The alert's sound is a notification's, played by macOS and not by
+  Sukrara, and an open microphone changes nothing about it, but for Bluetooth headphones: opening *their* microphone would switch them to call quality. So Sukrara listens with the Mac's own
+  microphone while those are chosen, unless the lid is closed.
 - **Languages**: Spanish, Catalan and English, whatever the app's own; the first is the one highest in the person's own list, and the menu at the end of the line changes
   it (`voice.language`). Changing it while it listens starts over.
 - The line stays, once open, until the form is saved or closed, so nothing moves under the pointer on its way to *Save*.
@@ -549,7 +553,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 **States and exits**: *Off* → the microphone (⌘D). *First time* → macOS asks → *Allow*, or *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*, or type the
 sentence. *Not downloaded* → *Download* → its progress (*Stop*; it goes on with the window covered) → *is on this Mac now* → the microphone: it never opens by itself; *wasn't downloaded* → the microphone again. *Listening* → a pause, the microphone again (*Stop Dictation*),
 Escape, typing in a field, *Set*, or closing the window: what is filled in stays, to change or empty by hand. *Heard* → *Save*, *Cancel* / Escape (nothing saved), the microphone again, or the
-sentence put right. *Not clear* → say it again, correct the words, or fill in the field. *Nothing heard*, *No microphone found*, *stopped* → the microphone again, or type. VoiceOver:
+sentence put right. *Interrupted* (an alert) → the microphone again, *Save*, or by hand. *Not clear* → say it again, correct the words, or fill in the field. *Nothing heard*, *No microphone found*, *stopped* → the microphone again, or type. VoiceOver:
 *Start Dictation* / *Stop Dictation*; it is quiet while the microphone is open and reads the amounts, the time and what wasn't understood when it closes.
 
 ## Mac App Store version (Mac)

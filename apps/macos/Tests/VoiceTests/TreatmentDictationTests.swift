@@ -118,6 +118,31 @@ import Testing
         #expect(silent.state == .off)
     }
 
+    /// An alert begins, or the system takes the microphone: it closes at once, what was heard stays, and nothing is saved by it.
+    @Test func anAlertEndsIt() async throws {
+        let listener = SyntheticListener([["4 de rápida"]], lastWords: ["40 de rápida"])
+        var d = try await heard(listener)
+        d.interrupt()
+        #expect(d.state == .off && d.problem == .interrupted && d.form?.fields == four.fields)
+        try await Task.sleep(for: read)
+        #expect(!listener.isListening && d.form?.fields == four.fields)
+        #expect(await d.maySave(four))
+        // it does nothing while nobody is listened to
+        d.typed()
+        d.interrupt()
+        #expect(d.problem == nil)
+        d = try await heard(SyntheticListener([["4 de rápida"]]))
+        async let saves = d.maySave(four)
+        d.interrupt()
+        #expect(await !saves)
+        // closed from another thread, by the listener itself
+        let closed = SyntheticListener([["4 de rápida"]])
+        d = try await heard(closed)
+        await withCheckedContinuation { done in closed.close { done.resume() } }
+        try await settled(d)
+        #expect(d.problem == .interrupted && d.form?.fields == four.fields)
+    }
+
     /// Another field typed in, or the microphone pressed again, right after the voice changed one: that one still has to be read.
     @Test func typingDoesntHurryIt() async throws {
         let d = try await heard(SyntheticListener([["4 de rápida"]]), reading: .milliseconds(400))
