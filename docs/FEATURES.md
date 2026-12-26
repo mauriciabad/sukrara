@@ -5908,6 +5908,9 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   stays (saved with the runtime's record). One rule on the phone (the runtime's `AlertUiState.wristKinds`); a
   follower's phone applies it to its own rings and its own lock (`GarminLinkTest`, `WatchPayloadFixtureTest`,
   `AlertRuntimeTest`).
+- **Closed for now** (#429): the phone gives no Garmin watch the key its writes are signed with, as no version so far did (`GarminKeyTest`). So nothing
+  logged, undone or muted on one reaches the phone, and a write gets no answer. It opens once Connect IQ has the watch app that says what waited for
+  the key; until then the entries below say what the phone will do.
 - **Logging from the watch** (`garmin/WatchWrites`, `POST /sukrara/entries`; `WatchWritesTest`): rapid, long-acting,
   carbs, each signed (HMAC-SHA256) and with the watch's own id, which becomes the entry's id: a retry or replay is
   answered with the stored entry, never stored twice. It goes through the phone's own Add treatment
@@ -5921,7 +5924,7 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   waits for it), what the watch sends gets no answer and stays on it to come again, the log says why, and the app's row on the Garmin page says *Nothing you log or mute on it reaches this phone ·
   tap Send to try again, or restart the phone*, as a problem; each push asks again by itself. A key damaged for good is made
   anew. Every secret's name is read from the code by a test (`SecretNamesTest`), and the whole way, from the real store to the
-  log, is `WatchSignsTest`. Until the version that brought this, no phone gave a watch its key: nothing logged or muted there ever arrived.
+  log, is `WatchSignsTest`.
 - **Not logged from your watch** (`NotLogged`, `NotLoggedGroup`, `WatchTreatments`; payload README *What waited for a key*):
   what the watch sent too late, after waiting for this phone's key (the watch says so, `late`; of a watch app from before, what is from
   before this phone made it) or after a day, is never logged by itself: the person may

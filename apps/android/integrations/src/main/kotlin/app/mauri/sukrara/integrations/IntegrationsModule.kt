@@ -631,7 +631,10 @@ class IntegrationsModule(
             if (open) pump.onStart { emit(none) } else flowOf(none)
         }
 
-    /** Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback (docs/43, docs/47). */
+    /**
+     * Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback
+     * (docs/43, docs/47). The watch app signs what it writes with a [WatchKey], once this phone gives it one.
+     */
     val aura =
         GarminLink(
             settings,

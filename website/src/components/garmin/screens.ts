@@ -66,12 +66,12 @@ export const SCREENS = {
 	logged: {
 		cfg: { screen: 'logDone' },
 		title: L('Logged', 'Registrado'),
-		note: L('In the phone’s log too, with Undo.', 'También en el registro del móvil, con Deshacer.'),
+		note: L('Once your phone has it, with Undo.', 'Cuando tu móvil lo tiene, con Deshacer.'),
 	},
 	queued: {
 		cfg: { screen: 'waits' },
 		title: L('Phone away', 'Móvil lejos'),
-		note: L('It waits on the watch: send it now, or undo it.', 'Espera en el reloj: envíalo ahora o deshazlo.'),
+		note: L('It waits on the watch, and you can undo it.', 'Espera en el reloj, y puedes deshacerlo.'),
 	},
 	muteLengths: {
 		cfg: { screen: 'muteLengths' },

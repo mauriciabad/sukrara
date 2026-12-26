@@ -115,7 +115,7 @@
     <string name="in_garmin_field">Sukrara data field</string>
     <string name="in_garmin_field_idle">hasn\'t asked this phone lately (it asks during an activity)</string>
     <string name="in_garmin_aura_what">Your glucose, and how far out of range you are, at a glance</string>
-    <string name="in_garmin_app_what">Your glucose in the glance list and complications; log treatments and answer alerts from your wrist</string>
+    <string name="in_garmin_app_what">Your glucose in the glance list and complications, its graph and your numbers, and alerts on your wrist</string>
     <string name="in_garmin_field_what">Your glucose on screen during a workout</string>
     <string name="in_garmin_aura_inline">the Sukrara Aura watch face</string>
     <string name="in_garmin_app_inline">the Sukrara watch app</string>

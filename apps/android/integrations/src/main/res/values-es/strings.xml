@@ -106,7 +106,7 @@
     <string name="in_garmin_field">Campo de datos Sukrara</string>
     <string name="in_garmin_field_idle">no ha preguntado a este móvil últimamente (pregunta durante una actividad)</string>
     <string name="in_garmin_aura_what">Tu glucosa, y cuánto te alejas del rango, de un vistazo</string>
-    <string name="in_garmin_app_what">Tu glucosa en los vistazos y las complicaciones; registra tratamientos y responde a las alertas desde la muñeca</string>
+    <string name="in_garmin_app_what">Tu glucosa en los vistazos y las complicaciones, su gráfica y tus números, y las alertas en la muñeca</string>
     <string name="in_garmin_field_what">Tu glucosa en pantalla durante un entrenamiento</string>
     <string name="in_garmin_aura_inline">la esfera Sukrara Aura</string>
     <string name="in_garmin_app_inline">la app de reloj Sukrara</string>

@@ -239,13 +239,19 @@ class WatchWritesTest {
         }
     }
 
+    /**
+     * A phone that gives no key, met by a watch that has one of before (#429: closed again after it was open). `sig` would keep what
+     * was logged in between on the watch until another key comes, and this phone's stays the same: no answer, and it comes again.
+     */
     @Test
-    fun noKeyOnThePhoneSignsNothing() {
-        val c = entries.getValue("cases").jsonArray[0].jsonObject
+    fun aPhoneThatGivesNoKeyTakesNothingAndAnswersNothing() {
         val port = Port()
-        val a = WatchWrites(null, port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.ENTRIES, c))
-        assertTrue(a.body.contains("\"r\":\"sig\""))
-        assertTrue(port.got.isEmpty())
+        val writes = WatchWrites(null, port, null, clock, log = { SentLog.line(it) })
+        for ((path, file) in mapOf(WatchWrites.ENTRIES to entries, WatchWrites.UNDO to undos, WatchWrites.MUTE to mutes)) {
+            val a = writes.answer(request(path, file.getValue("cases").jsonArray[0].jsonObject))
+            assertEquals(path, HttpAnswer("503 Service Unavailable", "{}"), a)
+        }
+        assertTrue(port.got.isEmpty() && port.late.isEmpty() && port.undos.isEmpty())
     }
 
     /**

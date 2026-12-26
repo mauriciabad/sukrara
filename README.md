@@ -201,8 +201,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   pump, on the pump's own arrows as it shows them).
 - Unacknowledged very lows can alert the people who follow you.
 - Quick actions in notifications: Treatment, Remind less, Mute (15 min to 2 h, or a length you type).
-- On a Garmin watch with the Sukrara watch app: the alert on your wrist with the same three actions when it rings on
-  your locked phone (never twice with the phone in your hand, nor again once you've seen it), and Mute all alerts from
+- On a Garmin watch with the Sukrara watch app: the alert on your wrist when it rings on your locked phone (never
+  twice with the phone in your hand, nor again once you've seen it). Its actions and *Mute alerts* are [Planned]: no Sukrara for
+  Android out so far takes them from
   the watch.
 - On a Pebble: alerts that ring on your locked phone, from Sukrara's watch face or app where one is open (it vibrates and says why), else
   as a notification with *Mute 30 min* and *Mute 1 h*. If you want, the phone opens Sukrara on the watch for an alert, it keeps vibrating, or it
@@ -239,8 +240,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Your last 24 h of logs on the home screen, and a Treatments page with 31 days: each treatment with its chart marker,
   the glucose and trend when you logged it, and a mark only when it isn't in LibreView yet. Tap a treatment to
   edit it or add a note (pen doses too) in a sheet; swipe it away to delete, with Undo.
-- From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual amounts
-  a tap away, hold START to log, Undo for 10 s. With the phone out of reach the watch keeps the entry and sends it,
+- [Planned]: From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual
+  amounts a tap away. No Sukrara for Android out so far takes them, so log on the phone. One that does gets each from the watch,
   with its own time, when the phone is back; until then the app says what waits and since when, to send now or undo.
 - From a Pebble with the Sukrara watch app: rapid or long-acting insulin or carbs with the buttons, hold to log, Undo for 10 s. With the phone
   out of reach the watch keeps the entry, says it isn't logged yet, and sends it once the app is open near the phone.

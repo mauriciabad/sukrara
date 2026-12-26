@@ -238,7 +238,7 @@ class WatchKey(
  * alert runtime's [alerts]); every answer about a write is a 200 with `{id, r, …}`.
  */
 class WatchWrites(
-    /** null = nothing is signed, nothing taken. */
+    /** null = this phone gives its watches no key: nothing is taken, and nothing answered ([checked]). */
     private val key: WatchKey?,
     private val entries: WatchEntries,
     private val alerts: AlertControls?,
@@ -268,8 +268,8 @@ class WatchWrites(
     private val broughtBack = HashMap<String, Long>()
 
     /**
-     * The answer to [req]; what the phone couldn't do (its key couldn't be read, its storage failed, no time) is none, and the
-     * watch keeps the write.
+     * The answer to [req]; what the phone couldn't do (it has no key or couldn't read it, its storage failed, no time) is none, and
+     * the watch keeps the write.
      */
     fun answer(req: HttpRequest): HttpAnswer =
         runBlocking {
@@ -471,8 +471,9 @@ class WatchWrites(
     }
 
     /**
-     * The signature and the send time: null when both hold, else the answer. A key that can't be read now is no wrong signature:
-     * after `sig` the watch waits for another key, which never comes, so there is no answer then and it sends the write again.
+     * The signature and the send time: null when both hold, else the answer. A key that can't be read now, or that this phone doesn't
+     * give (yet, or not any more), is no wrong signature: after `sig` the watch waits for another key, and this phone's, once it is
+     * there, may be the one that watch has. So there is no answer then, and it sends the write again.
      */
     private suspend fun checked(
         id: String,
@@ -480,7 +481,7 @@ class WatchWrites(
         s: String,
         mac: String,
     ): HttpAnswer? {
-        val k = checkNotNull((key ?: return ok(id, "sig")).get()) { "no key" }
+        val k = checkNotNull(key?.get()) { "no key" }
         if (!MessageDigest.isEqual(sign(k, signed).toByteArray(), mac.lowercase().toByteArray())) return ok(id, "sig")
         val now = clock.now().epochSecond
         val sent = s.toLongOrNull()

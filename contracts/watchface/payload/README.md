@@ -333,7 +333,7 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 
 | `r` | When | Stored? | The watch |
 |---|---|---|---|
-| `sig` | `mac` doesn't match (or the phone takes no writes at all) | no | keeps it; sends it again once a push brought another key (another app on the phone can't sign) |
+| `sig` | `mac` doesn't match | no | keeps it; sends it again once a push brought another key (another app on the phone can't sign) |
 | `clock` | `s` more than 300 s from the phone's clock; the answer has `now` (the phone's clock) | no | sets `lead` from `now` and sends it again at once (a replay outside that window also ends here) |
 | `id` | `id` isn't a lowercase UUID v4 | no | drops it (a bug) |
 | `kind` | `k` isn't one of the three (notes stay the phone's) | no | drops it |
@@ -346,8 +346,11 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 
 A request that isn't one (another path: 404; another method: 405; over 1 KB: 413; no parseable body or a field
 missing: 400 with `{r: bad}`) stores nothing. What the phone couldn't do (its key can't be read for now, its storage failed, no
-time) is a 503 without an answer: the watch keeps the write and sends it again. Never `sig` for a key that can't be read: the
-watch would wait for another one, and this phone's stays the same.
+time) is a 503 without an answer: the watch keeps the write and sends it again. **So is every write to a phone that gives no key.** Never
+`sig` for either: the watch would wait for another key, and this phone's stays the same.
+
+**Closed for now**: Android gives no Garmin watch a key and answers none of its writes, until Connect IQ has the watch app that says what waited
+for the key (#429; `GarminKeyTest`). *Old and new* below has what each side does meanwhile.
 
 **Not logged** (the watch, `../app/SPEC.md` §6): an entry that leaves the outbox any other way than into the log (a drop above, or the
 25th waiting pushes the oldest out) is said on the glance and when the app opens, until the person has seen it or a payload's `tx.i` has it
@@ -368,8 +371,8 @@ runtime's quiet in `st` / `ring`.
 
 ### What waited for a key
 
-The outbox sends all it holds as soon as a push brings a key. A phone near its watch used to have none (#429: from the
-app's first version, 22 November 2026, to the phone version that fixed it), another phone, or one restored, makes a new
+The outbox sends all it holds as soon as a push brings a key. A phone near its watch had none (#429: from the
+app's first version, 22 November 2026, to the phone version that gives it), another phone, or one restored, makes a new
 one, and Garmin Connect can hold the push that brings it for hours. An entry that the watch **couldn't sign** didn't wait for the
 phone to be near; it waited, perhaps with the phone in the person's hand, for something they can't see. They have seen *Waiting
 for the phone* and may have logged it there. So nothing of it takes effect by itself.
@@ -402,10 +405,10 @@ to be near, however long: the rule of 22 November (`../app/SPEC.md` §13) holds 
 
 Old and new, the watch app of 26 December 2026 and the phone version that gives the key:
 
-| | A phone that gives no key (every release before #429's) | A phone that gives it |
+| | A phone that gives no key (every release so far) | A phone that gives it |
 |---|---|---|
 | **The watch app before** (0.20.0) | nothing arrives: all it logs and mutes stays as *Waiting for the phone* | from the key on, logging works. What was taken before the key is listed on the phone, and on the watch its *Waiting for the phone* just goes; what was confirmed between the key and its arrival is logged by itself. No mute is done |
-| **The new watch app** | nothing arrives. A mute leaves after 10 minutes; of more than 24 waiting the oldest leaves and is said as *Not logged* | logging and muting work. What waited for the key is listed on the phone and said on the watch, also what the watch app before had left in the outbox; what only waited for the phone is logged |
+| **The new watch app** | nothing arrives. A mute leaves after 10 minutes; of more than 24 waiting the oldest leaves and is said as *Not logged*. Signed with a key of before (the phone gave one once), it gets no answer and is logged when the phone gives that key again, up to a day later | logging and muting work. What waited for the key is listed on the phone and said on the watch, also what the watch app before had left in the outbox; what only waited for the phone is logged |
 
 ## Undo from the watch
 
