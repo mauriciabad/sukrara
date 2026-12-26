@@ -58,10 +58,10 @@ struct SensorEndView: View {
                             Text(Self.day(reminder)).foregroundStyle(Color.primary)
                         }
                     }
-                    .greyed(quiet)
+                    .greyedWhole(quiet)
                 }
                 .onDelete { gone in if let i = gone.first { delete(now.reminders[i]) } }
-                Button("Add Reminder", systemImage: "plus") { editing = Edited() }.greyed(quiet ?? isFull)
+                Button("Add Reminder", systemImage: "plus") { editing = Edited() }.greyedWhole(quiet ?? isFull)
             } header: {
                 Text("Reminders")
             } footer: {

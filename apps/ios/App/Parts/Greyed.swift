@@ -42,6 +42,9 @@ extension View {
     /// hint and finds the fix right after it.
     func greyed(_ why: Greyed?) -> some View { modifier(GreyedModifier(why: why)) }
 
+    /// For a row whose words iOS doesn't dim with it: plain text, an amount, a `Label`'s own.
+    func greyedWhole(_ why: Greyed?) -> some View { opacity(why == nil ? 1 : 0.45).greyed(why) }
+
     /// A greyed row says what it needs under itself too, not dimmed.
     func greyedRow(_ why: Greyed, says needs: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 0) {

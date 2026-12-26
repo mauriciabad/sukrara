@@ -457,7 +457,7 @@ private struct RemindersSection: View {
                         Text(Self.day(reminder.days)).foregroundStyle(Color.primary)
                     }
                 }
-                .greyed(rows)
+                .greyedWhole(rows)
             }
             .onDelete { gone in
                 set { $0.set(kept.reminders.enumerated().filter { !gone.contains($0.offset) }.map(\.element)) }
@@ -471,7 +471,7 @@ private struct RemindersSection: View {
                     Image(systemName: "plus")
                 }
             }
-            .greyed(
+            .greyedWhole(
                 rows
                     ?? .unless(
                         kept.reminders.count < SetReminders.most, .pump("\(SetReminders.most) reminders at most")))

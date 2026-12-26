@@ -207,7 +207,7 @@ private struct PartsSection: View {
         } label: {
             Text(title)
         }
-        .greyed(care.noPump ?? .unless(left != nil, .pump("Your pump doesn’t send this")))
+        .greyedWhole(care.noPump ?? .unless(left != nil, .pump("Your pump doesn’t send this")))
     }
 }
 
