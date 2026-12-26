@@ -70,16 +70,17 @@ internal fun VoiceRow(
     onOptions: () -> Unit,
     note: @Composable () -> Unit,
 ) {
-    if (voice == null) return note()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val reduced = LocalReducedMotion.current
         AnimatedContent(
-            voice.listening,
+            voice?.takeIf { it.listening },
             Modifier.weight(1f),
+            // the words change under it, only the change to and from it moves
+            contentKey = { it != null },
             transitionSpec = { Motion.fadeThrough(reduced) },
             label = "voice",
-        ) { on -> if (on) ListeningBox(voice, onOptions) else note() }
-        VoiceButton(voice, onTap)
+        ) { on -> if (on != null) ListeningBox(on, onOptions) else note() }
+        voice?.let { VoiceButton(it, onTap) }
     }
 }
 

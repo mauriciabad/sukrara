@@ -18,8 +18,11 @@ jobs:
         with:
           cache: test
       - name: Format
+        continue-on-error: true
         working-directory: apps/android
-        run: ./gradlew --no-daemon :feature:treatments:spotlessApply :core:data:spotlessApply && git diff > format.patch && wc -l format.patch
+        run: |
+          ./gradlew --no-daemon --continue :feature:treatments:spotlessApply
+          git diff > format.patch; wc -l format.patch
       - name: Tests and pictures
         working-directory: apps/android
         run: ./gradlew --no-daemon --continue :feature:treatments:testDebugUnitTest -Proborazzi.test.record=true

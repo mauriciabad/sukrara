@@ -495,7 +495,7 @@ fun TreatmentDialogContent(
         choosing = on
     }
     // what needs the fields' room while the time is open
-    val covered = options || open && (active.time.calendar || active.time.typing)
+    val covered = options || (open && (active.time.calendar || active.time.typing))
     val greyed = active.greyed(clock, zone)
     val save = {
         val at = now()
