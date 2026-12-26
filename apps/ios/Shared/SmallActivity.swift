@@ -14,7 +14,7 @@ struct SmallActivityView: View {
         if let shown {
             if shown.waits { waiting(shown) } else { card(shown) }
         } else {
-            Text("Not updated any more", tableName: "Widgets").font(.footnote).foregroundStyle(.secondary).padding(10)
+            Text("Not updated any more", tableName: "Outside").font(.footnote).foregroundStyle(.secondary).padding(10)
         }
     }
 
@@ -57,16 +57,16 @@ struct SmallActivityView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Group {
                     if shown.needsOpenApp {
-                        Text("Looking for the sensor", tableName: "Widgets")
+                        Text("Looking for the sensor", tableName: "Outside")
                     } else if shown.warmUp != nil {
-                        Text("Sensor warming up", tableName: "Widgets")
+                        Text("Sensor warming up", tableName: "Outside")
                     } else {
-                        Text("Waiting for the first reading", tableName: "Widgets")
+                        Text("Waiting for the first reading", tableName: "Outside")
                     }
                 }
                 .font(.footnote).fontWeight(.semibold)
                 if shown.warmUp != nil, let ready = shown.ready {
-                    Text("Ready at \(Text(ready, style: .time))", tableName: "Widgets")
+                    Text("Ready at \(Text(ready, style: .time))", tableName: "Outside")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }

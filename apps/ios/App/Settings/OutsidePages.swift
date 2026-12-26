@@ -75,21 +75,23 @@ struct LiveActivityView: View {
                 }
                 Section {
                     Text(
-                        "While iPhone charges on its side, it fills the screen: your glucose beside your bed.",
-                        tableName: "Widgets")
+                        .widgets("While iPhone charges on its side, it fills the screen: your glucose beside your bed.")
+                    )
                 } header: {
-                    Text("StandBy", tableName: "Widgets")
+                    Text(.widgets("StandBy"))
                 }
                 Section {
                     Text(
-                        "In the car it's on CarPlay's Dashboard, with every reading: the glucose, its arrow, its time and the graph.",
-                        tableName: "Widgets")
+                        .widgets(
+                            "In the car it's on CarPlay's Dashboard, with every reading: the glucose, its arrow, its time and the graph."
+                        ))
                 } header: {
                     Text(verbatim: "CarPlay")
                 } footer: {
                     Text(
-                        "Everyone in the car sees it. To hide it there, turn off Live Activities in Settings on the car's screen.",
-                        tableName: "Widgets")
+                        .widgets(
+                            "Everyone in the car sees it. To hide it there, turn off Live Activities in Settings on the car's screen."
+                        ))
                 }
             }
         }
@@ -133,7 +135,7 @@ private struct ActivityChoices: View {
                     Text(verbatim: Durations.text($0 * 60)).tag(Int?.some($0))
                 }
             } label: {
-                Text("Time Shown", tableName: "Widgets")
+                Text(.widgets("Time Shown"))
             }
             Picker(selection: place.slots) {
                 same(count(look.config.metricsShown)).tag(Int?.none)
@@ -141,30 +143,31 @@ private struct ActivityChoices: View {
                     Text(verbatim: count(n)).tag(Int?.some(n))
                 }
             } label: {
-                Text("Metrics Shown", tableName: "Widgets")
+                Text(.widgets("Metrics Shown"))
             }
             Picker(selection: place.sensor) {
                 same(word(look.config.sensorTime)).tag(Bool?.none)
                 Text(verbatim: word(true)).tag(Bool?.some(true))
                 Text(verbatim: word(false)).tag(Bool?.some(false))
             } label: {
-                Text("Sensor Time Left", tableName: "Widgets")
+                Text(.widgets("Sensor Time Left"))
             }
         } header: {
-            Text("What It Shows", tableName: "Widgets")
+            Text(.widgets("What It Shows"))
         } footer: {
             if look.place.hours == nil, look.config.hours > ActivityCard.mostHours {
                 Text(
-                    "The app shows \(Durations.text(look.config.hours * 60)). A Live Activity has room for \(Durations.text(ActivityCard.mostHours * 60)) at most.",
-                    tableName: "Widgets")
+                    .widgets(
+                        "The app shows \(Durations.text(look.config.hours * 60)). A Live Activity has room for \(Durations.text(ActivityCard.mostHours * 60)) at most."
+                    ))
             }
         }
     }
 
-    private func same(_ now: String) -> Text { Text("Same as the App (\(now))", tableName: "Widgets") }
-    private func count(_ n: Int) -> String { n == 0 ? String(localized: "None", table: "Widgets") : "\(n)" }
+    private func same(_ now: String) -> Text { Text(.widgets("Same as the App (\(now))")) }
+    private func count(_ n: Int) -> String { n == 0 ? String(localized: .widgets("None")) : "\(n)" }
     private func word(_ on: Bool) -> String {
-        on ? String(localized: "On", table: "Widgets") : String(localized: "Off", table: "Widgets")
+        on ? String(localized: .widgets("On")) : String(localized: .widgets("Off"))
     }
 }
 
@@ -191,8 +194,7 @@ struct WidgetsView: View {
                 } header: {
                     Text("Home Screen")
                 } footer: {
-                    Text(
-                        "To choose what a widget shows, touch and hold it, then tap Edit Widget.", tableName: "Widgets")
+                    Text(.widgets("To choose what a widget shows, touch and hold it, then tap Edit Widget."))
                 }
                 if let snapshot {
                     Section {
@@ -211,23 +213,23 @@ struct WidgetsView: View {
                     Text("iPhone lets a widget change only now and then. An old value is crossed out, with its time.")
                 }
                 Section {
-                    NumberedRow(number: 1, text: "Lay iPhone on its side while it charges", table: "Widgets")
-                    NumberedRow(number: 2, text: "Swipe to the two widgets, then touch and hold one", table: "Widgets")
-                    NumberedRow(number: 3, text: "Tap + and choose Sukrara", table: "Widgets")
+                    NumberedRow(number: 1, text: .widgets("Lay iPhone on its side while it charges"))
+                    NumberedRow(number: 2, text: .widgets("Swipe to the two widgets, then touch and hold one"))
+                    NumberedRow(number: 3, text: .widgets("Tap + and choose Sukrara"))
                 } header: {
-                    Text("StandBy", tableName: "Widgets")
+                    Text(.widgets("StandBy"))
                 }
                 Section {
-                    NumberedRow(
-                        number: 1, text: "In iPhone's Settings, tap General, CarPlay, then your car", table: "Widgets")
-                    NumberedRow(number: 2, text: "Tap Widgets, then Add Widgets", table: "Widgets")
-                    NumberedRow(number: 3, text: "Choose Sukrara", table: "Widgets")
+                    NumberedRow(number: 1, text: .widgets("In iPhone's Settings, tap General, CarPlay, then your car"))
+                    NumberedRow(number: 2, text: .widgets("Tap Widgets, then Add Widgets"))
+                    NumberedRow(number: 3, text: .widgets("Choose Sukrara"))
                 } header: {
                     Text(verbatim: "CarPlay")
                 } footer: {
                     Text(
-                        "There and in StandBy the small widgets have less on them, to be read at a glance. Everyone in the car sees them. The Live Activity is in the car by itself, and newer.",
-                        tableName: "Widgets")
+                        .widgets(
+                            "There and in StandBy the small widgets have less on them, to be read at a glance. Everyone in the car sees them. The Live Activity is in the car by itself, and newer."
+                        ))
                 }
             }
         }
@@ -238,11 +240,11 @@ struct WidgetsView: View {
 
 extension GlucoseWidget {
     /// Its name where iOS lists the widgets.
-    var name: LocalizedStringKey {
+    var name: LocalizedStringResource {
         switch self {
-        case .both: "Glucose and graph"
-        case .value: "Glucose only"
-        case .graph: "Graph only"
+        case .both: .widgets("Glucose and graph")
+        case .value: .widgets("Glucose only")
+        case .graph: .widgets("Graph only")
         }
     }
 }
@@ -268,7 +270,7 @@ private struct HomeWidgets: View {
                         .background(
                             Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark)),
                             in: .rect(cornerRadius: 26))
-                        Text(widget.name, tableName: "Widgets").font(.caption).foregroundStyle(.secondary)
+                        Text(widget.name).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

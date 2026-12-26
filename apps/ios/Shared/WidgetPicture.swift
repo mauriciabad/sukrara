@@ -124,13 +124,13 @@ struct LineText: View {
         case .now(let value, let arrow, let at):
             Text(
                 "\(Text(verbatim: [value, arrow].compactMap(\.self).joined(separator: " "))) · \(Text(at, style: .time))",
-                tableName: "Widgets")
+                tableName: "Outside")
         case .was(let value, let at):
-            Text("Was \(Text(verbatim: value)) · \(Text(at, style: .time))", tableName: "Widgets")
-        case .noReading(let since?): Text("No reading since \(Text(since, style: .time))", tableName: "Widgets")
-        case .noReading(nil): Text("No readings yet", tableName: "Widgets")
-        case .warmingUp: Text("Sensor warming up", tableName: "Widgets")
-        case .ended: Text("Sensor ended", tableName: "Widgets")
+            Text("Was \(Text(verbatim: value)) · \(Text(at, style: .time))", tableName: "Outside")
+        case .noReading(let since?): Text("No reading since \(Text(since, style: .time))", tableName: "Outside")
+        case .noReading(nil): Text("No readings yet", tableName: "Outside")
+        case .warmingUp: Text("Sensor warming up", tableName: "Outside")
+        case .ended: Text("Sensor ended", tableName: "Outside")
         }
     }
 }
@@ -147,10 +147,10 @@ struct NoGlucose: View {
                 Text(verbatim: GlucoseCard.noValueText).font(.system(size: 24, weight: .bold, design: .rounded))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Open Sukrara", tableName: "Widgets"))
-        case .accessoryInline: Text("Open Sukrara", tableName: "Widgets")
+            .accessibilityLabel(Text("Open Sukrara", tableName: "Outside"))
+        case .accessoryInline: Text("Open Sukrara", tableName: "Outside")
         default:
-            Text("Open Sukrara", tableName: "Widgets")
+            Text("Open Sukrara", tableName: "Outside")
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

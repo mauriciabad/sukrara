@@ -343,12 +343,11 @@ struct BackToOtherPhoneSection: View {
 /// A step the person does in another place of the iPhone.
 struct NumberedRow: View {
     let number: Int
-    let text: LocalizedStringKey
-    var table: String?
+    let text: LocalizedStringResource
 
     var body: some View {
         Label {
-            Text(text, tableName: table)
+            Text(text)
         } icon: {
             Text(verbatim: "\(number)").font(.title3.weight(.semibold)).foregroundStyle(.tint)
         }

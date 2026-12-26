@@ -111,7 +111,7 @@ struct AboutLine: View {
                 if shown.isOld {
                     Text(
                         "Last reading \(Text(.currentDate, format: .reference(to: shown.at, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, thresholdField: .month)))",
-                        tableName: "Widgets"
+                        tableName: "Outside"
                     )
                     .foregroundStyle(.secondary)
                     // a text that goes on by itself takes all the room there is
@@ -137,25 +137,25 @@ struct WaitingText: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let name = shown.snapshot.name { Text(verbatim: name).font(.footnote).fontWeight(.semibold) }
                 if shown.needsOpenApp {
-                    Text("Looking for the sensor", tableName: "Widgets").font(.headline)
+                    Text("Looking for the sensor", tableName: "Outside").font(.headline)
                     Text(
                         "Open Sukrara and keep it open until the sensor is found. No glucose or alerts until then.",
-                        tableName: "Widgets"
+                        tableName: "Outside"
                     )
                     .font(.subheadline).foregroundStyle(.secondary)
                 } else if shown.warmUp != nil, let ready = shown.ready {
-                    Text("Sensor warming up", tableName: "Widgets").font(.headline)
+                    Text("Sensor warming up", tableName: "Outside").font(.headline)
                     Text(
-                        "Ready at \(Text(ready, style: .time)). No glucose or alerts until then.", tableName: "Widgets"
+                        "Ready at \(Text(ready, style: .time)). No glucose or alerts until then.", tableName: "Outside"
                     )
                     .font(.subheadline).foregroundStyle(.secondary)
                 } else {
-                    Text("Waiting for the first reading", tableName: "Widgets").font(.headline)
+                    Text("Waiting for the first reading", tableName: "Outside").font(.headline)
                     if let ready = shown.ready {
-                        Text("The warm-up ended at \(Text(ready, style: .time)).", tableName: "Widgets")
+                        Text("The warm-up ended at \(Text(ready, style: .time)).", tableName: "Outside")
                             .font(.subheadline).foregroundStyle(.secondary)
                     } else {
-                        Text("No glucose or alerts until then.", tableName: "Widgets")
+                        Text("No glucose or alerts until then.", tableName: "Outside")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
@@ -172,7 +172,7 @@ struct WarmUpRing: View {
 
     var body: some View {
         ProgressView(timerInterval: warmUp, countsDown: false) {
-            Text("Sensor warming up", tableName: "Widgets")
+            Text("Sensor warming up", tableName: "Outside")
         } currentValueLabel: {
             EmptyView()
         }
@@ -187,10 +187,10 @@ struct EndedText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Open Sukrara to show your glucose here again", tableName: "Widgets").font(.headline)
+            Text("Open Sukrara to show your glucose here again", tableName: "Outside").font(.headline)
             (alertsGoOn
-                ? Text("iPhone ends this after 8 hours. Your alerts go on.", tableName: "Widgets")
-                : Text("iPhone ends this after 8 hours.", tableName: "Widgets"))
+                ? Text("iPhone ends this after 8 hours. Your alerts go on.", tableName: "Outside")
+                : Text("iPhone ends this after 8 hours.", tableName: "Outside"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
