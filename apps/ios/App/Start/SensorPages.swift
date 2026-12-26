@@ -344,10 +344,11 @@ struct BackToOtherPhoneSection: View {
 struct NumberedRow: View {
     let number: Int
     let text: LocalizedStringKey
+    var table: String?
 
     var body: some View {
         Label {
-            Text(text)
+            Text(text, tableName: table)
         } icon: {
             Text(verbatim: "\(number)").font(.title3.weight(.semibold)).foregroundStyle(.tint)
         }

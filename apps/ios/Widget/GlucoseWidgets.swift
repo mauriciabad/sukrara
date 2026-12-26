@@ -56,7 +56,8 @@ struct GlucoseAndGraphWidget: Widget {
         ) { GlucoseWidgetView(widget: .both, entry: $0) }
         .configurationDisplayName("Glucose and graph")
         .description("Your glucose, its trend, time in range and the last hours.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge] + .wholePage + [.accessoryRectangular])
+        .supportedFamilies(
+            [.systemSmall, .systemMedium, .systemLarge] + [WidgetFamily].wholePage + [.accessoryRectangular])
     }
 }
 
@@ -82,7 +83,8 @@ struct GraphOnlyWidget: Widget {
         ) { GlucoseWidgetView(widget: .graph, entry: $0) }
         .configurationDisplayName("Graph only")
         .description("The last hours, without your glucose value.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge] + .wholePage + [.accessoryRectangular])
+        .supportedFamilies(
+            [.systemSmall, .systemMedium, .systemLarge] + [WidgetFamily].wholePage + [.accessoryRectangular])
     }
 }
 

@@ -13,6 +13,7 @@
         case sharing, follower, invite, inviteCode, request, sharedName
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
+        case widgetsSmall, widgetsLock, widgetsLarge, widgetsPage, activityForms
         case files, imported, importing, importingSettings, importingOther, export, report
 
         static var atLaunch: DebugPage? {
@@ -39,6 +40,7 @@
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
+                .widgetsSmall, .widgetsLock, .widgetsLarge, .widgetsPage, .activityForms,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
             }
@@ -71,6 +73,11 @@
                 case .metrics: NavigationStack { MetricsView() }
                 case .liveActivity: NavigationStack { LiveActivityView() }
                 case .widgets: NavigationStack { WidgetsView() }
+                case .widgetsSmall: WidgetGallery(shelf: .small)
+                case .widgetsLock: WidgetGallery(shelf: .lock)
+                case .widgetsLarge: WidgetGallery(shelf: .large)
+                case .widgetsPage: WidgetGallery(shelf: .page)
+                case .activityForms: WidgetGallery(shelf: .activity)
                 // as if *Forget This Sensor* had been chosen on a notification
                 case .forget: HomeView().task { model.asksToForgetSensor = true }
                 case .sensorEnd: NavigationStack { SensorEndView() }
