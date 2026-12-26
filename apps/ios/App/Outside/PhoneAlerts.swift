@@ -106,16 +106,15 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// Always the same one: tried twice, it rings once. The center leaves it alone.
     nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
 
-    /// *Open* on the alarm: silent as after *Stop*, and somebody is there.
-    func alarmOpened() async {
+    /// *Open* on the alarm `id`: silent as after *Stop*, and somebody is there.
+    func alarmOpened(_ id: UUID?) async {
         opened?()
-        await alarmAnswered()
+        await alarmAnswered(id)
     }
 
-    func alarmAnswered() async {
-        center?.alarmAnswered()
-        // a planned ring may be an alarm again, now that none rings
-        tell { $0.tick() }
+    /// *Stop* on the alarm `id`.
+    func alarmAnswered(_ id: UUID?) async {
+        tell { [self] in center?.alarmAnswered(id, by: $0) }
         await settled()
     }
 

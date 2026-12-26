@@ -484,10 +484,18 @@ final class PhoneCenter: NotificationPosting {
     /// It rings, is to ring, or is on its way to iOS.
     private func isThere(_ id: UUID) -> Bool { asked.contains(id) || there.contains(id) }
 
-    /// The person pressed *Stop* or *Open*, or answered the notification.
-    /// `place`: only that alert's; nil = whichever rings.
-    func alarmAnswered(_ place: String? = nil) {
-        guard let alarm = book.alarm, place == nil || alarm.place == place else { return }
+    /// *Stop* or *Open* on the system's alarm `id`, which is silent then. Sukrara hears of it a moment later: another alert's alarm may be
+    /// in its place by now, set and not heard yet, and that one is to ring.
+    func alarmAnswered(_ id: UUID?, by rules: AlertController) {
+        // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
+        rules.tick()
+        guard let alarm = book.alarm, alarm.id == id else { return }
+        alarmAnswered(alarm.place)
+    }
+
+    /// The person answered the alert in `place`: its alarm ends.
+    private func alarmAnswered(_ place: String) {
+        guard book.alarm?.place == place else { return }
         endAlarm()
         // the next ring may be an alarm again, now that none rings
         handOver()
