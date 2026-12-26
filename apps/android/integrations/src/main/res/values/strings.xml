@@ -101,11 +101,17 @@
     <!-- %1$s = when it was taken: "3 Dec 20:41" -->
     <string name="in_garmin_late_old">%1$s · over a day ago, too late to log it</string>
     <string name="in_garmin_late_remove">Remove all</string>
+    <string name="in_garmin_late_remove_ask">Remove all?</string>
+    <string name="in_garmin_late_remove_text">None of them is logged, and your watch no longer has them.</string>
     <!-- %1$s = "4.5u rapid insulin" -->
     <string name="in_garmin_late_ask">Log %1$s?</string>
     <!-- %1$s = when it was taken: "20:41" or "3 Dec 20:41" -->
     <string name="in_garmin_late_ask_text">Time: %1$s. If you already logged it on this phone, it would count twice.</string>
     <string name="in_garmin_late_log">Log</string>
+    <!-- When a pen logged the same insulin near it: Add treatment's own words (:feature:treatments treatment_pen_duplicate_*); %1$s = "4.5u", %2$s = "20:31" -->
+    <string name="in_garmin_late_pen">Already logged by your pen?</string>
+    <string name="in_garmin_late_pen_text">Your pen logged %1$s at %2$s.</string>
+    <string name="in_garmin_late_pen_log">Log anyway</string>
     <string name="in_garmin_field">Sukrara data field</string>
     <string name="in_garmin_field_idle">hasn\'t asked this phone lately (it asks during an activity)</string>
     <string name="in_garmin_aura_what">Your glucose, and how far out of range you are, at a glance</string>

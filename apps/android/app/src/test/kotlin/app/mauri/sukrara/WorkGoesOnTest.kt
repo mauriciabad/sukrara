@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.integrations.garmin.NotLogged
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.BootReceiver
@@ -209,6 +210,22 @@ class WorkGoesOnTest {
             graph.startMonitoring(StartReason.App)
             counts { it != null && it > theirs }
             Unit
+        }
+
+    /** #429: a dose the watch sent too late for the person before is never offered to log as the new one's. */
+    @Test
+    fun `what a watch sent too late for the person before goes with them`() =
+        runBlocking {
+            val graph = host.graph
+            graph.monitorReady.start()
+            graph.ready.start()
+            withTimeout(30_000) { graph.ready.await() }
+            graph.setup.sources.set(SourceSpec(Person.Yours, SourceKind.MiniMed))
+            val watches = checkNotNull(graph.integrations.watchSettings)
+            watches.keep(NotLogged("a", "rapid", "4.5", Instant.now().epochSecond))
+            assertEquals(1, watches.notLogged.first().size)
+            graph.setup.sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
+            assertEquals(emptyList<NotLogged>(), watches.notLogged.first())
         }
 
     @Test

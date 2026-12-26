@@ -733,7 +733,7 @@ class IntegrationsModule(
      * Another person's glucose from now on: an import under way ends before the history goes, and the sign-ins that stay
      * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, and Dexcom Share's, one person's by
      * nature, goes, [except] the source that reads the
-     * new person already. Call it before the delete.
+     * new person already; what wasn't logged from their watch goes too. Call it before the delete.
      */
     suspend fun leavePerson(except: SourceKind? = null) {
         history.leavePerson()
@@ -744,6 +744,8 @@ class IntegrationsModule(
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
         libreView.leavePerson()
+        // what a watch sent too late for that person: a tap would log it as the new one's
+        watchSettings?.forget(null)
     }
 
     /**

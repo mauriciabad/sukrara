@@ -10,16 +10,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,13 +61,15 @@ class NotLoggedTest {
         s: GarminLinkState,
         all: List<NotLogged> = emptyList(),
         logged: MutableList<NotLogged> = ArrayList(),
+        byPen: LoggedByPen? = null,
     ) {
         var kept by mutableStateOf(all)
+        var asked by mutableStateOf(byPen)
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     GarminContent(
-                        GarminUi(s, notLogged = kept),
+                        GarminUi(s, notLogged = kept, byPen = asked),
                         now,
                         GarminActions(
                             log = {
@@ -68,6 +77,11 @@ class NotLoggedTest {
                                 kept = kept - it
                             },
                             removeNotLogged = { kept = emptyList() },
+                            logAnyway = {
+                                logged += it
+                                asked = null
+                            },
+                            leaveToPen = { asked = null },
                         ),
                     )
                 }
@@ -96,6 +110,19 @@ class NotLoggedTest {
         compose.onNodeWithText(carbs.words(app)).assertExists()
     }
 
+    private val pen = WatchLogged.Pen(dose.t - 240, 4.0)
+
+    @Test
+    fun whatAPenLoggedIsSaidBeforeTheDoseCountsToo() {
+        val logged = ArrayList<NotLogged>()
+        show(GarminLinkState(garminConnect = true), listOf(dose), logged, LoggedByPen(dose, pen))
+        node(R.string.in_garmin_late_pen).assertExists()
+        node(R.string.in_garmin_late_pen_text, "4u", ClockText.time(pen.at)).assertExists()
+        node(R.string.in_garmin_late_pen_log).performClick()
+        assertEquals(listOf(dose), logged)
+        node(R.string.in_garmin_late_pen).assertDoesNotExist()
+    }
+
     @Test
     fun oneOfOverADayAgoIsOnlyRead() {
         show(GarminLinkState(garminConnect = true), listOf(old))
@@ -105,10 +132,16 @@ class NotLoggedTest {
     }
 
     @Test
-    fun removeAllTakesTheListAway() {
+    fun removeAllTakesTheListAwayAfterAQuestion() {
         // also with the switch off: what waits for the person doesn't go with the link
         show(GarminLinkState(on = false, garminConnect = true), listOf(dose, old))
         node(R.string.in_garmin_late_remove).performScrollTo().performClick()
+        node(R.string.in_garmin_late_remove_text).assertExists()
+        node(DsR.string.ds_cancel).performClick()
+        compose.onNodeWithText(dose.words(app)).assertExists()
+        node(R.string.in_garmin_late_remove).performClick()
+        // the button under the question, not the page's own
+        compose.onNode(hasText(app.getString(R.string.in_garmin_late_remove)) and hasAnyAncestor(isDialog())).performClick()
         node(R.string.in_garmin_late_group).assertDoesNotExist()
         node(R.string.in_garmin_late_remove).assertDoesNotExist()
     }
@@ -125,6 +158,21 @@ class NotLoggedTest {
         show(GarminLinkState(garminConnect = true, answering = true, watches = listOf(watch), keyless = true, undatedMute = true))
         compose.onNodeWithText(app.getString(R.string.in_garmin_app_keyless), substring = true).assertExists()
         compose.onNodeWithText(app.getString(R.string.in_garmin_app_mute_update), substring = true).assertExists()
+        // only what is wrong is in the error colour
+        val said =
+            compose
+                .onNodeWithText(app.getString(R.string.in_garmin_app_keyless), substring = true, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .single()
+
+        fun colourOf(id: Int): Color {
+            val i = said.text.indexOf(app.getString(id))
+            return said.spanStyles
+                .last { i >= it.start && i < it.end }
+                .item.color
+        }
+        assertNotEquals(colourOf(R.string.in_garmin_app_keyless), colourOf(R.string.in_garmin_app_mute_update))
     }
 
     @Test

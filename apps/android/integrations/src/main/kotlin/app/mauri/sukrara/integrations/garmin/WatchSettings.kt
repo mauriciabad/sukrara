@@ -85,9 +85,12 @@ data class NotLogged(
     /** Whether it can still be logged at [now]: as far back as an entry may be. */
     fun loggable(now: Instant): Boolean = now.epochSecond - t in -WatchWrites.CLOCK_S..WatchWrites.DAY_S
 
-    /** The entry again, now that the person says so on the phone: its own id, so it is never logged twice. Null = no kind of ours. */
-    fun entry(): WatchEntry? =
-        WatchWrites.KINDS[k]?.let { WatchEntry(id, it, a, Instant.ofEpochSecond(t), force = true, since = Instant.EPOCH) }
+    /**
+     * The entry again, now that the person says so on the phone: its own id, so it is never logged twice; [anyway]: also when a pen
+     * logged one near it. Null = no kind of ours.
+     */
+    fun entry(anyway: Boolean = false): WatchEntry? =
+        WatchWrites.KINDS[k]?.let { WatchEntry(id, it, a, Instant.ofEpochSecond(t), force = anyway, since = Instant.EPOCH) }
 
     companion object {
         fun of(e: WatchEntry) = NotLogged(e.id, WatchWrites.word(e.kind), e.amount, e.at.epochSecond)

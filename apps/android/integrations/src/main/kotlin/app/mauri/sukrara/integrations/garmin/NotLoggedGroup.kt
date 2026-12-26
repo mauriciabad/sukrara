@@ -60,7 +60,7 @@ private const val NOTICE_CLOCK_S = 12 * 3600L
  * *Not logged from your watch*, on the Garmin page while there is any: what the watch sent too late (from before this phone
  * could take it, or after a day), newest first. The watch has let it go, so this is where it is seen: a tap logs it, after a
  * question that shows it whole, as it may have been logged on the phone meanwhile; one of over a day ago can only be read.
- * *Remove all* lets them go. The notification of the same name opens this page.
+ * *Remove all* lets them go, after a question too, as nothing brings them back. The notification of the same name opens this page.
  */
 @Composable
 internal fun NotLoggedGroup(
@@ -72,6 +72,7 @@ internal fun NotLoggedGroup(
     if (all.isEmpty()) return
     val context = LocalContext.current
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
+    var removing by rememberSaveable { mutableStateOf(false) }
     SettingsGroup(title = stringResource(R.string.in_garmin_late_group)) {
         for (e in all) {
             val at = since(Instant.ofEpochSecond(e.t), now)
@@ -83,19 +84,64 @@ internal fun NotLoggedGroup(
         }
     }
     FooterText(stringResource(R.string.in_garmin_late_footer))
-    SectionButton(DsR.drawable.ds_ic_close, stringResource(R.string.in_garmin_late_remove), removeAll)
-    all.firstOrNull { it.id == asked }?.let { e ->
-        AlertDialog(
-            onDismissRequest = { asked = null },
-            title = { Text(stringResource(R.string.in_garmin_late_ask, e.words(context))) },
-            text = { Text(stringResource(R.string.in_garmin_late_ask_text, since(Instant.ofEpochSecond(e.t), now))) },
-            confirmButton = {
-                TextButton({
-                    asked = null
-                    log(e)
-                }) { Text(stringResource(R.string.in_garmin_late_log)) }
+    SectionButton(DsR.drawable.ds_ic_close, stringResource(R.string.in_garmin_late_remove), { removing = true })
+    if (removing) {
+        // nothing brings them back: the watch let them go too
+        Question(
+            stringResource(R.string.in_garmin_late_remove_ask),
+            stringResource(R.string.in_garmin_late_remove_text),
+            stringResource(R.string.in_garmin_late_remove),
+            {
+                removing = false
+                removeAll()
             },
-            dismissButton = { TextButton({ asked = null }) { Text(stringResource(DsR.string.ds_cancel)) } },
+            { removing = false },
         )
     }
+    all.firstOrNull { it.id == asked }?.let { e ->
+        Question(
+            stringResource(R.string.in_garmin_late_ask, e.words(context)),
+            stringResource(R.string.in_garmin_late_ask_text, since(Instant.ofEpochSecond(e.t), now)),
+            stringResource(R.string.in_garmin_late_log),
+            {
+                asked = null
+                log(e)
+            },
+            { asked = null },
+        )
+    }
+}
+
+/** *Already logged by your pen?*, as Add treatment asks it: the same insulin of a pen is in the log near the one to log. */
+@Composable
+internal fun PenQuestion(
+    p: LoggedByPen,
+    logAnyway: (NotLogged) -> Unit,
+    cancel: () -> Unit,
+) {
+    val units = AmountText.units(p.pen.units, LocalContext.current.resources.configuration.locales[0])
+    Question(
+        stringResource(R.string.in_garmin_late_pen),
+        stringResource(R.string.in_garmin_late_pen_text, units, ClockText.time(p.pen.at)),
+        stringResource(R.string.in_garmin_late_pen_log),
+        { logAnyway(p.entry) },
+        cancel,
+    )
+}
+
+@Composable
+private fun Question(
+    title: String,
+    text: String,
+    action: String,
+    act: () -> Unit,
+    cancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(act) { Text(action) } },
+        dismissButton = { TextButton(cancel) { Text(stringResource(DsR.string.ds_cancel)) } },
+    )
 }
