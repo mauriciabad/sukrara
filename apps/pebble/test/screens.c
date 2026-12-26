@@ -45,6 +45,9 @@ static void says(const char *what, const char *text) {
     case AMOUNT:
       screen_amount();
       break;
+    case ALERT:
+      screen_alert();
+      break;
     default:
       screen_answer();
   }
@@ -506,6 +509,33 @@ static void true_words(void) {
   watch_empty();
 }
 
+// An alert's limits are settings of their own: it says why it rings, and what Up opens, also for a glucose that is in range
+static void alerts_in_range(void) {
+  static const struct {
+    int16_t v;
+    uint8_t kind;
+    const char *why;
+    int mark, opens;
+  } rings[] = {{78, SK_RING_K_LOW, "|Low", CARBS, SK_ENTRY_K_CARBS},    {75, SK_RING_K_VERY_LOW, "|Very low", CARBS, SK_ENTRY_K_CARBS},
+               {178, SK_RING_K_HIGH, "|High", RAPID, SK_ENTRY_K_RAPID}, {62, SK_RING_K_LOW, "|Low", CARBS, SK_ENTRY_K_CARBS},
+               {190, SK_RING_K_FALLING_FAST, "|Falling fast", CARBS, SK_ENTRY_K_CARBS}, {110, SK_RING_K_NO_DATA, "|No readings", -1, -1}};
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  for (unsigned i = 0; i < sizeof rings / sizeof *rings; i++) {
+    ((PbData *)pb_data())->payload.g.v = rings[i].v;
+    st_rang(1 << rings[i].kind);
+    runs(1100);
+    watch_mark = -1;
+    says("why it rings", rings[i].why);
+    is("the mark beside Up", watch_mark, rings[i].mark);
+    presses("U");
+    is("is what Up opens", st_top() == AMOUNT ? st.kind : -1, rings[i].opens);
+    presses(st_top() == AMOUNT ? "BB" : "B");
+    st.kinds = 0;
+  }
+}
+
 // The first Pebble: every button ends what vibrates, and does its own thing
 static void one_page(void) {
   static const int buttons[] = {1, -1, 0};
@@ -719,6 +749,7 @@ int main(void) {
   holds();
   lost_answers();
   not_done_is_said();
+  alerts_in_range();
   one_page();
   whatever_is_missing();
   true_words();

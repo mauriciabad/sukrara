@@ -263,7 +263,8 @@ def app():
             App("mute-on", Step(0, "SDDDSS"), done(300)), App("mute-on-night", Step(0, "SDDDSS"), done(300), night=True),
             App("unmuted", Step(0, "SDDDSS"), done(300), Step(600), st=ALL_MUTED), App("unmuted-lows", Step(0, "SDDDSS"), done(300), Step(600), st=muted_lows)]
     out += [App("alert-low-flash", announce=(["low"], 1), **low), App("alert-low", Step(1100), announce=(["low"], 1), **low),
-            App("alert-verylow", Step(1100), rings=["very_low"], announce=(["very_low"], 7), **VERY_LOW)]
+            App("alert-verylow", Step(1100), rings=["very_low"], announce=(["very_low"], 7), **VERY_LOW),
+            App("alert-back", Step(1100), rings=["low"], v=78, deg=0, kind="low", treatments=BEFORE)]
     out += [App("alert-" + n, **x) for n, x in (
         ("high", high),
         ("veryhigh", dict(rings=["very_high"], **VERY_HIGH)), ("xh", dict(rings=["extremely_high"], **EXTREME)), ("fall", dict(rings=["falling_fast"], **FALLING)),

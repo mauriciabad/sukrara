@@ -89,3 +89,4 @@ int st_newest_lost(void); // among what wasn't done: a dose before a mute; -1 = 
 const SkItem *st_lost(int i); // as the item it was, until the next call
 int st_length(void); // minutes, 0 = until unmuted
 uint8_t st_alert_kind(void); // SK_RING_K_…: what the alert screen is about, the level before the trend
+uint8_t st_alert_side(void); // SK_MUTE_SIDE_…: of that alert, not of the value (their limits are settings apart); all = no readings

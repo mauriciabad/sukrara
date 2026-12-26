@@ -17,9 +17,12 @@ static const char *until(int32_t t) {
 }
 
 static const char *repeat(const SkItem *it) { return it->act == SK_MUTE_DO_LESS ? T(REPEAT_LESS) : T(REPEAT_AS_USUAL); }
-static const char *alert_word(void) {
-  uint8_t k = st_alert_kind();
-  return !view.value || k == SK_RING_K_NO_DATA ? T(NO_READINGS) : k == SK_RING_K_FALLING_FAST ? T(FALLING_FAST) : k == SK_RING_K_RISING_FAST ? T(RISING_FAST) : level_word(view.v.level, true);
+static const char *alert_word(void) { // why it rings: the value's range, or the alert's own name for a value that is still in range
+  static const uint8_t words[] = {[SK_RING_K_VERY_LOW] = SK_W_VERY_LOW, [SK_RING_K_LOW] = SK_W_LOW, [SK_RING_K_HIGH] = SK_W_HIGH,
+                                  [SK_RING_K_VERY_HIGH] = SK_W_VERY_HIGH, [SK_RING_K_EXTREMELY_HIGH] = SK_W_EXTREMELY_HIGH_SHORT,
+                                  [SK_RING_K_FALLING_FAST] = SK_W_FALLING_FAST, [SK_RING_K_RISING_FAST] = SK_W_RISING_FAST, [SK_RING_K_NO_DATA] = SK_W_NO_READINGS};
+  uint8_t k = view.value ? st_alert_kind() : SK_RING_K_NO_DATA;
+  return k <= SK_RING_K_EXTREMELY_HIGH && view.v.level ? level_word(view.v.level, true) : sk_word(words[k]);
 }
 
 // ---- the list and the rest of an alert
@@ -487,8 +490,8 @@ void screen_alert(void) {
   s_al.beside = view.v.arrow && numw(f, view.v.text) + f.cap / 6 + al <= W - BAR - (ROUND ? 24 : BIG ? 10 : 8);
   rect(0, 0, W, H, 0, s_al.ground);
   alert_picture();
-  bool low = falling || (!rising && !s_al.none && view.v.level < 0);
-  bar(kind == SK_RING_K_NO_DATA || !st_usual(0) ? -1 : BAR_ADD + (low ? CARBS : RAPID), I_MORE, I_OFF);
+  int side = st_alert_side(); // as Up does
+  bar(side == SK_MUTE_SIDE_ALL || !st_usual(0) ? -1 : BAR_ADD + (side == SK_MUTE_SIDE_LOW ? CARBS : RAPID), I_MORE, I_OFF);
   p.icon = I_BELL;
   p.mark = -1;
   p.struck = 0;

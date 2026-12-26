@@ -4,6 +4,7 @@
 #include "pb_line.h"
 
 char watch_said[600];
+int watch_mark = -1;
 Kit kit = {.w = 144, .h = 168, .free = 168};
 static void says(const char *s) {
   size_t n = strlen(watch_said);
@@ -44,7 +45,7 @@ void disc(int x, int y, int r, GColor c) {}
 void ring(int x, int y, int r, int stroke, GColor c) {}
 void line(int x0, int y0, int x1, int y1, int stroke, GColor c) {}
 void trend(int x, int y, int len, const Value *v, GColor c) {}
-void markc(int kind, int x, int y, int s, GColor c) {}
+void markc(int kind, int x, int y, int s, GColor c) { watch_mark = kind; }
 void mark(int kind, int x, int y, int s) {}
 void mark_edge(int kind, int x, int y, int s, GColor c) {}
 GFont number_font(uint32_t resource) { return NULL; }

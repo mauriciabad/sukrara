@@ -164,15 +164,14 @@ uint8_t st_alert_kind(void) {
   return SK_RING_K_NO_DATA;
 }
 
-// the side an alert is about; all = no readings
-static uint8_t alert_side(void) {
+uint8_t st_alert_side(void) {
   uint8_t k = st_alert_kind();
   return k == SK_RING_K_NO_DATA ? SK_MUTE_SIDE_ALL : k <= SK_RING_K_LOW || k == SK_RING_K_FALLING_FAST ? SK_MUTE_SIDE_LOW : SK_MUTE_SIDE_HIGH;
 }
 
 int st_rest(Row *rows) {
   const SkPayload *p = now_();
-  uint8_t side = alert_side();
+  uint8_t side = st_alert_side();
   int n = 0;
   for (int i = 0; i < p->ring_n && !n; i++) {
     if (p->ring[i].k != st_alert_kind()) continue;
@@ -419,7 +418,7 @@ static void press_mute(Button b) {
 }
 
 static void press_alert(Button b) {
-  uint8_t side = alert_side();
+  uint8_t side = st_alert_side();
   if (b == UP) {
     if (side != SK_MUTE_SIDE_ALL) amount(side == SK_MUTE_SIDE_LOW ? SK_ENTRY_K_CARBS : SK_ENTRY_K_RAPID);
   } else if (b == DOWN) {

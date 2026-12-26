@@ -6151,7 +6151,7 @@ Pebble Steel have [one page](#sukrara-on-the-first-pebble). The buttons and what
 - **Only the phone's answer says *Logged*, *Undone* or *Muted*.** Until then *Sending to your phone*; after 10 s, or at once out of reach, *Not logged yet*.
 - **What waits** (`shared/pb_send`) is in the watch's storage before it is sent, 16 at most: one more is refused, said at once, and none that waits is dropped for it. It goes only while the app is open near the phone. The phone refuses an entry after a day; what
   silences leaves after 10 minutes.
-- **An alert** (`shared/pb_ring`) comes over whatever is open, with its own vibration, the reason, the value and 2 h of graph. No button counts in its first second, then any of them ends the vibration. Up: carbs for a low, rapid insulin for a high. Down: *Mute*, for that
+- **An alert** (`shared/pb_ring`) comes over whatever is open, with its own vibration, the reason (its range, or the alert's own name while the value is in range: its limits are settings apart), the value and 2 h of graph. No button counts in its first second, then any of them ends the vibration. Up: carbs for a low, rapid insulin for a high. Down: *Mute*, for that
   side, which Select confirms. Select: *Repeat less* or *Repeat as usual*, the other insulin, *Mute all alerts*. In the watch's Quiet Time it shows without vibrating. The louder options are the phone's ([above](#sukrara-on-a-pebble-the-phones-side)): *Keep vibrating* is every 5 s, every 15 s after two minutes.
 - **Its line in the watch's list of apps**, written as the app closes: what waits, else the glucose with its trend and time until it turns old, else none.
 - Touch (Time 2, Round 2): a finger at the right edge is the button beside it. In Quiet Time every screen is dark.

@@ -50,6 +50,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 - **One press never mutes a low.** In Pebble's own notifications Down reads on, so people press it half asleep, and an app the phone has just opened gets a press meant for something else.
   No button counts in the first second after the app opened by itself.
 - **Any button ends an alert's vibration**, and does what it always does.
+- **An alert always says why it rings**: the value's range, or the alert's own name when the value is in range (a low alert at 80 with the range from 70). What Up opens, and its mark, go by the alert too, never by the value.
 - **A phone that takes no entries** (`log` null): the three kinds stay in the list, greyed, with *This phone can't add treatments*; the cursor starts at the first row that works.
 - **Our line in the watch's app list**: a dose that waits (*4.5u not logged yet*); else the last value, the trend's word and the reading's time (*112, steady. 14:35*), written when the app closes, with an end at
   the moment the value turns old. After it: no line.
