@@ -21,7 +21,10 @@ enum SettingsFinds {
         .source: ["Change Source", "Whose Glucose", "Also Kept on This iPhone"],
         .readings: ["Unit", "Ranges", "Very Good Up To"],
         .graph: ["Time Shown", "Vertical Lines", "Time in Range Beside the Graph", "Sensor Time Left"],
-        .sensor: ["Scan New Sensor", "Sensor End", "Reminders", "Remind the Evening Before", "Sensor Log"],
+        .sensor: [
+            "Scan New Sensor", .settings("Lasts"), .settings("Set Start"), "Sensor End", "Reminders",
+            "Remind the Evening Before", "Sensor Log",
+        ],
         .sharing: ["Invite Someone", "Followers", "Your Name", "Stop Sharing with Everyone"],
         .files: ["Import History", "Export Data", "Import Settings", "Export Settings"],
         .about: ["Version", "Website", "Source Code", "Licenses", .settings("Privacy Policy")],

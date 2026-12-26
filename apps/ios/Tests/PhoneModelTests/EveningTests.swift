@@ -14,7 +14,7 @@ import Testing
 
 /// Nine in the evening, UTC: the real hub, rules, notifier and center over a made-up iOS, with the real sound files. What a
 /// page sets goes in by `Logic` alone, and what comes out is what iOS holds.
-private final class Evening {
+final class Evening {
     static let nine = Date(timeIntervalSince1970: 1_800_000_000 + 13 * 3600)
     static let utc = TimeZone(identifier: "UTC")!
     static let sounds = URL(filePath: #filePath).appending(path: "../../../../../contracts/alerts/sounds/mac")
@@ -29,7 +29,7 @@ private final class Evening {
     let home = URL.temporaryDirectory.appending(path: "evening-" + UUID().uuidString, directoryHint: .isDirectory)
     private(set) var logic: LiveLogic!
     private(set) var seen = Seen()
-    private var center: PhoneCenter!
+    private(set) var center: PhoneCenter!
     private var desk = HandDesk()
     private var source: [SourceNews] = []
 

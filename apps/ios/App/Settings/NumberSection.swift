@@ -40,7 +40,7 @@ struct NumberSection: View {
                     ForEach(presets, id: \.self) { preset in
                         Text(verbatim: shown(preset)).tag(Pick.preset(preset))
                     }
-                    Text("Custom").tag(Pick.custom)
+                    if spec.custom || isShowingField { Text("Custom").tag(Pick.custom) }
                 } label: {
                     EmptyView()
                 }
@@ -70,7 +70,9 @@ struct NumberSection: View {
         } header: {
             if greyed == nil { name }
         } footer: {
-            if isWrong {
+            if !spec.custom {
+                EmptyView()
+            } else if isWrong {
                 Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
                     .foregroundStyle(.low)
             } else if entry.isNarrowed {
