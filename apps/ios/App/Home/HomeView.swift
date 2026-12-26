@@ -155,7 +155,7 @@ private struct GlucosePage: View {
                 path.append(HomeRoute.source)
             }
             HomeCards(cards: cards, place: .afterBlocks)
-            WaitingFile()
+            WaitingFile(isOnWhite: true)
             SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
             HomeCards(cards: cards, place: .afterLog)

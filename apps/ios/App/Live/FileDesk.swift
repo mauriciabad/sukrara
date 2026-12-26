@@ -63,6 +63,12 @@ final class FileDesk {
         if incoming.isDone { close() } else { isAside = true }
     }
 
+    /// Its yes was done. The alert that came meanwhile, maybe by these settings, put it aside, but nothing is left to ask.
+    func finished(_ run: ImportRun) { if isAside, incoming === run, run.isDone { close() } }
+
+    /// The file that waits to be asked for. Not while its yes is being done: there is no more *Don't Import* then.
+    var waiting: ImportRun? { isAside && incoming?.isBusy == false ? incoming : nil }
+
     /// Asked for. The settings may have been changed since the file was read.
     func show() {
         incoming?.lookAgain()
@@ -245,9 +251,9 @@ final class FileDesk {
         (try? SettingsFile.read(found.file, over: logic.ownSettings)) ?? found
     }
 
-    /// The rules that would alert here with `settings` as this iPhone's own: a follower's are the followed person's in
+    /// The rules that would alert here with `alerts` as this iPhone's own: a follower's are the followed person's in
     /// part.
-    func inForce(_ settings: OwnSettings) -> AlertSettings { logic.inForce(own: settings.alerts) }
+    func inForce(_ alerts: AlertSettings) -> AlertSettings { logic.inForce(own: alerts) }
 
     /// A file's settings from here on. Those before them are on the disk first: they can come back after the app was
     /// ended too.
