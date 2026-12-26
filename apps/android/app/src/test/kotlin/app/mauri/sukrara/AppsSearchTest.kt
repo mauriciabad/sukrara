@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.core.app.ApplicationProvider
@@ -27,7 +28,9 @@ import app.mauri.sukrara.integrations.AppsUi
 import app.mauri.sukrara.integrations.DataFileRowsContent
 import app.mauri.sukrara.integrations.localserver.ServerReader
 import app.mauri.sukrara.integrations.localserver.XdripState
+import app.mauri.sukrara.integrations.pebble.PebbleUi
 import app.mauri.sukrara.integrations.upload.UploadStatus
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import app.mauri.sukrara.integrations.R as IntegrationsR
 
 /**
  * #181: the settings search finds Share with apps' rows and Import and export's data files ([AppsSearch], the PoC's
@@ -50,7 +54,7 @@ class AppsSearchTest {
     private val now = Instant.parse("2026-11-12T10:00:00Z")
     private val reader = ServerReader("com.garmin.android.apps.connectmobile", "Garmin Connect")
 
-    private fun ui(wearer: Boolean) = AppsUi(wearer, XdripState.Off, listOf(reader), UploadStatus.Off)
+    private fun ui(wearer: Boolean) = AppsUi(wearer, XdripState.Off, listOf(reader), UploadStatus.Off, pebble = PebbleUi())
 
     private fun string(id: Int) = context.getString(id)
 
@@ -81,7 +85,7 @@ class AppsSearchTest {
             wearer = w
             draw++
             compose.waitForIdle()
-            val entries = AppsSearch.entries.filter { it.shownOn(pens = false, wearer = w) }
+            val entries = AppsSearch.entries(pebble = true).filter { it.shownOn(pens = false, wearer = w) }
             val rows =
                 compose
                     .onAllNodesWithTag(ROW_TAG, useUnmergedTree = true)
@@ -110,5 +114,14 @@ class AppsSearchTest {
         }
         SettingsHighlight.request(null)
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    /** A build without the Pebble page has neither its row nor its result. */
+    @Test
+    fun aBuildWithoutThePebblePageDoesNotFindIt() {
+        compose.setContent { SukraraTheme(dark = false, dynamic = false) { AppsContent(ui(true).copy(pebble = null), now, AppsActions()) } }
+        val title = string(IntegrationsR.string.in_pebble_title)
+        assertTrue(compose.onAllNodes(hasText(title), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertEquals(1, AppsSearch.entries(pebble = true).size - AppsSearch.entries(pebble = false).size)
     }
 }

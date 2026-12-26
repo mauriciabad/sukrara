@@ -15,13 +15,23 @@ import android.provider.Settings
 internal object OtherWatches {
     fun on(context: Context): Boolean =
         runCatching {
-            Settings.Secure
-                .getString(context.contentResolver, "enabled_notification_listeners")
-                .orEmpty()
-                .split(':')
-                .mapNotNull { ComponentName.unflattenFromString(it)?.packageName }
-                .any { p -> READERS.any(p::startsWith) } || BRIDGES.any { installed(context, it) }
+            readers(context).any { p ->
+                READERS.any(p::startsWith)
+            } || BRIDGES.any { installed(context, it) }
         }.getOrDefault(true)
+
+    /** Whether the app [pkg] reads this phone's notifications (*notification access*). */
+    fun reads(
+        context: Context,
+        pkg: String,
+    ): Boolean = runCatching { pkg in readers(context) }.getOrDefault(false)
+
+    private fun readers(context: Context): List<String> =
+        Settings.Secure
+            .getString(context.contentResolver, "enabled_notification_listeners")
+            .orEmpty()
+            .split(':')
+            .mapNotNull { ComponentName.unflattenFromString(it)?.packageName }
 
     private fun installed(
         context: Context,

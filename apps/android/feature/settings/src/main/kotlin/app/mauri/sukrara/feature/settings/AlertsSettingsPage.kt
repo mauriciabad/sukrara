@@ -401,6 +401,7 @@ fun AlertsSettingsContent(
                         },
                     ),
                 icon = DsR.drawable.ds_ic_notification_add,
+                greyed = greyedUnless(!ui.onPebble, stringResource(R.string.st_alerts_separate_pebble)),
             )
             NavigationRow(
                 stringResource(R.string.st_notification_settings),

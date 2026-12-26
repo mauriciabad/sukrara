@@ -6044,6 +6044,30 @@ it ends by itself. Reachable without a notification: home's banner, the Garmin p
 Garmin), setup's Garmin step, the watch face, the watch app and its glance; a follower's home and the Mac's panel; the
 wearer's Settings › Sharing. TalkBack reads the notice's title, text and button like any notice.
 
+## Sukrara on a Pebble (the phone's side)
+
+Settings › Share with apps › Watches › **Pebble** (#423, [68](68-pebble.md); `PebblePage`, `PebbleStatus`; `PebblePageTest`, `PebbleStatusTest`), for a wearer and a follower alike.
+**Only in development builds for now** (`PebbleOffer`): nobody can install Sukrara's watch app, watch face or plugin yet, so in a published version every row would be a promise and the switch
+would do nothing. The page comes to everybody by itself with the version in which `pebble.json` has the three listings (`store`). Where it was turned on it stays, whatever the build, so it can be turned off. It says
+*Only for testing* itself until then. What a published version has for a Pebble is Settings › Alerts › *Separate alert notifications*.
+
+- *The person*: has a Pebble on the wrist and the phone in a bag. They set it up once, on the phone, and come back only when the watch shows nothing. So the page says first what stands in the way, in one line under the
+  switch, with the Pebble app one tap away.
+- **Send to your Pebble** (off): the glucose goes to Sukrara's watch app or face while one is open there, a minute's reading at most each minute.
+- **Watches**: each one the Pebble app has connected now, when it last got the glucose, and what stands in the way of the next (*Sukrara isn't open on it*; *doesn't answer, trying again*).
+- **Alerts** (one ring, one way: docs/68). *Alerts on the watch* (on): those that ring with the phone locked, by Sukrara where it is open there, else as a notification. It says first that they don't vibrate in the watch's Quiet Time.
+  All that vibrates more, or closes what is open, is off until the person turns it on, and says what it does: *Open Sukrara for an alert*; *Vibrate in Quiet Time*, *Keep vibrating*, *Sound*, which count while Sukrara is open there. While the watch gets
+  them, *Separate alert notifications* (and Status bar's *Alerts in the notification*) is on by itself, greyed with why; the person's own choice comes back after it.
+- **Other makers' watch faces**: Sukrara's plugin in the Pebble app. It is connected from the plugin's own settings: *Connect* there opens Sukrara, which asks with a number of four digits that both show; *Not now* is the easy answer, Back and a tap
+  outside are the same. Only a link that the Pebble app opened is asked about, once, for five minutes. The page ends with what a face can't promise: look at the time, and which faces ask first.
+- **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
+
+**States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's
+own app* → the notice; *Turn on in Alerts* while *Separate alert notifications* is off; the plugin's row. *Two apps* → a choice, which stays there to change. *The app doesn't answer*, *no watch connected* → the app's button. *Not allowed* → the button opens
+Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (one that was open before the switch: leave it and come back); until then the alert rows are greyed with that. *Another version* → the update notice, as on the Garmin page. *The Pebble app can't
+read notifications* → *Allow* opens Android's page. *Plugin connected* → when it last read, or that another app has its port; *Disconnect* here (asks once) or in the plugin, and *Connect* there gives it again. *Asked* → *Allow*, *Not now*, or it goes after five minutes; before setup is
+done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed.
+
 ## Sukrara on Garmin watches: the app and the data field (the watch)
 
 The watch side of the two apps above (`apps/garmin/app`, `apps/garmin/field`; design `contracts/watchface/app/SPEC.md`,

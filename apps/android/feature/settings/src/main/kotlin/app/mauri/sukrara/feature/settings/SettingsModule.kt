@@ -88,6 +88,8 @@ class SettingsModule(
     stored: (java.time.Instant) -> Flow<List<Reading>> = { flowOf(emptyList()) },
     /** Settings › Insulin pump exists in this build ([SettingsDeps.pumpOffered]). */
     pumpOffered: Boolean = false,
+    /** This phone's alerts go to a Pebble ([SettingsDeps.alertsOnPebble]). */
+    alertsOnPebble: Flow<Boolean> = flowOf(false),
     /** Settings › Infusion set ([SettingsDeps.infusionSet]). */
     infusionSet: app.mauri.sukrara.feature.settings.sets.InfusionSetPort? = null,
     /** THE pump hub's state ([SettingsDeps.pump]). */
@@ -167,6 +169,7 @@ class SettingsModule(
             override val source = source
             override val sourceName = sourceName
             override val pumpOffered = pumpOffered
+            override val alertsOnPebble = alertsOnPebble
             override val infusionSet = infusionSet
             override val pump = pump
             override val sourceNow = sourceNow

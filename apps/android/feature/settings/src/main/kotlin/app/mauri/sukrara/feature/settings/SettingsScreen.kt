@@ -1043,6 +1043,7 @@ private fun SettingsPages(
                         deps.sensor,
                         deps.source,
                         deps.hiddenCountdowns,
+                        deps.alertsOnPebble,
                     )
                 }
             val prefs by vm.prefs.collectAsStateWithLifecycle()

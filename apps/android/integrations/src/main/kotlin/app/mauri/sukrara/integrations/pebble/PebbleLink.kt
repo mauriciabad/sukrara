@@ -190,6 +190,9 @@ class PebbleLink(
 
     @Volatile private var payloads: SharedFlow<Payloads>? = null
 
+    /** The Pebble apps on this phone, looked at again now: the page is open, and one may just have been installed. */
+    fun look() = _state.update { it.copy(phoneApps = port.installed()) }
+
     /** Sends again now, whatever the wait. */
     fun sendNow() = again.update { it + 1 }
 

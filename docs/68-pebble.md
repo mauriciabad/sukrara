@@ -312,6 +312,22 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | Writes without a signature | the link says who speaks, and still: one rule for every watch, and what changes a dose or silences an alert doesn't hang on one check (payload README "The watch's requests") |
 | The plugin inside the app's file | the app would then ask for the local network and carry JavaScript ([why](../apps/pebble/README.md#the-plugin-is-an-app-of-its-own)) |
 
+**Step 4, the page** (2026-12-26), [FEATURES.md](FEATURES.md) "Sukrara on a Pebble (the phone's side)":
+
+| Brought in | |
+|---|---|
+| The page, built from the Garmin page's parts | the first thing in the way under the switch; the watches; the alerts of P2; the plugin with the question and its number |
+| Only in development builds, until `pebble.json` has the listings (`PebbleOffer`) | the row, the search result and the plugin's link. A published version would promise what nobody can install |
+| *Separate alert notifications* greyed while the Pebble gets the alerts | it is on by itself then, on both pages that have it |
+| The website's page for the plugin's link when the browser opens it | says that nothing was connected, and takes the part after the # out of the address |
+
+| Left out | Why |
+|---|---|
+| A page that says *coming* in published versions, where a Pebble app is installed | it could do nothing and would go stale; what works there today is offered in Settings › Alerts (#417) |
+| A *Send* button, as Garmin has | every change goes out by itself, and only to what is open on the watch: a tap would mostly show nothing |
+| Rows to our listings in the store | there are none yet: they come with step 9, where *Open Sukrara once on your watch* needs them |
+| A preview of the watch | the design isn't approved |
+
 ### On a real watch, first
 1. A night with *Standby Mode* on, one with it off: when is Bluetooth gone?
 2. The phone locked for an hour: how long from Sukrara's start to the vibration, 20 times?

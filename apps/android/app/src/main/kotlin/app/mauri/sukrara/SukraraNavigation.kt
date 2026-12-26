@@ -48,6 +48,7 @@ import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.SettingsHighlight
 import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.designsystem.support.reportProblem
@@ -120,6 +121,8 @@ import app.mauri.sukrara.integrations.localserver.XdripPage
 import app.mauri.sukrara.integrations.medtrum.EasyViewPage
 import app.mauri.sukrara.integrations.nightscout.NightscoutPage
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Page
+import app.mauri.sukrara.integrations.pebble.PebblePage
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.integrations.tidepool.TidepoolPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -269,6 +272,10 @@ data class GarminWatchRoute(
     val name: String,
     val page: String? = null,
 ) : AppRoute
+
+/** Settings › Share with apps › Pebble (Sukrara's link to the watch, and its plugin in the Pebble app). */
+@Serializable
+data object PebbleRoute : AppRoute
 
 /** Settings › Share with apps › xDrip+ server (also from the Garmin page, for other faces and data fields). */
 @Serializable
@@ -643,6 +650,19 @@ fun isGarminSetupLink(uri: Uri?): Boolean =
         uri.host == "sukrara.mauri.app" &&
         uri.path.orEmpty().let { it.startsWith("/garmin/setup") || it.startsWith("/es/garmin/setup") }
 
+/**
+ * What Sukrara's plugin in the Pebble app opens to be allowed (docs/68 "The plugin's source"): [PEBBLE_CONNECT_URL] (or its Spanish
+ * `/es/pebble/connect/`) with a key after the #, which only [PebblePlugin.ask] reads.
+ */
+fun isPebbleConnectLink(uri: Uri?): Boolean =
+    uri != null &&
+        uri.scheme == "https" &&
+        uri.host == "sukrara.mauri.app" &&
+        uri.path.orEmpty().let { it.startsWith("/pebble/connect") || it.startsWith("/es/pebble/connect") }
+
+/** The page the plugin opens on the phone (the website says what to do where Sukrara didn't open). */
+const val PEBBLE_CONNECT_URL = "https://sukrara.mauri.app/pebble/connect/"
+
 /** The page the watch app opens on the phone (the website says how to get here without Sukrara). */
 const val GARMIN_SETUP_URL = "https://sukrara.mauri.app/garmin/setup/"
 
@@ -650,6 +670,8 @@ const val GARMIN_SETUP_URL = "https://sukrara.mauri.app/garmin/setup/"
 fun SukraraNavigation(
     graph: AppGraph,
     deepLink: Uri?,
+    /** The app that opened [deepLink], as Android wrote it down ([PebblePlugin.openedBy]); null = it doesn't say. */
+    deepLinkFrom: String?,
     openNewSensor: Boolean,
     onNewSensorShow: () -> Unit,
     modifier: Modifier = Modifier,
@@ -800,6 +822,23 @@ fun SukraraNavigation(
                 if (SetupRoute !in backStack) backStack.push(SetupRoute)
             } else {
                 backStack.openFromOutside(GarminRoute)
+            }
+        }
+        // the link has a key: it is kept nowhere here, not even to know it was opened (the plugin asks about each once)
+        if (link != null && isPebbleConnectLink(deepLink)) {
+            // its key in use is read by then
+            graph.ready.await()
+            when {
+                !graph.integrations.pebbleShown.first() -> {}
+
+                graph.spec.first() == null -> {
+                    if (SetupRoute !in backStack) backStack.push(SetupRoute)
+                }
+
+                else -> {
+                    graph.integrations.pebblePlugin.ask(link, deepLinkFrom)
+                    backStack.openFromOutside(PebbleRoute)
+                }
             }
         }
         if (link != null && isInviteLink(deepLink) && link != handledLink) {
@@ -1173,6 +1212,7 @@ fun SukraraNavigation(
                                 openBroadcasts = { backStack.push(BroadcastsRoute) },
                                 openHealthConnect = { backStack.push(HealthConnectRoute) },
                                 openGarmin = { backStack.push(GarminRoute) },
+                                openPebble = { backStack.push(PebbleRoute) },
                                 openXdrip = { backStack.push(XdripRoute) },
                             )
                             role?.let { r -> DataLinks(DataPage.Apps, r.spec?.owner == true) { openData(it, backStack) } }
@@ -1243,6 +1283,22 @@ fun SukraraNavigation(
                                     WatchValueContent(p, a, o, set, back, pump = pump.source)
                                 }
                             }
+                        }
+                    }
+                    entry<PebbleRoute> {
+                        val separate = stringResource(SettingsR.string.st_alerts_separate)
+                        SettingsPage(stringResource(IntegrationsR.string.in_pebble_title), { backStack.pop(PebbleRoute) }) {
+                            PebblePage(
+                                viewModel(factory = graph.integrations.pebbleViewModels),
+                                graph.clock::now,
+                                openAlerts = {
+                                    SettingsHighlight.request(separate)
+                                    backStack.push(SettingsKey.of(SettingsRoute.Alerts))
+                                },
+                                updateSukrara = {
+                                    AppUpdate.open(context, graph.updates != null) { backStack.push(SettingsKey("about")) }
+                                },
+                            )
                         }
                     }
                     entry<XdripRoute> {

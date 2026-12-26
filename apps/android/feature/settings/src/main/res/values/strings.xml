@@ -118,6 +118,7 @@
     <string name="st_sound_pack">Sound pack</string>
     <string name="st_shuffle">Vary the sound</string>
     <string name="st_shuffle_summary">A different sound of the pack each time</string>
+    <string name="st_alerts_separate_pebble">On by itself while your Pebble gets the alerts</string>
     <string name="st_notification_settings">Notification settings</string>
     <string name="st_alerts_separate">Separate alert notifications</string>
     <string name="st_alerts_separate_on">Each alert is also its own notification, apart from the glucose one. Watches and other connected devices get only these</string>
@@ -472,6 +473,7 @@
     <string name="st_statusbar_alerts">Alerts in the notification</string>
     <string name="st_statusbar_alerts_on">They ring here. Watches don\'t get them</string>
     <string name="st_statusbar_alerts_off">Each alert is a notification of its own</string>
+    <string name="st_statusbar_alerts_pebble">Off by itself while your Pebble gets the alerts</string>
     <string name="st_statusbar_lock_screen">On the lock screen</string>
     <string name="st_statusbar_lock_screen_on">The value and its arrow, without unlocking</string>
     <string name="st_statusbar_lock_screen_off">The notification says only that Sukrara is monitoring</string>

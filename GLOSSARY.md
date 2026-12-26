@@ -555,7 +555,7 @@ _Avoid_: silence, quiet, snooze · posponer, activar de nuevo
 **Automatic mute** · Silencio automático:
 Sukrara muting an alert by itself when you have already acted or glucose is already on its way back: *Mute highs after
 insulin* · *Silenciar altas tras la insulina*.
-_Avoid_: **quiet time**, **quiet rule** · silencios, **regla de silencio**
+_Avoid_: quiet time, **quiet rule** · silencios, **regla de silencio**
 
 **Snooze** · Posponer:
 To bring a reminder back later. Never for a glucose alert.
@@ -687,7 +687,7 @@ One number a person picks for the watch face.
 Sukrara's glucose on a Garmin activity screen.
 
 **Watch app** · App de reloj:
-Sukrara's app on a Garmin watch, where you log and answer alerts.
+Sukrara's app on a Garmin watch or a Pebble, where you log and answer alerts.
 _Avoid_: device app
 
 **Glance** · Mini widget:
@@ -696,6 +696,13 @@ _Avoid_: · **vistazo**
 
 **Complication** · Complicación:
 A value Sukrara lends to other watch faces.
+
+**Plugin** · Plugin:
+Sukrara's part inside the Pebble app that gives your glucose to other makers' watch faces.
+_Avoid_: extension, add-on · extensión, complemento
+
+**Quiet Time** · Quiet Time:
+A Pebble's own do not disturb, by the name the watch gives it, in both languages.
 
 ## Settings
 

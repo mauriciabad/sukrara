@@ -35,6 +35,7 @@ import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.help.HelpActivity
 import app.mauri.sukrara.integrations.history.OpenedFile
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenPageRead
 import app.mauri.sukrara.pen.PenReadingHere
@@ -49,7 +50,7 @@ import java.time.Instant
 
 /**
  * The one activity: launcher, invite links (`sukrara:` / `https://sukrara.mauri.app/join`), the Garmin watch app's setup
- * link (`https://sukrara.mauri.app/garmin/setup/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
+ * link (`https://sukrara.mauri.app/garmin/setup/`), the Pebble plugin's (`https://sukrara.mauri.app/pebble/connect/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
  * [OpenedFile], Import history imports it).
  */
 class MainActivity :
@@ -62,6 +63,9 @@ class MainActivity :
     private val penRead by lazy { PenPageRead(this, graph.pens) }
 
     private var deepLink by mutableStateOf<Uri?>(null)
+
+    /** The app that opened [deepLink] (the Pebble plugin's link counts only from the Pebble app). */
+    private var deepLinkFrom: String? = null
 
     /** A request to open the new-sensor flow, until the navigation has opened it. */
     private var openNewSensor by mutableStateOf(false)
@@ -90,6 +94,7 @@ class MainActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
+            deepLinkFrom = PebblePlugin.openedBy(this)
             deepLink = intent?.data
             askNewSensor(intent)
             openPen = penPage(intent)
@@ -118,6 +123,7 @@ class MainActivity :
                     SukraraNavigation(
                         graph,
                         deepLink,
+                        deepLinkFrom,
                         openNewSensor,
                         { openNewSensor = false },
                         Modifier.fillMaxSize(),
@@ -147,6 +153,8 @@ class MainActivity :
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Android says it only during this call
+        deepLinkFrom = PebblePlugin.openedBy(this)
         deepLink = intent.data
         askNewSensor(intent)
         penPage(intent)?.let { openPen = it }

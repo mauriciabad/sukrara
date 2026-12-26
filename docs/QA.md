@@ -2898,6 +2898,14 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
 - [ ] Each row of docs/68 "One ring, one way" that a wrist can show: 1, 3, 4, 5, 8, 12. Count the buzzes, never two for one ring, but row 6.
 - [ ] docs/68 "On a real watch, first": the seven questions.
 
+**The page** (a development build; a published one must not have it, nor find it)
+- [ ] Gravel on the phone: from off to a value on the wrist by what the page says alone, with no help. Each line under the switch goes by itself when it is solved, without leaving the page.
+- [ ] Its button opens Gravel; while not allowed, Sukrara's page in it (`pebble://permission-requests/…`, read in the source only).
+- [ ] Pebble's own app instead: does the notice read calmly, and is it clear what works? *Turn on in Alerts* lands on *Separate alert notifications*, flashed, and the button is gone on the way back.
+- [ ] Take the app's *notification access* away: the page says so on the way back; *Allow* opens Android's page.
+- [ ] Each of the four louder options, one at a time, on a wrist: does it do what its line says, no more?
+- [ ] TalkBack: the question's number is read digit by digit; each greyed row says why.
+
 **The plugin**
 - [ ] *Connect* in its page in the Pebble app: the Pebble app shows the address, *Open* brings Sukrara's question with **the same number** as
       the page. *Not now*: the page stays "Waiting", then says not connected; the same link doesn't ask again. *Connect* once more, *Allow*:

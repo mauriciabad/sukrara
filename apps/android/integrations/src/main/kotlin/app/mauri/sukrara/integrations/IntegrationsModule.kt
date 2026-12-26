@@ -140,6 +140,8 @@ import app.mauri.sukrara.integrations.pebble.PebbleLink
 import app.mauri.sukrara.integrations.pebble.PebbleMemory
 import app.mauri.sukrara.integrations.pebble.PebblePhoneApps
 import app.mauri.sukrara.integrations.pebble.PebblePlugin
+import app.mauri.sukrara.integrations.pebble.PebbleSettings
+import app.mauri.sukrara.integrations.pebble.PebbleViewModel
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
@@ -186,7 +188,7 @@ data class AppsSummary(
  */
 class IntegrationsModule(
     private val context: Context,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     secure: SecureStore,
     nightscoutState: StateStore<NsState>,
     libreViewState: StateStore<LvState>,
@@ -311,6 +313,8 @@ class IntegrationsModule(
     alertControls: AlertControls? = null,
     /** Each watch's own display settings for Sukrara on the watch (`apps.garmin.watch`). */
     garminWatches: StateStore<GarminWatches>? = null,
+    /** This build has Share with apps › Pebble (`PebbleOffer.on`). */
+    pebbleOffered: Boolean = false,
     /** Which of Sukrara's Pebble apps spoke, and the rings no watch has yet. */
     pebbleMemory: StateStore<PebbleMemory>? = null,
     /** Gives an alert's notification to the watch when Sukrara's app there didn't say it. */
@@ -689,6 +693,12 @@ class IntegrationsModule(
             post = pebblePost,
         )
 
+    /**
+     * Share with apps has its Pebble page: in a build that offers it ([PebbleOffer]), and wherever it was turned on, so that who
+     * goes from a development build to a published one can still turn it off.
+     */
+    val pebbleShown: Flow<Boolean> = settings.flow(PebbleSettings.On).map { it || pebbleOffered }.distinctUntilChanged()
+
     /** The glucose for other makers' faces on a Pebble: what Sukrara's plugin in the Pebble app reads (docs/68). */
     val pebblePlugin =
         PebblePlugin(settings, payloads = { pebblePayloads(flowOf(false)).payloads() }, secure, clock, dispatchers.io)
@@ -936,6 +946,9 @@ class IntegrationsModule(
 
     val broadcastsViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { BroadcastsViewModel(broadcasts, installedApps, wearer, dispatchers.io) } }
+
+    val pebbleViewModels: ViewModelProvider.Factory
+        get() = viewModelFactory { initializer { PebbleViewModel(pebble, pebblePlugin, settings, context, dispatchers.io) } }
 
     val garminViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings) } }
