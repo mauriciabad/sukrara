@@ -83,7 +83,8 @@ struct SmallCardTests {
             let number = try #require(value.first("value.number")?.box, at)
             // as large as others' (17 pt tall is a font of 24), and all of it there with its arrow
             #expect(number.height * place.value.zoom >= 17, at)
-            #expect(try #require(value.first("value.trend")?.box, at).maxX <= place.value.drawn.width + 1, at)
+            let trend = try #require(value.first("value.trend")?.box, at)
+            #expect(trend.maxX <= place.value.drawn.width + 1, at)
             #expect(number.minY >= -1 && number.maxY <= place.value.drawn.height + 1, at)
             // the time is written once, under it, by the place
             #expect(value.first("value.time") == nil && place.time != nil, at)
