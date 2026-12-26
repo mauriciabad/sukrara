@@ -6554,14 +6554,23 @@ version* → which side has to update.
 ## LibreView upload (iPhone)
 
 Settings › Share with Apps › LibreView (`apps/ios/App/Settings/LibreViewUploadView`), for whoever reads their own Libre 3 with this
-iPhone. It is Android's own uploader ([LibreView upload](#libreview-upload)), its Kotlin files compiled for the iPhone (`LibreViewSending`,
-`KotlinLibreView`), handed the sensor's words by the hub (`LiveLibreView`). **For test versions first**, and not yet tried on a real
-iPhone or with a real account.
+iPhone, or whose own glucose comes from LibreLinkUp. It is Android's own uploader ([LibreView upload](#libreview-upload)), its Kotlin files
+compiled for the iPhone (`LibreViewSending`, `KotlinLibreView`), handed the sensor's words and the log by the hub (`LiveLibreView`,
+`LibreViewLog`). **Not yet tried on a real iPhone or with a real account**: only against made-up LibreViews. Whether a build speaks with
+the real one is one flag, `SUKRARA_LIBREVIEW` in `Config/App.xcconfig`, now `NO`: the row is greyed (*Not in this version yet*).
 
-- **What goes up**: the sensor's own 5-minute values and its live one, by their own numbers (over 400 too, none for a *Low*), and the
-  sensor's start. Never Sukrara's minutes, nothing of the warm-up, and no insulin, carbs or notes yet. **Only of a sensor that this iPhone
-  reads for its own person** (#402): with an account, a site, another Sukrara or somebody else's sensor nothing goes, and when the
-  glucose turns into somebody else's what still waited is deleted.
+- **What goes up**, each part from the moment it is chosen (*What Is Sent*: *Glucose*, *Insulin, Carbs and Notes*, both on at first): the
+  sensor's own 5-minute values and its live one, by their own numbers (over 400 too, none for a *Low*), and the sensor's start; never
+  Sukrara's minutes, nothing of the warm-up. Insulin, carbs and notes logged here go at once, a change or a deletion puts LibreView's
+  right; none that a site or a pump gave, none imported, and a pen's dose only once its injection is over. **Only one's own** (#402):
+  with a site, another Sukrara or somebody else's sensor or account nothing goes, and when the glucose turns into somebody else's what
+  still waited is deleted. The log is asked of the open history alone.
+- **Beside the Libre app** (LibreLinkUp is your source, so the Libre app uploads the glucose; [docs/45](45-libreview-two-uploaders.md)):
+  only insulin, carbs and notes go, as the app that it isn't, by Android's guard (`LvIdentity.mayUse`): a sign-in as the app that uploads would
+  end its upload. Which one it is LibreLinkUp says at each answer (`LluGraph.deviceType`); it is never kept, and until it is said, or when it
+  is one nobody has tried, nobody signs in and the switch is greyed (*LibreLinkUp doesn't say which Libre app you use*). The page names the
+  device the clinic finds them under, and says to log each in one app only. If the Libre app stops uploading right after a sign-in of ours,
+  Sukrara stops too (Android's `LvWatchdog`), and the page and home say so.
 - **Nothing waits for it.** A reading is judged, rung and stored before LibreView hears of it; no answer from LibreView holds an
   alert, a reading, the sensor's connection or iPhone's time. Each value of the sensor wakes Sukrara, with the iPhone locked too, and an
   upload that is due goes then; what doesn't fit goes with a later one. Nothing rings because of LibreView.
@@ -6574,14 +6583,20 @@ iPhone or with a real account.
 - **What a build may reach** (`LibreViewPlace`, asked at every request): a release build on an iPhone LibreView itself, https only and no
   redirect; a debug build, a simulator and made-up glucose only a made-up LibreView on the same computer (`LIBREVIEW_URL`), else none:
   the row is greyed then.
-- **Said**: the row in Settings and the one in Share with Apps say how it does (*last sent at 10:05*). Home says nothing.
-- **Not here**: treatments, sending beside the Libre app, the hand-over from it without a question, one sign-in for sensor and upload (#177).
+- **Said**: the row in Settings and the one in Share with Apps say how it does (*last sent at 10:05*). Home has a quiet word, with *Hide* and
+  *Show*, when LibreView gets no glucose for hours, when earlier glucose waits, and when the Libre app stopped. LibreView refused an entry:
+  under *Insulin, Carbs and Notes*; glucose goes on.
+- **Not here**: Android's small cloud beside each treatment, the hand-over from the Libre app without a question (this iPhone asks: *Take
+  Over*), one sign-in for sensor and upload (#177). What was logged without internet and still waits doesn't go once another source is chosen.
 
 **States and exits**: *Off* → the switch: without an account it asks for one first, and ✕ leaves it off; with a wrong password it stays on
 that page. *On* → the switch, *Upload Every* 5, 15 or 60 min, *Sign Out* (asked first, and off then; LibreView keeps what it has).
 *Another device uploads to this account* → *Take Over* (asked first, says who stops) or the switch. *Earlier glucose waits*, on top where
 *Take Over* was → *Send Earlier Glucose* (asked first, says that LibreView would count twice what it has already), or
-leave it: the row stays. *LibreView no longer takes the password*, *Your LibreView account is missing* → *Sign In Again*, *Sign In*, or the
+leave it: the row stays. *Another device sends as FreeStyle LibreLink* (beside the Libre app) → *Take Over* (asked first, says that the Libre
+app goes on). *The Libre app stopped sending your glucose* → signed in there again, *Send Again* (asked first), or the switch. *What Is Sent*
+→ each its own switch; *Glucose* is greyed beside the Libre app (*The Libre app sends it*). *LibreView refused the last ones* → an entry added
+or changed. *LibreView no longer takes the password*, *Your LibreView account is missing* → *Sign In Again*, *Sign In*, or the
 switch. *The last upload failed*, *no glucose sent since …* (no internet, maintenance, LibreView slow or refusing) → by itself, or the switch. *No
 sensor of your own here* → greyed with the reason and, without any sensor, *Scan Your Sensor*; one that was on can still be turned off, and
 *Sign Out* works.
