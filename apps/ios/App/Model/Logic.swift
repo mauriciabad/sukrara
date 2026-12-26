@@ -106,6 +106,8 @@ protocol Logic: AnyObject {
     var sharing: any Sharing { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
+    /// What the packages add, one each.
+    var doors: Doors { get }
 }
 
 extension Logic {
