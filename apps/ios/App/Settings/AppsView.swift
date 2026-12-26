@@ -11,10 +11,14 @@ struct AppsView: View {
         EveryMinute { now in
             List {
                 Section {
-                    NavigationLink {
-                        LibreViewUploadView()
-                    } label: {
-                        row("LibreView", line(now)) { IconTile(mark: .letter("L"), colour: .tileOrange) }
+                    if let facts = model.libreView {
+                        NavigationLink {
+                            LibreViewUploadView()
+                        } label: {
+                            row("LibreView", Words.uploadLine(facts, now: now)) { libreView }
+                        }
+                    } else {
+                        later("LibreView", .sending("For your clinic")) { libreView }
                     }
                     place(.nightscout, facts.nightscout.map { .init($0, model.source) }, now) {
                         ServiceLogo(kind: .nightscout)
@@ -46,10 +50,7 @@ struct AppsView: View {
         }
     }
 
-    private func line(_ now: Date) -> String {
-        guard let facts = model.libreView else { return String(localized: Greyed.notYet.reason) }
-        return Words.uploadLine(facts, now: now)
-    }
+    private var libreView: some View { IconTile(mark: .letter("L"), colour: .tileOrange) }
 
     /// Names of services: the same in every language, but for Apple's.
     private func row(_ name: LocalizedStringResource, _ line: String, icon: () -> some View) -> some View {

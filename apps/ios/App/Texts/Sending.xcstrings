@@ -91,16 +91,6 @@
         }
       }
     },
-    "another app uploads there too" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "otra app también sube datos allí"
-          }
-        }
-      }
-    },
     "Another app uploads to this Nightscout site" : {
       "localizations" : {
         "es" : {
@@ -231,6 +221,26 @@
         }
       }
     },
+    "For your clinic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para tu clínica"
+          }
+        }
+      }
+    },
+    "Glucose Readings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecturas de glucosa"
+          }
+        }
+      }
+    },
     "Glucose and Treatments from Nightscout" : {
       "localizations" : {
         "es" : {
@@ -267,16 +277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glucosa de LibreLinkUp"
-          }
-        }
-      }
-    },
-    "Glucose Readings" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecturas de glucosa"
           }
         }
       }
@@ -327,16 +327,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Insulina, hidratos y notas"
-          }
-        }
-      }
-    },
-    "iPhone Battery" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Batería del iPhone"
           }
         }
       }
@@ -411,52 +401,12 @@
         }
       }
     },
-    "needs a new token" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "necesita un token nuevo"
-          }
-        }
-      }
-    },
     "Needs an access token" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita un token de acceso"
-          }
-        }
-      }
-    },
-    "needs your Nightscout site" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "necesita tu sitio de Nightscout"
-          }
-        }
-      }
-    },
-    "needs your Tidepool account" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "necesita tu cuenta de Tidepool"
-          }
-        }
-      }
-    },
-    "Nightscout and LoopFollow show it" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La muestran Nightscout y LoopFollow"
           }
         }
       }
@@ -471,22 +421,32 @@
         }
       }
     },
-    "Nightscout refuses the saved token or API secret" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nightscout rechaza el token o el secreto de la API guardado"
-          }
-        }
-      }
-    },
     "Nightscout Site" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Nightscout and LoopFollow show it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La muestran Nightscout y LoopFollow"
+          }
+        }
+      }
+    },
+    "Nightscout refuses the saved token or API secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nightscout rechaza el token o el secreto de la API guardado"
           }
         }
       }
@@ -591,16 +551,6 @@
         }
       }
     },
-    "Off: nothing of theirs is sent" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivada: no se envía nada suyo"
-          }
-        }
-      }
-    },
     "Off: Tidepool gets it from Dexcom itself" : {
       "localizations" : {
         "es" : {
@@ -617,6 +567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivada: Tidepool la recibe de LibreView directamente"
+          }
+        }
+      }
+    },
+    "Off: nothing of theirs is sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada: no se envía nada suyo"
           }
         }
       }
@@ -781,16 +741,6 @@
         }
       }
     },
-    "The last 30 days are sent first, then all that is new by itself." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primero se envían los últimos 30 días; después, todo lo nuevo, sola."
-          }
-        }
-      }
-    },
     "The Libre app sends it" : {
       "localizations" : {
         "es" : {
@@ -821,16 +771,6 @@
         }
       }
     },
-    "the Libre app stopped sending your glucose" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "la app Libre dejó de enviar tu glucosa"
-          }
-        }
-      }
-    },
     "The Nightscout site answers and lets Sukrara in." : {
       "localizations" : {
         "es" : {
@@ -847,6 +787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El sitio de Nightscout no ha respondido como se esperaba. Revisa la dirección o vuelve a intentarlo más tarde."
+          }
+        }
+      }
+    },
+    "The last 30 days are sent first, then all that is new by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero se envían los últimos 30 días; después, todo lo nuevo, sola."
           }
         }
       }
@@ -981,36 +931,6 @@
         }
       }
     },
-    "v1 (recommended)" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "v1 (recomendada)"
-          }
-        }
-      }
-    },
-    "v1 sends many readings at once, and every Nightscout site has it. v3 needs one request for each reading." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La v1 envía muchas lecturas a la vez, y todos los sitios de Nightscout la tienen. La v3 necesita una petición por lectura."
-          }
-        }
-      }
-    },
-    "waits for your choice" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "espera a que elijas"
-          }
-        }
-      }
-    },
     "What Is Sent" : {
       "localizations" : {
         "es" : {
@@ -1041,6 +961,26 @@
         }
       }
     },
+    "Your Nightscout site is missing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta tu sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "Your Tidepool account is missing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta tu cuenta de Tidepool"
+          }
+        }
+      }
+    },
     "Your clinic finds your insulin, carbs and notes under the device %@. Log each of them in one app only: in both it would be there twice." : {
       "localizations" : {
         "es" : {
@@ -1057,16 +997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu clínica ve allí tu glucosa, tu insulina, tus hidratos y tus notas, como los envía la app Libre. Se envían desde el momento en que activas esto."
-          }
-        }
-      }
-    },
-    "your glucose comes from there" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tu glucosa viene de allí"
           }
         }
       }
@@ -1091,16 +1021,6 @@
         }
       }
     },
-    "Your Nightscout site is missing" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta tu sitio de Nightscout"
-          }
-        }
-      }
-    },
     "Your other phone can send it" : {
       "localizations" : {
         "es" : {
@@ -1121,12 +1041,102 @@
         }
       }
     },
-    "Your Tidepool account is missing" : {
+    "another app uploads there too" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Falta tu cuenta de Tidepool"
+            "value" : "otra app también sube datos allí"
+          }
+        }
+      }
+    },
+    "iPhone Battery" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería del iPhone"
+          }
+        }
+      }
+    },
+    "needs a new token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita un token nuevo"
+          }
+        }
+      }
+    },
+    "needs your Nightscout site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita tu sitio de Nightscout"
+          }
+        }
+      }
+    },
+    "needs your Tidepool account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesita tu cuenta de Tidepool"
+          }
+        }
+      }
+    },
+    "the Libre app stopped sending your glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app Libre dejó de enviar tu glucosa"
+          }
+        }
+      }
+    },
+    "v1 (recommended)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v1 (recomendada)"
+          }
+        }
+      }
+    },
+    "v1 sends many readings at once, and every Nightscout site has it. v3 needs one request for each reading." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La v1 envía muchas lecturas a la vez, y todos los sitios de Nightscout la tienen. La v3 necesita una petición por lectura."
+          }
+        }
+      }
+    },
+    "waits for your choice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "espera a que elijas"
+          }
+        }
+      }
+    },
+    "your glucose comes from there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tu glucosa viene de allí"
           }
         }
       }
