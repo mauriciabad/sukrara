@@ -71,6 +71,7 @@ those already in use. Writing to the plugins' makers or to Core Devices is the o
 - **Gravel hides the watch's serial number** in one direction and gives it in the other, so the link never depends on the two being equal.
 - **The key its entries and mutes are signed with is a Pebble's own** (`pebble-watch-key`): when a key was made says what a watch had kept waiting for it (payload README *What
   waited for a key*), so Garmin's is never made or given by the Pebble link, nor the other way round.
+- **Whose glucose changes, so does that key** (payload README *Another person's glucose*): what a watch kept for the person before is never logged, listed or done as a mute for the new one.
 - **Both Pebble apps can't be installed together** **C**: they declare the same provider. The choice exists in Sukrara all the same.
 
 **The door.** `PebbleListener`, where the Pebble app brings what a watch sends, is open to every app on the phone: no permission would do better **C**. PebbleKit's own
@@ -149,6 +150,7 @@ the answer doesn't come it is posted again without that mark and without a sound
 | 11 | Two watches, our face on one of them | the notification, on both; our face says it only when every watch can |
 | 12 | *Sukrara opens on the watch* is on | our app, opened; the notification if it hasn't asked for its data in 8 s |
 | 13 | Our face never heard from, another watch app reads the notifications, or alerts on the Pebble off | the notification, as without the link |
+| 14 | Before the link runs: Android had ended Sukrara and the alert itself starts it (*No data* above all, whose next ring is an hour away) | the phone rings at once, as ever; once the link knows that the alerts go to a watch, as 8 |
 | 14 | A second ring with the first on its way | each by its own line |
 | 15 | Android ends Sukrara with a ring on its way | decided again at the next start |
 | 16 | Unlocked while the ring is on its way | nothing more |

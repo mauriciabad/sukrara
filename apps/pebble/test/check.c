@@ -403,6 +403,17 @@ static void writes(void) {
   sk_outbox_received(&o, &p, SK_OK, now);
   is("one confirmed with the key doesn't, whatever comes", o.items[1].late, 0);
   is("nothing gone out: taken back at once", sk_outbox_cancel(&o, o.items[1].id, now, 3) && o.n == 1, 1);
+  SkOutbox two = o; // the phone shows another person's glucose now, and has a key of theirs
+  SkPayload theirs = p;
+  SkNote left;
+  theirs.key[0] ^= 1;
+  sk_outbox_mute(&two, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_LOW, 30, now, 4);
+  sk_outbox_mute(&two, SK_MUTE_DO_UNMUTE, SK_MUTE_SIDE_HIGH, 0, now, 5);
+  sk_outbox_received(&two, &p, SK_OK, now);
+  is("the same key again: a mute stays", sk_outbox_expire(&two, now, false, &left), 0);
+  sk_outbox_received(&two, &theirs, SK_OK, now);
+  is("another key: it goes, not sent", sk_outbox_expire(&two, now, false, &left) && left.said == SK_SAID_WHEN && left.it.min == 30, 1);
+  is("alone", sk_outbox_expire(&two, now, false, &left) == false && two.n == 2 && two.items[1].act == SK_MUTE_DO_UNMUTE, 1);
   o.lead = 9000; // a wrong clock for a moment
   char text[112];
   sk_signed(&o.items[0], 60, now + 60, text);

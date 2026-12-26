@@ -133,6 +133,7 @@ class GlucoseAlertPresenter(
             // That is about what is seen. Whether the other one sounds for it too is RingProof's to say
             separate.expect(part.group.wire, part.channel, part.kind, part.alarm, line = true)
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
+            separate.onGlucose(part.kind)
         } else if (!silent && (page || (part.alarm && runCatching(canFullScreen).getOrDefault(false)))) {
             // an alarm-level ring that opens full screen: Android starts a full-screen intent only for a notification
             // it adds (Android 16 never for an update of the glucose notification, which is always there), so this
@@ -153,6 +154,7 @@ class GlucoseAlertPresenter(
             separate.expect(part.group.wire, part.channel, part.kind, part.alarm)
             glucose.alert(current(), GlucoseAlertSink.Post.RING)
             separate.rang()
+            separate.onGlucose(part.kind)
         } else {
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
         }

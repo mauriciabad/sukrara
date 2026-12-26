@@ -5935,6 +5935,9 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   this phone, it would count twice*) and logs it at its own time, never twice, after *Already logged by your pen?* where a pen
   logged the same insulin near it; one of over a day ago can only be read. Not on a phone that takes no entries, and a change of
   whose glucose empties the list.
+- **Another person's glucose** (`WatchKey`, `SourceRecord.cameAt`; payload README *Another person's glucose*): what a watch still has for the
+  person before, or takes from them before it hears of the change, is never logged, listed here or done as a mute, as the phone would take it for the
+  new person's. The watch says *Not logged* or *Not sent*. The key it signs with is a new one for each person, by the same write that makes the change.
 - **Undo from the watch** (`POST /sukrara/undo`, the same key; `undos.json`): the watch's *Undo* after *Logged*
   deletes that entry through the phone's own delete (`TreatmentsModule.undoFromWatch` → `TreatmentLog.delete`, as
   home's: synced, deleted from Nightscout, retracted from LibreView / Tidepool, no longer quieting an alert). Only an
@@ -6123,7 +6126,8 @@ would do nothing. The page comes to everybody with the version in which `pebble.
 
 - *The person*: has a Pebble on the wrist and the phone in a bag. They set it up once, on the phone, and come back only when the watch shows nothing. So the page says first what stands in the way, in one line under the
   switch, with the Pebble app one tap away.
-- **Send to your Pebble** (off): the glucose goes to Sukrara's watch app or face while one is open there, a minute's reading at most each minute.
+- **Send to your Pebble** (off): the glucose goes to Sukrara's watch app or face while one is open there, a minute's reading at most each minute. It never waits for the rest of its message:
+  what the phone can't write for the watch is left out, and the log says which part (`PebblePacker`).
 - **Watches**: each one the Pebble app has connected now, when it last got the glucose, and what stands in the way of the next (*Sukrara isn't open on it*; *doesn't answer, trying again*).
 - **Alerts** (one ring, one way: docs/68). *Alerts on the watch* (on): those that ring with the phone locked, by Sukrara where it is open there, else as a notification. It says first that they don't vibrate in the watch's Quiet Time.
   All that vibrates more, or closes what is open, is off until the person turns it on, and says what it does: *Open Sukrara for an alert*; *Vibrate in Quiet Time*, *Keep vibrating*, *Sound*, which count while Sukrara is open there. While the watch gets
@@ -6134,8 +6138,10 @@ would do nothing. The page comes to everybody with the version in which `pebble.
   ([PEBBLE-FACES.md](PEBBLE-FACES.md), for who makes faces). From the moment Sukrara would strike a value through it gives none, says so, and empties the arrow. The plugin's page says where to choose, once it is connected. It asks Sukrara on this phone alone, each question and answer signed with
   the key the person allowed, which is never sent: an app that takes Sukrara's place while it is closed gets no key, and what it says is not shown (docs/68).
 - **What you log and mute on the watch**, as [on Garmin](#sukrara-on-garmin-watches-the-app-and-the-data-field-the-phones-side): the same writes, checked and logged by the same code. *Not logged from your watch* is the Garmin page's list (`NotLoggedList`, one class for
-  both pages): somebody with only a Pebble finds it here, and its notification opens this page. While this phone can't make or read the key the watch signs with, the glucose still goes and the watch's row says, as a problem, *Nothing you log or mute on it reaches
+  both pages): somebody with only a Pebble finds it here, and its notification opens this page. After a change of whose glucose what the watch kept for the person before is dropped, as there. While this phone can't make or read the key the watch signs with, the glucose still goes and the watch's row says, as a problem, *Nothing you log or mute on it reaches
   this phone · open Sukrara on it again, or restart the phone*; the log says why. Each reading asks for the key again, and so does opening Sukrara on the watch.
+- **An alert that starts Sukrara itself** (Android had ended it; *No data* above all, whose next ring is an hour away) rings on the phone at once, before the link runs, and reaches the watch a few seconds later,
+  once, if it still stands unseen (`WristRingsLater`; docs/68 row 14).
 - **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
 
 **States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's

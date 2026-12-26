@@ -170,7 +170,8 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (!silent && watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
+        // also without a sound: that post stays on the phone ([forWatch]), and is what a watch gets when it takes the alert later
+        if (watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
         if (onPage && !silent) {
             b.quietForTheEye(now)
         } else if (part.alarm && !silent && nm.fullScreenAllowed) {
@@ -609,6 +610,11 @@ class AlertNotifier(
         if (!silent && runCatching { wrist.takes(kind.wire, runCatching(locked).getOrDefault(true)) }.getOrDefault(false)) {
             flags = flags or Notification.FLAG_LOCAL_ONLY
         }
+    }
+
+    /** [kind] rang on the glucose notification, which no watch gets ([WristRings.missed]). */
+    fun onGlucose(kind: AlertKind) {
+        runCatching { wrist.missed(kind.wire, runCatching(locked).getOrDefault(true)) }
     }
 
     /** [kind]'s alert in its place: until its ring is up there, a watch that gives the ring back finds nothing to take ([toWatch]). */

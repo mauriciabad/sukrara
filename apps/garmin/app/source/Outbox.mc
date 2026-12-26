@@ -91,6 +91,10 @@ module Outbox {
                 if ("e".equals(list[i].get("w")) && !"pen".equals(list[i].get("st"))) {
                     list[i].put("late", "1");
                 }
+                // What silences was pressed for the glucose this watch showed, maybe another person's: its time is up (next).
+                if ("m".equals(list[i].get("w")) && patience(list[i]) != null) {
+                    list[i].put("c", 0);
+                }
                 if ("sig".equals(list[i].get("st"))) {
                     list[i].put("st", "new");
                 }

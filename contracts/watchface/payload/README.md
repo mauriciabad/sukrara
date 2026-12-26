@@ -259,9 +259,14 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 - **A key that may be missing** stays one here, by the rule above; one that must be there has no byte before it. When a
   glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
   so its glucose is struck at 5 minutes.
-- **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character;
-  anything else too long isn't sent. No message is over 2,048 bytes, and none for a face over 1,024 (`faceMessage`: the first Pebble
+- **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character, and `last`
+  after four (what follows then comes with a later message). No message is over 2,048 bytes, and none for a face over 1,024 (`faceMessage`: the first Pebble
   has 24 KB for a face and its message box); a full day with 64 treatments takes about 1,500, a face about 200.
+
+- **The glucose never depends on what comes after the head.** A key that the phone can't pack (a value this list doesn't have, too long
+  a text) goes as if there were none of it, the rest as it is, and the phone's log names the key; with more than a message takes, every
+  key after the head goes so. That is null where null may be, else empty: no history, no `ring`, a sensor without its dates, the phone's own
+  settings. Of the glucose itself: no trend, and old at 5 minutes.
 
 ### The watch's requests
 
@@ -310,8 +315,8 @@ The app logs rapid insulin, long-acting insulin and carbs with `POST http://127.
 Garmin Connect's proxy (`makeWebRequest`; before API 6.0.3 a POST can only send its params as a form or JSON body, so
 both are taken). Another app on the phone can reach 127.0.0.1 too, so **every write is signed with `key`**, which only
 Garmin Connect's push to the app's id carries, or the Pebble app's to ours (docs/47 §6, docs/68); a write needs one delivered push, and an app that never got
-one has nothing to log against anyway. The phone makes the key once, one for Garmin and one for Pebble, and keeps **when it made it** with it
-(below, *What waited for a key*).
+one has nothing to log against anyway. The phone makes the key once for each person whose glucose it shows, one for Garmin and one for Pebble, and keeps **when it made it** with it
+(below, *What waited for a key*, *Another person's glucose*).
 
 **Request** (`entries.json` `cases`): a JSON object (`Content-Type: application/json`) or a form
 (`application/x-www-form-urlencoded`), at most 1 KB, **every value a string**:
@@ -340,7 +345,7 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 | `known` | an entry with this `id` is in the log (a retry whose answer was lost, a replay, or a different entry under a known id): `e` = the stored one `{t, k, a}`, or null when it was deleted on the phone | **never a second time**, never changed | removes it from the outbox |
 | `amount` | not a number, zero, over 100 u / 500 g, or more decimals than the phone stores (the phone's Add treatment limits, `TreatmentForm`; never rounded behind the person's back) | no | drops it |
 | `off` | this phone takes no entries now (as `log` null) | no | drops it, says *Not logged* and why |
-| `when` | `late` is `1`; without `late`, `t` before this phone made its key (both below); `t` more than 1439 min before the phone's clock (a day), or more than 300 s after it | no: the phone lists it as *Not logged from your watch* | drops it, says *Not logged* and to log what's missing on the phone |
+| `when` | `late` is `1`; without `late`, `t` before this phone made its key (both below); taken for the person before (*Another person's glucose*); `t` more than 1439 min before the phone's clock (a day), or more than 300 s after it | no: the phone lists it as *Not logged from your watch* | drops it, says *Not logged* and to log what's missing on the phone |
 | `pen` | rapid or long insulin a pen entry of the same insulin already logged near `t` (the phone's *Already logged by your pen?*), `f` 0: `pen: {t, a}` | no | asks the person, at once or, when nobody looks, when the app is next opened; *Log anyway* sends it again with `f` = 1 (a new `s` and `mac`), *Cancel* drops it |
 | `stored` | everything else: stored exactly as the phone's own Add treatment stores it (the same log, sync, quiet rules and uploads); `e` = `{t, k, a}` (`t` no later than the phone's clock) | yes | removes it from the outbox, says *Logged* |
 
@@ -409,6 +414,29 @@ Old and new, the watch app of 26 December 2026 and the phone version that gives 
 |---|---|---|
 | **The watch app before** (0.20.0) | nothing arrives: all it logs and mutes stays as *Waiting for the phone* | from the key on, logging works. What was taken before the key is listed on the phone, and on the watch its *Waiting for the phone* just goes; what was confirmed between the key and its arrival is logged by itself. No mute is done |
 | **The new watch app** | nothing arrives. A mute leaves after 10 minutes; of more than 24 waiting the oldest leaves and is said as *Not logged*. Signed with a key of before (the phone gave one once), it gets no answer and is logged when the phone gives that key again, up to a day later | logging and muting work. What waited for the key is listed on the phone and said on the watch, also what the watch app before had left in the outbox; what only waited for the phone is logged |
+
+### Another person's glucose
+
+The phone can change to somebody else's glucose while a watch is away. Then it deletes the log of the person before, so it can't know what of
+theirs was in it. What the watch still has of theirs, or takes from them before it hears of the change, **is never stored, never silences an
+alert, and is never offered to log**.
+
+**Each person has a key of their own.** The phone makes a new one when whose glucose it shows changes (also there and back again), by the very
+write that makes the change (Android `SourceRecord.cameAt`, `WatchKey`): the app may end right after it. It comes in one message with the new
+glucose, so a watch without it still shows the person before.
+
+| Waiting on the watch, or pressed before it has the new key | The phone's answer | What the person sees |
+|---|---|---|
+| an entry, also one whose answer got lost | `sig`; with the new key it comes with `late` = `1`: `when` | the watch: *Not logged*. **The phone doesn't list it**: a tap there would log it for the new person |
+| an entry with the phone's question about the pen, answered *Log anyway* only now | `when`: it was taken before the change | the same |
+| a mute or *Remind less*, pressed before the change | `sig`, then `when` | the watch: *Not sent* |
+| one pressed after it, on a watch that hadn't heard | `sig`; the watch lets it go when a push brings a key it didn't have, whatever its age | the same |
+| *Undo* | `sig`, then `unknown` | the watch: as done. It names an entry of the log that went |
+| from a watch app that doesn't say `late` | `when`, always | the phone lists what was taken since the change, and the person decides; what was taken before it, nobody is told of |
+
+- A write under way when the change is made is finished first, so what it stored goes with the log it went into.
+- An entry of the new person's own with a time from before the change (*30 min ago*, in the first half hour) is *Not logged* too: log it on
+  the phone.
 
 ## Undo from the watch
 

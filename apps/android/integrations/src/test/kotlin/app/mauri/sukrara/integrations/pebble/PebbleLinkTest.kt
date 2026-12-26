@@ -75,6 +75,10 @@ class PebbleLinkTest {
     private var locked = true
     private var otherWatch = false
 
+    /** When whose glucose this phone shows last changed (epoch ms). */
+    private var cameAt = 0L
+    private val treatments = InMemoryTreatmentsRepository()
+
     /** The notifications given to the watch after all. */
     private val posted = mutableListOf<String>()
 
@@ -134,7 +138,7 @@ class PebbleLinkTest {
                 WatchPayloadSource(
                     settings,
                     glucose,
-                    InMemoryTreatmentsRepository(),
+                    treatments,
                     InMemoryReadingsRepository(),
                     clock,
                     d,
@@ -151,7 +155,7 @@ class PebbleLinkTest {
             d,
             { lines += it },
             entries,
-            WatchKey(secure, clock, SecretName.PEBBLE_WATCH),
+            WatchKey(secure, clock, SecretName.PEBBLE_WATCH, cameAt = { cameAt }),
             memory = memory,
             locked = { locked },
             otherWatch = { otherWatch },
@@ -357,6 +361,50 @@ class PebbleLinkTest {
             val garmins = WatchKey(secure, clock)
             assertFalse(pebbles.contentEquals(garmins.get()))
             assertEquals("made when Garmin's link first asks", clock.now(), garmins.since())
+        }
+
+    /** #423: the phone packed none of it and tried again for half an hour, with the glucose in the same message. */
+    @Test
+    fun carbsOnCarbsNeverKeepTheGlucoseFromTheWatch() =
+        runTest {
+            val link = link()
+            val now = clock.now()
+            for ((i, d) in listOf(27 to 7.5, 17 to 75.0, 2 to 15.0, 1 to 5.0).withIndex()) {
+                val at = now - Duration.ofMinutes(d.first.toLong())
+                val kind = if (i == 0) TreatmentKind.RapidInsulin else TreatmentKind.Carbs
+                val t = Treatment(UUID.randomUUID().toString(), kind, d.second, at, modifiedAt = at, origin = TreatmentOrigin.Phone)
+                treatments.upsertIfNewer(TreatmentRecord(t))
+            }
+            val quiet = TreatmentQuiet(rapidS = 3600, carbsS = 900)
+            glucose.value = glucose.value.copy(alerts = glucose.value.alerts.copy(treatmentQuiet = quiet))
+            opens(link, PebbleApp.Hills.id)
+            opens(link, PebbleApp.App.id, watch = "w2")
+            assertEquals(setOf("w1", "w2"), pebble.got.map { it.watch }.toSet())
+            assertTrue("whole", lines.none { "without" in it })
+        }
+
+    /** The watch learns whose glucose it is and the key that signs for them in one message; until then it can write nothing. */
+    @Test
+    fun whatAWatchKeptForThePersonBeforeIsNotTakenAndTheNextGlucoseBringsAnotherKey() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.App.id)
+
+            fun keys() = pebble.got.mapNotNull { it.parts[PebblePlan.KEY_PAYLOAD] }.map(WatchKey::hex)
+            val before = WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!
+            assertTrue(WatchKey.hex(before) in keys().last())
+            cameAt = clock.now().toEpochMilli()
+            val dose = entry(UUID.randomUUID().toString(), 0, "4.5", clock.now().epochSecond - 60, before, sent = clock.now().epochSecond)
+            assertTrue(link.message(PebblePhoneApp.Gravel, PebbleApp.App.id, "w1", mapOf(PebblePlan.KEY_REQUEST to dose)))
+            wait(1)
+            val answers = pebble.got.mapNotNull { it.parts[PebblePlan.KEY_ANSWER] }.map { PebblePlan.answers[it[1].toInt()] }
+            assertEquals(listOf("sig"), answers)
+            assertTrue(entries.stored.isEmpty() && entries.late.isEmpty())
+            glucose.value = glucose.value.copy(latest = Reading(clock.now(), 140, null, SourceId.LibreLinkUp))
+            wait(5)
+            val theirs = WatchKey(secure, clock, SecretName.PEBBLE_WATCH, cameAt = { cameAt }).get()!!
+            assertFalse(before.contentEquals(theirs))
+            assertTrue(WatchKey.hex(theirs) in keys().last())
         }
 
     /** The phone's list is for every make of watch; its notification opens the page of this one. */

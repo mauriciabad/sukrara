@@ -149,6 +149,10 @@ data class WatchQuiet(
  * read, with what the store said in [error] (#429: it was swallowed, and no watch ever got a key). A store that is busy keeps
  * the key it has: the next ask may work. One damaged for good is replaced, as nothing else is lost with it: the next push
  * brings the new one.
+ *
+ * **Each person has a key of their own** ([cameAt]): a watch that hasn't heard of the change yet still shows the glucose of the one before,
+ * and what is logged or muted on it is theirs. Signed with their key, none of it is taken; the watch learns the new one together with
+ * the new glucose (contracts/watchface/payload README "Another person's glucose").
  */
 class WatchKey(
     private val secure: SecureStore,
@@ -158,12 +162,30 @@ class WatchKey(
      * kind's link, nor reach its watches by it.
      */
     private val name: String = NAME,
+    /** When the person came whose glucose this phone shows (epoch ms), 0 = it never changed: a key made for another moment isn't theirs. */
+    private val cameAt: suspend () -> Long = { 0 },
+    /**
+     * Held by each write from its signature to its answer: one at a time, and a change of whose glucose waits for the one under way, so
+     * that it is in the log that goes with the person before.
+     */
+    val turn: Mutex = Mutex(),
 ) {
     private class Kept(
         val key: ByteArray,
         val since: Instant,
+        /** [cameAt] when it was made. */
+        val whose: Long,
     ) {
-        fun bytes(): ByteArray = key + ByteBuffer.allocate(Long.SIZE_BYTES).putLong(since.epochSecond).array()
+        /** From before then nothing a watch kept is this person's, the second of the change included. */
+        val another: Instant? get() = since.plusSeconds(1).takeIf { whose != 0L }
+
+        fun bytes(): ByteArray =
+            key +
+                ByteBuffer
+                    .allocate(2 * Long.SIZE_BYTES)
+                    .putLong(since.epochSecond)
+                    .putLong(whose)
+                    .array()
     }
 
     private val lock = Mutex()
@@ -181,20 +203,23 @@ class WatchKey(
      * none, another phone, one restored), not for the phone to be near: it isn't taken (contracts/watchface/payload README
      * "What waited for a key"). For what the watch doesn't say so of itself: a mute, and an entry of the watch apps before.
      */
-    suspend fun since(): Instant? = kept()?.since
+    suspend fun since(): Instant? = kept()?.let { it.another ?: it.since }
 
-    private suspend fun kept(): Kept? {
-        kept?.takeIf { it.since <= clock.now() }?.let { return it }
-        return lock.withLock {
+    /** [since], if that was for another person than the one whose glucose this phone showed before; null = it never changed. */
+    suspend fun another(): Instant? = kept()?.another
+
+    private suspend fun kept(): Kept? =
+        lock.withLock {
             try {
                 val now = clock.now().truncatedTo(ChronoUnit.SECONDS)
-                val had = kept ?: read()
+                val whose = cameAt()
+                val had = (kept ?: read())?.takeIf { it.whose == whose }
                 val k =
                     when {
-                        had == null -> Kept(ByteArray(SIZE).also { SecureRandom().nextBytes(it) }, now)
+                        had == null -> Kept(ByteArray(SIZE).also { SecureRandom().nextBytes(it) }, now, whose)
 
                         // the phone's clock was ahead when it was made, and nothing would be taken until then
-                        had.since > now -> Kept(had.key, now)
+                        had.since > now -> Kept(had.key, now, whose)
 
                         else -> had
                     }
@@ -209,7 +234,6 @@ class WatchKey(
                 null
             }
         }
-    }
 
     /** The stored one, null when there is none (or none that will ever open again). */
     private suspend fun read(): Kept? {
@@ -220,8 +244,9 @@ class WatchKey(
                 if (e.transient) throw e
                 null
             }
-        if (b == null || b.size != SIZE + Long.SIZE_BYTES) return null
-        return Kept(b.copyOf(SIZE), Instant.ofEpochSecond(ByteBuffer.wrap(b, SIZE, Long.SIZE_BYTES).long))
+        if (b == null || b.size != SIZE + 2 * Long.SIZE_BYTES) return null
+        val at = ByteBuffer.wrap(b, SIZE, 2 * Long.SIZE_BYTES)
+        return Kept(b.copyOf(SIZE), Instant.ofEpochSecond(at.long), whose = at.long)
     }
 
     companion object {
@@ -251,7 +276,7 @@ class WatchWrites(
     /** A mute came: whether it says when it was pressed. One that doesn't is never done: the watch app needs its update. */
     private val dated: (Boolean) -> Unit = {},
 ) {
-    private val lock = Mutex()
+    private val turn = key?.turn ?: Mutex()
 
     /** Mute actions already done (by id) in the last [DAY_S], as long as any of them counts: the same one again does nothing. */
     private val doneMutes = LinkedHashMap<String, Long>()
@@ -277,11 +302,13 @@ class WatchWrites(
         runBlocking {
             try {
                 withTimeoutOrNull(TIMEOUT_MS) {
-                    when (req.path) {
-                        ENTRIES -> entry(req)
-                        UNDO -> undo(req)
-                        MUTE -> mute(req)
-                        else -> HttpAnswer.NOT_FOUND
+                    turn.withLock {
+                        when (req.path) {
+                            ENTRIES -> entry(req)
+                            UNDO -> undo(req)
+                            MUTE -> mute(req)
+                            else -> HttpAnswer.NOT_FOUND
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -309,12 +336,9 @@ class WatchWrites(
         val kind = KINDS[k] ?: return ok(id, "kind")
         val at = t.toLongOrNull()?.let(Instant::ofEpochSecond) ?: return ok(id, "when")
         val e = WatchEntry(id, kind, a, at, force == "1", takenSince(late))
-        val done =
-            lock.withLock {
-                if (id in takenBack) return@withLock WatchLogged.Known(null)
-                // the phone keeps it before the watch hears that it may let it go; one from the future (a wrong clock) as of now
-                entries.add(e).also { if (it == WatchLogged.When) entries.notLogged(e.copy(at = minOf(at, clock.now()))) }
-            }
+        val done = if (id in takenBack) WatchLogged.Known(null) else entries.add(e)
+        // the phone keeps it before the watch hears that it may let it go; one from the future (a wrong clock) as of now
+        if (done == WatchLogged.When && !ofThePersonBefore(at, late)) entries.notLogged(e.copy(at = minOf(at, clock.now())))
         // ids and outcomes only, never an amount or the key
         log("watch entry: ${done.javaClass.simpleName}")
         return when (done) {
@@ -332,13 +356,28 @@ class WatchWrites(
      * this phone had made it (Garmin Connect can hold a push back for hours), and the person, who saw that, may have logged it
      * here: never. "0": the watch had the key when it was confirmed, so whatever it waited was for the phone to be near: always.
      * Null, a watch app that doesn't say: since this phone made the key, which is all that is known.
+     *
+     * After a change of whose glucose none from before it, whatever the watch says: with *Log anyway* it says "0" of one that the phone
+     * asked about when it was the other person's. And never one of a watch app that doesn't say.
      */
-    private suspend fun takenSince(late: String?): Instant =
-        when (late) {
-            null -> checkNotNull(key?.since()) { "no key" }
-            "0" -> Instant.EPOCH
+    private suspend fun takenSince(late: String?): Instant {
+        val another = key?.another()
+        return when (late) {
+            null -> if (another != null) Instant.MAX else checkNotNull(key?.since()) { "no key" }
+            "0" -> another ?: Instant.EPOCH
             else -> Instant.MAX
         }
+    }
+
+    /**
+     * An entry that isn't logged ([takenSince]) was confirmed for the person whose glucose this phone showed before: the phone doesn't
+     * list it, as a tap there would log it for the one shown now. The watch says that it wasn't logged. "1" is always theirs: a watch
+     * that had no key of the new person had not shown their glucose either.
+     */
+    private suspend fun ofThePersonBefore(
+        at: Instant,
+        late: String?,
+    ): Boolean = key?.another()?.let { late == "1" || at < it } ?: false
 
     private suspend fun undo(req: HttpRequest): HttpAnswer {
         val f = fields(req) ?: return BAD
@@ -348,12 +387,9 @@ class WatchWrites(
         val mac = f["mac"] ?: return BAD
         checked(id, listOf(id, s), s, mac)?.let { return it }
         if (!UUID_V4.matches(id)) return ok(id, "id")
-        val done =
-            lock.withLock {
-                val now = clock.now().epochSecond
-                takenBack.entries.removeAll { now - it.value > DAY_S }
-                entries.undo(id).also { if (it == WatchUndone.Unknown) takenBack[id] = now }
-            }
+        val now = clock.now().epochSecond
+        takenBack.entries.removeAll { now - it.value > DAY_S }
+        val done = entries.undo(id).also { if (it == WatchUndone.Unknown) takenBack[id] = now }
         log("watch undo: ${done.r}")
         return ok(id, done.r)
     }
@@ -388,37 +424,35 @@ class WatchWrites(
         if (!valid) return ok(id, "action")
         dated(pressed != null)
         val controls = alerts ?: return ok(id, "off")
-        return lock.withLock {
-            val now = clock.now().epochSecond
-            doneMutes.entries.removeAll { now - it.value > DAY_S }
-            if (id in doneMutes) return@withLock ok(id, "known")
-            if (!inTime(act, pressed?.toLongOrNull(), now)) {
-                log("watch $act $side: ${if (pressed == null) "doesn't say when it was pressed" else "pressed too long ago"}, not done")
-                return@withLock ok(id, "when")
-            }
-            if (silencedSince(act, side, pressed?.toLongOrNull())) {
-                log("watch $act $side: muted on this phone since it was pressed, not done")
-                return@withLock ok(id, "when")
-            }
-            val back = BRINGS_BACK[act]
-            if (back != null && checkNotNull(pressed).toLong() < (broughtBack["$back $side"] ?: 0L)) {
-                log("watch $act $side: taken back on the watch since it was pressed, not done")
-                return@withLock ok(id, "when")
-            }
-            // the alert runtime's own actions, the ones the notification and home offer
-            when {
-                act == "unmute" && side == "all" -> controls.unmuteAll()
-                act == "unmute" -> controls.unmute(side)
-                act == "less" -> controls.remindLess(side)
-                act == "usual" -> controls.remindAsUsual(side)
-                side == "all" -> controls.muteAll(minutes.takeIf { it != 0 })
-                else -> controls.mute(side, minutes!!)
-            }
-            doneMutes[id] = now
-            if (act in BRING_BACK) broughtBack["$act $side"] = maxOf(broughtBack["$act $side"] ?: 0L, checkNotNull(pressed).toLong())
-            log("watch $act $side ${minutes ?: 0} min")
-            ok(id, "done")
+        val now = clock.now().epochSecond
+        doneMutes.entries.removeAll { now - it.value > DAY_S }
+        if (id in doneMutes) return ok(id, "known")
+        if (!inTime(act, pressed?.toLongOrNull(), now)) {
+            log("watch $act $side: ${if (pressed == null) "doesn't say when it was pressed" else "pressed too long ago"}, not done")
+            return ok(id, "when")
         }
+        if (silencedSince(act, side, pressed?.toLongOrNull())) {
+            log("watch $act $side: muted on this phone since it was pressed, not done")
+            return ok(id, "when")
+        }
+        val back = BRINGS_BACK[act]
+        if (back != null && checkNotNull(pressed).toLong() < (broughtBack["$back $side"] ?: 0L)) {
+            log("watch $act $side: taken back on the watch since it was pressed, not done")
+            return ok(id, "when")
+        }
+        // the alert runtime's own actions, the ones the notification and home offer
+        when {
+            act == "unmute" && side == "all" -> controls.unmuteAll()
+            act == "unmute" -> controls.unmute(side)
+            act == "less" -> controls.remindLess(side)
+            act == "usual" -> controls.remindAsUsual(side)
+            side == "all" -> controls.muteAll(minutes.takeIf { it != 0 })
+            else -> controls.mute(side, minutes!!)
+        }
+        doneMutes[id] = now
+        if (act in BRING_BACK) broughtBack["$act $side"] = maxOf(broughtBack["$act $side"] ?: 0L, checkNotNull(pressed).toLong())
+        log("watch $act $side ${minutes ?: 0} min")
+        return ok(id, "done")
     }
 
     /**

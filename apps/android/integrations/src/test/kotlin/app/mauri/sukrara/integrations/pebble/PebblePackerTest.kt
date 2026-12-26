@@ -3,6 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.pebble
 
+import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.integrations.garmin.WatchKey
 import app.mauri.sukrara.integrations.garmin.WatchPayload
@@ -25,6 +31,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * The packed form (contracts/watchface/payload README): every payload of cases.json, which the phone builds exactly
@@ -48,7 +55,7 @@ class PebblePackerTest {
             assertEquals(
                 case.getValue("name").jsonPrimitive.content,
                 x.getValue("bytes").jsonPrimitive.content,
-                WatchKey.hex(PebblePacker.pack(payload)),
+                WatchKey.hex(whole(payload)),
             )
         }
     }
@@ -64,17 +71,85 @@ class PebblePackerTest {
                     .getValue("payload"),
             ).map()
         val none = listOf("t", "k", "a", "i").associateWith { emptyList<Any>() }
-        val whole = face + mapOf("ring" to emptyList<Any>(), "tx" to none)
-        PebblePacker.pack(whole)
+        val face7 = face + mapOf("ring" to emptyList<Any>(), "tx" to none)
+        whole(face7)
         // a face without `ring` would never vibrate, one without `tx` never mark a treatment, and nobody would know
         for (key in PebblePlan.also.getValue("face")) {
-            assertThrows(key, IllegalArgumentException::class.java) { PebblePacker.pack(whole - key) }
+            assertThrows(key, IllegalArgumentException::class.java) { whole(face7 - key) }
         }
-        assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("v" to WatchPayload.VERSION + 1)) }
-        assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("st" to mapOf("k" to "new"))) }
-        assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("hist" to null)) }
-        assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("hist" to "#".repeat(649))) }
+        assertThrows(IllegalArgumentException::class.java) { whole(face7 + ("v" to WatchPayload.VERSION + 1)) }
+        assertThrows(IllegalArgumentException::class.java) { whole(face7 + ("st" to mapOf("k" to "new"))) }
+        assertThrows(IllegalArgumentException::class.java) { whole(face7 + ("hist" to null)) }
+        assertThrows(IllegalArgumentException::class.java) { whole(face7 + ("hist" to "#".repeat(649))) }
     }
+
+    /** The watch's glucose never depends on the rest of its message (#423): what can't be packed costs only itself. */
+    @Test
+    fun aKeyThatCantBePackedCostsOnlyItself() {
+        for (list in listOf("cases", "app")) {
+            val case = cases.getValue(list).jsonArray[0].jsonObject
+            val payload =
+                plain(case.getValue("payload")).map() +
+                    if (list == "cases") PebbleLink.faceToo(emptyMap(), 0) + ("ring" to emptyList<Any>()) else emptyMap()
+            val profile = payload.getValue("p")
+            for (f in PebblePlan.fields.filter { profile in it.profiles }) {
+                // of the glucose what the head doesn't have
+                val broken = if (f.key == "g") payload["g"].map() + ("band" to Any()) else Any()
+                val without = mutableListOf<String>()
+                val packed = PebblePacker.pack(payload + (f.key to broken)) { without += it }
+                assertEquals(listOf(f.key), without)
+                assertEquals(f.key, WatchKey.hex(whole(payload + (f.key to PebblePacker.nothing(f.key, payload)))), WatchKey.hex(packed))
+                assertEquals("the glucose", head(whole(payload)), head(packed))
+            }
+            // more than a watch takes: the glucose alone
+            val without = mutableListOf<String>()
+            val long = List(64) { 1_700_000_000 }
+            val much = mapOf("t" to long, "k" to long.map { "carbs" }, "a" to long.map { 500.125 }, "i" to long.map { "4f8a2c1e" })
+            val packed =
+                PebblePacker.pack(
+                    payload + mapOf("hist" to "#".repeat(648), "tx" to much, "w" to "9".repeat(20)),
+                ) { without += it }
+            if (profile == "face") {
+                assertEquals(listOf(PebblePacker.ALL), without)
+                assertEquals("the glucose", head(whole(payload)), head(packed))
+            }
+        }
+    }
+
+    /** 75 g on their insulin, then 15 g and 5 g more: five answers follow one another, and the watch reads four. */
+    @Test
+    fun aLastTreatmentThatChangesTooOftenIsCutNotDropped() {
+        val start = 1_794_823_776L
+        val taken =
+            listOf(0 to 7.5, 600 to 75.0, 1524 to 15.0, 1601 to 5.0).mapIndexed { i, (s, a) ->
+                val at = Instant.ofEpochSecond(start + s)
+                val kind = if (i == 0) TreatmentKind.RapidInsulin else TreatmentKind.Carbs
+                Treatment("$i", kind, a, at, modifiedAt = at, origin = TreatmentOrigin.Phone)
+            }
+        val quiet = GlucoseState.Initial.copy(alerts = AlertUiState(treatmentQuiet = TreatmentQuiet(rapidS = 3600, carbsS = 900)))
+        val last = WatchPayload.last(quiet, taken, start + 1620)
+        assertEquals("they follow one another", 5, generateSequence(last) { it["next"]?.map() }.count())
+        val face =
+            plain(
+                cases
+                    .getValue("cases")
+                    .jsonArray[0]
+                    .jsonObject
+                    .getValue("payload"),
+            ).map() + ("sent" to (start + 1620).toInt())
+        val payload = face + PebbleLink.faceToo(emptyMap(), 0) + mapOf("ring" to emptyList<Any>(), "last" to last)
+
+        fun cut(
+            m: Map<String, Any?>,
+            n: Int,
+        ): Map<String, Any?> = m + ("next" to if (n == 1) null else cut(m["next"].map(), n - 1))
+        assertEquals(WatchKey.hex(whole(payload + ("last" to cut(last!!, 4)))), WatchKey.hex(whole(payload)))
+    }
+
+    private fun head(b: ByteArray) = WatchKey.hex(b.copyOf(PebblePlan.HEAD))
+
+    /** Packed with nothing left out. */
+    private fun whole(payload: Map<String, Any?>) = PebblePacker.pack(payload) { throw IllegalArgumentException(it) }
 
     @Test
     fun aLongWordIsCutAtAWholeCharacter() {

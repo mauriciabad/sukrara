@@ -50,6 +50,7 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.WristRingsLater
 import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
@@ -911,6 +912,9 @@ class AppGraph(
     /** Sukrara on a Pebble once the integrations run: a ring before that is a notification as ever. */
     private val pebbleNow = MutableStateFlow<PebbleLink?>(null)
 
+    /** The same for the alerts: what rings before it runs reaches the watch then, where the alerts go to one. */
+    private val wrist = WristRingsLater()
+
     /** This phone's alerts go to a Pebble: they are notifications of their own, for when Sukrara isn't open there. */
     private val alertsOnPebble = pebbleNow.flatMapLatest { it?.state?.map { s -> s.alerts } ?: flowOf(false) }.distinctUntilChanged()
 
@@ -976,7 +980,7 @@ class AppGraph(
                         unlocked.value && shareOwner.ownerEngine.running && shareOwner.ownerEngine.followerCount() > 0
                 },
             // a low-side alert's *Log carbs* only where it opens the dialog (never before the unlock: the log is locked)
-            wrist = { kind, locked -> pebbleNow.value?.takes(kind, locked) ?: false },
+            wrist = wrist,
             onPebble = alertsOnPebble,
             canLogTreatments = { userUnlocked() && runCatching { treatments.canAdd() }.getOrDefault(false) },
             // the glucose notification IS the alert while one is up (docs/36), unless *Separate alert notifications*
@@ -1346,6 +1350,7 @@ class AppGraph(
             libreViewLogin = data.libreViewLogin,
             role = outgoing,
             settled = settled,
+            cameAt = { source.data.first().cameAt },
             stores = { data.storage.trouble.first() == null },
             jugglucoIsSource = spec.map { it?.kind == SourceKind.PhoneApp },
             http = data.http,
@@ -2574,6 +2579,7 @@ class AppGraph(
             step("integrations") {
                 integrations.start(scope)
                 pebbleNow.value = integrations.pebble
+                wrist.come(integrations.pebble)
                 // nothing left on the watch pages' list: its notification has nothing to open
                 scope.keep("not logged from the watch") {
                     integrations.watchSettings

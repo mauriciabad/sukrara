@@ -70,6 +70,8 @@ static void lose(SkOutbox *o, const SkItem *it, uint8_t why) {
   memcpy(l->amount, it->amount, sizeof l->amount);
 }
 
+static bool silences(const SkItem *it) { return it->what == SK_ASK_MUTE && (it->act == SK_MUTE_DO_MUTE || it->act == SK_MUTE_DO_LESS); }
+
 static bool again(SkOutbox *o, uint8_t wait) {
   bool any = false;
   for (int i = 0; i < o->n; i++) {
@@ -107,6 +109,8 @@ bool sk_outbox_received(SkOutbox *o, const SkPayload *p, SkRead how, int32_t now
     // the entry says so and the phone asks (README "What waited for a key"). Not one with the phone's question: they answer it now.
     for (int i = 0; i < o->n; i++) {
       if (o->items[i].what == SK_ASK_ENTRY && o->items[i].wait != SK_WAIT_PERSON) o->items[i].late = 1;
+      // and what silences was pressed for the glucose this watch showed, maybe another person's: its time is up (sk_outbox_expire)
+      if (silences(&o->items[i])) o->items[i].pressed = now - SK_MUTE_LATE_S - 1;
     }
     again(o, SK_WAIT_KEY);
     changed = true;
@@ -166,8 +170,6 @@ const SkItem *sk_outbox_entry(SkOutbox *o, uint8_t kind, int32_t tenths, int32_t
   }
   return it;
 }
-
-static bool silences(const SkItem *it) { return it->what == SK_ASK_MUTE && (it->act == SK_MUTE_DO_MUTE || it->act == SK_MUTE_DO_LESS); }
 
 // muting and how often it repeats are two things: a word on one leaves the other
 static bool same_word(const SkItem *it, uint8_t act, uint8_t side) {

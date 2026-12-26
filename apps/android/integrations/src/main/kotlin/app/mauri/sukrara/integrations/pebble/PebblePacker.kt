@@ -92,32 +92,81 @@ internal data class Field(
 
 /**
  * The watch payload as a Pebble's bytes: the maps [app.mauri.sukrara.integrations.garmin.WatchPayload] builds, walked by
- * [PebblePlan]. It holds no rule of its own: what isn't in the plan throws, so a payload the contract doesn't know never
- * leaves (contracts/watchface/payload/packed-cases.json, PebblePackerTest).
+ * [PebblePlan]. It holds no rule of its own: nothing that isn't in the plan ever leaves (contracts/watchface/payload/packed-cases.json,
+ * PebblePackerTest).
+ *
+ * The glucose, the limits and the unit are the message's head, and depend on nothing after it: a key that can't be packed goes as if
+ * there were none of it ([NOTHING]), and the rest as it is.
  */
 internal object PebblePacker {
     /**
-     * [payload] packed. A profile that has more here than its own keys ([PebblePlan.also]: a face's `ring`) must have them in
+     * [payload] packed; [without] hears each key that goes as [NOTHING] because the plan doesn't have it so, [ALL] when the whole is more
+     * than a watch takes. A profile that has more here than its own keys ([PebblePlan.also]: a face's `ring`) must have them in
      * the map: a face without them would never vibrate, unsaid.
      */
-    fun pack(payload: Map<String, Any?>): ByteArray {
+    fun pack(
+        payload: Map<String, Any?>,
+        without: (key: String) -> Unit,
+    ): ByteArray {
         require(payload["v"] == PebblePlan.PAYLOAD) { "payload version ${payload["v"]}, the plan is ${PebblePlan.PAYLOAD}'s" }
         val profile = payload["p"] as String
-        for (k in PebblePlan.also[profile].orEmpty()) require(k in payload) { "a Pebble's $profile needs $k" }
-        val out = Out(payload["sent"].int())
-        out.head(payload, profile)
-        check(out.size == PebblePlan.HEAD) { "the head is ${out.size} bytes" }
-        for (f in PebblePlan.fields) if (profile in f.profiles) out.put(f.node, payload[f.key], f.key)
+        val sent = payload["sent"].int()
+        val head = Out(sent).apply { head(payload, profile) }.bytes()
+        check(head.size == PebblePlan.HEAD) { "the head is ${head.size} bytes" }
+        val fields = PebblePlan.fields.filter { profile in it.profiles }
+        val also = PebblePlan.also[profile].orEmpty()
+
+        fun none(f: Field) = Out(sent).apply { put(f.node, nothing(f.key, payload), f.key) }.bytes()
+        val parts =
+            fields.map { f ->
+                runCatching {
+                    require(f.key in payload || f.key !in also) { "a Pebble's $profile needs ${f.key}" }
+                    Out(sent).apply { put(f.node, payload[f.key], f.key) }.bytes()
+                }.getOrElse {
+                    without(f.key)
+                    none(f)
+                }
+            }
         val most = if (profile == "face") PebblePlan.FACE_MESSAGE else PebblePlan.MESSAGE
-        check(out.size <= most) { "${out.size} bytes: more than a watch takes" }
-        return out.bytes()
+        if (head.size + parts.sumOf { it.size } <= most) return parts.fold(head, ByteArray::plus)
+        without(ALL)
+        return fields.map(::none).fold(head, ByteArray::plus)
     }
+
+    /**
+     * What says nothing of a key that must be there; every other one is null. A sensor that says neither its start nor its end, and the
+     * settings as they are by themselves.
+     */
+    private val NOTHING =
+        mapOf(
+            "hist" to "",
+            "sensor" to mapOf("s" to "active"),
+            "ring" to emptyList<Any>(),
+            "tx" to listOf("t", "k", "a", "i").associateWith { emptyList<Any>() },
+            "ranges" to listOf(null, null),
+            "m" to emptyList<Any>(),
+            "ro" to listOf(2, 3, 1, 0, 4, 5),
+            "ds" to
+                mapOf(
+                    "hours" to 12,
+                    "marks" to listOf("rapid", "long", "carbs", "note").associateWith { listOf("point") },
+                    "side" to false,
+                    "crown" to false,
+                ),
+            "rep" to listOf(null, null, null, null),
+            "repD" to 14,
+        )
+
+    /** The head has said the glucose: without the rest of it, it turns old as one of another version does (README "On the watch"). */
+    internal fun nothing(
+        key: String,
+        payload: Map<String, Any?>,
+    ): Any? = if (key == "g") payload["g"]?.map()?.let { mapOf("old" to it["t"].int() + OLD_S) } else NOTHING[key]
 
     private class Out(
         private val sent: Int,
     ) {
         private val o = ByteArrayOutputStream()
-        val size get() = o.size()
 
         fun bytes(): ByteArray = o.toByteArray()
 
@@ -155,8 +204,8 @@ internal object PebblePacker {
                 return
             }
             if (n is Node.Chain) {
-                val links = generateSequence(v?.map()) { it[n.next]?.map() }.toList()
-                require(links.size <= n.most) { "$at: ${links.size} follow each other" }
+                // no longer than a watch reads: the next message brings what follows then
+                val links = generateSequence(v?.map()) { it[n.next]?.map() }.take(n.most).toList()
                 o.write(links.size)
                 for (l in links) put(n.of, l, at)
                 return
@@ -261,7 +310,13 @@ internal object PebblePacker {
         }
     }
 
+    /** Everything after the head. */
+    internal const val ALL = "all but the glucose"
+
     private const val NEVER = -1
+
+    /** A glucose is struck through from 5 minutes on, where nobody says when. */
+    private const val OLD_S = 301
 
     /** Thousandths, half away from zero. */
     internal fun milli(v: Number): Long {

@@ -221,11 +221,38 @@ class WorkGoesOnTest {
             graph.ready.start()
             withTimeout(30_000) { graph.ready.await() }
             graph.setup.sources.set(SourceSpec(Person.Yours, SourceKind.MiniMed))
+            assertEquals(
+                "nobody was before",
+                0L,
+                graph.source.data
+                    .first()
+                    .cameAt,
+            )
             val watches = checkNotNull(graph.integrations.watchSettings)
             watches.keep(NotLogged("a", "rapid", "4.5", Instant.now().epochSecond))
             assertEquals(1, watches.notLogged.first().size)
             graph.setup.sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
             assertEquals(emptyList<NotLogged>(), watches.notLogged.first())
+            // and what it keeps for later is told from the new person's by this moment (WatchKey), which another source of theirs leaves
+            val came =
+                graph.source.data
+                    .first()
+                    .cameAt
+            assertTrue(came > 0)
+            graph.setup.sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), same = true)
+            assertEquals(
+                came,
+                graph.source.data
+                    .first()
+                    .cameAt,
+            )
+            graph.setup.sources.leavePerson(null)
+            assertTrue(
+                "somebody else's again",
+                graph.source.data
+                    .first()
+                    .cameAt > came,
+            )
         }
 
     @Test

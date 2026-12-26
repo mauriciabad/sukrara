@@ -28,6 +28,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -198,6 +199,9 @@ class PebbleLink(
     private val asked = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     private val again = MutableStateFlow(0)
 
+    /** What rang before it was known whether the alerts go to a watch ([missed]). */
+    private val early = Channel<String>(Channel.UNLIMITED)
+
     @Volatile private var scope: CoroutineScope? = null
 
     @Volatile private var payloads: SharedFlow<Payloads>? = null
@@ -230,6 +234,15 @@ class PebbleLink(
             // not before the settings are read: the Pebble app may have started Sukrara with a message, by the very same door
             read.await()
             app.collect { port.receive(it != null) }
+        }
+        scope.keep("pebble") {
+            // with the settings, the Pebble apps on this phone and the watch apps that spoke it is known where the alerts go
+            read.await()
+            for (kind in early) {
+                if (!_state.value.alerts) continue
+                owe(scope, kind)
+                scope.launch(io) { settleOwed() }
+            }
         }
         scope.keep("pebble") {
             // only while it is on: nobody without a Pebble pays for looking
@@ -311,12 +324,14 @@ class PebbleLink(
         val to = PebbleApp.of(uuid) ?: return PebbleSent.Closed
         val profile = to.profile ?: return PebbleSent.Closed
         val at = at(watch, uuid)
+
+        fun without(key: String) = trace("${to.key}: without $key, unknown to the contract")
         // one message at a time to a watch, so the last one built is the last one there
         val sent =
             order.getOrPut(watch) { Mutex() }.withLock {
                 if (unlessHas != null && got[at] === p && (given[at] ?: 0) > unlessHas) return PebbleSent.Taken
                 val bytes =
-                    runCatching { PebblePacker.pack(payload(p, profile, to.logs)) }
+                    runCatching { PebblePacker.pack(payload(p, profile, to.logs), ::without) }
                         .onFailure { trace("${to.key}: a payload the contract doesn't have (${it.javaClass.simpleName})") }
                         .getOrNull() ?: return PebbleSent.NoAnswer
                 val parts = mapOf(PebblePlan.KEY_PAYLOAD to bytes)
@@ -519,6 +534,14 @@ class PebbleLink(
             }
         }
         return true
+    }
+
+    /** It rang before this link knew that the alerts go to a watch: owed since then, as with no watch in reach. */
+    override fun missed(
+        kind: String,
+        locked: Boolean,
+    ) {
+        if (locked && kind in KINDS) early.trySend(kind)
     }
 
     /** The notification has [kind]'s ring for the watch: an older one of its [place] that no watch had is told with it. */
