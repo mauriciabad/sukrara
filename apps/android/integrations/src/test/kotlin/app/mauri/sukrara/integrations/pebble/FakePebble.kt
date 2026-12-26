@@ -66,7 +66,10 @@ internal class FakePebble : PebblePort {
         changed.tryEmit(Unit)
     }
 
-    override fun installed() = phoneApps
+    /** How often Android was asked which Pebble apps are here. */
+    var looks = 0
+
+    override fun installed() = phoneApps.also { looks++ }
 
     override suspend fun watches(app: PebblePhoneApp): List<PebbleDevice>? =
         if (dead) null else screens.map { (id, open) -> PebbleDevice(id, "Pebble Time 2", "emery", open) }

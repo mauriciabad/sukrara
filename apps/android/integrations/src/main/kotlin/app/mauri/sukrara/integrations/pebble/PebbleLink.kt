@@ -223,9 +223,12 @@ class PebbleLink(
             app.collect { port.receive(it != null) }
         }
         scope.keep("pebble") {
-            while (true) {
-                _state.update { it.copy(phoneApps = port.installed()) }
-                delay(CHECK_MS)
+            // only while it is on: nobody without a Pebble pays for looking
+            chosen.map { it.on }.distinctUntilChanged().collectLatest { on ->
+                while (on) {
+                    delay(CHECK_MS)
+                    look()
+                }
             }
         }
         scope.keep("pebble") {

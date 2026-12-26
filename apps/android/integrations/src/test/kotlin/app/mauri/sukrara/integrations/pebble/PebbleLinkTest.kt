@@ -264,6 +264,16 @@ class PebbleLinkTest {
         }
 
     @Test
+    fun offItCostsNothing() =
+        runTest {
+            link(on = false)
+            val looks = pebble.looks
+            wait(30 * 60)
+            assertEquals("no look at the phone's apps every minute", looks, pebble.looks)
+            assertEquals(0, pebble.tries)
+        }
+
+    @Test
     fun withBothPebbleAppsThePersonChooses() {
         val both = PebblePhoneApp.entries.associateWith { PebbleTrust.Known }
         assertEquals(null, PebblePhoneApps.choose(both, ""))

@@ -143,8 +143,8 @@
     <string name="in_pebble_get_group">App for your watch</string>
     <string name="in_pebble_get_gravel">On F-Droid. Sukrara\'s app and watch face work with it</string>
     <string name="in_pebble_get_pebble">On Google Play. Only other makers\' watch faces can show your glucose with it, for now</string>
-    <string name="in_pebble_unchecked_title">Pebble\'s own app gets no glucose yet</string>
-    <string name="in_pebble_unchecked">Sukrara sends only to an app it can confirm is the real one. It can\'t confirm this one yet; with Gravel it can. Until then, other makers\' watch faces can show your glucose.</string>
+    <string name="in_pebble_unchecked_title">Sukrara on the watch needs Gravel for now</string>
+    <string name="in_pebble_unchecked">Sukrara\'s app and watch face get your glucose only through a phone app that Sukrara can confirm is the real one. It can\'t confirm Pebble\'s own app yet; with Gravel it can. With Pebble\'s own app, other makers\' watch faces can show your glucose: connect them below.</string>
     <string name="in_pebble_separate">Separate alert notifications</string>
     <string name="in_pebble_separate_on">On: your alerts reach the watch as notifications</string>
     <string name="in_pebble_separate_off">Off: your alerts don\'t reach the watch</string>
