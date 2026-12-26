@@ -18,6 +18,12 @@ def clean(line):
 def build(lines):
     seen, out = set(), []
     for n, line in enumerate(lines):
+        kotlin = re.match(r"e: (?:file://)?(\S+\.kts?:\d+:\d+):? (.*)", line)
+        if kotlin:
+            line = f"{kotlin.group(1)}: error: {kotlin.group(2)}"
+        elif line.startswith("Please submit a bug report"):  # the compiler itself crashed: where it was
+            at = [x for x in (re.match(r"(?:\d+\.)?\s*(While .*|for '.*)\(at (\S+:\d+:\d+)\)", y) for y in lines[n : n + 25]) if x]
+            line = f"{at[-1].group(2)}: error: the Swift compiler crashes here: {at[-1].group(1).strip()}" if at else "error: the Swift compiler crashed: " + lines[n + 2][:200]
         # what only repeats that something failed, and the drawing under a line of code
         if not re.search(r"(^|[ :])(fatal )?error: ", line) or line in seen or re.match(r"\s*\d* *\||error: (SwiftCompile|SwiftEmitModule|SwiftDriver|Build failed)", line):
             continue
