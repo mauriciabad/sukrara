@@ -11,7 +11,16 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 app="$1" watch="$2" out="$3"
 export PEBBLE_QEMU_PATH="$here/tools/qemu-quiet.sh" PYTHONUNBUFFERED=1
 mkdir -p "$out"
-trap 'pebble kill >/dev/null 2>&1 || true; rm -f "$out/message.bin"' EXIT
+# two emulators of one watch share its storage, so never beside another one
+if pgrep -x qemu-pebble >/dev/null; then
+  echo "emulator.sh: another Pebble emulator is running: wait until it has ended" >&2
+  exit 3
+fi
+# the tool's list of emulators is in the temporary folder: with one of its own, `pebble kill` stops only what was started here
+export TMPDIR="$(mktemp -d)"
+trap 'pebble kill >/dev/null 2>&1 || true; rm -rf "$TMPDIR" "$out/message.bin"' EXIT
+id="$(python3 -c "import json,sys; print(next(a['id'] for a in json.load(open(sys.argv[1]))['apps'] if a['app'] == sys.argv[2]))" \
+  "$here/../../contracts/watchface/payload/pebble.json" "$app")"
 file="$here/dist/sukrara-$app.pbw"
 put() { pebble install --emulator "$watch" "$file" </dev/null >/dev/null; sleep 2; }
 shot() { pebble screenshot --no-open --no-correction --emulator "$watch" "$out/$app-$watch-$1.png" >/dev/null; echo "$out/$app-$watch-$1.png"; }
@@ -29,7 +38,7 @@ if version:
     b[0] = int(version[0])
 open(out, "wb").write(b)
 PY
-  pebble send-app-message --emulator "$watch" --bytes-file "1=$out/message.bin" >/dev/null
+  pebble send-app-message --emulator "$watch" --app-uuid "$id" --bytes-file "1=$out/message.bin" >/dev/null
   sleep 1
 }
 # the first full day for the app, three hours for the face and for the first Pebble
