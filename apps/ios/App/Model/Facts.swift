@@ -19,6 +19,8 @@ nonisolated struct GlucoseFacts: Equatable, Sendable {
     var whose = Whose.yours
     /// The followed person's name; nil = yours, or not known yet.
     var name: String?
+    /// Their first name alone, where the source has first and last name (LibreLinkUp, CareLink).
+    var firstName: String?
     /// Whose readings and log are shown, as the logic names what it keeps of them: another one is another person's, or
     /// another account's. nil = nobody's.
     var history: String?
@@ -264,6 +266,9 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
     /// Chosen, and not giving glucose yet: `kind` goes on, with its alerts, until it does.
     var next: SourceKind?
     var nextPerson: Whose?
+    /// When this source took another's place: each has a log of its own, so what was logged before isn't in this one's. nil = it is the
+    /// first one.
+    var since: Date?
 
     /// This phone reads the sensor itself, so it needs Bluetooth and scans.
     var readsSensor: Bool { person == .yours && kind == .sensor }

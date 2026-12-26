@@ -12,7 +12,7 @@ import app.mauri.sukrara.monitor.R
  * checks the table against the contract's files and every name the picker can return.
  */
 object AlertSoundFiles {
-    /** The raw resource of [name], or null (not a sound: the caller falls back to the system sound). */
+    /** The raw resource of [name], or null (not a sound: the caller falls back to one that is). */
     fun of(name: String): Int? = BY_NAME[name]
 
     val names: Set<String> get() = BY_NAME.keys

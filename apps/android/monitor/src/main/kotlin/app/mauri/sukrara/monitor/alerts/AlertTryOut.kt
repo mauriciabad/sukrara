@@ -126,13 +126,15 @@ class AlertTryOut(
             }
 
             AlertSoundPicker.SYSTEM -> {
-                Settings.System.DEFAULT_NOTIFICATION_URI
+                val phones = Settings.System.DEFAULT_NOTIFICATION_URI
+                openPhonesOwnSound(ctx, phones)?.use { phones } ?: raw(AlertSoundPicker.first(kind))
             }
 
             else -> {
-                val name = "${pack.takeIf { it in AlertSoundPicker.PACKS } ?: AlertSoundPicker.DEFAULT_PACK}_${kind.wire}_1"
-                AlertSoundFiles.of(name)?.let { Uri.parse("android.resource://${ctx.packageName}/$it") }
+                raw("${pack.takeIf { it in AlertSoundPicker.PACKS } ?: AlertSoundPicker.DEFAULT_PACK}_${kind.wire}_1")
             }
         }
     }
+
+    private fun raw(name: String): Uri? = AlertSoundFiles.of(name)?.let { Uri.parse("android.resource://${ctx.packageName}/$it") }
 }

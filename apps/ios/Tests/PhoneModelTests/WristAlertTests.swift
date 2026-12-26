@@ -212,6 +212,33 @@ private final class WristAir: WatchCarrying {
         #expect(w.ios.sounded.count == before + 1)
     }
 
+    /// Nobody was near for two hours: more than one alarm of the plan rings on the iPhone, and one answer on the wrist ends them all.
+    @Test(arguments: [WatchAct.What.heard(.noData), .repeatLess(.noData), .mute(.noData, minutes: 30)])
+    func allThatIOSRangEndWithTheAnswer(_ what: WatchAct.What) async {
+        let w = await WristEvening()
+        var rules = w.model.alerts.rules
+        rules[.noData].alarm = true
+        #expect(await w.model.set(alerts: rules) == nil)
+        await w.evening.read(120)
+        w.evening.pass(minutes: 120)
+        #expect(w.ios.ringing.count > 1)
+        await w.press(what)
+        #expect(w.ios.ringing.isEmpty)
+    }
+
+    /// The low is answered on the wrist as a very low comes, whose alarm is with iOS and hasn't sounded: it rings.
+    @Test(arguments: [WatchAct.What.heard(.low), .repeatLess(.low)])
+    func anAnswerToTheLowEndsNoVeryLowNobodyHeard(_ what: WatchAct.What) async {
+        let w = await WristEvening(like: false)
+        await w.evening.read(65)
+        w.evening.pass(minutes: 1)
+        await w.evening.read(50)
+        #expect(w.ios.ringing.isEmpty)
+        await w.press(what)
+        w.evening.pass(minutes: 0.05)
+        #expect(w.ios.ringing.values.map(\.title) == ["Very low"])
+    }
+
     // MARK: on the way
 
     @Test func aLostAnswerAndBothWaysAtOnceMuteOnce() async {

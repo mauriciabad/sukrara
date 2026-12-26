@@ -95,4 +95,32 @@ class ImportJdkTest {
         assertEquals("a b", "https://example.com/?q=a+b".toHttpUrl().queryParameter("q"))
         FormBody.Builder().add("redirect_uri", "https://example.com/x").add("code", "a b").build()
     }
+
+    /** CareLink's report is ordered with the time as the JDK writes it (contracts/history/carelink-reports.json `body`). */
+    @Test
+    fun aTimeWithItsOffsetIsWrittenAsTheJdkDoes() {
+        val rome = java.time.ZoneId.of("Europe/Rome")
+
+        fun said(iso: String) = java.time.Instant.parse(iso).atZone(rome).toOffsetDateTime().withNano(0).toString()
+        assertEquals("2026-12-13T13:00+01:00", said("2026-12-13T12:00:00Z"))
+        assertEquals("2026-07-01T00:30:05+02:00", said("2026-06-30T22:30:05.250Z"))
+        val end = java.time.Instant.parse("2026-12-13T23:59:59Z").atOffset(java.time.ZoneOffset.UTC)
+        assertEquals("2026-12-13T23:59:59Z", end.toString())
+        assertEquals("2026-12-13", end.toLocalDate().toString())
+    }
+
+    @Test
+    fun whatIsPutBetweenIsHeardAndSeesTheAnswer() {
+        val asked = ArrayList<Map<String, String>>()
+        val way = object : okhttp3.Way {
+            override fun ask(method: String, url: String, headers: Map<String, String>, body: String?, answer: (okhttp3.Got) -> Unit) {
+                asked += headers
+                answer(okhttp3.Got(200, "{}", mapOf("content-type" to "application/csv; charset=utf-8"), null))
+            }
+        }
+        val client = okhttp3.OkHttpClient(way).newBuilder().addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", "new").build()) }.build()
+        val got = client.newCall(okhttp3.Request.Builder().url("https://example.org/a").header("User-Agent", "old").header("Accept", "x").get().build()).execute()
+        assertEquals(listOf(mapOf("User-Agent" to "new", "Accept" to "x")), asked.map { it.toMap() })
+        assertEquals("application/csv", got.body?.contentType()?.let { "${it.type}/${it.subtype}" })
+    }
 }

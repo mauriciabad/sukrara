@@ -97,7 +97,6 @@
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
     <string name="st_sensor_ended_alert_summary">Cuando sus lecturas paran tras su fin. Suena como Sin datos</string>
     <string name="st_sensor_ended_alert_quiet_summary">Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado</string>
-    <string name="st_rings_sensor_here">Tu bomba no recibe la glucosa de este sensor</string>
     <string name="st_pump_alarms_title">Su bomba</string>
     <string name="st_pump_alarms_footer">Su bomba ya les avisa. Estas te avisan aquí; las tres primeras significan que no entra insulina.</string>
     <string name="st_pump_alarm_pump_stopped">Insulina detenida</string>
@@ -119,6 +118,7 @@
     <string name="st_shuffle_summary">Un sonido distinto del paquete cada vez</string>
     <string name="st_notification_settings">Ajustes de notificaciones</string>
     <string name="st_alerts_separate">Notificaciones de alerta separadas</string>
+    <string name="st_alerts_separate_keywords">reloj, smartwatch, Wear OS, Galaxy Watch, Pebble, Gravel, Gadgetbridge</string>
     <string name="st_alerts_separate_on">Cada alerta es también una notificación propia, aparte de la de glucosa. Los relojes y otros dispositivos conectados solo reciben estas</string>
     <string name="st_alerts_separate_off">Las alertas suenan en la notificación de glucosa. Los relojes y otros dispositivos conectados no la reciben</string>
     <string name="st_alerts_separate_suggested">Hay una app de reloj en este móvil: actívalo para que tu reloj reciba las alertas</string>

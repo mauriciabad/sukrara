@@ -498,11 +498,12 @@ final class PhoneCenter: NotificationPosting {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
         rules.tick()
         guard let alarm = book.alarm, alarm.id == id else { return }
+        endRung(alarm.place)
         alarmAnswered(alarm.place)
     }
 
     /// The person answered the alert in `place`: its alarm ends.
-    private func alarmAnswered(_ place: String) {
+    func alarmAnswered(_ place: String) {
         guard book.alarm?.place == place else { return }
         endAlarm()
         // the next ring may be an alarm again, now that none rings
@@ -512,12 +513,25 @@ final class PhoneCenter: NotificationPosting {
 
     /// The person answered the alert of `side`: its alarm ends. One of the other side has the same place in iOS (a low where a high was)
     /// and may have come while they read or typed: nobody has heard that one, and it rings on.
-    func alarmAnswered(of side: AlertSide) {
+    /// `onlyIfHeard`: nor does one that hasn't sounded yet.
+    func alarmAnswered(of side: AlertSide, onlyIfHeard: Bool = false) {
         let place = AlertNotificationIDs.notificationID(side.mainKind.group)
-        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side else {
-            return
-        }
+        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side,
+            !onlyIfHeard || alarm.at <= clock.now
+        else { return }
         alarmAnswered(place)
+    }
+
+    /// More than one alarm of the plan can ring for the alert in `place` by now, for nobody stopped the one before: whoever answers it has
+    /// heard them all. Before `alarmAnswered`, which knows the newest.
+    func endRung(_ place: String, of side: AlertSide? = nil) {
+        let rung = book.planned.filter { _, p in
+            p.place == place && p.at <= clock.now && mayRingByAlarm(p)
+                && (side == nil || AlertKind(rawValue: p.kind)?.side == side)
+        }
+        // no plan wants them any more, and what a plan wants isn't taken back
+        for id in rung.keys { byAlarm.remove(id) }
+        goes(alarms: rung.keys.map(Self.alarmID))
     }
 
     /// iOS takes a notification away once it is answered, by its place: an alert of the other side that is up there by now is back, without
@@ -532,6 +546,7 @@ final class PhoneCenter: NotificationPosting {
     func heard(_ group: AlertGroup, by rules: AlertController) {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
         rules.tick()
+        endRung(AlertNotificationIDs.notificationID(group))
         alarmAnswered(AlertNotificationIDs.notificationID(group))
     }
 

@@ -33,6 +33,7 @@ import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.WatchApps
 import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.designsystem.alerts.QuietExit
 import app.mauri.sukrara.designsystem.alerts.QuietExits
@@ -95,7 +96,7 @@ class AlertsActions(
 
 /**
  * Why a pump user's row ([usable] false) is greyed: someone else's glucose shows, whose pump isn't this phone's, or there is
- * no pump, with the way to choose one, or it doesn't get the glucose of the sensor this phone reads.
+ * no pump, with the way to choose one.
  */
 @Composable
 internal fun pumpRowGreyed(
@@ -107,7 +108,6 @@ internal fun pumpRowGreyed(
     when {
         usable || !ui.pumpRows -> null
         !yours -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
-        ui.sensorHere -> Greyed(stringResource(R.string.st_rings_sensor_here))
         else -> Greyed(stringResource(R.string.st_needs_pump), GreyedFix(stringResource(DsR.string.ds_choose_pump), openChoosePump))
     }
 
@@ -386,8 +386,8 @@ fun AlertsSettingsContent(
                 summary = stringResource(R.string.st_shuffle_summary),
                 icon = DsR.drawable.ds_ic_shuffle,
             )
-            // docs/36: Wear OS never gets the ongoing glucose notification that carries the alerts; a watch app on the
-            // phone is the moment to suggest it
+            // docs/36 §15: Wear OS, Pebble's apps and Gadgetbridge leave out the ongoing glucose notification that carries the
+            // alerts; one of them on the phone is the moment to suggest it
             val watchApp = remember { context.hasWatchApp() }
             SwitchRow(
                 stringResource(R.string.st_alerts_separate),
@@ -577,11 +577,11 @@ enum class WaitKind(
 }
 
 /**
- * The phone has a watch's companion app (Wear OS, Pixel Watch, Galaxy Wearable): *Separate alert notifications* is suggested.
- * Declared in the manifest's `<queries>`, so Android lets Sukrara see exactly these packages.
+ * The phone has an app that puts its notifications on a watch ([WatchApps]: Wear OS, Samsung, Pebble, Gadgetbridge): *Separate
+ * alert notifications* is suggested. Declared in the manifest's `<queries>`, so Android lets Sukrara see exactly these packages.
  */
 internal fun Context.hasWatchApp(): Boolean =
-    WATCH_APPS.any { pkg ->
+    WatchApps.ALL.any { pkg ->
         runCatching {
             packageManager.getPackageInfo(
                 pkg,
@@ -590,14 +590,6 @@ internal fun Context.hasWatchApp(): Boolean =
             )
         }.isSuccess
     }
-
-/** The watch companion apps that bridge phone notifications to a watch. */
-internal val WATCH_APPS =
-    listOf(
-        "com.google.android.wearable.app",
-        "com.google.android.apps.wear.companion",
-        "com.samsung.android.app.watchmanager",
-    )
 
 /** A pump alarm kind's row title (SPEC §8: its headline). */
 @StringRes

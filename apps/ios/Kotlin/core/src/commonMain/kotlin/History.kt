@@ -5,11 +5,9 @@
 
 package app.mauri.sukrara.integrations.history
 
-import app.mauri.sukrara.core.data.carelink.ReportWindow
 import java.io.File
 import java.io.Reader
 import java.io.StringReader
-import java.time.LocalDate
 import kotlin.reflect.KClass
 
 // What the JVM's Kotlin has by itself; the files of this package find these instead.
@@ -50,24 +48,4 @@ internal fun <K, V : Any> MutableMap<K, V>.merge(key: K, value: V, with: (V, V) 
     val new = this[key]?.let { with(it, value) } ?: value
     this[key] = new
     return new
-}
-
-/** CareLink's reports online: an iPhone doesn't ask for them yet (`CareLinkSource` reads the last day alone), so nobody makes one of these. */
-class CareLinkOnline private constructor() {
-    var totals = false
-    var waiting: (OnlineWait) -> Unit = {}
-
-    suspend fun begin(): String = no()
-
-    suspend fun range(): Pair<LocalDate?, LocalDate?> = no()
-
-    suspend fun window(patientId: String, w: ReportWindow): String = no()
-
-    private fun no(): Nothing = error("Swift's")
-
-    companion object {
-        const val BETWEEN_MS = 1_000L
-
-        fun emptyReport(text: String): Boolean = false
-    }
 }

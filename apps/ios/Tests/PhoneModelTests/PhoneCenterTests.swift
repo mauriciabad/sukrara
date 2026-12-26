@@ -118,6 +118,13 @@ final class MadeUpIOS: SystemRings {
             desk, file, Seats(center: desk, file: file, ends: [ClosedNotice.id, LockedStart.id])
         )
     }
+    /// The version before is put back over this one: it knows nothing of seats, and iOS keeps what waits.
+    func goesBackToBeforeSeats() {
+        desk?.ios = nil
+        (desk, seats) = (nil, nil)
+    }
+    /// What waits, by the ids iOS has.
+    var idsInIOS: Set<String> { Set(row.keys) }
     isolated deinit { if let seatsFile { try? FileManager.default.removeItem(at: seatsFile) } }
 
     /// Everything but a removal comes on the main thread here; `SeatsTests` has the other threads.
@@ -404,6 +411,38 @@ private final class KeptState: AlertStateStoring {
         await center.settled()
     }
 
+    /// The newest notification of `side`: its alert's, one that iOS rang by the plan, or the muted note.
+    func note(_ side: AlertSide) -> UNNotificationContent? { noteID(side).flatMap { ios.delivered[$0] } }
+    private func noteID(_ side: AlertSide) -> String? {
+        ios.shown.last { ios.delivered[$0]?.userInfo[Notifier.sideKey] as? String == side.rawValue }
+    }
+
+    /// A button on the notification of `side`, the way `PhoneAlerts` hands it on; iOS takes the notification away with it. `note`: the one
+    /// that was under the finger, if another one is up by now.
+    func presses(_ action: String, at side: AlertSide, on note: UNNotificationContent? = nil, typed: String? = nil)
+        async
+    {
+        let note = note ?? self.note(side)
+        #expect(note != nil, "nothing to press on")
+        if let id = noteID(side) { ios.delivered[id] = nil }
+        let firing = note?.userInfo[Notifier.firingKey] as? String
+        center.answered(AlertAnswer(action: action, side: side, firing: firing, typed: typed), by: alerts)
+        await center.settled()
+    }
+
+    /// *Sensor ended* was opened or swiped away.
+    func answersSensorEnded(_ action: String) async {
+        ios.delivered[AlertNotificationIDs.sensorEndedID] = nil
+        center.sensorEndedAnswered(action, by: alerts)
+        await center.settled()
+    }
+
+    /// Something was typed at the alert of `side`.
+    func types(at side: AlertSide) async {
+        center.typed(at: side, by: alerts)
+        await center.settled()
+    }
+
     /// *Stop* on the alarm: iOS silences it and tells Sukrara.
     func stopAlarm() async {
         let rang = ios.ringing.values.sorted { $0.at < $1.at }.map(\.id)
@@ -647,6 +686,27 @@ private final class KeptState: AlertStateStoring {
         #expect(Array(p.ios.sounded.dropFirst(before)) == ["alarm Very low"])
         #expect(p.shown == ["Very low"])
         #expect(p.ios.delivered.values.first?.interruptionLevel == .timeSensitive)
+    }
+
+    /// iPhone Yoli's version before `Seats` is put back over one with them, in a low: from its first look on only its own plan waits. Nothing
+    /// that the newer one planned rings when the low is over and readings come.
+    @Test func theVersionBeforeSeatsClearsThem() async {
+        let p = await Pocket(seated: true)
+        await p.read(60)
+        #expect(p.ios.idsInIOS.count > 3)
+        p.ios.goesBackToBeforeSeats()
+        await p.launch()
+        await p.read(60)
+        #expect(p.ios.idsInIOS == Set(p.book.book?.planned.keys.map { $0 } ?? []))
+        p.sleep(60)
+        await p.read(120)
+        #expect(p.shown.isEmpty)
+        p.ios.sounded = []
+        for _ in 0..<24 {
+            p.sleep(300)
+            await p.read(120)
+        }
+        #expect(p.ios.sounded.isEmpty, "\(p.ios.sounded)")
     }
 
     @Test func theAlarmGoesWithTheLow() async {

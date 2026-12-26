@@ -16,6 +16,8 @@ nonisolated struct KeptLog: Codable, Sendable {
     var given: [Treatment] = []
     var locks: [String: LogFacts.Lock] = [:]
     var name: String?
+    /// The first name alone, where the source has first and last name.
+    var firstName: String?
     var sensor: SensorInfo?
     /// When the source last answered, once the sensor was past its end.
     var answered: Date?
@@ -73,6 +75,8 @@ nonisolated struct LiveFiles: Sendable {
     private var sourceFile: URL { file("source.json") }
     var alertSettings: URL { file("alerts.json") }
     /// What came from files (`ImportShelf`).
+    /// Where CareLink's days by themselves got to.
+    var careLinkDays: URL { folder.appending(path: "carelink-days.json", directoryHint: .notDirectory) }
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }

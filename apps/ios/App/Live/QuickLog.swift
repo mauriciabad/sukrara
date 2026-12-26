@@ -15,7 +15,9 @@ extension QuickLog.App {
             treatments: { [weak model] in model?.treatments ?? [] },
             alerts: { [weak model] in model?.alerts ?? AlertFacts() },
             whose: { [weak model] in
-                model.map { LogOwner(history: $0.glucose.history, followed: $0.followed, isSent: $0.source.isLinked) }
+                model.map {
+                    LogOwner(history: $0.glucose.history, followed: $0.followedAloud, isSent: $0.source.isLinked)
+                }
             },
             add: { [weak model] in
                 await model?.add(quick: $0) ?? .failure(Problem.Error(problem: Problem(doing: .log, why: .noLogic)))
@@ -678,6 +680,8 @@ extension PhoneCenter {
         rules.tick()
         rules.perform(.reshow(side))
         showAgain(besides: side, by: rules)
-        alarmAnswered(of: side)
+        endRung(AlertNotificationIDs.notificationID(side.mainKind.group), of: side)
+        // a worse one may have come while they typed
+        alarmAnswered(of: side, onlyIfHeard: true)
     }
 }

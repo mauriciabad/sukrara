@@ -153,7 +153,9 @@ extension PhoneCenter {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
         rules.tick()
         showAgain(besides: side, by: rules)
-        alarmAnswered(of: side)
+        endRung(AlertNotificationIDs.notificationID(side.mainKind.group), of: side)
+        // one that hasn't sounded yet was heard by nobody
+        alarmAnswered(of: side, onlyIfHeard: true)
     }
 }
 
