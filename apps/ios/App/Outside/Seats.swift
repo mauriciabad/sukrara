@@ -1,0 +1,238 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+@preconcurrency import UserNotifications
+
+/// iOS's notifications, as `Seats` needs them. Tests put a made-up one here.
+nonisolated protocol NoteCenter: AnyObject, Sendable {
+    /// `done` is told on any thread, later.
+    func add(_ request: UNNotificationRequest, _ done: @escaping @Sendable ((any Error)?) -> Void)
+    func removeDelivered(_ ids: [String])
+    func pending() async -> [UNNotificationRequest]
+    /// Waits for iOS on the thread that calls it, and every other one of these waits behind it: only for when iOS takes no notification.
+    func removeWaiting(_ ids: [String])
+}
+
+/// Under which id each notification that is to come waits in iOS: its *seat*.
+///
+/// Read in the frameworks of iOS 27.3.1: `removePendingNotificationRequests` holds the one queue of the app's notifications until iOS
+/// has answered, without a limit, and `add` goes through that queue too, from any thread. Once iOS doesn't answer one of them, no alert
+/// gets out any more. None of the others waits, and `add` replaces what waits under the same id (Apple's header). So what is over isn't
+/// removed: the next one to come takes its seat, or an *empty* one does, which says nothing and is years away.
+///
+/// iOS keeps 64 to come, and above that drops those it was given the longest ago (there too), whatever they are. So a seat is used
+/// again before there is a new one, and there are never more than were wanted at once.
+nonisolated final class Seats: @unchecked Sendable {
+    static let ringKey = "ring"
+    private static let name = "app.mauri.sukrara.seat."
+    private static let removals = IOSLine("removals")
+    private static let never: TimeInterval = 10 * 365 * 86_400
+
+    private struct Kept: Codable, Equatable {
+        /// The seat of each notification that was given to come. It may be shown by now.
+        var taken: [String: String] = [:]
+        var free: [String] = []
+        /// The number of the next new one: none is ever named like one before.
+        var next = 0
+    }
+
+    private let center: any NoteCenter
+    private let file: URL?
+    /// Held while iOS is handed something: all threads' in one order. Nothing that waits for iOS happens under it.
+    private let lock = NSRecursiveLock()
+    private var kept: Kept
+    private var saved: Kept
+    /// When each seat was given to somebody last, by this count: an older answer of iOS says nothing of it.
+    private var changed: [String: Int] = [:]
+    private var count = 0
+
+    init(center: any NoteCenter, file: URL?) {
+        self.center = center
+        self.file = file
+        kept =
+            file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+            ?? Kept()
+        saved = kept
+    }
+
+    /// All of them are with iOS before it first waits. One that is to come takes the seat of one of `old`: iOS has the old one until it
+    /// has the new one. The rest of `old` goes once iOS has taken all, on a thread of iOS's: also when Sukrara gets no turn any more.
+    ///
+    /// `taken`: told on that thread too, once iOS has answered for all.
+    func add(
+        _ requests: [UNNotificationRequest], inPlaceOf old: [String], taken: (@Sendable () -> Void)? = nil
+    ) async -> [(any Error)?] {
+        guard !requests.isEmpty else { return [] }
+        let answers = Answers(requests.count)
+        var before: [Int: (seat: String, whose: String?)] = [:]
+        await withCheckedContinuation { all in
+            lock.withLock {
+                var old = old.filter { kept.taken[$0] != nil }
+                let seated = requests.enumerated().map { i, request in
+                    guard request.trigger != nil else { return request }
+                    let id = request.identifier
+                    if let seat = kept.taken[id] { return sit(request, seat) }
+                    let whose = old.first
+                    if whose != nil { old.removeFirst() }
+                    let seat = whose.flatMap { kept.taken.removeValue(forKey: $0) } ?? kept.free.popLast() ?? newSeat()
+                    kept.taken[id] = seat
+                    before[i] = (seat, whose)
+                    return sit(request, seat)
+                }
+                let left = old
+                let now = count
+                for (i, request) in seated.enumerated() {
+                    center.add(request) { [self] error in
+                        guard answers.take(error, of: i) else { return }
+                        if answers.all.allSatisfy({ $0 == nil }) { takeAway(left, givenUntil: now) }
+                        taken?()
+                        all.resume()
+                    }
+                }
+                // rung in this very moment
+                let seats = before.values.filter { $0.whose != nil }.map(\.seat)
+                if !seats.isEmpty { center.removeDelivered(seats) }
+                save()
+            }
+        }
+        let said = answers.all
+        lock.withLock {
+            for (i, one) in before where said[i] != nil {
+                let id = requests[i].identifier
+                guard kept.taken[id] == one.seat else { continue }
+                kept.taken[id] = nil
+                if let whose = one.whose { kept.taken[whose] = one.seat } else { kept.free.append(one.seat) }
+            }
+            save()
+        }
+        return said
+    }
+
+    /// What was given to come goes, whether it still waits or is shown by now. Nothing waits for that.
+    func takeAway(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        lock.withLock {
+            var shown = ids
+            for id in ids {
+                guard let seat = kept.taken.removeValue(forKey: id) else { continue }
+                empty(seat)
+                shown.append(seat)
+            }
+            center.removeDelivered(shown)
+            save()
+        }
+    }
+
+    /// But not one that was given again since `count` was `last`.
+    private func takeAway(_ ids: [String], givenUntil last: Int) {
+        lock.withLock {
+            takeAway(ids.filter { id in kept.taken[id].map { changed[$0, default: 0] <= last } ?? false })
+        }
+    }
+
+    /// What is shown goes: posted at once, or come by now.
+    func removeDelivered(_ ids: [String]) {
+        lock.withLock { center.removeDelivered(ids + ids.compactMap { kept.taken[$0] }) }
+    }
+
+    /// Those still to come, by their own ids. What iOS says of the seats is what counts from now on.
+    func waiting() async -> [UNNotificationRequest] {
+        let asked = lock.withLock { count }
+        let all = await center.pending()
+        return lock.withLock {
+            let there = Set(all.map(\.identifier))
+            var rings: [UNNotificationRequest] = []
+            for request in all {
+                let seat = request.identifier
+                let ring = request.content.userInfo[Self.ringKey] as? String ?? seat
+                if !ring.isEmpty {
+                    rings.append(
+                        UNNotificationRequest(identifier: ring, content: request.content, trigger: request.trigger))
+                }
+                guard changed[seat, default: 0] <= asked else { continue }
+                if ring.isEmpty {
+                    for (id, its) in kept.taken where its == seat { kept.taken[id] = nil }
+                    if !kept.free.contains(seat) { kept.free.append(seat) }
+                } else if let other = kept.taken[ring], other != seat, there.contains(other) {
+                    empty(seat)
+                } else {
+                    kept.free.removeAll { $0 == seat }
+                    kept.taken[ring] = seat
+                }
+            }
+            save()
+            return rings
+        }
+    }
+
+    private func newSeat() -> String {
+        kept.next += 1
+        return Self.name + "\(kept.next)"
+    }
+
+    private func sit(_ request: UNNotificationRequest, _ seat: String) -> UNNotificationRequest {
+        count += 1
+        changed[seat] = count
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return request }
+        content.userInfo[Self.ringKey] = request.identifier
+        return UNNotificationRequest(identifier: seat, content: content, trigger: request.trigger)
+    }
+
+    private func empty(_ seat: String) {
+        count += 1
+        changed[seat] = count
+        if !kept.free.contains(seat) { kept.free.append(seat) }
+        let content = UNMutableNotificationContent()
+        // iOS refuses one without any words
+        content.title = "Sukrara"
+        content.interruptionLevel = .passive
+        content.userInfo = [Self.ringKey: ""]
+        center.add(
+            UNNotificationRequest(
+                identifier: seat, content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: Self.never, repeats: false))
+        ) { [self] error in
+            guard error != nil else { return }
+            // notifications aren't allowed, so no alert goes this way that could wait for it. Nobody gets this seat any more: a removal
+            // that comes late takes nothing newer
+            let isFree = lock.withLock {
+                guard let i = kept.free.firstIndex(of: seat) else { return false }
+                kept.free.remove(at: i)
+                save()
+                return true
+            }
+            if isFree { Self.removals.tell { [center] in center.removeWaiting([seat]) } }
+        }
+    }
+
+    private func save() {
+        guard kept != saved else { return }
+        saved = kept
+        guard let file, let data = try? JSONEncoder().encode(kept) else { return }
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    /// What iOS said of each request, from any thread.
+    private final class Answers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var said: [(any Error)?]
+        private var open: Int
+
+        init(_ count: Int) { (said, open) = (Array(repeating: nil, count: count), count) }
+
+        var all: [(any Error)?] { lock.withLock { said } }
+
+        /// Whether it was the last one.
+        func take(_ error: (any Error)?, of i: Int) -> Bool {
+            lock.withLock {
+                said[i] = error
+                open -= 1
+                return open == 0
+            }
+        }
+    }
+}

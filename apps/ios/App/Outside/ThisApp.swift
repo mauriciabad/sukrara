@@ -43,7 +43,7 @@ private nonisolated final class ExpiringTime: TimeGiver, @unchecked Sendable {
 extension SharingNotices {
     /// The real app's, told by its model.
     static let shared: SharingNotices = {
-        let notices = SharingNotices(system: IPhoneRings(), paths: SourcePlaces.atLaunch.paths)
+        let notices = SharingNotices(system: IPhoneRings.shared, paths: SourcePlaces.atLaunch.paths)
         notices.hold = { ThisApp.time.take("sharing") }
         return notices
     }()

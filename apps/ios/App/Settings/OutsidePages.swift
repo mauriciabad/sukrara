@@ -25,7 +25,7 @@ struct LiveActivityView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
-    @State private var isOn = ActivityAuthorizationInfo().areActivitiesEnabled
+    @State private var isOn = OutsideTheApp.shared.areActivitiesAllowed
     @State private var away: Date?
     @State private var draft: LookDraft?
 
@@ -107,8 +107,8 @@ struct LiveActivityView: View {
             }
         )
         .task(id: phase) {
-            isOn = ActivityAuthorizationInfo().areActivitiesEnabled
             away = await OutsideTheApp.shared.activityStaysAway()
+            isOn = OutsideTheApp.shared.areActivitiesAllowed
         }
     }
 

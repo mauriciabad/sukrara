@@ -78,8 +78,7 @@ final class LockedStart {
     /// Everything can be read again. What to write into the Sensor Log; nil = iOS never started Sukrara before the unlock.
     func unlocked() -> String? {
         guard let first = kept.starts.first, let last = kept.starts.last else { return nil }
-        system.removeWaiting([Self.id])
-        system.removeDelivered([Self.id])
+        system.takeAway([Self.id])
         let count = kept.starts.count
         var new = kept
         (new.starts, new.isSaid) = ([], false)
