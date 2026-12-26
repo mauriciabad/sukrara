@@ -56,16 +56,20 @@ import Testing
     @Test func theLibre3StaysUntilTheOtherIsKept() async throws {
         let world = World(isPaired: true)
         world.other.answer = .failure(.notStored)
-        #expect(await world.own.pair(.dexcomG7) == .failure(.notStored))
+        #expect(await isNotStored(world.own.pair(.dexcomG7)))
         #expect(world.libre.did == ["start"] && world.libre.isPaired && world.own.family == nil)
         // nor when the choice itself can't be written down
         world.other.answer = .success(())
         world.other.did = []
         try FileManager.default.createDirectory(at: world.file, withIntermediateDirectories: true)
-        #expect(await world.own.pair(.dexcomG7) == .failure(.notStored))
+        #expect(await isNotStored(world.own.pair(.dexcomG7)))
         #expect(world.other.did.isEmpty && world.libre.did == ["start"])
         world.libre.reads(97)
         #expect(world.told == ["sensor-own 97"])
+    }
+
+    private func isNotStored(_ answer: Answer) -> Bool {
+        if case .failure(.notStored) = answer { true } else { false }
     }
 
     @Test func fromTheLibre3ToTheOtherAndBack() async {
