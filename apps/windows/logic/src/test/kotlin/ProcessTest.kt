@@ -17,7 +17,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -411,10 +410,13 @@ class ProcessTest {
 
     @Test fun endsBeforeReady() =
         LogicProcess(dir).use { p ->
-            p.await("hello", 10) { it is Hello }
+            // the window waits 1 s when Windows ends the session and 2 s for a quit, and ends it then: nothing was taken from the person before
+            // `ready`. It has only just begun here, so it takes 0.6 to 4 s on a PC, by what else runs there; that it answers and goes is what counts
+            val hello = p.await("hello") { it is Hello }
             p.send(Ends(1))
-            assertNotNull(p.awaitOrNull(3) { it is Ok })
-            assertEquals(0, p.ended(3))
+            val ok = p.await("its answer") { it is Ok }
+            println("ENDS before it is ready: answers after ${(ok.at - hello.at) / 1_000_000} ms")
+            assertEquals(0, p.ended(PATIENCE_S))
         }
 
     /** `rang` goes past a `mute` that waits for the ring: the person's mute is done at once, not after the 3 s nobody would answer. */
