@@ -455,7 +455,7 @@ static bool undoable(void) {
   return st.it.what == SK_ASK_ENTRY || (st.it.what == SK_ASK_MUTE && (st.it.act == SK_MUTE_DO_MUTE || st.it.act == SK_MUTE_DO_LESS));
 }
 
-static void select(void) {
+static void selected(void) {
   static Row rows[ROWS_MOST];
   int n;
   switch (st_top()) {
@@ -593,7 +593,7 @@ static void pressed(Button b) {
   } else if (s == LOST) {
     st_press(BACK);
   } else if (b == SELECT) {
-    select();
+    selected();
   } else {
     moves(b == UP ? -1 : 1);
   }
@@ -622,7 +622,7 @@ void st_hold(bool down) {
   st_time(); // it may have filled since the last picture
   bool press = st.hold == HOLD_PRESS;
   hold_ends();
-  if (press) select();
+  if (press) selected();
 }
 
 int st_held(void) {
