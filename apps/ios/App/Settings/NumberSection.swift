@@ -22,6 +22,8 @@ struct NumberSection: View {
     let shown: (Double) -> String
     @Binding var level: Double
     let greyed: Greyed?
+    /// Why it is greyed, under it: for when nothing near it says so.
+    var saysWhy = false
     @State private var isCustom = false
     @State private var typed = ""
     @FocusState private var isTyping: Bool
@@ -72,7 +74,9 @@ struct NumberSection: View {
         } header: {
             if greyed == nil { name }
         } footer: {
-            if !spec.custom {
+            if let greyed, saysWhy || !spec.custom {
+                Text(greyed.reason)
+            } else if !spec.custom {
                 EmptyView()
             } else if isWrong {
                 Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")

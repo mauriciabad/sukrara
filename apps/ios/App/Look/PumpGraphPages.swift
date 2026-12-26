@@ -124,14 +124,20 @@ private struct BadgeSection: View {
     let part: PartKind
     @Binding var format: BadgeFormat
     let greyed: Greyed?
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        // the largest text has no room for a picture beside its words
+        let row =
+            size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
         Section {
             Picker(selection: $format) {
                 ForEach([BadgeFormat.both, .timeFirst, .units, .time], id: \.self) { one in
-                    HStack {
+                    row {
                         Text(verbatim: PumpGraphWords.name(one, of: part))
-                        Spacer(minLength: 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         RowDrawing(side: 15) { side, scale, dark, _ in
                             ExampleCard.badge(part, one, height: side, scale: scale, dark: dark)
                         }

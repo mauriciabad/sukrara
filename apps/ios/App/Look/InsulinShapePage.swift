@@ -105,7 +105,7 @@ struct InsulinShapePage: View {
                 }
                 .greyed(needs ?? .unless(isTold, "\(L10n.t("Your pump doesn't send this"))") ?? theirs)
             } footer: {
-                Text(verbatim: L10n.t("Pumps give it little by little: more time, steadier"))
+                Text(needs?.reason ?? "\(L10n.t("Pumps give it little by little: more time, steadier"))")
             }
         }
     }
@@ -135,29 +135,11 @@ private struct HowToRead: View {
             (0, L10n.t("none")), (usual, L10n.t("your average")), (scale.tip(usual) ?? 2 * usual, L10n.t("maximum")),
         ].sorted { $0.0 < $1.0 }
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 6) {
-                    GridRow {
-                        axis(isDrop ? L10n.t("Tip") : L10n.t("Waves"), L10n.t("insulin rate"), .leading)
-                            .gridColumnAlignment(.leading)
-                        axis(L10n.t("Colour"), L10n.t("active insulin"), .center).gridCellColumns(columns.count)
-                    }
-                    GridRow {
-                        Color.clear.frame(width: 1, height: 1)
-                        ForEach(columns, id: \.self) { amount in
-                            Text(verbatim: PumpGraphWords.units(amount)).font(.footnote).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                        }
-                    }
-                    ForEach(rows, id: \.1) { rate, word in
-                        GridRow {
-                            axis(PumpGraphWords.rate(rate), word, .leading)
-                            ForEach(columns, id: \.self) { amount in
-                                InsulinShape(
-                                    kind: shape, scale: scale, side: 34, card: numbers.card(iob: amount, rate: rate))
-                            }
-                        }
-                    }
+            Group {
+                if size.isAccessibilitySize {
+                    stacked(columns, rows)
+                } else {
+                    grid(columns, rows)
                 }
             }
             .padding(.vertical, 6)
@@ -173,6 +155,60 @@ private struct HowToRead: View {
                         )))
         } header: {
             Text(verbatim: L10n.t("How to read it"))
+        }
+    }
+
+    private func grid(_ columns: [Double], _ rows: [(Double, String)]) -> some View {
+        Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 6) {
+            GridRow {
+                rateAxis.gridColumnAlignment(.leading)
+                colourAxis(.center).gridCellColumns(columns.count)
+            }
+            GridRow {
+                Color.clear.frame(width: 1, height: 1)
+                amounts(columns)
+            }
+            ForEach(rows, id: \.1) { rate, word in
+                GridRow {
+                    axis(PumpGraphWords.rate(rate), word, .leading)
+                    shapes(columns, rate)
+                }
+            }
+        }
+    }
+
+    /// For the largest text: beside the shapes the words have no room, so each rate stands over its own.
+    private func stacked(_ columns: [Double], _ rows: [(Double, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            colourAxis(.leading)
+            HStack(spacing: 4) { amounts(columns) }
+            rateAxis
+            ForEach(rows, id: \.1) { rate, word in
+                axis(PumpGraphWords.rate(rate), word, .leading)
+                HStack(spacing: 4) { shapes(columns, rate) }
+            }
+        }
+    }
+
+    private var rateAxis: some View {
+        axis(shape == .drop ? L10n.t("Tip") : L10n.t("Waves"), L10n.t("insulin rate"), .leading)
+    }
+
+    private func colourAxis(_ side: HorizontalAlignment) -> some View {
+        axis(L10n.t("Colour"), L10n.t("active insulin"), side)
+    }
+
+    private func amounts(_ columns: [Double]) -> some View {
+        ForEach(columns, id: \.self) { amount in
+            Text(verbatim: PumpGraphWords.units(amount)).font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func shapes(_ columns: [Double], _ rate: Double) -> some View {
+        ForEach(columns, id: \.self) { amount in
+            InsulinShape(kind: shape, scale: scale, side: 34, card: numbers.card(iob: amount, rate: rate))
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -285,7 +321,8 @@ private struct TopPage: View {
                     days.wrappedValue = Int($0.rounded())
                 },
                 greyed: greyed
-                    ?? .unless(times.wrappedValue > 0, "\(L10n.t("Not used with the multiplier at 0"))"))
+                    ?? .unless(times.wrappedValue > 0, "\(L10n.t("Not used with the multiplier at 0"))"),
+                saysWhy: greyed == nil)
             NumberSection(
                 title: "Extra", table: "Look", spec: isColour ? SettingsSpec.colourExtra : SettingsSpec.tipExtra,
                 room: LevelRoom(over: least - times.wrappedValue * typical - 1e-9), isBetweenAlerts: false,
