@@ -18,13 +18,20 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,10 +43,15 @@ import java.time.Instant
  * While a Pebble gets the alerts they are notifications of their own whatever *Separate alert notifications* says (docs/68 "One
  * ring, one way"): both doors of that setting show it on, greyed with why, and the person's own choice stays stored.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AlertsOnAPebbleTest {
     @get:Rule val compose = createComposeRule()
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After fun tearDown() = Dispatchers.resetMain()
 
     private val set = mutableListOf<Boolean>()
     private val title = "Separate alert notifications"
@@ -80,7 +92,7 @@ class AlertsOnAPebbleTest {
     /** Settings › Status bar words the same setting the other way round. */
     @Test
     fun theStatusBarPageSaysTheSame() =
-        runBlocking {
+        runTest {
             val settings = InMemorySettingsRepository()
             val access = NoSystemAccess
             val on = StatusBarViewModel(settings, access, alertsOnPebble = flowOf(true)).prefs.filterNotNull().first()

@@ -316,10 +316,17 @@ private fun PebbleUpdate(
     here: PebblePhoneApp?,
     actions: PebbleActions,
 ) {
+    val pebble = stringResource(R.string.in_pebble_title)
     val banner =
         status?.let {
             val watch = it.update == UpdateSide.Watch
-            updateBanner(stringResource(if (watch) R.string.in_pebble_ours else R.string.in_pebble_sukrara), it.watch, newer = !watch) {
+            updateBanner(
+                stringResource(if (watch) R.string.in_pebble_ours else R.string.in_pebble_sukrara),
+                it.watch.ifBlank {
+                    pebble
+                },
+                newer = !watch,
+            ) {
                 if (watch) here?.let { app -> actions.open(app, PebbleApp.App.id) } else actions.updateSukrara()
             }
         }
