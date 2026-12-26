@@ -274,16 +274,17 @@
                         model.page = WatchPage(rawValue: name) ?? .overview
                         model.sheet = sheet
                     }.task {
-                        guard name == "graph" else { return }
+                        guard name == "graph" || name == "bell-pushed" else { return }
                         // as a tap would, once the first page stands
                         try? await Task.sleep(for: .seconds(1))
-                        model.looksBack = true
+                        if name == "graph" { model.looksBack = true } else { model.showsBell = true }
                     }
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .top) {
+                // over the clock, where no page has anything
                 Text(verbatim: "Example data").font(.system(size: 9, weight: .bold)).foregroundStyle(.yellow)
-                    .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 3).ignoresSafeArea()
+                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, 4).ignoresSafeArea()
             }
             .redacted(reason: UserDefaults.standard.bool(forKey: "hidden") ? .privacy : [])
         }

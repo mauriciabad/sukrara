@@ -147,12 +147,21 @@ private struct WatchPicture: View {
     var body: some View {
         let k = min(asked, 150) / Self.screen.width
         FirstCard(opensOn: opensOn, card: card, data: data)
-            .padding(EdgeInsets(top: 42, leading: 11, bottom: 18, trailing: 11))
+            .padding(EdgeInsets(top: 42, leading: 11, bottom: 56, trailing: 11))
             .frame(width: Self.screen.width, height: Self.screen.height)
             .background { FirstGround(opensOn: opensOn, card: card, data: data) }
             .overlay(alignment: .topTrailing) {
                 Text(verbatim: "10:09").font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
                     .padding(.top, 14).padding(.trailing, 34)
+            }
+            .overlay(alignment: .bottom) {
+                // the foot, the same under both
+                HStack {
+                    foot("bell.fill", Color(white: 0.2))
+                    Spacer()
+                    foot("plus", .tileTeal)
+                }
+                .padding(.horizontal, 14).padding(.bottom, 10)
             }
             .clipShape(.rect(cornerRadius: 46))
             .overlay { RoundedRectangle(cornerRadius: 46).strokeBorder(Color(white: 0.35), lineWidth: 3) }
@@ -162,5 +171,10 @@ private struct WatchPicture: View {
             .scaleEffect(k)
             .frame(width: Self.screen.width * k, height: Self.screen.height * k)
             .accessibilityHidden(true)
+    }
+
+    private func foot(_ symbol: String, _ ground: Color) -> some View {
+        Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 40, height: 40).background(ground, in: .circle)
     }
 }

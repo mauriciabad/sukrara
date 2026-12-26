@@ -135,9 +135,9 @@ struct AlertLook: View {
                         }
                     }
                 }
-                FacePicture(card: card, data: data, part: .graph, isTinted: note.isVeryLow)
+                FacePicture(card: card, data: data, part: .graph, surface: .watchAlert, isTinted: note.isVeryLow)
                     .foregroundStyle(.white)
-                    .frame(height: 74)
+                    .frame(height: 80)
                     .padding(.top, 2)
             } else {
                 Text(verbatim: note.body).font(.body).foregroundStyle(faint).fixedSize(

@@ -382,6 +382,7 @@ enum DefaultAlertRules {
                                         (.slots, CGSize(width: 103, height: 44)), (.graph, size),
                                     ]
                                 // the registered sizes are the graph's: beside the value in the large complication, or alone
+                                case .watchAlert: [(.graph, size)]
                                 case .watchFace: [(.value, CGSize(width: 78, height: 69)), (.graph, size)]
                                 // the smallest value, over the graph
                                 case .watchNumber: [(.value, CGSize(width: size.width, height: 66)), (.graph, size)]

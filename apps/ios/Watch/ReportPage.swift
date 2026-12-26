@@ -69,7 +69,10 @@ private struct ReportNumbers: View {
             }
             // each as wide as it needs: "variabilidad" beside "GMI"
             let isLarge = typeSize.isAccessibilitySize
-            let layout = isLarge ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
+            let layout =
+                isLarge
+                ? AnyLayout(VStackLayout(spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
             layout {
                 number(report.average.short, "average")
                 if !isLarge { Spacer(minLength: 0) }

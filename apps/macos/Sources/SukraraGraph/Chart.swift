@@ -319,7 +319,7 @@ enum GlucoseGraph {
         // Everything the distribution cuts goes into one layer: the dashed level lines and the glucose line.
         // (no larger than what is drawn in it, the newest reading's dot at the plot's side included: it costs its size)
         let inside = CGRect(x: left, y: top, width: right - left, height: plotBottom - top)
-        ctx.beginTransparencyLayer(in: inside.insetBy(dx: -8 * d, dy: -8 * d).intersection(area), auxiliaryInfo: nil)
+        ctx.beginTransparencyLayer(in: inside.insetBy(dx: -8 * d, dy: -8 * d).intersection(room), auxiliaryInfo: nil)
         // Very low / very high / extremely high: faint dashed lines where the y range reaches them. The user's lines (100 by default) a
         // little stronger, so they still show on the in-range band.
         ctx.saveGState()
