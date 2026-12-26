@@ -284,7 +284,7 @@ public class SingleInstanceTests
     static readonly DateTimeOffset yesterday = DateTimeOffset.UtcNow.AddDays(-1), today = DateTimeOffset.UtcNow;
 
     /// <summary>What the person was told in the last launch below that asked.</summary>
-    SingleInstance.Change told;
+    bool startsNoMore;
 
     /// <summary>The Microsoft Store's version is launched while the website's runs: whether it is the one now, and whether the other
     /// started with Windows until then (null = it took nobody's place).</summary>
@@ -296,10 +296,10 @@ public class SingleInstanceTests
             using var claim = SingleInstance.Claim(
                 data, () => throw new InvalidOperationException("nobody was to be asked that"), link, quick,
                 _ => throw new InvalidOperationException("nothing was to be ended"),
-                new(Distribution.Store, atSignIn, lastUsed, change =>
+                new(Distribution.Store, atSignIn, lastUsed, itStartsNoMore =>
                 {
                     Interlocked.Increment(ref questions);
-                    told = change;
+                    startsNoMore = itStartsNoMore;
                     return person?.Invoke() ?? throw new InvalidOperationException("nobody was to be asked");
                 })
                 {
@@ -334,7 +334,7 @@ public class SingleInstanceTests
         Assert.Equal((false, null), await LaunchTheOther(() => false));
         Assert.Equal([null], opened);
         Assert.Equal((true, startsWithWindows), await LaunchTheOther(() => true));
-        Assert.Equal(new(StartsNoMore: true, HasItAll: true), told);
+        Assert.True(startsNoMore);
         Assert.Equal((2, 1), (questions, opened.Count));
         _ = first;
     }
@@ -356,19 +356,16 @@ public class SingleInstanceTests
         Assert.Equal(0, questions);
     }
 
-    /// <summary>The person used the Store's version, and the website's older one was opened without it: by Windows, or by hand. What it has
-    /// must not take the place of the newer without a question. Once all came along there is nothing to ask.</summary>
+    /// <summary>The person has just chosen the older one: the other, which Windows starts a minute later, or a helper after its crash, doesn't
+    /// take its place again.</summary>
     [Fact]
-    public async Task ANewerHistoryIsntReplacedWithoutAsking()
+    public async Task TheOneThePersonChoseStays()
     {
-        Website(startsWithWindows: true, lastUsed: yesterday);
+        var (chosen, opened) = Website(startsWithWindows: true, lastUsed: yesterday);
+        chosen.Claim.IsUsedNow();
+        Assert.Equal((false, null), await LaunchTheOther(atSignIn: true, lastUsed: today));
+        Assert.Empty(opened);
         Assert.Equal((true, true), await LaunchTheOther(() => true, lastUsed: today));
-        Assert.Equal(new(StartsNoMore: true, HasItAll: false), told);
-
-        var (second, _) = Website(startsWithWindows: true, lastUsed: yesterday);
-        second.Claim.HasItAll();
-        Assert.Equal((true, true), await LaunchTheOther(() => true, lastUsed: today));
-        Assert.Equal(new(StartsNoMore: true, HasItAll: true), told);
     }
 
     /// <summary>The website's first version (0.1.0), as another launch sees it: the same names, two numbers of its own, and nobody who
@@ -424,17 +421,12 @@ public class SingleInstanceTests
             for (var i = 0; i < 6; i++) view.Write(i * sizeof(long), (long)Distribution.Store);
         var first = new FirstVersion(data, startsWithWindows);
         Assert.Equal((true, startsWithWindows), await LaunchTheOther(() => true, first: first));
-        Assert.Equal(new(StartsNoMore: false, HasItAll: true), told);
-
-        // used since: which history stays is the person's to say
-        first = new FirstVersion(data, startsWithWindows);
-        Assert.Equal((true, startsWithWindows), await LaunchTheOther(() => true, lastUsed: yesterday, first: first));
-        Assert.Equal((new(StartsNoMore: false, HasItAll: false), 2), (told, questions));
+        Assert.Equal((false, 1), (startsNoMore, questions));
 
         // Windows started both
         first = new FirstVersion(data, startsWithWindows);
         Assert.Equal((true, startsWithWindows), await LaunchTheOther(atSignIn: true, lastUsed: yesterday, first: first));
-        Assert.Equal(2, questions);
+        Assert.Equal(1, questions);
     }
 
     /// <summary>The one that runs is busy when it is told to give its place up, and by the time it hears it the other has left: it

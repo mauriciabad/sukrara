@@ -36,10 +36,12 @@ static class Program
             var atSignIn = !byHand && (plan.Distribution == Distribution.Store || other?.IsInstalled == true);
             var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
             var brings = false;
-            bool TakesOver(SingleInstance.Change change)
+            bool TakesOver(bool startsNoMore)
             {
-                if (other is null || !Ask(other.TakesOver(change))) return false;
-                brings = change.HasItAll || Ask(other.TakesItsHistory(lastUsed), no: true);
+                if (other is null) return false;
+                var hasItAll = other.HasAllOfThis(lastUsed);
+                if (!Ask(other.TakesOver(startsNoMore, hasItAll))) return false;
+                brings = hasItAll || Ask(other.TakesItsHistory(lastUsed), no: true);
                 return true;
             }
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
@@ -48,8 +50,10 @@ static class Program
                 LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
                 { IsSetUp = other?.IsSetUp != false, StartsWithWindows = () => RunKey.StartsTheWebsites });
             if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
+            // opened again after a crash, it watches first, whoever did: nobody may be there to answer a question
+            byHand &= !new StopFiles(plan.Data.Paths.Stops).HasStop;
             // behind the app, which watches meanwhile
-            _ = other?.Begins(only.TookOver, only.HasItAll, brings, lastUsed, byHand, new(
+            _ = other?.Begins(only.TookOver, only.IsUsedNow, brings, lastUsed, byHand, new(
                 Ask, Message.Tell, failed => Message.Show(failed.Title, failed.Text), () => AppServices.StartWithWindows(plan.Distribution),
                 PackageIdentity.Start, seconds => Task.Delay(TimeSpan.FromSeconds(seconds))));
             settings = Settings(plan);

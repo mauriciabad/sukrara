@@ -294,12 +294,16 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   watching. The website's version takes the Store's away (seen 2026-12-26: 4.7 s after it was opened). **Windows doesn't let a package take the website's** (seen the same night: it still waited a minute later): [the reference](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanager.createtoastnotifier)
   (2026-10-21) wants an app of the same package, and [Microsoft's own account of programs that became packages](https://learn.microsoft.com/en-us/archive/blogs/tiles_and_toasts/how-to-ensure-your-toast-notifications-continue-to-work-when-converting-your-win32-app-into-a-windows-store-app-using-project-centennial)
   (of 2016) has Windows take any name from one. **Left so**: it takes the website's version ended by force and the Store's opened after it, both on one PC, and then one *Sukrara may have stopped* comes that isn't true, once. A program outside the package for that alone would be more to go wrong than it cures.
-- **The older history goes with a yes**, and the question says so where this one has one: *…come along and take the place of this one's*. Only where this one was used since the other began is it asked apart (*Replace this one's history?*).
+- **The older history goes with a yes**, and the question says so where this one has one: *…come along and take the place of this one's*. It is asked apart (*Replace this one's history?*, with *No* chosen) unless the other one has all of it: each writes down when the other's came over
+  (`Data\came-over.txt`), and that counts as long as the other wasn't used since. Which one was used last doesn't say it: somebody may have used each for weeks without the other.
+- **Whoever is asked has chosen**: the one they opened is the one used last from that moment, so neither the other's start with Windows a minute later nor its restart after a crash takes the place again. One that is opened again
+  after its own crash watches first, and says instead of asking: at night nobody would answer.
 - **The other one started with Windows and this one isn't let**: a box says *Sukrara won't start with Windows*, since from then on neither does.
 - **A *Mute all* for good comes along**, and nothing says so apart: it is the one of the version they come from, and the panel shows it here as it did there. *(Asked for by a reader; left out: one more box, for what the
   person set and sees.)*
 - **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is
   updated or uninstalled. The question says so. Without this, Sukrara would have said of one that works that it isn't responding, at every sign-in, and ended it by force.
+  It says nothing of when it was used, so at a sign-in the Store's takes its place even where the person had gone back to it. **Left so**: it takes a 0.1.0 that was never updated and both starting with Windows.
   Updated, it knows. So the version after 0.1.3 should come before the Store's is public.
 - Settings › General says that the other is installed too and which version it is, with *Installed apps…*: Windows' list has two Sukrara, told apart by that number, and with the Store's its history goes.
 

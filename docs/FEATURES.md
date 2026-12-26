@@ -819,7 +819,7 @@ runs. *A history of its own* → *OK*. Everything but Windows' own notifications
 **States and exits**: *An update waits* → *Install…* → *Close and update* / *Later*; put off, it is said again the next day. *With an alert up* → it waits, or *Later*. *The Store doesn't answer*,
 *doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *It matters* (the notification) → a click opens the
 panel, or its ×; it goes by itself once another version runs. *It matters, and the Store hasn't got it* → the same, then the notification of the row before. *Off in Windows' startup apps* → *Open
-startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *Replace this one's history?* → yes / no; no leaves both as they are. *This isn't the Sukrara you used last* → *OK*, and this one goes on; or open the other, which asks whether to use it. *The history didn't come along* → said once; this version goes on with what it had,
+startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *Sukrara won't start with Windows* (the other one did, and Windows doesn't let this one) → *OK*, then Windows' startup apps, as the row in Settings says. *Replace this one's history?* → yes / no; no leaves both as they are. *This isn't the Sukrara you used last* → *OK*, and this one goes on; or open the other, which asks whether to use it. *The history didn't come along* → said once; this version goes on with what it had,
 and the other still has its own. *The other is installed too* → *Installed apps…*, or leave both.
 
 ## Updates (Android, GitHub version)

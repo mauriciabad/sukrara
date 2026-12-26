@@ -72,7 +72,7 @@ public sealed class OtherVersionTests : IDisposable
         var before = Files(from);
         Assert.True(other.IsWaiting);
         Assert.True(other.BringOver());
-        Assert.Equal(comes.ToDictionary(c => c, _ => "yours"), Files(to));
+        Assert.Equal(comes.ToDictionary(c => c, _ => "yours"), Files(to).Where(f => f.Key != OtherVersion.CameOver).ToDictionary());
         Assert.Equal(before, Files(from));
         Assert.False(other.IsWaiting);
     }
@@ -83,7 +83,7 @@ public sealed class OtherVersionTests : IDisposable
     public void TheQuestionPromisesNoMoreThanHappens()
     {
         string Asked(bool startsNoMore, bool hasItAll) =>
-            new OtherVersion(Distribution.Store, local).TakesOver(new(startsNoMore, hasItAll)).Text;
+            new OtherVersion(Distribution.Store, local).TakesOver(startsNoMore, hasItAll).Text;
         var (noMore, uninstall, comes) = (
             L10n.T("If you use this one, the other closes and no longer starts with Windows."),
             L10n.T("If you use this one, the other closes. Uninstall it afterwards, or it will open again with Windows."),
@@ -147,7 +147,7 @@ public sealed class OtherVersionTests : IDisposable
         public async Task<string[]> Opened(bool byHand, bool? tookOver = null, bool brings = false)
         {
             Did.Clear();
-            await mine.Begins(tookOver, () => Did.Add("has it all"), brings, OtherVersion.LastUsed(data), byHand, new(
+            await mine.Begins(tookOver, () => Did.Add("is used now"), brings, OtherVersion.LastUsed(data), byHand, new(
                 (question, no) =>
                 {
                     Did.Add($"asks: {question.Title}{(no ? " (no)" : "")}");
@@ -205,7 +205,7 @@ public sealed class OtherVersionTests : IDisposable
         Assert.Equal([said], await start.Opened(byHand: false));
         // read: it is the one they use now
         start.Closes = true;
-        await start.Opened(byHand: false);
+        Assert.Equal([said, "is used now"], await start.Opened(byHand: false));
         Assert.Empty(await start.Opened(byHand: false));
         Assert.True(OtherVersion.LastUsed(mine) > used);
     }
@@ -219,11 +219,42 @@ public sealed class OtherVersionTests : IDisposable
         LastUsed(store, DateTimeOffset.UtcNow.AddDays(-1));
         Write(store.Settings, """{"by": "newer"}""");
         var start = new Start(new OtherVersion(Distribution.Github, local), website) { Yes = yes };
-        Assert.Equal(yes ? [asksWhich, "has it all"] : [asksWhich], await start.Opened(byHand: true));
+        Assert.Equal([asksWhich, "is used now"], await start.Opened(byHand: true));
         Assert.Contains(yes ? "newer" : "it", File.ReadAllText(website.Settings));
         // answered: it is the one they use now, also where Windows starts it
         LastUsed(website, DateTimeOffset.UtcNow);
         Assert.Empty(await start.Opened(byHand: false));
+    }
+
+    /// <summary>What one has goes only where it is in the other one too, or somebody was asked. Which of them was used last doesn't say that: a
+    /// person may have used each without the other, for weeks.</summary>
+    [Fact]
+    public async Task WhatIsOnlyInOneIsntReplacedWithoutAsking()
+    {
+        var (toStore, toWebsite) = (new OtherVersion(Distribution.Store, local), new OtherVersion(Distribution.Github, local));
+        bool StoreGoes() => toStore.HasAllOfThis(OtherVersion.LastUsed(store));
+        bool WebsiteGoes() => toWebsite.HasAllOfThis(OtherVersion.LastUsed(website));
+        // new: it has nothing
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-9));
+        Assert.True(StoreGoes());
+        // all of the website's is in the Store's, which goes on without it
+        Assert.True(toStore.BringOver());
+        LastUsed(store, DateTimeOffset.UtcNow.AddDays(1));
+        Assert.True(WebsiteGoes());
+        Assert.False(StoreGoes());
+        // used again without it
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(2));
+        Assert.False(WebsiteGoes());
+        // the way to lose months: the older one stood in, somebody closed its box, and opens the newer as it said
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-9));
+        await new Start(toWebsite, website).Opened(byHand: false);
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(3));
+        Assert.False(StoreGoes());
+        // back: now the website's has it all, and what it had is gone
+        Assert.True(toWebsite.BringOver());
+        LastUsed(store, DateTimeOffset.UtcNow.AddMinutes(-1));
+        Assert.True(StoreGoes());
+        Assert.False(WebsiteGoes());
     }
 
     /// <summary>It starts with Windows from before the copy on, which can take long, and where Windows doesn't let it somebody has to
@@ -233,7 +264,7 @@ public sealed class OtherVersionTests : IDisposable
     {
         LastUsed(website, DateTimeOffset.UtcNow);
         var start = new Start(new OtherVersion(Distribution.Store, local), store);
-        Assert.Equal(["start with Windows, settings: none", "has it all"], await start.Opened(byHand: true, tookOver: true, brings: true));
+        Assert.Equal(["start with Windows, settings: none", "is used now"], await start.Opened(byHand: true, tookOver: true, brings: true));
         Assert.Equal("it", File.ReadAllText(store.Settings));
         start.WindowsRefuses = true;
         Assert.Equal(
@@ -242,7 +273,7 @@ public sealed class OtherVersionTests : IDisposable
         Assert.Empty(await start.Opened(byHand: false, tookOver: false));
         // held: it goes on with what it has, and says so
         using (new FileStream(website.Settings, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.Equal([$"fails: {L10n.T("Your history didn't come along")}"], await start.Opened(byHand: true, tookOver: false, brings: true));
+            Assert.Equal([$"fails: {L10n.T("Your history didn't come along")}", "is used now"], await start.Opened(byHand: true, tookOver: false, brings: true));
     }
 
     /// <summary>The website's version has no word from Windows in its start line. What a person opens has a shortcut, a link or a clicked
@@ -292,7 +323,7 @@ public sealed class OtherVersionTests : IDisposable
         // both were used: nothing comes over unasked
         Assert.False(other.IsWaiting);
         Assert.True(other.BringOver());
-        Assert.Equal(comes.ToDictionary(c => c, _ => "new"), Files(website));
+        Assert.Equal(comes.ToDictionary(c => c, _ => "new"), Files(website).Where(f => f.Key != OtherVersion.CameOver).ToDictionary());
         Assert.Equal(["Packages", "Sukrara"], Directory.EnumerateFileSystemEntries(local).Select(Path.GetFileName).Order());
     }
 
@@ -377,7 +408,7 @@ public sealed class OtherVersionTests : IDisposable
         File.Copy(typeof(OtherVersion).Assembly.Location, Path.Combine(local, "app.mauri.sukrara", "current", "Sukrara.exe"), overwrite: true);
         Assert.Matches(@"^\d+\.\d+\.\d+$", toStore.Number);
         Assert.Null(PackageIdentity.NumberOf("Nobody.Sukrara_0000000000000"));
-        Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver(new(StartsNoMore: true, HasItAll: true)).Text);
+        Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver(startsNoMore: true, hasItAll: true).Text);
     }
 
     /// <summary>The other one was ended from outside, and Windows holds its <i>Sukrara may have stopped</i>. That is so until this one
