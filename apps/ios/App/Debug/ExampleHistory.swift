@@ -150,9 +150,10 @@
             NavigationStack { if isThere { page } }
                 .task {
                     while !model.isReady { try? await Task.sleep(for: .milliseconds(50)) }
-                    if ExampleEngine.isReady(), let desk = model.fileDesk, desk.engine == nil {
+                    let days = UserDefaults.standard.string(forKey: "days")
+                    if ExampleEngine.isReady(), let desk = model.fileDesk, desk.engine == nil || days != nil {
                         desk.engine = ExampleEngine()
-                        if let how = UserDefaults.standard.string(forKey: "days") { ExampleLender.lend(to: desk, how) }
+                        if let days { ExampleLender.lend(to: desk, days) }
                     }
                     isThere = true
                 }

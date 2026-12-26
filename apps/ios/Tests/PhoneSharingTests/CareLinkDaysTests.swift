@@ -327,7 +327,8 @@
             #expect(await next.isThrough())
             // the windows that were done aren't asked again
             #expect(http.state.withLock { $0.fetched } == Self.windows(expect))
-            await next.has([expect.readings, expect.entries])
+            // a day later the oldest evening is over 90 days ago too
+            await next.has([expect.readings - 1, expect.entries])
             await next.end()
         }
 
