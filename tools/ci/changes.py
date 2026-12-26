@@ -69,8 +69,9 @@ MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Sources/SukraraApp/Resources/ServiceIcons/", "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift")]
 IPHONE_NOT_BUILT = ["apps/ios/CHANGELOG.md", "apps/ios/Config/Version.xcconfig"]
 GROUPS = {
+    # the Pebble's C too: PebbleMeetsWatchTest runs it, with what this phone's code sends
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",
-                 ".github/actions/gradle/"],
+                 ".github/actions/gradle/", "apps/pebble/gen/", "apps/pebble/shared/", "apps/pebble/test/"],
                 ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
     "iphone": (["apps/ios/", "contracts/alerts/", "contracts/sensor/", "contracts/settings/", "contracts/sources/",
                 "tools/release/iphone-release-build.sh", "tools/ci/iphone-restarts.sh"] + MAC_IN_IPHONE,

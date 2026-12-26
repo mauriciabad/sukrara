@@ -128,7 +128,7 @@ All **C**, from the firmware and the phone app. On Garmin a background or a face
 ### One ring, one way
 
 What the link does with each ring of the phone (Android `PebbleLink.takes`; every line is a test of the same name in `PebbleLinkTest`,
-against a stand-in for the Pebble app written from its source; `AlertsOverThePebbleLinkTest` has the notification's side real too). The phone always rings as it would without a watch. "The notification"
+against a stand-in for the Pebble app written from its source; `AlertsOverThePebbleLinkTest` has the notification's side real too, `PebbleMeetsWatchTest` the watch's own C). The phone always rings as it would without a watch. "The notification"
 is the phone's own, which the Pebble app mirrors: until Sukrara's face or app has answered, it is marked for this phone only, and if
 the answer doesn't come it is posted again without that mark and without a sound.
 

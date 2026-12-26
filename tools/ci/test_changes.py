@@ -45,7 +45,8 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["contracts"]),
                          dict(none, android=True, mac=True, iphone=True, windows=True, website=True, garmin=True, **logic, **restarts))
-        self.assertEqual(changes.groups(["apps/pebble/shared/sk_reading.c"]), dict(none, pebble=True, website=True))
+        self.assertEqual(changes.groups(["apps/pebble/shared/sk_reading.c"]), dict(none, android=True, pebble=True, website=True))
+        self.assertFalse(changes.groups(["apps/pebble/face/src/c/main.c"])["android"])
         self.assertTrue(changes.groups(["contracts/watchface/payload/schema.json"])["pebble"])
         self.assertEqual(changes.groups(DIFFS["mac"]), dict(none, mac=True, website=True))
         self.assertEqual(changes.groups(DIFFS["iphone"]), dict(none, iphone=True, website=True))
