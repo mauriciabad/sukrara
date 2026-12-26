@@ -15,6 +15,8 @@ sealed class RunKey(string program) : LoginService
     const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
     string Command => $"\"{program}\" {LaunchPlan.AtSignIn}";
+    /// <summary>What 0.1.0 wrote. Windows starts this copy by it too, but as if somebody had opened it.</summary>
+    string FirstCommand => $"\"{program}\"";
 
     public LoginItem.Status Status
     {
@@ -31,8 +33,21 @@ sealed class RunKey(string program) : LoginService
     /// path is not this one's: Windows would start that one.</summary>
     internal LoginItem.Status Of(string? command, byte[]? approved)
     {
-        if (!string.Equals(command, Command, StringComparison.OrdinalIgnoreCase)) return LoginItem.Status.Off;
+        if (!Is(command, Command) && !Is(command, FirstCommand)) return LoginItem.Status.Off;
         return IsOff(approved) ? LoginItem.Status.NeedsApproval : LoginItem.Status.On;
+    }
+
+    static bool Is(string? command, string ours) => string.Equals(command, ours, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What takes the place of <paramref name="command"/>, this copy's from before; null = nothing has to.</summary>
+    internal string? Renewed(string? command) => Is(command, FirstCommand) ? Command : null;
+
+    /// <summary>After an update from 0.1.0: from the next sign-in on Windows says that it was the one who started it. The person's own
+    /// switch stays as it is.</summary>
+    public void Renew()
+    {
+        using var run = Registry.CurrentUser.OpenSubKey(Run, writable: true);
+        if (Renewed(run?.GetValue(Name) as string) is { } command) run!.SetValue(Name, command);
     }
 
     static bool IsOff(byte[]? approved) => approved is [var first, ..] && (first & 1) == 1;

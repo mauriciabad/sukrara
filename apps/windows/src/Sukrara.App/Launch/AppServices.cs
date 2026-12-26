@@ -38,8 +38,14 @@ sealed class AppServices(
                 Stops = StopKeeper.Installed(plan.Data.Paths, AppBuild.Current.Report(AppBuild.Version));
                 break;
             case Service.LoginItem:
-                LoginItem = new LoginItem(
-                    plan.Distribution == Distribution.Store ? new PackageStartup() : new RunKey(Environment.ProcessPath!));
+                if (plan.Distribution == Distribution.Store)
+                {
+                    LoginItem = new LoginItem(new PackageStartup());
+                    break;
+                }
+                var run = new RunKey(Environment.ProcessPath!);
+                AppDelegate.Attempt("Windows goes on starting Sukrara as 0.1.0 asked", run.Renew);
+                LoginItem = new LoginItem(run);
                 break;
             // a package's links are in its manifest
             case Service.Links when plan.Distribution == Distribution.Github:

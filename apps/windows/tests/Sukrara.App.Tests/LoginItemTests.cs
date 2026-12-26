@@ -131,10 +131,23 @@ public class LoginItemTests
     // switched off in the Task Manager, or in Windows' settings
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", 0x03, 2)]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", 0x07, 2)]
+    // as 0.1.0 wrote it: Windows starts this one
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", null, 1)]
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", 0x03, 2)]
     // another copy would start, not this one
     [InlineData(@"""D:\Old\Sukrara.exe"" --at-sign-in", 0x02, 0)]
     public void WindowsListIsReadAsWindowsDoes(string? command, int? approved, int status) =>
         Assert.Equal(
             (LoginItem.Status)status,
             new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Of(command, approved is { } b ? [(byte)b, 0, 0, 0] : null));
+
+    /// <summary>Started as 0.1.0 asked, it would take a sign-in for a person who opens it, and ask them to choose between the two
+    /// versions each time. Only this copy's own entry is written anew.</summary>
+    [Theory]
+    [InlineData(@"""c:\apps\Sukrara\Sukrara.exe""", @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in")]
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", null)]
+    [InlineData(@"""D:\Old\Sukrara.exe""", null)]
+    [InlineData(null, null)]
+    public void TheFirstVersionsEntryIsWrittenAnew(string? command, string? renewed) =>
+        Assert.Equal(renewed, new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Renewed(command));
 }
