@@ -275,6 +275,13 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
 nonisolated struct LookFacts: Codable, Equatable, Sendable {
     var unit = GlucoseUnit.mgdl
     var config = GraphConfig()
+    /// What the Live Activity shows otherwise than the app (Settings › Live Activity), this iPhone's own also while
+    /// following; nil = nothing.
+    var activity: PlaceOverrides?
+    var place: PlaceOverrides {
+        get { activity ?? PlaceOverrides() }
+        set { activity = newValue == PlaceOverrides() ? nil : newValue }
+    }
 }
 
 /// What iOS lets Sukrara do, and whether the first start is over. The app's own, never the logic's.

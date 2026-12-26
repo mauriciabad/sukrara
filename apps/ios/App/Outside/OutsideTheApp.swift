@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AVFAudio
 @preconcurrency import ActivityKit
 import SukraraCore
 import SukraraGraph
@@ -12,7 +13,7 @@ import WidgetKit
 /// - Away from the screen all of it comes after the alerts: iOS may give the app only seconds, and what must ring goes first.
 /// - The widgets read one file. iOS draws a widget again only some 40 to 70 times a day while Sukrara isn't on the screen,
 ///   so in the background it is asked at once for what matters (another range, an alert, a mute) and every 20 minutes
-///   otherwise; in between the widget ages by itself (`WidgetTimeline`).
+///   otherwise, every 10 in a car with CarPlay; in between the widget ages by itself (`WidgetTimeline`).
 /// - iOS lets a Live Activity start only with Sukrara on the screen and ends it after 8 hours. So each time Sukrara comes
 ///   to the front an old one is replaced, and shortly before the 8 hours it is ended here, with what to do in the place of
 ///   the number (`ActivityLife`, also for one that was swiped away). The alerts don't depend on it.
@@ -20,6 +21,8 @@ final class OutsideTheApp: Outside {
     static let shared = OutsideTheApp()
 
     static let reloadsEvery: TimeInterval = 20 * 60
+    /// The day's few drives may take more of iOS's count: nobody can open Sukrara at the wheel.
+    static let reloadsInCar: TimeInterval = 10 * 60
     /// How long iOS may take with one of them before the next thing is asked.
     static let patience: TimeInterval = 3
 
@@ -121,12 +124,17 @@ final class OutsideTheApp: Outside {
             "\(band) \(active) \(facts.alerts.quiets.count) \(facts.alerts.muteAll != nil) \(facts.why.state)"
         guard
             state != reloaded.state || isInFront
-                || Date.now.timeIntervalSince(reloaded.at) >= Self.reloadsEvery
+                || Date.now.timeIntervalSince(reloaded.at) >= (Self.isInCar ? Self.reloadsInCar : Self.reloadsEvery)
         else {
             return
         }
         reloaded = (.now, state)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// The iPhone's sound would come from the car: CarPlay is connected.
+    private static var isInCar: Bool {
+        AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
     }
 
     /// All of it, in its turn.
@@ -148,7 +156,9 @@ final class OutsideTheApp: Outside {
             handToWidgets(facts, snapshot, isInFront: inFront)
             let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
             let state = picture.flatMap { picture in
-                snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }
+                snapshot.flatMap { ActivityCard.packed($0, facts.look.place) }.map {
+                    GlucoseActivity.ContentState(card: $0, at: picture.at, needsOpenApp: facts.why.needsOpenApp)
+                }
             }
             await bring(
                 state, stale: picture?.stale, mayStart: inFront && picture?.starts == true, alertsGoOn: facts.ownSensor)

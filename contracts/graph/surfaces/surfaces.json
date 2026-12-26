@@ -540,11 +540,29 @@
       {
         "id": "widget-combined",
         "kind": "card",
-        "entry": "CardWidgetView.card (GlucoseCard.widgetImage); GlucoseLiveActivity's LockScreenCard (CardPicture, GlucoseCard.draw)",
+        "entry": "WidgetPicture.card (GlucoseCard.widgetImage; GlucoseCard.image where it has no ground of its own, in StandBy and CarPlay); the Live Activity's LockScreenCard (CardPicture, GlucoseCard.draw)",
         "parts": ["all"],
-        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, 16 pt margins off); the Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall, 108 under the line with a name or an old reading's age. The Lock Screen's rectangular widget, in one ink: 146 x 58 measured on an iPhone 17e and 158 x 60 on an 18 Pro Max, 14 to 16 pt less than its frame, so 143 x 58 on the smallest; so low that the value stands beside the chart (../layout/rules.json 'lowCard')",
-        "sizes": [[143, 58], [146, 58], [158, 60], [123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [347, 128], [347, 108]],
-        "files": ["apps/ios/Widget/CardWidget.swift", "apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardPictures.swift"]
+        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, and iOS 27's over nearly a whole page, reckoned; 16 pt margins off). StandBy and CarPlay enlarge the small one, whose card then has less on it (WidgetSnapshot.atAGlance). The Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall, 108 under the line with a name or an old reading's age. The Lock Screen's rectangular widget, in one ink: 146 x 58 measured on an iPhone 17e and 158 x 60 on an 18 Pro Max, 14 to 16 pt less than its frame, so 143 x 58 on the smallest; so low that the value stands beside the chart (../layout/rules.json 'lowCard')",
+        "sizes": [[143, 58], [146, 58], [158, 60], [123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [297, 503], [332, 562], [347, 128], [347, 108]],
+        "files": ["apps/ios/Shared/WidgetPicture.swift", "apps/ios/Shared/ActivityViews.swift", "apps/ios/Shared/CardPictures.swift"]
+      },
+      {
+        "id": "widget-value",
+        "kind": "card",
+        "entry": "WidgetPicture.card (GlucoseCard.widgetImage, GlucoseCard.image). Text that iOS draws takes the same face (GlucoseCard.face): the closed Dynamic Island's value and arrow (compact and minimal) in the value's colour (GlucoseCard.valueColor), -- and the reading's age instead of an old one; the Lock Screen's round widget, with the reading's time; its line over the clock (WidgetSnapshot.line), where nothing can be struck through: 'Was 112'",
+        "parts": ["all"],
+        "size": "as widget-combined's: small, medium, the Lock Screen's rectangle",
+        "sizes": [[143, 58], [158, 60], [123, 123], [138, 138], [297, 123], [332, 138]],
+        "files": ["apps/ios/Shared/WidgetPicture.swift", "apps/ios/Shared/ActivityViews.swift", "apps/ios/Widget/GlucoseLiveActivity.swift"]
+      },
+      {
+        "id": "widget-graph",
+        "kind": "card",
+        "entry": "WidgetPicture.card (GlucoseCard.widgetImage, GlucoseCard.image)",
+        "parts": ["all"],
+        "size": "as widget-combined's, the Lock Screen's rectangle too",
+        "sizes": [[143, 58], [158, 60], [123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [297, 503], [332, 562]],
+        "files": ["apps/ios/Shared/WidgetPicture.swift"]
       },
       {
         "id": "island",
@@ -553,14 +571,16 @@
         "parts": ["value", "slots", "graph"],
         "size": "'sizes' are the graph's, across the opened Island's lower region: 76 pt tall, 58 under the line with a name or an old reading's age. The value and the slots, 44 pt tall, have the room on each side of the camera (103 on the narrowest)",
         "sizes": [[331, 76], [331, 58]],
-        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardPictures.swift"]
+        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Shared/CardPictures.swift"]
       },
       {
-        "id": "widget-value",
-        "kind": "glyph",
-        "entry": "GlucoseLiveActivity's Shown (GlucoseCard.face), CardWidgetView.round",
-        "what": "the closed Dynamic Island's value and arrow (compact and minimal) in the value's colour (GlucoseCard.valueColor), -- and the reading's age instead of an old one; the Lock Screen's round widget, with the reading's time: text the system draws",
-        "files": ["apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardWidget.swift"]
+        "id": "activity-small",
+        "kind": "card",
+        "entry": "SmallActivityView: two CardPicture (GlucoseCard.draw), one per part",
+        "parts": ["value", "graph"],
+        "size": "the Live Activity's small form, CarPlay's 170 x 78, 240 x 78 and 240 x 100 and the Apple Watch's 152 x 69.5 to 191 x 81.5, less 8 pt on each side: 'sizes' are the graph's, beside the value, which has 54 % of the width (69 x 54 on the smallest)",
+        "sizes": [[59, 54], [67, 62], [77, 66], [99, 62], [99, 84]],
+        "files": ["apps/ios/Shared/SmallActivity.swift", "apps/ios/Shared/CardPictures.swift"]
       },
       {
         "id": "alert-notification",
