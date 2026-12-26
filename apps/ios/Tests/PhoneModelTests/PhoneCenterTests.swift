@@ -402,6 +402,37 @@ private final class KeptState: AlertStateStoring {
         await center.settled()
     }
 
+    /// What is up there for `side`, or its muted note.
+    func note(_ side: AlertSide) -> UNNotificationContent? {
+        ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)]
+    }
+
+    /// A button on the notification of `side`, the way `PhoneAlerts` hands it on; iOS takes the notification away with it. `note`: the one
+    /// that was under the finger, if another one is up by now.
+    func presses(_ action: String, at side: AlertSide, on note: UNNotificationContent? = nil, typed: String? = nil)
+        async
+    {
+        let note = note ?? self.note(side)
+        #expect(note != nil, "nothing to press on")
+        ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)] = nil
+        let firing = note?.userInfo[Notifier.firingKey] as? String
+        center.answered(AlertAnswer(action: action, side: side, firing: firing, typed: typed), by: alerts)
+        await center.settled()
+    }
+
+    /// *Sensor ended* was opened or swiped away.
+    func answersSensorEnded(_ action: String) async {
+        ios.delivered[AlertNotificationIDs.sensorEndedID] = nil
+        center.sensorEndedAnswered(action, by: alerts)
+        await center.settled()
+    }
+
+    /// Something was typed at the alert of `side`.
+    func types(at side: AlertSide) async {
+        center.typed(at: side, by: alerts)
+        await center.settled()
+    }
+
     /// *Stop* on the alarm: iOS silences it and tells Sukrara.
     func stopAlarm() async {
         let rang = ios.ringing.values.sorted { $0.at < $1.at }.map(\.id)
