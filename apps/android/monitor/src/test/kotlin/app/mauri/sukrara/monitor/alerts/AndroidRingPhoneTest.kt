@@ -147,7 +147,11 @@ class AndroidRingPhoneTest {
         fun sounds(
             usage: Int,
             content: Int,
-        ) = AudioAttributes.Builder().setUsage(usage).setContentType(content).build()
+        ) = AudioAttributes
+            .Builder()
+            .setUsage(usage)
+            .setContentType(content)
+            .build()
 
         val beep = sounds(AudioAttributes.USAGE_NOTIFICATION_EVENT, AudioAttributes.CONTENT_TYPE_MUSIC)
         val clock = sounds(AudioAttributes.USAGE_ALARM, AudioAttributes.CONTENT_TYPE_SONIFICATION)

@@ -77,8 +77,10 @@ class AnotherAppsBeepTest {
             for (alert in alerts) {
                 for (why in silencers) {
                     phone.silencer = why
-                    for (at in beeps) for (ms in listOf(300L, 700L)) {
-                        ours(alert, beside(proof(), alert, at, ms), "${alert.kind}, $why, a beep of $ms ms, $at ms from the post")
+                    for (at in beeps) {
+                        for (ms in listOf(300L, 700L)) {
+                            ours(alert, beside(proof(), alert, at, ms), "${alert.kind}, $why, a beep of $ms ms, $at ms from the post")
+                        }
                     }
                 }
             }
@@ -107,8 +109,10 @@ class AnotherAppsBeepTest {
             for (alert in alerts) {
                 for (why in silencers) {
                     phone.silencer = why
-                    for (at in beeps) for (ms in listOf(300L, 700L)) {
-                        ours(alert, beside(proof(), alert, at, ms), "${alert.kind}, $why, a beep of $ms ms, $at ms from the post")
+                    for (at in beeps) {
+                        for (ms in listOf(300L, 700L)) {
+                            ours(alert, beside(proof(), alert, at, ms), "${alert.kind}, $why, a beep of $ms ms, $at ms from the post")
+                        }
                     }
                 }
             }
@@ -225,7 +229,8 @@ class AnotherAppsBeepTest {
             for (alert in alerts) {
                 phone.played.clear()
                 val proof = proof()
-                assertEquals(By.SUKRARA, proof.run { expect(alert); prove(listOf(alert)) }.single().by)
+                proof.expect(alert)
+                assertEquals(By.SUKRARA, proof.prove(listOf(alert)).single().by)
                 assertTrue(phone.sounding)
                 delay(400)
                 assertTrue("Android gets its sound", proof.asked(alert.kind))
