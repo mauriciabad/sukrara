@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraVoice
+import Synchronization
 import Testing
 
 @testable import PhoneModel
@@ -12,18 +13,48 @@ import Testing
 /// Saying a treatment into the form on the iPhone: an alert comes first, and nothing said is saved unseen. The words are made up; no
 /// microphone opens.
 struct PhoneVoiceTests {
+    /// The made-up words behind a microphone that says whether it is open, on any thread.
+    private final class Microphone: SpeechListener {
+        private let words: SyntheticListener
+        private nonisolated let opened = Mutex(false)
+        nonisolated var isOpen: Bool { opened.withLock { $0 } }
+
+        init(_ words: SyntheticListener) { self.words = words }
+
+        var microphone: MicrophoneAccess { words.microphone }
+        func requestMicrophone() async -> Bool { await words.requestMicrophone() }
+        func readiness(_ language: String) async -> SpeechReadiness { await words.readiness(language) }
+        func download(_ language: String, progress: @escaping @MainActor (Double) -> Void) async throws {
+            try await words.download(language, progress: progress)
+        }
+        func listen(
+            _ language: String, began: @escaping @MainActor () -> Void
+        ) -> AsyncThrowingStream<[String], Error> {
+            opened.withLock { $0 = true }
+            return words.listen(language, began: began)
+        }
+        func stop() {
+            opened.withLock { $0 = false }
+            words.stop()
+        }
+        nonisolated func close(then done: @escaping @Sendable () -> Void) {
+            opened.withLock { $0 = false }
+            done()
+        }
+    }
+
     /// *Add Treatment* as the page has it: the fields on screen, and what ✓ stored.
     private final class Page {
         let microphone = OpenMicrophone()
-        let listener: SyntheticListener
+        let listener: Microphone
         let voice: PhoneVoice
         var shown = SaidForm()
         private(set) var stored: [SaidForm] = []
 
         init(_ listener: SyntheticListener, reading: Duration = .milliseconds(60), silence: Duration = .seconds(20)) {
-            self.listener = listener
+            self.listener = Microphone(listener)
             voice = PhoneVoice(
-                listener: listener, microphone: microphone, language: "es", numbers: Locale(identifier: "es_ES"),
+                listener: self.listener, microphone: microphone, language: "es", numbers: Locale(identifier: "es_ES"),
                 usual: { UsualAmounts() },
                 patience: .init(first: silence, last: silence, most: .seconds(25), reading: reading))
         }
@@ -171,7 +202,7 @@ struct PhoneVoiceTests {
             .init(kind: .high, firedAt: .now.addingTimeInterval(-600)), .init(kind: .low, firedAt: .now),
         ])
         #expect(!page.microphone.isOpen)
-        #expect(!page.listener.isListening)
+        #expect(!page.listener.isOpen)
         try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
         #expect(page.voice.dictation.sentence == "18 de lenta y")
         #expect(page.shown.fields.long == "18")
@@ -187,10 +218,9 @@ struct PhoneVoiceTests {
         let page = Page(SyntheticListener([["18 de lenta"]]))
         page.press()
         try await page.heard("", "18")
+        #expect(page.listener.isOpen)
         var wasOpen: Bool?
-        page.microphone.closes(before: [.banner, .sound], rings: true) { _ in
-            wasOpen = page.listener.isListening
-        }
+        page.microphone.closes(before: [.banner, .sound], rings: true) { _ in wasOpen = page.listener.isOpen }
         #expect(wasOpen == false)
         try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
         page.press()
@@ -253,6 +283,6 @@ struct PhoneVoiceTests {
         try await page.until("listens again") { page.voice.dictation.state == .listening && page.microphone.isOpen }
         await page.voice.dictation.finish()
         #expect(!page.microphone.isOpen)
-        #expect(!page.listener.isListening)
+        #expect(!page.listener.isOpen)
     }
 }

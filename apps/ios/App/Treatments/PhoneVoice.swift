@@ -148,7 +148,8 @@ extension AppModel {
 
 /// The microphone of `listener`, which whoever has an alert to sound can close (`OpenMicrophone`).
 final class GuardedListener: SpeechListener {
-    private let listener: any SpeechListener
+    /// Its `close` works from any thread; everything else is asked for on the main one.
+    private nonisolated(unsafe) let listener: any SpeechListener
     private let open: OpenMicrophone
     private var turn: OpenMicrophone.Turn?
     /// It was closed for something that comes first.
@@ -168,9 +169,8 @@ final class GuardedListener: SpeechListener {
     }
 
     func listen(_ language: String, began: @escaping @MainActor () -> Void) -> AsyncThrowingStream<[String], Error> {
-        let listener = listener
         turn = open.opens(
-            { closed in listener.close(then: closed) },
+            { [self] closed in close(then: closed) },
             ended: { [weak self] in Task { @MainActor in self?.ended?() } })
         return listener.listen(language, began: began)
     }
