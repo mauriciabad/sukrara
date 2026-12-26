@@ -24,6 +24,16 @@ struct SensorCalendarSection: View {
                     }
                 }
                 .greyed(why(calendar))
+                .task { calendar.look() }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    calendar.look()
+                }
+                .sensoryFeedback(.success, trigger: calendar.event) { $0 == nil && $1 != nil }
+                .alert(Text("Couldn't add the event", tableName: "History"), isPresented: $hasFailed) {
+                    Button("OK") {}
+                } message: {
+                    Text("Is there a calendar on this iPhone? Turn it on again to try once more.", tableName: "History")
+                }
                 // Sukrara can't take it out again: the way to it
                 if let event = calendar.event,
                     let day = URL(string: "calshow:\(Int(event.timeIntervalSinceReferenceDate))")
@@ -40,16 +50,6 @@ struct SensorCalendarSection: View {
                 Text(
                     "One event for each sensor of yours, in the calendar iPhone uses for new events. Sukrara can only add: it doesn't see your calendar and can't delete there. If you change a sensor before its time, delete its event yourself.",
                     tableName: "History")
-            }
-            .task { calendar.look() }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                calendar.look()
-            }
-            .sensoryFeedback(.success, trigger: calendar.event) { $0 == nil && $1 != nil }
-            .alert(Text("Couldn't add the event", tableName: "History"), isPresented: $hasFailed) {
-                Button("OK") {}
-            } message: {
-                Text("Is there a calendar on this iPhone? Turn it on again to try once more.", tableName: "History")
             }
         }
     }

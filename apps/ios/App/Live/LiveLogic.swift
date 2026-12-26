@@ -994,13 +994,14 @@ final class LiveLogic: Logic {
         tellGlucose()
         tell(.why(why))
         tell(.sensor(sensor))
+        tellCalendar()
         tellReadings()
         tellLog()
     }
 
     private func tellReadings() { tell(.readings(shownReadings)) }
 
-    /// Only a sensor of one's own, and one that is on: the calendar isn't told of nobody's for a moment at a start.
+    /// Only a sensor of one's own.
     private func tellCalendar() { sensorCalendar?.sensor(state.source.person == .yours ? sensor : nil) }
 
     /// With the imported ones between them: never after the newest, which stays the source's.

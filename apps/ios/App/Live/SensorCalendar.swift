@@ -52,7 +52,7 @@ final class SensorCalendar {
     private(set) var event: Date?
 
     @ObservationIgnored private var kept: Kept { didSet { isOn = kept.on } }
-    @ObservationIgnored private var sensor: SensorInfo?
+    @ObservationIgnored private var worn: SensorInfo?
     @ObservationIgnored private let calendar: any CalendarAdding
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let clock: any TimeSource
@@ -92,14 +92,14 @@ final class SensorCalendar {
 
     /// The sensor of one's own that is on now; nil = none, or its end isn't known.
     func sensor(_ now: SensorInfo?) {
-        sensor = now
+        worn = now
         add()
     }
 
     /// The event of the sensor that is on, once. False = the calendar refused it: tried again with the next word of the sensor.
     @discardableResult
     private func add() -> Bool {
-        guard let sensor, sensor.end.isFinite, sensor.endedAt == nil else {
+        guard let sensor = worn, sensor.end.isFinite, sensor.endedAt == nil else {
             event = nil
             return true
         }
@@ -152,7 +152,10 @@ final class PhoneCalendar: CalendarAdding {
     }
 
     func ask() async -> CalendarAccess {
-        _ = try? await store.requestWriteOnlyAccessToEvents()
+        await withCheckedContinuation { said in
+            // iOS answers on a thread of its own
+            store.requestWriteOnlyAccessToEvents { @Sendable _, _ in said.resume() }
+        }
         return access
     }
 

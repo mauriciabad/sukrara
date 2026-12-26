@@ -20,7 +20,7 @@ nonisolated struct WithOlder: ReadingsStoring {
     }
 
     func oldest() async throws -> Date? {
-        [try await own.oldest(), (try? await older.oldest()) ?? nil].compactMap(\.self).min()
+        [try await own.oldest(), try? await older.oldest()].compactMap(\.self).min()
     }
 
     func merge(_ readings: [Reading]) async throws { try await own.merge(readings) }

@@ -84,6 +84,8 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             tell?(item)
             // right after whose they are
             if case .history = item, !kept.isEmpty { tell?(.readings(kept)) }
+            // home asked how far back it goes before this source ran
+            if case .history = item, calls.isFilling != nil { tell?(.olderStored) }
         }
         let wasFilling = isFilling
         isFilling = calls.isFilling?(snapshot) ?? false
