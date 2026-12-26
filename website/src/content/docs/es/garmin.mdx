@@ -49,16 +49,18 @@ botón.
 
 <WatchScreens ids={['glance', 'app', 'numbers', 'complications']} />
 
-**Registra desde la muñeca.** Insulina rápida o lenta, o hidratos, guardados en el registro del móvil.
+**Registra desde la muñeca.** Insulina rápida o lenta, o hidratos. **Aún no funciona:** lo que registras o silencias en el reloj
+no llega al móvil, aunque el reloj diga *Bajas silenciadas*. Registra y silencia en el móvil hasta que
+[esté arreglado](https://github.com/mauriciabad/sukrara/issues/429).
 
 <WatchScreens ids={['list', 'amount', 'hold', 'logged']} />
 
-**Alertas y silencio.** Cuando suena la alerta de Sukrara con el móvil bloqueado, el reloj la muestra con sus acciones.
+**Alertas y silencio.** Cuando suena la alerta de Sukrara con el móvil bloqueado, el reloj también la muestra.
 Con el móvil en la mano, solo avisa el móvil: nada de alertas dobles, tampoco al bloquearlo después.
 
 <WatchScreens ids={['alertLow', 'alertVeryLow', 'muteLengths', 'muted']} />
 
-**Nunca un valor antiguo como actual.** El reloj dice qué espera y guarda lo que registras hasta que vuelve el móvil.
+**Nunca un valor antiguo como actual.** El reloj dice qué espera.
 
 <WatchScreens ids={['old', 'warmup', 'queued', 'setup']} />
 
@@ -138,8 +140,8 @@ pedir al móvil en menos de 5 minutos.
 <details>
 <summary>¿Y si el móvil está lejos?</summary>
 
-La lectura envejece en el reloj: tarde, luego tachada, luego *Sin lecturas desde* con su hora. Lo que registres espera
-en el reloj. Al volver, la lectura actual llega en menos de un minuto.
+La lectura envejece en el reloj: tarde, luego tachada, luego *Sin lecturas desde* con su hora. Al volver, la
+lectura actual llega en menos de un minuto.
 
 </details>
 
