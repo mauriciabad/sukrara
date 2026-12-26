@@ -60,7 +60,7 @@ struct CareLinkFileView: View {
                 if model.source.kind == .careLink, model.source.person == .yours {
                     Text(
                         .history(
-                            "While CareLink is your source, its last 90 days come by themselves. Other days, or another pump's, come with this file."
+                            "While CareLink is your source, its last 24 hours come by themselves. Older days, or another pump's, come with this file."
                         ))
                 }
                 step(1, .history("Open CareLink and sign in."))

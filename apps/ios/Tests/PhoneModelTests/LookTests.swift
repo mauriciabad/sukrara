@@ -28,6 +28,39 @@ struct LookTests {
         #expect(own.shown(as: nil) == own)
     }
 
+    /// What the schema has as each device's own stays this iPhone's beside theirs, and is kept as it is changed.
+    @Test func whatStandsBesideTheGraphIsThisIPhonesOwn() {
+        var own = LookFacts()
+        (own.config.setTime, own.config.reservoir, own.config.sensorTime) = (false, false, false)
+        own.config.pump.shape = .cookie
+        var theirs = GraphConfig()
+        (theirs.battery, theirs.iobGraph, theirs.pump.reservoir) = (false, false, .time)
+        var shown = own.shown(as: theirs)
+        #expect(!shown.config.setTime && !shown.config.reservoir && !shown.config.sensorTime && shown.config.battery)
+        #expect(shown.config.pump.shape == .cookie)
+        #expect(!shown.config.iobGraph && shown.config.pump.reservoir == .time)
+        (shown.config.setTime, shown.config.iobGraph) = (true, true)
+        let kept = own.with(shown, while: theirs)
+        #expect(kept.config.setTime && !kept.config.reservoir && kept.config.pump.reservoir == .both)
+    }
+
+    /// Followers hear a switch as a switch and a number as a number, and nothing that is each device's own.
+    @Test func followersHearThePumpsLook() throws {
+        var config = GraphConfig()
+        (config.iobGraph, config.pumpLine, config.setTime) = (false, true, false)
+        config.pump.scale = PumpScale(auto: false, colourTimes: 3)
+        (config.pump.windowMin, config.pump.shape, config.pump.modeNames) = (60, .cookie, [.less: "Gym"])
+        let said = try #require(try JSONSerialization.jsonObject(with: Data(config.wire.utf8)) as? [String: Any])
+        #expect(said["iob"] as? Bool == false && said["pumpLine"] as? Bool == true)
+        #expect(said["pumpScaleAuto"] as? Bool == false && said["colourTimes"] as? Double == 3)
+        #expect(said["pumpWindow"] as? Int == 60 && (said["pumpModeNames"] as? String)?.contains("Gym") == true)
+        #expect(said["setTime"] == nil && said["reservoir"] == nil && said["shape"] == nil && said["pumpShape"] == nil)
+        // and an iPhone that follows takes it from there
+        let theirs = GraphConfig.theirs(WearerSettings(json: #"{"graph":\#(config.wire)}"#, wearer: "Ana"))
+        #expect(!theirs.iobGraph && theirs.pump.windowMin == 60 && theirs.pump.scale == config.pump.scale)
+        #expect(theirs.pump.modeNames == [.less: "Gym"] && theirs.setTime)
+    }
+
     @Test func nothingChosenWhileTheirsShowsChangesOnesOwnCard() {
         var own = LookFacts()
         own.config.arrows = .stacked

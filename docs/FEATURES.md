@@ -6853,6 +6853,14 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 - **Settings › Insulin Pump** (`PumpView`): its name and what it does now, *Active Insulin* with what it counts, how old that is
   and from where, why nothing of it shows, and *Change Pump*; *Infusion Set*, *Reservoir*, *Pump Battery*; *Where Alerts Ring* and *High That Won't Come Down*; *Pump's
   Clock*; *Mode Names*. Active insulin as a graph, the mode and the status line are on home's card.
+- **Settings › Graph › Pump on the Graph** (`PumpGraphPage`): *Under the Graph*, the *Active Insulin Graph* and the *Pump Status Line*
+  (`StatusLinePage`: each status *Line and Shading*, *Only the Line* or *Off*; insulin stopped always shows; what this pump never sends is
+  greyed under *On other pumps*); *Beside the Graph*, a switch each for the time left of the *Infusion Set*, the *Reservoir* and the *Pump
+  Battery*, and what the last two say (amount, time left, both). **Active Insulin Shape** (`InsulinShapePage`, also from the metric that shows it):
+  drop or cookie, *How to read it*, the scale (*Automatic*, or the darkest colour and the longest tip by numbers of one's own) and the insulin rate.
+  The same settings as Android and the Mac, with the example or one's own data on top, and in the settings file. The times left beside the
+  graph and the shape are this iPhone's own also while another person's settings apply; followers get the rest. *Settings › Live Activity* can
+  have its own *Set Time Left*, *Reservoir* and *Pump Battery*; its graph has no room for active insulin nor the status line, and the widgets show what the app's graph shows.
 - **Settings › Infusion Set** (`SetView`): the set worn with its drawing, its days left and the day it is due, as the card
   counts them; *Log Change…* (now or earlier, never later than now; which set; *Next change*); *Last Change*, a tap corrects or
   deletes it; *My Infusion Sets*, each with the days it lasts them; *Add Infusion Set*, the pump's own first, every brand's,
@@ -6919,7 +6927,8 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   that it isn't all. A pump's boluses and meals from CareLink's file can't be changed here. A pump's own history (basal, automatic doses, sets,
   alarms) comes with it and fills the pump's past (`ImportShelf.pumps`, `PumpDesk.imported`): it never says what the pump does now. A pump whose
   clock can't be told is left out and counted. Tandem's sign-in is Tandem's own page (`TandemSignInView`): Sukrara never sees the password and
-  keeps no session. With CareLink as the source its last 90 days come by themselves (`CareLinkSource`).
+  keeps no session. With CareLink as the source its last 24 hours come by themselves (`CareLinkSource`); the 90 days that Android asks CareLink
+  for come with its file.
 - **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
   readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
   (`FilesTests.neverChangesAnAlert`: an hour and a half of alerts with and without six such files, the app ended in between). The source goes on while

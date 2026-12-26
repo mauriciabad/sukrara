@@ -114,6 +114,8 @@ struct ReadingsView: View {
 
 /// Settings › Graph.
 struct GraphView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         LookPage(title: Text("Graph")) { draft, theirs in
             let config = draft.look.config
@@ -144,7 +146,16 @@ struct GraphView: View {
                     Text(verbatim: L10n.t("Beside the graph, when all its readings are in range"))
                 }
                 .greyed(theirs ?? .bySwitch(config.wrappedValue.side))
-                Toggle("Sensor Time Left", isOn: config.sensorTime).greyed(theirs)
+                Toggle("Sensor Time Left", isOn: config.sensorTime)
+            }
+            Section {
+                PageRow(
+                    title: String(localized: .look("Pump on the Graph")), line: PumpGraphWords.row(config.wrappedValue),
+                    greyed: model.setNeeds
+                ) {
+                    PumpGraphPage()
+                } picture: {
+                }
             }
             GraphMore()
             Section { NavigationLink(destination: GuidePage()) { Text(verbatim: GuideText.title) } }

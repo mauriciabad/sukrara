@@ -1637,12 +1637,12 @@
         }
       }
     },
-    "While CareLink is your source, its last 90 days come by themselves. Other days, or another pump's, come with this file." : {
+    "While CareLink is your source, its last 24 hours come by themselves. Older days, or another pump's, come with this file." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mientras CareLink es tu fuente, sus últimos 90 días llegan solos. Otros días, o los de otra bomba, llegan con este archivo."
+            "value" : "Mientras CareLink es tu fuente, sus últimas 24 horas llegan solas. Los días anteriores, o los de otra bomba, llegan con este archivo."
           }
         }
       }

@@ -574,6 +574,7 @@ extension GraphConfig {
         }
         for one in LookText.all { put(one.id, one.read(self)) }
         for one in LookHours.all { put(one.id, one.read(self)) }
+        for one in LookPump.values(self) { put(one.id, one.value) }
         let data =
             (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)

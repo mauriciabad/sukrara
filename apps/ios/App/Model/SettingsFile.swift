@@ -66,7 +66,10 @@ nonisolated enum SettingsFile {
     /// The Live Activity's own: Android's glucose notification is the same place, the first key of each.
     private static let placeHours = "graph.hours.place"
     private static let placeCount = "graph.metricsCount.place"
-    private static let placeSensor = "graph.sensorTime.place"
+    private static let placeParts: [(id: String, at: WritableKeyPath<PlaceOverrides, Bool?> & Sendable)] = [
+        ("graph.sensorTime.place", \.sensor), ("graph.setTime.place", \.set), ("graph.reservoir.place", \.reservoir),
+        ("graph.battery.place", \.battery),
+    ]
     private static let unit = "general.unit"
     fileprivate static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
@@ -87,9 +90,10 @@ nonisolated enum SettingsFile {
     static var ids: Set<String> {
         Set(
             numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id) + pens.map(\.id)
+                + LookPump.ids + placeParts.map(\.id)
         )
         .union([
-            unit, alerts, sensorEnd, uploads, libreView, placeHours, placeCount, placeSensor, sets, setReminders,
+            unit, alerts, sensorEnd, uploads, libreView, placeHours, placeCount, sets, setReminders,
             clockPrompt,
             clockApart,
         ])
@@ -132,11 +136,12 @@ nonisolated enum SettingsFile {
         for one in switches { put(one.id, settings.look[keyPath: one.at]) }
         for one in LookText.all { put(one.id, one.read(settings.look.config)) }
         for one in LookHours.all { put(one.id, one.read(settings.look.config)) }
+        for one in LookPump.values(settings.look.config) { put(one.id, one.value) }
         if let every = settings.uploadsEvery { put(uploads, every) }
         put(unit, settings.look.unit.rawValue)
         put(placeHours, settings.look.place.hours ?? 0)
         put(placeCount, settings.look.place.slots.map(String.init) ?? "same")
-        put(placeSensor, settings.look.place.sensor.map { $0 ? "on" : "off" } ?? "same")
+        for one in placeParts { put(one.id, settings.look.place[keyPath: one.at].map { $0 ? "on" : "off" } ?? "same") }
         if let every = settings.libreViewEvery { put(libreView, every) }
         for one in pens { put(one.id, settings.pens[keyPath: one.at]) }
         // "" = none, as Android keeps it
@@ -216,6 +221,16 @@ nonisolated enum SettingsFile {
                 return true
             }
         }
+        for one in LookPump.switches {
+            take(one.id) { said in
+                guard let on = isOn(said) else { return false }
+                found.settings.look.config[keyPath: one.at] = on
+                return true
+            }
+        }
+        for id in LookPump.counts.map(\.id) + LookPump.amounts.map(\.id) {
+            take(id) { number($0).map { LookPump.take(id, $0, &found.settings.look.config) } ?? false }
+        }
         take(placeHours) { said in
             guard let said = number(said) else { return false }
             let hours = Int(SettingsSpec.placeHours.coerce(said).rounded())
@@ -229,10 +244,12 @@ nonisolated enum SettingsFile {
             found.settings.look.place.slots = Int(said)
             return true
         }
-        take(placeSensor) { said in
-            guard let said = said as? String, ["same", "on", "off"].contains(said) else { return false }
-            found.settings.look.place.sensor = said == "same" ? nil : said == "on"
-            return true
+        for one in placeParts {
+            take(one.id) { said in
+                guard let said = said as? String, ["same", "on", "off"].contains(said) else { return false }
+                found.settings.look.place[keyPath: one.at] = said == "same" ? nil : said == "on"
+                return true
+            }
         }
         take(sets) { said in
             // a set that can't be is left out, as in what is kept (`KeptPumpCare.checked`)
