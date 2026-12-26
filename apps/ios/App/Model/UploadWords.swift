@@ -9,6 +9,7 @@ extension Words {
         switch note.what {
         case .behind: String(localized: .sending("\(note.place.name) isn't getting your glucose"))
         case .waits: String(localized: .sending("Earlier glucose not sent to \(note.place.name)"))
+        case .stopped: String(localized: .sending("The Libre app stopped sending your glucose"))
         }
     }
 
@@ -18,6 +19,9 @@ extension Words {
             String(localized: .sending("Nothing since \(dayAndTime(since, now: now, calendar: calendar))."))
         case .waits:
             String(localized: .sending("Another app or phone may have sent it already. You decide."))
+        case .stopped(let since):
+            String(
+                localized: .sending("Since \(dayAndTime(since, now: now, calendar: calendar)). Sign in to it again."))
         }
     }
 }

@@ -622,7 +622,7 @@ class LibreViewUploader(
         }
 
     /** An entry or a setting changed: a refused upload may go now. */
-    private suspend fun changed() {
+    suspend fun changed() {
         mutex.withLock { store.update { if (it.refused) it.copy(refused = false, lastError = null) else it } }
         loop.kick()
     }
@@ -670,20 +670,22 @@ class LibreViewUploader(
 
     /**
      * Signs in with the account a person typed on the upload's own page (the iPhone, whose sensor needs no password): once
-     * LibreView takes it, it is THE account. Never takes over: that another device uploads shows as such.
+     * LibreView takes it, it is THE account. Never takes over: that another device uploads shows as such. Beside the official
+     * app it is the identity that one doesn't use ([signInOn] refuses while that isn't known).
      */
     suspend fun signIn(
         email: String,
         password: String,
     ): LvAuth =
         mutex.withLock {
-            val id = LvIdentity.Libre3
-            val device = deviceId?.invoke(email.trim()) ?: ensureDevice(id).deviceOf(id)
+            val id = LvMode.of(role.first(), officialApp.first(), store.data.first().handedBack).send ?: LvIdentity.Libre3
+            val own = deviceId?.takeIf { id == LvIdentity.Libre3 }?.invoke(email.trim())
+            val device = own ?: ensureDevice(id).deviceOf(id)
             val answer = signInOn(id, email, password, device, takeOver = false)
             if (answer is LvAuth.SignedIn || answer == LvAuth.OtherDevice) {
                 login.save(email, password)
                 if (answer is LvAuth.SignedIn) keep(email, answer.session) else store.update { it.withOther(id, true) }
-                store.update { it.copy(deviceId = device) }
+                if (own != null) store.update { it.copy(deviceId = own) }
             }
             answer
         }

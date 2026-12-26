@@ -225,7 +225,7 @@
     }
 
     /// `UploadHistories` as Android's uploaders ask it.
-    private nonisolated final class UploadFiles: NSObject, SukraraKotlin.Histories {
+    nonisolated final class UploadFiles: NSObject, SukraraKotlin.Histories {
         private let files: any UploadHistories
 
         init(_ files: any UploadHistories) { self.files = files }

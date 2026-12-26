@@ -21,6 +21,16 @@
         }
       }
     },
+    "Another device sends as %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro dispositivo envía como %@"
+          }
+        }
+      }
+    },
     "Earlier glucose not sent to %@" : {
       "localizations" : {
         "es" : {
@@ -41,12 +51,222 @@
         }
       }
     },
+    "Insulin, Carbs and Notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina, hidratos y notas"
+          }
+        }
+      }
+    },
+    "It stopped right after Sukrara signed in to LibreView, so Sukrara stopped too. In the Libre app, sign out and sign in again with the same account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paró justo después de que Sukrara iniciara sesión en LibreView, así que Sukrara también paró. En la app Libre, cierra sesión y vuelve a iniciarla con la misma cuenta."
+          }
+        }
+      }
+    },
+    "LibreLinkUp doesn't say which Libre app you use" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreLinkUp no dice qué app Libre usas"
+          }
+        }
+      }
+    },
+    "LibreView is down for maintenance. What waits is sent by itself afterwards." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView está en mantenimiento. Lo que falta se envía solo después."
+          }
+        }
+      }
+    },
+    "LibreView refused the last ones. They are sent again once you add or change one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView rechazó los últimos. Se envían de nuevo cuando añadas o cambies uno."
+          }
+        }
+      }
+    },
+    "LibreView takes treatments from only one device for each Libre app." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreView solo acepta los tratamientos de un dispositivo por cada app Libre."
+          }
+        }
+      }
+    },
+    "No internet. What waits is sent by itself once there is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin internet. Lo que falta se envía solo en cuanto haya."
+          }
+        }
+      }
+    },
     "Nothing since %@." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada desde %@."
+          }
+        }
+      }
+    },
+    "Off · for your clinic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada · para tu clínica"
+          }
+        }
+      }
+    },
+    "Only once you are signed in to the Libre app again. If it stops another time, Sukrara stops too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo cuando hayas vuelto a iniciar sesión en la app Libre. Si vuelve a parar, Sukrara también para."
+          }
+        }
+      }
+    },
+    "Send Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar de nuevo"
+          }
+        }
+      }
+    },
+    "Send to LibreView again?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Enviar de nuevo a LibreView?"
+          }
+        }
+      }
+    },
+    "Since %@. Sign in to it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde %@. Vuelve a iniciar sesión en ella."
+          }
+        }
+      }
+    },
+    "That device, such as another phone or Juggluco, stops sending. The Libre app that sends your glucose goes on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese dispositivo, como otro móvil o Juggluco, deja de enviar. La app Libre que envía tu glucosa sigue igual."
+          }
+        }
+      }
+    },
+    "The Libre app sends it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La envía la app Libre"
+          }
+        }
+      }
+    },
+    "The Libre app sends your glucose. Beside it, Sukrara can send your insulin, carbs and notes from the moment you turn this on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app Libre envía tu glucosa. Además, Sukrara puede enviar tu insulina, tus hidratos y tus notas desde el momento en que activas esto."
+          }
+        }
+      }
+    },
+    "The Libre app stopped sending your glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app Libre dejó de enviar tu glucosa"
+          }
+        }
+      }
+    },
+    "What Is Sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué se envía"
+          }
+        }
+      }
+    },
+    "What you change or delete here is put right in LibreView too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que cambies o elimines aquí se corrige también en LibreView."
+          }
+        }
+      }
+    },
+    "Your clinic finds your insulin, carbs and notes under the device %@. Log each of them in one app only: in both it would be there twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clínica encuentra tu insulina, tus hidratos y tus notas en el dispositivo %@. Registra cada cosa en una sola app: en las dos saldría dos veces."
+          }
+        }
+      }
+    },
+    "Your clinic sees your glucose, insulin, carbs and notes there, as the Libre app sends them. They are sent from the moment you turn this on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clínica ve allí tu glucosa, tu insulina, tus hidratos y tus notas, como los envía la app Libre. Se envían desde el momento en que activas esto."
+          }
+        }
+      }
+    },
+    "the Libre app stopped sending your glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app Libre dejó de enviar tu glucosa"
           }
         }
       }

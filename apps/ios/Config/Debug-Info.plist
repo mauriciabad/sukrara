@@ -74,5 +74,7 @@
 		<string>processing</string>
 		<string>remote-notification</string>
 	</array>
+	<key>SukraraLibreView</key>
+	<string>$(SUKRARA_LIBREVIEW)</string>
 </dict>
 </plist>

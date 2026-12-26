@@ -60,6 +60,9 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     public var lastAnswer: Date?
     /// The sensor LibreLinkUp says is running (nil = its life is unknown).
     public var sensor: LluSensor?
+    /// Which app uploads the glucose, as the last answer of this run that said it (`LluGraph.deviceType`). Never kept: an app that was
+    /// changed meanwhile must not be taken for the one before (the iPhone's LibreView upload).
+    public var deviceType: Int?
     /// LibreView's maintenance windows for the account's region, from Abbott's status page (the last good answer;
     /// empty = none known).
     public var windows: [MaintenanceWindow]
@@ -535,6 +538,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         snap.outcome = holding ? .rateLimited : nil
         snap.monitoring = false
         snap.heard = false
+        snap.deviceType = nil
         snap.clockBehind = nil
         snap.online = online
         snap.readings = day
@@ -710,6 +714,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         snap.readings = day
         snap.name = s.name
         snap.sensor = s.sensor
+        snap.deviceType = g.deviceType ?? snap.deviceType
         snap.outcome = .ok
         snap.online = true
         online = true

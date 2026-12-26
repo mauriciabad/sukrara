@@ -6,17 +6,12 @@ package app.mauri.sukrara.apple
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
-import app.mauri.sukrara.core.model.storage.StoredSpan
-import app.mauri.sukrara.core.model.storage.TreatmentRecord
-import app.mauri.sukrara.core.model.storage.TreatmentsRepository
-import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.integrations.net.Http
 import app.mauri.sukrara.integrations.net.HttpAnswer
 import app.mauri.sukrara.integrations.net.HttpAsk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -25,7 +20,6 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import java.time.Instant
 import kotlin.coroutines.resume
 
 /** The uploads' way out, written in Swift: no redirect followed, no cookie, nothing cached. */
@@ -109,27 +103,4 @@ internal class KeptSettings(files: Files, name: String = "sending") : SettingsRe
                 else -> error("no such setting")
             }
         } as T? ?: spec.default
-}
-
-/** The entries don't go up from an iPhone yet. */
-internal object NoEntries : TreatmentsRepository {
-    override fun between(from: Instant, to: Instant): Flow<List<Treatment>> = emptyFlow()
-
-    override fun since(from: Instant): Flow<List<Treatment>> = emptyFlow()
-
-    override suspend fun get(id: String): TreatmentRecord? = null
-
-    override suspend fun upsertIfNewer(record: TreatmentRecord) = false
-
-    override suspend fun changedSince(since: Instant): List<TreatmentRecord> = emptyList()
-
-    override suspend fun recent(since: Instant, newest: Int): List<TreatmentRecord> = emptyList()
-
-    override suspend fun replace(record: TreatmentRecord) = Unit
-
-    override suspend fun span(from: Instant?, to: Instant?) = StoredSpan(0, null, null)
-
-    override suspend fun records(from: Instant, to: Instant): List<TreatmentRecord> = emptyList()
-
-    override suspend fun deleteAll(before: Instant?) = Unit
 }

@@ -76,5 +76,7 @@
 		<string>fetch</string>
 		<string>processing</string>
 	</array>
+	<key>SukraraLibreView</key>
+	<string>$(SUKRARA_LIBREVIEW)</string>
 </dict>
 </plist>

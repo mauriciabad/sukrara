@@ -24,6 +24,7 @@ final class LocalLibreView {
     struct State: Decodable {
         struct Kept: Decodable {
             var uploads: [String: Int]
+            var entries: [String: Int]
             var signins: [String]
             var glucose: [String: Row]
         }
@@ -76,9 +77,10 @@ struct LibreViewWholeWayTests {
             world = LiveWorld(
                 at: now,
                 uploads: { files in
-                    { telling, lacks in
+                    { histories, telling, lacks in
                         KotlinLibreView(
                             place: .only(site.url), version: "0", folder: files.libreView, secrets: secrets,
+                            histories: histories,
                             log: { log.add($0) }, telling: telling, lacks: lacks)
                     }
                 })
@@ -167,6 +169,38 @@ struct LibreViewWholeWayTests {
         #expect(
             !p.log.lines.isEmpty && !p.log.lines.joined().contains("alex")
                 && !p.log.lines.joined().contains("0PHV0Y5AN"))
+    }
+
+    /// Beside the Libre app: what is logged goes as the app that it isn't, also what is taken back; its own session is never touched, and
+    /// nobody signs in while it isn't known which one it is.
+    @Test func besideTheLibreApp() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site)
+        await p.world.start(SourceFacts(person: .yours, kind: .libreLinkUp), "llu.a")
+        func answers(_ type: Int?) async {
+            let now = p.world.clock.now
+            await p.world.tell(.libreApp(LibreApp(type: type, newest: now, answered: now)))
+        }
+        await answers(nil)
+        #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).failure == .noAnswer)
+        #expect(try await site.state().libreview.signins.isEmpty)
+
+        await answers(40068)
+        try await until("the app is known") { p.facts.beside == "FreeStyle LibreLink" }
+        #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).isDone)
+        #expect(await p.upload.set(on: true).isDone)
+        var dose = p.world.entry(.rapid, 4)
+        try await p.world.logic.log([dose]).get()
+        try await until("the dose is there") { try! await site.state().libreview.entries["librelink"] == 1 }
+        p.world.clock.advance(by: 60)
+        await answers(40068)
+        (dose.del, dose.u) = (true, dose.u + 1)
+        try await p.world.logic.log([dose]).get()
+        try await until("it is taken back") { try! await site.state().libreview.entries["librelink"] == 2 }
+        try await until("iOS's time back") { p.world.held.open == 0 }
+        let state = try await site.state().libreview
+        #expect(state.uploads["libre3"] == 0 && state.entries["libre3"] == 0 && state.glucose.isEmpty)
+        #expect(state.signins.count == 1 && state.signins[0].contains(" librelink "), "\(state.signins)")
     }
 
     /// The password and the token are in the Keychain and nowhere else, and gone when the person signs out.

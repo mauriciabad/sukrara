@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-// Sending the sensor's glucose to LibreView, as the screens know it: plain values. Android's uploader fills it.
+// Sending a person's glucose, insulin, carbs and notes to LibreView, as the screens know it: plain values. Android's uploader fills it.
 
-/// `libreView`: whether the glucose goes up, and if not, why.
+/// `libreView`: whether they go up, and if not, why.
 nonisolated struct LibreViewFacts: Equatable, Sendable {
     enum State: Equatable, Sendable {
         case off
@@ -13,6 +13,10 @@ nonisolated struct LibreViewFacts: Equatable, Sendable {
         case signIn, signInAgain
         /// LibreView takes one uploading device for each account, and that is another one now: nothing goes up until `takeOver()`.
         case otherDevice
+        /// The Libre app uploads the glucose, and LibreLinkUp doesn't say which one it is: nothing goes up beside it.
+        case libreAppUnknown
+        /// It stopped uploading right after this iPhone signed in (`at`), so nothing goes up from here either until `sendAgain()`.
+        case libreAppStopped
         /// On, and nothing went up yet.
         case waiting
         case sent
@@ -24,10 +28,23 @@ nonisolated struct LibreViewFacts: Equatable, Sendable {
 
     enum Trouble: Equatable, Sendable { case offline, busy, maintenance, password, refused, noAnswer }
 
+    /// What goes up, each from the moment it is chosen.
+    struct Choice: Equatable, Sendable {
+        var glucose = true
+        /// Insulin, carbs and notes.
+        var treatments = true
+    }
+
     var state = State.off
     var isOn = false
-    /// This iPhone reads a sensor of its own person now: nothing else can go up.
+    var sends = Choice()
+    /// This iPhone reads a sensor of its own person now: only then glucose can go up.
     var readsSensor = false
+    /// The Libre app uploads the person's glucose, and their insulin, carbs and notes can go up beside it: the device that LibreView
+    /// shows them under. nil = not so.
+    var beside: String?
+    /// LibreView took the last insulin, carbs or note for wrong: they go up again once something in the log changes.
+    var refusesTreatments = false
     /// The LibreView account; nil = none.
     var email: String?
     /// The last upload, with `count` values; in `behind`: since when LibreView has nothing.
@@ -53,9 +70,12 @@ protocol LibreViewUpload: AnyObject {
     /// Forgets the password. What LibreView has it keeps.
     func signOut() async -> Answer
     func set(on: Bool) async -> Answer
+    func set(sends: LibreViewFacts.Choice) async -> Answer
     /// The other device stops uploading for good.
     func takeOver() async -> Answer
     func sendEarlier() async -> Answer
+    /// After `libreAppStopped`, once the person signed in to the Libre app again.
+    func sendAgain() async -> Answer
     func set(minutes: Double) async -> Answer
 }
 
@@ -64,7 +84,9 @@ final class NoLibreView: LibreViewUpload {
     func signIn(email: String, password: String) async -> Answer { .failure(.noLogic) }
     func signOut() async -> Answer { .failure(.noLogic) }
     func set(on: Bool) async -> Answer { .failure(.noLogic) }
+    func set(sends: LibreViewFacts.Choice) async -> Answer { .failure(.noLogic) }
     func takeOver() async -> Answer { .failure(.noLogic) }
     func sendEarlier() async -> Answer { .failure(.noLogic) }
+    func sendAgain() async -> Answer { .failure(.noLogic) }
     func set(minutes: Double) async -> Answer { .failure(.noLogic) }
 }

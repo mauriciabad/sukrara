@@ -20,6 +20,8 @@ import Testing
             switch scene {
             case .behind: #expect(notes(scene).map(\.what) == [.behind(since: now.addingTimeInterval(-5 * 3600))])
             case .earlier: #expect(notes(scene).map(\.what) == [.waits(until: now.addingTimeInterval(-600))])
+            // LibreLinkUp has nothing new either: the person's own glucose stands still
+            case .stopped: #expect(notes(scene).map(\.what) == [.stopped(since: now.addingTimeInterval(-900))])
             default: #expect(notes(scene).isEmpty, "\(scene)")
             }
         }

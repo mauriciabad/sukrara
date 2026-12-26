@@ -23,6 +23,7 @@
         /// the app's, what was done and what failed.
         init(
             place: LibreViewPlace, version: String, folder: URL, secrets: any SecretStoring,
+            histories: any UploadHistories,
             log: @escaping @Sendable (String) -> Void, telling tell: @escaping (LibreViewFacts) -> Void,
             lacks: @escaping (Int) -> Void
         ) {
@@ -32,7 +33,8 @@
             let (minutes, lacking) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .bufferingNewest(1))
             engine = LibreViewSending(
                 web: LibreViewWeb(UploadWeb(place, version: version)), files: LibreViewFiles(folder),
-                secrets: SharingSecrets(secrets), server: place.server, failed: { @Sendable what in log(what) },
+                secrets: SharingSecrets(secrets), histories: UploadFiles(histories), server: place.server,
+                failed: { @Sendable what in log(what) },
                 tell: { @Sendable now in
                     let facts = Self.facts(now)
                     news.facts.withLock { $0 = facts }
@@ -56,11 +58,18 @@
 
         // MARK: What the hub hands over
 
-        func reads(_ s: WornSensor) {
+        func reads(_ s: WornSensor, in history: String) {
             func minutes(_ to: Date) -> Int32 { Int32(clamping: Int((to.timeIntervalSince(s.start) / 60).rounded())) }
             engine.sensor(
-                serial: s.serial, start: Self.seconds(s.start), end: Self.seconds(s.end), wearMinutes: minutes(s.end),
+                history: history, serial: s.serial, start: Self.seconds(s.start), end: Self.seconds(s.end),
+                wearMinutes: minutes(s.end),
                 warmupMinutes: minutes(s.warmupEnd), since: s.scanned.map(Self.seconds) ?? 0)
+        }
+
+        func goesBeside(_ app: LibreApp, in history: String, done: @escaping @Sendable () -> Void) {
+            engine.libreApp(
+                history: history, deviceType: Int32(clamping: app.type ?? 0), newest: app.newest.map(Self.seconds) ?? 0,
+                answered: app.answered.map(Self.seconds) ?? 0, done: done)
         }
 
         func readsNone(another: Bool) { engine.noSensor(another: another) }
@@ -72,6 +81,7 @@
 
         func resent(from minute: Int) { engine.resent(from: Int32(clamping: minute)) }
 
+        func logged(done: @escaping @Sendable () -> Void) { engine.logged(done: done) }
         func look(done: @escaping @Sendable () -> Void) { engine.look(done: done) }
 
         private static func value(_ v: SensorSaid.Value) -> SukraraKotlin.SensorValue {
@@ -89,8 +99,12 @@
         }
         func signOut() async -> Answer { await answer { engine.signOut(answer: $0) } }
         func set(on: Bool) async -> Answer { await answer { engine.turn(on: on, answer: $0) } }
+        func set(sends: LibreViewFacts.Choice) async -> Answer {
+            await answer { engine.choose(glucose: sends.glucose, treatments: sends.treatments, answer: $0) }
+        }
         func takeOver() async -> Answer { await answer { engine.takeOver(answer: $0) } }
         func sendEarlier() async -> Answer { await answer { engine.sendEarlier(answer: $0) } }
+        func sendAgain() async -> Answer { await answer { engine.sendAgain(answer: $0) } }
         func set(minutes: Double) async -> Answer { await answer { engine.every(minutes: minutes, answer: $0) } }
 
         private func answer(_ ask: (@escaping (UploadAnswer) -> Void) -> Void) async -> Answer {
@@ -118,6 +132,9 @@
             var facts = LibreViewFacts()
             facts.state = state(now.state)
             facts.isOn = now.isOn
+            facts.sends = .init(glucose: now.glucose, treatments: now.treatments)
+            facts.refusesTreatments = now.refusesTreatments
+            facts.beside = now.beside.isEmpty ? nil : now.beside
             facts.email = now.email.isEmpty ? nil : now.email
             facts.at = date(now.at)
             facts.count = Int(now.count)
@@ -134,6 +151,8 @@
             case .signin: .signIn
             case .signinagain: .signInAgain
             case .otherdevice: .otherDevice
+            case .libreappunknown: .libreAppUnknown
+            case .libreappstopped: .libreAppStopped
             case .waiting: .waiting
             case .sent: .sent
             case .behind: .behind

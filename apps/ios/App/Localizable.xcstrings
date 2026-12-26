@@ -10697,16 +10697,6 @@
         }
       }
     },
-    "The Libre app sends it already" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app Libre ya la envía"
-          }
-        }
-      }
-    },
     "Needs a sensor read by this iPhone" : {
       "localizations" : {
         "es" : {
@@ -10953,16 +10943,6 @@
     "Tidepool" : {
       "shouldTranslate" : false
     },
-    "Off · your glucose, for your clinic" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivada · tu glucosa, para tu clínica"
-          }
-        }
-      }
-    },
     "the last upload failed" : {
       "localizations" : {
         "es" : {
@@ -10993,42 +10973,12 @@
         }
       }
     },
-    "Your clinic sees your glucose there, as the Libre app sends it. It is sent from the moment you turn this on. Insulin, carbs and notes aren't sent yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu clínica ve allí tu glucosa, como la envía la app Libre. Se envía desde el momento en que activas esto. La insulina, los hidratos y las notas aún no se envían."
-          }
-        }
-      }
-    },
     "Glucose since %@ is sent by itself, with the iPhone locked too." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La glucosa desde %@ se envía sola, también con el iPhone bloqueado."
-          }
-        }
-      }
-    },
-    "No internet. Your glucose is sent by itself once there is." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin internet. Tu glucosa se envía sola en cuanto haya."
-          }
-        }
-      }
-    },
-    "LibreView is down for maintenance. Your glucose is sent by itself afterwards." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LibreView está en mantenimiento. Tu glucosa se envía sola después."
           }
         }
       }

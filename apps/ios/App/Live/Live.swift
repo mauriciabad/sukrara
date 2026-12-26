@@ -110,14 +110,14 @@ final class Live {
     ) -> LiveLibreView.Engine? {
         #if canImport(SukraraKotlin)
             let place = LibreViewPlace.of(
-                isMadeUp: isMadeUp, isDebug: isDebug, isSimulator: isSimulator,
+                isMadeUp: isMadeUp, isDebug: isDebug, isSimulator: isSimulator, isOpen: LibreViewPlace.isInThisBuild,
                 url: ProcessInfo.processInfo.environment["LIBREVIEW_URL"])
             guard place != .none else { return nil }
             let line = Logger(subsystem: SukraraIDs.appBundleID, category: "libreview")
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-            return { telling, lacks in
+            return { histories, telling, lacks in
                 KotlinLibreView(
-                    place: place, version: version, folder: files.libreView, secrets: secrets,
+                    place: place, version: version, folder: files.libreView, secrets: secrets, histories: histories,
                     log: { line.notice("\($0, privacy: .public)") }, telling: telling, lacks: lacks)
             }
         #else

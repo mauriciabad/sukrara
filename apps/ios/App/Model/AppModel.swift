@@ -445,7 +445,7 @@ final class AppModel {
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
 
-    // MARK: Your sensor's glucose, for your clinic
+    // MARK: Your glucose and treatments, for your clinic
 
     /// Signed in, it is on: that is what the person signs in for.
     func signInToUpload(email: String, password: String) async -> Problem? {
@@ -457,6 +457,10 @@ final class AppModel {
     func set(uploading isOn: Bool) async -> Problem? { problem(.uploading, await logic.libreView.set(on: isOn)) }
     func takeOverUpload() async -> Problem? { problem(.takeOver, await logic.libreView.takeOver()) }
     func sendEarlier() async -> Problem? { problem(.uploading, await logic.libreView.sendEarlier()) }
+    func sendAgain() async -> Problem? { problem(.uploading, await logic.libreView.sendAgain()) }
+    func set(sends: LibreViewFacts.Choice) async -> Problem? {
+        problem(.uploading, await logic.libreView.set(sends: sends))
+    }
     func set(uploadMinutes minutes: Double) async -> Problem? {
         problem(.uploading, await logic.libreView.set(minutes: minutes))
     }
