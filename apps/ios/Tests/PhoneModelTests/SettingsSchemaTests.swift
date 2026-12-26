@@ -175,6 +175,7 @@ struct SettingsSchemaTests {
         choice.site = "https://example.com"
         choice.careLinkCountry = "ES"
         choice.jugglucoAddress = ""
+        choice.nightscoutTreatments = false
         choice.picks = [
             PhoneModel.SourceKind.libreLinkUp.rawValue: "a", PhoneModel.SourceKind.dexcomShare.rawValue: "b",
         ]
