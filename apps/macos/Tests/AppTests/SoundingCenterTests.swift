@@ -25,7 +25,7 @@ import Testing
     private func notifier(_ sounded: @escaping () -> Void) -> Notifier {
         Notifier(
             center: SoundingCenter(center, sounded: sounded), sounds: nil, text: AlertText(language: .en), clock: clock,
-            settings: { AlertSettings() })
+            settings: { _ in AlertSettings() })
     }
 
     private func low() throws -> AlertPayload {
