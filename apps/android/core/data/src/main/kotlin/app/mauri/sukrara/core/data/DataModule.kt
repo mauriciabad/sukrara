@@ -445,18 +445,17 @@ class DataModule(
     }
 
     /**
-     * Leaves the followed Sukrara with [leave], which also makes what stays of their log read-only where the history is kept ([keep]): what
-     * of it is still to come out of a damaged history comes back the same way, and their pump, which nothing shows any more, doesn't.
-     * Without [keep] the history is deleted, and every copy with it. [leave] runs once more if it is what finds the damage.
+     * The followed Sukrara was left and its history stays: [kept] makes what is here of their log read-only, and what is still to come out of
+     * a damaged history comes back like that too, but for their pump, which nothing shows any more. [kept] runs once more if it is what
+     * finds the damage. Left without its history, there is nothing to say here: every delete takes the copies with it.
      */
-    suspend fun <R> leavingLink(
-        keep: Boolean,
-        leave: suspend () -> R,
-    ): R =
-        if (keep) {
-            damagedHistory.without(DamagedDatabase.LINK_LEFT) { damagedPump.without(PumpPerson.FOLLOWED, leave) }
-        } else {
-            leave()
+    suspend fun linkLeft(kept: suspend () -> Unit) =
+        damagedHistory.without(DamagedDatabase.LINK_LEFT) {
+            damagedPump.without(PumpPerson.FOLLOWED) {
+                // entries on their way back since before it was noted are in before [kept] looks
+                database.treatments().afterWrites()
+                kept()
+            }
         }
 
     /** Whether the history holds readings or treatments that a followed Sukrara sent. */

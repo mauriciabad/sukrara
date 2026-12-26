@@ -34,7 +34,7 @@ interface StoragePlace {
      * Brings the rows of the [damaged] copy back [into] a new database ([DamagedDatabase]); returns how many, once it really went
      * through the copy. What may only fail for now (it can't be opened, somebody holds it, a full disk) is thrown, and tried again.
      * [without]: the sources whose rows are left out, and what else is known of the copy ([DamagedDatabase.LINK_LEFT],
-     * [DamagedDatabase.LINK_UNKNOWN]); null = none of it is wanted any more.
+     * [DamagedDatabase.LONG_AGO]); null = none of it is wanted any more.
      */
     suspend fun salvage(
         damaged: File,

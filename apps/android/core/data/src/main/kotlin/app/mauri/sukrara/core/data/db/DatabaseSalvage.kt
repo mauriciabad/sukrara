@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.supersedes
 import java.io.File
 import java.util.NavigableMap
 import java.util.TreeMap
@@ -41,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class DatabaseSalvage(
     /** The free space where a file is (a test's phone is full here). */
-    private val free: (File) -> Long = { it.usableSpace },
+    private val free: (File) -> Long = { it.absoluteFile.parentFile?.usableSpace ?: Long.MAX_VALUE },
     /** Asks the copy (a test's storage refuses here). */
     private val ask: (SQLiteDatabase, String) -> Cursor = { db, sql -> db.rawQuery(sql, null) },
 ) {
@@ -279,15 +280,25 @@ internal class DatabaseSalvage(
         new.beginTransaction()
         try {
             val left = without() ?: return null
-            val linkLeft = DamagedDatabase.LINK_LEFT in left || (DamagedDatabase.LINK_UNKNOWN in left && way.followed)
-            wanted = if (table == TREATMENTS && linkLeft) rows.map(::afterTheLink) else rows.filter { it.getAsString("source") !in left }
+            val longAgo = DamagedDatabase.LONG_AGO in left
+            val linkLeft = DamagedDatabase.LINK_LEFT in left || (longAgo && way.followed)
+            val owed = rows.filter { it.getAsString("source") !in left }
+            wanted =
+                when {
+                    table == TREATMENTS && linkLeft -> owed.map(::afterTheLink)
+                    table == PUMPS && longAgo -> owed.onEach { it.put("attached", 0) }
+                    else -> owed
+                }
             val fresh =
                 when (table) {
                     READINGS -> readings(old, new, way, wanted)
                     TREATMENTS -> entries(old, new, way, wanted, taking)
                     else -> wanted
                 }
-            for (r in fresh) new.insert(table, SQLiteDatabase.CONFLICT_IGNORE, r)
+            for (r in fresh) {
+                val later = table == TREATMENTS && isLater(new, r)
+                new.insert(table, if (later) SQLiteDatabase.CONFLICT_REPLACE else SQLiteDatabase.CONFLICT_IGNORE, r)
+            }
             new.setTransactionSuccessful()
         } finally {
             new.endTransaction()
@@ -349,6 +360,20 @@ internal class DatabaseSalvage(
             val since = TreeMap(here.filter { (it.t to it.source) !in copied }.groupBy { it.t.toEpochMilli() })
             if (since.isEmpty()) part else part.filterNot { r -> reading(r)?.let { isThere(it, since) } == true }
         }
+
+    /** The entry [r] is a later version of one that is there: an older copy came back first. The contract's merge, as everywhere ([supersedes]). */
+    private fun isLater(
+        new: SupportSQLiteDatabase,
+        r: ContentValues,
+    ): Boolean {
+        val later = entry(r)?.toRecord() ?: return false
+        val there = new.query("SELECT * FROM $TREATMENTS WHERE id = ${DatabaseUtils.sqlEscapeString(later.treatment.id)}").use { all(it) }
+        return there
+            .firstOrNull()
+            ?.let { entry(it) }
+            ?.toRecord()
+            ?.let { later.treatment.supersedes(it.treatment) } == true
+    }
 
     private fun isThere(
         r: Reading,
@@ -487,6 +512,9 @@ internal class DatabaseSalvage(
         const val ROWID = "salvage_rowid"
         const val READINGS = "readings"
         const val TREATMENTS = "treatments"
+
+        /** Each pump source, and whether it is one that is read: those say so again at every start. */
+        const val PUMPS = "pump_status"
         val RELAYED = SourceId.Relayed.map { it.id }
         val UNSENT = setOf(TreatmentDelivery.Pending.name, TreatmentDelivery.Failed.name)
 

@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -106,8 +107,8 @@ class QuarantiningOpenHelperFactory(
         }
 
         /**
-         * [db] isn't of this [version]: aside. Before it is opened, as a connection that closes later takes the new database's log with it.
-         * 0 is none (the tables are being made): Room keeps what is there. Throws when it can't be moved: opened, it would be emptied.
+         * [db] isn't of this [version]: aside, before anybody has it open. 0 is none (the tables are being made): Room keeps what is there.
+         * Throws when it can't be moved: opened, it would be emptied.
          */
         private fun putAside(db: File) {
             val found = versionOf(db)
@@ -116,15 +117,21 @@ class QuarantiningOpenHelperFactory(
             if (found in 1 until version) earlier()
         }
 
-        /** The version in [db]'s first page; null = no such file, a shorter one, or it can't be read now, which SQLite then says too. */
+        /** The version in [db]'s first page; null = no such file, or a shorter one. Throws while it can't be read: asked again, never opened. */
         private fun versionOf(db: File): Int? =
             try {
-                RandomAccessFile(db, "r").use {
-                    it.seek(VERSION_AT)
-                    it.readInt()
+                if (!db.exists()) {
+                    null
+                } else {
+                    RandomAccessFile(db, "r").use {
+                        it.seek(VERSION_AT)
+                        it.readInt()
+                    }
                 }
-            } catch (_: IOException) {
+            } catch (_: EOFException) {
                 null
+            } catch (e: IOException) {
+                throw SQLException("the version of ${db.name} can't be read", e)
             }
     }
 

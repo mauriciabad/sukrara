@@ -35,8 +35,8 @@ import java.io.IOException
  * every 5 minutes, and at each start ([keep]); only one that returns is *done* ([CorruptionLog.DONE]). It ends too when the
  * copy goes with the person's data.
  *
- * **One copy after the other, the newest first**: what the new database has stays, so an entry deleted or corrected in the newer
- * copy would come back as the older one still has it.
+ * **One copy after the other, the newest first**: it is the history the person had last. Where an older one goes first all the same, the
+ * later version of an entry stays ([DatabaseSalvage]).
  */
 class DamagedDatabase<T : RoomDatabase>(
     private val live: LiveDatabase<T>,
@@ -171,15 +171,14 @@ class DamagedDatabase<T : RoomDatabase>(
     private fun goOn(kept: File) {
         val done = File(kept.path + CorruptionLog.DONE)
         val said = if (done.exists()) done.readText() else null
-        when {
-            // blank: the disk was too full to note it
-            !said.isNullOrBlank() && said != GAVE_UP -> {
-                corruption.broughtBack(kept, said.toIntOrNull() ?: 0)
-            }
-
-            kept.name.endsWith(CorruptionLog.OWED) -> {
-                bringBack(kept, if (said == null) emptySet() else GIVEN_UP_SINCE)
-            }
+        val rows = said?.toIntOrNull() ?: 0
+        if (said?.startsWith(CorruptionLog.WHOLE) == true) {
+            corruption.broughtBack(kept, rows)
+        } else if (kept.name.endsWith(CorruptionLog.OWED)) {
+            // what is back already, until it is known how much more there is
+            if (rows > 0) corruption.broughtBack(kept, rows)
+            // nothing in it: the disk was too full to note it
+            bringBack(kept, if (said == null) emptySet() else GIVEN_UP_SINCE)
         }
     }
 
@@ -196,8 +195,10 @@ class DamagedDatabase<T : RoomDatabase>(
         if (!running.add(copy)) return
         scope.keep("salvage of ${file().name}") {
             // once the reader that found the damage let go of the old file
+            var wait = AFTER_MS
             do {
-                delay(AFTER_MS)
+                delay(wait)
+                wait = minOf(2 * wait, MOST_MS)
             } while (waits(copy))
             turn.withLock { goThrough(copy) }
         }
@@ -227,10 +228,8 @@ class DamagedDatabase<T : RoomDatabase>(
         val rows =
             try {
                 salvage(now, live.now, tables) { owed[copy] }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (!StorageHealth.isFull(e)) synchronized(lock) { failed[copy] = (failed[copy] ?: 0) + 1 }
+            } catch (e: Throwable) {
+                if (e !is CancellationException && !StorageHealth.isFull(e)) synchronized(lock) { failed[copy] = (failed[copy] ?: 0) + 1 }
                 throw e
             }
         synchronized(lock) {
@@ -239,7 +238,7 @@ class DamagedDatabase<T : RoomDatabase>(
             owed = owed - copy
             val here = present(copy) ?: copy
             corruption.broughtBack(here, rows)
-            runCatching { File(here.path + CorruptionLog.DONE).writeText(if (rows == 0) CorruptionLog.NOTHING else "$rows") }
+            runCatching { File(here.path + CorruptionLog.DONE).writeText("${CorruptionLog.WHOLE}$rows") }
         }
         broughtBack(rows)
     }
@@ -285,8 +284,8 @@ class DamagedDatabase<T : RoomDatabase>(
     }
 
     /**
-     * [emptied] for the rows of pump source [what] alone; or, with [LINK_LEFT], [delete] leaves a followed Sukrara and what it sent is
-     * kept: it still comes back, as what stays once a link is left.
+     * [emptied] for the rows of pump source [what] alone; or, with [LINK_LEFT], [delete] makes the log of a followed Sukrara that was
+     * left read-only: what it had sent still comes back, in the same way.
      */
     suspend fun <R> without(
         what: String,
@@ -382,6 +381,8 @@ class DamagedDatabase<T : RoomDatabase>(
         owed = owed - named(kept)
         // first what says it is owed
         for (f in listOf(kept) + CorruptionLog.SIDE.map { File(kept.path + it) }) f.delete()
+        // somebody has it open and the system lets nobody delete it then (Windows): it stays, and never comes back
+        if (kept.exists()) runCatching { File(kept.path + CorruptionLog.DONE).writeText("${CorruptionLog.WHOLE}0") }
         corruption.gone(kept)
     }
 
@@ -396,21 +397,24 @@ class DamagedDatabase<T : RoomDatabase>(
          */
         const val LINK_LEFT = "link-left"
 
-        /** As [LINK_LEFT], where nobody knows whether this phone followed somebody, nor whether it left them since: the copy's readings say the first. */
-        const val LINK_UNKNOWN = "link-unknown"
+        /**
+         * As [LINK_LEFT]: the copy is of an earlier run of an earlier version, and nobody knows what changed since. If the copy's readings came
+         * through a link, it may have been left; and a pump that was read then may be another one now.
+         */
+        const val LONG_AGO = "long-ago"
 
         /**
-         * What is known of a copy given up on by 0.25.0 or later: it is of the person this phone shows, as every version since then deletes the
-         * copies too when it deletes a history (another person, a new follow, *Delete it* after a follow). Only *Keep it* spares them. The pump
-         * of who was followed stays in the file: nothing shows it once they are left, and the copy would have it attached again.
+         * What is known of a copy that 0.25.0 or later gave up on, or brought back in part ([CorruptionLog.WHOLE]): it is of the person this
+         * phone shows, as every version since then deletes the copies too when it deletes a history (another person, a new follow, *Delete it*
+         * after a follow). Only *Keep it* spares them. The pump of who was followed stays in the file: nothing shows it once they are left.
          */
-        private val GIVEN_UP_SINCE = setOf(LINK_UNKNOWN, PumpPerson.FOLLOWED)
-
-        /** What 0.25.0 to 0.28.4 noted beside a copy it couldn't open just then ([CorruptionLog.NOTHING]). */
-        private const val GAVE_UP = "0"
+        private val GIVEN_UP_SINCE = setOf(LONG_AGO, PumpPerson.FOLLOWED)
 
         /** Tries of a newer copy that an older one waits for: about a minute ([keep]'s waits). */
         private const val WAITED_FOR = 6
+
+        /** The most that an older copy waits until it asks again whether it is its turn. */
+        private const val MOST_MS = 60_000L
         private const val AFTER_MS = 500L
         private val SIDES = listOf("-wal", "-shm", "-journal")
     }

@@ -134,14 +134,14 @@ class CorruptionLog {
         /** Before [OWED]: the link its rows came through was left ([DamagedDatabase.LINK_LEFT]), on a phone too full to note it in [WITHOUT]. */
         const val LEFT = "-left"
 
-        /** Beside a damaged database's copy: its readable rows are back (its content: how many, or [NOTHING]). */
+        /** Beside a damaged database's copy: its readable rows are back (its content: [WHOLE] and how many). */
         const val DONE = "-done"
 
         /**
-         * In [DONE]: the copy was gone through and nothing in it could be read. Up to Android 0.28.4 a copy that only couldn't be
-         * opened at that moment was *done* too, with "0": those rows are still owed.
+         * Before the number in [DONE]: Sukrara really went through the whole copy. Without it the number is one of Android 0.25.0 to 0.28.4,
+         * which took whatever failed for damage and passed it over: "0" when the copy only couldn't be opened, and often too few.
          */
-        const val NOTHING = "none"
+        const val WHOLE = "+"
 
         /** Beside it, one a line: the pump sources whose rows must not come back, and [DamagedDatabase.LINK_LEFT]. */
         const val WITHOUT = "-without"

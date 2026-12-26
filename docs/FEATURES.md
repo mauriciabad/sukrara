@@ -3984,9 +3984,10 @@ missing, or, once the damaged history gave back what could still be read (#315, 
 change of whose glucose nothing of the one before comes back, and the damaged file goes with their data). What may only fail for now
 (the damaged file can't be opened or is held, the phone is full, Sukrara ended) is tried again after seconds, then every few minutes, and at each
 start, until Sukrara really went through the file; *Got it* stops none of it. While less than 50 MB is free it waits: the readings that arrive now
-need that. A history that Android 0.25.0 to 0.28.4 gave up on is gone through once more at the first start of a later version, on the phone of
-somebody who follows too. What was stored or deleted meanwhile stays as it is: nothing twice after an import, and a deleted entry stays
-deleted. Of several damaged files the newest comes back first, so an entry deleted before the second damage stays deleted too. After *Stop
+need that. A history that Android 0.25.0 to 0.28.4 gave up on, or brought back only in part, is gone through once more at the first start of a later
+version, on the phone of somebody who follows too. What was stored or deleted meanwhile stays as it is: nothing twice after an import, and a deleted entry stays
+deleted. Of several damaged files the newest comes back first, and the later version of an entry stays: one deleted before the second damage stays
+deleted too. After *Stop
 following* with *Keep it* (Android), what they had sent and is still in a damaged file comes back like the rest that was kept: read-only, never
 sent on; with *Delete it* nothing does. A history whose version number was damaged comes back the same way, nothing of it is dropped; a key or sign-in may need redoing; other saved data started again (the store's kind is typed in `:core:data`,
 kept copies found at the next start keep it). *Copy report* (store kind and name, the error's class name and the kept

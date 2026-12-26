@@ -147,7 +147,7 @@ class AppLinkTest {
             assertTrue(link.leaveBehind())
             assertEquals(own, treatments.get("own"))
             assertEquals(watch, treatments.get("watch"))
-            // *mine* never reached them and is this phone's own from here on, also when a leave that was cut is made again
+            // *mine* never reached them and is this phone's own from here on, also where it came back like that from a damaged history first
             assertTrue(link.leaveBehind())
             assertFalse(treatments.get("mine")!!.fromLink)
         }

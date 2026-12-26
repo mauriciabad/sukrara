@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.data
 import android.content.Context
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
+import android.os.SystemClock
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
@@ -162,6 +163,28 @@ class DatabaseSchemaTest {
         assertThrows(SQLException::class.java) { db.openHelper.writableDatabase }
         db.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(SukraraDatabase.FILE).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.rawQuery("SELECT * FROM readings", null).use { c -> assertEquals(1, c.count) }
+        }
+    }
+
+    @Test fun `a version that can't be read just then is asked for again before anything is opened`() {
+        foreignDatabase(current() + 1)
+        val file = context.getDatabasePath(SukraraDatabase.FILE)
+        val aside = File(file.path + ".aside")
+        val db =
+            Room
+                .databaseBuilder(context, SukraraDatabase::class.java, SukraraDatabase.FILE)
+                .openHelperFactory(QuarantiningOpenHelperFactory({ it.renameTo(aside) }))
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
+        file.setReadable(false)
+        assertThrows(SQLException::class.java) { db.openHelper.writableDatabase }
+        file.setReadable(true)
+        // the pause after a failure
+        SystemClock.sleep(11_000)
+        assertEquals(current(), db.openHelper.writableDatabase.version)
+        db.close()
+        SQLiteDatabase.openDatabase(aside.path, null, SQLiteDatabase.OPEN_READWRITE).use {
             it.rawQuery("SELECT * FROM readings", null).use { c -> assertEquals(1, c.count) }
         }
     }

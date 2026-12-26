@@ -669,25 +669,27 @@ by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` th
   person's data (`deleteAll` of the readings, treatments and pump stores) deletes the copies too and stops rows coming back
   at that moment; one pump source's delete (`delete(id)`) leaves out that source (`-without` beside the copy). Copies without
   `-owed` are 0.24.0's or older: the person may have changed since, so they are only kept and reported.
-- *A followed Sukrara that was left with "Keep it"* (`DataModule.leavingLink`): what it had sent comes back too, as `AppLink.keepHistory`
+- *A followed Sukrara that was left with "Keep it"* (`DataModule.linkLeft`): what it had sent comes back too, as `AppLink.keepHistory`
   leaves what is on screen (the wearer's entries read-only, `via = link`, never sent anywhere; this phone's unsent ones its own). `link-left`
   in `-without` says so; on a phone too full to write it, the copy's name does (`….corrupt-<ms>-left-owed`): a rename needs no room. The
   followed pump's rows stay in the file. With *Delete it* the copies go.
-- *Owed until Sukrara really went through the copy* (`-done` beside it says how many rows, or `none`). A salvage that throws is tried
+- *Owed until Sukrara really went through the copy* (`-done` beside it says how many rows are back, `+25400`). A salvage that throws is tried
   again after 2 s, then slower up to every 5 minutes, and at each start. Only what SQLite calls damaged (`SQLITE_CORRUPT`,
   `SQLITE_NOTADB`) is passed over at once. A place the storage doesn't give (`SQLITE_IOERR`) keeps nothing around it back and counts
   as damaged after 6 tries, about a minute, unless nothing at all could be read. Every other failure (can't open, busy, no memory, a
   full disk) says nothing about the copy, so it has no end but success or the copy's deletion; a try costs one opening. A table the copy
-  doesn't have is empty, not refused. The rows stop while less than 50 MB is free, and go on once there is more.
-- *One copy after the other, the newest first*: an entry deleted or corrected in the newer one stays so. An older copy waits for a newer one
-  that fails for about a minute, or for as long as the phone is full.
-  Another version's copy gives the tables whose columns are still the same; nothing is converted.
-- *What the new database has stays.* Its rows win by key; a reading or an entry that came in since from somewhere else (an import, a
-  source that sent it again) is not doubled by the copy's (`ReadingRank.same`, `HistoryImport.pairs`).
-- *`-done` with `0` or nothing in it* is what 0.25.0 to 0.28.4 left when the copy couldn't be opened: owed again at the first
-  start. It is of the person the phone shows: since 0.25.0 another person, a new follow and *Delete it* delete the copies too, and only
-  *Keep it* spares them. Nothing says whether that happened, so where the copy's readings came through a link its entries come back read-only,
-  also for somebody who still follows; where they didn't, what this phone's own followers logged comes back as it was.
+  doesn't have is empty, not refused. The rows stop while less than 50 MB is free, and go on once there is more. Another version's copy gives the
+  tables whose columns are still the same; nothing is converted.
+- *One copy after the other, the newest first.* An older copy waits a minute or two for a newer one that fails, or for as long as the phone
+  is full. Whichever comes first, the later version of an entry stays (`Treatment.supersedes`): what was deleted or corrected in the newer
+  one doesn't come back as it was before.
+- *What the new database has stays.* Its rows win by key (but for a later version of an entry, above); a reading or an entry
+  that came in since from somewhere else (an import, a source that sent it again) is not doubled by the copy's (`ReadingRank.same`, `HistoryImport.pairs`).
+- *`-done` without the `+`* is of 0.25.0 to 0.28.4, which took whatever failed for damage: `0` or nothing when the copy couldn't be opened,
+  and often too small a number (#422). Those copies are owed again at the first start. They are of the person the phone shows: since 0.25.0
+  another person, a new follow and *Delete it* delete the copies too, and only *Keep it* spares them. Nothing says
+  whether that happened, so where the copy's readings came through a link its entries come back read-only, also for somebody who still follows; where they didn't, what this phone's own
+  followers logged comes back as it was. A pump's rows come back without being the pump that is read: that one says so at every start.
 - *A damaged version number.* SQLite doesn't check the four bytes with the database's version, and Room empties a database of another one. So
   `QuarantiningOpenHelperFactory` reads them before the first open: any other number than this version's (0 is none, Room keeps the rows)
   sets the file aside like a damaged one, and what fits comes back. No release had another number yet (`sukrara.db` is at 3 since 0.12.0,

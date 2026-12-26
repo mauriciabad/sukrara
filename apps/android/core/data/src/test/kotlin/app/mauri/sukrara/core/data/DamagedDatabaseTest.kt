@@ -244,6 +244,17 @@ class DamagedDatabaseTest {
             )
         }
 
+    /** Windows deletes no file that somebody has open, and the rescue has it open while its rows come back. */
+    @Test
+    fun `a copy that can't be deleted with the person's history never comes back either`() =
+        runBlocking {
+            // a folder that isn't empty can't be deleted
+            val copy = File(history.path + ".corrupt-1-owed").apply { mkdirs() }
+            File(copy, "x").writeText("")
+            data().readings.deleteAll()
+            assertEquals("+0", File(copy.path + "-done").readText())
+        }
+
     // ---- several copies
 
     /** [DamagedDatabase] over the copies [names] with a storage that [salvage]s as told; what it was asked for, by the copy's number. */
@@ -290,11 +301,11 @@ class DamagedDatabaseTest {
     }
 
     @Test
-    fun `a newer copy that its storage doesn't give keeps an older one waiting a minute, and no longer`() =
+    fun `a newer copy that its storage doesn't give keeps an older one waiting for some minutes, and no longer`() =
         several(1, 2, test = { asked ->
             advanceTimeBy(55_000)
             assertEquals("the newer one alone", setOf(2), asked.toSet())
-            advanceTimeBy(20_000)
+            advanceTimeBy(75_000)
             assertTrue("$asked", 1 in asked)
             assertTrue(File(history.path + ".corrupt-1-owed-done").exists())
         }) { if (it == 2) throw IOException("can't be read") else 1 }

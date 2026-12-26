@@ -1660,10 +1660,11 @@ class AppGraph(
     private suspend fun leaveLink(
         keepHistory: Boolean,
         kept: suspend () -> Unit,
-    ): Boolean =
-        data.leavingLink(keepHistory) {
-            follower.engine.unfollow(keepHistory = keepHistory).also { left -> if (left && keepHistory) kept() }
-        }
+    ): Boolean {
+        if (!follower.engine.unfollow(keepHistory = keepHistory)) return false
+        if (keepHistory) data.linkLeft(kept)
+        return true
+    }
 
     /**
      * No source (*Stop following* alone): setup asks again, from the person step. Whose glucose is kept in the record,
