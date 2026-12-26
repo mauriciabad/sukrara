@@ -49,7 +49,7 @@ nonisolated extension CareLinkSnapshot {
             sensor: heard ? life(at: now).map { SensorInfo($0.wearer, renew: .pump) } : nil,
             log: LogFacts(
                 entries: treatments + deleted + given,
-                locks: Dictionary(given.map { ($0.id, .pump) }, uniquingKeysWith: { first, _ in first })))
+                locks: Dictionary(given.map { ($0.id, LogFacts.Lock.pump) }, uniquingKeysWith: { first, _ in first })))
     }
 }
 

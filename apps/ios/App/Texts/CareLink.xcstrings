@@ -34,13 +34,13 @@
         }
       }
     },
-    "A MiniMed pump's glucose, boluses and meals, about 2 min late" : {
+    "A MiniMed pump's glucose, boluses and meals, about 2 min late" : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La glucosa, los bolos y las comidas de una bomba MiniMed, unos 2 min tarde"
+            "value" : "La glucosa, los bolos y las comidas de una bomba MiniMed, unos 2 min tarde"
           }
         }
       }
@@ -722,7 +722,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En la propia página de Medtronic: Sukrara nunca ve la contraseña. MiniMed Mobile envía allí la glucosa de la bomba y Sukrara la lee unos 2 minutos tarde, con los bolos y las comidas puestos en la bomba."
+            "value" : "En la propia página de Medtronic: Sukrara nunca ve la contraseña. MiniMed Mobile envía allí la glucosa de la bomba y Sukrara la lee unos 2 minutos tarde, con los bolos y las comidas puestos en la bomba."
           }
         }
       }

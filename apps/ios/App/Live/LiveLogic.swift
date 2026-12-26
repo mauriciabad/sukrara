@@ -496,8 +496,18 @@ final class LiveLogic: Logic {
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
         shareSettings()
         let before = theirLook
+        let isPump = readsPump
         theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirSettings) : nil
-        if theirLook != before { lookChanged() }
+        theirLook?.pumpArrows = isPump
+        let isSame = ownLook.config.pumpArrows == isPump
+        ownLook.config.pumpArrows = isPump
+        if theirLook != before || !isSame { lookChanged() }
+    }
+
+    /// The readings are a pump's, which sends its own arrow: here, or on the followed phone (*Same as your pump*).
+    private var readsPump: Bool {
+        PumpArrows.of(
+            miniMed: state.source.kind == .careLink, wearer: state.source.isLinked ? wearer?.wearerStatus?.src : nil)
     }
 
     private var theirSettings: WearerSettings? {

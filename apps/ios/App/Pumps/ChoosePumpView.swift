@@ -83,13 +83,16 @@ struct PumpSection: View {
                     label(use, pump)
                 }
             } else if use.isAnswered {
-                PumpLabel(pump: nil, title: pumpText("No pump"), line: Words.state(use, now: now))
+                PumpLabel(pump: nil, title: String(localized: .careLink("No pump")), line: Words.state(use, now: now))
             }
             NavigationLink {
                 ChoosePumpView()
             } label: {
-                Text(verbatim: use.isAnswered || use.pump != nil ? pumpText("Change Pump") : pumpText("Choose Pump"))
-                    .foregroundStyle(.tint)
+                Text(
+                    verbatim: use.isAnswered || use.pump != nil
+                        ? String(localized: .careLink("Change Pump")) : String(localized: .careLink("Choose Pump"))
+                )
+                .foregroundStyle(.tint)
             }
             if use.pump != .medtrum, let easy = use.easyView {
                 NavigationLink {
@@ -99,12 +102,12 @@ struct PumpSection: View {
                 }
             }
         } header: {
-            Text(verbatim: pumpText("Insulin Pump"))
+            Text(.careLink("Insulin Pump"))
         } footer: {
             if let why = Words.why(use) {
                 Text(verbatim: why)
             } else if use.pump == nil, !use.isAnswered {
-                Text(verbatim: pumpText("Sukrara shows its active insulin and status. It never controls it."))
+                Text(.careLink("Sukrara shows its active insulin and status. It never controls it."))
             }
         }
     }
@@ -141,43 +144,52 @@ struct ChoosePumpView: View {
     var body: some View {
         List {
             Section {
-                row(.none, title: pumpText("No pump"), line: pumpText("You use pens, or no insulin"))
+                row(
+                    .none, title: String(localized: .careLink("No pump")),
+                    line: String(localized: .careLink("You use pens, or no insulin")))
             } footer: {
-                Text(verbatim: pumpText("Sukrara shows its active insulin and status. It never controls it."))
+                Text(.careLink("Sukrara shows its active insulin and status. It never controls it."))
             }
             Section {
                 row(
-                    .pump(.miniMed), line: pumpText("With its own sensor: Instinct, Simplera Sync or Guardian 4"),
+                    .pump(.miniMed),
+                    line: String(localized: .careLink("With its own sensor: Instinct, Simplera Sync or Guardian 4")),
                     followed)
-                row(.pump(.nightscout), line: pumpText("Or any pump the Nightscout site shows"), followed)
+                row(
+                    .pump(.nightscout), line: String(localized: .careLink("Or any pump the Nightscout site shows")),
+                    followed)
             } header: {
-                Text(verbatim: pumpText("It Brings the Glucose Too"))
+                Text(.careLink("It Brings the Glucose Too"))
             }
             Section {
-                row(.pump(.omnipod5), line: pumpText("From its app's notifications"), .otherPhone)
-                row(.pump(.aaps), line: pumpText("Dana, Omnipod DASH, Medtrum and others"), .otherPhone)
-                row(.pump(.medtrum), line: pumpText("From its EasyView account, needs internet"))
+                row(.pump(.omnipod5), line: String(localized: .careLink("From its app's notifications")), .otherPhone)
+                row(
+                    .pump(.aaps), line: String(localized: .careLink("Dana, Omnipod DASH, Medtrum and others")),
+                    .otherPhone)
+                row(.pump(.medtrum), line: String(localized: .careLink("From its EasyView account, needs internet")))
             } header: {
-                Text(verbatim: pumpText("The Glucose Comes Separately"))
+                Text(.careLink("The Glucose Comes Separately"))
             }
             Section {
                 row(.pump(.tandem), followed)
                 row(.pump(.tandemMobi), followed)
-                row(.pump(.other), title: pumpText("Pump not listed"), line: pumpText("Any other pump"), followed)
+                row(
+                    .pump(.other), title: String(localized: .careLink("Pump not listed")),
+                    line: String(localized: .careLink("Any other pump")), followed)
             } header: {
-                Text(verbatim: pumpText("Only the Glucose Arrives"))
+                Text(.careLink("Only the Glucose Arrives"))
             } footer: {
-                Text(verbatim: pumpText("Sukrara still counts your infusion set's days."))
+                Text(.careLink("Sukrara still counts your infusion set's days."))
             }
         }
-        .navigationTitle(Text(verbatim: pumpText("Choose Pump")))
+        .navigationTitle(Text(.careLink("Choose Pump")))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $opensMedtrum) { MedtrumView() }
         .sheet(item: $flow, onDismiss: changed) { start in
             ChangeSourceFlow(start: start, path: path)
         }
         .confirmationDialog(
-            Text(verbatim: pumpText("Your glucose came with your \(Words.name(.miniMed))")),
+            Text(.careLink("Your glucose came with your \(Words.name(.miniMed))")),
             isPresented: Binding(get: { leaves != nil }, set: { if !$0 { leaves = nil } }), titleVisibility: .visible,
             presenting: leaves
         ) { choice in
@@ -185,21 +197,21 @@ struct ChoosePumpView: View {
                 next = choice
                 flow = .whose
             } label: {
-                Text(verbatim: pumpText("Choose Its Source"))
+                Text(.careLink("Choose Its Source"))
             }
             Button(role: .cancel) {
             } label: {
-                Text(verbatim: pumpText("Cancel"))
+                Text(.careLink("Cancel"))
             }
         } message: { _ in
-            Text(verbatim: pumpText("Choose where it comes from now. Nothing changes until that one gives glucose."))
+            Text(.careLink("Choose where it comes from now. Nothing changes until that one gives glucose."))
         }
         .problemAlert($problem)
         .ends(work)
     }
 
     private var followed: Greyed? {
-        model.source.isLinked ? Greyed(reason: "\(pumpText("Comes from the phone you follow"))") : nil
+        model.source.isLinked ? Greyed(reason: .careLink("Comes from the phone you follow")) : nil
     }
 
     @ViewBuilder private func row(
@@ -283,5 +295,5 @@ struct ChoosePumpView: View {
 }
 
 extension Greyed {
-    fileprivate static let otherPhone = Greyed(reason: "\(pumpText("Only on an Android phone"))")
+    fileprivate static let otherPhone = Greyed(reason: .careLink("Only on an Android phone"))
 }

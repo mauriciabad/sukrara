@@ -485,11 +485,12 @@ final class SourceDesk: Desk, Accounts {
         }
         if running.read.kind == .nightscout, let site = (running.source as? NightscoutLive)?.source {
             nightscoutFeed?.cancel()
+            let root = running.read.of
             nightscoutFeed = Task { [weak self] in
                 for await snapshot in await site.snapshots() {
                     guard !Task.isCancelled else { return }
                     self?.nightscout = snapshot
-                    self?.pumpDesk.hears(nightscout: snapshot, of: running.read.of, site)
+                    self?.pumpDesk.hears(nightscout: snapshot, of: root, site)
                     self?.tellAccounts()
                 }
             }

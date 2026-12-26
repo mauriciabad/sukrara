@@ -12,7 +12,9 @@ struct AccountRows<Value: Hashable>: View {
     var body: some View {
         row(.libreLinkUp, "The Libre app shares it, about 30\u{00A0}s late")
         row(.dexcomShare, "The Dexcom app sends it there")
-        row(.careLink, "\(pumpText("A MiniMed pump's glucose, boluses and meals, about 2\u{00A0}min late"))")
+        row(
+            .careLink,
+            "\(String(localized: .careLink("A MiniMed pump's glucose, boluses and meals, about 2 min late")))")
         row(.nightscout, "A personal site, about 2\u{00A0}min late")
     }
 

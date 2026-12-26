@@ -12,44 +12,47 @@ struct CareLinkForm: View {
     let isWorking: Bool
     let signIn: (SourceLogin) -> Void
     @Environment(\.webAuthenticationSession) private var browser
-    @State private var isUS = CareLink.isUS(Self.here)
+    @State private var isUS = CareLink.isUS(CareLinkForm.here)
 
     private static var here: String { Locale.current.region?.identifier ?? "ES" }
 
     var body: some View {
         StartPage(
-            title: Text(verbatim: pumpText("Sign in to MiniMed CareLink")),
+            title: Text(.careLink("Sign in to MiniMed CareLink")),
             line: Text(
-                verbatim: pumpText(
+                .careLink(
                     "On Medtronic's own page: Sukrara never sees the password. MiniMed Mobile sends the pump's glucose there, and Sukrara reads it about 2 minutes late, with the boluses and meals given on the pump."
                 ))
         ) {
             Section {
                 Picker(selection: $isUS) {
-                    Text(verbatim: pumpText("Outside the US")).tag(false)
-                    Text(verbatim: pumpText("United States")).tag(true)
+                    Text(.careLink("Outside the US")).tag(false)
+                    Text(.careLink("United States")).tag(true)
                 } label: {
-                    Text(verbatim: pumpText("Account From"))
+                    Text(.careLink("Account From"))
                 }
             }
             Section {
                 note(
                     "person.badge.key",
-                    pumpText(
-                        "Use a login that no other device or app uses: CareLink keeps one sign-in per login, and a new one ends the one before."
-                    ))
+                    String(
+                        localized: .careLink(
+                            "Use a login that no other device or app uses: CareLink keeps one sign-in per login, and a new one ends the one before."
+                        )))
                 if whose == .theirs {
                     note(
                         "person.2",
-                        pumpText(
-                            "Use a care partner account just for Sukrara. They add it in MiniMed Mobile: Sync to CareLink › Manage Care Partners."
-                        ))
+                        String(
+                            localized: .careLink(
+                                "Use a care partner account just for Sukrara. They add it in MiniMed Mobile: Sync to CareLink › Manage Care Partners."
+                            )))
                 } else {
                     note(
                         "iphone",
-                        pumpText(
-                            "Sukrara already runs on your other phone with this pump? Follow that phone instead: it needs no second sign-in."
-                        ))
+                        String(
+                            localized: .careLink(
+                                "Sukrara already runs on your other phone with this pump? Follow that phone instead: it needs no second sign-in."
+                            )))
                 }
             } footer: {
                 Text(verbatim: Words.careLinkNote)
@@ -59,7 +62,7 @@ struct CareLinkForm: View {
             Button {
                 signIn(.careLink(country: country) { await open($0) })
             } label: {
-                MainLabel(title: "\(pumpText("Go to CareLink"))", isWorking: isWorking)
+                MainLabel(title: "\(String(localized: .careLink("Go to CareLink")))", isWorking: isWorking)
             }
             .mainButton()
         }

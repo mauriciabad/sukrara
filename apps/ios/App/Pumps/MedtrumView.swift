@@ -56,7 +56,7 @@ struct MedtrumView: View {
                     Button {
                         asksAgain = false
                     } label: {
-                        Text(verbatim: pumpText("Leave It as It Is"))
+                        Text(.careLink("Leave It as It Is"))
                     }
                 }
             }
@@ -65,17 +65,17 @@ struct MedtrumView: View {
                 LabeledContent {
                     Text(verbatim: Words.whose(pump, use.person))
                 } label: {
-                    Text(verbatim: pumpText("Whose Pump"))
+                    Text(.careLink("Whose Pump"))
                 }
                 if pump.shown != nil {
                     Button {
                         asksAgain = true
                     } label: {
-                        Text(verbatim: pumpText("Change"))
+                        Text(.careLink("Change"))
                     }
                 }
                 if use.pump != .medtrum {
-                    Button(action: usePump) { Text(verbatim: pumpText("Use This Pump")) }
+                    Button(action: usePump) { Text(.careLink("Use This Pump")) }
                 }
             } footer: {
                 if let why = Words.why(use) { Text(verbatim: why) }
@@ -107,22 +107,22 @@ struct MedtrumView: View {
             Button {
                 signsIn = true
             } label: {
-                Text(verbatim: pumpText("Sign In to EasyView"))
+                Text(.careLink("Sign In to EasyView"))
             }
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Text(
-                    verbatim: pumpText(
+                    .careLink(
                         "With the account of someone who follows the pump in Medtrum's EasyFollow. Sukrara shows its state, active insulin, insulin left and the patch's time."
                     ))
                 Text(verbatim: Self.noBoluses)
-                Text(verbatim: pumpText("It can't say whose pump it is, so Sukrara asks before it shows."))
+                Text(.careLink("It can't say whose pump it is, so Sukrara asks before it shows."))
             }
         }
     }
 
     static var noBoluses: String {
-        pumpText("Boluses aren't shown: EasyView doesn't say which were automatic.")
+        String(localized: .careLink("Boluses aren't shown: EasyView doesn't say which were automatic."))
     }
 
     @ViewBuilder private func account(_ easy: EasyViewFacts, _ now: Date) -> some View {
@@ -131,41 +131,41 @@ struct MedtrumView: View {
             LabeledContent {
                 Text(verbatim: Words.server(easy.server))
             } label: {
-                Text(verbatim: pumpText("Server"))
+                Text(.careLink("Server"))
             }
             if easy.people.count > 1 {
                 Picker(selection: Binding(get: { easy.reads }, set: { read($0, of: easy) })) {
                     if easy.people.allSatisfy({ $0.id != easy.reads }) {
-                        Text(verbatim: pumpText("Not chosen")).tag(easy.reads)
+                        Text(.careLink("Not chosen")).tag(easy.reads)
                     }
                     ForEach(easy.people) { Text(verbatim: Words.person($0)).tag(Optional($0.id)) }
                 } label: {
-                    Text(verbatim: pumpText("It Follows"))
+                    Text(.careLink("It Follows"))
                 }
             } else if let name = easy.name {
                 LabeledContent {
                     Text(verbatim: name)
                 } label: {
-                    Text(verbatim: pumpText("It Follows"))
+                    Text(.careLink("It Follows"))
                 }
             }
             LabeledContent {
                 Text(verbatim: Words.state(easy, now: now))
             } label: {
-                Text(verbatim: pumpText("State"))
+                Text(.careLink("State"))
             }
             switch easy.health {
             case .signedOut:
                 Button {
                     signsIn = true
                 } label: {
-                    Text(verbatim: pumpText("Sign In Again"))
+                    Text(.careLink("Sign In Again"))
                 }
             case .unreachable, .notShared, .noPump:
                 Button {
                     model.pumps.retryEasyView()
                 } label: {
-                    Text(verbatim: pumpText("Try Again"))
+                    Text(.careLink("Try Again"))
                 }
             case .off, .connecting, .live, .offline, .rateLimited, .choose: EmptyView()
             }
@@ -180,14 +180,14 @@ struct MedtrumView: View {
         Section {
             Button("Sign Out", role: .destructive) { isLeaving = true }
                 .confirmationDialog(
-                    Text(verbatim: pumpText("Sign out of EasyView?")), isPresented: $isLeaving,
+                    Text(.careLink("Sign out of EasyView?")), isPresented: $isLeaving,
                     titleVisibility: .visible
                 ) {
                     Button("Sign Out", role: .destructive) { Task { await model.pumps.signOutOfEasyView() } }
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text(
-                        verbatim: pumpText(
+                        .careLink(
                             "The pump isn't shown until you sign in again. What it showed stays in the history."))
                 }
         }
@@ -223,9 +223,8 @@ struct EasyViewSignIn: View {
     var body: some View {
         NavigationStack {
             StartPage(
-                title: Text(verbatim: pumpText("Sign in to EasyView")),
-                line: Text(
-                    verbatim: pumpText("With the account of someone who follows the pump in Medtrum's EasyFollow."))
+                title: Text(.careLink("Sign in to EasyView")),
+                line: Text(.careLink("With the account of someone who follows the pump in Medtrum's EasyFollow."))
             ) {
                 Section {
                     TextField("Email", text: $email)
@@ -244,22 +243,22 @@ struct EasyViewSignIn: View {
                     Picker(selection: $server) {
                         ForEach(["eu", "fr"], id: \.self) { Text(verbatim: Words.server($0)).tag($0) }
                     } label: {
-                        Text(verbatim: pumpText("Server"))
+                        Text(.careLink("Server"))
                     }
                 } footer: {
-                    Text(verbatim: pumpText("Sent only to Medtrum, and kept on this phone."))
+                    Text(.careLink("Sent only to Medtrum, and kept on this phone."))
                 }
             } buttons: {
                 Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
                     .mainButton()
-                    .greyed(.unless(isFilled, "\(pumpText("Type the email and the password"))"))
+                    .greyed(.unless(isFilled, .careLink("Type the email and the password")))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
             }
         }
         .alert(
-            Text(verbatim: pumpText("Not Signed In")),
+            Text(.careLink("Not Signed In")),
             isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } }), presenting: refused
         ) { _ in
             Button("OK") {}
