@@ -1119,7 +1119,7 @@ output. `verify-apk.sh` checks the System UI module in both builds (`META-INF/xp
 LSPosed hook class keeps `intercept`) and, with `--play`, no updater (no `app.mauri.sukrara.update` class in the
 mapping, no updater receiver or `REQUEST_INSTALL_PACKAGES` in the manifest, no `api.github.com` in the dex); without
 it, that the GitHub build has the updater's receiver. It copies `Sukrara-<version>-play.aab` to `apps/android/app/build/dist/` and archives
-the mapping in `~/.android/sukrara-mappings/<version>-play-mapping.txt`. CI's `android-play` job runs it with
+the mapping in `~/.android/sukrara-mappings/<version>-play-mapping.txt.gz`. CI's `android-play` job runs it with
 `--unsigned` (no key, no Juggluco checkout: every check except the signer and the Libre 3 core).
 
 **Uploading** isn't scripted yet: the first upload to internal testing is the owner's ([the order in Play
