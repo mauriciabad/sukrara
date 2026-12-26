@@ -112,6 +112,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.windows = windows
         windows.follow.makeCamera = services.scannerCamera
+        windows.makeListener = services.speechListener
         // the Keychain gave a source's secret after all, or the person refused it: the source hears it
         for secret in [lanSecret, nightscoutSecret] { secret?.onChange = { [weak self] in self?.settingsChanged() } }
         model.readSecrets = { [weak self] byPerson in
