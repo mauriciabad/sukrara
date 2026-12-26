@@ -45,14 +45,17 @@ const SkReading *st_reading(void) {
   return &r;
 }
 
+static void leaves(int i) { // the screen at [i] of the stack
+  st.n--;
+  memmove(&st.stack[i], &st.stack[i + 1], (st.n - i) * sizeof *st.stack);
+}
+static bool one_thing(Screen s) { return s >= SENDING && s <= PEN; } // these share [st.it]: one of them stands at a time
+
 static void show(Screen s, Move m) {
-  // a screen stands once: opened again, it is the new one
-  for (int i = 1; i < st.n; i++) {
-    if (st.stack[i] != s) continue;
-    st.n = i;
-    break;
+  // a screen stands once, so the stack has room for them all: opened again it is the new one, over whatever was over it
+  for (int i = st.n - 1; i > 0; i--) {
+    if (st.stack[i] == s || (one_thing(s) && one_thing(st.stack[i]))) leaves(i);
   }
-  if (st.n == sizeof st.stack / sizeof *st.stack) st.n--;
   st.stack[st.n++] = s;
   st.move = m;
   st.since = st_ms();
@@ -553,6 +556,13 @@ int st_held(void) {
 void st_let_go(void) { hold_ends(); }
 
 // ---- the phone
+// where the screen of what goes or waits stands, 0 = nowhere: an alert may be over it
+static int its(void) {
+  int i = st.n - 1;
+  while (i && st.stack[i] != SENDING && st.stack[i] != WAITS) i--;
+  return i;
+}
+
 static bool newest_lost(void) {
   if (!pb_outbox()->lost_n) return false;
   st.said = pb_outbox()->lost_n - 1;
@@ -561,48 +571,61 @@ static bool newest_lost(void) {
 
 void st_told(const SkNote *note) {
   const SkItem *it = &note->it;
-  bool shown = (st_top() == SENDING || st_top() == WAITS) && !memcmp(it->id, st.it.id, sizeof it->id);
-  if (!shown) { // it went while they looked at something else
+  int i = its();
+  if (!i || memcmp(it->id, st.it.id, sizeof it->id)) { // it went while they looked at something else
     if (browses() && (note->said == SK_SAID_PEN || pb_outbox()->lost_n)) unheard(false);
     return;
   }
-  st.it = *it;
-  st.said = note->said;
   bool did = note->said == SK_SAID_STORED || note->said == SK_SAID_KNOWN || note->said == SK_SAID_DONE;
+  Screen s = DONE;
+  asks(it);
+  st.said = note->said;
   if (note->said == SK_SAID_PEN) {
-    asks(it);
-    swap(PEN, MOVE_IN);
-    st.guard = PRESS_MS;
-  } else if (it->what == SK_ASK_ENTRY && !did) {
-    if (newest_lost()) swap(LOST, MOVE_IN);
+    s = PEN;
+  } else if (it->what == SK_ASK_ENTRY && !did && newest_lost()) {
+    s = LOST;
   } else if (it->what == SK_ASK_MUTE && it->act == SK_MUTE_DO_MUTE && did) {
+    s = MUTE;
+  }
+  if (i < st.n - 1) { // an alert is over it: what became of it is there when they come back
+    st.stack[i] = s;
+    if (s == MUTE) leaves(i); // they may be choosing another one now; this one stands on Now and in the list
+    return;
+  }
+  if (s == MUTE) {
     st.side = it->side;
     st.muted = true;
     st.until = it->min ? it->pressed + it->min * 60 : SK_NEVER;
-    for (unsigned i = 0; i < sizeof s_lengths; i++) {
-      if (s_lengths[i] == it->min) st.length = i;
+    for (unsigned l = 0; l < sizeof s_lengths; l++) {
+      if (s_lengths[l] == it->min) st.length = l;
     }
-    swap(MUTE, MOVE_IN);
-  } else {
-    swap(DONE, MOVE_IN);
+  }
+  swap(s, MOVE_IN);
+  if (s == PEN) st.guard = PRESS_MS;
+}
+
+static void drop(Screen s) {
+  for (int i = st.n - 1; i > 0; i--) {
+    if (st.stack[i] == s) leaves(i);
   }
 }
 
 void st_rang(uint8_t kinds) {
   st.kinds |= kinds;
   st.left &= ~kinds;
-  by_itself(ALERT);
-}
-
-static void drop(Screen s) {
-  for (int i = 1; i < st.n; i++) {
-    if (st.stack[i] != s) continue;
-    memmove(&st.stack[i], &st.stack[i + 1], (st.n - i - 1) * sizeof *st.stack);
-    st.n--;
-  }
+  drop(REST); // of the one before
+  by_itself(ALERT); // over a dose being chosen from the one before, too
 }
 
 void st_changed(void) {
+  const SkItem *it = its() ? sk_outbox_find(pb_outbox(), st.it.id) : NULL;
+  if (it) {
+    st.it = *it; // it may wait for something else now
+  } else if (its() && st.it.what == SK_ASK_ENTRY) { // its answer was lost, the dose wasn't: the phone's list has it
+    static SkNote note;
+    note = (SkNote){SK_SAID_KNOWN, st.it};
+    st_told(&note);
+  }
   if (!pb_data()->any) return;
   uint16_t rings = pb_ring_kinds();
   Screen top = st_top();
@@ -614,7 +637,7 @@ void st_changed(void) {
     if (st_top() != top) { // over, or answered on the phone
       st.since = st_ms();
       st.move = MOVE_OUT;
-      if (st.by_phone) st.exit = true;
+      if (st.by_phone && st.n == 1) st.exit = true; // not from a dose being chosen or on its way
     }
   } else if (top == ALERT || top == REST) {
     st.kinds = rings;
@@ -643,7 +666,7 @@ void st_time(void) {
           st.it = *it;
           swap(WAITS, MOVE_NONE);
         } else {
-          home(); // the phone's list has it: its answer was lost, the entry wasn't
+          home();
         }
       }
       break;

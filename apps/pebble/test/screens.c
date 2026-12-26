@@ -42,6 +42,17 @@ static void payload(const uint8_t *ring) {
   watch_gets((WatchPart[]){{SK_KEY_PAYLOAD, s_p, s_n}, {SK_KEY_RING, ring, 2}}, ring ? 2 : 1);
   runs(50);
 }
+// the next payload with the entry [id] in its list: the phone stored it, whatever became of its answer
+static void lists(const uint8_t *id) {
+  static SkPayload q;
+  char h[9];
+  sk_read(s_p, s_n, SK_PROFILE_APP, &q);
+  uint8_t *at = q.tx.i_n ? memmem(s_p, s_n, q.tx.i[0], 8) : NULL;
+  is("the payload has a place for an id", at != NULL, true);
+  snprintf(h, sizeof h, "%02x%02x%02x%02x", id[0], id[1], id[2], id[3]);
+  if (at) memcpy(at, h, 8);
+  payload(NULL);
+}
 static void opens(bool by_phone) {
   pb_link_close();
   pb_send_open(st_told);
@@ -71,6 +82,15 @@ static void presses(const char *keys) { // U S D B; L = Select held until it log
     }
     runs(50);
   }
+}
+static void logs(uint8_t kind) { // from the glucose, held until it goes
+  presses("S");
+  static Row r[ROWS_MOST];
+  int n = st_rows(r), at = 0;
+  while (at < n - 1 && !(r[at].what == ROW_KIND && r[at].i == kind)) at++;
+  while (st.sel < at) presses("D");
+  while (st.sel > at) presses("U");
+  presses("SL");
 }
 static int row_of(uint8_t what) {
   static Row r[ROWS_MOST];
@@ -174,6 +194,39 @@ static void holds(void) {
   runs(3000);
   is("closed in the middle: no dose", pb_outbox()->n, 0);
   payload(NULL);
+}
+
+// The answer is lost and the next payload has the dose: what stands on the screen turns into what is true, by itself.
+static void lost_answers(void) {
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  logs(SK_ENTRY_K_RAPID);
+  runs(ANSWER_WITHIN_MS + 500);
+  ON("no answer: not logged yet", WAITS);
+  lists(st.it.id);
+  is("the phone's list has it: logged", st_top() == DONE && st.said == SK_SAID_KNOWN && !st.gone && pb_outbox()->n == 0, true);
+  presses("S");
+  is("with its undo, as after an answer", st_top() == SENDING && st.it.what == SK_ASK_UNDO && pb_outbox()->n == 1, true);
+  payload(NULL);
+  ON("the list that still has it isn't an answer to the undo", SENDING);
+  answers(SK_SAID_DONE);
+  is("undone", st_top() == DONE && st.it.what == SK_ASK_UNDO, true);
+  presses("B");
+
+  logs(SK_ENTRY_K_CARBS);
+  ON("on its way", SENDING);
+  lists(st.it.id);
+  is("listed before those ten seconds are over: logged too", st_top() == DONE && st.said == SK_SAID_KNOWN, true);
+  presses("B");
+  logs(SK_ENTRY_K_CARBS);
+  runs(ANSWER_WITHIN_MS + 500);
+  payload(NULL);
+  ON("a list without it says nothing", WAITS);
+  presses("S");
+  answers(SK_SAID_UNKNOWN);
+  presses("B");
+  is("nothing left", st_top() == NOW && pb_outbox()->n == 0, true);
 }
 
 int main(void) {
@@ -296,6 +349,7 @@ int main(void) {
   presses("B");
 
   holds();
+  lost_answers();
 
   // an alert, of a case that rings: over whatever is there, and gone when it is over
   static uint8_t calm[SK_MESSAGE];
@@ -337,6 +391,58 @@ int main(void) {
     presses("BB");
     is("and what they were at", st_top() == AMOUNT && st.tenths == a, true);
     presses("BBB");
+
+    // rung again while they choose a dose from it: that dose is still there
+    st_rang(ring[0]);
+    runs(1100);
+    presses("UU");
+    is("carbs from the alert", st_top() == AMOUNT && st.kind == SK_ENTRY_K_CARBS, true);
+    a = st.tenths;
+    payload(ring);
+    ON("another ring over it", ALERT);
+    runs(1100);
+    presses("B");
+    is("Back: the dose, as it was", st_top() == AMOUNT && st.tenths == a, true);
+    st_rang(ring[0]);
+    runs(1100);
+    presses("UB");
+    ON("another one chosen from the alert goes back to it", ALERT);
+    presses("B");
+    ON("and no older one is left under it", NOW);
+
+    // what the phone says while the alert is over it
+    static const struct {
+      const char *what;
+      uint8_t said, to;
+    } under[] = {{"stored under an alert: logged when they come back", SK_SAID_STORED, DONE},
+                 {"refused: not logged", SK_SAID_OFF, LOST},
+                 {"the phone's question", SK_SAID_PEN, PEN}};
+    for (int u = 0; u < 3; u++) {
+      logs(SK_ENTRY_K_RAPID);
+      runs(ANSWER_WITHIN_MS + 500);
+      st_rang(ring[0]);
+      answers(under[u].said);
+      ON("the alert stays", ALERT);
+      runs(1100);
+      presses("B");
+      is(under[u].what, st_top(), under[u].to);
+      presses(under[u].to == PEN ? "S" : "B");
+      is("and nothing is left", st_top() == NOW && pb_outbox()->n == 0 && pb_outbox()->lost_n == 0, true);
+    }
+
+    opens(true);
+    payload(ring);
+    runs(1100);
+    presses("UL");
+    st_rang(ring[0]);
+    static uint8_t rings[SK_MESSAGE];
+    memcpy(rings, s_p, s_n);
+    uint16_t rings_n = s_n;
+    memcpy(s_p, calm, s_n = calm_n);
+    payload(NULL);
+    is("over while a dose is on its way: the app stays for its answer", st_top() == SENDING && !st.exit, true);
+    answers(SK_SAID_STORED);
+    memcpy(s_p, rings, s_n = rings_n);
 
     opens(true);
     payload(ring);
